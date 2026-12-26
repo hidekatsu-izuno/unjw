@@ -5,7 +5,8 @@ mod attributes;
 mod basic;
 mod channel;
 mod configuration;
-pub(super) use configuration::Configuration;
+pub(super) use configuration::{Configuration, trace_source};
+pub(in crate::runtime_cli) use configuration::trace_config_sources;
 #[cfg(any(unix, windows))]
 pub(super) use configuration::configuration_base;
 mod delete_on_exit;
@@ -482,7 +483,7 @@ fn el_configuration(
     }
     home.extend("/lib/el.properties".encode_utf16());
     let mut value = None;
-    match read_properties(runtime, Configuration::Guest(&home), release, |(key, entry)| {
+    match read_properties(runtime, Configuration::Guest(&home, "el.properties", "java-home"), release, |(key, entry)| {
         if key.iter().copied().eq("jakarta.el.ExpressionFactory".encode_utf16()) {
             value = Some(entry);
         }
@@ -504,7 +505,8 @@ fn logging_configuration(
     release: i32,
 ) -> std::result::Result<Vec<u8>, ErrorCode> {
     if let Some(path) = explicit {
-        return read_bytes(runtime, &path, release);
+        return read_bytes(runtime, &path, release)
+            .inspect(|_| trace_source("logging.properties", "explicit"));
     }
     let mut bytes = Vec::new();
     Configuration::Logging.chunks(runtime, release, |chunk| {
@@ -535,17 +537,17 @@ pub(super) fn default_krb5_config(
         if let Some(location) = Location::resolve(runtime, &path, release) {
             match read_location(location) {
                 Err(ErrorCode::NoEntry) => {}
-                result => return result.ok(),
+                result => return result.ok().inspect(|_| trace_source("krb5.conf", "java-home")),
             }
         }
     }
     const PATH: &str = "/etc/krb5.conf";
     if let Some(location) = Location::absolute(runtime, PATH) {
-        return read_location(location).ok();
+        return read_location(location).ok().inspect(|_| trace_source("krb5.conf", "mount"));
     }
     #[cfg(unix)]
     {
-        std::fs::read(PATH).ok()
+        std::fs::read(PATH).ok().inspect(|_| trace_source("krb5.conf", "os"))
     }
     #[cfg(not(unix))]
     None

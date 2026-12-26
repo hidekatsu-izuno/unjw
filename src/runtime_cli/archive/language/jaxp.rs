@@ -49,7 +49,7 @@ impl Defaults {
             && !defaults.malformed
             && let Some(path) = extra
         {
-            defaults.overlay(runtime, filesystem::Configuration::Guest(path), release);
+            defaults.overlay(runtime, filesystem::Configuration::Guest(path, "jaxp.properties", "additional"), release);
         }
         defaults
     }

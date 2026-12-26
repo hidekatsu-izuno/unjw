@@ -8,16 +8,20 @@ Linux・WSL でリポジトリ直下から順に実行する。JDK 25、Python 3
 tools/low-load cargo build --offline --locked --bin unjw
 tools/low-load bash tests/compare-sorted-match.sh
 tools/low-load bash tests/compare-recursive-loops.sh
+tools/low-load bash tests/compare-general-optimizations.sh
 tools/low-load python3 benchmarks/run_cli_bench.py
 tools/low-load python3 -B benchmarks/repeat_cli_bench.py string_regex
 tools/low-load python3 -B benchmarks/repeat_cli_bench.py gc_tree
 tools/low-load python3 -B benchmarks/repeat_cli_bench.py sieve
 tools/low-load python3 -B benchmarks/repeat_cli_bench.py graph_bfs
+tools/low-load python3 -B benchmarks/repeat_cli_bench.py sha256
+tools/low-load python3 -B benchmarks/repeat_cli_bench.py unicode_utf8
 tools/low-load python3 benchmarks/run_servlet_bench.py
 tools/low-load bash benchmarks/compare-kernels.sh
 tools/low-load python3 benchmarks/measure-auto-parallel.py
 ```
 
+- `compare-general-optimizations.sh` は Java 17・25 向けの Wasm を生成する。配列の範囲外、連結リストの集計、反復中の変更、型検査、丸めとオーバーフロー、サロゲートと不正 UTF-8 の扱いを OpenJDK と照合し、主要な変換が適用されたことも確認する。
 - `compare-sorted-match.sh` はローカルなリストの拡張 for、マップの検索、ソート、文字列生成、正規表現の出力と例外を OpenJDK と照合し、対象の最適化が適用されたことも確認する。
 - `run_cli_bench.py` は `Hello` と `CliBench` を使い、起動時間と 11 種の計算を測る。各計算は 20 回のウォームアップと 20 回の測定を行う。
 - `repeat_cli_bench.py` は指定した 1 種をプロセスの実行順を変えて 3 試行する。各 20 回のウォームアップ後に 100 回測定し、中央値と p95 を表示する。全測定値は `target/benchmarks/repeat_<処理名>.json` に保存する。同じ CliBench.java から以前に生成した互換性のある Wasm が手元にあれば、`--baseline-wasm ファイル名` で比較に加えられる。

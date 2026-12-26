@@ -142,6 +142,19 @@ pub mod image_storage {
     pub const BAND_OPTIONS: usize = 28;
     // ImageReaderFrame selector. Low bytes hold depth, color type and interlace.
     pub const PNG_HEADER: i32 = 5;
+    // ImagePngFields returns a presence flag and up to eight integer attributes.
+    pub mod png_fields {
+        pub const MODIFIED: i32 = 0;
+        pub const CREATED: i32 = 1;
+        pub const CHROMATICITY: i32 = 2;
+        pub const GAMMA: i32 = 3;
+        pub const INTENT: i32 = 4;
+        pub const SIGNIFICANT_BITS: i32 = 5;
+        pub const PROFILE: i32 = 6;
+        pub const SUGGESTED: i32 = 7;
+        // Negative selectors return sPLT entries. Entry i uses -1 - i.
+        pub const FIRST_SUGGESTED_ENTRY: i32 = -1;
+    }
     pub const PNG_PIXELS_X: i32 = 6;
     pub const PNG_PIXELS_Y: i32 = 7;
     // The high byte of PNG_HEADER stores 0 (absent), 1 (unknown), 2 (meter).
@@ -3017,6 +3030,7 @@ mod import_table {
         ImageSniff => "image-sniff" : [ARRAY_REF, I32] -> [I32],
         ImageReaderOpen => "image-reader-open" : [EXTERN_REF, ARRAY_REF] -> [EXTERN, I32, I32],
         ImagePngTextOpen => "image-png-text-open" : [EXTERN_REF, I32, I32] -> [EXTERN, I32, I32, I32],
+        ImagePngFields => "image-png-fields" : [EXTERN_REF, I32] -> [I32, I32, I32, I32, I32, I32, I32, I32, I32],
         ImagePngTextValue => "image-png-text-value" : [EXTERN_REF, I32, I32, I32, ARRAY_REF] -> [ARRAY_REF],
         ImagePngColors => "image-png-metadata-colors" : [EXTERN_REF, ARRAY_REF] -> [NULLABLE_ARRAY],
         ImageReaderFrame => "image-reader-frame" : [EXTERN_REF, I32, I32] -> [I32],

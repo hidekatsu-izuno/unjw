@@ -41,6 +41,10 @@ opt-level = 2
 [profile.dev.package.wasmtime-internal-cranelift]
 opt-level = 2
 
+# Guest array access and typed host calls also run on every invocation.
+[profile.dev.package.wasmtime]
+opt-level = 2
+
 [build-dependencies]
 encoding_rs = "0.8"
 

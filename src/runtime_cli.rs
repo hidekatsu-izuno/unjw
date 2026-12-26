@@ -144,6 +144,7 @@ pub fn run_with_launch_path(
     let mut vm_arguments = Vec::new();
     let mut assertion_arguments = Vec::new();
     let mut trailing = Vec::new();
+    let mut trace_config_sources = false;
     let mut aot_enabled = true;
     while let Some(arg) = args.next() {
         match arg.to_str() {
@@ -152,6 +153,7 @@ pub fn run_with_launch_path(
                 trailing.extend(args);
                 break;
             }
+            Some("--trace-config-sources") => trace_config_sources = true,
             Some("--no-aot-cache") => aot_enabled = false,
             Some("--ipp-uri") => archive::ipp::configure(args.next())?,
             Some("--aot-cache-dir") if cache_dir.is_none() => {
@@ -350,6 +352,7 @@ pub fn run_with_launch_path(
         }
     }
 
+    archive::filesystem::trace_config_sources(trace_config_sources);
     compute::configure(max_cpus);
     network.install()?;
     environment.extend(guest_env.unwrap_or_else(|| {

@@ -7,22 +7,24 @@ use crate::java::classfile::Number;
 const WIDTH: i32 = 8;
 type Ops = [(usize, Op)];
 
-fn invariant(op: &Op, idx: u16, locals: &mut Locals) -> Option<W<'static>> {
+fn invariant(op: &Op, idx: u16, local: &mut impl FnMut(u16, Value) -> u32) -> Option<W<'static>> {
     match op {
         Op::Constant(Number::Int(n)) => Some(W::I32Const(*n)),
-        Op::Load(Value::Int, slot) if *slot != idx => {
-            Some(W::LocalGet(locals.index(Location::Java(*slot), Value::Int)))
-        }
+        Op::Load(Value::Int, slot) if *slot != idx => Some(W::LocalGet(local(*slot, Value::Int))),
         _ => None,
     }
 }
 
-enum Action {
+pub(super) enum Action {
     Fill(W<'static>, W<'static>),
     Filter { zero: bool, sums: Vec<(u32, bool)> },
 }
 
-fn recognize(body: &Ops, idx: u16, locals: &mut Locals) -> Option<(u16, Action)> {
+fn recognize(
+    body: &Ops,
+    idx: u16,
+    local: &mut impl FnMut(u16, Value) -> u32,
+) -> Option<(u16, Action)> {
     use Op::*;
     use Value::{Int, Long, Ref};
     let [
@@ -56,11 +58,11 @@ fn recognize(body: &Ops, idx: u16, locals: &mut Locals) -> Option<(u16, Action)>
                     (_, Numeric { instructions, .. }),
                     (_, Store(Int, j)),
                 ] if *i == idx && *j == idx && matches!(instructions.as_slice(), [W::I32Add]) => {
-                    invariant(s, idx, locals)?
+                    invariant(s, idx, local)?
                 }
                 _ => return None,
             };
-            Some((*array, Action::Fill(invariant(val, idx, locals)?, stride)))
+            Some((*array, Action::Fill(invariant(val, idx, local)?, stride)))
         }
         [
             (
@@ -120,7 +122,7 @@ fn recognize(body: &Ops, idx: u16, locals: &mut Locals) -> Option<(u16, Action)>
                 {
                     return None;
                 }
-                sums.push((locals.index(Location::Java(*dst), Long), use_index));
+                sums.push((local(*dst, Long), use_index));
                 rest = tail;
             }
             (!sums.is_empty()).then_some((*array, Action::Filter { zero, sums }))
@@ -129,15 +131,19 @@ fn recognize(body: &Ops, idx: u16, locals: &mut Locals) -> Option<(u16, Action)>
     }
 }
 
-pub(super) fn emit<R: Read + Seek>(
+pub(super) struct Plan {
+    pub slot: u16,
+    pub counter: u32,
+    pub limit: W<'static>,
+    pub inclusive: bool,
+    pub action: Action,
+}
+
+pub(super) fn plan(
     ops: &Ops,
     exit: usize,
-    arrays: &BTreeMap<u16, (structured::HoistedArray, usize)>,
-    locals: &mut Locals,
-    link: &Linker<R>,
-    code: &mut Instructions,
-    loops: &mut Vec<usize>,
-) -> Option<()> {
+    local: &mut impl FnMut(u16, Value) -> u32,
+) -> Option<Plan> {
     let [
         (head, Op::Load(Value::Int, idx)),
         (_, bound),
@@ -166,14 +172,40 @@ pub(super) fn emit<R: Read + Seek>(
         W::I32GeS => false,
         _ => return None,
     };
-    let (slot, action) = recognize(body, *idx, locals)?;
+    let (slot, action) = recognize(body, *idx, local)?;
+    let limit = invariant(bound, *idx, local)?;
+    Some(Plan {
+        slot,
+        counter: local(*idx, Value::Int),
+        limit,
+        inclusive,
+        action,
+    })
+}
+
+pub(super) fn emit<R: Read + Seek>(
+    ops: &Ops,
+    exit: usize,
+    arrays: &BTreeMap<u16, (structured::HoistedArray, usize)>,
+    locals: &mut Locals,
+    link: &Linker<R>,
+    code: &mut Instructions,
+    loops: &mut Vec<usize>,
+) -> Option<()> {
+    let Plan {
+        slot,
+        counter,
+        limit,
+        inclusive,
+        action,
+    } = plan(ops, exit, &mut |slot, ty| {
+        locals.index(Location::Java(slot), ty)
+    })?;
     let (array, _) = arrays.get(&slot)?;
     let Some(Component::Primitive(kind @ (b'B' | b'Z'))) = link.classes.component(array.heap)
     else {
         return None;
     };
-    let limit = invariant(bound, *idx, locals)?;
-    let counter = locals.index(Location::Java(*idx), Value::Int);
     let end = locals.fresh_i32();
     let stride = locals.fresh_i32();
     let temp = locals.fresh_i32();

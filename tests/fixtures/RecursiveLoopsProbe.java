@@ -10,6 +10,11 @@ public class RecursiveLoopsProbe {
         return descend(n - 1, 5 * x - 3) + n;
     }
 
+    private static int recursiveSum(int n, int x) {
+        if (n == 0) return x * 3 + 1;
+        return recursiveSum(n - 1, x + 7) - recursiveSum(n - 1, x - 3) + x;
+    }
+
     private static int fail(int depth) {
         if (depth == 0) throw new IllegalArgumentException("leaf");
         return fail(depth - 1) + 1;
@@ -53,6 +58,7 @@ public class RecursiveLoopsProbe {
     }
 
     public static void main(String[] args) {
+        System.out.println(recursiveSum(7, 3));
         System.out.println(initial + "/" + initialized + "/" + descend(12, -14) + "/" + initialized);
         try {
             System.out.println(fail(4));

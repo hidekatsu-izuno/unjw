@@ -33,16 +33,13 @@ pub(super) struct Candidate {
 /// Check whether `method` is a direct-order trivial constructor of `class`
 /// whose parameters map 1-to-1 onto all instance fields `0..k` of `class`
 /// with matching Wasm value types.
-fn is_direct_order_trivial<R: Read + Seek>(
+pub(super) fn is_direct_order_trivial<R: Read + Seek>(
     class: u32,
     method: &MethodRef,
-    target: u32,
+    check_layout: bool,
     link: &Linker<R>,
 ) -> bool {
-    if method.name != CONSTRUCTOR
-        || !link.direct_method(target, method)
-        || link.classes.defined_identity(class).is_some()
-    {
+    if method.name != CONSTRUCTOR || link.classes.defined_identity(class).is_some() {
         return false;
     }
     let Some(file) = link.classes.file(class) else {
@@ -58,9 +55,7 @@ fn is_direct_order_trivial<R: Read + Seek>(
         .iter()
         .filter(|f| f.access & STATIC == 0)
         .collect();
-    if instance_fields.is_empty()
-        || instance_fields.iter().any(|f| f.access & VOLATILE != 0)
-    {
+    if instance_fields.is_empty() || instance_fields.iter().any(|f| f.access & VOLATILE != 0) {
         return false;
     }
     let Some(ctor) = file
@@ -111,7 +106,7 @@ fn is_direct_order_trivial<R: Read + Seek>(
         return false;
     }
     let wasm_fields: Vec<ValType> = link.classes.field_types(class).collect();
-    if wasm_fields.len() != instance_fields.len() {
+    if check_layout && wasm_fields.len() != instance_fields.len() {
         return false;
     }
     let mut expected_desc = String::from("(");
@@ -148,7 +143,7 @@ fn is_direct_order_trivial<R: Read + Seek>(
             d if d.starts_with(['L', '[']) => (Value::Ref(OBJECT), PAYLOAD),
             _ => return false,
         };
-        if *load_kind != expected_kind || wasm_fields[idx] != expected_wasm {
+        if *load_kind != expected_kind || check_layout && wasm_fields[idx] != expected_wasm {
             return false;
         }
         expected_desc.push_str(&field.descriptor);
@@ -184,7 +179,9 @@ pub(super) fn replace<R: Read + Seek>(
         if !matches!(call_slice, [W::Call(t)] if *t == candidate.target) {
             continue;
         }
-        if !is_direct_order_trivial(candidate.class, &candidate.method, candidate.target, link) {
+        if !link.direct_method(candidate.target, &candidate.method)
+            || !is_direct_order_trivial(candidate.class, &candidate.method, true, link)
+        {
             continue;
         }
         // Rewrite in place so `op_offsets` and `lines` remain exact.

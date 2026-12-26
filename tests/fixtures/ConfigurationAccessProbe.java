@@ -15,6 +15,8 @@ public class ConfigurationAccessProbe {
             case "jaxp":
                 return "file".equals(TransformerFactory.newInstance()
                     .getAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET)) ? 1 : 0;
+            case "security":
+                return "hidden".equals(java.security.Security.getProperty("keystore.type")) ? 1 : 0;
             case "none":
                 return 0;
             default:

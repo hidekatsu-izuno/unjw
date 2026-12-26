@@ -294,7 +294,6 @@ fn line<R: Read + Seek>(
     const BUILDER: u32 = 1;
     const BYTE: u32 = 2;
     const CURSOR: u32 = 3;
-    const PROGRESS: u32 = 4;
     let builder = linker.builtin_instance(Builtin::StringBuilder);
     let init = linker
         .construct(
@@ -323,17 +322,8 @@ fn line<R: Read + Seek>(
     )?;
     let pointer = virtual_call(RANDOM, "getFilePointer", "()J", linker)?;
     let seek = virtual_call(RANDOM, "seek", "(J)V", linker)?;
-    let read = (linker.classes.target_release() < 25)
-        .then(|| virtual_call(RANDOM, "read", "()I", linker))
-        .transpose()?;
-    let read_next = |linker: &mut Linker<R>, code: &mut Vec<W<'static>>| -> Result<()> {
-        if let Some(read) = read {
-            code.extend([W::LocalGet(0), W::Call(read)]);
-        } else {
-            read_single(random, PROGRESS, linker, code)?;
-        }
-        Ok(())
-    };
+    // Both the line body and CR lookahead must use the subclass's read().
+    let read = virtual_call(RANDOM, "read", "()I", linker)?;
     code.extend([
         W::StructNewDefault(builder),
         W::LocalTee(BUILDER),
@@ -341,7 +331,7 @@ fn line<R: Read + Seek>(
         W::Block(BlockType::Empty),
         W::Loop(BlockType::Empty),
     ]);
-    read_next(linker, code)?;
+    code.extend([W::LocalGet(0), W::Call(read)]);
     code.extend([
         W::LocalTee(BYTE),
         W::I32Const(-1),
@@ -359,7 +349,7 @@ fn line<R: Read + Seek>(
         W::Call(pointer),
         W::LocalSet(CURSOR),
     ]);
-    read_next(linker, code)?;
+    code.extend([W::LocalGet(0), W::Call(read)]);
     code.extend([
         W::I32Const(10),
         W::I32Ne,
@@ -391,5 +381,5 @@ fn line<R: Read + Seek>(
         W::Call(to_string),
         W::End,
     ]);
-    Ok(vec![PAYLOAD, ValType::I32, ValType::I64, ValType::I32])
+    Ok(vec![PAYLOAD, ValType::I32, ValType::I64])
 }

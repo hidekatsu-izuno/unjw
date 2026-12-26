@@ -304,7 +304,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 .data(&c)?
                 .and_then(|v| v.downcast_ref::<Arc<Source>>())
                 .context("PNG text input")?;
-            let Some(text) = png_text::Text::parse(&src.data, ignore != 0, release >= 11) else {
+            let Some(text) = png_text::Text::parse(&src.data, ignore != 0, release) else {
                 return Ok((None, -1, 0, 0));
             };
             let Some(text) = text else {

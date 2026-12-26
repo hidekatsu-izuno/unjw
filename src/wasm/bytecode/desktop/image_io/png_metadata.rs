@@ -21,6 +21,7 @@ const INDEX: u32 = 13;
 const ARGB: u32 = 14;
 const ENTRY: u32 = 15;
 const INDEX_ALPHA: u32 = 16;
+const FIRST_ATTR: u32 = 17;
 
 pub(super) fn wrap<R: Read + Seek>(
     class: u32,
@@ -371,6 +372,76 @@ pub(super) fn tree<R: Read + Seek>(
         field(class, 14 + kind, 0, b);
         b.extend([W::I32LtU, W::BrIf(0), W::End, W::End]);
     };
+    use crate::wasm::archive_runtime::image_storage::png_fields;
+    let load_fields = |kind: i32, l: &mut Linker<R>, b: &mut Vec<W<'static>>| {
+        field(class, 13, 0, b);
+        b.extend([
+            W::RefIsNull,
+            W::If(BlockType::Result(ValType::I32)),
+            W::I32Const(0),
+            W::Else,
+        ]);
+        field(class, 13, 0, b);
+        b.extend([
+            W::RefAsNonNull,
+            W::I32Const(kind),
+            W::Call(l.import(Import::ImagePngFields)),
+        ]);
+        for i in (0..8).rev() {
+            b.push(W::LocalSet(FIRST_ATTR + i));
+        }
+        b.extend([W::End, W::If(BlockType::Empty)]);
+    };
+    let dates = |native: bool, l: &mut Linker<R>, b: &mut Vec<W<'static>>| {
+        field(class, 13, 0, b);
+        b.extend([W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty)]);
+        if !native {
+            b.extend([W::RefNull(NULL_REF), W::LocalSet(GROUP)]);
+        }
+        for creation in [false, true] {
+            if creation && (native || l.classes.target_release() < 11) {
+                continue;
+            }
+            load_fields(
+                if creation {
+                    png_fields::CREATED
+                } else {
+                    png_fields::MODIFIED
+                },
+                l,
+                b,
+            );
+            if !native {
+                b.extend([W::LocalGet(GROUP), W::RefIsNull, W::If(BlockType::Empty)]);
+                b.extend(create(GROUP, literal("Document", l)));
+                b.extend(attach(ROOT, GROUP));
+                b.push(W::End);
+            }
+            let tag = if native {
+                "tIME"
+            } else if creation {
+                "ImageCreationTime"
+            } else {
+                "ImageModificationTime"
+            };
+            b.extend(create(ITEM, literal(tag, l)));
+            for (i, name) in ["year", "month", "day", "hour", "minute", "second"]
+                .iter()
+                .enumerate()
+            {
+                b.extend([
+                    W::LocalGet(ITEM),
+                    literal(name, l),
+                    W::LocalGet(FIRST_ATTR + i as u32),
+                    W::Call(number),
+                    W::Call(attr),
+                ]);
+            }
+            b.extend(attach(if native { ROOT } else { GROUP }, ITEM));
+            b.push(W::End);
+        }
+        b.push(W::End);
+    };
     b.extend(create(ROOT, W::LocalGet(1)));
     b.extend([
         literal(NATIVE, l),
@@ -430,6 +501,81 @@ pub(super) fn tree<R: Read + Seek>(
     b.extend(attach(ROOT, ITEM));
     b.push(W::End);
     palette("PLTE", "PLTEEntry", ROOT, l, b);
+    for (kind, tag, names) in [
+        (
+            png_fields::CHROMATICITY,
+            "cHRM",
+            &[
+                "whitePointX",
+                "whitePointY",
+                "redX",
+                "redY",
+                "greenX",
+                "greenY",
+                "blueX",
+                "blueY",
+            ][..],
+        ),
+        (png_fields::GAMMA, "gAMA", &["value"][..]),
+    ] {
+        load_fields(kind, l, b);
+        b.extend(create(ITEM, literal(tag, l)));
+        for (i, name) in names.iter().enumerate() {
+            b.extend([
+                W::LocalGet(ITEM),
+                literal(name, l),
+                W::LocalGet(FIRST_ATTR + i as u32),
+                W::Call(number),
+                W::Call(attr),
+            ]);
+        }
+        b.extend(attach(ROOT, ITEM));
+        b.push(W::End);
+    }
+    let packet_name = |kind, key, l: &mut Linker<R>, b: &mut Vec<W<'static>>| {
+        b.extend([W::LocalGet(ITEM), literal(key, l)]);
+        field(class, 13, 0, b);
+        b.extend([
+            W::RefAsNonNull,
+            W::I32Const(kind),
+            W::I32Const(0),
+            W::I32Const(0),
+        ]);
+        b.extend(standard::text(1, l.runtime_string(), chars));
+        b.extend([
+            W::Call(l.import(Import::ImagePngTextValue)),
+            W::StructNew(l.runtime_string()),
+            W::Call(attr),
+        ]);
+    };
+    load_fields(png_fields::PROFILE, l, b);
+    b.extend(create(ITEM, literal("iCCP", l)));
+    packet_name(png_fields::PROFILE, "profileName", l, b);
+    b.extend([
+        W::LocalGet(ITEM),
+        literal("compressionMethod", l),
+        literal("deflate", l),
+        W::Call(attr),
+        W::LocalGet(ITEM),
+    ]);
+    field(class, 13, 0, b);
+    b.extend([
+        W::RefAsNonNull,
+        W::I32Const(png_fields::PROFILE),
+        W::I32Const(0),
+        W::I32Const(1),
+        W::I32Const(0),
+        W::ArrayNewDefault(l.classes.load("[B")?),
+        W::Call(l.import(Import::ImagePngTextValue)),
+        W::Call(virtual_call(
+            node,
+            "setUserObject",
+            "(Ljava/lang/Object;)V",
+            l,
+        )?),
+    ]);
+    b.extend(attach(ROOT, ITEM));
+    b.push(W::End);
     text(1, true, l, b);
     b.extend([W::LocalGet(UNIT), W::If(BlockType::Empty)]);
     b.extend(create(ITEM, literal("pHYs", l)));
@@ -450,7 +596,118 @@ pub(super) fn tree<R: Read + Seek>(
     ]);
     b.extend(attach(ROOT, ITEM));
     b.push(W::End);
+    load_fields(png_fields::SIGNIFICANT_BITS, l, b);
+    b.extend(create(GROUP, literal("sBIT", l)));
+    b.extend(attach(ROOT, GROUP));
+    for (color, name, components) in [
+        (0, "sBIT_Grayscale", &["gray"][..]),
+        (2, "sBIT_RGB", &["red", "green", "blue"][..]),
+        (3, "sBIT_Palette", &["red", "green", "blue"][..]),
+        (4, "sBIT_GrayAlpha", &["gray", "alpha"][..]),
+        (6, "sBIT_RGBAlpha", &["red", "green", "blue", "alpha"][..]),
+    ] {
+        b.extend(condition(COLOR, color));
+        b.push(W::If(BlockType::Empty));
+        b.extend(create(ITEM, literal(name, l)));
+        for (i, component) in components.iter().enumerate() {
+            b.extend([
+                W::LocalGet(ITEM),
+                literal(component, l),
+                W::LocalGet(FIRST_ATTR + i as u32),
+                W::Call(number),
+                W::Call(attr),
+            ]);
+        }
+        b.extend(attach(GROUP, ITEM));
+        b.push(W::End);
+    }
+    b.push(W::End);
+    load_fields(png_fields::SUGGESTED, l, b);
+    b.extend(create(ITEM, literal("sPLT", l)));
+    b.extend(attach(ROOT, ITEM));
+    packet_name(png_fields::SUGGESTED, "name", l, b);
+    let count = FIRST_ATTR + 7;
+    b.extend([
+        W::LocalGet(ITEM),
+        literal("sampleDepth", l),
+        W::LocalGet(FIRST_ATTR),
+        W::Call(number),
+        W::Call(attr),
+        W::LocalGet(FIRST_ATTR + 1),
+        W::LocalTee(count),
+        W::If(BlockType::Empty),
+        W::I32Const(0),
+        W::LocalSet(INDEX),
+        W::Loop(BlockType::Empty),
+    ]);
+    field(class, 13, 0, b);
+    b.extend([
+        W::RefAsNonNull,
+        W::I32Const(png_fields::FIRST_SUGGESTED_ENTRY),
+        W::LocalGet(INDEX),
+        W::I32Sub,
+        W::Call(l.import(Import::ImagePngFields)),
+        W::Drop,
+        W::Drop,
+        W::Drop,
+    ]);
+    for i in (0..5).rev() {
+        b.push(W::LocalSet(FIRST_ATTR + i));
+    }
+    // The entry count came from this immutable, validated packet.
+    b.push(W::Drop);
+    b.extend(create(ENTRY, literal("sPLTEntry", l)));
+    for (i, key) in ["index", "red", "green", "blue", "alpha", "frequency"]
+        .iter()
+        .enumerate()
+    {
+        let slot = if i == 0 {
+            INDEX
+        } else {
+            FIRST_ATTR + i as u32 - 1
+        };
+        b.extend([
+            W::LocalGet(ENTRY),
+            literal(key, l),
+            W::LocalGet(slot),
+            W::Call(number),
+            W::Call(attr),
+        ]);
+    }
+    b.extend(attach(ITEM, ENTRY));
+    b.extend([
+        W::LocalGet(INDEX),
+        W::I32Const(1),
+        W::I32Add,
+        W::LocalTee(INDEX),
+        W::LocalGet(count),
+        W::I32LtU,
+        W::BrIf(0),
+        W::End,
+        W::End,
+        W::End,
+    ]);
+    load_fields(png_fields::INTENT, l, b);
+    b.extend(create(ITEM, literal("sRGB", l)));
+    b.extend([W::LocalGet(ITEM), literal("renderingIntent", l)]);
+    for (value, name) in ["Perceptual", "Relative colorimetric", "Saturation"]
+        .iter()
+        .enumerate()
+    {
+        b.extend(condition(FIRST_ATTR, value as i32));
+        b.extend([W::If(string_if), literal(name, l), W::Else]);
+    }
+    b.extend([
+        literal("Absolute colorimetric", l),
+        W::End,
+        W::End,
+        W::End,
+        W::Call(attr),
+    ]);
+    b.extend(attach(ROOT, ITEM));
+    b.push(W::End);
     text(0, true, l, b);
+    dates(true, l, b);
     b.extend([W::LocalGet(TRANSPARENCY), W::If(BlockType::Empty)]);
     b.extend(create(GROUP, literal("tRNS", l)));
     b.extend(attach(ROOT, GROUP));
@@ -545,8 +802,11 @@ pub(super) fn tree<R: Read + Seek>(
         ("Transparency", &[("Alpha", "")]),
     ] {
         if group == "Transparency" {
-            field(class, 13, 0, b);
-            b.extend([W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty)]);
+            dates(false, l, b);
+            field(class, 14, 0, b);
+            field(class, 15, 0, b);
+            field(class, 16, 0, b);
+            b.extend([W::I32Or, W::I32Or, W::If(BlockType::Empty)]);
             b.extend(create(GROUP, literal("Text", l)));
             b.extend(attach(ROOT, GROUP));
             for kind in 0..3 {
@@ -557,6 +817,22 @@ pub(super) fn tree<R: Read + Seek>(
         b.extend(create(GROUP, literal(group, l)));
         b.extend(attach(ROOT, GROUP));
         for &(tag, value) in items {
+            if tag == "BlackIsZero" {
+                load_fields(png_fields::GAMMA, l, b);
+                b.extend(create(ITEM, literal("Gamma", l)));
+                b.extend([
+                    W::LocalGet(ITEM),
+                    literal("value", l),
+                    W::LocalGet(FIRST_ATTR),
+                    W::F32ConvertI32S,
+                    W::F32Const(1e-5f32.into()),
+                    W::F32Mul,
+                    W::Call(float),
+                    W::Call(attr),
+                ]);
+                b.extend(attach(GROUP, ITEM));
+                b.push(W::End);
+            }
             let metric = matches!(tag, "HorizontalPixelSize" | "VerticalPixelSize");
             if metric {
                 b.extend(condition(UNIT, 2));
@@ -668,6 +944,35 @@ pub(super) fn tree<R: Read + Seek>(
             }
         }
         match group {
+            "Data" => {
+                load_fields(png_fields::SIGNIFICANT_BITS, l, b);
+                b.extend(create(ITEM, literal("SignificantBitsPerSample", l)));
+                b.extend(attach(GROUP, ITEM));
+                // Indexed samples describe the three palette components even
+                // when the color table also carries a transparency key.
+                b.extend([
+                    W::LocalGet(ITEM),
+                    literal("value", l),
+                    W::LocalGet(FIRST_ATTR),
+                    W::Call(number),
+                ]);
+                for i in 1..4 {
+                    b.extend([
+                        W::LocalGet(FIRST_ATTR + 4),
+                        W::I32Const(i),
+                        W::I32GtU,
+                        W::If(string_if),
+                        literal(" ", l),
+                        W::LocalGet(FIRST_ATTR + i as u32),
+                        W::Call(number),
+                        W::Call(l.concatenate_strings(2)),
+                        W::Else,
+                        literal("", l),
+                        W::End,
+                    ]);
+                }
+                b.extend([W::Call(l.concatenate_strings(4)), W::Call(attr), W::End]);
+            }
             "Chroma" => palette("Palette", "PaletteEntry", GROUP, l, b),
             "Transparency" => {
                 b.extend([W::LocalGet(TRANSPARENCY), W::If(BlockType::Empty)]);
@@ -711,6 +1016,15 @@ pub(super) fn tree<R: Read + Seek>(
         ValType::I32,
         ValType::I32,
         PAYLOAD,
+        ValType::I32,
+        // Fixed-width PNG attributes returned in a single host call.
+        ValType::I32,
+        ValType::I32,
+        ValType::I32,
+        ValType::I32,
+        ValType::I32,
+        ValType::I32,
+        ValType::I32,
         ValType::I32,
     ])
 }

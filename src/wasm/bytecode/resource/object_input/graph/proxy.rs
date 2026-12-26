@@ -184,9 +184,7 @@ pub(super) fn read<R: Read + Seek>(
         W::I32LtS,
         W::If(BlockType::Empty),
     ]);
-    code.extend(exceptions::throw_new(
-        linker.exception(Builtin::NegativeArraySizeException),
-    ));
+    fail(CORRUPTED, "negative proxy interface count", linker, code);
     code.extend([
         W::End,
         W::LocalGet(count),

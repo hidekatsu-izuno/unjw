@@ -1,9 +1,10 @@
-//! Preserve text independently of the reader and its pixel stream. Keep
-//! compressed entries compressed between requests for a metadata tree.
+//! Preserve PNG ancillary data independently of the reader and its pixels.
+//! Store compressed profiles and text as supplied until a tree is requested.
 use super::super::http::char_array;
 use super::*;
 use std::io::Write;
 use std::sync::Arc;
+use unjw::wasm::archive_runtime::zoned_date_time as time;
 use wasmtime::error::Context;
 
 const NAMES: [[u8; 4]; 3] = [*b"tEXt", *b"iTXt", *b"zTXt"];
@@ -11,7 +12,70 @@ const LIMIT: usize = 262_144;
 
 #[derive(Default)]
 pub(super) struct Text {
+    profile: Option<(bool, NamedPacket)>,
+    suggested: Option<NamedPacket>,
+    significant: Option<(png::ColorType, [u8; 4])>,
+    gamma: Option<u32>,
+    intent: Option<u8>,
+    chromaticity: Option<[u32; 8]>,
+    modified: Option<[u8; 7]>,
+    created: Option<[i32; 6]>,
     pub(super) groups: [Vec<Vec<u8>>; 3],
+}
+
+// iCCP and sPLT both start with a NUL-terminated Latin-1 name and a
+// one-byte descriptor (compression method or sample depth).
+struct NamedPacket {
+    bytes: Vec<u8>,
+    name_len: usize,
+}
+
+impl NamedPacket {
+    fn parse(packet: &[u8]) -> Option<Self> {
+        let mut tail = packet;
+        let name_len = terminated(&mut tail)?.len();
+        if !(1..=79).contains(&name_len) || tail.len() < 2 {
+            return None;
+        }
+        Some(Self {
+            bytes: packet.to_vec(),
+            name_len,
+        })
+    }
+
+    fn descriptor(&self) -> u8 {
+        self.bytes[self.name_len + 1]
+    }
+
+    fn payload(&self) -> &[u8] {
+        &self.bytes[self.name_len + 2..]
+    }
+
+    fn entry_size(&self) -> Option<usize> {
+        match self.descriptor() {
+            8 => Some(6),
+            16 => Some(10),
+            _ => None,
+        }
+    }
+
+    fn entry(&self, index: usize) -> Option<[i32; 8]> {
+        let size = self.entry_size()?;
+        let bytes = self
+            .payload()
+            .get(index.checked_mul(size)?..)?
+            .get(..size)?;
+        let mut values = [0; 8];
+        for (i, out) in values[..4].iter_mut().enumerate() {
+            *out = if size == 6 {
+                i32::from(bytes[i])
+            } else {
+                i32::from(u16::from_be_bytes([bytes[2 * i], bytes[2 * i + 1]]))
+            };
+        }
+        values[4] = i32::from(u16::from_be_bytes([bytes[size - 2], bytes[size - 1]]));
+        Some(values)
+    }
 }
 
 struct Fields<'a> {
@@ -82,12 +146,43 @@ fn inflated(input: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
+// The standard tree reports the calendar fields as written, even if the
+// text has a nonzero offset. A later invalid date leaves the last valid one.
+fn creation_time(bytes: &[u8], release: i32) -> Option<[i32; 6]> {
+    if !bytes.is_ascii() {
+        return None;
+    }
+    let units: Vec<_> = bytes.iter().copied().map(u16::from).collect();
+    let (date, _) = [
+        time::RFC_1123,
+        time::ISO_OPTIONAL_DATE_TIME,
+        time::LOCAL_DATE_TIME_PARSE,
+    ]
+    .into_iter()
+    .find_map(|mode| time::parse(&units, mode, release).ok())?;
+    Some(
+        [
+            time::YEAR,
+            time::MONTH,
+            time::DAY,
+            time::HOUR,
+            time::MINUTE,
+            time::SECOND,
+        ]
+        .map(|field| date.field(field) as i32),
+    )
+}
+
+fn significant_channels(color: png::ColorType) -> usize {
+    if color == png::ColorType::Indexed {
+        3
+    } else {
+        color.samples()
+    }
+}
+
 impl Text {
-    pub(super) fn parse(
-        data: &[u8],
-        ignore: bool,
-        after_pixels: bool,
-    ) -> Option<Option<Arc<Self>>> {
+    pub(super) fn parse(data: &[u8], ignore: bool, release: i32) -> Option<Option<Arc<Self>>> {
         if ignore && data.get(25) != Some(&3) {
             return Some(None);
         }
@@ -95,7 +190,7 @@ impl Text {
         let mut text = Text::default();
         while let Some(header) = chunks.get(..8) {
             let name = &header[4..];
-            if name == b"IEND" || (!after_pixels && name == b"IDAT") {
+            if name == b"IEND" || (release < 11 && name == b"IDAT") {
                 break;
             }
             let len = u32::from_be_bytes(header[..4].try_into().ok()?) as usize;
@@ -104,6 +199,46 @@ impl Text {
             };
             let packet = &chunks[8..8 + len];
             chunks = rest;
+            match name {
+                b"tIME" => text.modified = Some(packet.try_into().ok()?),
+                b"iCCP" => {
+                    let profile = NamedPacket::parse(packet)?;
+                    if profile.descriptor() != 0 {
+                        return None;
+                    }
+                    text.profile = Some((matches!(data.get(25), Some(0 | 4)), profile));
+                }
+                b"sPLT" => {
+                    let palette = NamedPacket::parse(packet)?;
+                    if palette.payload().len() % palette.entry_size()? != 0 {
+                        return None;
+                    }
+                    text.suggested = Some(palette);
+                }
+                b"sBIT" => {
+                    let color = png::ColorType::from_u8(*data.get(25)?)?;
+                    let mut bits = [0; 4];
+                    if packet.len() != significant_channels(color) {
+                        return None;
+                    }
+                    bits[..packet.len()].copy_from_slice(packet);
+                    text.significant = Some((color, bits));
+                }
+                b"gAMA" => text.gamma = Some(u32::from_be_bytes(packet.try_into().ok()?)),
+                b"sRGB" => {
+                    let &[intent @ 0..=3] = packet else {
+                        return None;
+                    };
+                    text.intent = Some(intent);
+                }
+                b"cHRM" => {
+                    let bytes: &[u8; 32] = packet.try_into().ok()?;
+                    text.chromaticity = Some(std::array::from_fn(|i| {
+                        u32::from_be_bytes(bytes[4 * i..4 * i + 4].try_into().unwrap())
+                    }));
+                }
+                _ => {}
+            }
             let Some(group) = NAMES.iter().position(|n| n == name) else {
                 continue;
             };
@@ -111,30 +246,142 @@ impl Text {
                 continue;
             }
             let entry = fields(group, packet)?;
+            let expanded = if entry.compressed {
+                Some(inflated(entry.content)?)
+            } else {
+                None
+            };
+            let value = expanded.as_deref().unwrap_or(entry.content);
+            if entry.keyword == b"Creation Time" && release >= 11 {
+                text.created = creation_time(value, release).or(text.created);
+            }
             if entry.compressed {
-                let value = inflated(entry.content)?;
                 if value.len() == LIMIT {
                     // Re-saving must not restore bytes beyond the JDK limit.
                     let prefix = packet[..packet.len() - entry.content.len()].to_vec();
                     let mut encoder =
                         flate2::write::ZlibEncoder::new(prefix, flate2::Compression::default());
-                    encoder.write_all(&value).ok()?;
+                    encoder.write_all(value).ok()?;
                     text.groups[group].push(encoder.finish().ok()?);
                     continue;
                 }
             }
             text.groups[group].push(packet.to_vec());
         }
-        Some(
-            text.groups
-                .iter()
-                .any(|g| !g.is_empty())
-                .then(|| Arc::new(text)),
-        )
+        let present = text.modified.is_some()
+            || text.profile.is_some()
+            || text.suggested.is_some()
+            || text.significant.is_some()
+            || text.gamma.is_some()
+            || text.chromaticity.is_some()
+            || text.intent.is_some()
+            || text.groups.iter().any(|g| !g.is_empty());
+        Some(present.then(|| Arc::new(text)))
+    }
+
+    // Color-space chunks must precede PLTE, which is emitted by write_header.
+    pub(super) fn color_info(&self, info: &mut png::Info<'_>) {
+        use png::{ScaledFloat, SrgbRenderingIntent::*};
+        info.source_gamma = self.gamma.map(ScaledFloat::from_scaled);
+        info.source_chromaticities = self.chromaticity.map(|values| {
+            let [wx, wy, rx, ry, gx, gy, bx, by] = values.map(ScaledFloat::from_scaled);
+            png::SourceChromaticities {
+                white: (wx, wy),
+                red: (rx, ry),
+                green: (gx, gy),
+                blue: (bx, by),
+            }
+        });
+        info.srgb = self.intent.map(|i| {
+            [
+                Perceptual,
+                RelativeColorimetric,
+                Saturation,
+                AbsoluteColorimetric,
+            ][i as usize]
+        });
+    }
+
+    pub(super) fn profile_packet(&self, color: png::ColorType) -> Option<&[u8]> {
+        let (gray, packet) = self.profile.as_ref()?;
+        let target_gray = matches!(
+            color,
+            png::ColorType::Grayscale | png::ColorType::GrayscaleAlpha
+        );
+        (self.intent.is_none() && *gray == target_gray).then_some(packet.bytes.as_slice())
+    }
+
+    pub(super) fn significant_bits(
+        &self,
+        color: png::ColorType,
+        depth: png::BitDepth,
+    ) -> Option<&[u8]> {
+        let (source, values) = self.significant.as_ref()?;
+        let bits = &values[..significant_channels(color)];
+        let max = if color == png::ColorType::Indexed {
+            8
+        } else {
+            depth as u8
+        };
+        (*source == color && bits.iter().all(|v| (1..=max).contains(v))).then_some(bits)
+    }
+
+    fn attributes(&self, group: i32) -> Option<[i32; 8]> {
+        use unjw::wasm::archive_runtime::image_storage::png_fields::*;
+        let mut result = [0; 8];
+        match group {
+            MODIFIED => {
+                let [hi, lo, m, d, h, min, s] = self.modified?;
+                result[..6].copy_from_slice(
+                    &[
+                        u16::from_be_bytes([hi, lo]),
+                        m.into(),
+                        d.into(),
+                        h.into(),
+                        min.into(),
+                        s.into(),
+                    ]
+                    .map(i32::from),
+                );
+            }
+            SUGGESTED => {
+                let palette = self.suggested.as_ref()?;
+                result[0] = i32::from(palette.descriptor());
+                result[1] = (palette.payload().len() / palette.entry_size()?) as i32;
+            }
+            n if n < 0 => {
+                return self
+                    .suggested
+                    .as_ref()?
+                    .entry((FIRST_SUGGESTED_ENTRY - n) as usize);
+            }
+            PROFILE => {
+                self.profile.as_ref()?;
+            }
+            SIGNIFICANT_BITS => {
+                let (color, bits) = self.significant?;
+                result[..4].copy_from_slice(&bits.map(i32::from));
+                result[4] = significant_channels(color) as i32;
+            }
+            CREATED => result[..6].copy_from_slice(&self.created?),
+            GAMMA => result[0] = self.gamma? as i32,
+            INTENT => result[0] = i32::from(self.intent?),
+            CHROMATICITY => result = self.chromaticity?.map(|v| v as i32),
+            _ => return None,
+        }
+        Some(result)
     }
 
     pub(super) fn write<W: Write>(&self, writer: &mut png::Writer<W>) -> Result<()> {
+        if let Some(palette) = &self.suggested {
+            writer.write_chunk(png::chunk::ChunkType(*b"sPLT"), &palette.bytes)?;
+        }
         for i in [1, 0, 2] {
+            if i == 2
+                && let Some(packet) = &self.modified
+            {
+                writer.write_chunk(png::chunk::ChunkType(*b"tIME"), packet)?;
+            }
             for packet in &self.groups[i] {
                 writer.write_chunk(png::chunk::ChunkType(NAMES[i]), packet)?;
             }
@@ -160,6 +407,19 @@ pub(super) fn get<T>(
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         MODULE,
+        Import::ImagePngFields.name(),
+        |c: Caller<'_, T>, handle: Rooted<ExternRef>, group: i32| -> Result<_> {
+            let metadata = handle
+                .data(&c)?
+                .and_then(|v| v.downcast_ref::<Arc<Text>>())
+                .context("PNG metadata")?;
+            let values = metadata.attributes(group);
+            let [a, b, c, d, e, f, g, h] = values.unwrap_or_default();
+            Ok((i32::from(values.is_some()), a, b, c, d, e, f, g, h))
+        },
+    )?;
+    linker.func_wrap(
+        MODULE,
         Import::ImagePngTextValue.name(),
         |mut c: Caller<'_, T>,
          handle: Rooted<ExternRef>,
@@ -169,6 +429,26 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          template: GuestArray|
          -> Result<GuestArray> {
             let text = get(&c, Some(handle))?.context("missing PNG text")?;
+            use unjw::wasm::archive_runtime::image_storage::png_fields;
+            if matches!(group, png_fields::PROFILE | png_fields::SUGGESTED) {
+                let packet = if group == png_fields::PROFILE {
+                    &text.profile.as_ref().context("missing PNG profile")?.1
+                } else {
+                    text.suggested.as_ref().context("missing PNG palette")?
+                };
+                return match column {
+                    0 => char_array(
+                        &mut c,
+                        &template,
+                        packet.bytes[..packet.name_len]
+                            .iter()
+                            .copied()
+                            .map(u16::from),
+                    ),
+                    1 => bytes_array(&mut c, &template, packet.payload()),
+                    _ => Err(wasmtime::format_err!("invalid PNG packet field")),
+                };
+            }
             let entry = text
                 .groups
                 .get(group as usize)

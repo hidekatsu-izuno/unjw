@@ -35,7 +35,7 @@ fn normalized(name: &str) -> &str {
 impl KeyTabConfig {
     fn load(runtime: &Runtime, paths: &[Option<String>], release: i32) -> Self {
         let data = if let Some(file) = &paths[1] {
-            read(runtime, file, release)
+            read(runtime, file, release).inspect(|_| filesystem::trace_source("krb5.conf", "explicit"))
         } else {
             filesystem::default_krb5_config(runtime, paths[4].as_deref(), release)
         };

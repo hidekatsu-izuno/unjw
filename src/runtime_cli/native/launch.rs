@@ -291,6 +291,7 @@ fn serve(app: &'static Application) -> Result<ExitCode, String> {
                     .ok_or("--allow-net requires HOST[:PORT] or CIDR")?;
                 network.add(spec.to_str().ok_or("--allow-net requires UTF-8")?)?;
             }
+            Some("--trace-config-sources") => archive::filesystem::trace_config_sources(true),
             Some("--ipp-uri") => archive::ipp::configure(args.next())?,
             Some("--max-locales") if max_locales.is_none() => {
                 max_locales = Some(runtime_cli::parse_max_locales(args.next())?);
@@ -309,7 +310,7 @@ fn serve(app: &'static Application) -> Result<ExitCode, String> {
             }
             Some("--help" | "-h") => {
                 println!(
-                    "Usage: <server> [--ipp-uri URI] [--listen ADDRESS] [--context-path PATH] [--max-locales COUNT]"
+                    "Usage: <server> [--trace-config-sources] [--ipp-uri URI] [--listen ADDRESS] [--context-path PATH] [--max-locales COUNT]"
                 );
                 return Ok(ExitCode::SUCCESS);
             }

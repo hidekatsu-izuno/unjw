@@ -122,6 +122,7 @@ impl Settings {
 
     fn load(runtime: &Runtime, release: i32) -> Self {
         let mut settings = Self::defaults(release);
+        filesystem::trace_source("java.security", "runtime");
         let (home, explicit) = runtime.startup_java_home();
         if !home.is_empty() {
             let dir = if release == 8 { "lib" } else { "conf" };
@@ -133,7 +134,7 @@ impl Settings {
                 )
                 .is_ok_and(|(prefix, _, _)| !prefix.is_empty())
             {
-                settings.read(runtime, release, path, true);
+                settings.read(runtime, release, path, true, if explicit { "java-home" } else { "mount" });
             }
         }
         if settings.error != 0
@@ -163,13 +164,13 @@ impl Settings {
                 settings.values.clear();
             }
             if let Some(path) = path {
-                settings.read(runtime, release, path, replace);
+                settings.read(runtime, release, path, replace, if replace { "replacement" } else { "additional" });
             }
         }
         settings
     }
 
-    fn read(&mut self, runtime: &Runtime, release: i32, path: String, replace: bool) {
+    fn read(&mut self, runtime: &Runtime, release: i32, path: String, replace: bool, source: &'static str) {
         enum Task {
             Open(String),
             Denied,
@@ -204,7 +205,7 @@ impl Settings {
             let mut entries = Vec::new();
             let result = filesystem::read_properties(
                 runtime,
-                Configuration::Guest(&absolute),
+                Configuration::Guest(&absolute, "java.security", if root { source } else { "include" }),
                 release,
                 |(key, value)| {
                     let Ok(key) = String::from_utf16(&key) else {

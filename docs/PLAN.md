@@ -422,6 +422,8 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 
 Linux で Java 8・11・17・21・25 の 5 版を検査した。ログ 15、プロキシ 15、JAXP 60 の計 90 ケースで、ゲストの設定ファイルと利用者別ファイルの両経路を OpenJDK と照合した。別途、各版で利用者別設定と既定の保存先を検査した。起動後の `java.home` 変更、`unjw.config.json`、相対指定の `XDG_CONFIG_HOME`、ファイル削除後の復帰、リンク、FIFO、Preferences を含む。
 
+**設定の取得元**　`unjw run --trace-config-sources` または設定ファイルの `"run": ["--trace-config-sources"]` で有効にする。ログ、ネットワーク、JAXP、セキュリティ、EL、Kerberos の設定を読み込んだ時点で、標準エラーに `unjw config logging.properties user` のように固定の設定名と取得元だけを出す。利用者のパス、プロパティ名、値は出さない。既定は無効。設定を先読みせず、空ファイルも読込成功として扱う。複数の設定を重ねた場合は読み込んだ順に出力する。個々の設定値が有効になったかどうかは示さない。[取得元の検査](../tests/check-configuration-sources.sh)で標準エラー全体を照合する。
+
 **設定ファイルの初回アクセス**　[Linux でのアクセス計測](../tests/check-configuration-access.sh) では、3 種の API をリンクした同じアプリを各版で 8 回、計 40 回起動した。ゲストのディレクトリーと通信の許可を空にし、CLI には空の `PATH` と読み取り専用ホームを渡した。`JAVA_HOME` は渡さない。利用者設定がある場合は `inotify` で対象ディレクトリーを監視した。API を使わないプロセスは設定ファイルを開かなかった。いずれか 1 種を 65 回呼んだ場合、対応するファイルだけを 1 回開いた。ホームに設定ディレクトリーは作られなかった。監視したのは利用者設定配下であり、ホスト全体のファイルアクセスではない。
 
 下表は共有デバッグ CLI での 5 版の中央値。初回は API の初期化、再参照は後続 64 回の 1 回あたり平均を含む。ネットワークは URI の作成を計測外とし、JAXP は毎回ファクトリーを生成した。利用者設定は各 1 キーで、同梱設定とは内容が異なる。値の差から圧縮の効果は判断できない。
@@ -5982,7 +5984,11 @@ PNG の `pHYs` がある場合は X・Y の密度と単位を保持し、標準�
 
 **PNG のテキスト**　[ランタイムのテキスト処理](../src/runtime_cli/archive/image_io/png_text.rs) は `tEXt` と `zTXt` を Latin-1、`iTXt` の本文と翻訳キーワードを UTF-8 として扱う。メタデータを取得したときだけテキストを保存し、圧縮された本文は圧縮状態で保持する。メタデータのリセットで参照を外す。圧縮本文は全版で 1 件あたり展開後 256 KiB に制限し、保存し直しても超過部分を復元しない。[OpenJDK 21.0.2 との差](ISSUES_OpenJDK.md#png-text-limit) がある。
 
-Java 8 は最初の `IDAT` より前を読み、11 以降は画像データの後のテキストも読む。`ignoreMetadata=true` の場合、インデックス画像のみ `tEXt` を残し、他の画像ではテキストと解像度を省く。11 以降はこの場合もグレー・RGB の透過色を残す。`mergeTree` による編集、作成日時の標準ツリーへの変換、その他の付加情報は残る。
+Java 8 は最初の `IDAT` より前を読み、11 以降は画像データの後のテキストも読む。`ignoreMetadata=true` の場合、インデックス画像のみ `tEXt` を残し、他の画像ではテキストと解像度を省く。11 以降はこの場合もグレー・RGB の透過色を残す。`mergeTree` による編集、[背景色の番号と色表の並べ替え](ISSUES_OpenJDK.md#png-background-index)、その他の付加情報は残る。
+
+**PNG の有効ビット数・埋め込みプロファイル・推奨パレット**　[比較試験](../tests/fixtures/ImagePngTextProbe.java)で OpenJDK 21・25 と照合した。`sBIT` はグレー・RGB・パレット・グレー＋アルファ・RGBA の各成分の有効ビット数をネイティブツリーと標準ツリーに反映する。[別の画像型に適用する場合の問題](ISSUES_OpenJDK.md#png-incompatible-sbit)は別途記録した。`iCCP` はプロファイル名と圧縮済みデータを保持し、ツリーの `getUserObject()` は独立したバイト配列を返す。書き出す際は `iCCP` と `sBIT` を色表の前に置く。`sPLT` は最後の推奨パレットを使い、8・16 ビットの色とアルファ、16 ビットの頻度を保持する。深度 4 は `IIOException` になる。
+
+**PNG の日時と色情報**　[メタデータ比較](../tests/fixtures/ImagePngTextProbe.java)（`tests/compare-image-io.sh --png-text`）で、`tIME` と標準ツリーの `ImageModificationTime`、テキストの `Creation Time` と `ImageCreationTime` を区別する。Java 11 以降の設定では RFC 1123 と ISO 形式を既存の日時処理で解析し、最後に有効だった日時の時分秒をオフセット変換せずに保持する。`gAMA`、`cHRM`、`sRGB` はパレットより前に出力する。sRGB 指定と矛盾するガンマ値・色度座標は PNG エンコーダーが省く。
 
 **✅ PNG の Adam7 出力と読込パスの選択**　[相互比較](../tests/compare-image-io.sh) の `--passes` で OpenJDK 8・11・17・21・25 と [RGB・RGBA・グレースケール・白黒の画像](../tests/fixtures/ImagePngPassProbe.java) を交換した。書込は `MODE_DEFAULT` で 7 パスを 1 本の zlib ストリームに順次格納する。`MODE_DISABLED` とメタデータを指定しない `MODE_COPY_FROM_METADATA` は通常出力。Java 11 以降は Deflate の圧縮設定を受け付ける。`--gray` では 1・2・4・8・16 ビットの部分画像に領域と間引きを指定し、空のパスが生じる幅 5・高さ 1 の画像も確認した。
 

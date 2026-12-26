@@ -4,9 +4,26 @@ use crate::runtime_cli::unix_filesystem::open::resolve_mount_entry;
 #[cfg(any(unix, windows))]
 use std::path::PathBuf;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
+// Process-level launcher diagnostic. No environment variable, Java property,
+// path, parsed key or value can enable it or supply its labels.
+static TRACE_SOURCES: AtomicBool = AtomicBool::new(false);
+
+pub(in crate::runtime_cli) fn trace_config_sources(enabled: bool) {
+    TRACE_SOURCES.store(enabled, Ordering::Relaxed);
+}
+
+pub(in crate::runtime_cli::archive) fn trace_source(setting: &'static str, origin: &'static str) {
+    use std::io::Write;
+    if TRACE_SOURCES.load(Ordering::Relaxed) {
+        let _ = writeln!(std::io::stderr().lock(), "unjw config {setting} {origin}");
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(in crate::runtime_cli::archive) enum Configuration<'a> {
-    Guest(&'a [u16]),
+    Guest(&'a [u16], &'static str, &'static str),
     Logging,
     Network,
     Xml,
@@ -21,16 +38,27 @@ impl Configuration<'_> {
     ) -> Result<(), ErrorCode> {
         // An existing empty file is a full replacement. Never fall back
         // after a partial read, an access error or an explicit guest path.
+        if let Self::Guest(path, setting, origin) = self {
+            let location = Location::resolve(runtime, path, release).ok_or(ErrorCode::Access)?;
+            return read_chunks(location, consume).inspect(|_| trace_source(setting, origin));
+        }
+        let name = match self {
+            Self::Logging => "logging.properties",
+            Self::Network => "net.properties",
+            Self::Xml => "jaxp.properties",
+            Self::Guest(..) => unreachable!(),
+        };
         let mut started = false;
-        let result = self.read_override(runtime, release, |chunk| {
+        let result = Self::read_override(name, runtime, release, |chunk| {
             started = true;
             consume(chunk);
         });
         if matches!(result, Err(ErrorCode::NoEntry)) && !started {
             consume(self.bundled(release)?);
+            trace_source(name, "runtime");
             return Ok(());
         }
-        result
+        result.map(|origin| trace_source(name, origin))
     }
 
     fn bundled(self, release: i32) -> Result<Vec<u8>, ErrorCode> {
@@ -42,7 +70,7 @@ impl Configuration<'_> {
                 include_bytes!("../../../runtime_data/configuration/net.properties.lz4")
             }
             Self::Xml => include_bytes!("../../../runtime_data/configuration/jaxp.properties.lz4"),
-            Self::Guest(_) => return Err(ErrorCode::NoEntry),
+            Self::Guest(..) => return Err(ErrorCode::NoEntry),
         };
         let bit: u8 = match release {
             8 => 1,
@@ -78,21 +106,11 @@ impl Configuration<'_> {
     }
 
     fn read_override(
-        self,
+        name: &'static str,
         runtime: &Runtime,
         release: i32,
         consume: impl FnMut(Vec<u8>),
-    ) -> Result<(), ErrorCode> {
-        let name = match self {
-            Self::Guest(path) => {
-                let location =
-                    Location::resolve(runtime, path, release).ok_or(ErrorCode::Access)?;
-                return read_chunks(location, consume);
-            }
-            Self::Logging => "logging.properties",
-            Self::Network => "net.properties",
-            Self::Xml => "jaxp.properties",
-        };
+    ) -> Result<&'static str, ErrorCode> {
         let (home, explicit) = runtime.startup_java_home();
         if home.is_empty() {
             return Err(ErrorCode::NoEntry);
@@ -102,7 +120,7 @@ impl Configuration<'_> {
         if explicit {
             let path: Vec<_> = path.encode_utf16().collect();
             let location = Location::resolve(runtime, &path, release).ok_or(ErrorCode::NoEntry)?;
-            return read_chunks(location, consume);
+            return read_chunks(location, consume).map(|_| "java-home");
         }
         // Dedicated mounts override user settings. The default root mount
         // must not bypass the checked, fixed-name user file reader.
@@ -113,14 +131,20 @@ impl Configuration<'_> {
                 dir: dir.clone(),
                 path: String::from_utf8(suffix.to_vec()).map_err(|_| ErrorCode::Access)?,
             };
-            return read_chunks(location, consume);
+            return read_chunks(location, consume).map(|_| "mount");
         }
         #[cfg(any(unix, windows))]
-        if let Some(base) = runtime.configuration_home.as_deref().and_then(std::path::Path::parent) {
-            return user_file(base, dir, name, consume).map_err(|err| match err.kind() {
-                std::io::ErrorKind::NotFound => ErrorCode::NoEntry,
-                _ => ErrorCode::Access,
-            });
+        if let Some(base) = runtime
+            .configuration_home
+            .as_deref()
+            .and_then(std::path::Path::parent)
+        {
+            return user_file(base, dir, name, consume)
+                .map(|_| "user")
+                .map_err(|err| match err.kind() {
+                    std::io::ErrorKind::NotFound => ErrorCode::NoEntry,
+                    _ => ErrorCode::Access,
+                });
         }
         Err(ErrorCode::NoEntry)
     }

@@ -26,7 +26,7 @@ use super::{
 
 pub(super) const VALUE: u32 = 0;
 pub(super) const LENGTH: u32 = 1;
-const UTF16: u32 = 2;
+pub(super) const UTF16: u32 = 2;
 const DEFAULT_CAPACITY: i32 = 16;
 
 pub(super) struct TextBuilder {

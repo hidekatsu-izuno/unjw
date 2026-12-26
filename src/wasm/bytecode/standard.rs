@@ -21,7 +21,7 @@ use super::{
 mod content;
 pub(super) mod formatter;
 mod string_case;
-mod string_code_points;
+pub(super) mod string_code_points;
 pub(super) mod string_ranges;
 mod string_replace;
 pub(super) mod string_search;
@@ -1038,7 +1038,8 @@ impl StringMethod {
                     nullable: true,
                     heap_type: HeapType::Concrete(chars),
                 });
-                equals(string, chars, &mut code);
+                let compare = linker.import(Import::ComparePrimitiveArrays);
+                equals(string, chars, compare, &mut code);
                 locals.extend([char_ref, char_ref, ValType::I32, ValType::I32]);
             }
             Self::Compare { bridge } => {
@@ -1502,7 +1503,7 @@ pub(super) fn backing(string: u32, chars: u32) -> [W<'static>; 3] {
     ]
 }
 
-fn equals(string: u32, chars: u32, code: &mut Vec<W<'static>>) {
+fn equals(string: u32, chars: u32, compare: u32, code: &mut Vec<W<'static>>) {
     let (left, right, length, index) = (2, 3, 4, 5);
     code.extend([
         W::LocalGet(0),
@@ -1533,6 +1534,39 @@ fn equals(string: u32, chars: u32, code: &mut Vec<W<'static>>) {
         W::I32Ne,
         W::If(BlockType::Empty),
         W::I32Const(0),
+        W::Return,
+        W::End,
+    ]);
+    // Share Arrays.mismatch's packed UTF-16 comparison for long strings.
+    // Check the first unit locally to reject common misses without a host call.
+    code.extend([
+        W::LocalGet(length),
+        W::I32Const(4096),
+        W::I32GeU,
+        W::If(BlockType::Empty),
+        W::LocalGet(left),
+        W::I32Const(0),
+        W::ArrayGetU(chars),
+        W::LocalGet(right),
+        W::I32Const(0),
+        W::ArrayGetU(chars),
+        W::I32Ne,
+        W::If(BlockType::Empty),
+        W::I32Const(0),
+        W::Return,
+        W::End,
+        W::LocalGet(left),
+        W::RefCastNonNull(HeapType::Concrete(chars)),
+        W::I32Const(0),
+        W::LocalGet(right),
+        W::RefCastNonNull(HeapType::Concrete(chars)),
+        W::I32Const(0),
+        W::LocalGet(length),
+        W::I32Const(i32::from(b'C')),
+        W::I32Const(0),
+        W::Call(compare),
+        W::I32Const(-1),
+        W::I32Eq,
         W::Return,
         W::End,
     ]);

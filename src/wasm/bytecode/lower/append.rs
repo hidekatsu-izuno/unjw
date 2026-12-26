@@ -1,6 +1,6 @@
 //! Inline common StringBuilder appends that fit the existing buffer.
 //! Preserve the linked call for growth, foreign layouts and uncommon inputs.
-use super::super::builder::{LENGTH, VALUE};
+use super::super::builder::{LENGTH, UTF16, VALUE};
 use super::*;
 
 #[derive(Clone, Copy)]
@@ -37,7 +37,7 @@ pub(super) fn inline<R: Read + Seek>(
                 return None;
             };
             let units = link.literal_units(id)?;
-            if units.len() > 16 || units.iter().any(|u| *u > 255) {
+            if units.len() > 32 {
                 return None;
             }
             Some((id, units.to_vec()))
@@ -153,6 +153,16 @@ pub(super) fn inline<R: Read + Seek>(
         W::BrIf(0),
     ]);
     if let Some((_, units)) = literal {
+        if units.iter().any(|&unit| unit > 255) {
+            code.extend([
+                W::LocalGet(builder),
+                W::I32Const(1),
+                W::StructSet {
+                    struct_type_index: class,
+                    field_index: UTF16,
+                },
+            ]);
+        }
         for (i, unit) in units.iter().enumerate() {
             code.extend([
                 W::LocalGet(buffer),

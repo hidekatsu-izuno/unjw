@@ -177,6 +177,7 @@ enum Task {
     Initialize(u32),
     ArenaGrow,
     ArenaAlloc(u32),
+    TreeFold(u32, u32),
     RegisterFinalizable,
     SaveInitializationError,
     DrainTaskScopes,
@@ -342,6 +343,7 @@ enum Task {
     FloatingRemainder(Value),
     CheckedLongRemainder,
     SingleThreadedScan,
+    ScratchAvailable,
     ForName(u8),
     ReflectForName(u32),
     LoaderStep(resource::delegation::Step),
@@ -6236,6 +6238,10 @@ impl<R: Read + Seek> Linker<R> {
         self.request(Task::Array(operation))
     }
 
+    pub(super) fn scratch_available(&mut self) -> u32 {
+        self.request(Task::ScratchAvailable)
+    }
+
     pub(super) fn single_threaded_scan(&mut self) -> u32 {
         self.request(Task::SingleThreadedScan)
     }
@@ -7074,6 +7080,31 @@ impl<R: Read + Seek> Linker<R> {
         let g = self.global(Value::Int);
         self.arena_cap_global = Some(g);
         g
+    }
+
+    pub(super) fn ordinary_target(&self, function: u32) -> Option<&MethodRef> {
+        match self.queue.get(function as usize)? {
+            Task::Method(m) => Some(m),
+            _ => None,
+        }
+    }
+
+    pub(super) fn tree_fold(&mut self, build: u32, fold: u32) -> u32 {
+        self.request(Task::TreeFold(build, fold))
+    }
+
+    pub(super) fn recursive_target(&self, function: u32, method: &MethodRef) -> bool {
+        matches!(self.queue.get(function as usize), Some(Task::InternalMethod(m, r)) if m == method && r.recursive)
+    }
+
+    pub(super) fn is_arena_growth(&self,function: u32) -> bool {
+        matches!(self.queue.get(function as usize), Some(Task::ArenaGrow))
+    }
+
+    pub(super) fn arena_cursor(&self,g: u32) -> bool { self.arena_ptr_global == Some(g) }
+
+    pub(super) fn arena_bound(&self,g: u32) -> bool {
+        self.arena_cursor(g) || self.arena_cap_global == Some(g)
     }
 
     pub(super) fn small_allocator(&self, function: u32) -> Option<u32> {
@@ -11424,30 +11455,6 @@ impl<R: Read + Seek> Linker<R> {
                 W::End,
             ]);
         }
-        if let Some(open) = open {
-            let receiver = HeapType::Abstract {
-                shared: false,
-                ty: wasm_encoder::AbstractHeapType::Struct,
-            };
-            code.extend([
-                W::LocalGet(0),
-                W::RefTestNonNull(receiver),
-                W::If(BlockType::Empty),
-                W::LocalGet(0),
-                W::RefCastNonNull(receiver),
-                match open.declaration {
-                    DispatchDeclaration::Defined(id) => W::I32Const(id),
-                    DispatchDeclaration::Archive(resolve) => W::Call(resolve),
-                },
-                W::Call(open.receiver),
-                W::LocalTee(actual),
-                W::If(BlockType::Empty),
-                W::Block(BlockType::Empty),
-            ]);
-            self.skip_local_virtual_receiver(call, actual, 0, &mut code);
-            code.extend((0..signature.params.len() as u32).map(W::LocalGet));
-            code.extend([W::Call(open.fallback), W::Return, W::End, W::End, W::End]);
-        }
         let emit_case = |code: &mut Vec<W<'static>>, class, target| {
             code.push(W::LocalGet(0));
             code.push(W::RefTestNonNull(HeapType::Concrete(class)));
@@ -11497,6 +11504,17 @@ impl<R: Read + Seek> Linker<R> {
         // when passed from a different image. Its final type lets read() avoid
         // a host receiver lookup on every byte.
         use super::language::management::{Class::Jmx, jmx::Class as JmxClass};
+        // Archive classes have nominal Wasm types with a per-class marker.
+        // A concrete final receiver from this archive cannot have a dynamic
+        // override. Keep transferred synthetic callbacks and loader-defined
+        // classes on their existing paths.
+        let archive_final = |class| {
+            open.is_some() && self.classes.archive_key(class).is_some()
+                && self.classes.defined_identity(class).is_none()
+                && self.classes.access(class) & FINAL != 0
+                && self.classes.system_loader().is_none()
+                && self.agent_classes.is_none()
+        };
         let local_final = |class| {
             builtin.is_some()
                 && matches!(
@@ -11540,6 +11558,50 @@ impl<R: Read + Seek> Linker<R> {
                 )
                 && self.classes.access(class) & FINAL != 0
         };
+        // The JDK's private list iterators share hasNext/next, including
+        // ListItr. Their Wasm types are private to the builtin implementation.
+        let list_step = |class| {
+            builtin.is_some() && matches!(call.method.name.as_str(), "hasNext" | "next")
+                && matches!(self.classes.builtin(class), Some(Builtin::Collections(
+                    collections::Class::ArrayListIterator | collections::Class::ArrayListListIterator)))
+        };
+        let early = |class| archive_final(class) || list_step(class);
+        if open.is_some() || builtin.is_some() {
+            let cases = self.virtual_cases(call, summaries).filter(|&(class, _)| early(class));
+            let selected = open.is_some() && resolved.is_none()
+                && matches!(signature.result, Some(Value::Int | Value::Long))
+                && cases.clone().all(|(class, _)| archive_final(class))
+                && summaries.select(&cases.clone().take(5).collect::<Vec<_>>(), actual, &mut code).is_some();
+            if !selected {
+                for (class, target) in cases {
+                    emit_case(&mut code, class, target);
+                }
+            }
+        }
+        if let Some(open) = open {
+            let receiver = HeapType::Abstract {
+                shared: false,
+                ty: wasm_encoder::AbstractHeapType::Struct,
+            };
+            code.extend([
+                W::LocalGet(0),
+                W::RefTestNonNull(receiver),
+                W::If(BlockType::Empty),
+                W::LocalGet(0),
+                W::RefCastNonNull(receiver),
+                match open.declaration {
+                    DispatchDeclaration::Defined(id) => W::I32Const(id),
+                    DispatchDeclaration::Archive(resolve) => W::Call(resolve),
+                },
+                W::Call(open.receiver),
+                W::LocalTee(actual),
+                W::If(BlockType::Empty),
+                W::Block(BlockType::Empty),
+            ]);
+            self.skip_local_virtual_receiver(call, actual, 0, &mut code);
+            code.extend((0..signature.params.len() as u32).map(W::LocalGet));
+            code.extend([W::Call(open.fallback), W::Return, W::End, W::End, W::End]);
+        }
         if builtin.is_some() {
             for (class, target) in self
                 .virtual_cases(call, summaries)
@@ -11716,7 +11778,7 @@ impl<R: Read + Seek> Linker<R> {
         }
         for (class, target) in self
             .virtual_cases(call, summaries)
-            .filter(|&(class, _)| !local_final(class))
+            .filter(|&(class, _)| !local_final(class) && !early(class))
         {
             emit_case(&mut code, class, target);
         }
@@ -11902,6 +11964,7 @@ impl VerificationFailure {
 
 enum Definition {
     SingleThreadedScan,
+    ScratchAvailable,
     ClearBundleEntries(Option<bundles::Scope>),
     SpecialAdapter,
     Method(Signature, Body),
@@ -13123,11 +13186,17 @@ fn emit_with_archive<R: Read + Seek>(
                     let (signature, body) = resource::defined::throw_verify_error(&mut linker)?;
                     Definition::Method(signature, body)
                 }
+                Task::ScratchAvailable => Definition::ScratchAvailable,
                 Task::SingleThreadedScan => Definition::SingleThreadedScan,
                 Task::ArenaGrow => {
                     let cap_global = linker.arena_cap_global();
                     let oom = linker.exception(Builtin::OutOfMemoryError);
                     let (signature, body) = lower::arena::emit_grow(cap_global, oom);
+                    Definition::Method(signature, body)
+                }
+                Task::TreeFold(build, fold) => {
+                    let (signature, body) = lower::tree_fold::synthesize(&linker, build, fold, definitions.len() as u32)
+                        .context("invalidated recursive fold plan")?;
                     Definition::Method(signature, body)
                 }
                 Task::ArenaAlloc(class) => {
@@ -17675,6 +17744,19 @@ fn emit_with_archive<R: Read + Seek>(
                     Body::new([], vec![W::Call(raw), W::End])
                 };
                 (signature, body)
+            }
+            // Scratch buffers can survive a loop back edge only if the
+            // scheduler cannot transfer control to another Java method.
+            // The optimized region itself has no calls or suspension points.
+            Definition::ScratchAvailable => {
+                let code = if future_tick.is_some() {
+                    vec![W::I32Const(0), W::End]
+                } else if let Some(active) = thread_tick_guard {
+                    vec![W::GlobalGet(active), W::I32Eqz, W::End]
+                } else {
+                    vec![W::I32Const(i32::from(thread_tick.is_none())), W::End]
+                };
+                (Signature { params: vec![], result: Some(Value::Int) }, Body::new([], code))
             }
             Definition::SingleThreadedScan => (
                 Signature {

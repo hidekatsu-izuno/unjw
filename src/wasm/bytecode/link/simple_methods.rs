@@ -48,6 +48,9 @@ enum Term {
     Parameter(u32),
     Read(u32, u32),
     Arithmetic(Arithmetic),
+    DivideInt,
+    RemainderInt,
+    MinMax(u32),
 }
 
 #[derive(PartialEq, Eq, Hash)]
@@ -68,7 +71,7 @@ enum Effect {
 }
 
 impl Summary {
-    fn recognize(body: &Body, arity: usize) -> Option<Self> {
+    fn recognize(body: &Body, arity: usize, queue: &[Task]) -> Option<Self> {
         let code = body.decoded()?;
         let [
             W::LocalGet(0),
@@ -139,7 +142,7 @@ impl Summary {
         }
         let mut rest = operations;
         let mut terms = [Term::Null; LIMIT];
-        let mut count = 0;
+        let mut count: usize = 0;
         while let [first, tail @ ..] = rest {
             rest = tail;
             terms[count] = match first {
@@ -163,6 +166,21 @@ impl Summary {
                     Term::Read(*owner, *field_index)
                 }
                 W::LocalGet(index) if (*index as usize) < arity => Term::Parameter(*index),
+                // Positive constant divisors exclude both Wasm traps
+                // (zero and signed MIN / -1).
+                W::I32DivS if matches!(count.checked_sub(1).map(|i|terms[i]),Some(Term::Int(n)) if n>0) => {
+                    Term::DivideInt
+                }
+                W::I32RemS if matches!(count.checked_sub(1).map(|i|terms[i]),Some(Term::Int(n)) if n!=0) => {
+                    Term::RemainderInt
+                }
+                W::Call(f)
+                    if matches!(queue.get(*f as usize),Some(Task::Method(m)) if
+                    matches!(m.class.as_str(),"java/lang/Math"|"java/lang/StrictMath") &&
+                    matches!(m.name.as_str(),"min"|"max") && matches!(m.descriptor.as_str(),"(II)I"|"(JJ)J")) =>
+                {
+                    Term::MinMax(*f)
+                }
                 op => Term::Arithmetic(Arithmetic::recognize(op)?),
             };
             count += 1;
@@ -211,6 +229,9 @@ impl Summary {
 impl Term {
     fn emit(self, code: &mut Vec<W<'static>>) {
         match self {
+            Self::MinMax(f) => code.push(W::Call(f)),
+            Self::DivideInt => code.push(W::I32DivS),
+            Self::RemainderInt => code.push(W::I32RemS),
             Self::Arithmetic(op) => code.push(op.instruction()),
             Self::Int(n) => code.push(W::I32Const(n)),
             Self::Long(n) => code.push(W::I64Const(n)),
@@ -244,7 +265,7 @@ impl Summaries {
         let mut unique = HashMap::new();
         for (index, (task, definition)) in queue.iter().zip(definitions).enumerate() {
             if let (Task::Method(_), Definition::Method(signature, body)) = (task, definition)
-                && let Some(summary) = Summary::recognize(body, signature.params.len())
+                && let Some(summary) = Summary::recognize(body, signature.params.len(), queue)
             {
                 let index = index as u32;
                 let representative = *unique.entry(summary).or_insert(index);
@@ -276,6 +297,54 @@ impl Summaries {
             DispatchTarget::Method(index) => self.bodies.get(&index),
             DispatchTarget::Exception(..) | DispatchTarget::ThrowingMethod(..) => None,
         }
+    }
+
+    // A small set of disjoint final classes can share one membership
+    // branch. Evaluate only total arithmetic expressions: never speculate
+    // a receiver field access, user code, write or possible exception.
+    pub fn select(
+        &self,
+        cases: &[(u32, DispatchTarget)],
+        mask: u32,
+        code: &mut Vec<W<'static>>,
+    ) -> Option<()> {
+        if !(2..=4).contains(&cases.len()) {
+            return None;
+        }
+        let mut expressions = Vec::new();
+        for &(_, target) in cases {
+            let summary = self.get(target)?;
+            let terms = match &summary.0 {
+                Effect::Single(t) => std::slice::from_ref(t),
+                Effect::Expression(terms) => terms.as_ref(),
+                _ => return None,
+            };
+            if terms.iter().any(|term| matches!(term, Term::Read(..))) {
+                return None;
+            }
+            expressions.push(summary);
+        }
+        for (i, &(class, _)) in cases.iter().enumerate() {
+            code.extend([W::LocalGet(0), W::RefTestNonNull(HeapType::Concrete(class))]);
+            if i != 0 {
+                code.extend([W::I32Const(i as i32), W::I32Shl, W::I32Or]);
+            }
+        }
+        code.extend([W::LocalTee(mask), W::If(BlockType::Empty)]);
+        for (i, summary) in expressions.iter().enumerate() {
+            summary.emit(code);
+            if i != 0 {
+                code.extend([
+                    W::LocalGet(mask),
+                    W::I32Const(1 << i),
+                    W::I32And,
+                    W::I32Eqz,
+                    W::Select,
+                ]);
+            }
+        }
+        code.extend([W::Return, W::End]);
+        Some(())
     }
 
     pub fn common(

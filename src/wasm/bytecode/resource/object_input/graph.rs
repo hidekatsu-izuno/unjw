@@ -267,6 +267,20 @@ fn read<R: Read + Seek>(stream: u32, wire: u32, linker: &mut Linker<R>) -> Resul
         W::End,
     ]);
 
+    // A proxy descriptor can also occur as a standalone stream object.
+    matches_token(token, TC_PROXYCLASSDESC, &mut code);
+    field(stream, FRAMING, 0, &mut code);
+    code.push(W::LocalSet(temporary));
+    let block = linker.classes.load_builtin(BLOCK);
+    block::restore_token(block, temporary, token, &mut code);
+    code.extend([
+        W::LocalGet(0),
+        W::Call(linker.object_graph(Helper::Descriptor)),
+        W::Call(linker.object_graph(Helper::DescriptorObject)),
+        W::Return,
+        W::End,
+    ]);
+
     matches_token(token, TC_EXCEPTION, &mut code);
     code.extend([
         W::LocalGet(0),

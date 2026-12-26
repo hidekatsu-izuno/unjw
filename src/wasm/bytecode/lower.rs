@@ -1,5 +1,6 @@
 pub(super) mod arena;
 mod array_loop;
+mod array_init;
 mod byte_loop;
 mod append;
 mod range;
@@ -40,6 +41,9 @@ mod local_matcher;
 mod string_hash;
 mod structured;
 mod trivial_ctor;
+mod string_reads;
+mod recursive_leaf;
+pub(super) mod tree_fold;
 mod subroutines;
 mod verification;
 
@@ -362,6 +366,8 @@ pub(super) fn compile<R: Read + Seek>(
     let diagnostics = link.classes.target_release() >= 17 && expanded.is_none();
     let mut incoming_operands = BTreeMap::<usize, null_detail::Operands>::new();
     let mut locals = Locals::new(signature);
+    locals.code_points = instructions.iter().any(|(_, op)| matches!(op, Op::Call { method, .. }
+        if method.class == "java/lang/String" && method.name == "codePointAt"));
     let mut code = Vec::new();
     match entry {
         MethodEntry::Internal(initializer, reduction) => {
@@ -619,6 +625,9 @@ pub(super) fn compile<R: Read + Seek>(
                     }
                     let loop_end = starts.get(tail + 1).copied().unwrap_or(instructions.len());
                     let loop_ops = &instructions[start..loop_end];
+                    if locals.code_points && !crate::wasm::split::enabled() {
+                        string_reads::hoist(loop_ops, &frame, &mut locals, link, code);
+                    }
                     if !loop_ops
                         .iter()
                         .any(|(_, op)| matches!(op, Op::ArrayAccess { .. } | Op::ArrayLength))
@@ -755,6 +764,11 @@ pub(super) fn compile<R: Read + Seek>(
             plan.emit(&mut code);
         }
         let end = starts.get(block + 1).copied().unwrap_or(instructions.len());
+        if pc.is_some() && loop_headers.contains(&offset) && frame.stack.is_empty()
+            && expanded.is_none() && !legacy && !crate::wasm::split::enabled()
+        {
+            array_init::emit(&instructions[start..], &frame, &mut locals, link, &mut code, &mut loop_entries);
+        }
         let indexed = loops
             .as_ref()
             .and_then(|cfg| indexed_helper::Index::recognize(instructions, &starts, block, cfg));
@@ -1656,6 +1670,17 @@ pub(super) fn compile<R: Read + Seek>(
         &mut lines,
         &mut catches,
     );
+    if !link.arena_plan_is_empty() && !crate::wasm::split::enabled() && method.handlers.is_empty() {
+        tree_fold::replace(link, &mut locals, &mut code);
+    }
+    if matches!(entry, MethodEntry::Internal(_, r) if r.recursive)
+        && loop_entries.is_empty()
+        && catches.is_empty()
+        && trace_entry == 0
+        && !crate::wasm::split::enabled()
+    {
+        recursive_leaf::expand(current, signature, link, &mut locals, &mut code, &mut lines);
+    }
     let mut body = Body::new(locals.extra, code);
     body.defer_catches(catches);
     body.loop_entries = loop_entries;
@@ -2706,6 +2731,20 @@ fn emit<'a, R: Read + Seek>(
             }
             match target {
                 Ok(Some(function)) => {
+                    if matches!(kind, CallKind::Static) && !*interface
+                        && method.class == "java/lang/Character" && method.name == "charCount"
+                        && method.descriptor == "(I)I" && link.direct_method(function, method)
+                        && !crate::wasm::split::enabled()
+                    {
+                        code.extend([W::I32Const(0x10000), W::I32GeS, W::I32Const(1), W::I32Add]);
+                        return Ok(Flow::Next);
+                    }
+                    if locals.code_points && matches!(kind, CallKind::Virtual) && !*interface
+                        && method.class == "java/lang/String"
+                        && string_reads::inline(offset, method, function, locals, link, code).is_some()
+                    {
+                        return Ok(Flow::Next);
+                    }
                     if let Some(reduction) = link.reduction(function) {
                         reduction.arguments(&call.params, locals, code);
                         code.push(W::Call(function));
@@ -2977,6 +3016,29 @@ fn emit<'a, R: Read + Seek>(
             }
             if let TypeResolution::Runtime(index) = resolution {
                 let reference = locals.index(Location::Temporary(0), Value::Ref(OBJECT));
+                // The first successful check resolves the constant and
+                // checks access normally. Cache only positive exact matches
+                // on nominal final classes within one method invocation.
+                let cached = (!*test && link.classes.archive_key(class).is_some()
+                    && link.classes.defined_identity(owner).is_none()
+                    && link.classes.defined_identity(class).is_none()
+                    && link.classes.access(class) & crate::java::classfile::FINAL != 0
+                    && link.classes.system_loader().is_none()
+                    && !link.agent_type_target(owner, class)
+                    && !crate::wasm::split::enabled()).then(|| locals.fresh_i32());
+                if let Some(flag) = cached {
+                    trace_optimization("resolved-cast");
+                    code.extend([
+                        W::LocalSet(reference),
+                        W::Block(BlockType::Result(result.wasm())),
+                        W::LocalGet(reference),
+                        W::LocalGet(flag),
+                        W::LocalGet(reference),
+                        W::RefTestNonNull(HeapType::Concrete(class)),
+                        W::I32And,
+                        W::BrIf(0),
+                    ]);
+                }
                 code.extend([
                     W::LocalTee(reference),
                     W::RefIsNull,
@@ -3006,6 +3068,13 @@ fn emit<'a, R: Read + Seek>(
                     code.extend([W::I32Eqz, W::If(BlockType::Empty)]);
                     link.cast_failure(reference, W::LocalGet(target), code);
                     code.extend([W::End, W::LocalGet(reference)]);
+                }
+                if let Some(flag) = cached {
+                    code.extend([
+                        W::LocalGet(reference),
+                        W::RefTestNonNull(HeapType::Concrete(class)),
+                        W::LocalSet(flag), W::End,
+                    ]);
                 }
                 code.push(W::End);
                 return Ok(Flow::Next);
@@ -4098,6 +4167,8 @@ struct Locals {
     extra: Vec<ValType>,
     params: u32,
     append: Option<append::Scratch>,
+    code_points: bool,
+    string_scans: BTreeMap<usize, (u32, u32)>,
 }
 
 impl Locals {
@@ -4114,6 +4185,8 @@ impl Locals {
             extra: Vec::new(),
             params: signature.params.len() as u32,
             append: None,
+            code_points: false,
+            string_scans: BTreeMap::new(),
         }
     }
 

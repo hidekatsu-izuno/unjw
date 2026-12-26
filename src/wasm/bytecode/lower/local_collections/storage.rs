@@ -3,6 +3,7 @@ use super::*;
 #[derive(Clone, Copy)]
 pub(super) struct ListData {
     data: u32,
+    pub(super) capacity: u32,
     pub(super) len: u32,
     pub(super) version: u32,
 }
@@ -16,9 +17,20 @@ impl ListData {
         let data = s.locals.fresh_typed_ref(s.longs);
         let len = s.locals.fresh_i32();
         let version = s.locals.fresh_i32();
-        s.code
-            .extend([W::ArrayNewDefault(s.longs), W::LocalSet(data)]);
-        s.list = Some(Self { data, len, version });
+        let capacity = s.locals.fresh_i32();
+        if let Some(rows) = &s.rows {
+            s.code.push(W::LocalSet(capacity));
+            rows.allocate(capacity, s.ints, &mut s.code);
+        } else {
+            s.code
+                .extend([W::ArrayNewDefault(s.longs), W::LocalSet(data)]);
+        }
+        s.list = Some(Self {
+            data,
+            len,
+            version,
+            capacity,
+        });
     }
     pub(super) fn add(self, s: &mut State) {
         let key = wide(s.locals);
@@ -47,6 +59,12 @@ impl ListData {
             W::LocalGet(self.len),
             W::I32GeU,
             W::BrIf(s.fallback),
+        ]);
+        if s.rows.is_some() {
+            s.code.extend([W::LocalGet(index), W::I64ExtendI32U]);
+            return;
+        }
+        s.code.extend([
             W::LocalGet(self.data),
             W::LocalGet(index),
             W::ArrayGet(s.longs),

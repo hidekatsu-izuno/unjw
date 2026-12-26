@@ -383,6 +383,7 @@ See [Wasm scripts](docs/COMPATIBILITY.md#wasm-scripts) for binary `.wasm` input,
 | `--invoke EXPORT` | Invoke an exported Wasm function created with `--entry` |
 | `--aot-cache-dir PATH`, `--no-aot-cache` | Set or disable the private Linux AOT cache |
 | `--max-cpus COUNT` | Cap parallel computations, including the caller (automatic by default, `1` disables helpers). This does not set OS affinity or limit I/O threads. |
+| `--trace-config-sources` | Report configuration file names and source categories to stderr on successful reads. Disabled by default. |
 | `--ipp-uri URI` | Expose an IPP/IPPS printer to `javax.print` |
 | `--listen HOST:PORT` | HTTP server bind address (default `0.0.0.0:8080` for WARs, `127.0.0.1:8080` for `--web`) |
 | `--context-path PATH` | Mount a Servlet app at a context path such as `/demo` (default `/`) |

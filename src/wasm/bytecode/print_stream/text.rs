@@ -1,5 +1,4 @@
 use super::*;
-use crate::java::classfile::MethodRef;
 use crate::wasm::{
     archive_runtime::{self as abi, text_writer},
     bytecode::{arrays::ARRAY_HEAP, standard},
@@ -184,15 +183,7 @@ fn split_line<R: Read + Seek>(
         Value::Empty => unreachable!("an empty line needs no print call"),
     };
     let print = call(Builtin::PrintStream, "print", &descriptor, linker)?;
-    let (newline, _) = linker.special_call(
-        class,
-        &MethodRef {
-            class: Builtin::PrintStream.name().into(),
-            name: "println".into(),
-            descriptor: "()V".into(),
-        },
-        false,
-    )?;
+    let newline = call(Builtin::PrintStream, "println", "()V", linker)?;
     code.extend([
         W::Call(print),
         W::LocalGet(0),

@@ -297,8 +297,28 @@ pub(super) fn change<R: Read + Seek>(
         );
     }
     open(class, linker, code);
+    // A coding failure may follow a partially encoded prefix. Retrying the
+    // same buffer on close would duplicate that prefix and repeat the error.
+    code.push(W::Block(BlockType::Empty));
+    exceptions::open_catch(code);
     flush(class, write, code);
+    code.push(W::Br(2));
+    exceptions::close_catch(code);
+    let coding = linker.exception(Builtin::IoException(exceptions::io::Class::CharacterCoding));
+    code.extend([
+        W::LocalTee(1),
+        W::RefTestNonNull(HeapType::Concrete(coding)),
+        W::If(BlockType::Empty),
+        W::LocalGet(0),
+        cast(class),
+        W::I32Const(0),
+        set(class, COUNT),
+        W::End,
+        W::LocalGet(1),
+        W::Throw(exceptions::TAG),
+        W::End,
+    ]);
     code.extend(get(class, OUT, 0));
     code.push(W::Call(writer(class, "flush", "()V", linker)?));
-    Ok(Vec::new())
+    Ok(vec![PAYLOAD])
 }

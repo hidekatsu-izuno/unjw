@@ -104,7 +104,18 @@ impl Output {
             }
             _ => {}
         }
+        if let Some(metadata) = text {
+            metadata.color_info(&mut info);
+        }
         let mut writer = png::Encoder::with_info(&mut bytes, info)?.write_header()?;
+        let profile = text.and_then(|meta| meta.profile_packet(self.color));
+        if let Some(packet) = profile {
+            writer.write_chunk(png::chunk::iCCP, packet)?;
+        }
+        let significant = text.and_then(|meta| meta.significant_bits(self.color, self.depth));
+        if let Some(values) = significant {
+            writer.write_chunk(png::chunk::sBIT, values)?;
+        }
         if let Some(text) = text {
             text.write(&mut writer)?;
         }
@@ -159,8 +170,39 @@ impl Output {
             writer.write_chunk(png::chunk::IDAT, &tail)?;
         }
         writer.finish()?;
+        if (significant.is_some() || profile.is_some()) && self.color == png::ColorType::Indexed {
+            let length =
+                significant.map_or(0, |s| 12 + s.len()) + profile.map_or(0, |p| 12 + p.len());
+            place_before_palette(&mut bytes, length)?;
+        }
         Ok(bytes)
     }
+}
+
+// The encoder writes PLTE and tRNS inside write_header. Move the complete
+// iCCP and sBIT chunks with their CRCs, leaving the pixel data in place.
+fn place_before_palette(bytes: &mut [u8], chunk_bytes: usize) -> Result<()> {
+    let mut offset = 8;
+    let mut palette = None;
+    while let Some(header) = bytes.get(offset..offset + 8) {
+        let length = u32::from_be_bytes(header[..4].try_into().unwrap()) as usize + 12;
+        let end = offset + length;
+        match &header[4..] {
+            b"PLTE" => palette = Some(offset),
+            b"iCCP" | b"sBIT" => {
+                if let Some(start) = palette {
+                    bytes[start..offset + chunk_bytes].rotate_right(chunk_bytes);
+                }
+                return Ok(());
+            }
+            b"IDAT" => break,
+            _ => {}
+        }
+        offset = end;
+    }
+    Err(wasmtime::format_err!(
+        "missing encoded PNG color information"
+    ))
 }
 
 #[cfg(test)]

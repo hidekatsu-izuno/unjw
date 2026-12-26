@@ -89,13 +89,14 @@ pub(super) fn at<R: Read + Seek>(
     code.extend(super::unit(array, index, chars));
     if points {
         // The bounds check's length and cursor slots are free on success.
-        code_point_at(chars, code);
+        code_point_at(chars, [index,array,length,cursor],code);
     }
     locals
 }
 
-fn code_point_at(chars: u32, code: &mut Vec<W<'static>>) {
-    let (index, array, high, low) = (1, 2, 3, 4);
+pub(in crate::wasm::bytecode) fn code_point_at(
+    chars: u32, [index, array, high, low]: [u32; 4], code: &mut Vec<W<'static>>,
+) {
     code.extend([
         W::LocalTee(high),
         W::I32Const(0xd800),

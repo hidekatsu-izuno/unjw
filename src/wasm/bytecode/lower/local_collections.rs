@@ -6,7 +6,10 @@
 //! this fallback: no caller writes, callbacks, or user initialization.
 use super::*;
 use crate::java::classfile::{Literal, Number};
+mod buffers;
+mod fixed_decimal;
 mod radix;
+mod rows;
 mod storage;
 
 const MAP: &str = "java/util/Map";
@@ -28,6 +31,11 @@ enum Kind {
     Map,
     Iterator,
     Natural,
+    Row,
+    Pending,
+    LongArray(u32),
+    Decimal(u32),
+    Buffer(buffers::Array),
 }
 use Kind::*;
 
@@ -51,6 +59,7 @@ struct State<'a> {
     vars: HashMap<(u16, Value), u32>,
     locals: &'a mut Locals,
     code: Instructions,
+    rows: Option<rows::Columns>,
     keys: Kind,
     ints: u32,
     longs: u32,
@@ -139,6 +148,9 @@ impl State<'_> {
             }
             (Natural, "naturalOrder", "()Ljava/util/Comparator;") => Natural,
             (List, "add", "(Ljava/lang/Object;)Z") => {
+                if self.rows.is_some() {
+                    return None;
+                }
                 self.take(&[List, self.keys])?;
                 self.list?.add(self);
                 Int
@@ -168,6 +180,9 @@ impl State<'_> {
                 Int
             }
             (List, "sort", "(Ljava/util/Comparator;)V") => {
+                if self.rows.is_some() {
+                    return None;
+                }
                 self.take(&[List, Natural])?;
                 self.list?.sort(self);
                 return Some(());
@@ -238,7 +253,7 @@ impl State<'_> {
                 } else {
                     scalar(*ty)?
                 };
-                if matches!(kind, Int | Long | Boxed | Key) {
+                if matches!(kind, Int | Long | Boxed | Key | Row | Decimal(_)) {
                     let var = self.var(*slot, *ty);
                     self.code.push(W::LocalGet(var))
                 }
@@ -247,11 +262,23 @@ impl State<'_> {
             Op::Store(ty, slot) => {
                 let value = self.stack.pop()?;
                 if ty.is_reference() {
-                    if matches!(value, Int | Long | List | Map | Natural)
+                    // javac saves an enhanced for loop's array in a fresh
+                    // local. Retain the actual reference across reallocation.
+                    if let LongArray(a) = value {
+                        let saved = self.locals.fresh_typed_ref(self.longs);
+                        if self.refs.insert(*slot, LongArray(saved)).is_some() {
+                            return None;
+                        }
+                        self.code.extend([W::LocalGet(a), W::LocalSet(saved)]);
+                        return Some(());
+                    }
+                    if matches!(value, Int | Long | List | Map | Natural | Pending | LongArray(_) | Buffer(_))
                         // One cursor per allocation site. A saved alias could
                         // outlive a subsequent execution of iterator() in a loop.
                         || (value == Iterator && self.refs.values().any(|k| *k == Iterator))
-                        || self.refs.insert(*slot, value).is_some()
+                        || self.refs.insert(*slot, value).is_some_and(|old| {
+                            !matches!(value, Decimal(_)) || old != value
+                        })
                     {
                         return None;
                     }
@@ -262,6 +289,62 @@ impl State<'_> {
                     let var = self.var(*slot, *ty);
                     self.code.push(W::LocalSet(var))
                 }
+            }
+            Op::ArrayAccess {
+                element: Element::Primitive(kind @ (b'I' | b'B')),
+                write,
+            } => buffers::access(self, *kind, *write)?,
+            Op::Duplicate {
+                width: 2,
+                beneath: 0,
+            } if matches!(self.stack.as_slice(), [.., LongArray(_), Int]) => {
+                let i = self.locals.fresh_i32();
+                self.code.extend([W::LocalTee(i), W::LocalGet(i)]);
+                self.stack.extend_from_within(self.stack.len() - 2..);
+            }
+            Op::ArrayAccess {
+                element: Element::Primitive(b'J'),
+                write,
+            } => {
+                let v = wide(self.locals);
+                if *write {
+                    self.take(&[Long])?;
+                    self.code.push(W::LocalSet(v));
+                }
+                self.take(&[Int])?;
+                let LongArray(a) = self.stack.pop()? else {
+                    return None;
+                };
+                let i = self.locals.fresh_i32();
+                self.code.extend([
+                    W::LocalTee(i),
+                    W::LocalGet(a),
+                    W::ArrayLen,
+                    W::I32GeU,
+                    W::BrIf(self.fallback),
+                    W::LocalGet(a),
+                    W::LocalGet(i),
+                ]);
+                if *write {
+                    self.code.extend([W::LocalGet(v), W::ArraySet(self.longs)])
+                } else {
+                    self.code.push(W::ArrayGet(self.longs));
+                    self.stack.push(Long);
+                }
+            }
+            Op::ArrayLength if matches!(self.stack.last(), Some(LongArray(_))) => {
+                let LongArray(a) = self.stack.pop()? else {
+                    return None;
+                };
+                self.code.extend([W::LocalGet(a), W::ArrayLen]);
+                self.stack.push(Int);
+            }
+            Op::ArrayLength => {
+                let Buffer(a) = self.stack.pop()? else {
+                    return None;
+                };
+                self.stack.push(Int);
+                self.code.push(W::I32Const(a.length));
             }
             Op::Increment(slot, n) => {
                 let var = self.var(*slot, Value::Int);
@@ -343,19 +426,32 @@ pub(super) fn emit<R: Read + Seek>(
     out: &mut Instructions,
     loops: &mut Vec<usize>,
 ) {
+    let scratch = buffers::size(ops);
+    let decimal = ops.iter().any(|(_, op)| {
+        matches!(op,
+        Op::Call{method,..} if method.class==fixed_decimal::CLASS)
+    });
     if ops.len() > 512
         || crate::wasm::split::enabled()
         || !matches!(sig.result, Some(Value::Int | Value::Long))
         || !sig.params.iter().all(|v| *v == Value::Int)
-        || !ops
-            .iter()
-            .any(|(_, op)| matches!(op,Op::New{name,..} if matches!(name.as_str(),HASH|ARRAY)))
+        || scratch.is_none()
+            && !decimal
+            && !ops
+                .iter()
+                .any(|(_, op)| matches!(op,Op::New{name,..} if matches!(name.as_str(),HASH|ARRAY)))
     {
         return;
     }
     let start = locals.extra.len();
-    if let Some((code, entries)) = lower(class, ops, sig, blocks, locals, link) {
-        trace_optimization("local-collections");
+    if let Some((code, entries)) = lower(class, ops, sig, blocks, locals, link, scratch) {
+        trace_optimization(if scratch.is_some() {
+            "private-arrays"
+        } else if decimal {
+            "fixed-decimal"
+        } else {
+            "local-collections"
+        });
         loops.extend(entries.into_iter().map(|at| out.len() + at));
         out.extend(code);
     } else {
@@ -370,6 +466,7 @@ fn lower<R: Read + Seek>(
     (starts, leaders, labels): Blocks<'_>,
     locals: &mut Locals,
     link: &mut Linker<R>,
+    scratch: Option<u32>,
 ) -> Option<(Instructions, Vec<usize>)> {
     let mut flow = structured::Plan::analyze(ops, starts, leaders, labels)?.into_emitter();
     if flow.loop_tail(0).is_some() {
@@ -405,13 +502,47 @@ fn lower<R: Read + Seek>(
             });
         }
     }
+    // ZERO has the same numerical value at any supported scale. No
+    // scale-sensitive observation (including equals) is accepted here.
+    let zero_scale = ops
+        .windows(2)
+        .find_map(|pair| match pair {
+            [
+                (_, Op::Constant(Number::Int(scale @ 0..=9))),
+                (_, Op::Call { method, .. }),
+            ] if method.class == fixed_decimal::CLASS
+                && method.name == "valueOf"
+                && method.descriptor == "(JI)Ljava/math/BigDecimal;" =>
+            {
+                Some(*scale as u32)
+            }
+            _ => None,
+        })
+        .unwrap_or(0);
+    let rows = if scratch.is_none()
+        && recipe.is_none()
+        && ops
+            .iter()
+            .any(|(_, op)| matches!(op,Op::New{name,..} if name==ARRAY))
+    {
+        rows::Columns::analyze(class, ops, link, locals)
+    } else {
+        None
+    };
     let mut s = State {
         stack: vec![],
         refs: BTreeMap::new(),
         vars: HashMap::new(),
         locals,
         code: vec![W::Block(BlockType::Empty)],
-        keys: if recipe.is_some() { Key } else { Boxed },
+        keys: if rows.is_some() {
+            Row
+        } else if recipe.is_some() {
+            Key
+        } else {
+            Boxed
+        },
+        rows,
         ints: link.classes.load("[I").ok()?,
         longs: link.classes.load("[J").ok()?,
         list: None,
@@ -419,6 +550,10 @@ fn lower<R: Read + Seek>(
         iter: None,
         fallback: 0,
     };
+    let mut offset = 0;
+    if let Some(bytes) = scratch {
+        buffers::reserve(&mut s, bytes, link);
+    }
     for param in 0..sig.params.len() as u32 {
         let copy = s.var(param as u16, Value::Int);
         s.code.extend([W::LocalGet(param), W::LocalSet(copy)]);
@@ -431,6 +566,15 @@ fn lower<R: Read + Seek>(
     flow.open_root(&mut s.code);
     for (block, start) in starts.iter().copied().enumerate() {
         flow.close_block_entry(block, &mut s.code);
+        if scratch.is_some()
+            && let Some(tail) = flow.loop_tail(block)
+            && let Some(&end) = starts.get(tail + 1)
+            && let Some(plan) = byte_loop::plan(&ops[start..end], ops[end].0, &mut |slot, ty| {
+                s.var(slot, ty)
+            })
+        {
+            buffers::preheader(&mut s, plan, &mut entries);
+        }
         flow.enter_loop_if_header(block, &mut s.code, |_, _, _| {});
         if flow.loop_tail(block).is_some() {
             entries.push(s.code.len());
@@ -438,7 +582,58 @@ fn lower<R: Read + Seek>(
         s.fallback = flow.outer_depth();
         let end = starts.get(block + 1).copied().unwrap_or(ops.len());
         let mut rest = &ops[start..end];
+        if scratch.is_some() && matches!(rest.last(), Some((_, Op::Throw))) {
+            // Replay exceptional paths to preserve exception objects and lines.
+            s.code.push(W::Br(s.fallback));
+            rest = &[];
+        }
         while let Some((_, op)) = rest.first() {
+            if scratch.is_some() {
+                if let [
+                    (_, Op::Constant(Number::Int(n))),
+                    (_, Op::NewArray(desc)),
+                    (_, Op::Store(Value::Ref(_), slot)),
+                    tail @ ..,
+                ] = rest
+                {
+                    buffers::allocate(&mut s, &mut offset, desc, *n, *slot)?;
+                    rest = tail;
+                    continue;
+                }
+                if matches!(
+                    op,
+                    Op::Call { .. } | Op::Field { .. } | Op::New { .. } | Op::InvokeDynamic(_)
+                ) {
+                    return None;
+                }
+            }
+            if let [
+                (_, Op::Constant(Number::Int(n @ 0..=262144))),
+                (_, Op::NewArray(desc)),
+                (_, Op::Store(Value::Ref(_), slot)),
+                tail @ ..,
+            ] = rest
+                && desc == "[J"
+            {
+                let a = s.locals.fresh_typed_ref(s.longs);
+                if s.refs.insert(*slot, LongArray(a)).is_some() {
+                    return None;
+                }
+                s.code
+                    .extend([W::I32Const(*n), W::ArrayNewDefault(s.longs), W::LocalSet(a)]);
+                rest = tail;
+                continue;
+            }
+            let count = rows::step(&mut s, rest)?;
+            if count > 0 {
+                rest = &rest[count..];
+                continue;
+            }
+            let count = fixed_decimal::step(&mut s, rest, zero_scale, link)?;
+            if count != 0 {
+                rest = &rest[count..];
+                continue;
+            }
             if let [
                 (_, Op::New { name, .. }),
                 (
@@ -473,7 +668,7 @@ fn lower<R: Read + Seek>(
                 }
                 let kind = match name.as_str() {
                     ARRAY if s.list.is_none() => List,
-                    HASH if s.map.is_none() => Map,
+                    HASH if s.rows.is_none() && s.map.is_none() => Map,
                     _ => return None,
                 };
                 if s.refs.insert(*slot, kind).is_some() {
@@ -552,9 +747,18 @@ fn lower<R: Read + Seek>(
         flow.close_loops_at(block, &mut s.code);
     }
     flow.finish();
+    if let Some(bytes) = scratch {
+        buffers::unroll(&mut s.code, &mut entries);
+        if entries.is_empty() || offset != bytes || !link.request_scratch_memory() {
+            return None;
+        }
+    }
     for name in classes {
         let id = link.classes.load(name).ok()?;
         link.classes.builtin(id)?;
+    }
+    if s.rows.is_some() {
+        trace_optimization("private-columns");
     }
     s.code.extend([W::Unreachable, W::End]);
     Some((s.code, entries))

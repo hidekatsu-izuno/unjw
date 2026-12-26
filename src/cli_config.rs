@@ -275,6 +275,11 @@ const OPTIONS: &[OptionSpec] = &[
         kind: Kind::Named("dir"),
     },
     OptionSpec {
+        name: "--trace-config-sources",
+        actions: EXECUTION,
+        kind: Kind::Flag,
+    },
+    OptionSpec {
         name: "--ipp-uri",
         actions: EXECUTION,
         kind: Kind::Single("ipp-uri"),
@@ -361,6 +366,7 @@ Use -Djava.system.class.loader=CLASS when compiling or directly running an execu
 For Java 8, -Djava.ext.dirs=PATHS includes extension archives when compiling or running a JAR or WAR.
 Use --config FILE to load command options from unjw.config.json.
 JARs default to CLI and WARs to Web. Use --command to launch an executable WAR through main. Use --web for browser display. Use --desktop for Windows GUI subsystem packaging. Desktop rendering is pending.
+Use --trace-config-sources to report Java configuration sources on stderr.
 Use --ipp-uri URI and --aot-cache-dir PATH with run.
 Use --keep-assertions to preserve Java assertions during archive conversion.
 For wasm, --keep-class matches Java binary names. Use * within a segment or ** across packages.
@@ -386,6 +392,7 @@ Use --keep-assertions to retain Java assertions when running a JAR or WAR.
 Assertion switches are -ea[:SELECTOR], -da[:SELECTOR], -esa, and -dsa.
 Module launch options are --add-modules, --add-reads, --add-exports, --add-opens, and --enable-native-access.
 For embedded run, --allow-process NAME=ABSOLUTE_PATH maps a Java command to a host executable.
+Use --trace-config-sources to report Java configuration sources on stderr.
 Use --ipp-uri URI to select an IPP printer and --aot-cache-dir PATH for the Linux AOT cache.
 All commands use embedded Wasmtime."
     )

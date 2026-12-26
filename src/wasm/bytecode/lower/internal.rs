@@ -7,7 +7,7 @@ use std::collections::HashSet;
 
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(in crate::wasm::bytecode) struct Reduction {
-    pub(super) recursive: bool,
+    pub(in crate::wasm::bytecode) recursive: bool,
     pub(super) forwarded: Option<u32>,
     lookup: Option<Lookup>,
     unused: u32,

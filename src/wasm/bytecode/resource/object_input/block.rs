@@ -114,6 +114,11 @@ pub(super) fn allocate(block: u32, bytes: u32, code: &mut Vec<W<'static>>) {
     ]);
 }
 
+// Restore an already counted token for the descriptor reader.
+pub(super) fn restore_token(class: u32, receiver: u32, token: u32, code: &mut Vec<W<'static>>) {
+    put(class, PEEK, receiver, [W::LocalGet(token)], code);
+}
+
 pub(super) fn consume_peek(class: u32, receiver: u32, code: &mut Vec<W<'static>>) {
     put(class, PEEK, receiver, [W::I32Const(-1)], code);
 }
