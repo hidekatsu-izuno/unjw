@@ -181,10 +181,15 @@ pub(in crate::wasm::bytecode::desktop::image_io) fn new_image<R: Read + Seek>(
         W::LocalSet(plan), W::LocalSet(table), W::End,
     ]);
     b.extend(storage.clone());
-    b.extend([W::I32Const(5), W::I32Eq, W::If(BlockType::Result(PAYLOAD))]);
+    b.extend([W::I32Const(5), W::I32Eq]);
+    b.extend(storage.clone());
+    b.extend([
+        W::I32Const(crate::wasm::archive_runtime::image_storage::CMYK8),
+        W::I32Eq, W::I32Or, W::If(BlockType::Result(PAYLOAD)),
+    ]);
     for class in [ComponentColorModel, DirectColorModel] {
         b.extend(storage.clone());
-        image::color_model::profiled_bmp(class, kind, table, plan, l, b);
+        image::color_model::profiled_image(class, kind, table, plan, l, b);
         b.push(if class == ComponentColorModel { W::Else } else { W::End });
     }
     b.push(W::Else);

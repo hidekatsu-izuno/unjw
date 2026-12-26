@@ -1269,7 +1269,7 @@ fn append(
     oom: u32,
     track_encoding: bool,
     code: &mut Vec<W<'static>>,
-) -> [ValType; 8] {
+) -> [ValType; 9] {
     let (suffix, receiver, buffer, grown, added, length, total, capacity) =
         (2, 3, 4, 5, 6, 7, 8, 9);
     code.extend([
@@ -1290,7 +1290,51 @@ fn append(
         [receiver, buffer, length, total, capacity, grown],
         code,
     );
+    // On short appends combine the Latin-1 check and copy in one pass.
+    // The suffix comes from a String or a separate char[] and cannot
+    // overlap the private builder buffer. Reuse the growth temporaries.
+    let (cursor, bits) = (capacity, 10);
     code.extend([
+        W::LocalGet(added),
+        W::I32Const(32),
+        W::I32LeU,
+        W::If(BlockType::Empty),
+        W::I32Const(0),
+        W::LocalSet(cursor),
+        W::Block(BlockType::Empty),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(cursor),
+        W::LocalGet(added),
+        W::I32GeU,
+        W::BrIf(1),
+        W::LocalGet(buffer),
+        W::LocalGet(length),
+        W::LocalGet(cursor),
+        W::I32Add,
+        W::LocalGet(suffix),
+        W::LocalGet(cursor),
+        W::ArrayGetU(layout.chars),
+    ]);
+    if track_encoding {
+        code.extend([W::LocalTee(total), W::LocalGet(bits), W::I32Or, W::LocalSet(bits), W::LocalGet(total)]);
+    }
+    code.extend([
+        W::ArraySet(layout.chars),
+        W::LocalGet(cursor),
+        W::I32Const(1),
+        W::I32Add,
+        W::LocalSet(cursor),
+        W::Br(0),
+        W::End,
+        W::End,
+    ]);
+    if track_encoding {
+        code.extend([W::LocalGet(bits), W::I32Const(255), W::I32GtU, W::If(BlockType::Empty)]);
+        sequence::set_utf16(layout, code);
+        code.push(W::End);
+    }
+    code.extend([
+        W::Else,
         W::LocalGet(buffer),
         W::LocalGet(length),
         W::LocalGet(suffix),
@@ -1300,19 +1344,25 @@ fn append(
             array_type_index_dst: layout.chars,
             array_type_index_src: layout.chars,
         },
-        W::LocalGet(receiver),
-        W::LocalGet(total),
-        layout.set(LENGTH),
     ]);
     if track_encoding {
         sequence::track_encoding(layout, suffix, W::I32Const(0), added, capacity, code);
     }
+    code.extend([
+        W::End,
+        W::LocalGet(receiver),
+        W::LocalGet(length),
+        W::LocalGet(added),
+        W::I32Add,
+        layout.set(LENGTH),
+    ]);
     code.push(W::LocalGet(0));
     [
         concrete_ref(layout.chars),
         concrete_ref(layout.class),
         concrete_ref(layout.chars),
         concrete_ref(layout.chars),
+        ValType::I32,
         ValType::I32,
         ValType::I32,
         ValType::I32,

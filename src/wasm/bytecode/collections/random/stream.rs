@@ -1,4 +1,4 @@
-//! Lazy primitive sources. Random uses sized spliterators, whereas the
+//! Lazy primitive sources. Only explicit sizes give Random sized spliterators. The
 //! RandomGenerator defaults compose an unsized supplier with limit().
 use super::*;
 use crate::wasm::bytecode::{Signature, exceptions::PAYLOAD, streams};
@@ -174,11 +174,8 @@ impl Source {
             }))),
             W::LocalSet(supplier),
         ]);
-        let size = (!self.default).then_some(if self.sized {
-            W::LocalGet(1)
-        } else {
-            W::I64Const(i64::MAX)
-        });
+        // Long.MAX_VALUE is only an estimate unless a size was supplied.
+        let size = (!self.default && self.sized).then_some(W::LocalGet(1));
         streams::random_source(self.kind, supplier, size, linker, code);
         Ok(vec![PAYLOAD])
     }

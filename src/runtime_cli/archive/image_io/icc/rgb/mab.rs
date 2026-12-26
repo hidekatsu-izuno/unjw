@@ -1,21 +1,22 @@
-//! ICC lutAToBType and lutBToAType for three-channel RGB profiles. Each offset is relative
+//! ICC lutAToBType and lutBToAType for RGB and CMYK profiles. Each offset is relative
 //! to the tag start. Curves may alias, so never advance a shared cursor.
 use super::super::super::convert;
 use super::lut::{pcs_xyz, sample, xyz_pcs};
 use super::{fixed, word};
 
 type Triple = [f64; 3];
-type Curves = [Option<Box<[f32]>>; 3];
+type Curves<const N: usize = 3> = [Option<Box<[f32]>>; N];
 
 struct Grid<B> {
+    planes: usize,
     side: [usize; 3],
     wide: bool,
     data: B,
 }
 
-pub(in crate::runtime_cli::archive::image_io) struct Pipeline<B = Vec<u8>> {
+pub(in crate::runtime_cli::archive::image_io) struct Pipeline<B = Vec<u8>, const N: usize = 3> {
     lab: bool,
-    a_curves: Curves,
+    a_curves: Curves<N>,
     grid: Option<Grid<B>>,
     middle: Curves,
     matrix: Option<[[f64; 4]; 3]>,
@@ -76,8 +77,8 @@ fn curve_size(data: &[u8]) -> Option<usize> {
     }
 }
 
-fn curves(data: &[u8], pos: usize) -> Option<Curves> {
-    let mut result: Curves = [None, None, None];
+fn curves<const N: usize>(data: &[u8], pos: usize) -> Option<Curves<N>> {
+    let mut result: Curves<N> = std::array::from_fn(|_| None);
     if pos == 0 {
         return Some(result);
     }
@@ -94,7 +95,7 @@ fn curves(data: &[u8], pos: usize) -> Option<Curves> {
     Some(result)
 }
 
-fn evaluate(curves: &Curves, v: Triple) -> Triple {
+fn evaluate<const N: usize>(curves: &Curves<N>, v: [f64; N]) -> [f64; N] {
     std::array::from_fn(|i| {
         let x = v[i].clamp(0., 1.);
         let Some(table) = &curves[i] else {
@@ -112,7 +113,14 @@ impl<'a> Pipeline<&'a [u8]> {
         data: &'a [u8],
         lab: bool,
     ) -> Option<Self> {
-        if data.get(8..10)? != [3, 3] {
+        Self::read_channels(data, lab, false)
+    }
+}
+
+impl<'a, const N: usize> Pipeline<&'a [u8], N> {
+    pub(super) fn read_channels(data: &'a [u8], lab: bool, reverse: bool) -> Option<Self> {
+        let (src, dst) = if reverse { (3, N) } else { (N, 3) };
+        if data.get(8..10)? != [src as u8, dst as u8] {
             return None;
         }
         let offset = |i| {
@@ -126,26 +134,28 @@ impl<'a> Pipeline<&'a [u8]> {
             offset(24)?,
             offset(28)?,
         );
-        if b == 0 || (a == 0) != (grid == 0) || (matrix == 0) != (m == 0) {
+        if b == 0 || (N == 4 && grid == 0) || (a == 0) != (grid == 0) || (matrix == 0) != (m == 0) {
             return None;
         }
         let grid = if grid == 0 {
             None
         } else {
             let g = data.get(grid..)?;
-            let side = g.first_chunk::<3>()?.map(usize::from);
-            if side.iter().any(|&s| s < 2) {
+            let planes = if src == 4 { usize::from(*g.first()?) } else { 1 };
+            let side = g.get(src - 3..)?.first_chunk::<3>()?.map(usize::from);
+            if (src == 4 && planes < 2) || side.iter().any(|&s| s < 2) {
                 return None;
             }
             let width = usize::from(*g.get(16)?);
             if !matches!(width, 1 | 2) {
                 return None;
             }
-            let bytes = 3 * width * side.iter().product::<usize>();
+            let bytes = (dst * width * planes).checked_mul(side.iter().product::<usize>())?;
             Some(Grid {
+                planes,
                 side,
                 wide: width == 2,
-                data: g.get(20..20 + bytes)?,
+                data: g.get(20..)?.get(..bytes)?,
             })
         };
         let matrix = if matrix == 0 {
@@ -170,11 +180,12 @@ impl<'a> Pipeline<&'a [u8]> {
         })
     }
 
-    pub(in crate::runtime_cli::archive::image_io) fn owned(self) -> Pipeline {
+    pub(in crate::runtime_cli::archive::image_io) fn owned(self) -> Pipeline<Vec<u8>, N> {
         Pipeline {
             lab: self.lab,
             a_curves: self.a_curves,
             grid: self.grid.map(|g| Grid {
+                planes: g.planes,
                 side: g.side,
                 wide: g.wide,
                 data: g.data.to_vec(),
@@ -197,22 +208,11 @@ impl<B: AsRef<[u8]>> Pipeline<B> {
         if let Some(grid) = &self.grid {
             v = self.grid(grid, evaluate(&self.a_curves, v));
         }
-        if let Some(matrix) = self.matrix {
-            let [x, y, z] = evaluate(&self.middle, v);
-            v = matrix.map(|[a, b, c, d]| a * x + b * y + c * z + d);
-        }
-        pcs_xyz(evaluate(&self.b_curves, v), self.lab, false)
+        self.finish(v)
     }
 
     pub(in crate::runtime_cli::archive::image_io) fn encode_xyz(&self, xyz: Triple) -> Triple {
-        let mut v = evaluate(&self.b_curves, xyz_pcs(xyz, self.lab, false));
-        if let Some(matrix) = self.matrix {
-            let [x, y, z] = v;
-            v = evaluate(
-                &self.middle,
-                matrix.map(|[a, b, c, d]| a * x + b * y + c * z + d),
-            );
-        }
+        let mut v = self.to_grid(xyz);
         if let Some(grid) = &self.grid {
             v = evaluate(&self.a_curves, self.grid(grid, v));
         }
@@ -224,5 +224,45 @@ impl<B: AsRef<[u8]>> Pipeline<B> {
             let rgb = std::array::from_fn(|i| f64::from(pixel[i]) / 255.);
             pixel.copy_from_slice(&convert::srgb_bytes(self.to_xyz(rgb)));
         }
+    }
+}
+
+impl<B: AsRef<[u8]>, const N: usize> Pipeline<B, N> {
+    fn finish(&self, mut v: Triple) -> Triple {
+        if let Some(matrix) = self.matrix {
+            let [x, y, z] = evaluate(&self.middle, v);
+            v = matrix.map(|[a, b, c, d]| a * x + b * y + c * z + d);
+        }
+        pcs_xyz(evaluate(&self.b_curves, v), self.lab, false)
+    }
+
+    fn to_grid(&self, xyz: Triple) -> Triple {
+        let mut v = evaluate(&self.b_curves, xyz_pcs(xyz, self.lab, false));
+        if let Some(matrix) = self.matrix {
+            let [x, y, z] = v;
+            v = evaluate(
+                &self.middle,
+                matrix.map(|[a, b, c, d]| a * x + b * y + c * z + d),
+            );
+        }
+        v
+    }
+}
+
+impl<B: AsRef<[u8]>> Pipeline<B, 4> {
+    pub(super) fn cmyk_to_xyz(&self, ink: [f64; 4]) -> Triple {
+        let grid = self.grid.as_ref().expect("CMYK requires a CLUT");
+        let v = evaluate(&self.a_curves, ink);
+        self.finish(super::lut::interpolate_cmyk(
+            grid.planes, grid.side, v, grid.data.as_ref(), grid.wide,
+        ))
+    }
+
+    pub(super) fn cmyk_from_xyz(&self, xyz: Triple) -> [f64; 4] {
+        let grid = self.grid.as_ref().expect("CMYK requires a CLUT");
+        let values = convert::interpolate_channels(grid.side, self.to_grid(xyz), |i| {
+            sample(grid.data.as_ref(), grid.wide, i)
+        });
+        evaluate(&self.a_curves, values)
     }
 }

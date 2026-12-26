@@ -21,6 +21,14 @@ pub(super) fn extra<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) {
     for owner in [DirectColorModel, ComponentColorModel] {
         let id = l.classes.load_builtin(Builtin::Desktop(owner));
         c.extend([LocalGet(0), RefTestNonNull(HeapType::Concrete(id)), If(E)]);
+        if owner == DirectColorModel {
+            // CUSTOM is beyond FORMATS. Falling through on a false flag
+            // would pick the last table entry (associated 16-bit gray).
+            read(id, FORMAT, c);
+            c.extend([I32Const(direct::CUSTOM), I32Eq, If(E)]);
+            read(id, EXTRA_PRE, c);
+            c.extend([Return, End]);
+        }
         read(id, EXTRA_PRE, c);
         c.extend([If(E), I32Const(1), Return, End, End]);
     }

@@ -835,79 +835,15 @@ pub(super) fn map_equals<R: Read + Seek>(
         W::Return,
         W::End,
     ]);
-    let size = virtual_method(class, Map, "size", "()I", linker)?;
+    // Map.equals uses the receiver's entry set for membership tests. In
+    // particular, the other map may have a different key comparator.
+    let entries = virtual_method(class, Map, "entrySet", SET_VIEW, linker)?;
     code.extend([
         W::LocalGet(0),
-        W::Call(size),
+        W::Call(entries),
         W::LocalGet(1),
-        W::Call(size),
-        W::I32Ne,
-        W::If(BlockType::Empty),
-        W::I32Const(0),
-        W::Return,
-        W::End,
+        W::Call(entries),
+        W::Call(objects_equal(class, linker)?),
     ]);
-    let (has_next, next) = iter_entries(class, 2, linker, code)?;
-    let get_key = virtual_method(class, MapEntry, "getKey", NEXT, linker)?;
-    let get_value = virtual_method(class, MapEntry, "getValue", NEXT, linker)?;
-    let get = virtual_method(class, Map, "get", GET, linker)?;
-    let contains = virtual_method(class, Map, "containsKey", HAS, linker)?;
-    let equal = objects_equal(class, linker)?;
-    exceptions::open_catch(code);
-    code.extend([
-        W::Block(BlockType::Empty),
-        W::Loop(BlockType::Empty),
-        W::LocalGet(2),
-        W::Call(has_next),
-        W::I32Eqz,
-        W::BrIf(1),
-        W::LocalGet(2),
-        W::Call(next),
-        W::LocalTee(3),
-        W::Call(get_key),
-        W::LocalSet(4),
-        W::LocalGet(3),
-        W::Call(get_value),
-        W::LocalTee(5),
-        W::LocalGet(1),
-        W::LocalGet(4),
-        W::Call(get),
-        W::Call(equal),
-        W::I32Eqz,
-        W::If(BlockType::Empty),
-        W::I32Const(0),
-        W::Return,
-        W::End,
-        W::LocalGet(5),
-        W::RefIsNull,
-        W::If(BlockType::Empty),
-        W::LocalGet(1),
-        W::LocalGet(4),
-        W::Call(contains),
-        W::I32Eqz,
-        W::If(BlockType::Empty),
-        W::I32Const(0),
-        W::Return,
-        W::End,
-        W::End,
-        W::Br(0),
-        W::End,
-        W::End,
-        W::I32Const(1),
-        W::Return,
-    ]);
-    exceptions::close_catch(code);
-    code.push(W::LocalSet(3));
-    for error in [Builtin::ClassCastException, Builtin::NullPointerException] {
-        code.extend([
-            W::LocalGet(3),
-            W::RefTestNonNull(HeapType::Concrete(linker.exception(error))),
-            W::If(BlockType::Empty),
-            W::I32Const(0),
-            W::Return,
-            W::End,
-        ]);
-    }
-    code.extend([W::LocalGet(3), W::Throw(exceptions::TAG)]);
-    Ok(vec![PAYLOAD; 4])
+    Ok(vec![])
 }

@@ -304,12 +304,18 @@ fn abstract_remove_all<R: Read + Seek>(
         descriptor: COLLECTION.into(),
     };
     let (remove_from_iterator, _) = linker.special_call(class, &base, false)?;
+    // Removing the argument's elements directly would apply a sorted set's
+    // comparator (and its null restrictions) instead of argument.contains.
+    let sorted = linker.classes.load_builtin(Builtin::Collections(Class::SortedSet));
+    code.push(W::LocalGet(0));
+    linker.type_test(sorted, code);
     code.extend([
         W::LocalGet(0),
         W::Call(size),
         W::LocalGet(1),
         W::Call(size),
         W::I32LeS,
+        W::I32Or,
         W::If(BlockType::Empty),
         W::LocalGet(0),
         W::LocalGet(1),

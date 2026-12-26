@@ -133,6 +133,9 @@ pub mod image_storage {
     pub const SPARSE_SAMPLE:i32=257;
     // The host updated the supplied destination array directly.
     pub const BANDS_WRITTEN: i32 = 258;
+    // PNG pixel array is a byte[] holding ComponentSampleModel transfer elements
+    // in logical order. The low bits retain the RGB/ABGR storage kind.
+    pub const PNG_COMPONENTS: i32 = 512;
     // Returned in the image kind, or the width alongside a null reader handle.
     pub const PROFILE_EOF: i32 = -6;
     pub const PROFILE_CONVERSION_ERROR: i32 = -7;
@@ -3025,6 +3028,7 @@ mod import_table {
         ImageIccData => "image-icc-data" : [I32, I32, I32, I32, ARRAY_REF] -> [NULLABLE_ARRAY],
         ImageIccEdit => "image-icc-edit" : [ARRAY_REF, I32, ARRAY_REF] -> [NULLABLE_ARRAY],
         ImageIccIdentify => "image-icc-identify" : [ARRAY_REF] -> [I32],
+        ImageIccCmyk => "image-icc-cmyk" : [ARRAY_REF, I32, I32, ARRAY_REF] -> [NULLABLE_ARRAY],
         ImageIccColor => "image-icc-color" : [NULLABLE_ARRAY, I32, I32, I32, F32, F32, F32] -> [F32, F32, F32, I32],
         ImageBmpProfile => "image-bmp-profile" : [ARRAY_REF, ARRAY_REF] -> [ARRAY_REF, EXTERN_REF],
         ImageBmpPixel => "image-bmp-pixel" : [I32, I32, I32, EXTERN] -> [I32],

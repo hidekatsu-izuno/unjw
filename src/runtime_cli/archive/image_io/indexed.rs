@@ -10,6 +10,23 @@ pub(super) struct Output {
 }
 
 impl Output {
+    // ICC metadata and indexed palettes are mutually exclusive.
+    pub fn profile<T>(&mut self, c: &mut Caller<'_, T>, template: GuestArray, data: &[u8]) -> Result<()> {
+        let ty = template.ty(&*c)?;
+        let pre = ArrayRefPre::new(&mut *c, ty);
+        let array = ArrayRef::new(&mut *c, &pre, &Val::I32(0), (data.len() / 4) as u32)?;
+        let mut words = [0; 1024];
+        for (i, chunk) in data.chunks(4096).enumerate() {
+            for (word, bytes) in words.iter_mut().zip(chunk.chunks_exact(4)) {
+                *word = i32::from_be_bytes(bytes.try_into().unwrap());
+            }
+            array.copy_i32_range_from_slice(&mut *c, (i * 1024) as u32, &words[..chunk.len()/4])?;
+        }
+        self.table = Some(array);
+        Ok(())
+    }
+
+
     pub fn set<T>(
         &mut self,
         c: &mut Caller<'_, T>,

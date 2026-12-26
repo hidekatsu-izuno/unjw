@@ -18,7 +18,7 @@ const SET: Builtin = Builtin::Collections(collections::Class::Set);
 const GET: &str = "(Ljava/lang/Object;)Ljava/lang/Object;";
 const E: BlockType = BlockType::Empty;
 pub(super) const PROPS: u32 = 9;
-pub(in crate::wasm::bytecode::desktop) const ORIGINAL: u32 = 10;
+pub(super) const ORIGINAL: u32 = 10;
 
 pub(super) fn initialize<R: Read + Seek>(
     class: u32,

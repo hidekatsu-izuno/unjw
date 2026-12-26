@@ -163,8 +163,12 @@ impl Table {
         // Stop probing crowded or badly distributed tables. Replay the
         // side-effect-free prefix with the ordinary Java implementations.
         s.code.extend([
-            W::LocalGet(probes), W::I32Const(1), W::I32Sub, W::LocalTee(probes),
-            W::I32Eqz, W::BrIf(s.fallback+2),
+            W::LocalGet(probes),
+            W::I32Const(1),
+            W::I32Sub,
+            W::LocalTee(probes),
+            W::I32Eqz,
+            W::BrIf(s.fallback + 2),
         ]);
         increment(slot, &mut s.code);
         s.code.extend([

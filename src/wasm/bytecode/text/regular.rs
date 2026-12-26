@@ -21,7 +21,7 @@ pub(in crate::wasm::bytecode) const PROGRAM: u32 = 0;
 const SOURCE: u32 = 1;
 const FLAGS: u32 = 2;
 const GROUP_COUNT: u32 = 3;
-const PATTERN: u32 = 0;
+pub(in crate::wasm::bytecode) const PATTERN: u32 = 0;
 pub(in crate::wasm::bytecode) const INPUT: u32 = 1;
 pub(in crate::wasm::bytecode) const STATE: u32 = 2;
 const INT: &str = "()I";
@@ -596,11 +596,18 @@ fn step<R: Read + Seek>(
     ]);
     check_status(status, linker, code);
     code.push(W::LocalGet(status));
-    Ok([PAYLOAD]
+    let mut locals: Vec<_> = [PAYLOAD]
         .into_iter()
         .chain(sequence_locals())
         .chain([ValType::I32, PAYLOAD, ValType::I32])
-        .collect())
+        .collect();
+    if operation == abi::MATCHES && !linker.match_literals.is_empty() {
+        locals.extend([chars, ints].map(|id| ValType::Ref(wasm_encoder::RefType {
+            nullable: true,
+            heap_type: HeapType::Concrete(id),
+        })));
+    }
+    Ok(locals)
 }
 
 fn control<R: Read + Seek>(

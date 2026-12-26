@@ -216,9 +216,7 @@ impl Method {
             Self::Transform => code.push(W::Unreachable),
             Self::Convert { endpoint, reverse } => {
                 convert(class, endpoint, reverse, linker, code)?;
-                if reverse {
-                    return Ok(vec![ValType::F32; 2]);
-                }
+                return Ok(if reverse { vec![ValType::F32, ValType::F32, PAYLOAD] } else { vec![PAYLOAD] });
             }
             Self::Initialize => {
                 for field_index in [KIND, COUNT] {
@@ -286,13 +284,19 @@ impl Method {
                 let srgb = linker.object_constant(SPACE, "sRGB").index;
                 code.extend([W::LocalGet(0), W::GlobalGet(srgb), W::RefEq]);
             }
-            Self::ConnectionSpace => code.push(W::I32Const(0)), // TYPE_XYZ
-            Self::ProfileClass => {
-                for (space, kind) in [(XYZ, 5), (PHOTO_YCC, 4)] {
-                    when_space(class, space, code);
-                    code.extend([W::I32Const(kind), W::Return, W::End]);
+            Self::ConnectionSpace | Self::ProfileClass => {
+                let pcs = matches!(self, Self::ConnectionSpace);
+                profile::header(class, pcs, linker, code)?;
+                if pcs {
+                    code.push(W::I32Const(0)); // TYPE_XYZ
+                } else {
+                    for (space, kind) in [(XYZ, 5), (PHOTO_YCC, 4)] {
+                        when_space(class, space, code);
+                        code.extend([W::I32Const(kind), W::Return, W::End]);
+                    }
+                    code.push(W::I32Const(1)); // CLASS_DISPLAY
                 }
-                code.push(W::I32Const(1)); // CLASS_DISPLAY
+                return Ok(vec![PAYLOAD, ValType::I32]);
             }
             Self::Kind => rectangle::get(class, 0, KIND, code),
             Self::Channels => rectangle::get(class, 0, COUNT, code),
@@ -540,6 +544,23 @@ fn convert<R: Read + Seek>(
         LocalGet(0),
     ]);
     profile_data(linker, code)?;
+    // The three-component host ABI cannot transport a black channel.
+    // Dispatch before dropping or extending any samples.
+    let profile = if reverse { 4 } else { 2 };
+    code.push(LocalSet(profile));
+    when_space(class, CMYK, code);
+    code.extend([
+        LocalGet(profile), cast(linker.classes.load("[B")?),
+        I32Const(endpoint), I32Const(i32::from(reverse)),
+        LocalGet(1), cast(floats),
+        Call(linker.import(crate::wasm::archive_runtime::Import::ImageIccCmyk)),
+        LocalTee(1), RefIsNull, If(BlockType::Empty),
+    ]);
+    throw(Builtin::Desktop(ProfileDataException), linker, code);
+    code.extend([
+        End, LocalGet(1), Return, End,
+        LocalGet(profile), RefCastNullable(HeapType::Concrete(linker.classes.load("[B")?)),
+    ]);
     if reverse {
         code.push(I32Const(endpoint));
     }

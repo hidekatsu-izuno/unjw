@@ -229,7 +229,7 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 
 **✅ RMI のスタブの無効化**　[解除と再公開の比較](../tests/compare-rmi-revocation.sh)で、Java 8・11・17・21・25 の各設定について OpenJDK 25 と照合した。継承した複数のリモートインターフェイス、例外の伝播、呼び出し中の解除、再公開後の旧スタブへの `NoSuchObjectException` を確認した。公開ごとに独立した `RemoteRef` を生成する。
 
-**外向きの JMX/RMI 接続**　[OpenJDK 25 との比較](../tests/compare-jmx-external.sh)で、許可されたループバックのレジストリからの直接取得と `/jndi/rmi://` 経由の両方を確認した。匿名接続の拒否、認証後の属性取得・変更、操作呼び出しと切断を検査した。標準ランタイムは外部からの接続を待ち受けない。
+**外向きの JMX/RMI 接続**　[OpenJDK 25 との比較](../tests/compare-jmx-external.sh)で、許可されたループバックのレジストリからの直接取得と `/jndi/rmi://` 経由の両方を確認した。匿名接続の拒否、サーバーの資格情報フィルターによる拒否（原因は `InvalidClassException`）、認証後の登録解除の拒否、属性取得・変更、操作呼び出し、通知の受信とリスナー解除、切断を検査した。標準ランタイムは外部からの接続を待ち受けない。
 
 **✅ 外部 RMI レジストリの一覧取得**　[外部レジストリ比較](../tests/compare-rmi-external-list.sh)では別プロセスの OpenJDK 25 がループバックで待ち受け、Java 8・25 設定の `Registry.list()`、`Naming.list()`、名前を省略した `Naming.lookup()` からの一覧取得を検証した。空の一覧、NUL・補助文字・日本語を含む登録名、7 万文字の登録名に対応。JRMP の SingleOpProtocol を使用し、応答の上限は 16 MiB・10 万件。
 
@@ -346,7 +346,7 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 - [ ] Java 8・11・17・21・25 の各仕様に合わせて `java.lang.management` と `javax.management` およびそのサブパッケージを Rust で実装する。既存の [DynamicMBean の登録と操作](../src/wasm/bytecode/language/management/jmx/registry.rs) を拡張し、Standard MBean、MXBean、プラットフォーム MXBean の自動登録、Open MBean、Model MBean、クエリー、通知、クラスの読み込み、Monitor、Timer のサーバー登録、Relation に対応する。
 - [ ] OpenTelemetry Java API（`opentelemetry-api`、`opentelemetry-context`、`opentelemetry-common`）を Rust で実装してランタイムに同梱する。Trace、Metrics、Logs、Baggage、伝播を扱う。Java スレッドごとの `Context` と `Scope`、`GlobalOpenTelemetry` の初期化、非同期計測のコールバックと解除を参照実装と比較する。
 - [ ] `java.rmi` モジュール全体（`javax.rmi.ssl` を含む）を移植対象と [Java SE の API 集計](../tests/JavaSeDeclarations.java) に戻した。リモート呼び出しで扱う他の JMX 型にも直列化の相互運用を広げ、JRMP、リモート参照、分散 GC、外部 RMI Registry、JNDI、TLS 経由のリモート呼び出しに対応する。
-- [ ] `javax.management.remote` と `javax.management.remote.rmi` のプロセス内での動作とクライアント機能を実装する。unjw から OpenJDK の JMX サーバーへ接続し、認証・認可、デシリアライズフィルター、属性の読み書き、操作呼び出し、通知、切断を検証する。
+- [ ] `javax.management.remote` と `javax.management.remote.rmi` のプロセス内での動作とクライアント機能を実装する。[OpenJDK 25 との接続試験](../tests/compare-jmx-external.sh)で認証・認可、資格情報のデシリアライズフィルター、属性の読み書き、操作呼び出し、通知、切断を確認済み。
 - [x] [管理機能の組み合わせ試験](../tests/compare-management-services.sh)で Java 25 の同一アプリを未設定、RMI のみ、OpenTelemetry のみ、両方有効の順と逆順で実行した。RMI は追加 JAR のリンクと明示起動、OpenTelemetry は変換時の提供元で切り替えた。全 8 回でローカルの Memory MBean を利用でき、直接呼び出し・反射呼び出しを通じた WAR 内の `ContextKey` 初期化は OFF で 1 回、ON で 0 回だった。明示起動直前の検査では追加の Java スレッドも Linux 上の TCP・UDP ソケットもなかった。RMI を起動した構成ではループバックの待ち受け、資格情報なしの拒否、OpenJDK クライアントからの認証・属性取得を確認した。逆順の 4 回では共有 AOT キャッシュ 4 件の inode・サイズ・更新時刻が変わらなかった。この試験では検査時点より前に終了する短時間の通信やスレッドを検出できない。
 
 ## 残課題一覧
@@ -365,7 +365,7 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 
 | 課題 | 残作業 | 対象と確認内容 |
 | --- | --- | --- |
-| <a id="todo-jmx"></a>[JMX、RMI と OpenTelemetry](#scope-jmx) | 実装・検証 | ローカル JMX・JMX クライアントと OpenTelemetry Java API を移植する。変換時の提供元選択と再生成は検証済み。RMI の追加 JAR と OpenTelemetry 提供元の 4 構成は検証済み。OpenJDK の JMX サーバーへの接続と計測有効時のコールバックを検証する。 |
+| <a id="todo-jmx"></a>[JMX、RMI と OpenTelemetry](#scope-jmx) | 実装・検証 | ローカル JMX・JMX クライアントと OpenTelemetry Java API を移植する。変換時の提供元選択と再生成は検証済み。RMI の追加 JAR と OpenTelemetry 提供元の 4 構成は検証済み。OpenJDK 25 への接続・権限チェック・通知は検証済み。OpenTelemetry の計測有効時のコールバックを検証する。 |
 | <a id="todo-foreign"></a>[外部メモリと関数呼び出し](#scope-foreign) | 実装・検証 | 仮想アドレスとホストポインターの扱い、外部関数呼び出し。 |
 | <a id="todo-instrument"></a>[Instrumentation](#scope-instrument) | 実装 | VM エージェントの取り付けと実行中のクラス再定義。 |
 | <a id="todo-proxy"></a>[動的プロキシと組み込み型](#scope-proxy) | 実装 | クラスファイル未登録のレシーバーの一般呼び出し、変更可能な静的状態の共有、例外メッセージの差異。 |
@@ -407,7 +407,7 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 | --- | --- | --- |
 | <a id="todo-java-home"></a>[利用者ごとの `java.home` とランタイム標準設定](#scope-java-home) | 設計・実装・検証 | 設定の出所のみを示す診断、未適用のセキュリティ設定の扱い、Windows・macOS での保存先、同梱前後の容量と起動コストの比較。 |
 | <a id="todo-watch"></a>[ファイル監視](#scope-watch) | 実装・検証 | Windows・macOS 実機で修飾子、通知遅延、短時間の変更を検証する。Linux 上でポーリング単体の測定は完了。 |
-| <a id="todo-images"></a>[画像コーデック](#scope-images) | 実装 | PNG の残りの出力型、JPEG の追加 ICC 変換（BMP 数値指定 4 の多段・浮動小数点表は 21・25 で比較済み。C 依存を避け Pure Rust の ICC 変換で対応し ±1 の丸め差は許容する方針で確定）、画像ファイルの読込・保存時のメタデータとパレットの保持（TIFF の標準ツリー変換は比較済み）、独自 SampleModel・ColorModel の組み合わせ。（確定済み非対応・現状維持：JPEG 読込パス指定・GIF 開始パス ≥ 1 は最終画像復号、PNG 一部バンド読込の Java 8 成功 / 11+ `IIOException` 版差維持、BMP 全バンド指定の正常保存、JPEG 2 成分出力の書込時拒否と 565 範囲外値の決定論的変換維持、TIFF アプリ独自タグセット復元対象外、BigTIFF 非対応。） |
+| <a id="todo-images"></a>[画像コーデック](#scope-images) | 実装 | JPEG の追加 ICC 変換（CMYK の多段・浮動小数点表、レンダリングインテントの選択。BMP 数値指定 4 の多段・浮動小数点表は 21・25 で比較済み。C 依存を避け Pure Rust の ICC 変換で対応し ±1 の丸め差は許容する方針で確定）、画像ファイルの読込・保存時のメタデータとパレットの保持（TIFF の標準ツリー変換は比較済み）、独自 SampleModel・ColorModel の組み合わせ。（確定済み非対応・現状維持：JPEG 読込パス指定・GIF 開始パス ≥ 1 は最終画像復号、PNG 一部バンド読込の Java 8 成功 / 11+ `IIOException` 版差維持、BMP 全バンド指定の正常保存、JPEG 2 成分出力の書込時拒否と 565 範囲外値の決定論的変換維持、TIFF アプリ独自タグセット復元対象外、BigTIFF 非対応。） |
 
 <a id="scope-java-home"></a>
 ## 利用者ごとの `java.home` とランタイム標準設定
@@ -5994,7 +5994,9 @@ OpenJDK 25 で生成した 2,048 × 2,048 の RGB 画像（各成分は x、y、
 
 **✅ JPEG の CMYK と YCCK のバンド指定**　[4成分画像の比較](../tests/fixtures/ImageJpegCmykProbe.java)では ICC プロファイルを含まない Adobe CMYK、YCCK、APP14 なしの入力を使う。復号した C・M・Y・K を保持し、既定の画像はアルファなしの `TYPE_CUSTOM` として扱う。領域の間引き、部分画像への転送、成分の並べ替え、要素数や添字のエラーを各70件、計210件確認した。通常読込と色モデルの確認を含む231行が OpenJDK 11・17・21・25 と一致した。OpenJDK 8u514 は4成分入力を拒否するため、Java 8 設定でも受け入れる方針に従い、OpenJDK 25 を比較先にした。ICC プロファイルによる色補正と4成分の書き込みはこの確認に含まない。
 
-**JPEG の埋め込み ICC プロファイル。** [JPEG の読み取り](../src/runtime_cli/archive/image_io/jpeg.rs)で 3 成分の JPEG に埋め込まれた APP2 を検出し、`jpeg-decoder` で分割プロファイルを復元する。[RGB の色変換](../src/runtime_cli/archive/image_io/icc/rgb.rs)では、標準リニア RGB は 256 要素の変換表を共有する。ほかの RGB 行列プロファイルは [ICC.1:2022](https://archive.color.org/specification/ICC.1-2022-05.pdf) の `curv` または `para` を成分別に評価し、同梱の sRGB 色行列から出力値を求める。色域が等しい場合は成分別のバイト変換表を使う。RGB 入力の `A2B0` では [lut8・lut16](../src/runtime_cli/archive/image_io/icc/rgb/lut.rs) と [lutAToB](../src/runtime_cli/archive/image_io/icc/rgb/mab.rs) を扱う。Lab・XYZ の両方に対応し、PhotoYCC と四面体補間を共有する。D2B、他のレンダリングインテントの選択、CMYK の埋め込みプロファイル変換は残課題。プロファイルなしの通常の JPEG に追加のヘッダー解析は行わない。[バンド指定](../src/runtime_cli/archive/image_io/reader.rs)では元の成分を転送する。
+**JPEG の CMYK・YCCK と ICC 変換表**　分割された APP2 から `A2B0` と `B2A0` の両方がある `mft1`・`mft2` を復元し、元の 4 成分を保持する。画像と部分画像で変換表を共有する。読み取りは隣接する 2 つの M・Y・K 格子で四面体補間し、その結果を C 軸で線形補間する。書き戻しは 3 軸の表から 4 成分を求める。[比較試験](../tests/compare-image-jpeg-cmyk-icc.sh)で OpenJDK 21・25 の Lab・XYZ プロファイルを確認した。`--profile` で Ghostscript の `default_cmyk.icc` も検査した。ファイルは同梱しない。`ps_cmyk.icc` のように [OpenJDK が再保存に失敗するプロファイル](ISSUES_OpenJDK.md#jpeg-cmyk-lut-resave)も、変換表を検証できた場合は直接読み込む。`ImageIO.read`、間引き読込、`ColorModel` の転送要素、`ICC_Profile` の再構築、RGB・XYZ 双方向変換を照合し、元の画素とプロファイル種別は一致、変換値は 8 ビット換算で ±1 以内だった。
+
+**JPEG の埋め込み ICC プロファイル。** [JPEG の読み取り](../src/runtime_cli/archive/image_io/jpeg.rs)で 3 成分の JPEG に埋め込まれた APP2 を検出し、`jpeg-decoder` で分割プロファイルを復元する。[RGB の色変換](../src/runtime_cli/archive/image_io/icc/rgb.rs)では、標準リニア RGB は 256 要素の変換表を共有する。ほかの RGB 行列プロファイルは [ICC.1:2022](https://archive.color.org/specification/ICC.1-2022-05.pdf) の `curv` または `para` を成分別に評価し、同梱の sRGB 色行列から出力値を求める。色域が等しい場合は成分別のバイト変換表を使う。RGB 入力の `A2B0` では [lut8・lut16](../src/runtime_cli/archive/image_io/icc/rgb/lut.rs) と [lutAToB](../src/runtime_cli/archive/image_io/icc/rgb/mab.rs) を扱う。Lab・XYZ の両方に対応し、PhotoYCC と四面体補間を共有する。他のレンダリングインテントの選択、CMYK の多段・浮動小数点表は残課題。プロファイルなしの通常の JPEG に追加のヘッダー解析は行わない。[バンド指定](../src/runtime_cli/archive/image_io/reader.rs)では元の成分を転送する。
 
 [`tests/compare-image-jpeg.sh --icc`](../tests/compare-image-jpeg.sh) で OpenJDK 8・11・17・21・25 と比較した。[同じ圧縮画素](../tests/fixtures/ImageJpegIccWriter.java)に sRGB を付けた 16・64・128・192 はそのまま、標準リニア RGB は 71・137・188・225 になり、2 個の APP2 に分けた場合も一致した。グレーのプロファイルと 3 成分画像の不一致は `ImageReader.read` では全版で `IllegalArgumentException`、`ImageIO.read` では 8・11 で `IllegalArgumentException`、17・21・25 で `IIOException` となった。[間引き・既存画像・入出力バンド](../tests/fixtures/ImageJpegIccProbe.java) も比較した。
 
@@ -6036,9 +6038,9 @@ JPEG の浮動小数点変換表 `D2B0`（`mpet`）を追加した。RGB 3 成�
 
 **✅ PNG の読込バンド選択（版差維持で方針確定）**　`ImageReadParam.setSourceBands` と `setDestinationBands` で成分の順序を指定できる。順次読込と Adam7 のいずれも行単位で復号し、既存の画像では部分画像の開始位置と行間隔に従って選択した成分だけを更新する。未選択の成分や未読パスの画素を保持し、全画面分の中間配列を省く。[バンド指定の比較](../tests/fixtures/ImagePngReadBandsProbe.java)（`tests/compare-image-readers.sh --bands`）で OpenJDK 8・11・17・21・25 と各 2,116 ケースの画像型、画素値のハッシュ、例外の型を照合した。RGB から赤だけを選ぶ場合は OpenJDK 8 が成功し、11・17・21・25 は内部の配列範囲エラーを `IIOException` に包む。方針として、現行どおり Java 8 は成功・Java 11 以降は `IIOException` として版差を維持する。
 
-**✅ PNG の書込バンド選択**　`ImageWriteParam.setSourceBands` の順序で元のラスターから成分を取り出し、指定された領域と間引きに従って順次または Adam7 で出力する。標準の配列では画像全体の `getRGB` と RGBA 中間配列を省く。独自の並びを持つ非乗算の 8 ビット sRGB は `getRGB` で成分順をそろえる。RGB・RGBA などから 1 成分を選ぶとグレー、2 成分を選ぶとグレーとアルファになる。グレーとアルファが各 16 ビットの画像でも精度を保つ。[バンド指定の比較](../tests/fixtures/ImagePngBandsProbe.java)（`tests/compare-image-io.sh --bands`）は標準 13 型とグレー・アルファ 2 型を使い、部分画像の出力深度、色種別、インターレース、復号した全成分、無効な指定での例外を OpenJDK 8・11・17・21・25 と各 195 ケース照合した。
+**✅ PNG の書込バンド選択**　`ImageWriteParam.setSourceBands` の順序で元のラスターから成分を取り出し、指定された領域と間引きに従って順次または Adam7 で出力する。標準の配列では画像全体の `getRGB` と RGBA 中間配列を省く。独自配列の 8 ビット RGB・RGBA は必要に応じて `Raster.getDataElements` で画像全体のバイト列を取り出す。出力時は既存の作業領域を再利用し、選択後のバンド順で乗算を解除する。RGB・RGBA などから 1 成分を選ぶとグレー、2 成分を選ぶとグレーとアルファになる。グレーとアルファが各 16 ビットの画像でも精度を保つ。[バンド指定の比較](../tests/fixtures/ImagePngBandsProbe.java)（`tests/compare-image-io.sh --bands`）は標準 13 型とグレー・アルファ 2 型を使い、部分画像の出力深度、色種別、インターレース、復号した全成分、無効な指定での例外を OpenJDK 8・11・17・21・25 と各 195 ケース照合した。
 
-**PNG の成分と出力可否**　TIFF のグレーと補助サンプルを PNG に保存する場合は、`ExtraSamples=0` でも第 2 成分を透明度に使う。TIFF 読込時の色モデルは維持する。乗算済みグレーは元の精度で非乗算に戻す。[比較スクリプト](../tests/compare-image-io.sh) の `--png-associated` で 8・16 ビットの 44 ケースを OpenJDK 21・25 と相互に読み込んだ。`--png-spi` は成分数・精度とアルファの有無によるライター選択、`--png-components` は sRGB・線形 RGB・XYZ・ビットマスク・CMYK の出力を検査する。CMYK は自動選択では拒否し、PNG ライターを直接指定した場合は K を透明度に使う。
+**PNG の成分と出力可否**　TIFF のグレーと補助サンプルを PNG に保存する場合は、`ExtraSamples=0` でも第 2 成分を透明度に使う。TIFF 読込時の色モデルは維持する。乗算済みグレーは元の精度で非乗算に戻す。[比較スクリプト](../tests/compare-image-io.sh) の `--png-associated` で 8・16 ビットの 44 ケースを OpenJDK 21・25 と相互に読み込んだ。`--png-spi` は成分数・精度とアルファの有無によるライター選択、`--png-components` は sRGB・線形 RGB・XYZ・ビットマスク・CMYK の出力を検査する。後者は直接書き込みとライターの明示指定を含む 315 ケースで OpenJDK 21・25 と一致した。8 ビットの sRGB・線形 RGB・XYZ は通常のインターリーブ、成分順と余白を指定した配列、バンド別配列の各部分画像で、不透明・非乗算・乗算済みを比較した。CMYK は自動選択では拒否し、PNG ライターを直接指定した場合は K を透明度に使う。
 
 **書き込み設定の反映**　[領域指定の比較](../tests/fixtures/ImageWriterRegionProbe.java) では、画像外まで広がる指定領域と元画像の交差を求め、開始位置をずらして間引く。PNG・BMP および Java 11 以降の TIFF の復号結果を元画像の該当画素と比較し、JPEG は品質 0.1 と 0.95 で出力サイズの大小を確認する。BMP は `setTopDown(true)` の場合に転送する行を逆順にして高さを負にする。ヘッダーの高さの符号と間引き後の画素を比較した。PNG・BMP・GIF・TIFF のパレット画像はラスターの色番号を直接取得する。色変換のためにゲストの `getRGB` を使う場合は元画像全体を取得し、ホストの RGBA バッファーには選択された画素のみを転送する。[残課題「画像コーデック」](#todo-images)。
 

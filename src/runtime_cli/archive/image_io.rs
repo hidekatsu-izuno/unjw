@@ -48,6 +48,7 @@ fn samples(origin: i32, extent: i32, limit: i32, offset: i32, step: i32) -> Opti
 pub(super) const fn services<T: 'static>() -> &'static [super::Service<T>] {
     &[
         |l, _, _, _| {
+            l.func_wrap(MODULE, Import::ImageIccCmyk.name(), convert::profile::cmyk_color::<T>)?;
             l.func_wrap(
                 MODULE,
                 Import::ImageIccColor.name(),
@@ -180,11 +181,12 @@ fn decode<T>(
         let Some((w, h)) = get_image_dimensions(bytes).ok() else {
             return Ok((template, 0, 0, -1));
         };
-        let Some(data) = cmyk::decode(bytes, w, h) else {
+        let Some(data) = cmyk::decode(bytes, w, h, true) else {
             return Ok((template, 0, 0, -1));
         };
-        planes = data;
-        (planes.as_slice(), w, h, CMYK8)
+        let flags = data.metadata(&mut caller, template, palette)?;
+        planes = data.pixels;
+        (planes.as_slice(), w, h, CMYK8 | flags)
     } else {
         let decoded = if tiff {
             match tiff::decode_for(bytes, 0, None, true, None) {

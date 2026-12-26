@@ -350,8 +350,7 @@ fn range<R: Read + Seek>(
         }
         Bounds::Both => code.extend([W::LocalGet(1), W::LocalGet(2)]),
         Bounds::Tail if bounded => {
-            // This nested tailSet behavior is shared by OpenJDK 21 and 25.
-            code.push(W::RefNull(NULL_REF));
+            code.push(W::LocalGet(1));
             code.extend(list::get(class, LAST, 0));
         }
         Bounds::Tail => code.extend([W::LocalGet(1), W::RefNull(NULL_REF)]),

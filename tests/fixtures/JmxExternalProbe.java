@@ -29,6 +29,16 @@ public class JmxExternalProbe {
             System.out.println("authentication required");
         }
         Map<String,Object> env = new HashMap<>();
+        env.put(JMXConnector.CREDENTIALS, Integer.valueOf(7));
+        try {
+            client.connect(env);
+            throw new AssertionError("credential passed the server filter");
+        } catch (java.io.IOException rejected) {
+            Throwable cause = rejected;
+            while (cause.getCause() != null) cause = cause.getCause();
+            if (!(cause instanceof java.io.InvalidClassException)) throw rejected;
+            System.out.println("credential filtered");
+        }
         env.put(JMXConnector.CREDENTIALS, new String[]{"probe", "local"});
         client.connect(env);
         try {

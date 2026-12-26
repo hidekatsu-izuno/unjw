@@ -4,7 +4,7 @@ use super::*;
 
 pub(super) mod color_model;
 mod attached;
-pub(super) use attached::{check_graphics_layout, ORIGINAL};
+pub(super) use attached::check_graphics_layout;
 mod description;
 mod composition;
 mod fill;

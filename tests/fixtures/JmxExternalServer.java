@@ -30,6 +30,7 @@ public class JmxExternalServer {
         beans.registerMBean(new Counter(), new ObjectName("remote:type=Counter"));
         Map<String,Object> env = new HashMap<>();
         env.put(RMIConnectorServer.RMI_SERVER_SOCKET_FACTORY_ATTRIBUTE, endpoint);
+        env.put("jmx.remote.rmi.server.credentials.filter.pattern", "!java.lang.Integer");
         env.put(JMXConnectorServer.AUTHENTICATOR, (JMXAuthenticator) value -> {
             if (!(value instanceof String[]) ||
                     !Arrays.equals((String[])value, new String[]{"probe", "local"}))

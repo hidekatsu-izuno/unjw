@@ -41,8 +41,12 @@ impl<'a> Lut<&'a [u8]> {
         lab: bool,
         reverse: bool,
     ) -> Option<Self> {
+        Self::parse_channels(bytes, lab, reverse, 3, 3)
+    }
+
+    fn parse_channels(bytes: &'a [u8], lab: bool, reverse: bool, src: u8, dst: u8) -> Option<Self> {
         let side = usize::from(*bytes.get(10)?);
-        if side < 2 || bytes[8..10] != [3, 3] {
+        if side < 2 || bytes[8..10] != [src, dst] {
             return None;
         }
         let (wide, inputs, outputs, start) = match &bytes[..4] {
@@ -56,10 +60,11 @@ impl<'a> Lut<&'a [u8]> {
             }
             _ => return None,
         };
-        // The enclosing tag directory has a size bound. Check all three
-        // regions together before copying or indexing any table.
-        let len = 3 * (inputs + side.pow(3) + outputs) * (1 + usize::from(wide));
-        let data = bytes.get(start..start + len)?;
+        // Validate the complete multidimensional grid before indexing it.
+        let cells = side.checked_pow(u32::from(src))?;
+        let len = cells.checked_add(outputs)?.checked_mul(usize::from(dst))?
+            .checked_add(inputs * usize::from(src))?.checked_mul(1 + usize::from(wide))?;
+        let data = bytes.get(start..)?.get(..len)?;
         // The matrix precedes the input curves only for XYZ input.
         let matrix = if reverse && !lab {
             let mut m = [[0.; 3]; 3];
@@ -134,6 +139,110 @@ impl<B: AsRef<[u8]>> Lut<B> {
             let pcs = self.grid_output(v, grid, out_curves);
             pixel.copy_from_slice(&output(pcs, self.lab, self.wide));
         }
+    }
+}
+
+// Interpolate the two neighboring M/Y/K tetrahedra along cyan.
+pub(super) fn interpolate_cmyk(
+    planes: usize, side: [usize; 3], [c, m, y, k]: [f64; 4], grid: &[u8], wide: bool,
+) -> [f64; 3] {
+    let pos = c.clamp(0., 1.) * (planes - 1) as f64;
+    let lo = (pos as usize).min(planes - 2);
+    let plane = |index: usize| {
+        let base = index * 3 * side.iter().product::<usize>();
+        convert::interpolate(side, [m, y, k], |i| sample(grid, wide, base + i))
+    };
+    let (a, b) = (plane(lo), plane(lo + 1));
+    std::array::from_fn(|i| a[i] + (pos - lo as f64) * (b[i] - a[i]))
+}
+
+// The two directions may use different tag types and grid sizes.
+enum DeviceTable<B> {
+    Classic(Lut<B>),
+    Multi(Box<super::mab::Pipeline<B, 4>>),
+}
+
+impl<'a> DeviceTable<&'a [u8]> {
+    fn parse(data: &'a [u8], lab: bool, reverse: bool) -> Option<Self> {
+        let (src, dst, signature) = if reverse { (3, 4, b"mBA ") } else { (4, 3, b"mAB ") };
+        if data.starts_with(signature) {
+            return Some(Self::Multi(Box::new(super::mab::Pipeline::read_channels(data, lab, reverse)?)));
+        }
+        Some(Self::Classic(Lut::parse_channels(data, lab, reverse, src, dst)?))
+    }
+
+    fn owned(self) -> DeviceTable<Vec<u8>> {
+        match self {
+            Self::Classic(lut) => DeviceTable::Classic(lut.owned()),
+            Self::Multi(m) => DeviceTable::Multi(Box::new(m.owned())),
+        }
+    }
+}
+
+pub(in crate::runtime_cli::archive::image_io) struct Cmyk<B> {
+    pub(in crate::runtime_cli::archive::image_io) perceptual: bool,
+    forward: DeviceTable<B>,
+    reverse: DeviceTable<B>,
+}
+
+impl<'a> Cmyk<&'a [u8]> {
+    pub(in crate::runtime_cli::archive::image_io) fn parse(data: &'a [u8]) -> Option<Self> {
+        if data.get(16..20)? != b"CMYK" || data.len() % 4 != 0
+            || super::super::word(data, 0)? != data.len() {
+            return None;
+        }
+        let lab = match data.get(20..24)? {
+            b"Lab " => true,
+            b"XYZ " => false,
+            _ => return None,
+        };
+        let tags = super::super::directory(data)?;
+        Some(Self {
+            perceptual: data[8] == 4 && data[64..68] == [0; 4],
+            forward: DeviceTable::parse(tag(&tags, b"A2B0")?, lab, false)?,
+            reverse: DeviceTable::parse(tag(&tags, b"B2A0")?, lab, true)?,
+        })
+    }
+
+    pub(in crate::runtime_cli::archive::image_io) fn owned(self) -> Cmyk<Vec<u8>> {
+        Cmyk {
+            perceptual: self.perceptual,
+            forward: self.forward.owned(),
+            reverse: self.reverse.owned(),
+        }
+    }
+}
+
+impl<B: AsRef<[u8]>> Cmyk<B> {
+    pub(in crate::runtime_cli::archive::image_io) fn to_xyz(&self, values: [f64; 4]) -> [f64; 3] {
+        let t = match &self.forward {
+            DeviceTable::Classic(t) => t,
+            DeviceTable::Multi(m) => return m.cmyk_to_xyz(values),
+        };
+        let size = 1 + usize::from(t.wide);
+        let (input, rest) = t.data.as_ref().split_at(4 * size * t.inputs);
+        let (grid, output) = rest.split_at(3 * size * t.side.pow(4));
+        let v = std::array::from_fn(|i| curve(input, t.wide, t.inputs, i, values[i]));
+        let out = interpolate_cmyk(t.side, [t.side; 3], v, grid, t.wide);
+        let pcs = std::array::from_fn(|i| curve(output, t.wide, t.outputs, i, out[i]));
+        pcs_xyz(pcs, t.lab, t.wide)
+    }
+
+    pub(in crate::runtime_cli::archive::image_io) fn encode_xyz(&self, xyz: [f64; 3]) -> [f64; 4] {
+        let t = match &self.reverse {
+            DeviceTable::Classic(t) => t,
+            DeviceTable::Multi(m) => return m.cmyk_from_xyz(xyz),
+        };
+        let size = 1 + usize::from(t.wide);
+        let (input, rest) = t.data.as_ref().split_at(3 * size * t.inputs);
+        let (grid, output) = rest.split_at(4 * size * t.side.pow(3));
+        let v = xyz_pcs(xyz, t.lab, t.wide);
+        let pcs = t.matrix.map_or(v, |m| {
+            m.map(|row| row[0] * v[0] + row[1] * v[1] + row[2] * v[2])
+        });
+        let v = std::array::from_fn(|i| curve(input, t.wide, t.inputs, i, pcs[i]));
+        let inks = convert::interpolate_channels::<4>([t.side; 3], v, |i| sample(grid, t.wide, i));
+        std::array::from_fn(|i| curve(output, t.wide, t.outputs, i, inks[i]))
     }
 }
 

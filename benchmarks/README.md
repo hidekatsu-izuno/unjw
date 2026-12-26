@@ -6,12 +6,14 @@ Linux・WSL でリポジトリ直下から順に実行する。JDK 25、Python 3
 
 ```sh
 tools/low-load cargo build --offline --locked --bin unjw
+tools/low-load bash tests/compare-sorted-match.sh
 tools/low-load python3 benchmarks/run_cli_bench.py
 tools/low-load python3 benchmarks/run_servlet_bench.py
 tools/low-load bash benchmarks/compare-kernels.sh
 tools/low-load python3 benchmarks/measure-auto-parallel.py
 ```
 
+- `compare-sorted-match.sh` はローカルなリストの拡張 for、マップの検索、ソート、文字列生成、正規表現の出力と例外を OpenJDK と照合し、対象の最適化が適用されたことも確認する。
 - `run_cli_bench.py` は `Hello` と `CliBench` を使い、起動時間と 6 種の計算を測る。各計算は 20 回のウォームアップと 20 回の測定を行う。
 - `run_servlet_bench.py` は `BenchServlet` を同一の WAR から実行し、Tomcat と 4 経路の応答を照合する。`/compute` は素数の篩で、負荷生成には `http_bench.c` を使用する。
 - `compare-kernels.sh` はアリーナと正規表現の境界条件を比較し、`SimdP2Bench` の中央値とチェックサムを出力する。

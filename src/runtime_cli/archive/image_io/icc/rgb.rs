@@ -1,7 +1,7 @@
 //! ICC.1:2022 RGB matrix/TRC and AToB input profiles. LUT profiles
 //! may use Lab or XYZ. Matrix profiles use XYZ connection space.
 mod lut;
-pub(in crate::runtime_cli::archive::image_io) use lut::Lut;
+pub(in crate::runtime_cli::archive::image_io) use lut::{Cmyk, Lut};
 mod mab;
 pub(super) use mab::normalize_curves;
 pub(in crate::runtime_cli::archive::image_io) use mab::Pipeline as Mab;

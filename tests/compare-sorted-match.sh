@@ -13,9 +13,11 @@ UNJW_TRACE_OPTIMIZATIONS=1 "$cli" compile --java-version 25 "$work/app.jar" -o "
 }
 cat "$work/trace"
 "$cli" run "$work/app.wasm" >"$work/result"
-diff -u "$work/reference" "$work/result"
-for name in local-collections regex-anchored; do
+diff -au "$work/reference" "$work/result"
+for name in local-collections regex-anchored group-length local-matcher; do
     grep -qx "unjw optimize $name" "$work/trace" || { echo "Missing optimization $name" >&2; exit 1; }
 done
-[[ $(grep -cx 'unjw optimize local-collections' "$work/trace") == 6 ]]
-echo "PASS sorted lookup, integer interpolation and anchored captures"
+[[ $(grep -cx 'unjw optimize local-collections' "$work/trace") == 7 ]]
+[[ $(grep -cx 'unjw optimize local-matcher' "$work/trace") == 3 ]]
+[[ $(grep -cx 'unjw optimize private-snapshot' "$work/trace") == 1 ]]
+echo "PASS local collections, iteration, integer interpolation and regex captures"

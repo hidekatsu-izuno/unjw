@@ -12,6 +12,16 @@ public class ImagePngComponentsProbe {
             for (int y = 0; y < 5; y++)
                 for (int x = 0; x < 8; x++)
                     raster.setSample(x, y, b, (x * 31 + b * 63 + y * 7) & 255);
+        if (source.isAlphaPremultiplied()) {
+            int[] opacity = {0, 1, 3, 14, 42, 128, 254, 255};
+            for (int y = 0; y < 5; y++)
+                for (int x = 0; x < 8; x++) {
+                    int a = opacity[x];
+                    raster.setSample(x, y, 3, a);
+                    for (int b = 0; b < 3; b++)
+                        raster.setSample(x, y, b, (x * 31 + b * 63 + y * 7) % (a + 1));
+                }
+        }
         BufferedImage view = source.getSubimage(0, 1, 8, 3);
         System.out.print(name + "/" + count + " direct ");
         javax.imageio.ImageTypeSpecifier spec = javax.imageio.ImageTypeSpecifier.createFromRenderedImage(view);
@@ -39,6 +49,22 @@ public class ImagePngComponentsProbe {
             for (int type : new int[]{BufferedImage.TYPE_INT_RGB, BufferedImage.TYPE_INT_ARGB}) {
                 BufferedImage input = new BufferedImage(8, 5, type);
                 check("space" + space, op.createCompatibleDestImage(input, null));
+            }
+            for (int mode = 0; mode < 3; mode++) {
+                boolean alpha = mode != 0;
+                boolean pre = mode == 2;
+                ColorModel model = new ComponentColorModel(ColorSpace.getInstance(space), alpha, pre,
+                        alpha ? java.awt.Transparency.TRANSLUCENT : java.awt.Transparency.OPAQUE,
+                        DataBuffer.TYPE_BYTE);
+                for (int layout = 0; layout < 3; layout++) {
+                    WritableRaster raster;
+                    if (layout == 0) raster = model.createCompatibleWritableRaster(8, 5);
+                    else if (layout == 1) raster = Raster.createInterleavedRaster(
+                            DataBuffer.TYPE_BYTE, 8, 5, 43, 5,
+                            alpha ? new int[]{1, 3, 2, 0} : new int[]{1, 3, 2}, null);
+                    else raster = Raster.createBandedRaster(DataBuffer.TYPE_BYTE, 8, 5, alpha ? 4 : 3, null);
+                    check("custom" + space + "-" + layout + "-" + pre, new BufferedImage(model, raster, pre, null));
+                }
             }
         }
         java.awt.Graphics2D graphics = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB).createGraphics();

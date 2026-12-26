@@ -493,17 +493,27 @@ impl Method {
 
 // Keep the decoder's actual storage type. This color space and its
 // profile belong to the image and are shared by its subimages only.
-pub(in crate::wasm::bytecode::desktop) fn profiled_bmp<R: Read + Seek>(
+pub(in crate::wasm::bytecode::desktop) fn profiled_image<R: Read + Seek>(
     owner: Class, kind: u32, table: u32, plan: u32, l: &mut Linker<R>, c: &mut Vec<W<'static>>,
 ) {
     use crate::wasm::bytecode::NIL;
     use W::*;
     c.extend([I32Const(0), I32Const(0)]);
-    let rgb = [I32Const(1004), I32Const(5), I32Const(3)];
-    c.extend(rgb.clone());
+    // Both the ICC_ColorSpace and ICC_Profile store the space identity,
+    // public ColorSpace type and component count.
+    let layout = |c: &mut Vec<W<'static>>| {
+        for (rgb, cmyk) in [(1004, -1), (5, 9), (3, 4)] {
+            c.extend([
+                I32Const(cmyk), I32Const(rgb), LocalGet(kind),
+                I32Const(storage::CMYK8 | storage::BMP_LINEAR | storage::BMP_LUT),
+                I32Eq, Select,
+            ]);
+        }
+    };
+    layout(c);
     c.extend([LocalGet(kind), I32Const(storage::BMP_LUT), I32And, If(BlockType::Result(PAYLOAD))]);
     for profile in [IccProfile, IccProfileRgb] {
-        c.extend(rgb.clone());
+        layout(c);
         c.extend([LocalGet(table), NIL, StructNew(l.builtin_instance(Builtin::Desktop(profile)))]);
         c.push(if profile == IccProfile { Else } else { End });
     }

@@ -6,7 +6,7 @@ unjw の開発中に見つけた現象を、OpenJDK 単体で再現した結果�
 
 ## OpenJDK で未解決の報告を基にした追加修正
 
-2026-12-26 の調査時に JDK Bug System で `issuetype = Bug AND resolution is EMPTY` に該当した報告から、OpenJDK 25 と修正前の unjw の Java 25 設定で実行結果を確認した。以下は両方で期待値と異なった 81 項目。報告が重複するものや、報告と同じ処理で入力を変えて再現したものを含む。標準ライブラリ全体の調査完了を示す一覧ではない。
+2026-12-26 の調査時に JDK Bug System で `issuetype = Bug AND resolution is EMPTY` に該当した報告から、OpenJDK 25 と修正前の unjw の Java 25 設定で実行結果を確認した。以下は両方で期待値と異なった 87 項目。報告が重複するものや、報告と同じ処理で入力を変えて再現したものを含む。標準ライブラリ全体の調査完了を示す一覧ではない。
 
 | 報告 | 再現条件と修正前の現象 | unjw の修正後の動作 |
 | --- | --- | --- |
@@ -87,8 +87,14 @@ unjw の開発中に見つけた現象を、OpenJDK 単体で再現した結果�
 | [JDK-8354799](https://bugs.openjdk.org/browse/JDK-8354799) | `ZipInputStream` で空の STORED エントリーを読み終えるとき、不正な CRC を見逃す。 | 空データの CRC は 0 と照合し、不一致なら `read` や `closeEntry` で `ZipException` を送出する。 |
 | [JDK-8397575](https://bugs.openjdk.org/browse/JDK-8397575) | `ZipOutputStream` が 1901-12-13T20:45:51Z を 32 ビットの Unix 秒で書き、再読込で別の日時になる。 | 32 ビット秒の範囲外では NTFS 拡張フィールドを使い、未指定の時刻は未設定のまま読む。 |
 | [JDK-6910466](https://bugs.openjdk.org/browse/JDK-6910466) | `JarOutputStream` にバージョンのないマニフェストを渡すとメイン属性が消える。 | メイン属性があり、`Manifest-Version` と `Signature-Version` が両方ない場合に、出力時だけ `Manifest-Version: 1.0` を補う。 |
+| [JDK-8358143](https://bugs.openjdk.org/browse/JDK-8358143) | 件数を指定しない `Random.ints()` などが `Long.MAX_VALUE` を正確な要素数として返す。 | 件数の指定がないときは `SIZED` と `SUBSIZED` を付けず、`getExactSizeIfKnown()` は −1 を返す。 |
+| [JDK-6394757](https://bugs.openjdk.org/browse/JDK-6394757) | 大文字小文字を区別しない `TreeSet` の `removeAll` が、引数のリストの長さにより異なる結果を返す。 | ソート済み集合では引数の `contains` を使って削除対象を判定する。 |
+| [JDK-6250140](https://bugs.openjdk.org/browse/JDK-6250140) | 自然順の `TreeSet` で、集合より短いリストに null があると `removeAll` が例外になる。 | 集合の各要素がリストに含まれるかを調べ、null を比較器に渡さない。 |
+| [JDK-8244572](https://bugs.openjdk.org/browse/JDK-8244572) | キーの比較方法が異なる `HashMap` と `TreeMap` の比較で、`equals` がエントリー集合の比較と食い違う。 | 受け手の `entrySet().equals` に従って判定する。 |
+| [JDK-6588783](https://bugs.openjdk.org/browse/JDK-6588783) | `IdentityHashMap.keySet().removeAll` が値の等しい別のオブジェクトを指定してもキーを削除する。 | 引数の要素と同一の参照を持つキーのみを削除する。 |
+| [JDK-8393186](https://bugs.openjdk.org/browse/JDK-8393186) | 逆順の `SortedSet` で `headSet(3).tailSet(4)` が 6、5、4 を返す。 | 入れ子の `tailSet` でも開始位置を適用し、元の範囲内の 4 だけを返す。 |
 
-[回帰試験](../tests/check-unresolved-openjdk.sh)は `tools/low-load bash tests/check-unresolved-openjdk.sh` で実行する。[ZIP と JAR](../tests/fixtures/OpenJdkArchiveProbe.java)、[正規表現](../tests/fixtures/OpenJdkRegexProbe.java)、[書式・照合・復号・検索](../tests/fixtures/OpenJdkFormatProbe.java)、[URL とファイル URI](../tests/fixtures/OpenJdkNetworkProbe.java)、[ZIP ファイルシステム](../tests/fixtures/OpenJdkZipFsProbe.java)、[Java 2D の幾何計算](../tests/fixtures/OpenJdkGeometryProbe.java)、[JDBC と RowSet](../tests/fixtures/OpenJdkSqlProbe.java)、[入出力・パス・日時](../tests/fixtures/OpenJdkIoProbe.java)、[一般のケース](../tests/fixtures/OpenJdkUnresolvedProbe.java)、[文字列・数値・部分リスト](../tests/fixtures/OpenJdkTextCollectionsProbe.java)、[Java 21 以降のビュー](../tests/fixtures/OpenJdkViewsProbe.java)、[URI とリストの試験](../tests/fixtures/OpenJdkLibraryProbe.java)、[StAX の再読込](../tests/fixtures/StaxAttributeEscapeProbe.java)、[Java 25 のメモリー操作](../tests/fixtures/ForeignOverflowProbe.java)で、期待する値や例外を直接検査する。[JDK-8394795](https://bugs.openjdk.org/browse/JDK-8394795)、[JDK-8399586](https://bugs.openjdk.org/browse/JDK-8399586)、[JDK-8381696](https://bugs.openjdk.org/browse/JDK-8381696)、[JDK-8223933](https://bugs.openjdk.org/browse/JDK-8223933)、[JDK-8383625](https://bugs.openjdk.org/browse/JDK-8383625) の各試験は修正前の unjw でも成功したので修正件数に含めていない。
+[回帰試験](../tests/check-unresolved-openjdk.sh)は `tools/low-load bash tests/check-unresolved-openjdk.sh` で実行する。[集合・マップ・乱数ストリーム](../tests/fixtures/OpenJdkBulkProbe.java)、[ZIP と JAR](../tests/fixtures/OpenJdkArchiveProbe.java)、[正規表現](../tests/fixtures/OpenJdkRegexProbe.java)、[書式・照合・復号・検索](../tests/fixtures/OpenJdkFormatProbe.java)、[URL とファイル URI](../tests/fixtures/OpenJdkNetworkProbe.java)、[ZIP ファイルシステム](../tests/fixtures/OpenJdkZipFsProbe.java)、[Java 2D の幾何計算](../tests/fixtures/OpenJdkGeometryProbe.java)、[JDBC と RowSet](../tests/fixtures/OpenJdkSqlProbe.java)、[入出力・パス・日時](../tests/fixtures/OpenJdkIoProbe.java)、[一般のケース](../tests/fixtures/OpenJdkUnresolvedProbe.java)、[文字列・数値・部分リスト](../tests/fixtures/OpenJdkTextCollectionsProbe.java)、[Java 21 以降のビュー](../tests/fixtures/OpenJdkViewsProbe.java)、[URI とリストの試験](../tests/fixtures/OpenJdkLibraryProbe.java)、[StAX の再読込](../tests/fixtures/StaxAttributeEscapeProbe.java)、[Java 25 のメモリー操作](../tests/fixtures/ForeignOverflowProbe.java)で、期待する値や例外を直接検査する。[JDK-8394795](https://bugs.openjdk.org/browse/JDK-8394795)、[JDK-8399586](https://bugs.openjdk.org/browse/JDK-8399586)、[JDK-8381696](https://bugs.openjdk.org/browse/JDK-8381696)、[JDK-8223933](https://bugs.openjdk.org/browse/JDK-8223933)、[JDK-8383625](https://bugs.openjdk.org/browse/JDK-8383625) の各試験は修正前の unjw でも成功したので修正件数に含めていない。
 
 ### 調査範囲と残件の読み方
 
@@ -114,7 +120,7 @@ AND component in (core-libs, client-libs, security-libs, xml, other-libs, core-s
 
 ### 日時書式の未実装により異なる例外が発生した報告
 
-[JDK-8193877](https://bugs.openjdk.org/browse/JDK-8193877) の `DateTimeFormatter.ofPattern("pdQ")` は OpenJDK 25 で書式を作成するときに `ClassCastException` になる。変更前の unjw は書式文字が未対応で `IllegalArgumentException` になっていたため、上記の 81 項目と分けて記録する。
+[JDK-8193877](https://bugs.openjdk.org/browse/JDK-8193877) の `DateTimeFormatter.ofPattern("pdQ")` は OpenJDK 25 で書式を作成するときに `ClassCastException` になる。変更前の unjw は書式文字が未対応で `IllegalArgumentException` になっていたため、上記の 87 項目と分けて記録する。
 
 unjw は `p` の個数で次のフィールドの幅を指定し、`Q` と `q` で四半期を扱う。例えば 4 月 7 日を `pdQ` で書式化すると `72` になる。解析すると日は 7、四半期は 2 となる。幅を超える 2 桁の日には `DateTimeException` を送出する。四半期の長い名称は日本語・英語・ドイツ語・フランス語に対応し、ほかの言語では `Q1` などの略称を使う。[日時書式の回帰試験](../tests/fixtures/OpenJdkPaddingProbe.java)も上記のスクリプトで実行する。
 
@@ -476,6 +482,16 @@ unjw は Java 8 設定でも同一入力から正しい色番号を再読込す�
 | RLE8、移動命令 (3, 0) または (3, 2) あり | `ArrayIndexOutOfBoundsException: 629` | 復号成功 |
 
 この差は上記の入力で観測したもの。RLE4・RLE8 のすべてのファイルで起きるわけではない。unjw は Java 8 設定でも 11 以降の正常な復号結果を採用する。反復列だけを使う対照ケースは 8u514 でも成功する。
+
+<a id="jpeg-cmyk-lut-resave"></a>
+
+## CMYK の ICC 変換表を単体で使えるが、JPEG に埋め込むと再保存に失敗する
+
+OpenJDK 21・25 で、Ghostscript の `ps_cmyk.icc`（5,340 バイト）を分割した APP2 として 4 成分 JPEG に格納した。`ICC_Profile.getInstance(byte[])` と `ICC_ColorSpace` による RGB 双方向の変換は成功する。一方、`ImageIO.read` は `JPEGImageReader.setImageData` 内の `ICC_Profile.getData()` でプロファイルの再保存に失敗し、`CMMException`（`LCMS error 13: LUT is not suitable to be saved as LutBToA`）を原因とする `IIOException` を送出した。
+
+[比較試験](../tests/compare-image-jpeg-cmyk-icc.sh)は ICC v4.2 の `mft2` の逆方向に単位行列以外の行列を持つ[合成プロファイル](../tests/fixtures/ImageJpegCmykIccWriter.java)で再現する。逆方向を単位行列に戻した合成画像は OpenJDK でも読めた。実ファイルで比較する場合は `--legacy-profile /usr/share/color/icc/ghostscript/ps_cmyk.icc` を指定する。
+
+unjw は対応する両方向の変換表のサイズ、チャンネル数、格子点数と参照範囲を検査し、再保存せずに元のデータを使う。実ファイルの CMYK 値 `[191, 159, 95, 63]` は、OpenJDK でプロファイルを単体利用した場合と同じ RGB 値 `[0, 101, 168]` になった。
 
 ## JPEG のバンド指定
 

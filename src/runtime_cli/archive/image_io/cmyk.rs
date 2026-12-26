@@ -1,9 +1,23 @@
-//! Four-component JPEG data without an embedded color profile.
+//! Four-component JPEG data with optional embedded device profiles.
 //! Keep the K sample intact until BufferedImage requests sRGB pixels.
 use super::*;
 use jpeg_decoder::{Decoder, PixelFormat};
 
-pub(super) fn decode(bytes: &[u8], width: i32, height: i32) -> Option<Vec<u8>> {
+pub(super) struct Decoded {
+    pub pixels: Vec<u8>,
+    profile: Option<Vec<u8>>,
+}
+
+impl Decoded {
+    pub fn metadata<T>(&self, c: &mut Caller<'_, T>, template: GuestArray, out: &mut indexed::Output) -> Result<i32> {
+        use unjw::wasm::archive_runtime::image_storage::{BMP_LINEAR, BMP_LUT};
+        let Some(data) = self.profile.as_deref() else { return Ok(0) };
+        out.profile(c, template, data)?;
+        Ok(BMP_LINEAR | BMP_LUT)
+    }
+}
+
+pub(super) fn decode(bytes: &[u8], width: i32, height: i32, profile: bool) -> Option<Decoded> {
     if !valid_size(width, height) {
         return None;
     }
@@ -17,7 +31,20 @@ pub(super) fn decode(bytes: &[u8], width: i32, height: i32) -> Option<Vec<u8>> {
     {
         return None;
     }
-    decoder.decode().ok().filter(|pixels| pixels.len() == len)
+    let pixels = decoder.decode().ok().filter(|pixels| pixels.len() == len)?;
+    // Reuse the decoder's APP2 reassembly. A destination supplied by the
+    // caller owns its color model, so only new images need an ICC table.
+    let profile = if profile {
+        decoder.icc_profile().and_then(|mut data| {
+            let len = u32::from_be_bytes(*data.first_chunk()?) as usize;
+            data.truncate(len);
+            icc::Cmyk::parse(&data)?;
+            Some(data)
+        })
+    } else {
+        None
+    };
+    Some(Decoded { pixels, profile })
 }
 
 // Match the float intermediates of SimpleCMYKColorSpace. Rounding before

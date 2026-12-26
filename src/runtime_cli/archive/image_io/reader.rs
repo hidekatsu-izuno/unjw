@@ -780,11 +780,13 @@ fn read<T>(
     let planes;
     let kind;
     let rgba: &[u8];
+    let mut profile_flags = 0;
     if four_components {
-        let Some(data) = cmyk::decode(input, width, height) else {
+        let Some(data) = cmyk::decode(input, width, height, !existing) else {
             return Ok(failed());
         };
-        planes = data;
+        profile_flags = data.metadata(&mut c, template, palette)?;
+        planes = data.pixels;
         kind = CMYK8;
         gif = None;
         rgba = &planes;
@@ -1018,7 +1020,9 @@ fn read<T>(
     } else {
         raster_kind.unwrap_or(kind)
     };
-    let kind = if !existing && let Some(raster) = &bmp {
+    let kind = if kind == CMYK8 {
+        kind | profile_flags
+    } else if !existing && let Some(raster) = &bmp {
         kind | raster.profile_flags
     } else if src.tiff && !existing && matches!(kind, 5..=7) {
         kind | unjw::wasm::archive_runtime::image_storage::TIFF_LAYOUT

@@ -26,6 +26,7 @@ pub(in crate::wasm::bytecode) enum Method {
     ViewClear,
     ViewContains(Projection),
     ViewRemove(Projection),
+    KeyRemoveAll,
     ViewRemoveAll,
     ViewIterator(Projection),
     EntryArray(bool),
@@ -73,7 +74,8 @@ impl Method {
         (IdentityKeys | IdentityValues | IdentityEntries, "clear", "()V") => Self::ViewClear,
         (IdentityKeys | IdentityValues | IdentityEntries, "contains", HAS) => Self::ViewContains(Projection::from_view(class)),
         (IdentityKeys | IdentityValues | IdentityEntries, "remove", HAS) => Self::ViewRemove(Projection::from_view(class)),
-        (IdentityKeys | IdentityEntries, "removeAll", "(Ljava/util/Collection;)Z") => Self::ViewRemoveAll,
+        (IdentityKeys, "removeAll", "(Ljava/util/Collection;)Z") => Self::KeyRemoveAll,
+        (IdentityEntries, "removeAll", "(Ljava/util/Collection;)Z") => Self::ViewRemoveAll,
         (IdentityKeys | IdentityValues | IdentityEntries, "iterator", ITERATOR) => Self::ViewIterator(Projection::from_view(class)),
         (IdentityEntries, "toArray", "()[Ljava/lang/Object;") => Self::EntryArray(false),
         (IdentityEntries, "toArray", "([Ljava/lang/Object;)[Ljava/lang/Object;") => Self::EntryArray(true),
@@ -213,6 +215,47 @@ impl Method {
             }
             Self::ViewRemove(projection) => {
                 views::remove(class, projection, Iteration::Identity, linker, &mut code)?
+            }
+            Self::KeyRemoveAll => {
+                // Snapshot first: the argument may itself be backed by this map.
+                // KeySet.remove compares references, unlike argument.contains.
+                nonnull(1, linker, &mut code);
+                // Arrays.asList can return a narrower reference array on Java 8.
+                let array = super::super::list::arrays(linker)?;
+                let snapshot =
+                    virtual_method(class, Collection, "toArray", "()[Ljava/lang/Object;", linker)?;
+                let remove = virtual_method(class, IdentityKeys, "remove", HAS, linker)?;
+                code.extend([
+                    W::LocalGet(1),
+                    W::Call(snapshot),
+                    W::LocalSet(2),
+                    W::Block(BlockType::Empty),
+                    W::Loop(BlockType::Empty),
+                    W::LocalGet(3),
+                    W::LocalGet(2),
+                    cast(array),
+                    W::ArrayLen,
+                    W::I32GeU,
+                    W::BrIf(1),
+                    W::LocalGet(0),
+                    W::LocalGet(2),
+                    cast(array),
+                    W::LocalGet(3),
+                    W::ArrayGet(array),
+                    W::Call(remove),
+                    W::LocalGet(4),
+                    W::I32Or,
+                    W::LocalSet(4),
+                    W::LocalGet(3),
+                    W::I32Const(1),
+                    W::I32Add,
+                    W::LocalSet(3),
+                    W::Br(0),
+                    W::End,
+                    W::End,
+                    W::LocalGet(4),
+                ]);
+                vec![PAYLOAD, ValType::I32, ValType::I32]
             }
             Self::ViewRemoveAll => abstract_methods::Method::Bulk(abstract_methods::Bulk::Remove)
                 .emit_instructions(class, linker, &mut code)?,

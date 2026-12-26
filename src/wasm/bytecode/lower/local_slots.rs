@@ -208,6 +208,7 @@ mod tests {
     #[test]
     fn forwards_values_and_moves_debug_and_loop_positions() {
         let mut locals = Locals {
+            append: None,
             indices: Default::default(),
             typed_refs: Default::default(),
             extra: vec![ValType::I32; 2],
@@ -248,6 +249,7 @@ mod tests {
     #[test]
     fn erases_folded_calls_even_without_extra_locals() {
         let mut locals = Locals {
+            append: None,
             indices: Default::default(),
             typed_refs: Default::default(),
             extra: Vec::new(),
@@ -271,6 +273,7 @@ mod tests {
     #[test]
     fn discards_overwritten_values_only_within_one_region() {
         let mut locals = Locals {
+            append: None,
             indices: Default::default(),
             typed_refs: Default::default(),
             extra: vec![ValType::I32; 2],
@@ -302,6 +305,7 @@ mod tests {
     #[test]
     fn only_disjoint_initialized_ranges_reuse_slots() {
         let mut locals = Locals {
+            append: None,
             indices: Default::default(),
             typed_refs: Default::default(),
             extra: vec![ValType::I32; 6],

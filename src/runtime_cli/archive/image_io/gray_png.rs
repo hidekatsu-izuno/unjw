@@ -321,7 +321,12 @@ fn encode<T>(
     palette: Option<GuestArray>,
     text: Option<Rooted<ExternRef>>,
 ) -> Result<(GuestArray, i32)> {
-    use unjw::wasm::archive_runtime::image_storage::{BITMASK, RGB8, XYZ_ALPHA8};
+    use unjw::wasm::archive_runtime::image_storage::{BITMASK, PNG_COMPONENTS, RGB8, XYZ_ALPHA8};
+    let components = match kind ^ PNG_COMPONENTS {
+        5 => 3,
+        6 | 7 => 4,
+        _ => 0,
+    };
     // Use the equivalent packed sample layout for PNG only. The source
     // raster and TIFF ExtraSamples metadata remain unchanged.
     let (kind, implicit_bands) = match kind {
@@ -334,6 +339,7 @@ fn encode<T>(
         // The fourth CMYK sample therefore occupies the PNG alpha channel.
         CMYK8 => (6, 4),
         BITMASK => (kind, 4),
+        _ if components != 0 => (kind ^ PNG_COMPONENTS, components),
         RGB8..=XYZ_ALPHA8 if (kind - RGB8) & 1 == 0 => (5, 3),
         RGB8..=XYZ_ALPHA8 => (6, 4),
         _ => (kind, 0),
@@ -372,11 +378,16 @@ fn encode<T>(
         11 | GRAY_ALPHA16 | GRAY_ALPHA_PRE16 => png::BitDepth::Sixteen,
         _ => return Ok((template, -1)),
     };
+    let available = if components == 0 {
+        i64::from(pixels.len(&c)?) / words as i64
+    } else {
+        i64::from(pixels.len(&c)?) / components as i64
+    };
     if !valid_size(width, height)
         || stride < width
         || base < 0
         || i64::from(base) + i64::from(height - 1) * i64::from(stride) + i64::from(width)
-            > i64::from(pixels.len(&c)?) / words as i64
+            > available
     {
         return Ok((template, -1));
     }
@@ -440,9 +451,26 @@ fn encode<T>(
         for first in (0..ncols).step_by(capacity) {
             let n = capacity.min(ncols - first);
             let span = (n - 1) * step + 1;
+            let offset = start + first * step;
+            if components != 0 {
+                // Preserve association until after setSourceBands selects
+                // the child raster. Its final band supplies the divisor.
+                let raw: &mut [u8] = bytemuck::cast_slice_mut(&mut chunk);
+                let data = &mut raw[..span * components];
+                pixels.copy_i8_range_to_slice(&mut c, (offset * components) as u32, data)?;
+                let bands = selection.as_ref().expect("component raster bands");
+                for (i, p) in data.chunks_exact(components).step_by(step).enumerate() {
+                    let pixel = i32::from_be_bytes([p.get(3).copied().unwrap_or(255), p[0], p[1], p[2]]);
+                    if !bands.write(pixel, first + i, row) {
+                        invalid = true;
+                        return Ok(());
+                    }
+                }
+                continue;
+            }
             pixels.copy_i32_range_to_slice(
                 &mut c,
-                ((start + first * step) * words) as u32,
+                (offset * words) as u32,
                 &mut chunk[..span * words],
             )?;
             if words == 2 {

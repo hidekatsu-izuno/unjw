@@ -124,7 +124,7 @@ pub(super) fn emit<R: Read + Seek>(
     link: &Linker<R>,
     code: &mut Vec<W<'static>>,
 ) {
-    let (input, pos, ch, text, len, groups, slots) = (1, 2, 3, 4, 5, 6, 7);
+    let (input, pos, ch, len, groups, slots, text, offsets) = (1, 2, 3, 5, 6, 7, 8, 9);
     for (source, literal) in &link.match_literals {
         let Some((size, steps)) = parse(source) else {
             continue;
@@ -157,17 +157,18 @@ pub(super) fn emit<R: Read + Seek>(
         code.extend([
             cast(chars),
             W::LocalTee(text),
-            cast(chars),
             W::ArrayLen,
             W::LocalSet(len),
+            W::LocalGet(groups),
+            cast(ints),
+            W::LocalSet(offsets),
             W::I32Const(0),
             W::LocalSet(pos),
         ]);
         for step in steps {
             match step {
                 Step::Capture(offset) => code.extend([
-                    W::LocalGet(groups),
-                    cast(ints),
+                    W::LocalGet(offsets),
                     W::I32Const(offset),
                     W::LocalGet(pos),
                     W::ArraySet(ints),
@@ -187,7 +188,6 @@ pub(super) fn emit<R: Read + Seek>(
                         W::I32GeU,
                         W::BrIf(if plus { 1 } else { 0 }),
                         W::LocalGet(text),
-                        cast(chars),
                         W::LocalGet(pos),
                         W::ArrayGetU(chars),
                         W::LocalSet(ch),

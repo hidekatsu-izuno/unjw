@@ -248,6 +248,9 @@ impl State<'_> {
                 let value = self.stack.pop()?;
                 if ty.is_reference() {
                     if matches!(value, Int | Long | List | Map | Natural)
+                        // One cursor per allocation site. A saved alias could
+                        // outlive a subsequent execution of iterator() in a loop.
+                        || (value == Iterator && self.refs.values().any(|k| *k == Iterator))
                         || self.refs.insert(*slot, value).is_some()
                     {
                         return None;

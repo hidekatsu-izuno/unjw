@@ -1,7 +1,7 @@
 //! ICC data exported by tools/IccProfiles.java. Only the runtime carries
 //! these tables, irrespective of how many applications need profiles.
 mod rgb;
-pub(super) use rgb::{Lut, Mab, Mpet, Parametric, Transform};
+pub(super) use rgb::{Cmyk, Lut, Mab, Mpet, Parametric, Transform};
 use super::*;
 
 const PROFILES: [&[u8]; 5] = [
@@ -83,6 +83,10 @@ fn valid_value(sig: &[u8; 4], value: &[u8]) -> bool {
 // Recognize profiles derived from a bundled layout even after edits. Never
 // interpret arbitrary device profiles as one of the built-in transforms.
 fn identify(data: &[u8]) -> Option<i32> {
+    if data.get(16..20)? == b"CMYK" {
+        let body = data.get(..word(data, 0)?)?;
+        return Cmyk::parse(body).map(|_| -1);
+    }
     let entries = directory(data)?;
     if data[66] != 0 || data[67] > 3 {
         return None;

@@ -11516,6 +11516,9 @@ impl<R: Read + Seek> Linker<R> {
                             | Builtin::String
                             | Builtin::StringBuilder
                             | Builtin::StringBuffer
+                            // Pattern and Matcher are final. The concrete
+                            // layout check also guards their program/state.
+                            | Builtin::Text(super::text::Class::RegexPattern | super::text::Class::RegexMatcher)
                             | Builtin::Wrapper(_)
                             | Builtin::Http(_)
                             | Builtin::ClassFileApi(

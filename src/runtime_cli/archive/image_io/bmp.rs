@@ -216,18 +216,7 @@ impl<'a> Raster<'a> {
     // transport the profile once, independently of the number of pixels.
     pub fn metadata<T>(&self, c: &mut Caller<'_, T>, template: GuestArray, out: &mut indexed::Output) -> Result<()> {
         let Some(data) = self.profile else { return out.set(c, template, &self.colors) };
-        let ty = template.ty(&*c)?;
-        let pre = ArrayRefPre::new(&mut *c, ty);
-        let array = ArrayRef::new(&mut *c, &pre, &Val::I32(0), (data.len() / 4) as u32)?;
-        let mut words = [0; 1024];
-        for (i, chunk) in data.chunks(4096).enumerate() {
-            for (word, bytes) in words.iter_mut().zip(chunk.chunks_exact(4)) {
-                *word = i32::from_be_bytes(bytes.try_into().unwrap());
-            }
-            array.copy_i32_range_from_slice(&mut *c, (i * 1024) as u32, &words[..chunk.len()/4])?;
-        }
-        out.table = Some(array);
-        Ok(())
+        out.profile(c, template, data)
     }
 
     // A new raster is built with a subset sample model only when both

@@ -39,6 +39,13 @@ public class OpenJdkViewsProbe {
         Map<Integer,Integer> empty = Map.of();
         check(8328821, rejects(() -> empty.entrySet().clear())
                 && rejects(() -> empty.values().clear()) && rejects(() -> empty.keySet().clear()));
+        SortedSet<Integer> base = Collections.checkedSortedSet(new TreeSet<Integer>(), Integer.class);
+        base.addAll(List.of(3, 4, 5, 6));
+        SortedSet<Integer> descending = base.reversed();
+        SortedSet<Integer> tail = descending.headSet(3).tailSet(4);
+        check(8393186, new ArrayList<>(tail).equals(List.of(4))
+                && new ArrayList<>(descending.subSet(6, 3).tailSet(5)).equals(List.of(5, 4))
+                && tail.remove(4) && !base.contains(4) && tail.isEmpty());
         if (failures != 0) throw new AssertionError(failures);
     }
 }

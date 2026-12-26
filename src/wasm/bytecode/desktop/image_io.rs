@@ -866,27 +866,35 @@ fn write<R: Read + Seek>(
             W::Call(rgb),
         ]);
     };
-    // A custom sRGB ComponentSampleModel can use forward RGB offsets,
+    // A custom ComponentSampleModel can use forward RGB offsets,
     // padding or separate banks. Its backing words are not packed BGR.
-    let custom_rgb = |b: &mut Vec<W<'static>>| {
-        field(image, image::ORIGINAL, 0, b);
-        b.extend([W::I32Const(-2), W::I32Eq]);
-        field(image, 2, 0, b);
-        b.extend([W::I32Const(5), W::I32Sub, W::I32Const(2), W::I32LtU, W::I32And]);
-    };
+    // getType also checks the SampleModel's band mapping, which may
+    // differ from the image's original storage even for a packed raster.
+    let image_type = virtual_call(IMAGE, "getType", "()I", linker)?;
     use crate::wasm::bytecode::documents::field;
     let chars = linker.classes.load("[C")?;
     let name = standard::text(1, linker.runtime_string(), chars);
     code.push(W::Block(BlockType::Empty));
     field(image, 2, 0, code);
     code.extend([W::I32Const(10), W::I32GeU]);
-    custom_rgb(code);
-    code.push(W::I32Or);
     if options {
         // write_bands leaves a flag in the status local until the host call.
         code.extend([W::LocalGet(status), W::I32Or]);
     }
-    code.push(W::If(BlockType::Empty));
+    // Reuse status for the logical component layout (5 RGB, 6 RGBA,
+    // 7 associated RGBA), or zero for the normal packed path.
+    use crate::wasm::archive_runtime::image_storage::{PNG_COMPONENTS, RGB8, XYZ_ALPHA8};
+    field(image, 2, 0, code);
+    code.extend([
+        W::LocalTee(status),
+        W::I32Const(5), W::I32Sub, W::I32Const(3), W::I32LtU,
+        W::If(BlockType::Result(ValType::I32)),
+        W::LocalGet(status), W::I32Const(0),
+        W::LocalGet(0), W::Call(image_type), W::I32Eqz, W::Select,
+        W::Else, W::I32Const(0), W::End,
+        W::LocalTee(status), W::I32Or,
+        W::If(BlockType::Empty),
+    ]);
     code.extend(name.clone());
     code.extend([
         W::ArrayLen,
@@ -917,23 +925,46 @@ fn write<R: Read + Seek>(
             W::I32Eq, W::If(BlockType::Empty), W::I32Const(0), W::Return, W::End,
         ]);
     }
-    // Only unassociated byte sRGB can use getRGB losslessly. Reuse
-    // the packed component encoder with a zero-based contiguous view.
-    custom_rgb(code);
+    // Linear RGB and XYZ keep association in the ColorModel. The
+    // packed fast path already supplies straight samples in logical order.
+    field(image, 2, 0, code);
     code.extend([
-        W::LocalTee(status), W::If(BlockType::Result(PAYLOAD)),
+        W::I32Const(RGB8), W::I32Sub, W::I32Const(XYZ_ALPHA8 - RGB8), W::I32LeU,
+        W::If(BlockType::Empty),
+        W::LocalGet(0), W::Call(virtual_call(IMAGE, "isAlphaPremultiplied", "()Z", linker)?),
+        W::If(BlockType::Empty), W::I32Const(7), W::LocalSet(status), W::Else,
     ]);
-    read_rgb(code);
-    code.push(W::Else);
     field(image, 3, 0, code);
     code.extend([
-        W::End, cast(linker.classes.load("[I")?),
-        W::LocalGet(width), W::LocalGet(height),
+        W::RefTestNonNull(ints), W::I32Eqz, W::If(BlockType::Empty),
     ]);
     field(image, 2, 0, code);
     code.extend([
-        W::I32Const(crate::wasm::archive_runtime::image_storage::RGB8 - 5),
-        W::LocalGet(status), W::I32Mul, W::I32Add,
+        W::I32Const(RGB8), W::I32Sub, W::I32Const(1), W::I32And,
+        W::I32Const(5), W::I32Add, W::LocalSet(status),
+        W::End, W::End, W::End,
+    ]);
+    // The existing array parameter accepts both byte[] and int[]. For
+    // custom rasters transfer elements in band order before unpremultiplying.
+    code.extend([
+        W::LocalGet(status), W::If(BlockType::Result(PAYLOAD)),
+        W::LocalGet(0),
+        W::Call(virtual_call(IMAGE, "getRaster", "()Ljava/awt/image/WritableRaster;", linker)?),
+        W::I32Const(0), W::I32Const(0), W::LocalGet(width), W::LocalGet(height),
+        W::RefNull(NULL_REF),
+        W::Call(virtual_call(Builtin::Desktop(Raster), "getDataElements",
+            "(IIIILjava/lang/Object;)Ljava/lang/Object;", linker)?),
+        W::Else,
+    ]);
+    field(image, 3, 0, code);
+    code.extend([
+        W::End, W::RefCastNonNull(RefType::ARRAYREF.heap_type),
+        W::LocalGet(width), W::LocalGet(height),
+    ]);
+    code.extend([W::I32Const(PNG_COMPONENTS), W::LocalGet(status), W::I32Or]);
+    field(image, 2, 0, code);
+    code.extend([
+        W::LocalGet(status), W::Select,
         W::LocalGet(width),
     ]);
     field(image, 4, 0, code);
@@ -942,8 +973,7 @@ fn write<R: Read + Seek>(
     code.extend([W::LocalGet(status), W::Select]);
     emit_options(code);
     code.extend([
-        W::I32Const(0),
-        W::ArrayNewDefault(linker.classes.load("[B")?),
+        W::I32Const(0), W::ArrayNewDefault(linker.classes.load("[B")?),
     ]);
     image::color_model::indexed::image_table(image, linker, code)?;
     if options {
@@ -1162,7 +1192,7 @@ fn write<R: Read + Seek>(
     code.extend([
         W::Else,
         W::LocalGet(0),
-        W::Call(virtual_call(IMAGE, "getType", "()I", linker)?),
+        W::Call(image_type),
         W::End,
         W::I32Const(i32::from(linker.classes.target_release())),
     ]);

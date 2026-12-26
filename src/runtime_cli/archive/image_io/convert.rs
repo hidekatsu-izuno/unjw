@@ -295,6 +295,12 @@ fn apply<T>(
 // Order the fractional coordinates to select one of the six tetrahedra
 // in a cell. The four vertices follow the ordered axis steps.
 pub(super) fn interpolate(side: [usize; 3], v: Triple, sample: impl Fn(usize) -> f64) -> Triple {
+    interpolate_channels(side, v, sample)
+}
+
+pub(super) fn interpolate_channels<const N: usize>(
+    side: [usize; 3], v: Triple, sample: impl Fn(usize) -> f64,
+) -> [f64; N] {
     let mut steps = [(0., side[1] * side[2]), (0., side[2]), (0., 1)];
     let mut origin = 0;
     for i in 0..3 {
@@ -305,11 +311,11 @@ pub(super) fn interpolate(side: [usize; 3], v: Triple, sample: impl Fn(usize) ->
     }
     steps.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
     std::array::from_fn(|channel| {
-        let mut index = origin * 3 + channel;
+        let mut index = origin * N + channel;
         let mut prev = sample(index);
         let mut result = prev;
         for (weight, stride) in steps {
-            index += stride * 3;
+            index += stride * N;
             let next = sample(index);
             result += weight * (next - prev);
             prev = next;

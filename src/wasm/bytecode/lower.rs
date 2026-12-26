@@ -1,5 +1,6 @@
 pub(super) mod arena;
 mod array_loop;
+mod append;
 mod range;
 mod array_temporary;
 mod assertions;
@@ -34,6 +35,7 @@ mod primitive_literal;
 mod scalar_pair;
 mod simd;
 mod local_collections;
+mod local_matcher;
 mod string_hash;
 mod structured;
 mod trivial_ctor;
@@ -1017,6 +1019,26 @@ pub(super) fn compile<R: Read + Seek>(
             // this sequence or observe a store before the adjacent load.
             if guard.is_empty() {
                 match (operation, &code[before..]) {
+                    (
+                        Op::Call { kind: CallKind::Virtual, interface: false, method, .. },
+                        [.., W::Call(_)],
+                    ) if !legacy && handlers.is_empty() && !loop_headers.is_empty()
+                        && method.class == "java/lang/StringBuilder" && method.name == "toString"
+                        && method.descriptor == "()Ljava/lang/String;" =>
+                    {
+                        local_matcher::snapshot(instructions, start + position, end, &mut locals, link, &mut code);
+                        temporary = None;
+                    }
+                    (
+                        Op::Call { kind: CallKind::Virtual, interface: false, method, .. },
+                        [.., W::Call(_)],
+                    ) if !legacy && handlers.is_empty() && !loop_headers.is_empty()
+                        && method.class == "java/util/regex/Pattern" && method.name == "matcher"
+                        && method.descriptor == "(Ljava/lang/CharSequence;)Ljava/util/regex/Matcher;" =>
+                    {
+                        local_matcher::reuse(instructions, start + position, end, &mut locals, link, &mut code);
+                        temporary = None;
+                    }
                     // Only a literal followed immediately by ifnull/ifnonnull
                     // in this block. The result cannot escape as a String.
                     (
@@ -1053,6 +1075,20 @@ pub(super) fn compile<R: Read + Seek>(
                         code.push(W::Call(link.import(Import::SystemEnvironmentPresent)));
                     }
                     (
+                        Op::Call { kind: CallKind::Virtual, interface: false, method, .. },
+                        [.., W::Call(_)],
+                    ) if position > 0 && method.class == "java/lang/String"
+                        && method.name == "length" && method.descriptor == "()I"
+                        && matches!(&instructions[start + position - 1].1, Op::Call{method,..}
+                            if method.class == "java/util/regex/Matcher" && method.name == "group") =>
+                    {
+                        group_int::inline(
+                            &instructions[start + position - 1].1, true,
+                            link, &mut locals, &mut code, &mut lines,
+                        );
+                        temporary = None;
+                    }
+                    (
                         Op::Call { kind: CallKind::Static, interface: false, method, .. },
                         [W::Call(_)],
                     ) if position > 0 && method.class == "java/lang/Integer"
@@ -1060,7 +1096,7 @@ pub(super) fn compile<R: Read + Seek>(
                         && method.descriptor == "(Ljava/lang/String;)I" =>
                     {
                         group_int::inline(
-                            &instructions[start + position - 1].1,
+                            &instructions[start + position - 1].1, false,
                             link, &mut locals, &mut code, &mut lines,
                         );
                         temporary = None;
@@ -2663,6 +2699,13 @@ fn emit<'a, R: Read + Seek>(
                         code.push(W::Call(function));
                         return Ok(Flow::Next);
                     }
+                    if matches!(kind, CallKind::Virtual) && !*interface
+                        && method.class == "java/lang/StringBuilder" && method.name == "append"
+                        && append::inline(method, function, last_argument, locals, link, code).is_some()
+                    {
+                        frame.mark_nonnull();
+                        return Ok(Flow::Next);
+                    }
                     if matches!(kind, CallKind::Static)
                         && leaf::inline(owner, method, function, link, locals, code).is_some()
                     {
@@ -4039,6 +4082,7 @@ struct Locals {
     typed_refs: HashMap<u32, u32>,
     extra: Vec<ValType>,
     params: u32,
+    append: Option<append::Scratch>,
 }
 
 impl Locals {
@@ -4054,6 +4098,7 @@ impl Locals {
             typed_refs: HashMap::new(),
             extra: Vec::new(),
             params: signature.params.len() as u32,
+            append: None,
         }
     }
 

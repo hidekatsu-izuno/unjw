@@ -29,6 +29,31 @@ fn number(bytes: u32, slot: u32, offset: i32, len: i32, c: &mut Vec<W<'static>>)
     }
 }
 
+// A loaded device profile carries its own class and PCS signatures.
+// Bundled profiles use their existing compact identity-based defaults.
+pub(super) fn header<R: Read + Seek>(
+    class: u32, pcs: bool, l: &mut Linker<R>, c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let bytes = l.classes.load("[B")?;
+    rectangle::get(class, 0, DATA, c);
+    c.extend([LocalTee(1), RefIsNull, If(BlockType::Empty), Else]);
+    number(bytes, 1, if pcs { 20 } else { 12 }, 4, c);
+    c.push(LocalSet(2));
+    let signatures: &[[u8; 4]] = if pcs {
+        &[*b"XYZ ", *b"Lab "]
+    } else {
+        &[*b"scnr", *b"mntr", *b"prtr", *b"link", *b"spac", *b"abst", *b"nmcl"]
+    };
+    for (kind, &sig) in signatures.iter().enumerate() {
+        c.extend([
+            LocalGet(2), I32Const(i32::from_be_bytes(sig)), I32Eq,
+            If(BlockType::Empty), I32Const(kind as i32), Return, End,
+        ]);
+    }
+    c.push(End);
+    Ok(())
+}
+
 fn fail<R: Read + Seek>(message: &str, l: &mut Linker<R>, c: &mut Vec<W<'static>>) {
     exceptions::throw_new_with_message(
         l.exception(Builtin::IllegalArgumentException),
@@ -248,7 +273,7 @@ pub(super) fn emit<R: Read + Seek>(
                 Call(l.import(Import::ImageIccIdentify)),
                 LocalSet(1),
             ]);
-            for layout in SPACES.iter().filter(|s| s.id != CMYK) {
+            for layout in SPACES {
                 let kind = match layout.id {
                     SRGB | LINEAR_RGB => IccProfileRgb,
                     GRAY => IccProfileGray,

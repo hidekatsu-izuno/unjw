@@ -25,6 +25,10 @@ pub(in crate::runtime_cli::archive::image_io) fn bmp_profile<T: 'static>(
         packed.copy_i32_range_to_slice(&mut c, start as u32, chunk)?;
         data.extend(chunk.iter().flat_map(|word| word.to_be_bytes()));
     }
+    if let Some(pair) = icc::Cmyk::parse(&data) {
+        let pair = pair.owned();
+        return Ok((bytes_array(&mut c, &template, &data)?, ExternRef::new(&mut c, pair)?));
+    }
     let profile = bmp_transform(&data).ok_or_else(|| wasmtime::format_err!("invalid BMP profile"))?.owned();
     let perceptual = data[8] == 4 && data[64..68] == [0; 4] && matches!(profile, Profile::Tables(_));
     if data[8] == 4 {
@@ -37,6 +41,21 @@ pub(in crate::runtime_cli::archive::image_io) fn bmp_pixel<T>(
     c: Caller<'_, T>, value: i32, kind: i32, store: i32, handle: Option<Rooted<ExternRef>>,
 ) -> Result<i32> {
     let Some(handle) = handle else { return Ok(linear_bmp(value, kind, store != 0)) };
+    if kind == CMYK8 {
+        let profile = handle.data(&c)?.and_then(|d| d.downcast_ref::<icc::Cmyk<Vec<u8>>>())
+            .ok_or_else(|| wasmtime::format_err!("invalid CMYK transform"))?;
+        let [k, a, b, d] = value.to_be_bytes();
+        let unit = |x: u8| f64::from(x) / 255.;
+        return Ok(if store == 0 {
+            let [r, g, b] = srgb_bytes(profile.to_xyz([a, b, d, k].map(unit)));
+            i32::from_be_bytes([255, r, g, b])
+        } else {
+            let xyz = to_xyz(SRGB, [a, b, d].map(unit));
+            let xyz = if profile.perceptual { perceptual_xyz(xyz) } else { xyz };
+            let [c, m, y, k] = profile.encode_xyz(xyz).map(|v| (v * 255.).round() as u8);
+            i32::from_be_bytes([k, c, m, y])
+        });
+    }
     let (profile, perceptual) = handle.data(&c)?.and_then(|d| d.downcast_ref::<(Profile<Vec<u8>>, bool)>())
         .ok_or_else(|| wasmtime::format_err!("invalid BMP transform"))?;
     Ok(bmp_samples(value, kind, store != 0, |v| {
@@ -304,4 +323,36 @@ pub(in crate::runtime_cli::archive::image_io) fn color<T>(
     };
     let [x, y, z] = output_samples(dst, values);
     Ok((x, y, z, 1))
+}
+
+pub(in crate::runtime_cli::archive::image_io) fn cmyk_color<T>(
+    mut caller: Caller<'_, T>,
+    profile: GuestArray,
+    endpoint: i32,
+    reverse: i32,
+    input: GuestArray,
+) -> Result<Option<GuestArray>> {
+    let mut values = [0f32; 4];
+    let count = if reverse != 0 { 3 } else { 4 };
+    input.copy_f32_range_to_slice(&mut caller, 0, &mut values[..count])?;
+    let size = profile.len(&caller)? as usize;
+    let Some(result) = profile.with_i8_range(&mut caller, 0, size, |data| {
+        let pair = icc::Cmyk::parse(data)?;
+        if reverse != 0 {
+            let xyz = to_xyz(endpoint, input_samples(endpoint, [values[0], values[1], values[2]]));
+            let xyz = if pair.perceptual && endpoint == SRGB { perceptual_xyz(xyz) } else { xyz };
+            Some(pair.encode_xyz(xyz).map(|v| (v * 65535.).round() as f32 / 65535.))
+        } else {
+            let inks = values.map(|x| ((x * 65535. + 0.5) as i32 as u16) as f64 / 65535.);
+            let xyz = pair.to_xyz(inks);
+            let [a, b, c] = output_samples(endpoint, encode_xyz(endpoint, xyz));
+            Some([a, b, c, 0.])
+        }
+    })? else { return Ok(None) };
+    let n = if reverse != 0 { 4 } else { 3 };
+    let ty = input.ty(&caller)?;
+    let pre = ArrayRefPre::new(&mut caller, ty);
+    let out = ArrayRef::new(&mut caller, &pre, &Val::F32(0), n as u32)?;
+    out.copy_f32_range_from_slice(&mut caller, 0, &result[..n])?;
+    Ok(Some(out))
 }

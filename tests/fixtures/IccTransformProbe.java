@@ -46,6 +46,8 @@ public class IccTransformProbe {
     static void pixels(ColorModel model) {
         WritableRaster raster = model.createCompatibleWritableRaster(1, 1);
         BufferedImage image = new BufferedImage(model, raster, false, null);
+        if (model.isAlphaPremultiplied() || image.isAlphaPremultiplied())
+            throw new AssertionError("unexpected alpha premultiplication");
         image.setRGB(0, 0, 0x805ca741);
         for (int sample : raster.getPixel(0, 0, (int[])null)) System.out.println("sample " + sample);
         int rgb = image.getRGB(0, 0);
