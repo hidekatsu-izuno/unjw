@@ -1,8 +1,11 @@
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -169,6 +172,125 @@ public class CliBench {
         }
     }
 
+    private static long benchGraphBfs() {
+        // A ring guarantees reachability. Three other edges per vertex
+        // make the order of memory accesses depend on the traversal.
+        final int vertices = 32768;
+        int[] edges = new int[vertices * 4];
+        int state = 17;
+        for (int v = 0; v < vertices; v++) {
+            edges[4 * v] = (v + 1) % vertices;
+            for (int k = 1; k < 4; k++) {
+                state = state * 1664525 + 1013904223;
+                edges[4 * v + k] = state >>> 17;
+            }
+        }
+        int[] queue = new int[vertices];
+        int[] distance = new int[vertices]; // one-based, zero means unvisited
+        distance[0] = 1;
+        int tail = 1;
+        long checksum = 0;
+        for (int head = 0; head < tail; head++) {
+            int v = queue[head];
+            int depth = distance[v];
+            checksum += (long) (v + 1) * depth;
+            for (int k = 4 * v; k < 4 * v + 4; k++) {
+                int next = edges[k];
+                if (distance[next] == 0) {
+                    distance[next] = depth + 1;
+                    queue[tail++] = next;
+                }
+            }
+        }
+        if (tail != vertices) throw new IllegalStateException("Incomplete traversal");
+        return checksum;
+    }
+
+    private static final class Order {
+        final int region, quantity, cents;
+
+        Order(int region, int quantity, int cents) {
+            this.region = region;
+            this.quantity = quantity;
+            this.cents = cents;
+        }
+    }
+
+    private static long benchIteratorOrders() {
+        List<Order> orders = new ArrayList<>(16384);
+        for (int i = 0; i < 16384; i++) {
+            orders.add(new Order((i * 13) % 17, i % 23, 50 + (i * 97) % 10000));
+        }
+        long[] revenue = new long[17];
+        for (Iterator<Order> it = orders.iterator(); it.hasNext();) {
+            Order order = it.next();
+            if (order.quantity >= 3) {
+                revenue[order.region] += (long) order.quantity * order.cents;
+            }
+        }
+        long checksum = 0;
+        for (long total : revenue) checksum = checksum * 31 + total;
+        return checksum;
+    }
+
+    private static long benchUnicodeUtf8() {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < 2048; i++) {
+            text.append(i).append(",東京,Montréal,Αθήνα,🚆,e\u0301\n");
+        }
+        String original = text.toString();
+        byte[] bytes = original.getBytes(StandardCharsets.UTF_8);
+        String decoded = new String(bytes, StandardCharsets.UTF_8);
+        if (!original.equals(decoded)) throw new IllegalStateException("UTF-8 round trip");
+        long checksum = bytes.length;
+        for (int i = 0; i < decoded.length();) {
+            int cp = decoded.codePointAt(i);
+            checksum = checksum * 31 + cp;
+            i += Character.charCount(cp);
+        }
+        return checksum;
+    }
+
+    private interface Adjustment {
+        int apply(int amount);
+    }
+
+    private static final class Discount implements Adjustment {
+        public int apply(int amount) { return amount - amount / 10; }
+    }
+
+    private static final class ServiceCharge implements Adjustment {
+        public int apply(int amount) { return amount + 250; }
+    }
+
+    private static final class MinimumFare implements Adjustment {
+        public int apply(int amount) { return Math.max(amount, 1500); }
+    }
+
+    private static long benchDispatch() {
+        Adjustment[] rules = {new Discount(), new ServiceCharge(), new MinimumFare()};
+        int state = 123;
+        long total = 0;
+        for (int i = 0; i < 131072; i++) {
+            state = state * 1664525 + 1013904223;
+            Adjustment rule = rules[(state >>> 16) % rules.length];
+            total += rule.apply(state & 8191);
+        }
+        return total;
+    }
+
+    private static long benchDecimalInvoice() {
+        BigDecimal rate = new BigDecimal("0.075");
+        BigDecimal total = BigDecimal.ZERO;
+        for (int i = 0; i < 512; i++) {
+            BigDecimal price = BigDecimal.valueOf(25 + (i * 137) % 5000, 2);
+            BigDecimal amount = price.multiply(BigDecimal.valueOf(1 + i % 9));
+            BigDecimal tax = amount.multiply(rate).setScale(2, RoundingMode.HALF_EVEN);
+            total = total.add(amount).add(tax);
+        }
+        return total.movePointRight(2).longValueExact();
+    }
+
     private interface Bench {
         long run();
     }
@@ -203,14 +325,22 @@ public class CliBench {
                 filter = args[++i];
             }
         }
-        String[] names = {"sieve", "matmul", "gc_tree", "collections", "string_regex", "sha256"};
+        String[] names = {
+                "sieve", "matmul", "gc_tree", "collections", "string_regex", "sha256",
+                "graph_bfs", "iterator_orders", "unicode_utf8", "dispatch", "decimal_invoice"
+        };
         Bench[] benches = {
                 CliBench::benchSieve,
                 CliBench::benchMatmul,
                 CliBench::benchGcTree,
                 CliBench::benchCollections,
                 CliBench::benchStringRegex,
-                CliBench::benchSha256
+                CliBench::benchSha256,
+                CliBench::benchGraphBfs,
+                CliBench::benchIteratorOrders,
+                CliBench::benchUnicodeUtf8,
+                CliBench::benchDispatch,
+                CliBench::benchDecimalInvoice
         };
         for (int i = 0; i < names.length; i++) {
             if ("all".equals(filter) || filter.equals(names[i])) {

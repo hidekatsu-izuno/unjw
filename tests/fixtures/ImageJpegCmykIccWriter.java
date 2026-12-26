@@ -5,6 +5,27 @@ import java.nio.ByteBuffer;
 import java.nio.file.*;
 
 public class ImageJpegCmykIccWriter {
+    static byte[] intents(boolean printer, int intent) {
+        ByteBuffer p = ByteBuffer.allocate(212 + 4 * 84);
+        p.put(ICC_Profile.getInstance(ColorSpace.CS_LINEAR_RGB).getData(), 0, 128);
+        p.putInt(0, p.capacity()).putInt(8, 0x04300000).putInt(64, intent);
+        p.putInt(12, printer ? 0x70727472 : 0x6d6e7472).putInt(5);
+        p.putInt(0x77747074).putInt(192).putInt(20);
+        int offset = 212;
+        for (int tag : new int[]{0x44324230, 0x42324430, 0x44324231, 0x42324431}) {
+            p.putInt(tag).putInt(offset).putInt(84);
+            offset += 84;
+        }
+        p.putInt(0x58595a20).putInt(0).putInt(63190).putInt(65536).putInt(54061);
+        for (int i = 0; i < 4; i++) {
+            p.putInt(0x6d706574).putInt(0).putInt(0x00030003).putInt(1).putInt(24).putInt(60);
+            p.putInt(0x6d617466).putInt(0).putInt(0x00030003);
+            for (int j = 0; j < 9; j++) p.putFloat(j % 4 == 0 ? .2f + i * .15f : .04f);
+            p.putFloat(.05f).putFloat(.02f).putFloat(.04f);
+        }
+        return p.array();
+    }
+
     static byte[] floating(boolean reverse) {
         int src = reverse ? 3 : 4, dst = reverse ? 4 : 3;
         int cells = 1 << src;
@@ -167,7 +188,13 @@ public class ImageJpegCmykIccWriter {
     }
 
     public static void main(String[] args) throws Exception {
-        write("float.jpg", 0, floatingProfile(false, false));
+        for (int i = 0; i < 4; i++) {
+            Files.write(Paths.get("display" + i + ".icc"), intents(false, i));
+            Files.write(Paths.get("printer" + i + ".icc"), intents(true, i));
+            byte[] device = floatingProfile(false, false);
+            ByteBuffer.wrap(device).putInt(64, i);
+            write("float" + i + ".jpg", 0, device);
+        }
         write("matrix.jpg", 2, floatingProfile(true, false));
         write("curves.jpg", 0, floatingProfile(false, true));
         write("lab.jpg", 0, profile(false, false));

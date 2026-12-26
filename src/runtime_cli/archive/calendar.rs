@@ -723,14 +723,21 @@ impl Calendar {
         let overrides = self.explicit_offsets();
         let time = self.resolve_wall(absolute, in_day, overrides);
         let normalized = self.fields_at(time, overrides);
-        if !self.lenient
-            && self
-                .stamps
-                .iter()
-                .enumerate()
-                .any(|(field, &stamp)| stamp > 1 && self.fields[field] != normalized[field])
-        {
-            return Err(abi::INVALID_DATE);
+        if !self.lenient {
+            for (field, &stamp) in self.stamps.iter().enumerate() {
+                if stamp <= 1 || self.fields[field] == normalized[field] {
+                    continue;
+                }
+                // YEAR selects the week year when resolving WEEK_OF_YEAR.
+                // Keep the actual civil year in the resulting fields.
+                if field == YEAR && date == WEEK_OF_YEAR {
+                    let day = self.local_day(time);
+                    if self.week_year(day, civil(day, cutover).0) == year {
+                        continue;
+                    }
+                }
+                return Err(abi::INVALID_DATE);
+            }
         }
         // GregorianCalendar normalizes related fields together, leaving
         // the original set of stamps intact until complete() runs.

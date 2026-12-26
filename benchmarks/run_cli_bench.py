@@ -13,6 +13,10 @@ BENCH_DIR = Path(__file__).resolve().parent
 ROOT = BENCH_DIR.parent
 RESULTS = ROOT / "target/benchmarks"
 UNJW = ROOT / "target/debug/unjw"
+WORKLOADS = (
+    "sieve", "matmul", "gc_tree", "collections", "string_regex", "sha256",
+    "graph_bfs", "iterator_orders", "unicode_utf8", "dispatch", "decimal_invoice",
+)
 
 
 def run_timed(cmd, env=None):
@@ -100,7 +104,7 @@ def main():
     cb_classes = WORK / "cb_classes"
     cb_classes.mkdir()
     subprocess.run(
-        ["javac", "--release", "17", "-d", str(cb_classes), str(BENCH_DIR / "CliBench.java")],
+        ["javac", "-encoding", "UTF-8", "--release", "17", "-d", str(cb_classes), str(BENCH_DIR / "CliBench.java")],
         check=True,
     )
     cb_jar = WORK / "clibench.jar"
@@ -218,7 +222,9 @@ def main():
     unjw_parsed = parse_bench_output(unjw_out)
 
     # Verify checksums match identically
-    assert set(java_parsed) == set(unjw_parsed) and len(java_parsed) == 6
+    for runtime, parsed in (("OpenJDK", java_parsed), ("unjw", unjw_parsed)):
+        if tuple(parsed) != WORKLOADS:
+            raise ValueError(f"Unexpected workloads from {runtime}: {tuple(parsed)}")
     assert all(len(row[phase]) == 20 for parsed in (java_parsed, unjw_parsed)
                for row in parsed.values() for phase in ("warmup", "measure"))
     workloads = {}

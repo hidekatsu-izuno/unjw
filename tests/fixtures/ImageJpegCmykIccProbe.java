@@ -87,6 +87,7 @@ public class ImageJpegCmykIccProbe {
     public static void main(String[] args) throws Exception {
         ImageIO.setUseCache(false);
         boolean reference = args[0].equals("reference");
+        int[] previous = null;
         for (int i = 1; i < args.length; i++) {
             String arg = args[i];
             if (arg.startsWith("legacy")) {
@@ -94,7 +95,17 @@ public class ImageJpegCmykIccProbe {
                 continue;
             }
             File file = new File(arg);
-            check(ImageIO.read(file));
+            BufferedImage decoded = ImageIO.read(file);
+            check(decoded);
+            if (arg.startsWith("float")) {
+                // Changing only the header preference must not change the
+                // perceptual transform, even within the rounding tolerance.
+                decoded.setRGB(0, 0, 0xff000000);
+                int[] black = decoded.getRaster().getPixel(0, 0, (int[])null);
+                if (previous != null && !java.util.Arrays.equals(previous, black))
+                    throw new AssertionError("header changed RGB conversion");
+                previous = black;
+            }
             ImageReader reader = ImageIO.getImageReadersByFormatName("jpeg").next();
             try (ImageInputStream in = ImageIO.createImageInputStream(file)) {
                 reader.setInput(in);

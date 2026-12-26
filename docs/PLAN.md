@@ -407,7 +407,7 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 | --- | --- | --- |
 | <a id="todo-java-home"></a>[利用者ごとの `java.home` とランタイム標準設定](#scope-java-home) | 設計・実装・検証 | 設定の出所のみを示す診断、未適用のセキュリティ設定の扱い、Windows・macOS での保存先、同梱前後の容量と起動コストの比較。 |
 | <a id="todo-watch"></a>[ファイル監視](#scope-watch) | 実装・検証 | Windows・macOS 実機で修飾子、通知遅延、短時間の変更を検証する。Linux 上でポーリング単体の測定は完了。 |
-| <a id="todo-images"></a>[画像コーデック](#scope-images) | 実装 | JPEG の追加 ICC 変換（CMYK の相対測色用の表がない場合の処理、その他のレンダリングインテントの選択。BMP 数値指定 4 の多段・浮動小数点表は 21・25 で比較済み。C 依存を避け Pure Rust の ICC 変換で対応し ±1 の丸め差は許容する方針で確定）、画像ファイルの読込・保存時のメタデータとパレットの保持（TIFF の標準ツリー変換は比較済み）、独自 SampleModel・ColorModel の組み合わせ。（確定済み非対応・現状維持：JPEG 読込パス指定・GIF 開始パス ≥ 1 は最終画像復号、PNG 一部バンド読込の Java 8 成功 / 11+ `IIOException` 版差維持、BMP 全バンド指定の正常保存、JPEG 2 成分出力の書込時拒否と 565 範囲外値の決定論的変換維持、TIFF アプリ独自タグセット復元対象外、BigTIFF 非対応。） |
+| <a id="todo-images"></a>[画像コーデック](#scope-images) | 実装 | JPEG の追加 ICC 変換（CMYK の相対測色用の表がない場合の処理。BMP 数値指定 4 の多段・浮動小数点表は 21・25 で比較済み。C 依存を避け Pure Rust の ICC 変換で対応し ±1 の丸め差は許容する方針で確定）、画像ファイルの読込・保存時のメタデータとパレットの保持（TIFF の標準ツリー変換は比較済み）、独自 SampleModel・ColorModel の組み合わせ。（確定済み非対応・現状維持：JPEG 読込パス指定・GIF 開始パス ≥ 1 は最終画像復号、PNG 一部バンド読込の Java 8 成功 / 11+ `IIOException` 版差維持、BMP 全バンド指定の正常保存、JPEG 2 成分出力の書込時拒否と 565 範囲外値の決定論的変換維持、TIFF アプリ独自タグセット復元対象外、BigTIFF 非対応。） |
 
 <a id="scope-java-home"></a>
 ## 利用者ごとの `java.home` とランタイム標準設定
@@ -6000,7 +6000,9 @@ OpenJDK 25 で生成した 2,048 × 2,048 の RGB 画像（各成分は x、y、
 
 **独自の DirectColorModel**　半透明画素の変換時にモデルで指定した乗算済みフラグを使う。[ICC 変換試験](../tests/fixtures/IccTransformProbe.java)では OpenJDK 21・25 と変換後の画素値が一致した。
 
-**JPEG の埋め込み ICC プロファイル。** [JPEG の読み取り](../src/runtime_cli/archive/image_io/jpeg.rs)で 3 成分の JPEG に埋め込まれた APP2 を検出し、`jpeg-decoder` で分割プロファイルを復元する。[RGB の色変換](../src/runtime_cli/archive/image_io/icc/rgb.rs)では、標準リニア RGB は 256 要素の変換表を共有する。ほかの RGB 行列プロファイルは [ICC.1:2022](https://archive.color.org/specification/ICC.1-2022-05.pdf) の `curv` または `para` を成分別に評価し、同梱の sRGB 色行列から出力値を求める。色域が等しい場合は成分別のバイト変換表を使う。RGB 入力の `A2B0` では [lut8・lut16](../src/runtime_cli/archive/image_io/icc/rgb/lut.rs) と [lutAToB](../src/runtime_cli/archive/image_io/icc/rgb/mab.rs) を扱う。Lab・XYZ の両方に対応し、PhotoYCC と四面体補間を共有する。他のレンダリングインテントの選択は残課題。プロファイルなしの通常の JPEG に追加のヘッダー解析は行わない。[バンド指定](../src/runtime_cli/archive/image_io/reader.rs)では元の成分を転送する。
+**ICC の変換表の選択**　[OpenJDK 21・25 との比較](../tests/fixtures/IccIntentProbe.java)では、ヘッダーの指定を 0～3 に変えても `ICC_ColorSpace` の RGB 変換は知覚的変換、XYZ 変換は相対測色を使う。`ColorConvertOp` の Raster 変換は先頭プロファイルが出力機器（`prtr`）なら相対測色、表示機器（`mntr`）なら知覚的変換を使う。RGB と CMYK で表選択を共有し、`ICC_Profile.getInstance(byte[])` で行列・階調曲線を持たない RGB の双方向変換表を `ICC_Profile` として読み込めるようにした。[比較手順](../tests/compare-image-jpeg-cmyk-icc.sh)ではプロファイル種別と変換結果に加え、CMYK への黒の書き戻しがヘッダーの指定に依存しないことも確認する。
+
+**JPEG の埋め込み ICC プロファイル。** [JPEG の読み取り](../src/runtime_cli/archive/image_io/jpeg.rs)で 3 成分の JPEG に埋め込まれた APP2 を検出し、`jpeg-decoder` で分割プロファイルを復元する。[RGB の色変換](../src/runtime_cli/archive/image_io/icc/rgb.rs)では、標準リニア RGB は 256 要素の変換表を共有する。ほかの RGB 行列プロファイルは [ICC.1:2022](https://archive.color.org/specification/ICC.1-2022-05.pdf) の `curv` または `para` を成分別に評価し、同梱の sRGB 色行列から出力値を求める。色域が等しい場合は成分別のバイト変換表を使う。RGB 入力の `A2B0` では [lut8・lut16](../src/runtime_cli/archive/image_io/icc/rgb/lut.rs) と [lutAToB](../src/runtime_cli/archive/image_io/icc/rgb/mab.rs) を扱う。Lab・XYZ の両方に対応し、PhotoYCC と四面体補間を共有する。レンダリングインテントの選択は上記の比較結果に従う。プロファイルなしの通常の JPEG に追加のヘッダー解析は行わない。[バンド指定](../src/runtime_cli/archive/image_io/reader.rs)では元の成分を転送する。
 
 [`tests/compare-image-jpeg.sh --icc`](../tests/compare-image-jpeg.sh) で OpenJDK 8・11・17・21・25 と比較した。[同じ圧縮画素](../tests/fixtures/ImageJpegIccWriter.java)に sRGB を付けた 16・64・128・192 はそのまま、標準リニア RGB は 71・137・188・225 になり、2 個の APP2 に分けた場合も一致した。グレーのプロファイルと 3 成分画像の不一致は `ImageReader.read` では全版で `IllegalArgumentException`、`ImageIO.read` では 8・11 で `IllegalArgumentException`、17・21・25 で `IIOException` となった。[間引き・既存画像・入出力バンド](../tests/fixtures/ImageJpegIccProbe.java) も比較した。
 

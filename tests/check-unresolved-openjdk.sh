@@ -7,7 +7,7 @@ trap 'rm -rf "$work"' EXIT
 cli=${UNJW_CLI:-target/debug/unjw}
 if (( $# == 0 )); then set -- 8 11 17 21 25; fi
 status=0
-for probe in OpenJdkXmlOutputProbe OpenJdkBulkProbe OpenJdkArchiveProbe OpenJdkRegexProbe OpenJdkFormatProbe OpenJdkZipFsProbe OpenJdkNetworkProbe OpenJdkGeometryProbe OpenJdkSqlProbe OpenJdkPaddingProbe OpenJdkIoProbe OpenJdkTextCollectionsProbe OpenJdkViewsProbe OpenJdkUnresolvedProbe OpenJdkLibraryProbe StaxAttributeEscapeProbe ForeignOverflowProbe; do
+for probe in OpenJdkWeekProbe OpenJdkXmlOutputProbe OpenJdkBulkProbe OpenJdkArchiveProbe OpenJdkRegexProbe OpenJdkFormatProbe OpenJdkZipFsProbe OpenJdkNetworkProbe OpenJdkGeometryProbe OpenJdkSqlProbe OpenJdkPaddingProbe OpenJdkIoProbe OpenJdkTextCollectionsProbe OpenJdkViewsProbe OpenJdkUnresolvedProbe OpenJdkLibraryProbe StaxAttributeEscapeProbe ForeignOverflowProbe; do
     release=8
     if [[ $probe == OpenJdkViewsProbe ]]; then release=21; fi
     if [[ $probe == ForeignOverflowProbe ]]; then release=25; fi

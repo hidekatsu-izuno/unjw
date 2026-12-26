@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from run_cli_bench import BENCH_DIR, UNJW, RESULTS, parse_bench_output, stats
+from run_cli_bench import BENCH_DIR, UNJW, RESULTS, WORKLOADS, parse_bench_output, stats
 
 
 def positive(value):
@@ -17,8 +17,7 @@ def positive(value):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("workload", choices=("sieve", "matmul", "gc_tree", "collections",
-                                            "string_regex", "sha256"))
+    parser.add_argument("workload", choices=WORKLOADS)
     parser.add_argument("--iters", type=positive, default=100)
     parser.add_argument("--rounds", type=positive, default=3)
     parser.add_argument("--baseline-wasm", type=Path,
@@ -33,7 +32,7 @@ def main():
         wasm = work / "cli.wasm"
         cache = work / "cache"
         cache.mkdir(mode=0o700)
-        subprocess.run(["javac", "--release", "17", "-d", classes, BENCH_DIR / "CliBench.java"],
+        subprocess.run(["javac", "-encoding", "UTF-8", "--release", "17", "-d", classes, BENCH_DIR / "CliBench.java"],
                        check=True)
         subprocess.run(["jar", "cfe", jar, "CliBench", "-C", classes, "."], check=True)
         subprocess.run([UNJW, "wasm", "--java-version", "17", jar, "-o", wasm], check=True)

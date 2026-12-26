@@ -1305,6 +1305,10 @@ impl Part {
                         // only evaluate the effective base date in the guest.
                         fields.reduced[usize::from(era)] = true;
                         2000
+                    } else if era && fields.calendar == JAPANESE {
+                        // An era starts at year 1. Using Heisei 12 (2000-01-01)
+                        // as a pivot turns years 01 through 11 into 101 through 111.
+                        1
                     } else {
                         use crate::wasm::archive_runtime::chrono::Field as F;
                         let f = if era { F::YearOfEra } else { F::Year };

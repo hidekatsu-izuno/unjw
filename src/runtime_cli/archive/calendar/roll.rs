@@ -60,7 +60,15 @@ impl Calendar {
             }
             DAY_OF_WEEK => {
                 let from_start = (weekday(day) - self.first_day).rem_euclid(7);
-                let target = day - from_start + rolled(from_start, amount, 0, 6);
+                let mut target = day - from_start + rolled(from_start, amount, 0, 6);
+                // A partial week at either end of the year may put the requested
+                // weekday outside it. Use the nearest such weekday in this year.
+                let target_year = civil(target, cutover).0;
+                if target_year < year {
+                    target += 7;
+                } else if target_year > year {
+                    target -= 7;
+                }
                 let (year, month, dom) = civil(target, cutover);
                 self.set(ERA, i64::from(year > 0));
                 self.set(YEAR, if year > 0 { year } else { 1 - year });
