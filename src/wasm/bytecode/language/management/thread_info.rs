@@ -208,16 +208,11 @@ impl Method {
             Self::Cpu(method) => method.emit(linker, code),
             Self::Bean => {
                 let class = linker.builtin_instance(BEAN);
-                let bean = linker.global(Value::Ref(class));
-                code.extend([
-                    W::GlobalGet(bean),
-                    W::RefIsNull,
-                    W::If(BlockType::Empty),
-                    W::StructNewDefault(class),
-                    W::GlobalSet(bean),
-                    W::End,
-                    W::GlobalGet(bean),
-                ]);
+                let bean = linker.builtin_global(
+                    "java/lang/management/ManagementFactory/threadMXBean",
+                    Value::Ref(class),
+                );
+                crate::wasm::bytecode::resource::load_or_init_default(class, bean, code);
                 Ok(Vec::new())
             }
             Self::Field(index, _) => {

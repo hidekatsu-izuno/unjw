@@ -8,6 +8,8 @@ pub(in crate::wasm::bytecode) use binding::native;
 pub(super) struct Adapter {
     listener: u32,
     load: u32,
+    save: u32,
+    state: u32,
     remove: u32,
     stop: u32,
     session: u32,
@@ -24,6 +26,7 @@ impl Adapter {
         let session = linker.builtin_instance(Builtin::Servlet(Class::SessionImpl));
         let chars = linker.classes.load("[C")?;
         let restore = linker.import(Import::ServletRestoreSession);
+        let state = linker.import(Import::ServletSessionState);
         let mut method = |owner: &str, name: &str, descriptor: &str| -> Result<u32> {
             Ok(linker
                 .virtual_call(
@@ -47,6 +50,8 @@ impl Adapter {
                 "load",
                 "(Ljakarta/servlet/http/HttpServletRequest;)Lunjw/internal/session/Snapshot;",
             )?,
+            state,
+            save: method(LISTENER, "save", "(Ljakarta/servlet/http/HttpSession;)V")?,
             remove: method(LISTENER, "remove", "(Ljakarta/servlet/http/HttpSession;Z)V")?,
             stop: method(LISTENER, "stopping", "()V")?,
             created: method(SNAPSHOT, "creationTime", "()J")?,
@@ -91,6 +96,13 @@ impl Adapter {
             LocalGet(ROW),
             LocalGet(SESSION),
             Call(self.apply),
+            LocalGet(SESSION),
+            emit::cast(self.session),
+            StructGet { struct_type_index: self.session, field_index: abi::SESSION_HANDLE_FIELD },
+            I32Const(abi::SESSION_STORE_RESTORED),
+            I32Const(0),
+            Call(self.state),
+            Drop,
             End,
             RefNull(NULL_REF),
             LocalSet(SESSION),
@@ -98,6 +110,10 @@ impl Adapter {
             LocalSet(ROW),
             End,
         ]);
+    }
+
+    pub(super) fn writer(&self) -> (u32, u32) {
+        (self.listener, self.save)
     }
 
     pub(super) fn removal(&self) -> (u32, u32) {

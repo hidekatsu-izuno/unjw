@@ -1293,6 +1293,20 @@ fn loader_method<R: Read + Seek>(
     Ok(linker.virtual_call(caller, &method, false)?.0)
 }
 
+/// Leave the single instance on the operand stack. A shared slot may
+/// already contain an object created by another linked Wasm instance.
+pub(super) fn load_or_init_default(class: u32, slot: u32, code: &mut Vec<W<'static>>) {
+    code.extend([
+        W::GlobalGet(slot),
+        W::RefIsNull,
+        W::If(BlockType::Empty),
+        W::StructNewDefault(class),
+        W::GlobalSet(slot),
+        W::End,
+        W::GlobalGet(slot),
+    ]);
+}
+
 pub(super) fn singleton(
     class: u32,
     global: u32,

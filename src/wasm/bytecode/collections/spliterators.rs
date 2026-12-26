@@ -359,7 +359,8 @@ impl Method {
             }
             Self::EmptyFactory(kind) => {
                 let empty = instance(kind, linker);
-                let global = linker.global(Value::Ref(empty));
+                let key = format!("{}/instance", kind.name());
+                let global = linker.builtin_global(&key, Value::Ref(empty));
                 code.extend(
                     super::super::resource::singleton(empty, global, []).into_instructions(),
                 );

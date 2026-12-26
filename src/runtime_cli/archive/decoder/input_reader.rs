@@ -309,7 +309,11 @@ impl Reader {
             }
             if self.eof {
                 self.eof = false;
-                self.order = charset::initial_order(self.kind);
+                // A later read can see bytes appended to the same stream.
+                // Its BOM still applies until an explicit decoder reset.
+                if !matches!(self.kind, Some(action::UTF16 | action::UTF16_LE_BOM)) {
+                    self.order = charset::initial_order(self.kind);
+                }
                 if self.other.is_some() {
                     self.other = Some(charset::Decoder::new(self.encoding));
                 }

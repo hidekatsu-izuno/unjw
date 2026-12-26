@@ -394,16 +394,9 @@ pub(in crate::wasm::bytecode) fn factory<R: Read + Seek>(
     code: &mut Vec<W<'static>>,
 ) {
     let ty = linker.builtin_instance(kind.builtin());
-    let cache = linker.global(Value::Ref(ty));
-    code.extend([
-        W::GlobalGet(cache),
-        W::RefIsNull,
-        W::If(BlockType::Empty),
-        W::StructNewDefault(ty),
-        W::GlobalSet(cache),
-        W::End,
-        W::GlobalGet(cache),
-    ]);
+    let key = format!("{}/timeLineOrder", kind.name());
+    let cache = linker.builtin_global(&key, Value::Ref(ty));
+    crate::wasm::bytecode::resource::load_or_init_default(ty, cache, code);
 }
 
 // Timeline predicates ignore chronology, even for dates overriding compareTo.

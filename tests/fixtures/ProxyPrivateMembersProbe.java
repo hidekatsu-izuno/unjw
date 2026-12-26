@@ -16,8 +16,16 @@ public class ProxyPrivateMembersProbe {
             System.out.println(method.getName() + " " + Modifier.toString(method.getModifiers())
                     + " " + method.getReturnType().getName() + " " + Arrays.toString(method.getExceptionTypes()));
             method.setAccessible(true);
-            try { method.invoke(null, MethodHandles.lookup()); }
-            catch (InvocationTargetException ex) { System.out.println(ex.getCause().getClass().getName()); }
+            for (MethodHandles.Lookup lookup : new MethodHandles.Lookup[] {
+                    MethodHandles.lookup(), MethodHandles.publicLookup(), null}) {
+                try {
+                    method.invoke(null, lookup);
+                    throw new AssertionError("unexpected proxy lookup");
+                } catch (InvocationTargetException ex) {
+                    Throwable cause = ex.getCause();
+                    System.out.println(cause.getClass().getName() + " " + cause.getMessage());
+                }
+            }
         } catch (NoSuchMethodException ex) {
             System.out.println("absent");
         }

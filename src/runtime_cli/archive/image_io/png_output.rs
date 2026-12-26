@@ -107,6 +107,8 @@ impl Output {
         if let Some(metadata) = text {
             metadata.color_info(&mut info);
         }
+        let histogram = text.and_then(|meta| meta.histogram_packet(&info));
+        let background = text.and_then(|meta| meta.background_packet(&info));
         let mut writer = png::Encoder::with_info(&mut bytes, info)?.write_header()?;
         let profile = text.and_then(|meta| meta.profile_packet(self.color));
         if let Some(packet) = profile {
@@ -117,6 +119,12 @@ impl Output {
             writer.write_chunk(png::chunk::sBIT, values)?;
         }
         if let Some(text) = text {
+            if let Some(packet) = background {
+                writer.write_chunk(png::chunk::ChunkType(*b"bKGD"), packet)?;
+            }
+            if let Some(packet) = histogram {
+                writer.write_chunk(png::chunk::ChunkType(*b"hIST"), packet)?;
+            }
             text.write(&mut writer)?;
         }
         let bits = self.depth as usize * self.color.samples();

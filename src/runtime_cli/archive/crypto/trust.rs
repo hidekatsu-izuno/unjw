@@ -22,6 +22,13 @@ mod validator;
 
 pub(super) use keys::manager_identities;
 
+pub(in crate::runtime_cli) fn pss_hashes(cert: &openssl::x509::X509Ref) -> Option<(&'static str, &'static str)> {
+    let der = cert.to_der().ok()?;
+    let (_, parameters) = cert_algorithm::algorithm(&der)?;
+    let (digest, mask, _) = super::cipher::pss(parameters)?;
+    Some((digest, mask))
+}
+
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::{Arc, Mutex},
@@ -104,6 +111,13 @@ fn now_millis() -> i64 {
         .unwrap_or_default()
 }
 
+// Provider lookup initializes java.security before creating a PKIX engine.
+// Re-read the immutable snapshot at each operation for Security.setProperty.
+fn restrictions(runtime: &super::super::Runtime) -> Option<Arc<tls::policy::Rules>> {
+    let rules = runtime.security_settings.get()?.policy().snapshot();
+    rules.certificates.active().then_some(rules)
+}
+
 pub(super) enum Trust {
     Platform,
     Anchors(Vec<X509>),
@@ -135,7 +149,7 @@ impl Trust {
             .collect())
     }
 
-    fn verify(&self, chain: Vec<X509>, client: bool, path: Option<&mut Vec<X509>>) -> Result<bool> {
+    fn verify(&self, chain: Vec<X509>, client: bool, path: Option<&mut Vec<X509>>, rules: Option<&tls::policy::Rules>) -> Result<bool> {
         let mut certificates = chain.into_iter();
         let Some(leaf) = certificates.next() else {
             return Ok(false);
@@ -161,6 +175,21 @@ impl Trust {
             };
             #[cfg(not(any(windows, target_os = "macos")))]
             let valid = verify.verify_cert()?;
+            if valid && let Some(rules) = rules {
+                let Some(chain) = verify.chain() else { return Ok(false) };
+                let usage = if client {
+                    tls::certificates::Usage::Client
+                } else {
+                    tls::certificates::Usage::Server
+                };
+                let now = jiff::Timestamp::now().as_millisecond();
+                // OpenSSL's verified chain ends with the selected trust anchor.
+                if chain.iter().take(chain.len().saturating_sub(1)).any(|cert| {
+                    !rules.certificates.permits(cert, now, usage, matches!(self, Self::Platform))
+                }) {
+                    return Ok(false);
+                }
+            }
             if valid
                 && let Some(path) = path
                 && let Some(verified) = verify.chain()
@@ -694,12 +723,13 @@ pub(super) fn link<T: 'static>(
     linker.func_wrap(
         abi::MODULE,
         Import::TlsTrustCheck.name(),
-        |mut caller: Caller<'_, T>, handle: Handle, chain: GuestArray, client: i32| {
+        move |mut caller: Caller<'_, T>, handle: Handle, chain: GuestArray, client: i32| {
             let Some(chain) = certificates(&mut caller, &chain)? else {
                 return Ok(jca::FAILED);
             };
+            let rules = restrictions(runtime(caller.data_mut()));
             let accepted = manager(&caller, &handle)?
-                .verify(chain, client != 0, None)
+                .verify(chain, client != 0, None, rules.as_deref())
                 .unwrap_or(false);
             Ok(if accepted { jca::OK } else { jca::FAILED })
         },
@@ -709,15 +739,16 @@ pub(super) fn link<T: 'static>(
     linker.func_wrap(
         abi::MODULE,
         Import::TlsTrustPath.name(),
-        |mut caller: Caller<'_, T>,
+        move |mut caller: Caller<'_, T>,
          handle: Handle,
          chain: GuestArray,
          client: i32,
          template: Rooted<StructRef>| {
+            let rules = restrictions(runtime(caller.data_mut()));
             let mut path = Vec::new();
             if let Some(input) = certificates(&mut caller, &chain)?
                 && !manager(&caller, &handle)?
-                    .verify(input, client != 0, Some(&mut path))
+                    .verify(input, client != 0, Some(&mut path), rules.as_deref())
                     .unwrap_or(false)
             {
                 path.clear();
@@ -787,8 +818,8 @@ pub(super) fn link<T: 'static>(
     crl::link(linker)?;
     cert_algorithm::link(linker)?;
     anchor::link(linker)?;
-    validator::link(linker)?;
-    path_builder::link(linker)?;
+    validator::link(linker, runtime)?;
+    path_builder::link(linker, runtime)?;
     cert_verify::link(linker)?;
     principal::link(linker)?;
     keys::link(linker)

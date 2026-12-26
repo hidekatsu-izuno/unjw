@@ -118,7 +118,8 @@ impl Method {
                 code.push(W::Call(linker.initialize(class)));
                 for name in FORMATS {
                     let formats = linker.object_constant(CONTROL, name).index;
-                    let singleton = linker.global(Value::Ref(class));
+                    let key = format!("java/util/ResourceBundle$Control/{name}/{no_fallback}");
+                    let singleton = linker.builtin_global(&key, Value::Ref(class));
                     code.extend([
                         W::LocalGet(0),
                         W::GlobalGet(formats),

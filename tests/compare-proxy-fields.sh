@@ -4,8 +4,9 @@ cd "$(dirname "$0")/.."
 cli=${UNJW_CLI:-target/debug/unjw}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-probes=(ProxyCacheFieldProbe ProxyExecutableReflectionProbe ProxyMethodWriteProbe)
+probes=(ProxyCacheFieldProbe ProxyExecutableReflectionProbe ProxyMethodWriteProbe ProxyPrivateMembersProbe)
 case ${1:-} in
+    --lookup) probes=(ProxyPrivateMembersProbe); shift ;;
     --write) probes=(ProxyMethodWriteProbe); shift ;;
     --linked) probes=(ProxyCacheFieldProbe); shift ;;
     --runtime) probes=(ProxyExecutableReflectionProbe); shift ;;

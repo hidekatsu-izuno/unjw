@@ -58,7 +58,8 @@ impl Globals {
             tick_active: linker.builtin_global("java/lang/Thread/tickActive", Value::Int),
             foreground: linker.builtin_global("java/lang/Thread/foreground", Value::Int),
             counts: counts::Counters::new(linker),
-            start_order: (linker.classes.target_release() == 8).then(|| linker.global(Value::Long)),
+            start_order: (linker.classes.target_release() == 8)
+                .then(|| linker.builtin_global("java/lang/Thread/startOrder", Value::Long)),
         }
     }
 }
@@ -383,7 +384,7 @@ fn tick<R: Read + Seek>(globals: Globals, linker: &mut Linker<R>) -> Body {
 }
 
 pub(in crate::wasm::bytecode) fn pause<R: Read + Seek>(linker: &mut Linker<R>) -> W<'static> {
-    if linker.classes.shared_builtin_state() {
+    if linker.classes.shared_builtin_state() || linker.servlet_deployment().is_some() {
         W::Call(linker.thread_op(Operation::CallbackWait))
     } else {
         W::Suspend(PAUSE)
@@ -402,9 +403,15 @@ fn drive<R: Read + Seek>(
     // A callback has a live host frame. Keep its place in the queue with
     // a null continuation, and return to Rust when that entry becomes ready.
     let waiter = 9;
-    let callback_flag = callback
-        .then(|| linker.builtin_global(crate::wasm::dynamic_class::THREAD_CALLBACK, Value::Int));
-    let clock = linker.thread_cpu_schedule();
+    let callback_flag = callback.then(|| linker.thread_callback_flag());
+    // A blocking callback can drive the application queue from a different
+    // Wasm image, even if that image never queries ThreadMXBean itself.
+    // Non-callback yields suspend and return before the first accounting call.
+    let clock = if callback {
+        Some(linker.import(Import::ThreadCpuSchedule))
+    } else {
+        linker.thread_cpu_schedule()
+    };
     let account = |phase, code: &mut Vec<W<'static>>| {
         if let Some(clock) = clock {
             code.push(W::I32Const(phase));

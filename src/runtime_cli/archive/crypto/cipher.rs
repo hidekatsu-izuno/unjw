@@ -2,6 +2,7 @@
 
 use crate::runtime_cli::MutexExt;
 mod parameters;
+pub(super) use parameters::pss;
 
 use unjw::wasm::archive_runtime::{self as abi, Import, crypto::cipher as jce};
 use openssl::{

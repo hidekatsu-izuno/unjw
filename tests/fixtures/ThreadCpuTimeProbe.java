@@ -97,7 +97,9 @@ public final class ThreadCpuTimeProbe {
         Thread.sleep(20);
         long workerCpu = BEAN.getThreadCpuTime(workerId);
         long workerUser = BEAN.getThreadUserTime(workerId);
+        long active = BEAN.getThreadCpuTime(mainId);
         burn();
+        System.out.println("active|" + (BEAN.getThreadCpuTime(mainId) > active));
         System.out.println("waiting|" + (workerCpu > 0) + "|" + (workerUser > 0) + "|" + (workerCpu >= workerUser)
                 + "|" + (BEAN.getThreadCpuTime(workerId) == workerCpu)
                 + "|" + (BEAN.getThreadUserTime(workerId) == workerUser));

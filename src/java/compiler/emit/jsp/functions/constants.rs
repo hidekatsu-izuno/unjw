@@ -57,7 +57,7 @@ pub(super) fn fold(op: Function, args: &[Value], raw: bool) -> Option<Constant> 
     {
         return Some(Int(literal.constant_len()?.try_into().ok()?));
     }
-    if let Value::Function(Split, parts) = &args[0] {
+    if let Value::Function(Split, parts, _) = &args[0] {
         return match op {
             Length => {
                 let mut count = 0i32;
@@ -186,17 +186,19 @@ mod tests {
             .unwrap()
         };
         let actual = emit(vec![
-            Value::function("indexOf", vec![s("a😀b"), s("b")]).unwrap(),
+            Value::function("fn", "indexOf", vec![s("a😀b"), s("b")]).unwrap(),
             Value::function(
+                "fn",
                 "join",
                 vec![
-                    Value::function("split", vec![s("a,b"), s(",")]).unwrap(),
+                    Value::function("fn", "split", vec![s("a,b"), s(",")]).unwrap(),
                     s("/"),
                 ],
             )
             .unwrap(),
-            Value::function("contains", vec![s("abc"), s("b")]).unwrap(),
+            Value::function("fn", "contains", vec![s("abc"), s("b")]).unwrap(),
             Value::function(
+                "fn",
                 "substring",
                 vec![s("a😀b"), Value::Integer(1), Value::Integer(3)],
             )
@@ -232,7 +234,7 @@ mod tests {
 
     #[test]
     fn split_is_folded_only_as_an_intermediate() {
-        let parts = |a: &str| Value::Function(Split, vec![s(a), s("😀,")]);
+        let parts = |a: &str| Value::Function(Split, vec![s(a), s("😀,")], "fn".into());
         assert!(matches!(fold(Length, &[parts("")], true), Some(Int(1))));
         assert!(matches!(fold(Length, &[parts("😀,,")], true), Some(Int(0))));
         assert!(matches!(fold(Join,&[parts("a😀,b"),s("/")],false),Some(Text(v)) if v=="a/b"));

@@ -131,6 +131,11 @@ fn platform_interfaces(ipv4_only: bool) -> io::Result<Vec<Interface>> {
         net::{SocketAddrV4, SocketAddrV6},
     };
 
+    fn index_of(name: &CStr) -> u32 {
+        // SAFETY: the borrowed name is NUL-terminated and valid for this call.
+        unsafe { libc::if_nametoindex(name.as_ptr()) }
+    }
+
     fn read_address(ptr: *const libc::sockaddr) -> Option<SocketAddr> {
         // SAFETY: The kernel puts the matching sockaddr variant behind each family.
         unsafe {
@@ -159,20 +164,20 @@ fn platform_interfaces(ipv4_only: bool) -> io::Result<Vec<Interface>> {
         if (ipv4_only && address.is_ipv6()) || entry.ifa_name.is_null() {
             continue;
         }
-        // SAFETY: The live list owns this non-null terminated interface name.
-        let name = unsafe { CStr::from_ptr(entry.ifa_name) }.to_string_lossy();
+        // SAFETY: getifaddrs owns this non-null, NUL-terminated name until freeifaddrs.
+        let raw_name = unsafe { CStr::from_ptr(entry.ifa_name) };
+        let name = raw_name.to_string_lossy();
         let index = if let Some(interface) = interfaces.iter().position(|entry| entry.name == name)
         {
             interface
         } else {
-            // SAFETY: The same name remains live until the list is dropped.
-            let mut index = unsafe { libc::if_nametoindex(entry.ifa_name) };
+            let mut index = index_of(raw_name);
             if index == 0
-                && let Some((base, _)) = name.split_once(':')
+                && let Some(end) = raw_name.to_bytes().iter().position(|&b| b == b':')
             {
-                let base = CString::new(base).unwrap();
-                // SAFETY: base owns a terminated name for the entire call.
-                index = unsafe { libc::if_nametoindex(base.as_ptr()) };
+                // Preserve the native bytes even for non-UTF-8 interface aliases.
+                let base = CString::new(&raw_name.to_bytes()[..end]).expect("CStr prefix");
+                index = index_of(&base);
             }
             let position = interfaces.len();
             interfaces.push(Interface {

@@ -340,6 +340,9 @@ impl Operation {
             ]);
             code.extend(get(owner, head, RECEIVER));
             code.extend([W::StructNew(entry), set(owner, head)]);
+            if session {
+                sessions::save(owner, RECEIVER, linker, &mut code);
+            }
             if let Some(function) = notification {
                 notify(
                     function,
@@ -360,6 +363,9 @@ impl Operation {
                 W::LocalGet(NEW_VALUE),
                 set(entry, VALUE),
             ]);
+            if session {
+                sessions::save(owner, RECEIVER, linker, &mut code);
+            }
             if let Some(unbound) = unbound {
                 code.extend([
                     W::LocalGet(old_value),
@@ -405,6 +411,9 @@ impl Operation {
         ]);
         code.extend(get(entry, NEXT, current));
         code.extend([set(entry, NEXT), W::End]);
+        if session {
+            sessions::save(owner, RECEIVER, linker, &mut code);
+        }
         if let Some(unbound) = unbound {
             unbinding(unbound, get(entry, VALUE, current), false, &mut code);
             code.push(W::LocalSet(binding_event.expect("session removal event")));

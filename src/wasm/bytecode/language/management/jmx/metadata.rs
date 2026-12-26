@@ -10,6 +10,7 @@ use crate::wasm::bytecode::{
 pub(in crate::wasm::bytecode) const CUSTOM: [(Builtin, u32); 2] =
     [(builtin(Feature), 2), (builtin(Info), 6)];
 pub(in crate::wasm::bytecode) const DESCRIPTOR_INTERFACE: Builtin = builtin(Class::Descriptor);
+pub(in crate::wasm::bytecode) const SERVICE_URL: Builtin = builtin(ServiceUrl);
 pub(in crate::wasm::bytecode) const PRINCIPAL: Builtin = builtin(JmxPrincipal);
 pub(in crate::wasm::bytecode) const REMOTE_NOTIFICATIONS: [Builtin; 2] =
     [builtin(TargetedNotification), builtin(NotificationResult)];
@@ -23,6 +24,15 @@ pub(in crate::wasm::bytecode) fn descriptor(k: Class) -> Option<Descriptor> {
             &[
                 ("className", "Ljava/lang/String;"),
                 ("name", "Ljavax/management/ObjectName;"),
+            ],
+        ),
+        ServiceUrl => (
+            8173364409860779292,
+            &[
+                ("port", "I"),
+                ("host", "Ljava/lang/String;"),
+                ("protocol", "Ljava/lang/String;"),
+                ("urlPath", "Ljava/lang/String;"),
             ],
         ),
         JmxPrincipal => (-4184480100214577411, &[("name", "Ljava/lang/String;")]),
@@ -200,6 +210,10 @@ pub(in crate::wasm::bytecode) fn descriptor(k: Class) -> Option<Descriptor> {
 
 pub(in crate::wasm::bytecode) fn slot(k: Class, name: &str) -> Option<u32> {
     Some(match (k, name) {
+        (ServiceUrl, "protocol") => 0,
+        (ServiceUrl, "host") => 1,
+        (ServiceUrl, "urlPath") => 2,
+        (ServiceUrl, "port") => 4,
         (Instance | JmxPrincipal, "name") => 0,
         (Instance, "className") => 1,
         (Relation(Rel::Role | Rel::RoleInfo), "name")

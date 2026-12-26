@@ -152,7 +152,12 @@ fn factory<R: Read + Seek>(
 
     let map = Builtin::Collections(collections::Class::HashMap);
     let map_class = linker.builtin_instance(map);
-    let global = linker.global(Value::Ref(map_class));
+    let key = if unmappable {
+        "java/nio/charset/CoderResult/unmappable"
+    } else {
+        "java/nio/charset/CoderResult/malformed"
+    };
+    let global = linker.builtin_global(key, Value::Ref(map_class));
     let constructor = MethodRef {
         class: map.name().into(),
         name: "<init>".into(),

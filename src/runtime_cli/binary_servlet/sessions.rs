@@ -59,6 +59,7 @@ struct Session {
     expires: Option<Instant>,
     new: bool,
     invalidating: bool,
+    restoring: bool,
     authentication: Option<super::security::basic::Identity>,
 }
 
@@ -78,6 +79,8 @@ struct Cookie {
 pub(super) struct RequestSession {
     conversation: Option<conversation::Current>,
     conversation_closed: bool,
+    store_failed: bool,
+    store_written: bool,
     expired_conversations: super::request_beans::State,
     requested: Option<RequestedId>,
     handle: Option<i64>,
@@ -301,6 +304,8 @@ impl Sessions {
         RequestSession {
             conversation: None,
             conversation_closed: false,
+            store_failed: false,
+            store_written: false,
             expired_conversations,
             requested,
             handle,
@@ -675,6 +680,7 @@ fn register(
     let Some(exchange) = active(&mut caller, token) else {
         return Ok(0);
     };
+    if exchange.session.store_failed { return Ok(0); }
     let (committed, now) = (exchange.is_committed(), exchange.session.accessed);
     let secure = exchange.is_secure();
     if restored.is_some() && exchange.session.handle.is_some() { return Ok(0); }
@@ -732,6 +738,7 @@ fn register(
             expires: None,
             new: restored.is_none(),
             invalidating: false,
+            restoring: restored.is_some(),
             authentication: None,
             conversations: Default::default(),
             beans: Vec::new(),
@@ -894,6 +901,35 @@ fn state(
             _ => host.sessions.by_id.contains_key(&id.value),
         })));
     }
+    if operation == abi::SESSION_STORE_NEEDS_TOUCH {
+        return Ok(i64::from(caller.data().exchange.as_ref().is_some_and(|exchange| {
+            exchange.session.handle == Some(key)
+                && !exchange.session.store_failed
+                && !exchange.session.store_written
+        })));
+    }
+    if operation == abi::SESSION_STORE_READY {
+        let host = caller.data_mut();
+        let ready = host.sessions.entries.get(&key)
+            .is_some_and(|session| !session.restoring && !session.invalidating);
+        if ready && let Some(exchange) = host.exchange.as_mut()
+            && exchange.session.handle == Some(key)
+        {
+            exchange.session.store_written = true;
+        }
+        return Ok(i64::from(ready));
+    }
+    let operation = if operation == abi::SESSION_STORE_FAILED {
+        if let Some(exchange) = caller.data_mut().exchange.as_mut()
+            && exchange.session.handle == Some(key)
+        {
+            exchange.session.store_failed = true;
+            exchange.headers.discard_session_cookie();
+        }
+        abi::SESSION_INVALIDATE
+    } else {
+        operation
+    };
     if matches!(
         operation,
         abi::SESSION_FINISH_INVALIDATE | abi::SESSION_INVALIDATE
@@ -914,6 +950,10 @@ fn state(
         );
     };
     Ok(match operation {
+        abi::SESSION_STORE_RESTORED => {
+            session.restoring = false;
+            0
+        }
         abi::SESSION_VALID => 1,
         abi::SESSION_ACCESSIBLE => i64::from(!session.invalidating && !session.due()),
         abi::SESSION_NEW => i64::from(session.new),
@@ -1074,6 +1114,7 @@ mod tests {
                 expires: Some(now),
                 new: false,
                 invalidating: false,
+                restoring: false,
                 authentication: None,
                 conversations: Default::default(),
                 beans: Vec::new(),

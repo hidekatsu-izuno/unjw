@@ -6,7 +6,7 @@ unjw の開発中に見つけた現象を、OpenJDK 単体で再現した結果�
 
 ## OpenJDK で未解決の報告を基にした追加修正
 
-2026-12-26～27 の調査時に JDK Bug System で `issuetype = Bug AND resolution is EMPTY` に該当した報告から、OpenJDK 25 と修正前の unjw の Java 25 設定で実行結果を確認した。以下は両方で期待値と異なった 97 項目。報告が重複するものや、報告と同じ処理で入力を変えて再現したものを含む。標準ライブラリ全体の調査完了を示す一覧ではない。
+2026-12-26～27 の調査時に JDK Bug System で `issuetype = Bug AND resolution is EMPTY` に該当した報告から、OpenJDK 25 と修正前の unjw の Java 25 設定で実行結果を確認した。以下は両方で期待値と異なった 114 項目。報告が重複するものや、報告と同じ処理で入力を変えて再現したものを含む。標準ライブラリ全体の調査完了を示す一覧ではない。
 
 | 報告 | 再現条件と修正前の現象 | unjw の修正後の動作 |
 | --- | --- | --- |
@@ -103,8 +103,25 @@ unjw の開発中に見つけた現象を、OpenJDK 単体で再現した結果�
 | [JDK-8378469](https://bugs.openjdk.org/browse/JDK-8378469) | Java 25 の `RandomAccessFile.readLine()` がサブクラスの `read()` を経由しない。 | 行の読み取りと CR 直後の先読みの両方で `read()` を呼ぶ。 |
 | [JDK-7093345](https://bugs.openjdk.org/browse/JDK-7093345) | `BufferedWriter.flush()` で報告済みの文字変換エラーが、同じバッファーの再送で `close()` 時に再発する。 | 変換に失敗したバッファーは再送せず、最初の例外を呼び出し元に伝える。 |
 | [JDK-8393526](https://bugs.openjdk.org/browse/JDK-8393526) | プロキシのインターフェース数が負のとき、`ObjectInputStream` が配列長の例外を送出する。unjw は単独の記述子では未対応の例外になっていた。 | 単独の記述子もオブジェクト内の記述子も、配列確保前に `StreamCorruptedException` で拒否する。 |
+| [JDK-4744247](https://bugs.openjdk.org/browse/JDK-4744247) | `InputStreamReader` が入力終了時に指定されたデコーダーの `flush` を呼ばず、末尾の文字を失う。 | 最終デコード後に `flush` し、出力先に収まらなかった文字は次の読み取りで返す。 |
+| [JDK-6969285](https://bugs.openjdk.org/browse/JDK-6969285) | UTF-16 の BOM でリトルエンディアンと判定した後、EOF を経て追記された文字のバイト順が逆になる。 | 同じストリームの読み取りを再開するときに判定済みのバイト順を保持する。 |
+| [JDK-6636793](https://bugs.openjdk.org/browse/JDK-6636793) | `x-ISO-2022-CN-CNS` と `x-ISO-2022-CN-GB` が置換バイトとして `?` 以外を拒否する。 | `isLegalReplacement` はデコードできるかを検査し、ASCII の A を受け入れ、途中で切れたエスケープを拒否する。 |
+| [JDK-8266013](https://bugs.openjdk.org/browse/JDK-8266013) | ISO-2022-KR や IBM930 で全角空白に続く変換不能文字の置換バイトが 2 バイト文字の一部として読まれる。 | 置換前に必要なシフト制御を出力し、後続文字も正しく復号できるようにする。 |
+| [JDK-6824785](https://bugs.openjdk.org/browse/JDK-6824785) | `x-eucJP-Open` の `FC FB` を「げ」として復号する。 | [JIS X 0208 対応表](https://encoding.spec.whatwg.org/index-jis0208.txt)の位置 8644 に従い U+FFE2「￢」に対応させ、「げ」は `A4 B2` のままにする。 |
+| [JDK-8305734](https://bugs.openjdk.org/browse/JDK-8305734) | `BitSet` の添字 `Integer.MAX_VALUE` にビットを立てると、先頭付近の範囲を `get` しても空になる。 | 長さ 2³¹ を符号なしで比較し、指定範囲内のビットだけを返す。 |
+| [JDK-7069177](https://bugs.openjdk.org/browse/JDK-7069177) | `URLConnection.guessContentTypeFromStream` が RIFF 形式の AVI も WAV と判定する。 | 先頭の `RIFF` と位置 8 の `WAVE` の両方を確認する。 |
+| [JDK-8392515](https://bugs.openjdk.org/browse/JDK-8392515) | `MethodHandles.insertCoordinates` が参照型の座標に `null` を束縛できる。 | 束縛する値に `null` が含まれる場合は生成時に `NullPointerException` を送出する。 |
+| [JDK-8392520](https://bugs.openjdk.org/browse/JDK-8392520) | 座標数と同じ位置で空の `filterCoordinates`・`insertCoordinates` や戻り値が `void` の `collectCoordinates` が失敗する。 | 既存の座標を消費しない場合は末尾位置を許可する。 |
+| [JDK-8392513](https://bugs.openjdk.org/browse/JDK-8392513) | `filterCoordinates` に渡した間接的なフィルターからチェック例外がそのまま伝わる。 | 呼び出し元の配列を変更せず、チェック例外は原因を保持した `IllegalStateException` に包む。 |
+| [JDK-6886792](https://bugs.openjdk.org/browse/JDK-6886792) | 不透明な `IndexColorModel` で `getDataElements(int[], int, Object)` に赤を渡すと黒のインデックスになる。 | RGB を保持したまま不透明のアルファ値を付加してパレットを検索する。 |
+| [JDK-8047708](https://bugs.openjdk.org/browse/JDK-8047708) | RGB の後に空きがある `ComponentSampleModel` を幅 10 から 16 に変更すると、画素間隔が 4 から 3 に縮む。 | [互換モデルの仕様](https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/java/awt/image/ComponentSampleModel.html)に従い画素間隔 4 を保持し、行間隔を 64 にする。 |
+| [JDK-6193686](https://bugs.openjdk.org/browse/JDK-6193686) | `ComponentColorModel` の 32 ビット RGB を正規化すると 0 除算で `NaN` や無限大になる。 | [色成分の仕様](https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/java/awt/image/ComponentColorModel.html)に従って符号なしで扱い、64 ビットのシフトで最大値を求める。逆変換でも上位ビットを保持する。 |
+| [JDK-8214261](https://bugs.openjdk.org/browse/JDK-8214261) | 同じ原因で 32 ビットのグレースケールの `0x40000000` が正の無限大になる。 | 正規化すると 0.25 になり、白の 1.0 は `0xffffffff` に戻る。 |
+| [JDK-8073197](https://bugs.openjdk.org/browse/JDK-8073197) | 32 ビット PCM のバイト順を変えると、単精度浮動小数点数への変換で下位ビットが失われる。 | チャンネル数が同じでバイト順だけが変わるときは、サンプル単位でバイトを反転する。 |
+| [JDK-8077003](https://bugs.openjdk.org/browse/JDK-8077003) | `add(int)` と `add(Integer)` があると、`Integer` を渡した `java.beans.Statement.execute()` が `NoSuchMethodException` を送出する。 | ボックス化後の型が同じ候補では、アンボクシングが不要な `add(Integer)` を優先する。 |
+| [JDK-8189790](https://bugs.openjdk.org/browse/JDK-8189790) | 同じ原因で `java.beans.Expression.getValue()` もプリミティブ型とラッパー型のオーバーロードを選べない。 | ラッパー型の候補があればその戻り値を取得できる。プリミティブ型だけの場合も引き続き呼び出せる。 |
 
-[回帰試験](../tests/check-unresolved-openjdk.sh)は `tools/low-load bash tests/check-unresolved-openjdk.sh` で実行する。[ストリームとランダムアクセス](../tests/fixtures/OpenJdkStreamProbe.java)、[週と和暦](../tests/fixtures/OpenJdkWeekProbe.java)、[XML 出力と期間型](../tests/fixtures/OpenJdkXmlOutputProbe.java)、[集合・マップ・乱数ストリーム](../tests/fixtures/OpenJdkBulkProbe.java)、[ZIP と JAR](../tests/fixtures/OpenJdkArchiveProbe.java)、[正規表現](../tests/fixtures/OpenJdkRegexProbe.java)、[書式・照合・復号・検索](../tests/fixtures/OpenJdkFormatProbe.java)、[URL とファイル URI](../tests/fixtures/OpenJdkNetworkProbe.java)、[ZIP ファイルシステム](../tests/fixtures/OpenJdkZipFsProbe.java)、[Java 2D の幾何計算](../tests/fixtures/OpenJdkGeometryProbe.java)、[JDBC と RowSet](../tests/fixtures/OpenJdkSqlProbe.java)、[入出力・パス・日時](../tests/fixtures/OpenJdkIoProbe.java)、[一般のケース](../tests/fixtures/OpenJdkUnresolvedProbe.java)、[文字列・数値・部分リスト](../tests/fixtures/OpenJdkTextCollectionsProbe.java)、[Java 21 以降のビュー](../tests/fixtures/OpenJdkViewsProbe.java)、[URI とリストの試験](../tests/fixtures/OpenJdkLibraryProbe.java)、[StAX の再読込](../tests/fixtures/StaxAttributeEscapeProbe.java)、[Java 25 のメモリー操作](../tests/fixtures/ForeignOverflowProbe.java)で、期待する値や例外を直接検査する。[JDK-8394795](https://bugs.openjdk.org/browse/JDK-8394795)、[JDK-8399586](https://bugs.openjdk.org/browse/JDK-8399586)、[JDK-8381696](https://bugs.openjdk.org/browse/JDK-8381696)、[JDK-8223933](https://bugs.openjdk.org/browse/JDK-8223933)、[JDK-8383625](https://bugs.openjdk.org/browse/JDK-8383625) の各試験は修正前の unjw でも成功したので修正件数に含めていない。
+[回帰試験](../tests/check-unresolved-openjdk.sh)は `tools/low-load bash tests/check-unresolved-openjdk.sh` で実行する。[PCM のバイト順](../tests/fixtures/OpenJdkPcmProbe.java)、[JavaBeans のメソッド選択](../tests/fixtures/OpenJdkBeanOverloadProbe.java)、[画像の色成分と画素間隔](../tests/fixtures/OpenJdkImageModelProbe.java)、[ビット範囲と WAV 判定](../tests/fixtures/OpenJdkRangeMimeProbe.java)、[Java 25 の VarHandle 座標操作](../tests/fixtures/OpenJdkCoordinateProbe.java)、[文字コード変換](../tests/fixtures/OpenJdkCodecProbe.java)、[ストリームとランダムアクセス](../tests/fixtures/OpenJdkStreamProbe.java)、[週と和暦](../tests/fixtures/OpenJdkWeekProbe.java)、[XML 出力と期間型](../tests/fixtures/OpenJdkXmlOutputProbe.java)、[集合・マップ・乱数ストリーム](../tests/fixtures/OpenJdkBulkProbe.java)、[ZIP と JAR](../tests/fixtures/OpenJdkArchiveProbe.java)、[正規表現](../tests/fixtures/OpenJdkRegexProbe.java)、[書式・照合・復号・検索](../tests/fixtures/OpenJdkFormatProbe.java)、[URL とファイル URI](../tests/fixtures/OpenJdkNetworkProbe.java)、[ZIP ファイルシステム](../tests/fixtures/OpenJdkZipFsProbe.java)、[Java 2D の幾何計算](../tests/fixtures/OpenJdkGeometryProbe.java)、[JDBC と RowSet](../tests/fixtures/OpenJdkSqlProbe.java)、[入出力・パス・日時](../tests/fixtures/OpenJdkIoProbe.java)、[一般のケース](../tests/fixtures/OpenJdkUnresolvedProbe.java)、[文字列・数値・部分リスト](../tests/fixtures/OpenJdkTextCollectionsProbe.java)、[Java 21 以降のビュー](../tests/fixtures/OpenJdkViewsProbe.java)、[URI とリストの試験](../tests/fixtures/OpenJdkLibraryProbe.java)、[StAX の再読込](../tests/fixtures/StaxAttributeEscapeProbe.java)、[Java 25 のメモリー操作](../tests/fixtures/ForeignOverflowProbe.java)で、期待する値や例外を直接検査する。[JDK-8396822](https://bugs.openjdk.org/browse/JDK-8396822) のフレーム境界をまたぐ `readNBytes`、[JDK-8304325](https://bugs.openjdk.org/browse/JDK-8304325) の不正な MIME 型、[JDK-8218962](https://bugs.openjdk.org/browse/JDK-8218962)、[JDK-8394795](https://bugs.openjdk.org/browse/JDK-8394795)、[JDK-8399586](https://bugs.openjdk.org/browse/JDK-8399586)、[JDK-8381696](https://bugs.openjdk.org/browse/JDK-8381696)、[JDK-8223933](https://bugs.openjdk.org/browse/JDK-8223933)、[JDK-8383625](https://bugs.openjdk.org/browse/JDK-8383625) の各試験は修正前の unjw でも成功したので修正件数に含めていない。
 
 ### 調査範囲と残件の読み方
 
@@ -130,7 +147,7 @@ AND component in (core-libs, client-libs, security-libs, xml, other-libs, core-s
 
 ### 日時書式の未実装により異なる例外が発生した報告
 
-[JDK-8193877](https://bugs.openjdk.org/browse/JDK-8193877) の `DateTimeFormatter.ofPattern("pdQ")` は OpenJDK 25 で書式を作成するときに `ClassCastException` になる。変更前の unjw は書式文字が未対応で `IllegalArgumentException` になっていたため、上記の 97 項目と分けて記録する。
+[JDK-8193877](https://bugs.openjdk.org/browse/JDK-8193877) の `DateTimeFormatter.ofPattern("pdQ")` は OpenJDK 25 で書式を作成するときに `ClassCastException` になる。変更前の unjw は書式文字が未対応で `IllegalArgumentException` になっていたため、上記の 114 項目と分けて記録する。
 
 unjw は `p` の個数で次のフィールドの幅を指定し、`Q` と `q` で四半期を扱う。例えば 4 月 7 日を `pdQ` で書式化すると `72` になる。解析すると日は 7、四半期は 2 となる。幅を超える 2 桁の日には `DateTimeException` を送出する。四半期の長い名称は日本語・英語・ドイツ語・フランス語に対応し、ほかの言語では `Q1` などの略称を使う。[日時書式の回帰試験](../tests/fixtures/OpenJdkPaddingProbe.java)も上記のスクリプトで実行する。
 

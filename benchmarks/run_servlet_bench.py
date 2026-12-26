@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Run Servlet HTTP performance comparison between unjw (debug) and OpenJDK 25 + Embedded Tomcat 11."""
+import argparse
 import json
 from tempfile import TemporaryDirectory
 import os
@@ -234,7 +235,63 @@ def run_server_suite(label, cmd, port):
         stop_server(proc)
 
 
-def main():
+def trace_dispatch(cmd, port):
+    from servlet_phases import dispatch_phases
+
+    log = WORK / "dispatch.log"
+    with log.open("wb") as stream:
+        proc = subprocess.Popen(cmd, stdout=stream, stderr=stream)
+        try:
+            wait_for_server_ready(proc, port)
+            for path in ["/ping", "/json?n=20", "/compute?n=50000", "/static/sample.txt"]:
+                offset = log.stat().st_size
+                result = run_http_bench(port, path, 4, 500)
+                assert result["ok"] == 2000 and result["err"] == 0, result
+                phases = dispatch_phases(log, offset)
+                print(path, "median_p99_us", phases)
+        finally:
+            stop_server(proc)
+
+
+def compare_dynamic(servers):
+    """Match work per trial and rotate concurrency to reduce ordering effects."""
+    paths = ("/ping", "/json?n=20", "/compute?n=50000")
+    total = 4800
+    expected = {}
+    results = {"requests_per_trial": total, "profile": UNJW.parent.name, "servers": {}}
+    for name, make_command in servers:
+        cmd, port = make_command()
+        records = results["servers"][name] = []
+        with (WORK / f"{name}.log").open("w") as log:
+            proc = subprocess.Popen(cmd, stdout=log, stderr=log)
+            try:
+                wait_for_server_ready(proc, port, timeout_s=60)
+                for path in paths:
+                    status, _, body = fetch_body(port, path)
+                    if status != 200 or body != expected.setdefault(path, body):
+                        raise RuntimeError(f"Unexpected response from {name} on {path}")
+                    warm = run_http_bench(port, path, 4, 3000)
+                    if warm["ok"] != 12000 or warm["err"]:
+                        raise RuntimeError(f"{name} warmup failed: {warm}")
+                for order in ((1, 4, 16), (4, 16, 1), (16, 1, 4)):
+                    for clients in order:
+                        for path in paths:
+                            trial = run_http_bench(port, path, clients, total // clients)
+                            if trial["ok"] != total or trial["err"] or trial["bytes"] != len(expected[path]):
+                                raise RuntimeError(f"{name} trial failed: {trial}")
+                            records.append(trial)
+            finally:
+                stop_server(proc)
+        for path in paths:
+            for clients in (1, 4, 16):
+                rows = [r for r in records if r["path"] == path and r["c"] == clients]
+                rps = statistics.median(r["rps"] for r in rows)
+                p99 = statistics.median(r["p99_us"] for r in rows)
+                print(f"{name} {path} c={clients} rps={rps:.1f} p99_us={p99:.1f}")
+    (RESULTS / "servlet_dynamic.json").write_text(json.dumps(results, indent=2))
+
+
+def main(dynamic=False):
     assert UNJW.exists(), f"Missing {UNJW}"
     assert HTTP_BENCH.exists(), f"Missing {HTTP_BENCH}"
     assert TOMCAT_JAR.exists(), f"Missing {TOMCAT_JAR}"
@@ -298,6 +355,15 @@ def main():
         p = free_port()
         return [str(UNJW), "run", "--aot-cache-dir", str(aot_dir), "--allow-dir", "", "--listen", f"127.0.0.1:{p}", str(wasm_path)], p
 
+    if "UNJW_TRACE_COMPUTE" in os.environ:
+        # Keep trace I/O out of benchmark scores and avoid filling a stderr pipe.
+        trace_dispatch(*make_unjw_aot())
+        return
+
+    if dynamic:
+        compare_dynamic([("openjdk_tomcat", make_tomcat), ("unjw", make_unjw_aot)])
+        return
+
     startup = {
         "openjdk_tomcat": measure_startup("OpenJDK 25 + Tomcat 11", make_tomcat, runs=3),
         "unjw_no_aot": measure_startup("unjw (no AOT cache)", make_unjw_no_aot, runs=3),
@@ -346,8 +412,13 @@ def main():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--dynamic", action="store_true", help="compare equal dynamic request counts")
+    args = parser.parse_args()
+    if args.dynamic and "UNJW_TRACE_COMPUTE" in os.environ:
+        parser.error("unset UNJW_TRACE_COMPUTE for --dynamic")
     with TemporaryDirectory() as directory:
         WORK = Path(directory)
         HTTP_BENCH = WORK / "http_bench"
         subprocess.run(["gcc", "-O2", "-pthread", BENCH_DIR / "http_bench.c", "-o", HTTP_BENCH], check=True)
-        main()
+        main(args.dynamic)

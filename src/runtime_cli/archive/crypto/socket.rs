@@ -1342,38 +1342,18 @@ fn endpoint<'a, T>(caller: &'a Caller<'_, T>, handle: &Handle) -> Result<&'a End
     crate::runtime_cli::archive::host_ref::<Endpoint, _>(caller, &handle, "invalid Java socket")
 }
 
-// A background task cannot call back into the Wasm store. Retain only
-// the configured OpenSSL client context and options for later connections.
-pub(in crate::runtime_cli::archive) struct TlsClient(Configuration);
-
-impl TlsClient {
-    pub(in crate::runtime_cli::archive) async fn connect(
-        &self,
-        host: &str,
-        port: u16,
-    ) -> Option<Socket> {
-        let socket = Socket::new(self.0.clone());
-        socket.connect(host, port, 5000).await.ok()?;
-        Some(socket)
-    }
-}
-
 pub(in crate::runtime_cli::archive) fn tls_client<T>(
     caller: &Caller<'_, T>,
     handle: &Handle,
-) -> Result<(TlsClient, Arc<Socket>)> {
+) -> Result<Arc<Socket>> {
     let Endpoint::Socket(socket) = endpoint(caller, handle)? else {
         wasmtime::bail!("expected connected TLS socket");
     };
-    let configuration = socket
-        .common
-        .configuration
-        .lock_unpoisoned()
-        .clone();
+    let configuration = socket.common.configuration.lock_unpoisoned();
     if !configuration.client || configuration.tls.is_none() {
         wasmtime::bail!("expected TLS client configuration");
     }
-    Ok((TlsClient(configuration), Arc::clone(socket)))
+    Ok(Arc::clone(socket))
 }
 
 pub(in crate::runtime_cli::archive) fn retain_socket<T>(

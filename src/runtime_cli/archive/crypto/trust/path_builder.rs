@@ -16,7 +16,7 @@ use openssl::x509::X509VerifyResult;
 use std::sync::{Arc, Mutex};
 use wasmtime::ExternRef;
 
-pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+pub(super) fn link<T: 'static>(linker: &mut Linker<T>, runtime: fn(&mut T) -> &mut crate::runtime_cli::archive::Runtime) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::CertificatePathSearch.name(),
@@ -27,7 +27,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::CertificatePathNext.name(),
-        |mut caller: Caller<'_, T>,
+        move |mut caller: Caller<'_, T>,
          targets: GuestArray,
          candidates: GuestArray,
          anchors: GuestArray,
@@ -36,8 +36,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          time: i64,
          template: GuestArray,
          search: Option<Handle>| {
+            let rules = super::restrictions(runtime(caller.data_mut()));
             find(
                 &mut caller,
+                rules.as_deref(),
                 targets,
                 candidates,
                 anchors,
@@ -55,6 +57,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
 #[allow(clippy::too_many_arguments)]
 fn find<T>(
     caller: &mut Caller<'_, T>,
+    rules: Option<&super::tls::policy::Rules>,
     targets: GuestArray,
     candidates: GuestArray,
     anchors: GuestArray,
@@ -76,6 +79,23 @@ fn find<T>(
     let Some(target) = targets.get(target_index as usize) else {
         return Ok(None);
     };
+    // Keep the candidate indices stable for the guest. When the preferred
+    // path violates policy, continue the existing bounded alternative search.
+    let next = |cursor: &mut Search| -> Result<Option<Vec<i32>>> {
+        let millis = if time == i64::MIN { jiff::Timestamp::now().as_millisecond() } else { time };
+        loop {
+            let Some(path) = cursor.next(target, &candidates, &anchors, depth, time)? else {
+                return Ok(None);
+            };
+            let allowed = rules.is_none_or(|rules| path.iter().skip(1).all(|&i| {
+                let cert = if i < 0 { target } else { &candidates[i as usize] };
+                rules.certificates.permits(cert, millis, super::tls::certificates::Usage::Generic, false)
+            }));
+            if allowed {
+                return Ok(Some(path));
+            }
+        }
+    };
     let result = if let Some(handle) = search {
         // A JSSE builder pins the peer leaf, which may also occur in the stores.
         if target_index != 0 {
@@ -83,7 +103,9 @@ fn find<T>(
         }
         let search = state::<Search, _>(caller, &handle)?;
         let mut search = search.lock_unpoisoned();
-        search.next(target, &candidates, &anchors, depth, time)?
+        next(&mut search)?
+    } else if rules.is_some() {
+        next(&mut Search::default())?
     } else {
         build(target, &candidates, &anchors, depth, time)?
     };

@@ -439,15 +439,7 @@ pub(super) fn available<R: Read + Seek>(
             "sun/misc/ASCIICaseInsensitiveComparator/CASE_INSENSITIVE_ORDER",
             Value::Ref(kind),
         );
-        code.extend([
-            W::GlobalGet(slot),
-            W::RefIsNull,
-            W::If(BlockType::Empty),
-            W::StructNewDefault(kind),
-            W::GlobalSet(slot),
-            W::End,
-            W::GlobalGet(slot),
-        ]);
+        crate::wasm::bytecode::resource::load_or_init_default(kind, slot, code);
     } else {
         let order = linker.object_constant(Builtin::String, "CASE_INSENSITIVE_ORDER");
         code.extend([

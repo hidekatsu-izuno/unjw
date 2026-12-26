@@ -6,8 +6,6 @@ use crate::wasm::bytecode::{
     servlet::Class::{ElFactory, ElIndex, ElManager},
 };
 
-pub(super) const RANK: u32 = PREFIX_LEN + 1;
-pub(super) const BEST_RANK: u32 = RANK + 1;
 const ASSIGNABLE: i32 = 1;
 const COERCIBLE: i32 = 2;
 pub(super) const VARIADIC: i32 = 3;

@@ -16,6 +16,7 @@ mod verification;
 pub(super) use settings::{packet_size, server_names};
 pub(super) mod socket;
 mod trust;
+pub(in crate::runtime_cli) use trust::pss_hashes;
 pub(super) use trust::principal::validate_dn;
 
 use std::sync::{Arc, Mutex};
@@ -227,6 +228,8 @@ impl Protocol {
 }
 
 struct Tls {
+    platform_trust: bool,
+    policy: tls::policy::Policy,
     protocol: Protocol,
     context: Option<Arc<SslContext>>,
     sessions: tls::SessionContexts,
@@ -249,13 +252,14 @@ fn state<S: Send + 'static, T>(caller: &Caller<'_, T>, handle: &Handle) -> Resul
 pub(super) fn ssl_context<T>(
     caller: &Caller<'_, T>,
     handle: &Handle,
-) -> Result<Option<(Arc<SslContext>, i32)>> {
+) -> Result<(Option<(Arc<SslContext>, i32)>, Arc<tls::policy::Rules>, bool)> {
     let state = state::<Tls, _>(caller, handle)?;
     let tls = state.lock_unpoisoned();
-    Ok(tls
-        .context
-        .clone()
-        .map(|context| (context, tls.protocol.protocols())))
+    Ok((
+        tls.context.clone().map(|context| (context, tls.protocol.protocols())),
+        tls.policy.snapshot(),
+        tls.platform_trust,
+    ))
 }
 
 fn ssl_settings<T>(caller: &Caller<'_, T>, handle: &Handle) -> Result<Option<settings::Settings>> {
@@ -263,6 +267,8 @@ fn ssl_settings<T>(caller: &Caller<'_, T>, handle: &Handle) -> Result<Option<set
     let tls = state.lock_unpoisoned();
     Ok(tls.context.as_deref().cloned().map(|context| {
         let mut settings = settings::Settings::new(context, tls.protocol.protocols());
+        settings.policy = tls.policy.clone();
+        settings.platform_trust = tls.platform_trust;
         settings.prefer_local_cipher_order = tls.prefer_local_cipher_order;
         settings
     }))
@@ -273,6 +279,7 @@ fn open_context<T>(
     protocol: GuestArray,
     prefer_local_cipher_order: bool,
     peer_trust: bool,
+    policy: tls::policy::Policy,
 ) -> Result<(i32, Option<Handle>)> {
     let protocol = string(&mut caller, &protocol)?;
     let Some(protocol) = Protocol::parse(&protocol) else {
@@ -298,6 +305,8 @@ fn open_context<T>(
         None
     };
     let state = Arc::new(Mutex::new(Tls {
+        platform_trust: !peer_trust,
+        policy,
         protocol,
         context,
         sessions,
@@ -340,6 +349,7 @@ fn initialize_tls<T>(
         ),
         Keys::Java => None,
     };
+    let mut platform_trust = false;
     let result = match trust {
         Trust::Java(roles) => {
             tls::context_with_java_trust(protocols, identities.as_deref(), &ssl.sessions, roles)
@@ -352,6 +362,7 @@ fn initialize_tls<T>(
             } else {
                 None
             };
+            platform_trust = anchors.is_none();
             if let Some(identities) = &identities {
                 tls::context_with_sessions(protocols, anchors, identities, Some(&ssl.sessions))
             } else {
@@ -359,7 +370,10 @@ fn initialize_tls<T>(
             }
         }
     }
-    .map(|context| ssl.context = Some(Arc::new(context)));
+    .map(|context| {
+        ssl.context = Some(Arc::new(context));
+        ssl.platform_trust = platform_trust;
+    });
     Ok(status(result))
 }
 
@@ -466,21 +480,29 @@ pub(super) fn link<T: 'static>(
     )?;
     linker.func_wrap(
         abi::MODULE,
+        Import::TlsOpenConfigured.name(),
+        move |mut caller: Caller<'_, T>, protocol: GuestArray, order: i32, trust: i32, release: i32| {
+            let policy = super::language::security::Settings::tls(runtime(caller.data_mut()), release);
+            open_context(caller, protocol, order != 0, trust != 0, policy)
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
         Import::TlsOpen.name(),
-        |caller: Caller<'_, T>, protocol: GuestArray| open_context(caller, protocol, false, false),
+        |caller: Caller<'_, T>, protocol: GuestArray| open_context(caller, protocol, false, false, Default::default()),
     )?;
     linker.func_wrap(
         abi::MODULE,
         Import::TlsOpenWithCipherOrder.name(),
         |caller: Caller<'_, T>, protocol: GuestArray, cipher_order: i32| {
-            open_context(caller, protocol, cipher_order != 0, false)
+            open_context(caller, protocol, cipher_order != 0, false, Default::default())
         },
     )?;
     linker.func_wrap(
         abi::MODULE,
         Import::TlsOpenWithPeerTrust.name(),
         |caller: Caller<'_, T>, protocol: GuestArray, cipher_order: i32| {
-            open_context(caller, protocol, cipher_order != 0, true)
+            open_context(caller, protocol, cipher_order != 0, true, Default::default())
         },
     )?;
     linker.func_wrap(

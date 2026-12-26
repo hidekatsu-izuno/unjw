@@ -520,7 +520,6 @@ impl JavaEncoder {
             };
             if let Map::Host(codec, shifted, _) = &mut self.0
                 && codec.kind >= host::MIXED
-                && width.is_some()
                 && *shifted != (bytes.len() == 2)
             {
                 let Some(slot) = dst.get_mut(written) else {

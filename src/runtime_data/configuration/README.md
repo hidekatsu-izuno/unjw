@@ -36,3 +36,11 @@ block starts with a one-byte version mask followed by an escaped properties
 line ending in LF. A present but empty file has no records for its bit.
 The check compares decompressed contents so that encoder differences across
 liblz4 versions are harmless.
+
+The [algorithm restrictions](../../runtime_cli/archive/language/security/defaults.rs)
+use shared fragments of `java.security` for the releases above. The named
+curves list is shared with the [signed JAR metadata](../../java/jar_signing.rs).
+The corresponding upstream configuration files include
+[8u514](https://github.com/openjdk/jdk8u/blob/jdk8u514-ga/jdk/src/share/lib/security/java.security-linux),
+[11.0.33](https://github.com/openjdk/jdk11u/blob/jdk-11.0.33%2B1/src/java.base/share/conf/security/java.security)
+and [17.0.21](https://github.com/openjdk/jdk17u/blob/jdk-17.0.21%2B2/src/java.base/share/conf/security/java.security).

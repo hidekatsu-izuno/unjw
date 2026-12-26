@@ -3,7 +3,7 @@
 use super::*;
 use crate::wasm::bytecode::Value;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(in crate::wasm::bytecode) enum Kind {
     ZoneId,
     Zone,
@@ -22,7 +22,10 @@ pub(super) fn factory<R: Read + Seek>(
     code: &mut Vec<W<'static>>,
 ) {
     let class = linker.builtin_instance(QueryValue.builtin());
-    let value = linker.global(Value::Ref(class));
+    let value = linker.builtin_global(
+        &format!("java/time/temporal/TemporalQueries/{kind:?}"),
+        Value::Ref(class),
+    );
     code.extend([
         W::GlobalGet(value),
         W::RefIsNull,

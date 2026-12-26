@@ -29,6 +29,17 @@ public class JmxExternalProbe {
             System.out.println("authentication required");
         }
         Map<String,Object> env = new HashMap<>();
+        env.put("jmx.remote.x.check.stub", "true");
+        if (args.length < 3) {
+            // A plain stub must be rejected before server authentication.
+            try {
+                client.connect(env);
+                throw new AssertionError("unchecked plain stub");
+            } catch (SecurityException expected) {
+                System.out.println(expected.getMessage());
+            }
+            env.clear();
+        }
         env.put(JMXConnector.CREDENTIALS, Integer.valueOf(7));
         try {
             client.connect(env);
@@ -38,6 +49,15 @@ public class JmxExternalProbe {
             while (cause.getCause() != null) cause = cause.getCause();
             if (!(cause instanceof java.io.InvalidClassException)) throw rejected;
             System.out.println("credential filtered");
+        }
+        if (args.length >= 3) {
+            env.put(JMXConnector.CREDENTIALS, new String[]{"plain-connection", "local"});
+            try {
+                client.connect(env);
+                throw new AssertionError("accepted plain connection from TLS server");
+            } catch (SecurityException expected) {
+                System.out.println("connection rejected " + expected.getMessage());
+            }
         }
         env.put(JMXConnector.CREDENTIALS, new String[]{"probe", "local"});
         client.connect(env);

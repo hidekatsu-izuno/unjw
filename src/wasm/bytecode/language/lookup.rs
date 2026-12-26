@@ -552,7 +552,10 @@ fn deny_lookup<R: Read + Seek>(
 
 fn public_lookup<R: Read + Seek>(linker: &mut Linker<R>, code: &mut Vec<W<'static>>) {
     let lookup = linker.builtin_instance(BUILTIN);
-    let cache = linker.global(Value::Ref(lookup));
+    let cache = linker.builtin_global(
+        "java/lang/invoke/MethodHandles/publicLookup",
+        Value::Ref(lookup),
+    );
     let mirror = linker.class_mirror(OBJECT).1;
     let modes = match linker.classes.target_release() {
         8 => 1,

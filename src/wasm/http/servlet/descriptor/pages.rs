@@ -774,7 +774,7 @@ impl<'a> Page<'a> {
             if let Library::Custom(id) = lib {
                 return self.catalog.call(*id, name.trim_end(), args);
             }
-            return Value::function(name.trim_end(), args);
+            return Value::function(prefix, name.trim_end(), args);
         }
         if expr == "pageContext" {
             // Fixed pageContext getters have already been lowered. A saved

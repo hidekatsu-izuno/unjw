@@ -57,8 +57,9 @@ pub(super) fn slice<R: Read + Seek>(
         W::LocalGet(0),
         W::Call(length),
         W::LocalTee(WIDTH),
+        // With bit Integer.MAX_VALUE set, length is 2^31 as an unsigned i32.
         W::LocalGet(FROM),
-        W::I32LeS,
+        W::I32LeU,
         W::LocalGet(FROM),
         W::LocalGet(TO),
         W::I32Eq,

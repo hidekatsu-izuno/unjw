@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::java::jar_signing::Plan;
-use openssl::x509::X509;
+use crate::java::jar_signing::Signer;
 
 impl<R: Read + Seek> BinaryArchive<R> {
     fn signing_archive(&self, library: Option<usize>) -> Option<usize> {
@@ -10,7 +10,7 @@ impl<R: Read + Seek> BinaryArchive<R> {
     }
 
     /// Signers listed in the authenticated manifest for a successfully read entry.
-    pub(crate) fn entry_signer_chains(&self, unit: usize, entry: usize) -> Option<&[Vec<X509>]> {
+    pub(crate) fn entry_signer_chains(&self, unit: usize, entry: usize) -> Option<&[Signer]> {
         let unit = &self.units[unit];
         let plan = self
             .signing

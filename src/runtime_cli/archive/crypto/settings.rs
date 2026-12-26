@@ -17,6 +17,8 @@ use crate::runtime_cli::tls::{
 
 #[derive(Clone)]
 pub(super) struct Settings {
+    pub(super) platform_trust: bool,
+    pub(super) policy: tls::policy::Policy,
     context: SslContext,
     algorithms: HandshakeAlgorithms,
     pub(super) constrained: Option<(i32, CipherSuites, HandshakeAlgorithms)>,
@@ -37,6 +39,8 @@ pub(super) struct Settings {
 impl Settings {
     pub(super) fn new(context: SslContext, protocols: i32) -> Self {
         Self {
+            platform_trust: false,
+            policy: Default::default(),
             context,
             algorithms: HandshakeAlgorithms::default(),
             constrained: None,
@@ -64,10 +68,15 @@ impl Settings {
     ) -> io::Result<Ssl> {
         let invalid_peer = peer.is_some_and(|host| host.contains('\0'));
         // A handshake snapshot must not change the public enabled lists.
-        let (enabled, ciphers, algorithms) = match &self.constrained {
+        let (mut enabled, ciphers, algorithms) = match &self.constrained {
             Some((mask, suites, algorithms)) => (self.protocols & mask, Some(suites), algorithms),
             None => (self.protocols, self.ciphers.as_ref(), &self.algorithms),
         };
+        let rules = self.policy.snapshot();
+        let restricted = rules.restrict(&self.context, &mut enabled, ciphers)?;
+        let filtered = rules.algorithms(algorithms);
+        let algorithms = filtered.as_ref().unwrap_or(algorithms);
+        let ciphers = restricted.as_ref().or(ciphers);
         let protocols = ciphers.map_or(enabled, |suites| enabled & suites.protocols());
         if protocols == 0 || client && invalid_peer {
             return Err(io::Error::other("invalid TLS configuration"));
@@ -108,6 +117,7 @@ impl Settings {
                 self.server_names.as_deref(),
             )?;
             tls::verification::prepare(&mut ssl, peer, self.verify_endpoint)?;
+            rules.certificates.install(&mut ssl, client, self.platform_trust)?;
             if let Some(peer) = peer.filter(|host| !host.is_empty()) {
                 tls::prepare_client(
                     &mut ssl,
@@ -149,6 +159,7 @@ impl Settings {
             if self.client_auth != jca::CLIENT_AUTH_NONE {
                 tls::verification::prepare_server(&mut ssl, peer, port)?;
             }
+            rules.certificates.install(&mut ssl, client, self.platform_trust)?;
             tls::prepare_server(
                 &mut ssl,
                 self.client_auth,

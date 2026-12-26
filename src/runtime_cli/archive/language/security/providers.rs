@@ -16,17 +16,11 @@ const BUILTINS: [(&str, &str, i32); 5] = [
     ("SunJCE", "com.sun.crypto.provider.SunJCE", order::JCE),
 ];
 
-pub(super) fn key(key: &str) -> bool {
-    key.strip_prefix(PREFIX).is_some_and(|number| {
-        !number.is_empty() && !number.starts_with('0') && number.bytes().all(|b| b.is_ascii_digit())
-    })
-}
-
 pub(super) fn defaults(settings: &mut Settings, release: i32) {
     for (index, (name, class, _)) in BUILTINS.into_iter().enumerate() {
         let value = if release == 8 { class } else { name };
         settings.values.insert(
-            format!("{PREFIX}{}", index + 1),
+            format!("{PREFIX}{}", index + 1).encode_utf16().collect(),
             value.encode_utf16().collect(),
         );
     }
@@ -36,7 +30,11 @@ fn positions(settings: &Settings, release: i32) -> i32 {
     let mut slots = 0;
     let mut count = 0;
     for number in 1.. {
-        let Some(raw) = settings.values.get(&format!("{PREFIX}{number}")) else {
+        let Some(raw) = settings.values.get(
+            &format!("{PREFIX}{number}")
+                .encode_utf16()
+                .collect::<Vec<_>>(),
+        ) else {
             break;
         };
         let value = String::from_utf16_lossy(raw);

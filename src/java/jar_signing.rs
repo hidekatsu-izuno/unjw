@@ -13,6 +13,90 @@ use openssl::{
 
 mod source;
 
+// Stable curve identifiers in signed-class metadata. Append only. Java 8
+// and 11 share this default named-curves property (Temurin 8u514/11.0.33).
+pub const DISABLED_CURVES: &str = concat!(
+    "secp112r1, secp112r2, secp128r1, secp128r2, secp160k1, secp160r1, secp160r2, ",
+    "secp192k1, secp192r1, secp224k1, secp224r1, secp256k1, sect113r1, sect113r2, ",
+    "sect131r1, sect131r2, sect163k1, sect163r1, sect163r2, sect193r1, sect193r2, ",
+    "sect233k1, sect233r1, sect239k1, sect283k1, sect283r1, sect409k1, sect409r1, ",
+    "sect571k1, sect571r1, X9.62 c2tnb191v1, X9.62 c2tnb191v2, X9.62 c2tnb191v3, ",
+    "X9.62 c2tnb239v1, X9.62 c2tnb239v2, X9.62 c2tnb239v3, X9.62 c2tnb359v1, ",
+    "X9.62 c2tnb431r1, X9.62 prime192v2, X9.62 prime192v3, X9.62 prime239v1, ",
+    "X9.62 prime239v2, X9.62 prime239v3, brainpoolP256r1, brainpoolP320r1, ",
+    "brainpoolP384r1, brainpoolP512r1"
+);
+
+pub fn curve_id(name: &str) -> Option<u8> {
+    let name = match name {
+        "prime192v1" => "secp192r1",
+        "prime256v1" | "P-256" => "secp256r1",
+        "P-384" => "secp384r1",
+        "P-521" => "secp521r1",
+        n => n.strip_prefix("X9.62 ").unwrap_or(n),
+    };
+    DISABLED_CURVES
+        .split(", ")
+        .chain(["secp256r1", "secp384r1", "secp521r1"])
+        .position(|n| {
+            n.strip_prefix("X9.62 ")
+                .unwrap_or(n)
+                .eq_ignore_ascii_case(name)
+        })
+        .map(|id| id as u8)
+}
+
+pub fn key_curve(key: &openssl::pkey::PKeyRef<openssl::pkey::Public>) -> Option<u8> {
+    let ec = key.ec_key().ok()?;
+    curve_id(ec.group().curve_name()?.short_name().ok()?)
+}
+
+// The eight bits are a stable wire format independent of OpenSSL NIDs.
+// A stage with several verified hashes needs at least one permitted hash.
+pub const HASHES: [&str; 8] = [
+    "SHA224", "SHA256", "SHA384", "SHA512", "SHA3224", "SHA3256", "SHA3384", "SHA3512",
+];
+
+fn digest_bit(nid: openssl::nid::Nid) -> u8 {
+    use openssl_sys as ffi;
+    match nid.as_raw() {
+        ffi::NID_sha224 => 1,
+        ffi::NID_sha256 => 2,
+        ffi::NID_sha384 => 4,
+        ffi::NID_sha512 => 8,
+        ffi::NID_sha3_224 => 16,
+        ffi::NID_sha3_256 => 32,
+        ffi::NID_sha3_384 => 64,
+        ffi::NID_sha3_512 => 128,
+        _ => 0,
+    }
+}
+
+fn mask(digests: &[Digest]) -> u8 {
+    digests.iter().fold(0, |bits, digest| {
+        bits | digest_bit(digest.algorithm.type_())
+    })
+}
+
+// One proof per independent authentication by a given signer. Preserve
+// multiple proofs when the same key signed with different hashes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct Proof(pub [u8; 9]);
+
+pub struct Signer {
+    pub chain: Vec<X509>,
+    pub proofs: Vec<Proof>,
+}
+
+struct VerifiedSigner {
+    chain: Vec<X509>,
+    hash: u8,
+    key: u8,
+    bits: u32,
+}
+
+pub const KEY_NAMES: [&str; 7] = ["", "RSA", "DSA", "EC", "RSASSAPSS", "ED25519", "ED448"];
+
 #[derive(Debug)]
 pub enum Error {
     Metadata,
@@ -47,7 +131,7 @@ impl Digests {
 
 pub struct SignedEntry {
     digests: Vec<Digest>,
-    pub signers: Vec<Vec<X509>>,
+    pub signers: Vec<Signer>,
 }
 
 pub struct Plan {
@@ -112,7 +196,7 @@ fn entry_name(name: &str) -> &str {
     name.strip_prefix('/').unwrap_or(name)
 }
 
-fn digests(attributes: &Attributes, suffix: &str, release: u16) -> Result<Digests, Error> {
+fn digests_for(attributes: &Attributes, suffix: &str, release: u16) -> Result<Digests, Error> {
     let mut digests = Digests::default();
     for (key, base64) in attributes {
         let Some(name) = key.strip_suffix(suffix) else {
@@ -140,6 +224,10 @@ fn digests(attributes: &Attributes, suffix: &str, release: u16) -> Result<Digest
 }
 
 impl SignedEntry {
+    pub fn chains(&self) -> Vec<Vec<X509>> {
+        self.signers.iter().map(|s| s.chain.clone()).collect()
+    }
+
     pub fn reader(&self) -> Result<Reader, Error> {
         let digests = self
             .digests
@@ -216,15 +304,21 @@ impl Plan {
             if signature.main.get("signature-version").map(String::as_str) != Some("1.0") {
                 return Err(Error::Metadata);
             }
-            if !verify_manifest(manifest, &signature, release)? {
+            let Some((full, main)) = verify_manifest(manifest, &signature, release)? else {
                 continue;
-            }
+            };
             for name in signature.entries.keys() {
                 let entry = entries.get(name).ok_or(Error::Manifest)?;
-                let digests = digests(entry, "-digest", release)?.supported;
+                let digests = digests_for(entry, "-digest", release)?.supported;
                 if digests.is_empty() {
                     continue;
                 }
+                let content = mask(&digests);
+                let section = if full == 0 {
+                    mask(&digests_for(&signature.entries[name], "-digest", release)?.supported)
+                } else {
+                    0
+                };
                 let authenticated =
                     authenticated
                         .entry(name.clone())
@@ -233,8 +327,31 @@ impl Plan {
                             signers: Vec::new(),
                         });
                 for signer in &signers {
-                    if !authenticated.signers.contains(signer) {
-                        authenticated.signers.push(signer.clone());
+                    let [a, b, c, d] = signer.bits.to_le_bytes();
+                    let proof = Proof([
+                        signer.hash,
+                        full | main,
+                        section,
+                        content,
+                        signer.key,
+                        a,
+                        b,
+                        c,
+                        d,
+                    ]);
+                    if let Some(current) = authenticated
+                        .signers
+                        .iter_mut()
+                        .find(|s| s.chain == signer.chain)
+                    {
+                        if !current.proofs.contains(&proof) {
+                            current.proofs.push(proof);
+                        }
+                    } else {
+                        authenticated.signers.push(Signer {
+                            chain: signer.chain.clone(),
+                            proofs: vec![proof],
+                        });
                     }
                 }
             }
@@ -242,6 +359,18 @@ impl Plan {
         Ok(Self {
             entries: authenticated,
         })
+    }
+
+    pub fn restrict(&mut self, allowed: impl Fn(Proof) -> bool, denied_hashes: u8) {
+        self.entries.retain(|_, entry| {
+            entry
+                .signers
+                .retain(|signer| signer.proofs.iter().copied().any(&allowed));
+            entry
+                .digests
+                .retain(|digest| denied_hashes & digest_bit(digest.algorithm.type_()) == 0);
+            !entry.signers.is_empty() && !entry.digests.is_empty()
+        });
     }
 
     pub fn entry(&self, name: &str) -> Option<&SignedEntry> {
@@ -258,22 +387,29 @@ impl Plan {
     }
 }
 
-fn verify_manifest(bytes: &[u8], signature: &Manifest, release: u16) -> Result<bool, Error> {
-    let full = digests(&signature.main, "-digest-manifest", release)?;
+fn verify_manifest(
+    bytes: &[u8],
+    signature: &Manifest,
+    release: u16,
+) -> Result<Option<(u8, u8)>, Error> {
+    let full = digests_for(&signature.main, "-digest-manifest", release)?;
     if full.unavailable() {
-        return Ok(false);
+        return Ok(None);
     }
-    if full
+    let verified = full
         .supported
         .iter()
-        .any(|digest| digest_matches(digest, std::iter::once(bytes)))
-    {
-        return Ok(true);
+        .filter(|digest| digest_matches(digest, std::iter::once(bytes)))
+        .fold(0, |bits, digest| {
+            bits | digest_bit(digest.algorithm.type_())
+        });
+    if verified != 0 {
+        return Ok(Some((verified, 0)));
     }
     let raw = manifest_sections(bytes, release)?;
-    let main = digests(&signature.main, "-digest-manifest-main-attributes", release)?;
+    let main = digests_for(&signature.main, "-digest-manifest-main-attributes", release)?;
     if main.unavailable() {
-        return Ok(false);
+        return Ok(None);
     }
     if main
         .supported
@@ -283,9 +419,9 @@ fn verify_manifest(bytes: &[u8], signature: &Manifest, release: u16) -> Result<b
         return Err(Error::Manifest);
     }
     for (name, metadata) in &signature.entries {
-        let digests = digests(metadata, "-digest", release)?;
+        let digests = digests_for(metadata, "-digest", release)?;
         if digests.unavailable() {
-            return Ok(false);
+            return Ok(None);
         }
         let sections = raw.entries.get(name).ok_or(Error::Manifest)?;
         if digests.supported.is_empty()
@@ -297,7 +433,7 @@ fn verify_manifest(bytes: &[u8], signature: &Manifest, release: u16) -> Result<b
             return Err(Error::Manifest);
         }
     }
-    Ok(true)
+    Ok(Some((0, mask(&main.supported))))
 }
 
 fn digest_matches<'a>(digest: &Digest, chunks: impl IntoIterator<Item = &'a [u8]>) -> bool {
@@ -364,17 +500,17 @@ fn verify_block(
     data: &[u8],
     signature: &[u8],
     release: u16,
-) -> Result<Option<Vec<Vec<X509>>>, Error> {
+) -> Result<Option<Vec<VerifiedSigner>>, Error> {
     let block = Pkcs7::from_der(signature).map_err(|_| Error::Metadata)?;
     let signed = block.signed().ok_or(Error::Metadata)?;
-    if !supported_signer_digests(&block, release)? {
+    let Some(algorithms) = supported_signer_digests(&block, release)? else {
         return Ok(None);
-    }
+    };
     let certificates = Stack::new().map_err(|_| Error::Metadata)?;
     let signers = block
         .signers(&certificates, Pkcs7Flags::empty())
         .map_err(|_| Error::Metadata)?;
-    if signers.is_empty() {
+    if signers.is_empty() || signers.len() != algorithms.len() {
         return Err(Error::Metadata);
     }
     for signer in &signers {
@@ -398,12 +534,27 @@ fn verify_block(
     if verified != data {
         return Err(Error::Metadata);
     }
-    Ok(Some(
-        signers
-            .iter()
-            .map(|signer| chain(signer, signed.certificates()))
-            .collect(),
-    ))
+    let mut verified_signers = Vec::with_capacity(signers.len());
+    for (signer, (hash, pss)) in signers.iter().zip(algorithms) {
+        use openssl::pkey::Id;
+        let key = signer.public_key().map_err(|_| Error::Metadata)?;
+        let family = match key.id() {
+            Id::RSA if !pss => 1,
+            Id::DSA => 2,
+            Id::EC => key_curve(&key).map_or(3, |curve| 0x80 | curve),
+            Id::RSA | Id::RSA_PSS => 4,
+            Id::ED25519 => 5,
+            Id::ED448 => 6,
+            _ => 0,
+        };
+        verified_signers.push(VerifiedSigner {
+            chain: chain(signer, signed.certificates()),
+            hash,
+            key: family,
+            bits: key.bits(),
+        });
+    }
+    Ok(Some(verified_signers))
 }
 
 fn permitted_key(signer: &openssl::x509::X509Ref) -> Result<bool, Error> {
@@ -449,7 +600,10 @@ fn chain(
     chain
 }
 
-fn supported_signer_digests(block: &openssl::pkcs7::Pkcs7Ref, release: u16) -> Result<bool, Error> {
+fn supported_signer_digests(
+    block: &openssl::pkcs7::Pkcs7Ref,
+    release: u16,
+) -> Result<Option<Vec<(u8, bool)>>, Error> {
     use foreign_types::ForeignTypeRef;
     use openssl_sys as ffi;
     use std::ptr::{null, null_mut};
@@ -465,14 +619,16 @@ fn supported_signer_digests(block: &openssl::pkcs7::Pkcs7Ref, release: u16) -> R
         if count <= 0 {
             return Err(Error::Metadata);
         }
+        let mut algorithms = Vec::new();
         for index in 0..count {
             let info = ffi::OPENSSL_sk_value(infos, index);
             if info.is_null() {
                 return Err(Error::Metadata);
             }
             let mut digest = null_mut();
-            ffi::PKCS7_SIGNER_INFO_get0_algs(info.cast(), null_mut(), &mut digest, null_mut());
-            if digest.is_null() {
+            let mut signature = null_mut();
+            ffi::PKCS7_SIGNER_INFO_get0_algs(info.cast(), null_mut(), &mut digest, &mut signature);
+            if digest.is_null() || signature.is_null() {
                 return Err(Error::Metadata);
             }
             let mut oid = null();
@@ -480,19 +636,17 @@ fn supported_signer_digests(block: &openssl::pkcs7::Pkcs7Ref, release: u16) -> R
             if oid.is_null() {
                 return Err(Error::Metadata);
             }
-            let supported = match ffi::OBJ_obj2nid(oid) {
-                ffi::NID_sha224 | ffi::NID_sha256 | ffi::NID_sha384 | ffi::NID_sha512 => true,
-                ffi::NID_sha3_224 | ffi::NID_sha3_256 | ffi::NID_sha3_384 | ffi::NID_sha3_512 => {
-                    release >= 17
-                }
-                // MD2 and MD5 are disabled by the default JAR security policy.
-                // A SHA-1 signature without a verified pre-2019 timestamp is disabled too.
-                _ => false,
-            };
-            if !supported {
-                return Ok(false);
+            let hash = digest_bit(openssl::nid::Nid::from_raw(ffi::OBJ_obj2nid(oid)));
+            if hash == 0 || (hash >= 16 && release < 17) {
+                return Ok(None);
             }
+            let mut signature_oid = null();
+            ffi::X509_ALGOR_get0(&mut signature_oid, null_mut(), null_mut(), signature);
+            if signature_oid.is_null() {
+                return Err(Error::Metadata);
+            }
+            algorithms.push((hash, ffi::OBJ_obj2nid(signature_oid) == ffi::NID_rsassaPss));
         }
-        Ok(true)
+        Ok(Some(algorithms))
     }
 }

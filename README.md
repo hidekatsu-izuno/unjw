@@ -171,7 +171,7 @@ unjw wasm --session-store nosql:shop:redis shop.war -o shop.wasm
 unjw run shop.wasm
 ```
 
-Use a unique, stable namespace for each deployment (`shop`). The optional last component selects a CDI bean by name (`@Named("redis")`). Omit it to use the default bean. Configure the database and credentials through the provider. Recompile the WAR to change the selection. See [session limitations](docs/COMPATIBILITY.md#http-session-storage) before enabling persistence.
+Use a unique, stable namespace for each deployment (`shop`). Servers sharing a store and namespace require external session affinity, including after session ID changes. Stop the previous owner before switching servers. The optional last component selects a CDI bean by name (`@Named("redis")`). Omit it to use the default bean. Configure the database and credentials through the provider. Recompile the WAR to change the selection. See [session limitations](docs/COMPATIBILITY.md#http-session-storage) before enabling persistence.
 
 ### Build a Standalone Native Executable
 

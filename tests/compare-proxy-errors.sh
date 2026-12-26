@@ -5,8 +5,9 @@ cli=${UNJW_CLI:-target/debug/unjw}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 probes=(ProxyNullArgumentsProbe ProxyResultErrorsProbe ProxyRejectionProbe)
-defaults=(ProxyDefaultProbe ProxyDefaultErrorsProbe)
+defaults=(ProxyDefaultProbe ProxyDefaultErrorsProbe ProxyDefaultAccessProbe)
 case ${1:-} in
+    --access) probes=(ProxyDefaultAccessProbe); shift ;;
     --arguments) shift ;;
     --defaults) probes=("${defaults[@]}"); shift ;;
     --loaders) probes=(ProxySignatureVisibilityProbe); shift ;;
@@ -16,7 +17,9 @@ if (( $# == 0 )); then set -- "${UNJW_REFERENCE_JAVA:-java}"; fi
 for probe in "${probes[@]}"; do
     minimum=8
     if [[ $probe == ProxyDefault* ]]; then minimum=17; fi
-    if [[ $probe == ProxySignatureVisibilityProbe ]]; then
+    if [[ $probe == ProxyDefaultAccessProbe ]]; then
+        javac --release "$minimum" -d "$work/$probe" tests/fixtures/proxy-default-access/*.java
+    elif [[ $probe == ProxySignatureVisibilityProbe ]]; then
         minimum=11
         javac --release "$minimum" -Xlint:-options -d "$work/$probe" \
             "tests/fixtures/$probe.java" tests/fixtures/ProxySignatureInterface.java

@@ -311,12 +311,14 @@ const EXPAND: u32 = 18;
 const HAS_VARARGS: u32 = 19;
 const BEST_EXPANDED: u32 = 20;
 const PREFIX_LEN: u32 = 21;
+const RANK: u32 = PREFIX_LEN + 1;
+const BEST_RANK: u32 = RANK + 1;
 
 fn resolver_locals(first: u32) -> Vec<ValType> {
     let mut locals = vec![PAYLOAD; (COUNT - first) as usize];
     locals.extend([ValType::I32; (BEST_TYPES - COUNT) as usize]);
     locals.push(PAYLOAD);
-    locals.extend([ValType::I32; (PREFIX_LEN - EXPAND + 1) as usize]);
+    locals.extend([ValType::I32; (BEST_RANK - EXPAND + 1) as usize]);
     locals
 }
 
@@ -738,9 +740,7 @@ fn resolve<R: Read + Seek>(
         ]);
     }
     let modifiers = virtual_call(member, "getModifiers", "()I", l)?;
-    if el {
-        c.extend([W::I32Const(0), W::LocalSet(el::RANK)]);
-    }
+    c.extend([W::I32Const(0), W::LocalSet(RANK)]);
     c.extend([
         W::LocalGet(MEMBER),
         W::Call(modifiers),
@@ -751,7 +751,7 @@ fn resolve<R: Read + Seek>(
         W::LocalSet(HAS_VARARGS),
     ]);
     if el {
-        c.extend([W::I32Const(el::VARIADIC), W::LocalSet(el::RANK)]);
+        c.extend([W::I32Const(el::VARIADIC), W::LocalSet(RANK)]);
     }
     c.extend([W::Else, W::LocalGet(EXPAND), W::BrIf(1), W::End]);
     c.extend([
@@ -854,6 +854,11 @@ fn resolve<R: Read + Seek>(
         W::Call(virtual_call(Builtin::Class, "isPrimitive", "()Z", l)?),
         W::If(BlockType::Empty),
     ]);
+    if !el {
+        // Remember that this candidate requires unboxing before the
+        // primitive parameter is replaced by its wrapper for comparison.
+        c.extend([W::I32Const(1), W::LocalSet(RANK)]);
+    }
     for primitive in Primitive::VALUES {
         let wrapper = l.classes.load_builtin(Builtin::Wrapper(primitive));
         c.extend([
@@ -892,7 +897,7 @@ fn resolve<R: Read + Seek>(
             W::If(BlockType::Result(ValType::I32)),
             W::I32Const(1),
             W::Else,
-            W::LocalGet(el::RANK),
+            W::LocalGet(RANK),
             W::I32Const(el::VARIADIC),
             W::I32Eq,
             W::LocalGet(EXPAND),
@@ -956,12 +961,12 @@ fn resolve<R: Read + Seek>(
     if el {
         // Compare specificity only within the winning applicability phase.
         c.extend([
-            W::LocalGet(el::RANK),
-            W::LocalGet(el::BEST_RANK),
+            W::LocalGet(RANK),
+            W::LocalGet(BEST_RANK),
             W::I32GtU,
             W::BrIf(1),
-            W::LocalGet(el::RANK),
-            W::LocalGet(el::BEST_RANK),
+            W::LocalGet(RANK),
+            W::LocalGet(BEST_RANK),
             W::I32LtU,
             W::If(BlockType::Empty),
             W::I32Const(1),
@@ -988,6 +993,29 @@ fn resolve<R: Read + Seek>(
             W::LocalSet(flag),
         ]);
     }
+    if !el {
+        // Only break a tie between equivalent non-bridge signatures
+        // in the same arity phase. Leave unrelated overloads ambiguous.
+        c.extend([
+            W::LocalGet(USE_NEW),
+            W::LocalGet(USE_OLD),
+            W::I32And,
+            W::LocalGet(EXPAND),
+            W::LocalGet(BEST_EXPANDED),
+            W::I32Eq,
+            W::I32And,
+            W::If(BlockType::Empty),
+            W::LocalGet(RANK),
+            W::LocalGet(BEST_RANK),
+            W::I32LeU,
+            W::LocalSet(USE_NEW),
+            W::LocalGet(BEST_RANK),
+            W::LocalGet(RANK),
+            W::I32LeU,
+            W::LocalSet(USE_OLD),
+            W::End,
+        ]);
+    }
     c.extend([
         W::End,
         W::LocalGet(USE_NEW),
@@ -1007,9 +1035,7 @@ fn resolve<R: Read + Seek>(
         W::BrIf(1),
         W::End,
     ]);
-    if el {
-        c.extend([W::LocalGet(el::RANK), W::LocalSet(el::BEST_RANK)]);
-    }
+    c.extend([W::LocalGet(RANK), W::LocalSet(BEST_RANK)]);
     c.extend([
         W::I32Const(0),
         W::LocalSet(AMBIGUOUS),
@@ -1039,14 +1065,6 @@ fn resolve<R: Read + Seek>(
     Ok(())
 }
 
-fn selection_locals(el: bool) -> Vec<ValType> {
-    let mut locals = resolver_locals(TYPE);
-    if el {
-        locals.extend([ValType::I32; 2]);
-    }
-    locals
-}
-
 // Internal EL helper parameters are (constructor, class, name, arguments).
 // TARGET == TYPE restricts method selection to public static members.
 pub(in crate::wasm::bytecode) fn find_static_member<R: Read + Seek>(
@@ -1067,7 +1085,7 @@ pub(in crate::wasm::bytecode) fn find_static_member<R: Read + Seek>(
     c.push(W::Else);
     resolve(false, true, l, c)?;
     c.push(W::End);
-    Ok(selection_locals(true))
+    Ok(resolver_locals(TYPE))
 }
 
 // EventHandler uses the same overload rules, with target, name and arguments
@@ -1087,7 +1105,7 @@ pub(in crate::wasm::bytecode) fn find_action<R: Read + Seek>(
         W::LocalSet(COUNT),
     ]);
     resolve(false, el, l, c)?;
-    Ok(selection_locals(el))
+    Ok(resolver_locals(TYPE))
 }
 
 fn select<R: Read + Seek>(ctor: bool, l: &mut Linker<R>, c: &mut Vec<W<'static>>) -> Result<()> {

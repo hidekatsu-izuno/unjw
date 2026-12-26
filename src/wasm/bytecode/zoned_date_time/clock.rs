@@ -111,7 +111,7 @@ impl Method {
             Self::Abstract => code.push(W::Unreachable),
             Self::SystemUtc => {
                 let class = linker.builtin_instance(SYSTEM);
-                let cache = linker.global(Value::Ref(class));
+                let cache = linker.builtin_global("java/time/Clock/systemUTC", Value::Ref(class));
                 start_singleton(cache, code);
                 utc(linker, code)?;
                 code.push(W::StructNew(class));
@@ -190,7 +190,7 @@ impl Method {
             }
             Self::SystemSource => {
                 let class = linker.builtin_instance(SYSTEM_SOURCE);
-                let cache = linker.global(Value::Ref(class));
+                let cache = linker.builtin_global("java/time/InstantSource/system", Value::Ref(class));
                 start_singleton(cache, code);
                 code.push(W::StructNewDefault(class));
                 end_singleton(cache, code);

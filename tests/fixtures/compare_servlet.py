@@ -160,6 +160,37 @@ def server(command, env=None, *, startup_timeout=90):
                     raise RuntimeError(f"Listener failure escaped shutdown: {output[-3000:]}")
 
 
+def check_static_connection(port, prefix):
+    """Static and dynamic requests share a connection, never response metadata."""
+    path = prefix + "/example.txt"
+    body = b"static content"
+    with contextlib.closing(http.client.HTTPConnection("127.0.0.1", port, timeout=10)) as client:
+        client.connect()
+        socket = client.sock
+
+        def send(method, target, status, **headers):
+            client.request(method, target, headers=headers)
+            reply = client.getresponse()
+            data = reply.read()
+            assert client.sock is socket, (method, target, "connection closed")
+            assert reply.status == status, (method, target, reply.status, data)
+            return reply.headers, data
+
+        initial, data = send("GET", path, 200)
+        assert data == body and initial["ETag"] and initial["Accept-Ranges"] == "bytes"
+        head, data = send("HEAD", path, 200)
+        assert not data and int(head["Content-Length"]) == len(body)
+        partial, data = send("GET", path, 206, Range="bytes=1-4")
+        assert data == body[1:5] and partial["Content-Range"] == f"bytes 1-4/{len(body)}"
+        _, data = send("GET", path, 304, **{"If-None-Match": initial["ETag"]})
+        assert not data
+        send("GET", prefix + "/api/start?x=1", 200)
+        final, data = send("GET", path, 200)
+        assert data == body and "Content-Range" not in final
+        for name in ("Content-Type", "Content-Length", "ETag", "Last-Modified"):
+            assert initial[name] == head[name] == final[name], name
+
+
 def request(port, method, path):
     # Creating three defining loaders can include cold Wasmtime compilation.
     timeout = 120 if options == ["--library-loader"] else 10
@@ -1494,6 +1525,7 @@ with (contextlib.nullcontext() if options == ["--mime-types"] else reference) as
         if any(item[0] != 200 or any(m not in item[6] for m in markers) for item in expected):
             raise RuntimeError(f"Tomcat JSP descriptor probe failed: {expected}")
     if mounted:
+        check_static_connection(port, prefix)
         if ([r[0] for r in expected] != [200]*5 + [302, 200, 302, 200, 409] + [404]*4 + [302] + [200]*(5 + len(relative_paths))
                 or f"source {prefix}/api/fail".encode() not in expected[9][3]
                 or expected[4][2] != prefix or f"{mount}|{mount}|{prefix}".encode() not in expected[0][3]
@@ -1535,6 +1567,8 @@ for artifact in ("app.wasm", "app.component.wasm"):
     startup = 900 if (pages_probe or options == ["--reflection-adapters"]) and path.stat().st_size >= 32 * 1024**2 else 90
     with server([cli, "run", "--listen", "127.0.0.1:0", *runtime_options, path],
                 env=env, startup_timeout=startup) as port:
+        if mounted:
+            check_static_connection(port, prefix)
         if ("GET", "/requestGetters.jsp") in cases:
             # Tomcat 11.0.27 RecordELResolver fails on the package-private
             # MappingImpl record. Check the public interface independently.

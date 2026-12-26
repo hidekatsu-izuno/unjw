@@ -16,7 +16,7 @@ pub(super) fn emit<T: Read + Seek>(
     c: &mut Code,
 ) -> Result<Vec<ValType>> {
     let ty = l.builtin_instance(B(Standard));
-    let cache = l.global(Value::Ref(ty));
+    let cache = l.builtin_global("javax/imageio/metadata/IIOMetadataFormatImpl/standard", Value::Ref(ty));
     c.extend([W::GlobalGet(cache), W::RefIsNull, W::If(E)]);
     create(class, MAP, 0, l, c)?;
     let find = call(MAP, "get", FIND, l)?;

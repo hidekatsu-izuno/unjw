@@ -62,18 +62,20 @@ unsafe extern "C" {
     fn X509_policy_tree_free(tree: *mut c_void);
 }
 
-pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+pub(super) fn link<T: 'static>(linker: &mut Linker<T>, runtime: fn(&mut T) -> &mut crate::runtime_cli::archive::Runtime) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
         Import::CertificatePathValidateAnchors.name(),
-        |mut caller: Caller<'_, T>,
+        move |mut caller: Caller<'_, T>,
          path: GuestArray,
          anchors: GuestArray,
          named: GuestArray,
          millis: i64,
          revocation: i32| {
+            let rules = super::restrictions(runtime(caller.data_mut()));
             validate_guest(
                 &mut caller,
+                rules.as_deref(),
                 &path,
                 &anchors,
                 Some(&named),
@@ -88,6 +90,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
 
 fn validate_guest<T>(
     caller: &mut Caller<'_, T>,
+    rules: Option<&super::tls::policy::Rules>,
     path: &GuestArray,
     anchors: &GuestArray,
     named: Option<&GuestArray>,
@@ -120,6 +123,13 @@ fn validate_guest<T>(
         };
         if let Some(anchor) = anchor {
             trusted.push((index as i32, anchor));
+        }
+    }
+    if let Some(rules) = rules {
+        for (index, cert) in certificates.iter().enumerate().rev() {
+            if !rules.certificates.permits(cert, millis, super::tls::certificates::Usage::Generic, false) {
+                return Ok((status::ALGORITHM_CONSTRAINED, index as i32, -1, None));
+            }
         }
     }
     match validate(&certificates, &trusted, millis, revocation) {

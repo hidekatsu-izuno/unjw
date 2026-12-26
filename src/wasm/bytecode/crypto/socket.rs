@@ -409,15 +409,7 @@ impl Op {
                 let factory = instance(kind, linker);
                 let global =
                     linker.builtin_global(kind.name(), crate::wasm::bytecode::Value::Ref(factory));
-                code.extend([
-                    W::GlobalGet(global),
-                    W::RefIsNull,
-                    W::If(BlockType::Empty),
-                    W::StructNewDefault(factory),
-                    W::GlobalSet(global),
-                    W::End,
-                    W::GlobalGet(global),
-                ]);
+                crate::wasm::bytecode::resource::load_or_init_default(factory, global, code);
             }
             Self::PlainCreate(server, desc, count) => {
                 let kind = if server { ServerSocket } else { Socket };

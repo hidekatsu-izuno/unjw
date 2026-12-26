@@ -115,9 +115,7 @@ pub(in crate::wasm::bytecode) fn invoke<R: Read + Seek>(
             W::I32Eqz,
             W::If(BlockType::Empty),
         ]);
-        code.extend(exceptions::throw_new(
-            linker.exception(Builtin::IllegalAccessException),
-        ));
+        access_error(caller, DECLARING, linker, &mut code)?;
         code.push(W::End);
     }
     let structure = HeapType::Abstract {
@@ -171,7 +169,105 @@ pub(in crate::wasm::bytecode) fn invoke<R: Read + Seek>(
         &mut code,
     );
     code.extend([W::End, W::End]);
-    Ok(Body::new([PAYLOAD; 2], code))
+    Ok(Body::new([PAYLOAD; 4], code))
+}
+
+// Only executed on a denied call. Use live modules so qualified exports and
+// grants made after linkage affect the diagnostic just like the access check.
+fn access_error<R: Read + Seek>(
+    caller: u32,
+    declaring: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    const FROM: u32 = 5;
+    const OWNER: u32 = 6;
+    const MODULE: Builtin = Builtin::Language(super::super::language::Class::Module);
+    let caller = linker.class_mirror(caller).1;
+    let class_text = virtual_call(Builtin::Class, "toString", "()Ljava/lang/String;", linker)?;
+    let module = virtual_call(Builtin::Class, "getModule", "()Ljava/lang/Module;", linker)?;
+    let package = virtual_call(
+        Builtin::Class,
+        "getPackageName",
+        "()Ljava/lang/String;",
+        linker,
+    )?;
+    let named = virtual_call(MODULE, "isNamed", "()Z", linker)?;
+    let text = virtual_call(MODULE, "toString", "()Ljava/lang/String;", linker)?;
+    let exported = virtual_call(
+        MODULE,
+        "isExported",
+        "(Ljava/lang/String;Ljava/lang/Module;)Z",
+        linker,
+    )?;
+    let mut detail = Vec::new();
+    code.extend([
+        W::Call(caller),
+        W::Call(module),
+        W::LocalSet(FROM),
+        W::LocalGet(declaring),
+        W::Call(module),
+        W::LocalSet(OWNER),
+    ]);
+    let suffix = |local, linker: &mut Linker<R>| {
+        [
+            W::LocalGet(local),
+            W::Call(named),
+            W::If(BlockType::Result(PAYLOAD)),
+            W::Call(word(" (in ", linker)),
+            W::LocalGet(local),
+            W::Call(text),
+            W::Call(word(")", linker)),
+            W::Call(linker.concatenate_strings(3)),
+            W::Else,
+            W::Call(word("", linker)),
+            W::End,
+        ]
+    };
+    detail.extend([W::Call(caller), W::Call(class_text)]);
+    detail.extend(suffix(FROM, linker));
+    detail.extend([
+        W::Call(word(" cannot access ", linker)),
+        W::LocalGet(OWNER),
+        W::LocalGet(declaring),
+        W::Call(package),
+        W::LocalGet(FROM),
+        W::Call(exported),
+        W::If(BlockType::Result(PAYLOAD)),
+        W::Call(word("a member of ", linker)),
+        W::LocalGet(declaring),
+        W::Call(class_text),
+    ]);
+    detail.extend(suffix(OWNER, linker));
+    // isDefault has already established that this is a public instance method.
+    detail.extend([
+        W::Call(word(" with modifiers \"public\"", linker)),
+        W::Call(linker.concatenate_strings(4)),
+        W::Else,
+        W::LocalGet(declaring),
+        W::Call(class_text),
+    ]);
+    detail.extend(suffix(OWNER, linker));
+    detail.extend([
+        W::Call(word(" because ", linker)),
+        W::LocalGet(OWNER),
+        W::Call(text),
+        W::Call(word(" does not export ", linker)),
+        W::LocalGet(declaring),
+        W::Call(package),
+        W::Call(word(" to ", linker)),
+        W::LocalGet(FROM),
+        W::Call(text),
+        W::Call(linker.concatenate_strings(8)),
+        W::End,
+        W::Call(linker.concatenate_strings(4)),
+    ]);
+    exceptions::throw_new_with_detail(
+        linker.exception(Builtin::IllegalAccessException),
+        detail,
+        code,
+    );
+    Ok(())
 }
 
 pub(in crate::wasm::bytecode) fn inherited<R: Read + Seek>(

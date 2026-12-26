@@ -5,8 +5,8 @@ use std::{
     sync::Arc,
 };
 
+use crate::java::jar_signing::Signer;
 use anyhow::Result;
-use openssl::x509::X509;
 use wasm_encoder::{Instruction as W, RefType, ValType};
 
 use crate::wasm::{
@@ -16,23 +16,29 @@ use crate::wasm::{
 
 use super::{Builtin, Class, Linker, NULL_REF, PAYLOAD};
 
-pub(in crate::wasm::bytecode) type SignerChains = Arc<[Vec<Vec<u8>>]>;
+pub(in crate::wasm::bytecode) type SignerChains = Arc<[(Vec<Vec<u8>>, Vec<u8>)]>;
 
-pub(in crate::wasm::bytecode) fn encode_signers(chains: &[Vec<X509>]) -> Result<SignerChains> {
+pub(in crate::wasm::bytecode) fn encode_signers(chains: &[Signer]) -> Result<SignerChains> {
     let chains = chains
         .iter()
-        .map(|chain| {
-            chain
+        .map(|signer| {
+            let certificates = signer
+                .chain
                 .iter()
                 .map(|cert| cert.to_der())
-                .collect::<Result<Vec<_>, _>>()
+                .collect::<Result<Vec<_>, _>>()?;
+            let mut evidence = u32::try_from(signer.proofs.len())?.to_le_bytes().to_vec();
+            for proof in &signer.proofs {
+                evidence.extend_from_slice(&proof.0);
+            }
+            Ok((certificates, evidence))
         })
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Result<Vec<_>>>()?;
     Ok(chains.into())
 }
 
 pub(in crate::wasm::bytecode) fn archive_code_signers<R: Read + Seek>(
-    chains: &[Vec<Vec<u8>>],
+    chains: &SignerChains,
     linker: &mut Linker<R>,
 ) -> Result<(Signature, Body)> {
     const BLOCK: u32 = 0;
@@ -53,7 +59,9 @@ pub(in crate::wasm::bytecode) fn archive_code_signers<R: Read + Seek>(
         linker,
     )?;
     let mut code = Vec::new();
-    for chain in chains {
+    let mut evidence = Vec::new();
+    for (chain, proofs) in chains.iter() {
+        evidence.extend_from_slice(proofs);
         for certificate in chain {
             let length = i32::try_from(certificate.len())?;
             let data = linker.passive_data(certificate.clone());
@@ -88,11 +96,26 @@ pub(in crate::wasm::bytecode) fn archive_code_signers<R: Read + Seek>(
         crypto::cert_path::make_path(signer, LIST, linker, &mut code)?;
         code.extend([W::RefNull(NULL_REF), W::I32Const(-1), W::StructNew(signer)]);
     }
+    let length = i32::try_from(evidence.len())?;
+    let data = linker.passive_data(evidence);
     code.extend([
         W::ArrayNewFixed {
             array_type_index: result,
             array_size: u32::try_from(chains.len())?,
         },
+        W::I32Const(0),
+        W::I32Const(length),
+        W::ArrayNewData {
+            array_type_index: bytes,
+            array_data_index: data,
+        },
+        W::I32Const(i32::from(linker.classes.target_release())),
+        W::Call(linker.import(Import::ArchiveSignerFilter)),
+        W::If(wasm_encoder::BlockType::Empty),
+        W::StructNewDefault(linker.exception(Builtin::SecurityException)),
+        W::Throw(crate::wasm::bytecode::exceptions::TAG),
+        W::End,
+        W::RefCastNullable(wasm_encoder::HeapType::Concrete(result)),
         W::End,
     ]);
     Ok((

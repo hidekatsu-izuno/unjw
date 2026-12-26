@@ -12,6 +12,7 @@ const PORT: u32 = 4;
 const ID: u32 = 5;
 const FACTORY: u32 = 6;
 const FORMAT: u32 = 7;
+const REF2: u32 = 8;
 
 pub(super) fn emit<R: Read + Seek>(
     class: u32,
@@ -47,8 +48,10 @@ pub(super) fn emit<R: Read + Seek>(
             cast(chars),
             W::StructNew(string),
             W::LocalSet(TEXT),
-            W::LocalGet(FACTORY),
-            W::RefIsNull,
+        ]);
+        field(network, network::REF2, REF, c);
+        c.extend([
+            W::I32Eqz,
             W::If(BlockType::Empty),
             W::LocalGet(1),
             W::Call(word("UnicastRef", l)),
@@ -58,7 +61,9 @@ pub(super) fn emit<R: Read + Seek>(
             W::Call(word("UnicastRef2", l)),
             W::Call(write_utf),
             W::LocalGet(1),
-            W::I32Const(1),
+            W::LocalGet(FACTORY),
+            W::RefIsNull,
+            W::I32Eqz,
             W::Call(virtual_call(OUT, "writeByte", "(I)V", l)?),
             W::End,
             W::LocalGet(1),
@@ -162,6 +167,7 @@ pub(super) fn emit<R: Read + Seek>(
             W::LocalGet(TEXT),
             W::Call(word("UnicastRef2", l)),
             W::Call(equals),
+            W::LocalTee(REF2),
             W::If(BlockType::Result(I32)),
             W::LocalGet(1),
             W::Call(virtual_call(IN, "readUnsignedByte", "()I", l)?),
@@ -247,6 +253,7 @@ pub(super) fn emit<R: Read + Seek>(
             W::LocalGet(ID),
             W::LocalGet(FACTORY),
             W::RefNull(wasm_encoder::RefType::EXTERNREF.heap_type),
+            W::LocalGet(REF2),
             W::StructNew(l.builtin_instance(builtin(NetworkRef))),
             W::LocalSet(REF),
         ]);
@@ -262,5 +269,5 @@ pub(super) fn emit<R: Read + Seek>(
             },
         ]);
     }
-    Ok(vec![PAYLOAD, PAYLOAD, I32, PAYLOAD, PAYLOAD, I32])
+    Ok(vec![PAYLOAD, PAYLOAD, I32, PAYLOAD, PAYLOAD, I32, I32])
 }

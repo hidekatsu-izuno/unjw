@@ -1,6 +1,5 @@
 //! JRMP distributed leases for TCP and standard TLS endpoints. WasmGC holds one
 //! external reference per NetworkRef. Duplicate lookups share its lifetime.
-use super::super::crypto::socket::TlsClient;
 use super::{Socket, exchange, reply, token_parts};
 use std::{
     collections::HashMap,
@@ -32,7 +31,7 @@ impl Leases {
         &mut self,
         token: Vec<u8>,
         secure: bool,
-        initial: Option<(TlsClient, Arc<Socket>)>,
+        initial: Option<Arc<Socket>>,
     ) -> Option<Owner> {
         let (_, _, id) = token_parts(&token)?;
         if id[8..].iter().all(|b| *b == 0) {
@@ -65,37 +64,48 @@ impl Leases {
         };
         self.sequence = self.sequence.checked_add(1)?;
         let sequence = self.sequence;
-        let (sender, released) = oneshot::channel();
-        let owner = Arc::new(sender);
+        // Background renewal cannot enter the Wasm store to run JSSE
+        // callbacks. Reuse the connection authenticated by the guest.
+        let owner = Lease {
+            stream: initial,
+            token,
+            vmid,
+            sequence,
+        }
+        .start()?;
         self.live.insert(key, Arc::downgrade(&owner));
-        // Complete the initial dirty call before exposing the stub. A DGC
-        // outage does not invalidate an otherwise usable remote reference.
-        in_tokio(async move {
-            let (tls, socket) = initial.unzip();
-            let lease = Lease {
-                stream: None,
-                tls,
-                token,
-                vmid,
-                sequence,
-            };
-            let duration = lease.dirty(socket.as_deref()).await;
-            tokio::spawn(lease.renew(duration, released));
-        });
         Some(owner)
     }
 }
 
 struct Lease {
     stream: Option<Arc<Socket>>,
-    tls: Option<TlsClient>,
     token: Vec<u8>,
     vmid: [u8; 22],
     sequence: i64,
 }
 
 impl Lease {
-    async fn call(&self, dirty: bool, initial: Option<&Socket>) -> Option<Vec<u8>> {
+    fn start(self) -> Option<Owner> {
+        in_tokio(async move {
+            if let Some(socket) = &self.stream {
+                tokio::time::timeout(Duration::from_secs(10), handshake(socket))
+                    .await
+                    .ok()??;
+            }
+            let duration = self.dirty().await;
+            // A failed stream cannot be retried in place. The caller closes
+            // it and can reconnect through the Java factory on the next call.
+            if self.stream.is_some() && duration.is_none() {
+                return None;
+            }
+            let (sender, released) = oneshot::channel();
+            tokio::spawn(self.renew(duration, released));
+            Some(Arc::new(sender))
+        })
+    }
+
+    async fn call(&self, dirty: bool) -> Option<Vec<u8>> {
         let (host, port, id) = token_parts(&self.token)?;
         let args = arguments(id, self.sequence, &self.vmid, dirty);
         if let Some(socket) = &self.stream {
@@ -106,28 +116,21 @@ impl Lease {
             .await
             .ok()?;
         }
-        let renewal = match (&self.tls, initial) {
-            (Some(tls), None) => Some(tls.connect(host, port.try_into().ok()?).await?),
-            _ => None,
-        };
         let result = exchange(
             host,
             port,
-            initial.or(renewal.as_ref()),
+            None,
             &DGC_ID,
             i32::from(dirty),
             INTERFACE_HASH,
             &args,
         )
         .await;
-        if let Some(socket) = renewal {
-            let _ = socket.close().await;
-        }
         result.ok()
     }
 
-    async fn dirty(&self, initial: Option<&Socket>) -> Option<Duration> {
-        let bytes = self.call(true, initial).await?;
+    async fn dirty(&self) -> Option<Duration> {
+        let bytes = self.call(true).await?;
         let mut body = reply(&bytes).ok()?.strip_prefix(LEASE)?;
         let ms = i64::from_be_bytes(body.split_off(..8)?.try_into().ok()?);
         // A lease response contains only the duration and our original
@@ -163,7 +166,7 @@ impl Lease {
             tokio::select! {
                 _ = &mut released => break,
                 _ = tokio::time::sleep(delay) => {
-                    duration = self.dirty(None).await;
+                    duration = self.dirty().await;
                     if self.stream.is_some() && duration.is_none() {
                         break;
                     }
@@ -176,7 +179,7 @@ impl Lease {
         // Keep the generation number on renewal and clean. An earlier
         // generation's delayed clean must not remove a new registration.
         if duration.is_some() || self.stream.is_none() {
-            let _ = self.call(false, None).await;
+            let _ = self.call(false).await;
         }
         if let Some(socket) = self.stream {
             let _ = socket.close().await;
@@ -238,22 +241,13 @@ pub(super) fn acquire_stream(token: Vec<u8>, socket: Arc<Socket>) -> Option<Owne
     }
     let mut vmid = [0; 22];
     openssl::rand::rand_bytes(&mut vmid).ok()?;
-    let lease = Lease {
-        tls: None,
+    Lease {
         token,
         vmid,
         sequence: 1,
-        stream: Some(socket.clone()),
-    };
-    in_tokio(async move {
-        tokio::time::timeout(Duration::from_secs(10), handshake(&socket))
-            .await
-            .ok()??;
-        let duration = lease.dirty(None).await?;
-        let (sender, released) = oneshot::channel();
-        tokio::spawn(lease.renew(Some(duration), released));
-        Some(Arc::new(sender))
-    })
+        stream: Some(socket),
+    }
+    .start()
 }
 
 async fn read_exact(socket: &Socket, mut bytes: &mut [u8]) -> Option<()> {

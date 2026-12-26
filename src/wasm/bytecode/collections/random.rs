@@ -373,7 +373,8 @@ impl Method {
                     code.push(W::Call(set_seed));
                     vec![]
                 } else {
-                    let seed_counter = linker.global(Value::Long);
+                    let seed_counter =
+                        linker.builtin_global("java/util/Random/seedUniquifier", Value::Long);
                     let clock = static_call(class, Builtin::System, "nanoTime", "()J", linker)?;
                     code.extend([
                         W::GlobalGet(seed_counter),

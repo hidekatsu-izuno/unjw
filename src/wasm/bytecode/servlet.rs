@@ -30,6 +30,7 @@ mod jstl_expression;
 mod jstl_permitted;
 mod jstl_script_free;
 mod jstl_loop;
+mod jstl_functions;
 mod tag_data;
 mod jsp_tags;
 mod classic_tags;
@@ -1306,6 +1307,7 @@ enum Op {
     ClassicTag,
     PageInclude,
     EscapeXml,
+    JstlFunction(bool),
     WriteOut,
     FormatMessage,
     FormatLocale(bool),
@@ -1454,6 +1456,8 @@ impl Method {
             (SqlSource, "openTransaction", "(Ljavax/sql/DataSource;)Ljava/sql/Connection;") => Op::SqlControl(sql_control::Method::Open(true)),
             (SqlSource, "open", "(Ljavax/sql/DataSource;)Ljava/sql/Connection;") => Op::SqlControl(sql_control::Method::Open(false)),
             (FormattingLocale, "formatMessage", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;") => Op::FormatMessage,
+            (FormattingLocale, "length", "(Ljava/lang/Object;Ljava/lang/String;)I") => Op::JstlFunction(false),
+            (FormattingLocale, "join", "(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;") => Op::JstlFunction(true),
             (FormattingLocale, "escapeXml", "(Ljava/lang/String;Z)Ljava/lang/String;") => Op::EscapeXml,
             (FormattingLocale, "writeOut", "(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/String;Z)V") => Op::WriteOut,
             (FormattingLocale, "numberLocale", "(Ljava/util/Locale;Ljakarta/servlet/http/HttpServletRequest;)Ljava/util/Locale;") => Op::FormatLocale(true),
@@ -2262,7 +2266,7 @@ impl Method {
             || class == ElManager && name == "getExpressionFactory"
             || matches!(class, ElIndex | ElEval | DispatcherType | MappingMatch | SessionTrackingMode)
             || matches!(operation, Op::Parameters(parameters::Method::Get(mode)) if abi::servlet_parameters::is_rest_values(mode))
-            || matches!(operation, Op::EscapeXml | Op::WriteOut | Op::FormatMessage | Op::FormatLocale(_) | Op::SqlControl(_) | Op::DataSource(sql_source::Method::Resolve | sql_source::Method::Create | sql_source::Method::Isolation) | Op::ReadRows | Op::ResultSupport(_) | Op::RestResponseMedia | Op::RestWriteResponse | Op::RestResourceIndex | Op::Text(abi::SERVLET_PARAMETER | abi::REST_COOKIE | abi::REST_FORM | abi::REST_MATRIX | abi::REST_ENCODED_MATRIX | abi::REST_ENCODED_QUERY, true))
+            || matches!(operation, Op::EscapeXml | Op::JstlFunction(_) | Op::WriteOut | Op::FormatMessage | Op::FormatLocale(_) | Op::SqlControl(_) | Op::DataSource(sql_source::Method::Resolve | sql_source::Method::Create | sql_source::Method::Isolation) | Op::ReadRows | Op::ResultSupport(_) | Op::RestResponseMedia | Op::RestWriteResponse | Op::RestResourceIndex | Op::Text(abi::SERVLET_PARAMETER | abi::REST_COOKIE | abi::REST_FORM | abi::REST_MATRIX | abi::REST_ENCODED_MATRIX | abi::REST_ENCODED_QUERY, true))
         {
             PUBLIC | STATIC
         } else if abstract_api

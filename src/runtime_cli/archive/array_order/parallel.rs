@@ -8,6 +8,7 @@ const MIN_ITEMS: usize = 1 << 18;
 
 pub(super) fn sort<T: Send>(
     items: &mut [T],
+    descriptor: u8,
     parallel: bool,
     cmp: impl Fn(&T, &T) -> Ordering + Send + Copy,
 ) {
@@ -17,11 +18,12 @@ pub(super) fn sort<T: Send>(
         items.sort_unstable_by(cmp);
         return;
     }
-    split_sort(items, grain, cmp);
+    split_sort(items, descriptor, grain, cmp);
 }
 
 fn split_sort<T: Send>(
     items: &mut [T],
+    descriptor: u8,
     grain: usize,
     cmp: impl Fn(&T, &T) -> Ordering + Send + Copy,
 ) {
@@ -34,7 +36,7 @@ fn split_sort<T: Send>(
         return;
     }
     if compute::try_parallel(
-        compute::Work::Sort(std::any::type_name::<T>(), items.len()),
+        compute::Work::Sort(descriptor, items.len()),
         items.len() / grain,
         |pool, lanes| {
             if lanes == 1 {
@@ -80,15 +82,15 @@ mod tests {
                 .collect();
             let mut expected = values.clone();
             expected.sort_unstable();
-            split_sort(&mut values, 65536, i32::cmp);
+            split_sort(&mut values, b'I', 65536, i32::cmp);
             assert_eq!(values, expected);
             values.reverse();
-            split_sort(&mut values, 65536, i32::cmp);
+            split_sort(&mut values, b'I', 65536, i32::cmp);
             assert_eq!(values, expected);
             for x in &mut values {
                 *x &= 3;
             }
-            split_sort(&mut values, 65536, i32::cmp);
+            split_sort(&mut values, b'I', 65536, i32::cmp);
             assert!(values.is_sorted());
         }
     }
@@ -96,9 +98,9 @@ mod tests {
     #[test]
     fn signed_short_and_unsigned_char_have_distinct_orders() {
         let mut data: Vec<u16> = (0..=u16::MAX).map(|v| v.wrapping_mul(31337)).collect();
-        split_sort(&mut data, 16384, |&a, &b| (a as i16).cmp(&(b as i16)));
+        split_sort(&mut data, b'S', 16384, |&a, &b| (a as i16).cmp(&(b as i16)));
         assert!(data.iter().copied().map(|x| x as i16).is_sorted());
-        split_sort(&mut data, 16384, u16::cmp);
+        split_sort(&mut data, b'C', 16384, u16::cmp);
         assert!(data.iter().copied().eq(0..=u16::MAX));
     }
 
@@ -112,7 +114,7 @@ mod tests {
             f32::NEG_INFINITY,
             f32::from_bits(0x7fc05678),
         ];
-        split_sort(&mut values, 65536, |a, b| match (a.is_nan(), b.is_nan()) {
+        split_sort(&mut values, b'F', 65536, |a, b| match (a.is_nan(), b.is_nan()) {
             (false, false) => a.total_cmp(b),
             (x, y) => x.cmp(&y),
         });

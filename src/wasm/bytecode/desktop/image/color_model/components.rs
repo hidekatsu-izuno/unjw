@@ -355,8 +355,7 @@ fn pack<T: Read + Seek>(owner: Class, l: &mut Linker<T>, c: &mut Code) -> Result
         c,
     );
     if owner == IndexColorModel {
-        // OpenJDK's array overload masks off RGB for opaque palettes.
-        // The scalar getDataElement overload uses a different alpha rule.
+        // Supply opaque alpha without clearing the packed RGB channels.
         c.push(LocalGet(0));
         for i in 0..3 {
             c.extend([
@@ -392,7 +391,7 @@ fn pack<T: Read + Seek>(owner: Class, l: &mut Linker<T>, c: &mut Code) -> Result
             Else,
             LocalGet(PIXEL),
             I32Const(-16777216),
-            I32And,
+            I32Or,
             End,
             LocalGet(3),
             Call(virtual_call(
@@ -459,15 +458,17 @@ fn pack<T: Read + Seek>(owner: Class, l: &mut Linker<T>, c: &mut Code) -> Result
 }
 
 fn maximum<T: Read + Seek>(index: u32, l: &mut Linker<T>, c: &mut Code) -> Result<()> {
+    // The maximum for a 32-bit sample needs a shift wider than i32.
     c.extend([
-        I32Const(1),
+        I64Const(1),
         LocalGet(0),
         LocalGet(index),
         Call(virtual_call(CM, "getComponentSize", "(I)I", l)?),
-        I32Shl,
-        I32Const(1),
-        I32Sub,
-        F32ConvertI32S,
+        I64ExtendI32U,
+        I64Shl,
+        I64Const(1),
+        I64Sub,
+        F32ConvertI64U,
     ]);
     Ok(())
 }
@@ -507,7 +508,7 @@ fn scale<T: Read + Seek>(normalize: bool, l: &mut Linker<T>, c: &mut Code) -> Re
         ArrayGet(src),
     ]);
     if normalize {
-        c.push(F32ConvertI32S);
+        c.push(F32ConvertI32U);
         maximum(COLORS, l, c)?;
         c.push(F32Div);
     }
@@ -527,7 +528,7 @@ fn scale<T: Read + Seek>(normalize: bool, l: &mut Linker<T>, c: &mut Code) -> Re
         ArrayGet(src),
     ]);
     if normalize {
-        c.push(F32ConvertI32S);
+        c.push(F32ConvertI32U);
     }
     maximum(I, l, c)?;
     if !normalize {
@@ -552,7 +553,7 @@ fn scale<T: Read + Seek>(normalize: bool, l: &mut Linker<T>, c: &mut Code) -> Re
             Select,
         ]);
     } else {
-        c.extend([F32Mul, F32Const(0.5f32.into()), F32Add, I32TruncSatF32S]);
+        c.extend([F32Mul, F32Const(0.5f32.into()), F32Add, I32TruncSatF32U]);
     }
     c.push(ArraySet(dst));
     end(I, c);
@@ -703,7 +704,7 @@ fn component_float<T: Read + Seek>(
             match ty {
                 0 | 1 => c.extend([ArrayGetU(array), F32ConvertI32S]),
                 2 => c.extend([ArrayGetS(array), F32ConvertI32S]),
-                3 => c.extend([ArrayGet(array), F32ConvertI32S]),
+                3 => c.extend([ArrayGet(array), F32ConvertI32U]),
                 4 => c.push(ArrayGet(array)),
                 _ => c.extend([ArrayGet(array), F32DemoteF64]),
             }
@@ -821,7 +822,12 @@ fn component_float<T: Read + Seek>(
                 c.push(F64PromoteF32);
             } else if ty != 4 {
                 scale(I, l, c)?;
-                c.extend([F32Mul, F32Const(0.5f32.into()), F32Add, I32TruncSatF32S]);
+                c.extend([F32Mul, F32Const(0.5f32.into()), F32Add]);
+                c.push(if ty == 3 {
+                    I32TruncSatF32U
+                } else {
+                    I32TruncSatF32S
+                });
             }
             if single {
                 if ty != 3 {

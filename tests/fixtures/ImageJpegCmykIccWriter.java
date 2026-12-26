@@ -195,6 +195,13 @@ public class ImageJpegCmykIccWriter {
             ByteBuffer.wrap(device).putInt(64, i);
             write("float" + i + ".jpg", 0, device);
         }
+        // Keep the perceptual pair and independently omit relative tables.
+        for (int i = 0; i < 3; i++) {
+            byte[] data = floatingProfile(false, false);
+            if ((i & 1) == 0) data[132 + 3 * 12 + 3] = '2';
+            if ((i & 2) == 0) data[132 + 4 * 12 + 3] = '2';
+            write("partial" + i + ".jpg", 0, data);
+        }
         write("matrix.jpg", 2, floatingProfile(true, false));
         write("curves.jpg", 0, floatingProfile(false, true));
         write("lab.jpg", 0, profile(false, false));

@@ -219,6 +219,61 @@ pub(super) struct Endpoint {
     pub(super) socket: u32,
 }
 
+// JRMP's native I/O cannot run a JSSE key or trust manager callback.
+// Finish the handshake in the guest before passing the socket to the host,
+// including the connection used to register a distributed GC lease.
+pub(super) fn prepare_transport<R: Read + Seek>(
+    socket: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    use crate::wasm::bytecode::crypto::Class::{SslSocket, SslSocketImpl};
+    let tls = l.classes.load_builtin(Builtin::Crypto(SslSocketImpl));
+    let timeout = virtual_call(SOCKET, "getSoTimeout", "()I", l)?;
+    let set_timeout = virtual_call(SOCKET, "setSoTimeout", "(I)V", l)?;
+    let start = virtual_call(Builtin::Crypto(SslSocket), "startHandshake", EMPTY, l)?;
+    // Keep shorter application timeouts. Restore the original value before
+    // yielding the connected socket to JRMP.
+    const LIMIT_MS: i32 = 10_000;
+    c.extend([
+        W::LocalGet(socket),
+        W::RefTestNonNull(wasm_encoder::HeapType::Concrete(tls)),
+        W::If(BlockType::Empty),
+        W::Block(BlockType::Empty),
+    ]);
+    exceptions::open_catch(c);
+    c.extend([
+        W::LocalGet(socket),
+        W::LocalGet(socket),
+        W::Call(timeout),
+        W::LocalGet(socket),
+        W::Call(timeout),
+        W::I32Const(1),
+        W::I32Sub,
+        W::I32Const(LIMIT_MS),
+        W::I32GeU,
+        W::If(BlockType::Empty),
+        W::LocalGet(socket),
+        W::I32Const(LIMIT_MS),
+        W::Call(set_timeout),
+        W::End,
+        W::LocalGet(socket),
+        W::Call(start),
+        W::Call(set_timeout),
+        W::Br(2),
+    ]);
+    exceptions::close_catch(c);
+    // Keep the handshake exception on the stack while releasing the socket.
+    c.extend([
+        W::LocalGet(socket),
+        W::Call(virtual_call(SOCKET, "close", EMPTY, l)?),
+        W::Throw(exceptions::TAG),
+        W::End,
+        W::End,
+    ]);
+    Ok(())
+}
+
 impl Endpoint {
     pub(super) fn connect<R: Read + Seek>(
         &self,
@@ -273,8 +328,9 @@ impl Endpoint {
                 l,
             )?),
             W::LocalSet(socket),
-            W::Br(2),
         ]);
+        prepare_transport(socket, l, c)?;
+        c.push(W::Br(2));
         exceptions::close_catch(c);
         c.push(W::LocalSet(socket));
         let refused = Builtin::Crypto(crate::wasm::bytecode::crypto::Class::ConnectException);
@@ -526,8 +582,11 @@ fn pack_stub<R: Read + Seek>(
     reject(builtin(MarshalException), l, c);
     c.push(W::LocalGet(tmp));
     field(ty, FACTORY, value, c);
+    c.push(W::RefNull(wasm_encoder::RefType::EXTERNREF.heap_type));
+    field(ty, FACTORY, value, c);
     c.extend([
-        W::RefNull(wasm_encoder::RefType::EXTERNREF.heap_type),
+        W::RefIsNull,
+        W::I32Eqz,
         W::StructNew(l.builtin_instance(builtin(NetworkRef))),
         W::StructNew(l.builtin_instance(builtin(RegistryStub))),
         W::LocalSet(value),
@@ -811,6 +870,12 @@ impl Action {
                 // the socket used to contact the registry.
                 c.extend([
                     W::LocalGet(index),
+                    W::I32Eqz,
+                    W::I32Eqz,
+                    W::LocalSet(port),
+                    W::LocalGet(index),
+                    W::I32Const(crate::wasm::archive_runtime::rmi::LOOKUP_TLS),
+                    W::I32Eq,
                     W::If(BlockType::Empty),
                     W::StructNewDefault(l.builtin_instance(network::TLS_FACTORY)),
                     W::LocalSet(bindings),
@@ -828,6 +893,7 @@ impl Action {
                     index,
                     target_host,
                     bindings,
+                    port,
                     |reference, l, c| endpoint.acknowledge(class, uid, Some(reference), l, c),
                     l,
                     c,

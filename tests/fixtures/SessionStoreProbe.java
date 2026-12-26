@@ -15,6 +15,8 @@ import java.util.Optional;
 @jakarta.annotation.security.DeclareRoles("reader")
 @WebServlet("/")
 public class SessionStoreProbe extends HttpServlet {
+    private static boolean rejectNext;
+    private static int attempts;
     @Dependent
     public static class Provider {
         @Produces @Named("fixture") Template store() { return new Store(); }
@@ -30,6 +32,11 @@ public class SessionStoreProbe extends HttpServlet {
         public <T> QueryMapper.MapperDeleteFrom delete(Class<T> type) { throw new UnsupportedOperationException(); }
         private final SessionBackend backend = new SessionBackend();
         public <T> T insert(T row) {
+            attempts++;
+            if (rejectNext) {
+                rejectNext = false;
+                throw new IllegalStateException("fixture write rejected");
+            }
             Class<?> type = row.getClass();
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();
             try (DataOutputStream out = new DataOutputStream(buffer)) {
@@ -71,6 +78,26 @@ public class SessionStoreProbe extends HttpServlet {
         String path = req.getRequestURI();
         HttpSession s = req.getSession("/set".equals(path) || "/scalars".equals(path));
         if (s == null) { res.getWriter().print("missing"); return; }
+        if ("/sync".equals(path)) {
+            int before = attempts;
+            s.setAttribute("n", 43);
+            if (attempts != ++before) throw new AssertionError("set");
+            s.removeAttribute("n");
+            if (attempts != ++before) throw new AssertionError("remove");
+            s.setAttribute("n", 42);
+            if (attempts != ++before) throw new AssertionError("restore");
+            s.setMaxInactiveInterval(1800);
+            if (attempts != ++before) throw new AssertionError("timeout");
+            rejectNext = true;
+            try {
+                s.setAttribute("n", 99);
+                throw new AssertionError("write failure missing");
+            } catch (IllegalStateException expected) {
+                if (req.getSession(false) != null) throw new AssertionError("stale cache");
+            }
+            res.getWriter().print("rejected");
+            return;
+        }
         if ("/login".equals(path) || "/identity".equals(path)) {
             if ("/login".equals(path)) req.login("session-user", "fixture");
             res.getWriter().print(req.getRemoteUser() + "/" + (req.getUserPrincipal() != null)

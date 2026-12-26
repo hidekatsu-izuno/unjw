@@ -235,7 +235,7 @@ fn canonical<R: Read + Seek>(
     code.push(W::End);
 
     let array = linker.classes.load("[Ljava/time/temporal/WeekFields;")?;
-    let cache = linker.global(Value::Ref(array));
+    let cache = linker.builtin_global("java/time/temporal/WeekFields/cache", Value::Ref(array));
     linker.builtin_instance(WeekFields);
     code.extend([
         W::GlobalGet(cache),

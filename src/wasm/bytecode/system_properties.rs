@@ -57,7 +57,7 @@ pub(super) fn environment<R: Read + Seek>(
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
     let map = linker.classes.load_builtin(UNMODIFIABLE_MAP);
-    let cache = linker.global(Value::Ref(map));
+    let cache = linker.builtin_global("java/lang/System/environment", Value::Ref(map));
     code.extend([W::GlobalGet(cache), W::RefIsNull, W::If(BlockType::Empty)]);
     fill_snapshot(from, Snapshot::Environment, linker, code)?;
     let wrap = linker.call(

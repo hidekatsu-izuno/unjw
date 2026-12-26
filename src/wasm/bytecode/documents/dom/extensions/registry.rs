@@ -5,7 +5,8 @@ pub(super) fn provider<R: Read + Seek>(i: usize, l: &mut Linker<R>, c: &mut Code
     let g = if let Some(g) = l.dom_providers[i] {
         g
     } else {
-        let g = l.global(Value::Ref(class));
+        let key = format!("org/w3c/dom/bootstrap/DOMImplementationRegistry/provider/{i}");
+        let g = l.builtin_global(&key, Value::Ref(class));
         l.dom_providers[i] = Some(g);
         g
     };

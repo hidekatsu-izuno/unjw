@@ -274,7 +274,7 @@ pub(super) fn link<T: 'static>(
             // and an optional factory name. Both are checked by the guest
             // before it reads the original stream with all handles intact.
             let (stub, factory) = if let Some((interfaces, payload)) = proxy_parts(response) {
-                if let Some((host, port, id, tls)) = reference(payload) {
+                if let Some((host, port, id, transport)) = reference(payload) {
                     let Some(token) = ref_token(&host, port, &id) else {
                         return Ok((DECODE, None, 0, None, None, 0));
                     };
@@ -285,7 +285,7 @@ pub(super) fn link<T: 'static>(
                         0,
                         Some(names),
                         Some(bytes_array(&mut caller, &bytes, &token)?),
-                        i32::from(tls),
+                        transport,
                     ));
                 }
                 let Some(name) = application_factory(payload) else {
@@ -442,9 +442,9 @@ fn write_blocks(request: &mut Vec<u8>, data: &[u8]) {
 }
 
 fn read_stub(bytes: &[u8]) -> Option<(Vec<u16>, i32, bool)> {
-    let (host, port, id, tls) =
+    let (host, port, id, transport) =
         reference(bytes.strip_prefix(REGISTRY_DESC)?.strip_prefix(STUB_BASE)?)?;
-    (id == [0; 22]).then_some((host, port, tls))
+    (id == [0; 22]).then_some((host, port, transport == abi::rmi::LOOKUP_TLS))
 }
 
 // Generated stubs have no persistent fields and extend RemoteStub
@@ -473,11 +473,7 @@ fn static_stub(bytes: &[u8]) -> Option<(Vec<u16>, Option<Vec<u16>>)> {
 // Only accept the fieldless JDK TLS factory with a null codebase.
 const TLS_FACTORY: &[u8] = b"\x73\x72\x00\x27javax.rmi.ssl.SslRMIClientSocketFactory\x8c\xaa\xb4\xbb\x81\x85\x25\x0f\x02\x00\x00\x70\x78\x70";
 
-fn reference(bytes: &[u8]) -> Option<(Vec<u16>, i32, [u8; 22], bool)> {
-    reference_with_flag(bytes, 1)
-}
-
-fn reference_with_flag(mut bytes: &[u8], flag: u8) -> Option<(Vec<u16>, i32, [u8; 22], bool)> {
+fn reference(mut bytes: &[u8]) -> Option<(Vec<u16>, i32, [u8; 22], i32)> {
     let mut factory_at = None;
     let mut data = Vec::new();
     loop {
@@ -500,14 +496,21 @@ fn reference_with_flag(mut bytes: &[u8], flag: u8) -> Option<(Vec<u16>, i32, [u8
     if !bytes.is_empty() {
         return None;
     }
-    let mut data = if let Some(offset) = factory_at {
+    let (mut data, transport) = if let Some(offset) = factory_at {
         if data.len() != offset + 23 {
             return None;
         }
-        data.strip_prefix(b"\x00\x0bUnicastRef2\x01")?
+        (
+            data.strip_prefix(b"\x00\x0bUnicastRef2\x01")?,
+            abi::rmi::LOOKUP_TLS,
+        )
+    } else if let Some(rest) = data.strip_prefix(b"\x00\x0aUnicastRef") {
+        (rest, 0)
     } else {
-        data.strip_prefix(b"\x00\x0aUnicastRef")
-            .or_else(|| data.strip_prefix(b"\x00\x0bUnicastRef2\x00"))?
+        (
+            data.strip_prefix(b"\x00\x0bUnicastRef2\x00")?,
+            abi::rmi::LOOKUP_REF2_PLAIN,
+        )
     };
     let length = usize::from(u16::from_be_bytes(data.split_off(..2)?.try_into().ok()?));
     let host = unjw::java::modified_utf8(data.split_off(..length)?).ok()?;
@@ -516,16 +519,11 @@ fn reference_with_flag(mut bytes: &[u8], flag: u8) -> Option<(Vec<u16>, i32, [u8
         || host.contains(&0)
         || !(1..=65535).contains(&port)
         || data.len() != 23
-        || data[22] != flag
+        || data[22] != 1
     {
         return None;
     }
-    Some((
-        host,
-        port,
-        data[..22].try_into().ok()?,
-        factory_at.is_some(),
-    ))
+    Some((host, port, data[..22].try_into().ok()?, transport))
 }
 
 fn encode_name(name: Vec<u16>) -> Vec<u8> {

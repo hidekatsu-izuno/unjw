@@ -143,19 +143,11 @@ pub(super) fn emit<R: Read + Seek>(
             super::super::super::remote::check_keys(1, 2, 3, l, c)?;
             c.push(End);
             discovery::resolve(class, l, c)?;
-            // Archive-local endpoints cannot present an SSL UnicastRef2. Reject
-            // requests for checked stubs before handing credentials to newClient.
+            const CHECK_STUB: u32 = 9;
             setting(class, "jmx.remote.x.check.stub", l, c)?;
             directory::boolean(l, c)?;
-            c.push(If(E));
-            exceptions::throw_new_with_message(
-                l.exception(Builtin::SecurityException),
-                Call(word(
-                    "Expecting a javax.management.remote.rmi.RMIServerImpl_Stub stub!",
-                    l,
-                )),
-                c,
-            );
+            c.extend([LocalTee(CHECK_STUB), If(E)]);
+            rmi::check_jmx_stub(class, directory::TARGET, wire(ServerStub), 3, l, c)?;
             c.extend([End, LocalGet(directory::TARGET)]);
             setting(class, "jmx.remote.credentials", l, c)?;
             c.extend([
@@ -169,6 +161,9 @@ pub(super) fn emit<R: Read + Seek>(
                 RefIsNull,
             ]);
             reject("No client connection", l, c);
+            c.extend([LocalGet(CHECK_STUB), If(E)]);
+            rmi::check_jmx_stub(class, 2, wire(ConnectionStub), 3, l, c)?;
+            c.push(End);
             c.extend([
                 LocalGet(2),
                 Call(virtual_call(CHANNEL, "getConnectionId", STR, l)?),
@@ -186,7 +181,7 @@ pub(super) fn emit<R: Read + Seek>(
             ]);
             notify(class, true, 2, l, c)?;
             let mut locals = vec![PAYLOAD; 6];
-            locals.push(ValType::I32);
+            locals.extend([ValType::I32, ValType::I32]);
             return Ok(locals);
         }
         ClientId | ClientViewGet => {

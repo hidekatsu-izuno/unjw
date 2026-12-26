@@ -15,3 +15,15 @@ branch=${f:contains('abc', 'b') ? 'yes' : 1%0}|${f:length(f:split('a,b', ',')) e
 escape=${f:escapeXml('a&<b>😀')}:<c:out value="quote'&amp;"/>:<c:out value="${param.x}" escapeXml="${param.x ne 'abc'}"/>
 <c:set var="first" value="${1.8}"/><c:set var="last" value="${4294967299}"/>
 range=${f:substring('abcd',first,last)}:${f:substring('abcd',1.8,4294967299)}
+<c:catch var="badIndex">${f:substring('abcd','1.8',3)}</c:catch>index=[${badIndex}|${badIndex.cause}]
+<c:catch var="badIndex">${f:substring('abcd',1,true)}</c:catch>end=[${badIndex}|${badIndex.cause}]
+<c:set var="number" value="${123}"/>
+<c:catch var="badLength">${f:length(123)}</c:catch>integer=[${badLength}|${badLength.cause}]
+<c:catch var="badLength">${f:length(number)}</c:catch>saved=[${badLength}|${badLength.cause}]
+<c:catch var="badLength">${f:length(true)}</c:catch>boolean=[${badLength}|${badLength.cause}]
+<c:catch var="badLength">${f:length(f:indexOf('abc','b'))}</c:catch>nested=[${badLength}|${badLength.cause}]
+<c:catch var="badJoin">${f:join('abc', ',')}</c:catch>scalar=[${badJoin}|${badJoin.cause}]
+<c:catch var="badJoin">${f:join([1,2,3], ',')}</c:catch>list=[${badJoin}|${badJoin.cause}]
+<c:catch var="badJoin">${f:join(number, ',')}</c:catch>savedJoin=[${badJoin}|${badJoin.cause}]
+joined=[${f:join(null, ',')}:${f:join('', ',')}:${f:join(paramValues.x, ',')}]
+lengths=${f:length(null)}:${f:length('123')}:${f:length(paramValues.x)}:${f:length([1,2,3])}

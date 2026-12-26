@@ -46,9 +46,14 @@ pub(super) fn probe<R: Read + Seek>(
         W::Call(has_next),
         W::I32Eqz,
         W::BrIf(1),
-        W::LocalGet(LIST),
         W::LocalGet(CURSOR),
         W::Call(next),
+        W::LocalSet(RESULT),
+    ]);
+    linker.publish_shared_object(RESULT, code);
+    code.extend([
+        W::LocalGet(LIST),
+        W::LocalGet(RESULT),
         W::Call(virtual_call(list, "add", "(Ljava/lang/Object;)Z", linker)?),
         W::Drop,
         W::Br(0),

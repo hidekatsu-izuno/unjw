@@ -2,9 +2,11 @@
 
 #[cfg(feature = "compiler")]
 mod binary_component;
+mod connection_drivers;
 
 use std::{
     collections::VecDeque,
+    ops::ControlFlow::{Break, Continue},
     path::PathBuf,
     pin::Pin,
     sync::{
@@ -73,15 +75,21 @@ pub(super) fn serve(
     tls: Option<Tls>,
     cache: Option<&super::aot_cache::Cache>,
 ) -> Result<()> {
-    tokio::runtime::Builder::new_multi_thread()
+    let routes = binary_servlet::routes(bytes);
+    let mut builder = tokio::runtime::Builder::new_multi_thread();
+    if routes.is_some() {
+        // The listener and Java callbacks stay here. Each connection runs
+        // with the I/O driver that owns its socket.
+        builder.worker_threads(1);
+    }
+    builder
         .enable_all()
         .build()?
         .block_on(async {
             let listener = TcpListener::bind(addr)
                 .await
                 .context("binding HTTP listener")?;
-            let (deployment, mut binary_runner) = if let Some(routes) = binary_servlet::routes(bytes)
-            {
+            let (deployment, mut binary_runner) = if let Some(routes) = routes {
                 let instance = tokio::task::block_in_place(|| {
                     binary_servlet::Deployment::instantiate(
                         bytes,
@@ -131,6 +139,9 @@ pub(super) fn serve(
             };
             let (shutdown, _) = watch::channel(false);
             let mut connections = JoinSet::new();
+            let mut drivers = binary_runner.as_ref().map(|_| {
+                connection_drivers::Drivers::new(super::compute::cpu_limit())
+            });
             let mut maintenance = time::interval(Duration::from_secs(1));
             maintenance.set_missed_tick_behavior(MissedTickBehavior::Skip);
             let signal = shutdown_signal();
@@ -161,7 +172,7 @@ pub(super) fn serve(
                         let deployment = deployment.clone();
                         let tls = tls.clone();
                         let mut stopping = shutdown.subscribe();
-                        connections.spawn(async move {
+                        let serve = move |stream| async move {
                             if let Some(tls) = tls {
                                 let accepted = tokio::select! {
                                     _ = stopping.changed() => return,
@@ -179,7 +190,14 @@ pub(super) fn serve(
                                 let sockets = SocketConnection::new(peer, local, false);
                                 serve_client(stream, None, sockets, deployment, stopping).await;
                             }
-                        });
+                        };
+                        if let Some(drivers) = &mut drivers {
+                            if let Err(error) = drivers.spawn(&mut connections, stream, serve) {
+                                eprintln!("error registering HTTP connection {peer}: {error}");
+                            }
+                        } else {
+                            connections.spawn(serve(stream));
+                        }
                     }
                 }
             };
@@ -226,7 +244,20 @@ async fn serve_client<S>(
             _ => Some(binary_servlet::ConnectionObject::default()),
         };
         let tls_attributes = tls.as_ref().and_then(|tls| tls.attributes.clone());
-        let service = service_fn(move |mut request: Request<_>| {
+        let dispatch = move |mut request: Request<hyper::body::Incoming>| {
+            // Static responses need neither request extensions nor a worker
+            // message. Resolve the route once, before cloning connection state.
+            let prepared = match &deployment {
+                Serving::Binary(worker) => {
+                    if close.requested() {
+                        return Break(Err(std::io::ErrorKind::ConnectionAborted.into()));
+                    }
+                    let start = super::compute::TRACE.then(std::time::Instant::now);
+                    Some((worker.ingress.prepare(&request)?, start))
+                }
+                #[cfg(feature = "compiler")]
+                _ => None,
+            };
             let deployment = deployment.clone();
             let upgrade = upgrade.clone();
             request.extensions_mut().insert(sockets);
@@ -242,15 +273,24 @@ async fn serve_client<S>(
                 hyper::Version::HTTP_10 | hyper::Version::HTTP_11
             );
             let response = http1.then(|| close.clone());
-            async move {
+            Continue(Box::pin(async move {
                 if let Some(close) = &response {
                     close.begin_response();
                 }
-                let result = deployment.handle(request, upgrade).await;
+                let result = deployment.handle(request, upgrade, prepared).await;
                 if let Some(close) = response {
                     close.headers_ready();
                 }
                 result
+            }))
+        };
+        let service = service_fn(move |request| {
+            let action = dispatch(request);
+            async move {
+                match action {
+                    Continue(pending) => pending.await,
+                    Break(response) => response,
+                }
             }
         });
         macro_rules! drive {
@@ -625,6 +665,7 @@ impl Serving {
         self,
         request: Request<hyper::body::Incoming>,
         upgrade: mpsc::UnboundedSender<binary_servlet::Handshake>,
+        prepared: Option<(binary_servlet::Prepared, Option<std::time::Instant>)>,
     ) -> std::io::Result<Response<WasiBody>> {
         match self {
             #[cfg(feature = "compiler")]
@@ -636,12 +677,21 @@ impl Serving {
             )
             .await),
             Self::Binary(worker) => {
-                serve_binary(worker, request.map(RequestBodyKind::Hyper), Some(upgrade)).await
+                let (route, start) = prepared.expect("binary ingress prepared the request");
+                enqueue_binary(
+                    worker,
+                    request.map(RequestBodyKind::Hyper),
+                    Some(upgrade),
+                    route,
+                    start,
+                )
+                .await
             }
         }
     }
 }
 
+#[cfg(feature = "compiler")]
 async fn serve_binary(
     worker: BinaryWorker,
     request: Request<RequestBodyKind>,
@@ -652,6 +702,16 @@ async fn serve_binary(
         std::ops::ControlFlow::Continue(prepared) => prepared,
         std::ops::ControlFlow::Break(response) => return response,
     };
+    enqueue_binary(worker, request, upgrade, prepared, start).await
+}
+
+async fn enqueue_binary(
+    worker: BinaryWorker,
+    request: Request<RequestBodyKind>,
+    upgrade: Option<mpsc::UnboundedSender<binary_servlet::Handshake>>,
+    prepared: binary_servlet::Prepared,
+    start: Option<std::time::Instant>,
+) -> std::io::Result<Response<WasiBody>> {
     let ready = start.map(|start| (start, std::time::Instant::now()));
     let Ok(permit) = worker.admission.acquire_owned().await else {
         return Ok(empty_response(StatusCode::SERVICE_UNAVAILABLE));

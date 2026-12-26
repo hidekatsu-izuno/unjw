@@ -137,6 +137,11 @@ pub(super) fn emit<R: Read + Seek>(
             W::Call(put),
             W::Drop,
         ]);
+        let chars = linker.classes.load("[C")?;
+        for slot in [0, 1] {
+            code.extend(standard::text(slot, linker.runtime_string(), chars));
+        }
+        code.push(W::Call(linker.import(Import::SecurityPropertyChanged)));
         return Ok(vec![PAYLOAD, ValType::I32]);
     }
     let get = virtual_call(

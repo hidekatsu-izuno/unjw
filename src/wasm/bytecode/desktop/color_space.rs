@@ -558,6 +558,10 @@ fn convert<R: Read + Seek>(
     ]);
     throw(Builtin::Desktop(ProfileDataException), linker, code);
     code.extend([
+        End, LocalGet(1), cast(floats), ArrayLen, I32Eqz, If(BlockType::Empty),
+    ]);
+    throw(Builtin::Desktop(CmmException), linker, code);
+    code.extend([
         End, LocalGet(1), Return, End,
         LocalGet(profile), RefCastNullable(HeapType::Concrete(linker.classes.load("[B")?)),
     ]);

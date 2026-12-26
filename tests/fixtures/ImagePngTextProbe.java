@@ -48,6 +48,13 @@ public class ImagePngTextProbe {
         "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAGnNQTFRXaWRlABAACwEAAcX/////ADUADRDhgAAAAvauvQwAAAALSURBVHicY2AAAwAABwABsoas9AAAAABJRU5ErkJggg==",
         "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAMAAADD/I+4AAAABlBMVEUAAQIDBAUkTtcmAAAAFnNQTFRQYWxldHRl6QAIA2NN/7sSBQsNAAARHoRrfQAAABpzUExUV2lkZQAQAAsBAAHF/////wA1AA0Q4YAAAAL2rr0MAAAAC0lEQVR4nGNgYAQAAAQAAr96P0oAAAAASUVORK5CYII=",
         "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD3NQTFRCYWQABAAAAAAAAAAAAABMtCw3AAAAC0lEQVR4nGNgAAMAAAcAAbKGrPQAAAAASUVORK5CYII=",
+        // Palette histograms with unsigned frequencies.
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABAQMAAADO7O3JAAAABlBMVEUAAQIDBAUkTtcmAAAABGhJU1T//wAB56xFFQAAAApJREFUeJxjYAAAAAIAAUivpHEAAAAASUVORK5CYII=",
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABAgMAAACJTJcZAAAADFBMVEUAAQIDBAUGBwgJCgvcTDicAAAACGhJU1T//wABAACAADeNK+8AAAAKSURBVHicY2AAAAACAAFIr6RxAAAAAElFTkSuQmCC",
+        // Gray, gray with alpha, and 16-bit RGBA backgrounds.
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABBAAAAAAUuc1XAAAAAmJLR0QACdNRm5YAAAAKSURBVHicY2AAAAACAAFIr6RxAAAAAElFTkSuQmCC",
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAQAAABeK7cBAAAAAmJLR0QAj9eKvYMAAAALSURBVHicY2AAAgAABQABel6rPwAAAABJRU5ErkJggg==",
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABEAYAAACksqPJAAAABmJLR0QBAQgB//91LxFNAAAAC0lEQVR4nGNgQAMAABEAAe4mBk8AAAAASUVORK5CYII=",
         // RGB and palette background, including transparency reordering.
         "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAABmJLR0QACwAWACHaUUXyAAAAC0lEQVR4nGNgAAMAAAcAAbKGrPQAAAAASUVORK5CYII=",
         "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAMAAADD/I+4AAAABlBMVEUAAQIDBAUkTtcmAAAAAWJLR0QB/wIt3gAAAAtJREFUeJxjYGAEAAAEAAK/ej9KAAAAAElFTkSuQmCC",
@@ -73,7 +80,7 @@ public class ImagePngTextProbe {
     }
     static void tree(Node n) {
         String name = n.getNodeName();
-        if (name.startsWith("sPLT") || name.equals("iCCP") || name.startsWith("sBIT") || name.equals("SignificantBitsPerSample")
+        if (name.startsWith("hIST") || name.startsWith("sPLT") || name.equals("iCCP") || name.startsWith("sBIT") || name.equals("SignificantBitsPerSample")
                 || name.startsWith("bKGD") || name.startsWith("Background") || (name.equals("PLTEEntry") && Integer.parseInt(n.getAttributes().getNamedItem("index").getNodeValue()) < 2)
                 || name.equals("cHRM") || name.equals("gAMA") || name.equals("Gamma") || name.equals("sRGB")
                 || name.equals("tIME") || name.equals("Document") || name.equals("ImageCreationTime")
@@ -114,7 +121,7 @@ public class ImagePngTextProbe {
         ImageWriter writer = ImageIO.getImageWritersByFormatName("png").next();
         boolean background = args.length > 0 && args[0].equals("background");
         for (int j = 0; j < DATA.length; j++) {
-            if ((j >= DATA.length - 3) != background) continue;
+            if (background ? j < DATA.length - 8 : j == DATA.length - 1) continue;
             byte[] bytes = java.util.Base64.getDecoder().decode(DATA[j]);
             for (boolean ignore : new boolean[]{false, true}) {
                 System.out.print(j + "/" + ignore);

@@ -401,6 +401,7 @@ fn emit_filter_coordinates<R: Read + Seek>(
     const FILTER: u32 = 7;
     const FT: u32 = 8;
     const TEMP: u32 = 9;
+    const GUARDED: u32 = 10;
 
     let classes = linker.classes.load("[Ljava/lang/Class;")?;
     let mh_array = linker.classes.load("[Ljava/lang/invoke/MethodHandle;")?;
@@ -420,10 +421,10 @@ fn emit_filter_coordinates<R: Read + Seek>(
         cast(mh_array),
         W::ArrayLen,
         W::LocalSet(FLEN),
-        // Reject pos < 0, pos >= K, or flen > K - pos
+        // Reject pos < 0, pos > K, or flen > K - pos
         W::LocalGet(1),
         W::LocalGet(K),
-        W::I32GeU,
+        W::I32GtU,
         W::LocalGet(FLEN),
         W::LocalGet(K),
         W::LocalGet(1),
@@ -440,6 +441,10 @@ fn emit_filter_coordinates<R: Read + Seek>(
         W::LocalGet(0),
         W::Return,
         W::End,
+        // Keep the checked handles without modifying the caller's array.
+        W::LocalGet(FLEN),
+        W::ArrayNewDefault(mh_array),
+        W::LocalSet(GUARDED),
         W::I32Const(0),
         W::LocalSet(IDX),
         W::Block(BlockType::Empty),
@@ -457,6 +462,11 @@ fn emit_filter_coordinates<R: Read + Seek>(
     nonnull(FILTER, linker, code);
     code.extend([W::LocalGet(FILTER), W::Call(check), W::LocalSet(FILTER)]);
     code.extend([
+        W::LocalGet(GUARDED),
+        cast(mh_array),
+        W::LocalGet(IDX),
+        W::LocalGet(FILTER),
+        W::ArraySet(mh_array),
         W::LocalGet(FILTER),
         W::Call(mh_type),
         W::LocalTee(FT),
@@ -505,9 +515,7 @@ fn emit_filter_coordinates<R: Read + Seek>(
         W::I32Const(FILTER_COORDINATES),
         W::LocalGet(0),
         W::LocalGet(1),
-        // OpenJDK 25 validates each filter but retains the original array
-        // for filterArguments. An indirect filter can propagate checked exceptions.
-        W::LocalGet(2),
+        W::LocalGet(GUARDED),
         W::RefNull(NULL_REF),
     ]);
     finish_adapter(linker, code)?;
@@ -520,6 +528,7 @@ fn emit_filter_coordinates<R: Read + Seek>(
         PAYLOAD,      // 7 FILTER
         PAYLOAD,      // 8 FT
         PAYLOAD,      // 9 TEMP
+        PAYLOAD,      // 10 GUARDED
     ])
 }
 
@@ -554,7 +563,7 @@ fn emit_insert_coordinates<R: Read + Seek>(
         W::LocalSet(VLEN),
         W::LocalGet(1),
         W::LocalGet(K),
-        W::I32GeU,
+        W::I32GtU,
         W::LocalGet(VLEN),
         W::LocalGet(K),
         W::LocalGet(1),
@@ -570,6 +579,25 @@ fn emit_insert_coordinates<R: Read + Seek>(
         W::If(BlockType::Empty),
         W::LocalGet(0),
         W::Return,
+        W::End,
+        W::I32Const(0),
+        W::LocalSet(IDX),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(2),
+        cast(storage),
+        W::LocalGet(IDX),
+        W::ArrayGet(storage),
+        W::LocalSet(TEMP),
+    ]);
+    nonnull(TEMP, linker, code);
+    code.extend([
+        W::LocalGet(IDX),
+        W::I32Const(1),
+        W::I32Add,
+        W::LocalTee(IDX),
+        W::LocalGet(VLEN),
+        W::I32LtU,
+        W::BrIf(0),
         W::End,
         // Validate values eagerly using MethodHandles.insertArguments on empty((OLD_COORDS)void)
         W::Call(VOID.mirror(linker)),
@@ -864,10 +892,10 @@ fn emit_collect_coordinates<R: Read + Seek>(
     reject(Builtin::IllegalArgumentException, linker, code);
     code.extend([
         W::Else,
-        // Void: pos must be in 0..K
+        // Void filters can append coordinates after the final argument.
         W::LocalGet(1),
         W::LocalGet(K),
-        W::I32GeU,
+        W::I32GtU,
     ]);
     reject(Builtin::IllegalArgumentException, linker, code);
     code.extend([

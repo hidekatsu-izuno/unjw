@@ -71,7 +71,7 @@ pub(super) fn prefix(units: &[u16], release: i32) -> Option<&'static str> {
         [b'G', b'I', b'F', b'8', ..] => "image/gif",
         [b'#', b'd', b'e', b'f', ..] => "image/x-bitmap",
         _ if data.starts_with(b"! XPM2") => "image/x-pixmap",
-        _ if data.starts_with(b"RIFF") => "audio/x-wav",
+        _ if data.starts_with(b"RIFF") && data.get(8..12) == Some(b"WAVE") => "audio/x-wav",
         _ if data.starts_with(b".snd") || data.starts_with(b"dns.") => "audio/basic",
         _ if [
             b"<!".as_slice(),

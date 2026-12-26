@@ -29,7 +29,7 @@ pub(in crate::runtime_cli::archive::filesystem::zip_file) fn chains<T: 'static>(
     let Some(entry) = plan.entry(&name) else {
         return Ok(None);
     };
-    let signers = entry.signers.clone();
+    let signers = entry.chains();
     materialize(&mut caller, outer, &inner, &certificate, signers).map(Some)
 }
 

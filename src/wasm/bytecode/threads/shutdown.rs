@@ -31,12 +31,12 @@ pub(in crate::wasm::bytecode) struct Globals {
 impl Globals {
     pub fn new<R: Read + Seek>(linker: &mut Linker<R>, status: u32) -> Self {
         Self {
-            phase: linker.global(Value::Int),
-            running: linker.global(Value::Int),
-            exit_pause: linker.global(Value::Int),
+            phase: linker.builtin_global("java/lang/Runtime/shutdownPhase", Value::Int),
+            running: linker.builtin_global("java/lang/Runtime/runningHooks", Value::Int),
+            exit_pause: linker.builtin_global("java/lang/Runtime/exitPause", Value::Int),
             status,
-            hooks: linker.global(Value::Ref(OBJECT)),
-            registered: linker.global(Value::Int),
+            hooks: linker.builtin_global("java/lang/Runtime/shutdownHooks", Value::Ref(OBJECT)),
+            registered: linker.builtin_global("java/lang/Runtime/registeredHooks", Value::Int),
         }
     }
 }
@@ -288,6 +288,8 @@ fn hook<R: Read + Seek>(
         W::GlobalSet(globals.hooks),
         W::End,
     ]);
+    // The main scheduler may run an override from the registering image.
+    linker.publish_shared_object(HOOK, code);
     array_ref(array, ARRAY, code);
     code.extend([
         W::LocalGet(COUNT),

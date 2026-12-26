@@ -212,11 +212,9 @@ pub(super) fn open<R: Read + Seek>(
         text(0, l, c)?;
         c.extend([
             I32Const(i32::from(default_cipher_order(l))),
-            Call(l.import(if peer_trust {
-                Import::TlsOpenWithPeerTrust
-            } else {
-                Import::TlsOpenWithCipherOrder
-            })),
+            I32Const(i32::from(peer_trust)),
+            I32Const(i32::from(l.classes.target_release())),
+            Call(l.import(Import::TlsOpenConfigured)),
             LocalSet(HANDLE),
         ]);
     } else {

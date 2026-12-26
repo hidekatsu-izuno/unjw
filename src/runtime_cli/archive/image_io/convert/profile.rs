@@ -336,19 +336,23 @@ pub(in crate::runtime_cli::archive::image_io) fn cmyk_color<T>(
     input.copy_f32_range_to_slice(&mut caller, 0, &mut values[..count])?;
     let size = profile.len(&caller)? as usize;
     let Some(result) = profile.with_i8_range(&mut caller, 0, size, |data| {
-        let pair = icc::Cmyk::parse_intent(data, endpoint != SRGB)?;
+        let Some(table) = icc::Cmyk::direction(data, endpoint != SRGB, reverse != 0).ok()? else {
+            // An empty result denotes an unavailable transform. Null remains
+            // reserved for invalid profile data in the guest ABI.
+            return Some(([0.; 4], 0));
+        };
         if reverse != 0 {
             let xyz = to_xyz(endpoint, input_samples(endpoint, [values[0], values[1], values[2]]));
-            let xyz = if pair.perceptual && endpoint == SRGB { perceptual_xyz(xyz) } else { xyz };
-            Some(pair.encode_xyz(xyz).map(|v| (v * 65535.).round() as f32 / 65535.))
+            let xyz = if data[8] == 4 && endpoint == SRGB { perceptual_xyz(xyz) } else { xyz };
+            Some((table.encode_xyz(xyz).map(|v| (v * 65535.).round() as f32 / 65535.), 4))
         } else {
             let inks = values.map(|x| ((x * 65535. + 0.5) as i32 as u16) as f64 / 65535.);
-            let xyz = pair.to_xyz(inks);
+            let xyz = table.to_xyz(inks);
             let [a, b, c] = output_samples(endpoint, encode_xyz(endpoint, xyz));
-            Some([a, b, c, 0.])
+            Some(([a, b, c, 0.], 3))
         }
     })? else { return Ok(None) };
-    let n = if reverse != 0 { 4 } else { 3 };
+    let (result, n) = result;
     let ty = input.ty(&caller)?;
     let pre = ArrayRefPre::new(&mut caller, ty);
     let out = ArrayRef::new(&mut caller, &pre, &Val::F32(0), n as u32)?;

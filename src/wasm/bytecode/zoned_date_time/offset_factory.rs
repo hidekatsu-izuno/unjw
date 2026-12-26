@@ -191,7 +191,7 @@ pub(super) fn seconds<R: Read + Seek>(
         W::End,
     ]);
     let array = linker.classes.load("[Ljava/time/ZoneOffset;")?;
-    let cache = linker.global(Value::Ref(array));
+    let cache = linker.builtin_global("java/time/ZoneOffset/secondsCache", Value::Ref(array));
     code.extend([
         W::GlobalGet(cache),
         W::RefIsNull,

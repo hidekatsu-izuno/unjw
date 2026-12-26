@@ -119,17 +119,10 @@ impl Method {
             Self::Global => {
                 let slot = linker.system_policy();
                 let runtime = linker.builtin_instance(Class::DefaultPolicy.builtin());
-                code.extend([
-                    W::GlobalGet(slot),
-                    W::RefIsNull,
-                    W::If(BlockType::Empty),
-                    W::StructNewDefault(runtime),
-                    W::GlobalSet(slot),
-                    W::End,
-                    W::GlobalGet(slot),
-                ]);
+                crate::wasm::bytecode::resource::load_or_init_default(runtime, slot, code);
             }
             Self::Install if legacy => {
+                linker.publish_shared_object(0, code);
                 code.extend([W::LocalGet(0), W::GlobalSet(linker.system_policy())])
             }
             Self::Install => exceptions::throw_new_with_message(

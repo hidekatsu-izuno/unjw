@@ -21,6 +21,24 @@ elif [[ ${1:-} == --archive-members ]]; then
     probe=DefinedArchiveMemberProbe
     bodies=(Reader)
     release=8
+elif [[ ${1:-} == --file-services ]]; then
+    shift
+    probe=DefinedFileServicesProbe
+    bodies=(Reader)
+elif [[ ${1:-} == --runtime-services ]]; then
+    shift
+    probe=DefinedRuntimeServicesProbe
+    bodies=(Reader)
+elif [[ ${1:-} == --enum-map ]]; then
+    shift
+    probe=DefinedEnumMapProbe
+    bodies=(Reader)
+    release=8
+elif [[ ${1:-} == --builtin-state ]]; then
+    shift
+    probe=DefinedBuiltinStateProbe
+    bodies=(Reader)
+    release=8
 elif [[ ${1:-} == --static-reference ]]; then
     shift
     probe=DefinedStaticReferenceProbe
@@ -37,7 +55,13 @@ elif [[ ${1:-} == --order ]]; then
     bodies=(Action Create Receiver)
     release=8
 fi
-javac --release "$release" -d "$work/c" "tests/fixtures/$probe.java"
+javac --release "$release" -Xlint:-options -d "$work/c" "tests/fixtures/$probe.java"
+if [[ $probe == DefinedFileServicesProbe ]]; then
+    javac --release "$release" -d "$work/c" tests/fixtures/FileSystemsProbe.java
+    mkdir -p "$work/c/META-INF/services"
+    echo 'FileSystemsProbe$ExtraProvider' > "$work/c/META-INF/services/java.nio.file.spi.FileSystemProvider"
+    echo 'DefinedFileServicesProbe$Detector' > "$work/c/META-INF/services/java.nio.file.spi.FileTypeDetector"
+fi
 for body in "${bodies[@]}"; do
     name=$body
     if [[ $body == Body ]]; then name=body; fi
@@ -53,7 +77,7 @@ for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ {sub(/^1\./, "", $3); print $3}')
     "$java" -jar "$work/app.jar" > "$work/reference"
-    "$cli" run --java-version "$version" "$work/app.jar" > "$work/actual"
+    "$cli" run --java-version "$version" --allow-dir "" "$work/app.jar" > "$work/actual"
     diff -u "$work/reference" "$work/actual"
     echo "PASS $probe (Java $version)"
 done

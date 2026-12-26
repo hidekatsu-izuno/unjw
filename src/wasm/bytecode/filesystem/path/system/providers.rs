@@ -548,6 +548,9 @@ pub(super) fn installed<R: Read + Seek>(
         W::LocalGet(ERROR),
         W::Call(add_set),
         W::If(BlockType::Empty),
+    ]);
+    linker.publish_shared_object(ENTRY, code);
+    code.extend([
         W::LocalGet(RESULT),
         W::LocalGet(ENTRY),
         W::Call(add_list),

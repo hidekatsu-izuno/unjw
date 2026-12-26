@@ -130,7 +130,7 @@ impl Method {
         match self {
             Self::Init(named, daemon) => initialize(class, named, daemon, linker, code),
             Self::Serial => {
-                let serial = linker.global(Value::Int);
+                let serial = linker.builtin_global("java/util/Timer/nextSerialNumber", Value::Int);
                 code.extend([
                     W::GlobalGet(serial),
                     W::GlobalGet(serial),

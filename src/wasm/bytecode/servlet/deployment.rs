@@ -677,6 +677,10 @@ impl Plan {
         self.listeners.has_attributes(scope)
     }
 
+    pub fn session_store_writer(&self) -> Option<(u32, u32)> {
+        self.session_store.as_ref().map(session_store::Adapter::writer)
+    }
+
     pub fn session_store_removal(&self) -> Option<(u32, u32)> {
         self.session_store.as_ref().map(session_store::Adapter::removal)
     }

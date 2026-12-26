@@ -183,6 +183,13 @@ pub(in crate::wasm::bytecode) fn factory<R: Read + Seek>(
                 code.push(W::StructNewDefault(target));
             }
             code.push(W::LocalSet(instance));
+            // JMXServiceURL.readObject uses -1 for a missing port. An explicit
+            // zero in the stream is valid and overwrites this sentinel.
+            if linker.classes.builtin(target)
+                == Some(crate::wasm::bytecode::language::management::jmx::metadata::SERVICE_URL)
+            {
+                put(target, 4, instance, [W::I32Const(-1)], &mut code);
+            }
             if let Some(parent) = parent {
                 invoke_parent(wire, parent, instance, linker, &mut code);
             } else {

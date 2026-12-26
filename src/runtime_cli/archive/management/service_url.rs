@@ -60,7 +60,12 @@ impl Address {
         } else {
             (0, suffix)
         };
-        Self::validate(protocol, host, port, path.encode_utf16().collect())
+        Self::validate(
+            &protocol.to_lowercase(),
+            host,
+            port,
+            path.encode_utf16().collect(),
+        )
     }
 
     fn parts(protocol: &str, host: &str, port: i32, path: Vec<u16>) -> Result<Self, String> {
@@ -78,11 +83,35 @@ impl Address {
         } else {
             host
         };
-        Self::validate(protocol, host, port, path)
+        Self::validate(&protocol.to_lowercase(), host, port, path)
+    }
+
+    // Serialized components are already in their stored form. Preserve the
+    // protocol's case and require unbracketed host names, even for IPv6.
+    fn restore(
+        protocol: Option<String>,
+        host: Option<String>,
+        port: i32,
+        path: Option<Vec<u16>>,
+    ) -> Result<Self, String> {
+        const INVALID: &str = "Trying to deserialize an invalid instance of JMXServiceURL";
+        let missing = [
+            protocol.is_none().then_some("protocol=null"),
+            host.is_none().then_some("host=null"),
+            path.is_none().then_some("urlPath=null"),
+        ];
+        let (Some(protocol), Some(host), Some(path)) = (protocol, host, path) else {
+            let fields = missing.into_iter().flatten().collect::<Vec<_>>().join(",");
+            return Err(format!("{INVALID}[{fields}]"));
+        };
+        if host.contains(['[', ']']) {
+            return Err(format!("Invalid host name: {host}"));
+        }
+        Self::validate(&protocol, &host, port, path)
+            .map_err(|detail| format!("{INVALID}: {detail}"))
     }
 
     fn validate(protocol: &str, host: &str, port: i32, path: Vec<u16>) -> Result<Self, String> {
-        let protocol = protocol.to_lowercase();
         if !protocol
             .as_bytes()
             .first()
@@ -101,7 +130,10 @@ impl Address {
             let (ip, zone) = host
                 .split_once('%')
                 .map_or((host, None), |(ip, zone)| (ip, Some(zone)));
-            if ip.parse::<Ipv6Addr>().is_err() || zone.is_some_and(|s| s.parse::<u32>().is_err()) {
+            if !ip
+                .parse::<Ipv6Addr>()
+                .is_ok_and(|addr| zone.is_none_or(|name| valid_scope(addr, name)))
+            {
                 return Err(format!("Bad IPv6 address: {host}"));
             }
         } else if !valid_host(host) {
@@ -117,7 +149,7 @@ impl Address {
             return Err(format!("Bad URL path: {}", String::from_utf16_lossy(&path)));
         }
         Ok(Self {
-            protocol,
+            protocol: protocol.into(),
             host: host.into(),
             port,
             path,
@@ -143,6 +175,27 @@ impl Address {
     }
 }
 
+fn valid_scope(address: Ipv6Addr, name: &str) -> bool {
+    if name.bytes().all(|b| b.is_ascii_digit()) {
+        return name.parse::<u32>().is_ok();
+    }
+    // Use the same permission-filtered snapshot as NetworkInterface. A
+    // scoped local address needs another address of its own scope on the NIC.
+    let prefix = address.segments()[0] & 0xffc0;
+    crate::runtime_cli::network::interfaces::records(false).is_ok_and(|interfaces| {
+        interfaces.iter().any(|interface| {
+            interface.name == name
+                && interface.addresses.iter().any(|binding| {
+                    let std::net::SocketAddr::V6(other) = binding.address else {
+                        return false;
+                    };
+                    !matches!(prefix, 0xfe80 | 0xfec0)
+                        || other.ip().segments()[0] & 0xffc0 == prefix
+                })
+        })
+    })
+}
+
 fn valid_host(host: &str) -> bool {
     // A dotted host with a numeric-leading final label must be IPv4.
     if let Some((_, last)) = host.rsplit_once('.')
@@ -162,6 +215,28 @@ fn valid_host(host: &str) -> bool {
 }
 
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+    linker.func_wrap(
+        MODULE,
+        Import::JmxRestoreUrl.name(),
+        |mut c: Caller<'_, T>,
+         template: GuestArray,
+         protocol: Option<GuestArray>,
+         host: Option<GuestArray>,
+         port: i32,
+         path: Option<GuestArray>|
+         -> Result<_> {
+            let address = Address::restore(
+                protocol.map(|a| string(&mut c, &a)).transpose()?,
+                host.map(|a| string(&mut c, &a)).transpose()?,
+                port,
+                path.map(|a| units(&mut c, &a)).transpose()?,
+            );
+            Ok(match address {
+                Ok(url) => (0, char_array(&mut c, &template, url.render())?),
+                Err(detail) => (1, char_array(&mut c, &template, detail.encode_utf16())?),
+            })
+        },
+    )?;
     linker.func_wrap(
         MODULE,
         Import::JmxServiceUrl.name(),

@@ -136,7 +136,10 @@ impl Method {
                     linker,
                 )?;
                 let decimal = decimal(class, linker)?;
-                let pool = linker.global(Value::Int);
+                let pool = linker.builtin_global(
+                    "java/util/concurrent/Executors$DefaultThreadFactory/poolNumber",
+                    Value::Int,
+                );
                 code.extend([
                     W::LocalGet(0),
                     cast(class),

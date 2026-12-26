@@ -33,13 +33,7 @@ pub(super) fn link(linker: &mut Linker<Host>) -> Result<()> {
                 if len <= 128 {
                     let mut ascii = [0u8; 128];
                     let is_ascii = array.with_i16_range(&mut caller, 0, len, |units| {
-                        for (dst, &u) in ascii[..len].iter_mut().zip(units) {
-                            if u >= 0x80 {
-                                return false;
-                            }
-                            *dst = u as u8;
-                        }
-                        true
+                        super::try_narrow_ascii(units, &mut ascii[..len])
                     })?;
                     if is_ascii {
                         let text = std::str::from_utf8(&ascii[..len]).expect("ASCII media type");
@@ -344,14 +338,26 @@ impl Exchange {
         let Ok(header) = HeaderValue::from_str(content_type) else {
             return false;
         };
+        let charset = charset_parameter(content_type);
         if self.output != Mode::Writer
-            && let Some(label) = charset_parameter(content_type)
+            && let Some(label) = charset
         {
             self.encoding.label = Some(label.encode_utf16().collect());
             self.encoding.explicit = true;
         }
+        // A single canonical charset needs no stripping and rebuilding.
+        // Once the writer is selected its encoding must still take precedence.
+        let canonical = match charset {
+            None => self.encoding.label.is_none(),
+            Some(label) => self.output != Mode::Writer
+                && content_type.split_once(';').is_some_and(|(_, field)| {
+                    field.strip_prefix("charset=") == Some(label)
+                }),
+        };
         self.headers.insert(header::CONTENT_TYPE, header);
-        self.update_content_type();
+        if !canonical {
+            self.update_content_type();
+        }
         true
     }
 

@@ -11,6 +11,10 @@ jar cfe "$work/probe.jar" SecurityPropertiesProbe -C "$work/classes" .
 jar cfe "$work/use.jar" SecuritySettingsUseProbe -C "$work/classes" .
 mkdir "$work/input"
 cat >"$work/input/extra" <<'PROPERTIES'
+app.key=before
+app\u002ekey=\u0020custom value\u0020
+app.empty=
+app.\ud800=surrogate
 keystore.type=ignored
 keystore.type=\u006aKs\u0020
 keystore.type.compat=false

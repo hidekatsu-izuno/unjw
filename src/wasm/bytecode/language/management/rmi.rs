@@ -13,6 +13,7 @@ mod sockets;
 mod unicast;
 mod local_ref;
 mod network;
+pub(super) use network::check_jmx_stub;
 mod legacy;
 mod transfer;
 mod streams;
@@ -194,7 +195,7 @@ impl Class {
             NetworkInput => &[PAYLOAD, I32],
             CallToken => &[I32],
             LocalRegistry => &[I32, PAYLOAD, PAYLOAD, I32, PAYLOAD],
-            NetworkRef => &[PAYLOAD, PAYLOAD, ValType::EXTERNREF],
+            NetworkRef => &[PAYLOAD, PAYLOAD, ValType::EXTERNREF, I32],
             LocalRef => &[PAYLOAD, PAYLOAD, I32, PAYLOAD, PAYLOAD, PAYLOAD],
             LocalCall => legacy::FIELDS,
             CallLog => &[PAYLOAD, I32],

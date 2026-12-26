@@ -601,6 +601,7 @@ pub(super) fn large_argument<R: Read + Seek>(
 // descriptor, without a target Class mirror or an intermediate wrapper.
 pub(super) fn numeric_argument<R: Read + Seek>(
     target: Primitive,
+    substring: bool,
     class: u32,
     l: &mut Linker<R>,
     c: &mut Vec<W<'static>>,
@@ -667,6 +668,8 @@ pub(super) fn numeric_argument<R: Read + Seek>(
             W::Return,
         ]);
     } else {
+        // The function's invocation message occupies slot 1 when present.
+        let thrown = if substring { 2 } else { 1 };
         exceptions::open_catch(c);
         let parser = match target {
             Byte => "parseByte",
@@ -690,18 +693,30 @@ pub(super) fn numeric_argument<R: Read + Seek>(
         ]);
         exceptions::close_catch(c);
         c.extend([
-            W::LocalTee(1),
+            W::LocalTee(thrown),
             W::RefTestNonNull(HeapType::Concrete(
                 l.classes.load_builtin(Builtin::NumberFormatException),
             )),
             W::I32Eqz,
             W::If(BlockType::Empty),
-            W::LocalGet(1),
+            W::LocalGet(thrown),
             W::Throw(exceptions::TAG),
             W::End,
         ]);
     }
     c.push(W::End);
+    if substring {
+        function_error(Some(target.name()), 1, l, c)?;
+        c.push(W::Throw(exceptions::TAG));
+    } else {
+        let message = conversion_message(target.name(), l)?;
+        exceptions::throw_new_with_detail(l.exception(ERROR), message, c);
+    }
+    Ok(vec![PAYLOAD])
+}
+
+// The value being converted is the first argument in both callers.
+fn conversion_message<R: Read + Seek>(target: &str, l: &mut Linker<R>) -> Result<[W<'static>; 12]> {
     let concat = virtual_call(
         STRING,
         "concat",
@@ -709,28 +724,59 @@ pub(super) fn numeric_argument<R: Read + Seek>(
         l,
     )?;
     let text = l.object_to_string()?;
-    exceptions::throw_new_with_detail(
-        l.exception(ERROR),
-        [
-            W::Call(word("Cannot convert [", l)),
-            W::LocalGet(0),
-            W::Call(text),
-            W::Call(concat),
-            W::Call(word("] of type [", l)),
-            W::Call(concat),
-            W::LocalGet(0),
-            W::Call(virtual_call(
-                Builtin::Object,
-                "getClass",
-                "()Ljava/lang/Class;",
+    Ok([
+        W::Call(word("Cannot convert [", l)),
+        W::LocalGet(0),
+        W::Call(text),
+        W::Call(concat),
+        W::Call(word("] of type [", l)),
+        W::Call(concat),
+        W::LocalGet(0),
+        W::Call(virtual_call(
+            Builtin::Object,
+            "getClass",
+            "()Ljava/lang/Class;",
+            l,
+        )?),
+        W::Call(text),
+        W::Call(concat),
+        W::Call(word(&format!("] to [{}]", target), l)),
+        W::Call(concat),
+    ])
+}
+
+pub(in crate::wasm::bytecode::servlet) fn function_error<R: Read + Seek>(
+    target: Option<&str>,
+    message: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let error = l.exception(ERROR);
+    let (cause, detail) = if let Some(target) = target {
+        c.extend(conversion_message(target, l)?);
+        c.push(W::LocalSet(0));
+        (error, W::LocalGet(0))
+    } else {
+        (
+            l.exception(Builtin::Servlet(JspTagException)),
+            W::Call(word(
+                r#"Don't know how to iterate over supplied "items" in &lt;forEach&gt;"#,
                 l,
-            )?),
-            W::Call(text),
-            W::Call(concat),
-            W::Call(word(&format!("] to [{}]", target.name()), l)),
-            W::Call(concat),
-        ],
-        c,
-    );
-    Ok(vec![PAYLOAD])
+            )),
+        )
+    };
+    c.extend(exceptions::new_throwable(
+        cause,
+        W::RefNull(NULL_REF),
+        detail,
+        false,
+    ));
+    c.push(W::LocalSet(0));
+    c.extend(exceptions::new_throwable(
+        error,
+        W::LocalGet(0),
+        W::LocalGet(message),
+        true,
+    ));
+    Ok(())
 }

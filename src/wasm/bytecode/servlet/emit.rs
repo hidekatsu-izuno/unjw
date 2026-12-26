@@ -220,6 +220,7 @@ impl Method {
             Op::BodyOutput => locals.extend(super::page_writer::body(class, &declaration.name, linker, &mut code)?),
             Op::PageOutput => locals.extend(super::page_writer::emit(class, declaration, linker, &mut code)?),
             Op::FormatMessage => super::format_locale::format_message(class, linker, &mut code)?,
+            Op::JstlFunction(join) => locals.extend(super::jstl_functions::emit(class, join, linker, &mut code)?),
             Op::EscapeXml => locals.extend(super::escape_xml::emit(linker, &mut code)?),
             Op::WriteOut => locals.extend(super::escape_xml::write_out(class, linker, &mut code)?),
             Op::FormatLocale(numeric) => locals.extend(super::format_locale::emit(class,numeric,linker,&mut code)?),

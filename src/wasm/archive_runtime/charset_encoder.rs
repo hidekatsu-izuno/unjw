@@ -136,12 +136,7 @@ pub fn encode(input: &[u16], capacity: usize, options: Options<'_>) -> Step {
                     break;
                 }
             }
-            let ok = if scalar.is_none() {
-                emit(options.replacement)
-            } else {
-                step.iso2022
-                    .write(options.kind, code, options.replacement, &mut emit)
-            };
+            let ok = step.iso2022.write(options.kind, code, options.replacement, &mut emit);
             if !ok {
                 step.status = OVERFLOW;
                 break;
@@ -264,20 +259,7 @@ fn encode_remaining(input: &[u16], capacity: usize, options: Options<'_>, mut st
         let encoded = scalar
             .and_then(|scalar| encode_scalar(options.kind, mapping, double, scalar, &mut storage));
         let encoded = match encoded {
-            Some(size) => {
-                if (host::MIXED..=host::LAST).contains(&options.kind)
-                    && step.bom_written != (size == 2)
-                {
-                    if capacity == step.bytes.len() {
-                        step.status = OVERFLOW;
-                        break;
-                    }
-                    step.bom_written = size == 2;
-                    step.bytes
-                        .push(if step.bom_written { host::SO } else { host::SI });
-                }
-                &storage[..size]
-            }
+            Some(size) => &storage[..size],
             None => {
                 let (action, result) = if scalar.is_some() {
                     (options.unmappable, UNMAPPABLE)
@@ -295,6 +277,18 @@ fn encode_remaining(input: &[u16], capacity: usize, options: Options<'_>, mut st
                 }
             }
         };
+        // Replacement bytes need the same shift as ordinary encoded data.
+        if (host::MIXED..=host::LAST).contains(&options.kind)
+            && !encoded.is_empty()
+            && step.bom_written != (encoded.len() == 2)
+        {
+            if capacity == step.bytes.len() {
+                step.status = OVERFLOW;
+                break;
+            }
+            step.bom_written = encoded.len() == 2;
+            step.bytes.push(if step.bom_written { host::SO } else { host::SI });
+        }
         if encoded.len() > capacity - step.bytes.len() {
             step.status = OVERFLOW;
             break;

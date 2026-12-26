@@ -28,6 +28,7 @@ mod command_line;
 mod compilation;
 mod compiler;
 mod crypto;
+pub(super) use crypto::pss_hashes;
 mod date_format;
 mod decoder;
 mod dynamic_classes;

@@ -37,7 +37,8 @@ pub(in crate::wasm::bytecode) fn native<R: Read + Seek>(
     };
     let locals = match (method.class.as_str(), method.name.as_str()) {
         (LISTENER, "load") => b.load()?,
-        (LISTENER, "requestDestroyed") => b.save()?,
+        (LISTENER, "requestDestroyed") => b.touch()?,
+        (LISTENER, "save") => b.save()?,
         (LISTENER, "remove") => b.remove(false)?,
         (LISTENER, "sessionDestroyed") => b.remove(true)?,
         (LISTENER, "stopping") => {
@@ -214,7 +215,9 @@ impl<R: Read + Seek> Binding<'_, R> {
         }
         Ok(vec![PAYLOAD; if event { 4 } else { 3 }])
     }
-    fn save(&mut self) -> Result<Vec<ValType>> {
+    // A read-only request extends the inactivity deadline. Never recreate a
+    // deleted record or replace its attributes with a cached copy here.
+    fn touch(&mut self) -> Result<Vec<ValType>> {
         const S: u32 = 2;
         const KEY: u32 = 3;
         const ROW: u32 = 4;
@@ -232,6 +235,46 @@ impl<R: Read + Seek> Binding<'_, R> {
         )?;
         self.c
             .extend([LocalTee(S), RefIsNull, If(E), Return, End, LocalGet(S)]);
+        let session = self.l.builtin_instance(Builtin::Servlet(Class::SessionImpl));
+        self.c.extend([
+            emit::cast(session),
+            StructGet { struct_type_index: session, field_index: abi::SESSION_HANDLE_FIELD },
+            I32Const(abi::SESSION_STORE_NEEDS_TOUCH),
+            I32Const(0),
+            Call(self.l.import(Import::ServletSessionState)),
+            I64Eqz, If(E), Return, End,
+            LocalGet(S),
+        ]);
+        self.call(SESSION, "getId", "()Ljava/lang/String;")?;
+        self.c.push(LocalSet(KEY));
+        self.key(KEY, KEY)?;
+        self.query(KEY, false)?;
+        self.c.push(NIL);
+        self.call("java/util/Optional", "orElse", "(Ljava/lang/Object;)Ljava/lang/Object;")?;
+        self.c.extend([LocalTee(ROW), RefIsNull, If(E), Return, End]);
+        let ty = self.l.classes.load(SNAPSHOT)?;
+        self.c.push(LocalGet(ROW));
+        self.l.checked_cast(ty, 5, &mut self.c);
+        self.c.push(LocalSet(ROW));
+        self.start_set(ROW, SNAPSHOT, "accessed", "J")?;
+        self.c.push(LocalGet(S));
+        self.call(SESSION, "getLastAccessedTime", "()J")?;
+        self.finish_set(SNAPSHOT, "accessed", "J")?;
+        self.start_set(ROW, SNAPSHOT, "saved", "J")?;
+        self.static_call("java/lang/System", "currentTimeMillis", "()J")?;
+        self.finish_set(SNAPSHOT, "saved", "J")?;
+        self.template()?;
+        self.c.push(LocalGet(ROW));
+        self.call(TEMPLATE, "update", "(Ljava/lang/Object;)Ljava/lang/Object;")?;
+        self.c.push(Drop);
+        Ok(vec![PAYLOAD; 4])
+    }
+
+    fn save(&mut self) -> Result<Vec<ValType>> {
+        const S: u32 = 1;
+        const KEY: u32 = 3;
+        const ROW: u32 = 4;
+        self.c.push(LocalGet(S));
         self.call(SESSION, "getId", "()Ljava/lang/String;")?;
         self.c.push(LocalSet(KEY));
         self.key(KEY, KEY)?;

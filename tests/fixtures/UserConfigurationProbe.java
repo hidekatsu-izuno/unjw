@@ -10,10 +10,15 @@ import javax.xml.transform.TransformerFactory;
 public class UserConfigurationProbe {
     public static void main(String[] args) throws Exception {
         String dir = args[0];
+        if (args.length > 2 && "check-home".equals(args[2])) {
+            String actual = System.getProperty("java.home");
+            if (!args[1].equals(actual))
+                throw new AssertionError("expected " + args[1] + ", got " + actual);
+        }
         for (String root : new String[] {System.getProperty("java.home"), args[1]}) {
             for (String name : new String[] {"logging", "net", "jaxp"}) {
                 File path = new File(root + "/" + dir + "/" + name + ".properties");
-                boolean visible = args.length > 2 && root.equals(System.getProperty("java.home"));
+                boolean visible = args.length > 2 && "visible".equals(args[2]) && root.equals(System.getProperty("java.home"));
                 if (path.exists() != visible) throw new AssertionError(path);
             }
         }

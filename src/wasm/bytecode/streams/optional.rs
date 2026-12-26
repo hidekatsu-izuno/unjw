@@ -125,19 +125,12 @@ impl Method {
                 let instance = instance(self.class, linker);
                 if present {
                     code.extend([W::I32Const(1), W::LocalGet(0), W::StructNew(instance)]);
-                } else if self.class == OptionalInt {
-                    let empty = linker.global(Value::Ref(class));
-                    code.extend([
-                        W::GlobalGet(empty),
-                        W::RefIsNull,
-                        W::If(BlockType::Empty),
-                        W::StructNewDefault(instance),
-                        W::GlobalSet(empty),
-                        W::End,
-                        W::GlobalGet(empty),
-                    ]);
                 } else {
-                    code.push(W::StructNewDefault(instance));
+                    let empty = linker
+                        .builtin_global(&format!("{}/EMPTY", self.class.name()), Value::Ref(class));
+                    crate::wasm::bytecode::resource::load_or_init_default(
+                        instance, empty, &mut code,
+                    );
                 }
             }
             Present(invert) => {

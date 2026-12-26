@@ -7,6 +7,9 @@ use wasmtime::{ArrayRef, Rooted};
 #[derive(Default)]
 pub(super) struct Handoff {
     pub(super) armed: bool,
+    // The guest calls the reduction imports even on the ordinary stack.
+    // Keep the hint across one intervening request for alternating workloads.
+    recent_reduction: u8,
     job: Option<std::sync::mpsc::Receiver<Option<i32>>>,
     subtotal: Option<i32>,
 }
@@ -75,14 +78,17 @@ fn snapshot(
     Ok(Some(values))
 }
 
-fn eligible(host: &Host) -> bool {
-    host.compute.armed
-        && host.compute.job.is_none()
+fn eligible(host: &mut Host) -> bool {
+    let candidate = host.compute.job.is_none()
         && host.exchange.as_ref().is_some_and(|e| {
             e.async_cycle.is_none()
                 && !e.committed
                 && matches!(e.upgrade, upgrade::State::Unavailable)
-        })
+        });
+    if candidate {
+        host.compute.recent_reduction = 2;
+    }
+    candidate && host.compute.armed
 }
 
 #[cfg(feature = "compiler")]
@@ -95,8 +101,8 @@ fn submit_range(
     c: i32,
     d: i32,
 ) -> wasmtime::Result<i32> {
-    if !eligible(caller.data())
-        || !(2 * abi::parallel_int::GRAIN..=1 << 28).contains(&(count as usize))
+    if !(2 * abi::parallel_int::GRAIN..=1 << 28).contains(&(count as usize))
+        || !eligible(caller.data_mut())
     {
         return Ok(0);
     }
@@ -115,8 +121,8 @@ fn submit(
     right: Option<Rooted<ArrayRef>>,
     count: u32,
 ) -> wasmtime::Result<i32> {
-    if !eligible(caller.data())
-        || !(2 * abi::parallel_int::GRAIN..=1 << 22).contains(&(count as usize))
+    if !(2 * abi::parallel_int::GRAIN..=1 << 22).contains(&(count as usize))
+        || !eligible(caller.data_mut())
         || left.len(&caller)? < count
     {
         return Ok(0);
@@ -158,12 +164,20 @@ fn submit(
 }
 
 impl Deployment {
+    pub(super) fn begin_request(&mut self) {
+        let hint = &mut self.store.data_mut().compute.recent_reduction;
+        *hint = hint.saturating_sub(1);
+    }
+
     pub(in crate::runtime_cli) fn has_parked_compute(&self) -> bool {
         self.parked.is_some()
     }
 
     pub(in crate::runtime_cli) fn can_pair(&self, first: &HeaderMap, second: &HeaderMap) -> bool {
-        if self.compute_exports.is_none() || !compute::can_submit() {
+        if self.compute_exports.is_none()
+            || self.store.data().compute.recent_reduction == 0
+            || !compute::can_submit()
+        {
             return false;
         }
         let sessions = &self.store.data().sessions;

@@ -45,6 +45,23 @@ opt-level = 2
 [profile.dev.package.wasmtime]
 opt-level = 2
 
+# The HTTP parser, header tables and async scheduler run for every request,
+# including static files served without entering the guest.
+[profile.dev.package.tokio]
+opt-level = 2
+
+[profile.dev.package.hyper]
+opt-level = 2
+
+[profile.dev.package.http]
+opt-level = 2
+
+[profile.dev.package.httparse]
+opt-level = 2
+
+[profile.dev.package.bytes]
+opt-level = 2
+
 [build-dependencies]
 encoding_rs = "0.8"
 

@@ -84,6 +84,31 @@ public class ImageJpegCmykIccProbe {
         System.out.println();
     }
 
+    static void partial(BufferedImage image) {
+        ICC_ColorSpace space = (ICC_ColorSpace)image.getColorModel().getColorSpace();
+        float[] ink = {.1f, .2f, .3f, .4f};
+        System.out.print("read");
+        rgb(image.getRGB(0, 0));
+        floats(space.toRGB(ink));
+        System.out.println();
+        try {
+            float[] xyz = space.toCIEXYZ(ink);
+            System.out.print("read");
+            floats(xyz);
+            System.out.println();
+        } catch (CMMException e) {
+            System.out.println("forward-CMMException");
+        }
+        try {
+            float[] out = space.fromCIEXYZ(new float[]{.18f, .23f, .35f});
+            System.out.print("store");
+            floats(out);
+            System.out.println();
+        } catch (CMMException e) {
+            System.out.println("reverse-CMMException");
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         ImageIO.setUseCache(false);
         boolean reference = args[0].equals("reference");
@@ -96,6 +121,10 @@ public class ImageJpegCmykIccProbe {
             }
             File file = new File(arg);
             BufferedImage decoded = ImageIO.read(file);
+            if (arg.startsWith("partial")) {
+                partial(decoded);
+                continue;
+            }
             check(decoded);
             if (arg.startsWith("float")) {
                 // Changing only the header preference must not change the

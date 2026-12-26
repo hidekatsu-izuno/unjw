@@ -17,7 +17,7 @@ public final class ProxyDefaultAccessProbe {
             InvocationHandler.invokeDefault(receiver, method);
             throw new AssertionError("default method unexpectedly accessible");
         } catch (IllegalAccessException expected) {
-            System.out.println("access rejected");
+            System.out.println("access rejected " + expected.getMessage());
         }
     }
 }

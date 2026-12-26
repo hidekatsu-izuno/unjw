@@ -25,6 +25,10 @@ pub(super) fn configure(limit: Option<std::num::NonZeroUsize>) {
     LIMIT.store(limit.map_or(usize::MAX, |v| v.get()), Ordering::Relaxed);
 }
 
+pub(super) fn cpu_limit() -> usize {
+    LIMIT.load(Ordering::Relaxed)
+}
+
 #[derive(Default)]
 struct Executor {
     pool: Option<ThreadPool>,
@@ -207,7 +211,8 @@ impl Executor {
 // Never replay a calculation to obtain a timing sample.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Work {
-    Sort(&'static str, usize),
+    // Java short and char share u16 storage but have different comparators.
+    Sort(u8, usize),
     IntArray(i32, usize),
     IntMap(usize),
     IntSum(usize),

@@ -81,7 +81,7 @@ pub(super) fn link<T: 'static>(
     runtime: fn(&mut T) -> &mut Runtime,
 ) -> Result<()> {
     edit::link(linker, runtime)?;
-    signed::link_stream(linker)?;
+    signed::link_stream(linker, runtime)?;
     url_cache::link(linker, runtime)?;
     linker.func_wrap(
         MODULE,
@@ -516,9 +516,11 @@ pub(super) fn link<T: 'static>(
     linker.func_wrap(
         MODULE,
         Import::JarFileVerifiedStream.name(),
-        |mut caller: Caller<'_, T>, handle: Handle, index: i32, release: i32| {
+        move |mut caller: Caller<'_, T>, handle: Handle, index: i32, release: i32| {
+            let signed = archive(&caller, &handle)?.signed;
+            let limits = signed.then(|| crate::runtime_cli::archive::language::security::Settings::jar(runtime(caller.data_mut()), release));
             let reader =
-                archive(&caller, &handle)?.verified_reader(usize::try_from(index)?, release);
+                archive(&caller, &handle)?.verified_reader(usize::try_from(index)?, release, limits.as_deref());
             match reader {
                 Ok(reader) => Ok((Some(ExternRef::new(&mut caller, Mutex::new(reader))?), 0)),
                 Err(status) => Ok((None, status)),
@@ -722,12 +724,14 @@ fn entry_fields<T: 'static>(
 }
 
 impl Archive {
-    fn signed_plan(&self, release: i32) -> std::result::Result<&signed::Plan, i32> {
+    fn signed_plan(&self, release: i32, limits: &crate::runtime_cli::tls::certificates::JarLimits) -> std::result::Result<&signed::Plan, i32> {
         self.signing
             .get_or_init(|| {
                 let mut entries = self.entries.lock_unpoisoned();
                 let archive = entries.as_mut().ok_or(signed::Error::Metadata)?;
-                signed::Plan::load(&mut archive.archive, release as u16)
+                let mut plan = signed::Plan::load(&mut archive.archive, release as u16)?;
+                limits.restrict(&mut plan)?;
+                Ok(plan)
             })
             .as_ref()
             .map_err(|error| match error {
@@ -736,10 +740,10 @@ impl Archive {
             })
     }
 
-    fn verified_reader(&self, index: usize, release: i32) -> std::result::Result<EntryReader, i32> {
+    fn verified_reader(&self, index: usize, release: i32, limits: Option<&crate::runtime_cli::tls::certificates::JarLimits>) -> std::result::Result<EntryReader, i32> {
         let (mut reader, index) = self.reader(index, release).map_err(|_| abi::BAD_ENTRY)?;
         if self.signed {
-            let plan = self.signed_plan(release)?;
+            let plan = self.signed_plan(release, limits.ok_or(abi::SIGNED_METADATA)?)?;
             let item = self.metadata(index).map_err(|_| abi::BAD_ENTRY)?;
             if let Some(entry) = plan.entry(&item.name) {
                 let mut digest = entry.reader().map_err(|_| abi::SIGNED_METADATA)?;

@@ -12,10 +12,22 @@ cleanup() {
 }
 trap cleanup EXIT
 cli=target/debug/unjw
-javac --release 8 -Xlint:-options -d "$work/host" tests/fixtures/{RmiListServer,JmxExternalServer}.java
-javac --release 8 -Xlint:-options -d "$work/guest" tests/fixtures/JmxExternalProbe.java
-jar cfe "$work/app.jar" JmxExternalProbe -C "$work/guest" .
-java -Djava.rmi.server.hostname=127.0.0.1 -cp "$work/host" JmxExternalServer >"$work/port" &
+javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/{RmiListServer,JmxExternalServer,SslRmiHandshakeProbe}.java
+main=JmxExternalProbe
+server_args=()
+if [[ ${1:-} == --tls ]]; then
+    shift
+    main=JmxExternalTlsProbe
+    server_args=(tls)
+    bash tests/rmi-test-keys.sh "$work"
+    mkdir -p "$work/guest"
+    cp "$work/classes"/{client.p12,trust.p12,SslRmiHandshakeProbe.class} "$work/guest/"
+    javac --release 8 -Xlint:-options -cp "$work/guest" -d "$work/guest" tests/fixtures/{JmxExternalProbe,JmxExternalTlsProbe}.java
+else
+    javac --release 8 -Xlint:-options -d "$work/guest" tests/fixtures/JmxExternalProbe.java
+fi
+jar cfe "$work/app.jar" "$main" -C "$work/guest" .
+java -Djava.rmi.server.hostname=127.0.0.1 -cp "$work/classes" JmxExternalServer "${server_args[@]}" >"$work/port" &
 server=$!
 for ((i=0; i<150; i++)); do
     [[ -s $work/port ]] && break
@@ -35,6 +47,6 @@ for version in "$@"; do
             exit 1
         }
         diff -u "$work/$mode" "$work/actual"
-        echo "PASS external JMX client $mode Java $version"
+        echo "PASS external JMX client $main $mode Java $version"
     done
 done

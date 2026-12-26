@@ -181,7 +181,10 @@ fn factory<R: Read + Seek>(
     code: &mut Vec<W<'static>>,
 ) -> Result<()> {
     let class = linker.builtin_instance(Builtin::Base64(result));
-    let instance = linker.global(Value::Ref(class));
+    let instance = linker.builtin_global(
+        &format!("{}/dialect/{dialect}", result.name()),
+        Value::Ref(class),
+    );
     code.extend([
         W::GlobalGet(instance),
         W::RefIsNull,

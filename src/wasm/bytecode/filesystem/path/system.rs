@@ -53,7 +53,7 @@ const URI_NEW_FS: &str = "(Ljava/net/URI;Ljava/util/Map;)Ljava/nio/file/FileSyst
 const URI_NEW_WITH_LOADER: &str =
     "(Ljava/net/URI;Ljava/util/Map;Ljava/lang/ClassLoader;)Ljava/nio/file/FileSystem;";
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub(in crate::wasm::bytecode) enum Singleton {
     FileSystem,
     Provider,
@@ -309,15 +309,7 @@ fn singleton<R: Read + Seek>(
 ) {
     let class = linker.builtin_instance(builtin);
     let global = linker.filesystem_singleton(key, builtin);
-    code.extend([
-        W::GlobalGet(global),
-        W::RefIsNull,
-        W::If(BlockType::Empty),
-        W::StructNewDefault(class),
-        W::GlobalSet(global),
-        W::End,
-        W::GlobalGet(global),
-    ]);
+    crate::wasm::bytecode::resource::load_or_init_default(class, global, code);
 }
 
 fn views<R: Read + Seek>(

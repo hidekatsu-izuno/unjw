@@ -210,7 +210,13 @@ pub(super) fn convert(
         return None;
     }
     let mut output = layout.output(frames.len())?;
-    if layout.src == layout.dst {
+    if layout.src == layout.dst && source ^ target == BIG_ENDIAN {
+        // A byte-order change must preserve every bit, including the low
+        // bits of wide samples that would be lost in an f32 round trip.
+        for sample in input.chunks_exact(layout.source.width) {
+            output.extend(sample.iter().rev());
+        }
+    } else if layout.src == layout.dst {
         for sample in input.chunks_exact(layout.source.width) {
             layout
                 .target

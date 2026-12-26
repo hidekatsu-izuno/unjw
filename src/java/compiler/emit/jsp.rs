@@ -219,7 +219,7 @@ pub(crate) enum Value {
     Compare(Comparison, Box<Value>, Box<Value>),
     Math(Arithmetic, Box<Value>, Box<Value>),
     Negate(Box<Value>),
-    Function(Function, Vec<Value>),
+    Function(Function, Vec<Value>, Box<str>),
     TagFunction(Box<TagFunction>, Vec<Value>),
     Output {
         value: Box<Value>,
@@ -1013,8 +1013,8 @@ impl Value {
                 1,
             );
         }
-        if let Self::Function(function, args) = self {
-            return function.emit(args, pool, code, helpers, false);
+        if let Self::Function(function, args, prefix) = self {
+            return function.emit(prefix, args, pool, code, helpers, false);
         }
         if let Self::Output {
             value,
@@ -1144,7 +1144,9 @@ impl Value {
                     1,
                 )
             }
-            Self::Function(function, args) => function.emit(args, pool, code, helpers, true),
+            Self::Function(function, args, prefix) => {
+                function.emit(prefix, args, pool, code, helpers, true)
+            }
             Self::Compare(..) | Self::Empty { .. } => {
                 self.test(pool, code, helpers)?;
                 code.indexed(
@@ -1184,8 +1186,8 @@ impl Value {
             Self::TimeZone(value) => return formatting::time_zone(pool, code, helpers, value),
             Self::Cookie(key) => return cookies::emit(pool, code, helpers, Some(key)),
             Self::TagFunction(function, args) => return function.emit(args, pool, code, helpers),
-            Self::Function(function, args) if self.tokens() => {
-                return function.emit(args, pool, code, helpers, true);
+            Self::Function(function, args, prefix) if self.tokens() => {
+                return function.emit(prefix, args, pool, code, helpers, true);
             }
             Self::PageContext => return helpers.load_page_context(code),
             Self::PageMap => return helpers.load_page_map(pool, code),

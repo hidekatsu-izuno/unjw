@@ -119,6 +119,12 @@ pub(super) fn read<R: Read + Seek>(
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<()> {
+    // Persist the phase across reads when decode or flush fills the destination.
+    const FINAL: i32 = 1;
+    const FLUSH: i32 = 2;
+    const DONE: i32 = 3;
+    field(class, DECODER_PHASE, 0, code);
+    code.push(W::LocalSet(PHASE));
     let pos = virtual_call(BUF, "position", "()I", linker)?;
     let remaining = virtual_call(BUF, "hasRemaining", "()Z", linker)?;
     let flip = virtual_call(BUF, "flip", "()Ljava/nio/Buffer;", linker)?;
@@ -149,16 +155,34 @@ pub(super) fn read<R: Read + Seek>(
         W::End,
         W::Block(BlockType::Empty),
         W::Loop(BlockType::Empty),
+        W::LocalGet(PHASE),
+        W::I32Const(DONE),
+        W::I32Eq,
+        W::BrIf(1),
+        W::LocalGet(PHASE),
+        W::I32Const(FLUSH),
+        W::I32Eq,
+        W::If(BlockType::Result(PAYLOAD)),
+        W::LocalGet(CONFIG),
+        W::LocalGet(OUTPUT),
+        W::Call(virtual_call(
+            DEC,
+            "flush",
+            "(Ljava/nio/CharBuffer;)Ljava/nio/charset/CoderResult;",
+            linker,
+        )?),
+        W::Else,
         W::LocalGet(CONFIG),
         W::LocalGet(INPUT),
         W::LocalGet(OUTPUT),
-        W::LocalGet(EOF),
+        W::LocalGet(PHASE),
         W::Call(virtual_call(
             DEC,
             "decode",
             "(Ljava/nio/ByteBuffer;Ljava/nio/CharBuffer;Z)Ljava/nio/charset/CoderResult;",
             linker,
         )?),
+        W::End,
         W::LocalTee(OUTCOME),
         W::Call(virtual_call(RESULT, "isUnderflow", "()Z", linker)?),
         W::I32Eqz,
@@ -170,8 +194,14 @@ pub(super) fn read<R: Read + Seek>(
         W::Call(virtual_call(RESULT, "throwException", "()V", linker)?),
         W::Unreachable,
         W::End,
-        W::LocalGet(EOF),
-        W::BrIf(1),
+        W::LocalGet(PHASE),
+        W::If(BlockType::Empty),
+        W::LocalGet(PHASE),
+        W::I32Const(1),
+        W::I32Add,
+        W::LocalSet(PHASE),
+        W::Br(1),
+        W::End,
         W::LocalGet(OUTPUT),
         W::Call(remaining),
         W::I32Eqz,
@@ -249,38 +279,21 @@ pub(super) fn read<R: Read + Seek>(
         linker,
         code,
     );
-    let reset = virtual_call(DEC, "reset", "()Ljava/nio/charset/CharsetDecoder;", linker)?;
     code.extend([
         W::End,
         W::LocalGet(BYTES),
         W::I32Const(0),
         W::I32LtS,
-        W::LocalTee(EOF),
         W::If(BlockType::Empty),
-        W::LocalGet(OUTPUT),
-        W::Call(pos),
-        W::LocalGet(INPUT),
-        W::Call(remaining),
-        W::I32Or,
-        W::I32Eqz,
-        W::BrIf(2),
-    ]);
-    // On the JDK 8 and 11 baselines StreamDecoder also resets before its final decode
-    // when there are pending bytes or characters at EOF.
-    if linker.classes.target_release() <= 11 {
-        code.extend([W::LocalGet(CONFIG), W::Call(reset), W::Drop]);
-    }
-    code.extend([
+        W::I32Const(FINAL),
+        W::LocalSet(PHASE),
         W::End,
         W::Br(0),
         W::End,
         W::End,
-        W::LocalGet(EOF),
-        W::If(BlockType::Empty),
-        W::LocalGet(CONFIG),
-        W::Call(reset),
-        W::Drop,
-        W::End,
+    ]);
+    store(class, DECODER_PHASE, [W::LocalGet(PHASE)], code);
+    code.extend([
         W::LocalGet(OUTPUT),
         W::Call(pos),
         W::LocalSet(WRITTEN),

@@ -14,6 +14,9 @@ const LIMIT: usize = 262_144;
 pub(super) struct Text {
     profile: Option<(bool, NamedPacket)>,
     suggested: Option<NamedPacket>,
+    background: Option<Background>,
+    // Histogram entries are keyed by their exact source palette positions.
+    histogram: Option<(Box<[u8]>, Box<[u8]>)>,
     significant: Option<(png::ColorType, [u8; 4])>,
     gamma: Option<u32>,
     intent: Option<u8>,
@@ -21,6 +24,30 @@ pub(super) struct Text {
     modified: Option<[u8; 7]>,
     created: Option<[i32; 6]>,
     pub(super) groups: [Vec<Vec<u8>>; 3],
+}
+
+// bKGD stores unscaled samples, including for sub-byte grayscale images.
+enum Background {
+    Index([u8; 1]),
+    Gray([u8; 2]),
+    Rgb([u8; 6]),
+}
+
+impl Background {
+    fn fields(&self) -> [i32; 8] {
+        let mut fields = [0; 8];
+        let sample = |bytes| i32::from(u16::from_be_bytes(bytes));
+        let (kind, values) = match self {
+            Self::Index([i]) => (3, [i32::from(*i), 0, 0]),
+            Self::Gray(gray) => (0, [sample(*gray); 3]),
+            Self::Rgb([r, r1, g, g1, b, b1]) => {
+                (2, [sample([*r, *r1]), sample([*g, *g1]), sample([*b, *b1])])
+            }
+        };
+        fields[..3].copy_from_slice(&values);
+        fields[3] = kind;
+        fields
+    }
 }
 
 // iCCP and sPLT both start with a NUL-terminated Latin-1 name and a
@@ -188,6 +215,7 @@ impl Text {
         }
         let mut chunks = data.get(8..)?;
         let mut text = Text::default();
+        let mut palette = None;
         while let Some(header) = chunks.get(..8) {
             let name = &header[4..];
             if name == b"IEND" || (release < 11 && name == b"IDAT") {
@@ -200,6 +228,24 @@ impl Text {
             let packet = &chunks[8..8 + len];
             chunks = rest;
             match name {
+                b"PLTE" if !packet.is_empty() && packet.len() <= 768 && packet.len() % 3 == 0 => {
+                    palette = Some(packet);
+                }
+                b"hIST" => {
+                    let colors = palette?;
+                    if packet.len() != colors.len() / 3 * 2 {
+                        return None;
+                    }
+                    text.histogram = Some((colors.into(), packet.into()));
+                }
+                b"bKGD" => {
+                    text.background = Some(match *data.get(25)? {
+                        0 | 4 => Background::Gray(packet.try_into().ok()?),
+                        2 | 6 => Background::Rgb(packet.try_into().ok()?),
+                        3 => Background::Index(packet.try_into().ok()?),
+                        _ => return None,
+                    });
+                }
                 b"tIME" => text.modified = Some(packet.try_into().ok()?),
                 b"iCCP" => {
                     let profile = NamedPacket::parse(packet)?;
@@ -272,6 +318,8 @@ impl Text {
             || text.profile.is_some()
             || text.suggested.is_some()
             || text.significant.is_some()
+            || text.background.is_some()
+            || text.histogram.is_some()
             || text.gamma.is_some()
             || text.chromaticity.is_some()
             || text.intent.is_some()
@@ -309,6 +357,30 @@ impl Text {
             png::ColorType::Grayscale | png::ColorType::GrayscaleAlpha
         );
         (self.intent.is_none() && *gray == target_gray).then_some(packet.bytes.as_slice())
+    }
+
+    pub(super) fn histogram_packet(&self, info: &png::Info<'_>) -> Option<&[u8]> {
+        let (colors, histogram) = self.histogram.as_ref()?;
+        (info.palette.as_deref()? == colors.as_ref()).then_some(histogram)
+    }
+
+    pub(super) fn background_packet(&self, info: &png::Info<'_>) -> Option<&[u8]> {
+        use png::ColorType::*;
+        let background = self.background.as_ref()?;
+        let bytes: &[u8] = match (background, info.color_type) {
+            (Background::Index(index), Indexed) => {
+                let count = info.palette.as_ref()?.len() / 3;
+                return (usize::from(index[0]) < count).then_some(index);
+            }
+            (Background::Gray(gray), Grayscale | GrayscaleAlpha) => gray,
+            (Background::Rgb(rgb), Rgb | Rgba) => rgb,
+            _ => return None,
+        };
+        let limit = 1u32 << (info.bit_depth as u8);
+        bytes
+            .chunks_exact(2)
+            .all(|s| u32::from(u16::from_be_bytes([s[0], s[1]])) < limit)
+            .then_some(bytes)
     }
 
     pub(super) fn significant_bits(
@@ -358,6 +430,13 @@ impl Text {
             PROFILE => {
                 self.profile.as_ref()?;
             }
+            HISTOGRAM => result[0] = (self.histogram.as_ref()?.1.len() / 2) as i32,
+            n if n >= FIRST_HISTOGRAM_ENTRY => {
+                let offset = ((n - FIRST_HISTOGRAM_ENTRY) as usize).checked_mul(2)?;
+                let pair = self.histogram.as_ref()?.1.get(offset..)?.get(..2)?;
+                result[0] = i32::from(u16::from_be_bytes([pair[0], pair[1]]));
+            }
+            BACKGROUND => return Some(self.background.as_ref()?.fields()),
             SIGNIFICANT_BITS => {
                 let (color, bits) = self.significant?;
                 result[..4].copy_from_slice(&bits.map(i32::from));

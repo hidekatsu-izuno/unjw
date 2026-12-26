@@ -52,15 +52,7 @@ pub(super) fn builtin<R: Read + Seek>(linker: &mut Linker<R>, code: &mut Vec<W<'
         "java/net/InetAddress/builtinResolver",
         Value::Ref(implementation),
     );
-    code.extend([
-        W::GlobalGet(singleton),
-        W::RefIsNull,
-        W::If(BlockType::Empty),
-        W::StructNewDefault(implementation),
-        W::GlobalSet(singleton),
-        W::End,
-        W::GlobalGet(singleton),
-    ]);
+    crate::wasm::bytecode::resource::load_or_init_default(implementation, singleton, code);
 }
 
 pub(super) fn builtin_lookup<R: Read + Seek>(

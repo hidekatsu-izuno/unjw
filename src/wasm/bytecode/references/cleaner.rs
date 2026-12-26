@@ -265,7 +265,9 @@ fn create_default_thread<R: Read + Seek>(
         "(Ljava/lang/ThreadGroup;Ljava/lang/Runnable;Ljava/lang/String;JZ)V",
         linker,
     )?;
-    let names = (!common).then(|| linker.global(Value::Int));
+    let names = (!common).then(|| {
+        linker.builtin_global("java/lang/ref/Cleaner/threadNumber", Value::Int)
+    });
     code.extend([
         W::StructNewDefault(thread),
         W::LocalTee(worker),

@@ -25,12 +25,14 @@ unsafe extern "C" {
 }
 
 mod algorithms;
+pub(super) mod certificates;
 pub(super) mod alpn;
 mod exporter;
 pub(super) mod identity;
 pub(super) mod matcher;
 mod metadata;
 mod options;
+pub(super) mod policy;
 #[cfg(any(windows, target_os = "macos", test))]
 pub(super) mod platform;
 mod resumption;

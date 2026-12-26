@@ -13,6 +13,7 @@ use crate::runtime_cli::http_io::GuestBytes;
 struct Verifier {
     manifest: Vec<u8>,
     release: u16,
+    limits: std::sync::Arc<crate::runtime_cli::tls::certificates::JarLimits>,
     files: Vec<(String, Vec<u8>)>,
     plan: Option<Plan>,
     active: Active,
@@ -41,16 +42,18 @@ impl Verifier {
                 }
                 return Ok(());
             }
-            self.plan = Some(Plan::from_metadata_files(
+            let mut plan = Plan::from_metadata_files(
                 Some(&self.manifest),
                 &self.files,
                 self.release,
-            )?);
+            )?;
+            self.limits.restrict(&mut plan)?;
+            self.plan = Some(plan);
             self.files.clear();
             self.manifest.clear();
         }
         if let Some(entry) = self.plan.as_ref().and_then(|plan| plan.entry(name)) {
-            self.active = Active::Content(entry.reader()?, entry.signers.clone());
+            self.active = Active::Content(entry.reader()?, entry.chains());
         }
         Ok(())
     }
@@ -100,19 +103,22 @@ fn verifier<'a, T>(
 
 pub(in crate::runtime_cli::archive::filesystem::zip_file) fn link<T: 'static>(
     linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut crate::runtime_cli::archive::Runtime,
 ) -> wasmtime::Result<()> {
     linker.func_wrap(
         MODULE,
         Import::JarInputSigningStart.name(),
-        |mut caller: Caller<'_, T>, manifest: GuestArray, release: i32| {
+        move |mut caller: Caller<'_, T>, manifest: GuestArray, release: i32| {
             let length = manifest.len(&caller)? as i32;
             let source = GuestBytes::new(&caller, &manifest, 0, length)?;
             let mut manifest = vec![0; source.len()];
             source.copy_to(&mut caller, 0, &mut manifest)?;
+            let limits = crate::runtime_cli::archive::language::security::Settings::jar(runtime(caller.data_mut()), release);
             ExternRef::new(
                 &mut caller,
                 Mutex::new(Verifier {
                     manifest,
+                    limits,
                     release: release as u16,
                     files: Vec::new(),
                     plan: None,

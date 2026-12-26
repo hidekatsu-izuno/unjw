@@ -5,6 +5,95 @@ use wasm_encoder::HeapType;
 pub(super) const TLS_FACTORY: Builtin =
     Builtin::Crypto(crate::wasm::bytecode::crypto::Class::SslRmiClient);
 pub(super) const FACTORY: u32 = 1;
+// UnicastRef2 format 0 is plain TCP and has no socket factory.
+pub(super) const REF2: u32 = 3;
+
+// Check the actual transport before exposing credentials or using a returned
+// RMIConnection. Never trust getRefClass(), toString() or a factory subclass.
+pub(in crate::wasm::bytecode::language::management) fn check_jmx_stub<R: Read + Seek>(
+    caller: u32,
+    stub: u32,
+    expected: Builtin,
+    scratch: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    fn reject<R: Read + Seek>(message: &str, l: &mut Linker<R>, c: &mut Vec<W<'static>>) {
+        c.push(W::If(BlockType::Empty));
+        exceptions::throw_new_with_message(
+            l.exception(Builtin::SecurityException),
+            W::Call(word(message, l)),
+            c,
+        );
+        c.push(W::End);
+    }
+    let class = l.object_class_function();
+    let expected_class = l.classes.load_builtin(expected);
+    let handler = l.classes.load_builtin(builtin(Invocation));
+    let network = l.classes.load_builtin(builtin(NetworkRef));
+    let tls = l.classes.load_builtin(TLS_FACTORY);
+    c.extend([
+        W::LocalGet(stub),
+        W::Call(class),
+        W::Call(l.class_mirror(expected_class).1),
+        W::RefEq,
+        W::If(BlockType::Empty),
+        W::LocalGet(stub),
+        W::LocalSet(scratch),
+        W::Else,
+    ]);
+    invocation::handler(stub, caller, l, c)?;
+    c.extend([W::LocalTee(scratch), W::RefIsNull]);
+    reject(
+        &format!("Expecting a {} stub!", expected.name().replace('/', ".")),
+        l,
+        c,
+    );
+    c.extend([
+        W::LocalGet(scratch),
+        W::Call(class),
+        W::Call(l.class_mirror(handler).1),
+        W::RefEq,
+        W::I32Eqz,
+    ]);
+    reject(
+        "Expecting a dynamic proxy instance with a java.rmi.server.RemoteObjectInvocationHandler invocation handler!",
+        l,
+        c,
+    );
+    c.push(W::End);
+    field(l.classes.load_builtin(builtin(RemoteObject)), 0, scratch, c);
+    c.extend([
+        W::LocalTee(scratch),
+        W::RefTestNonNull(HeapType::Concrete(network)),
+        W::I32Eqz,
+    ]);
+    const BAD_REF: &str = "Expecting a sun.rmi.server.UnicastRef2 remote reference in stub!";
+    reject(BAD_REF, l, c);
+    field(network, REF2, scratch, c);
+    c.push(W::I32Eqz);
+    reject(BAD_REF, l, c);
+    field(network, FACTORY, scratch, c);
+    c.extend([
+        W::LocalTee(scratch),
+        W::RefIsNull,
+        W::If(BlockType::Result(I32)),
+        W::I32Const(1),
+        W::Else,
+        W::LocalGet(scratch),
+        W::Call(class),
+        W::Call(l.class_mirror(tls).1),
+        W::RefEq,
+        W::I32Eqz,
+        W::End,
+    ]);
+    reject(
+        "Expecting a javax.rmi.ssl.SslRMIClientSocketFactory RMI client socket factory in stub!",
+        l,
+        c,
+    );
+    Ok(())
+}
 
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) enum Op {
@@ -105,9 +194,9 @@ impl Op {
                 ]);
             }
             Self::Text | Self::RefClass => {
-                field(class, FACTORY, 0, c);
+                field(class, REF2, 0, c);
                 c.extend([
-                    W::RefIsNull,
+                    W::I32Eqz,
                     W::If(BlockType::Result(PAYLOAD)),
                     W::Call(word("UnicastRef", l)),
                     W::Else,
@@ -181,7 +270,7 @@ fn register<R: Read + Seek>(
         W::End,
     ]);
 
-    // Only the standard TLS factory can be reproduced from native settings.
+    // Only the exact standard TLS factory shares leases by endpoint.
     // Subclasses may route connections or implement additional protocols.
     c.extend([
         W::LocalGet(socket),
@@ -229,9 +318,9 @@ fn register<R: Read + Seek>(
         W::LocalGet(socket),
         W::RefIsNull,
         W::BrIf(2),
-        W::LocalGet(port),
-        W::If(BlockType::Empty),
     ]);
+    registry::prepare_transport(socket, l, c)?;
+    c.extend([W::LocalGet(port), W::If(BlockType::Empty)]);
     for transport in [Import::RmiDgcTls, Import::RmiDgcStream] {
         c.extend([W::LocalGet(local), cast(network)]);
         field(network, 0, local, c);
@@ -242,14 +331,14 @@ fn register<R: Read + Seek>(
             c.push(W::Else);
         }
     }
+    c.push(W::End);
     // A successful StreamProtocol registration transfers the socket to
     // the renewal task. On failure the guest still owns it.
     field(network, 2, local, c);
     c.extend([
         W::RefIsNull,
         W::I32Eqz,
-        W::BrIf(3),
-        W::End,
+        W::BrIf(2),
         W::LocalGet(socket),
         W::Call(virtual_call(socket_ty, "close", EMPTY, l)?),
         W::Br(2),
@@ -426,6 +515,7 @@ pub(super) fn lookup<R: Read + Seek>(
     index: u32,
     host: u32,
     client_factory: u32,
+    ref2: u32,
     acknowledge: impl Fn(u32, &mut Linker<R>, &mut Vec<W<'static>>) -> Result<()>,
     l: &mut Linker<R>,
     c: &mut Vec<W<'static>>,
@@ -708,6 +798,7 @@ pub(super) fn lookup<R: Read + Seek>(
             W::LocalGet(token),
             W::LocalGet(client_factory),
             W::RefNull(wasm_encoder::RefType::EXTERNREF.heap_type),
+            W::LocalGet(ref2),
             W::StructNew(reference),
             W::LocalTee(token),
         ]);

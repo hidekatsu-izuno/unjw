@@ -852,6 +852,8 @@ fn open<T>(
     };
     let peer = peer.map(|chars| string(&mut caller, &chars)).transpose()?;
     let mut engine = Engine::new(context, tls.protocol.protocols(), peer);
+    engine.settings.policy = tls.policy.clone();
+    engine.settings.platform_trust = tls.platform_trust;
     engine.settings.prefer_local_cipher_order = tls.prefer_local_cipher_order;
     engine.peer_port = port;
     Ok((

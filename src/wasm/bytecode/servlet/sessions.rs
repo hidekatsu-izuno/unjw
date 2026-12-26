@@ -143,6 +143,10 @@ impl Operation {
                     code.extend([W::RefNull(NULL_REF), W::Return]);
                 }
                 code.push(W::End);
+                if rotate {
+                    let session = linker.classes.load_builtin(Builtin::Servlet(Class::SessionImpl));
+                    save(session, current, linker, &mut code);
+                }
                 if let Some(listener) = id_listener {
                     code.extend([W::LocalGet(current), W::LocalGet(old_id), W::Call(listener)]);
                 }
@@ -208,6 +212,9 @@ impl Operation {
                     ]);
                     code.extend(illegal_state(linker));
                     code.push(W::End);
+                    if operation == abi::SESSION_SET_INTERVAL {
+                        save(class, 0, linker, &mut code);
+                    }
                     if let Some(result) = signature.result {
                         code.push(W::LocalGet(scratch));
                         if result == Value::Int {
@@ -227,6 +234,39 @@ impl Operation {
             code,
         ))
     }
+}
+
+// During restoration setAttribute populates a partial snapshot. Only live
+// application mutations may write the entire record back to the provider.
+pub(super) fn save<R: Read + Seek>(
+    class: u32,
+    current: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) {
+    let Some((listener, writer)) = linker.session_store_writer() else { return };
+    let state = linker.import(Import::ServletSessionState);
+    let handle = || get(class, abi::SESSION_HANDLE_FIELD, current);
+    code.extend(handle());
+    code.extend([
+        W::I32Const(abi::SESSION_STORE_READY),
+        W::I32Const(0),
+        W::Call(state),
+        W::I32WrapI64,
+        W::If(BlockType::Empty),
+    ]);
+    run_and_catch(
+        [W::GlobalGet(listener), W::LocalGet(current), W::Call(writer)],
+        handle().into_iter().chain([
+            W::I32Const(abi::SESSION_STORE_FAILED),
+            W::I32Const(0),
+            W::Call(state),
+            W::Drop,
+            W::Throw(exceptions::TAG),
+        ]),
+        code,
+    );
+    code.push(W::End);
 }
 
 // Delete before changing the local identity. A failed store operation may
@@ -260,7 +300,7 @@ fn remove_saved<R: Read + Seek>(
             W::Call(remove),
         ],
         handle().into_iter().chain([
-            W::I32Const(abi::SESSION_INVALIDATE),
+            W::I32Const(abi::SESSION_STORE_FAILED),
             W::I32Const(0),
             W::Call(state),
             W::Drop,
@@ -518,6 +558,7 @@ fn get_or_create<R: Read + Seek>(
     ]);
     code.extend(illegal_state(linker));
     code.push(W::End);
+    save(session, scratch, linker, code);
     if let Some(created) = linker.session_event(Phase::SessionCreate) {
         code.extend([W::LocalGet(scratch), W::Call(created)]);
     }

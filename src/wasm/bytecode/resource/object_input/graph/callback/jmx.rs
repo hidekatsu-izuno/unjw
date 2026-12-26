@@ -1,9 +1,55 @@
-//! Decode the descriptor appended by the two JMX metadata base classes.
+//! Restore JMX metadata and transient state after reading serialized fields.
 use super::*;
 use crate::wasm::bytecode::{
     collections,
     language::management::jmx::{IMMUTABLE_DESCRIPTOR, metadata},
 };
+
+pub(super) fn restore_service_url<R: Read + Seek>(
+    class: u32,
+    target: u32,
+    scratch: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    use crate::wasm::{
+        archive_runtime::Import,
+        bytecode::{exceptions, standard},
+    };
+    let chars = l.classes.load("[C")?;
+    let string = l.runtime_string();
+    let nullable = ValType::Ref(wasm_encoder::RefType {
+        nullable: true,
+        heap_type: HeapType::Concrete(chars),
+    });
+    c.extend([W::I32Const(0), W::ArrayNewDefault(chars)]);
+    for slot in [0, 1, 4, 2] {
+        field(class, slot, target, c);
+        if slot != 4 {
+            c.extend([
+                W::LocalTee(scratch),
+                W::RefIsNull,
+                W::If(BlockType::Result(nullable)),
+                W::RefNull(HeapType::Concrete(chars)),
+                W::Else,
+            ]);
+            c.extend(standard::text(scratch, string, chars));
+            c.push(W::End);
+        }
+    }
+    c.extend([
+        W::Call(l.import(Import::JmxRestoreUrl)),
+        W::RefCastNonNull(HeapType::Concrete(chars)),
+        W::StructNew(string),
+        W::LocalSet(scratch),
+        W::If(BlockType::Empty),
+    ]);
+    exceptions::throw_new_with_message(l.exception(INVALID_OBJECT), W::LocalGet(scratch), c);
+    c.push(W::End);
+    // Preserve stream handles for the original component strings.
+    put(class, 3, target, [W::LocalGet(scratch)], c);
+    Ok(())
+}
 
 pub(super) fn descriptors<R: Read + Seek>(
     stream: u32,

@@ -28,6 +28,10 @@ pub mod parallel_int {
 }
 
 pub mod rmi {
+    // RmiLookup returns zero for UnicastRef and distinguishes the two
+    // UnicastRef2 formats even when no client factory is present.
+    pub const LOOKUP_TLS: i32 = 1;
+    pub const LOOKUP_REF2_PLAIN: i32 = 2;
     // Only used by RmiRegistryCall. The flag describes the bound reference,
     // independent of the connection used to send the registry update.
     pub const TLS_TARGET: i32 = 1 << 8;
@@ -152,6 +156,9 @@ pub mod image_storage {
         pub const SIGNIFICANT_BITS: i32 = 5;
         pub const PROFILE: i32 = 6;
         pub const SUGGESTED: i32 = 7;
+        pub const BACKGROUND: i32 = 8;
+        pub const HISTOGRAM: i32 = 9;
+        pub const FIRST_HISTOGRAM_ENTRY: i32 = 10;
         // Negative selectors return sPLT entries. Entry i uses -1 - i.
         pub const FIRST_SUGGESTED_ENTRY: i32 = -1;
     }
@@ -543,6 +550,7 @@ pub const SERVLET_COMPUTE: &str = "unjw-servlet-compute";
 pub const SERVLET_LEAVE: &str = "unjw-servlet-leave";
 pub const SERVLET_HANDLE: &str = "unjw-servlet-handle";
 pub const SERVLET_RELEASE_REQUEST_BEAN: &str = "unjw-servlet-release-request-bean";
+pub const SERVLET_THREAD_TICK: &str = "unjw-servlet-thread-tick";
 pub const SERVLET_STOP: &str = "unjw-servlet-stop";
 pub const SERVLET_ASYNC_RUN: &str = "unjw-servlet-async-run";
 pub const SERVLET_ASYNC_DISPATCH: &str = "unjw-servlet-async-dispatch";
@@ -2552,6 +2560,8 @@ mod import_table {
         UriDerivedValue => "uri-derived-value" : [ARRAY_REF, NULLABLE_ARRAY, NULLABLE_ARRAY, NULLABLE_ARRAY] -> [I32],
         FileUriPath => "file-uri-path" : [ARRAY_REF, I32] -> [I32, ARRAY_REF],
         SecurityProviderOrder => "security-provider-order" : [I32] -> [I32, I32],
+        ArchiveSignerFilter => "archive-signer-filter" : [ARRAY_REF, ARRAY_REF, I32] -> [NULLABLE_ARRAY, I32],
+        SecurityPropertyChanged => "security-property-changed" : [ARRAY_REF, ARRAY_REF] -> [],
         SecurityProperty => "security-property" : [ARRAY_REF, I32, I32] -> [I32, NULLABLE_ARRAY],
         SystemProperty => "system-property" : [ARRAY_REF, I32] -> [NULLABLE_ARRAY],
         StartupProperty => "startup-property" : [ARRAY_REF] -> [NULLABLE_ARRAY],
@@ -3118,6 +3128,7 @@ mod import_table {
         SecureRandomSha1 => "secure-random-sha1" : [I32] -> [EXTERN_REF],
         SecureRandomBytes => "secure-random-bytes" : [EXTERN, ARRAY_REF] -> [I32],
         SecureRandomSeed => "secure-random-seed" : [EXTERN, NULLABLE_ARRAY, I64] -> [],
+        TlsOpenConfigured => "tls-open-configured" : [ARRAY_REF, I32, I32, I32] -> [I32, EXTERN],
         TlsOpen => "tls-open" : [ARRAY_REF] -> [I32, EXTERN],
         TlsOpenWithCipherOrder => "tls-open-with-cipher-order" : [ARRAY_REF, I32] -> [I32, EXTERN],
         TlsOpenWithPeerTrust => "tls-open-with-peer-trust" : [ARRAY_REF, I32] -> [I32, EXTERN],
@@ -3455,6 +3466,7 @@ mod import_table {
         RuntimeManagementName => "runtime-management-name" : [ARRAY_REF] -> [ARRAY_REF],
         RuntimeInputArguments => "runtime-input-arguments" : [ARRAY_REF, ARRAY_REF, STRUCT_REF] -> [ARRAY_REF],
         JmxPermission => "jmx-permission" : [I32, ARRAY_REF, ARRAY_REF, I32] -> [ARRAY_REF, I32],
+        JmxRestoreUrl => "jmx-restore-url" : [ARRAY_REF, NULLABLE_ARRAY, NULLABLE_ARRAY, I32, NULLABLE_ARRAY] -> [I32, ARRAY_REF],
         JmxServiceUrl => "jmx-service-url" : [ARRAY_REF, NULLABLE_ARRAY, I32, NULLABLE_ARRAY] -> [ARRAY_REF, ARRAY_REF, ARRAY_REF, ARRAY_REF, I32],
         JmxNameParse => "jmx-name-parse" : [ARRAY_REF, NULLABLE_ARRAY] -> [EXTERN],
         JmxNameText => "jmx-name-text" : [EXTERN, I32, NULLABLE_ARRAY, I32, ARRAY_REF] -> [NULLABLE_ARRAY],
@@ -4427,6 +4439,10 @@ pub const SESSION_BEGIN_INVALIDATE: i32 = 9;
 pub const SESSION_FINISH_INVALIDATE: i32 = 10;
 pub const SESSION_REQUESTED_URL: i32 = 11;
 pub const SESSION_ACCESSIBLE: i32 = 12;
+pub const SESSION_STORE_READY: i32 = 13;
+pub const SESSION_STORE_RESTORED: i32 = 14;
+pub const SESSION_STORE_FAILED: i32 = 15;
+pub const SESSION_STORE_NEEDS_TOUCH: i32 = 16;
 pub const SESSION_INVALID: i64 = i64::MIN;
 
 pub mod arc {

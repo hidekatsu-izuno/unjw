@@ -23,8 +23,8 @@ read -r port directory < "$work/ports"
 timeout 30s java -jar "$work/app.jar" "$port" "$directory" > "$work/ref"
 if (( $# == 0 )); then set -- 25; fi
 for release in "$@"; do
-    target/debug/unjw compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
-    target/debug/unjw run "$work/app.wasm" -- "$port" "$directory" > "$work/out" || { cat "$work/out"; exit 1; }
+    target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    target/debug/unjw run --allow-net 127.0.0.1 --allow-dir "" "$work/app.wasm" -- "$port" "$directory" > "$work/out" || { cat "$work/out"; exit 1; }
     diff -u "$work/ref" "$work/out"
     echo "PASS external JRMP service factory (Java $release)"
 done

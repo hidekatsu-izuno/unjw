@@ -196,22 +196,22 @@ fn sample() -> Option<Times> {
     use std::mem::MaybeUninit;
 
     let mut usage = MaybeUninit::<libc::rusage>::uninit();
-    let mut total = MaybeUninit::<libc::timespec>::uninit();
-    // SAFETY: The kernel writes these structures through valid out pointers.
-    let (user, total) = unsafe {
-        if libc::getrusage(libc::RUSAGE_THREAD, usage.as_mut_ptr()) != 0
-            || libc::clock_gettime(libc::CLOCK_THREAD_CPUTIME_ID, total.as_mut_ptr()) != 0
-        {
+    // rustix exposes the total CPU clock but not per-thread user time.
+    // SAFETY: getrusage initializes the output on success only.
+    let user = unsafe {
+        if libc::getrusage(libc::RUSAGE_THREAD, usage.as_mut_ptr()) != 0 {
             return None;
         }
-        (usage.assume_init().ru_utime, total.assume_init())
+        usage.assume_init().ru_utime
     };
-    let nanos = |seconds, fraction| {
+    use rustix::time::{ClockId, DynamicClockId, clock_gettime_dynamic};
+    let total = clock_gettime_dynamic(DynamicClockId::Known(ClockId::ThreadCPUTime)).ok()?;
+    let nanos = |seconds: i64, fraction| {
         i64::try_from(i128::from(seconds) * 1_000_000_000 + fraction).unwrap_or(i64::MAX)
     };
     Some(Times {
         total: nanos(total.tv_sec, i128::from(total.tv_nsec)),
-        user: nanos(user.tv_sec, i128::from(user.tv_usec) * 1000),
+        user: nanos(i64::from(user.tv_sec), i128::from(user.tv_usec) * 1000),
     })
 }
 

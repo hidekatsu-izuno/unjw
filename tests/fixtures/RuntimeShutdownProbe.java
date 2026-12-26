@@ -26,8 +26,32 @@ public class RuntimeShutdownProbe {
         }
     }
 
+    private int calls;
+
+    public void record() {
+        System.out.println(Thread.currentThread().getName() + " " + ++calls);
+    }
+
+    // Non-final callbacks must resolve their captured receiver in this JAR.
+    private void register(boolean subclass) {
+        Thread hook = subclass ? new Thread("subclass") {
+            @Override public void run() {
+                record();
+            }
+        } : new Thread(new Runnable() {
+            @Override public void run() {
+                record();
+            }
+        }, "runnable");
+        Runtime.getRuntime().addShutdownHook(hook);
+    }
+
     public static void main(String[] args) throws InterruptedException {
         String mode = args[0];
+        if (mode.equals("subclass") || mode.equals("runnable")) {
+            new RuntimeShutdownProbe().register(mode.equals("subclass"));
+            return;
+        }
         Runtime runtime = Runtime.getRuntime();
         System.out.println("singleton " + (runtime == Runtime.getRuntime()));
         Hook primary = new Hook();

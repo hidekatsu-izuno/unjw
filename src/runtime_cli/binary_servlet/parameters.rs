@@ -510,12 +510,7 @@ pub(super) fn guest_units(
     array: Option<GuestArray>,
 ) -> Result<Option<Vec<u16>>> {
     array
-        .map(|array| {
-            Ok(array
-                .elems(caller)?
-                .map(|unit| unit.unwrap_i32() as u16)
-                .collect())
-        })
+        .map(|array| crate::runtime_cli::archive::http::units(caller, &array))
         .transpose()
 }
 
@@ -691,32 +686,35 @@ fn parameters(
             _ => wasmtime::bail!("unknown Servlet parameter operation {mode}"),
         }
     };
+    let values_to_return = match selection {
+        Selection::First(None) | Selection::List(None) => return Ok((abi::OK, None)),
+        Selection::First(Some(value)) => {
+            let ty = text.ty(&caller)?;
+            let allocator = PayloadAllocator::new(&mut caller, ty);
+            let result = text_value(&mut caller, &allocator, &chars, &value)?;
+            return Ok((abi::OK, Some(result.to_eqref())));
+        }
+        Selection::List(values) => values,
+        Selection::Map => None,
+    };
     let text_type = text.ty(&caller)?;
     let values_type = values.ty(&caller)?;
     let allocator = PayloadAllocator::new(&mut caller, text_type);
     let string_array = ArrayRefPre::new(&mut caller, values_type);
-    let result = match selection {
-        Selection::First(value) => value
-            .map(|value| text_value(&mut caller, &allocator, &chars, &value))
-            .transpose()?
-            .map(|text| text.to_eqref()),
-        Selection::List(values) => values
-            .map(|values| text_values(&mut caller, &allocator, &string_array, &chars, &values))
-            .transpose()?
-            .map(|array| array.to_eqref()),
-        Selection::Map => Some(
-            map_pairs(
-                &mut caller,
-                &layers,
-                &allocator,
-                &string_array,
-                &chars,
-                &pairs,
-            )?
-            .to_eqref(),
-        ),
+    let result = if let Some(values) = values_to_return {
+        text_values(&mut caller, &allocator, &string_array, &chars, &values)?.to_eqref()
+    } else {
+        map_pairs(
+            &mut caller,
+            &layers,
+            &allocator,
+            &string_array,
+            &chars,
+            &pairs,
+        )?
+        .to_eqref()
     };
-    Ok((abi::OK, result))
+    Ok((abi::OK, Some(result)))
 }
 
 enum Selection {

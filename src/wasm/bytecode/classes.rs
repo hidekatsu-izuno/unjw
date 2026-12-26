@@ -620,7 +620,7 @@ impl<R: Read + Seek> Classes<R> {
         })
     }
 
-    pub fn archive_signer_chains(&self, class: u32) -> Option<&[Vec<openssl::x509::X509>]> {
+    pub fn archive_signer_chains(&self, class: u32) -> Option<&[crate::java::jar_signing::Signer]> {
         let &(unit, entry) = self.origins.get(self.name(class))?;
         self.archive.entry_signer_chains(unit, entry)
     }

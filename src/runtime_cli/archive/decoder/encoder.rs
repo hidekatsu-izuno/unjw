@@ -74,10 +74,6 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 ensure!(valid(kind), "invalid charset encoder kind");
                 let length = bytes.len(&caller)? as usize;
                 let legal = bytes.with_i8_range(&mut caller, 0, length, |replacement| {
-                    use encoding_rs::java::iso2022::{CN_CNS, CN_GB};
-                    if matches!(kind, CN_GB | CN_CNS) {
-                        return replacement == b"?";
-                    }
                     (matches!(kind, 219 | 221) && replacement == [0xfe, 0xfe])
                         || charset::decode_complete(
                             legacy,

@@ -62,10 +62,20 @@ pub(super) fn emit<R: Read + Seek>(phase: Phase, link: &mut Linker<R>) -> Defini
     let mut result = None;
     match phase {
         Phase::Entry => {
+            // The Store retains every cont.new stack until shutdown. Yield
+            // only after Handle has unwound, so the idle stack contains no
+            // request frames. A nonzero token means a reduction suspended
+            // inside Handle instead and the host must resume this request.
             code.extend([
+                W::Loop(BlockType::Empty),
                 W::GlobalGet(state.servlet),
                 W::GlobalGet(state.token),
                 W::Call(link.servlet_phase(deployment::Phase::Handle)),
+                W::I64Const(0),
+                W::GlobalSet(state.token),
+                W::Suspend(PAUSE),
+                W::Br(0),
+                W::End,
             ]);
         }
         Phase::Leave => {
@@ -117,10 +127,15 @@ pub(super) fn emit<R: Read + Seek>(phase: Phase, link: &mut Linker<R>) -> Defini
                 W::LocalGet(2),
                 W::I32Eqz,
                 W::If(BlockType::Empty),
-                W::LocalGet(0),
-                W::GlobalSet(state.servlet),
-                W::LocalGet(1),
-                W::GlobalSet(state.token),
+                // Reuse only an idle suspension. A failed guest call or
+                // abandoned helper leaves its token set, so replace it.
+                W::GlobalGet(state.continuation),
+                W::RefIsNull,
+                W::GlobalGet(state.token),
+                W::I64Const(0),
+                W::I64Ne,
+                W::I32Or,
+                W::If(BlockType::Empty),
                 W::GlobalGet(state.worker),
                 W::RefFunc(link.request(Task::Compute(Phase::Entry))),
                 W::ContNew(CONT),
@@ -128,6 +143,11 @@ pub(super) fn emit<R: Read + Seek>(phase: Phase, link: &mut Linker<R>) -> Defini
                 W::I32Const(0),
                 W::StructNew(ENTRY),
                 W::GlobalSet(state.continuation),
+                W::End,
+                W::LocalGet(0),
+                W::GlobalSet(state.servlet),
+                W::LocalGet(1),
+                W::GlobalSet(state.token),
                 W::End,
                 W::GlobalGet(state.continuation),
                 W::RefCastNonNull(HeapType::Concrete(ENTRY)),
@@ -158,7 +178,9 @@ pub(super) fn emit<R: Read + Seek>(phase: Phase, link: &mut Linker<R>) -> Defini
                     struct_type_index: ENTRY,
                     field_index: 1,
                 },
-                W::I32Const(1),
+                W::GlobalGet(state.token),
+                W::I64Const(0),
+                W::I64Ne,
             ]);
         }
     }

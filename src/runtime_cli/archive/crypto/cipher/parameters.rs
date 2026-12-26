@@ -122,7 +122,7 @@ fn digest(input: &[u8]) -> Option<&'static str> {
 }
 
 // RSASSA-PSS-params uses independent defaults for the message and MGF1 digests.
-fn pss(input: &[u8]) -> Option<(&'static str, &'static str, i32)> {
+pub(in crate::runtime_cli::archive::crypto) fn pss(input: &[u8]) -> Option<(&'static str, &'static str, i32)> {
     let mut fields = only(input, 0x30)?;
     let (mut hash, mut mask, mut salt) = ("SHA-1", "SHA-1", 20);
     if fields.first() == Some(&0xa0) {

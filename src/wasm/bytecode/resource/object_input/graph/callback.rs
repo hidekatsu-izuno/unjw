@@ -373,14 +373,14 @@ pub(super) fn slots<R: Read + Seek>(
         ]);
     }
     use crate::wasm::bytecode::language::management::jmx::{
-        metadata::{PRINCIPAL, REMOTE_NOTIFICATIONS},
+        metadata::{PRINCIPAL, REMOTE_NOTIFICATIONS, SERVICE_URL},
         openmbean::wire as open_wire, relation::notification,
     };
     let scratch = 4 + locals.len() as u32;
     for kind in open_wire::RESTORE
         .into_iter()
         .chain(REMOTE_NOTIFICATIONS)
-        .chain([PRINCIPAL, serialization::platform::RELATION_NOTIFICATION])
+        .chain([PRINCIPAL, SERVICE_URL, serialization::platform::RELATION_NOTIFICATION])
     {
         let Some(class) = linker.classes.loaded(kind.name()) else {
             continue;
@@ -405,6 +405,9 @@ pub(super) fn slots<R: Read + Seek>(
             code.extend([W::RefIsNull, W::If(BlockType::Empty)]);
             fail(INVALID_OBJECT, "illegal null input", linker, &mut code);
             code.push(W::End);
+        } else if kind == SERVICE_URL {
+            locals.resize(scratch as usize - 4 + 1, PAYLOAD);
+            jmx::restore_service_url(class, 2, scratch, linker, &mut code)?;
         } else if REMOTE_NOTIFICATIONS.contains(&kind) {
             jmx::restore_notification(kind, class, 2, linker, &mut code)?;
         } else if kind == serialization::platform::RELATION_NOTIFICATION {

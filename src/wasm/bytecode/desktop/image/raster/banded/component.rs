@@ -255,15 +255,14 @@ pub(super) fn compatible(class: u32, interleaved: bool, ints: u32, c: &mut Code)
         if fast == P {
             c.push(Else);
         }
+        c.extend([LocalGet(fast), LocalGet(MAX), I32GtS, If(E)]);
+        // Interleaved pixels may have padding after the final band.
+        if fast == P {
+            c.push(LocalGet(P));
+        } else {
+            c.extend([LocalGet(MAX), I32Const(1), I32Add, LocalTee(fast)]);
+        }
         c.extend([
-            LocalGet(fast),
-            LocalGet(MAX),
-            I32GtS,
-            If(E),
-            LocalGet(MAX),
-            I32Const(1),
-            I32Add,
-            LocalTee(fast),
             LocalGet(width),
             I32Mul,
             LocalSet(slow),

@@ -36,8 +36,7 @@ impl Deref for Fields {
 
 impl Fields {
     pub(super) fn insert(&mut self, name: HeaderName, value: HeaderValue) {
-        let spelling = conventional_name(&name).to_owned();
-        self.set(name, value, &spelling);
+        self.set(name.clone(), value, conventional_name(&name));
     }
 
     pub(super) fn set(&mut self, name: HeaderName, value: HeaderValue, spelling: &str) {
@@ -46,9 +45,8 @@ impl Fields {
     }
 
     pub(super) fn append(&mut self, name: HeaderName, value: HeaderValue) {
-        let spelling = conventional_name(&name).to_owned();
         let text = header_text(&value);
-        self.store(name, &spelling, text, Some(value), true);
+        self.store(name.clone(), conventional_name(&name), text, Some(value), true);
     }
 
     pub(super) fn set_text(
@@ -140,15 +138,7 @@ impl Fields {
             replaced = true;
         }
         if replaced {
-            self.wire.remove(header::SET_COOKIE);
-            for value in self
-                .entries
-                .iter()
-                .filter(|field| field.name == header::SET_COOKIE)
-                .filter_map(|field| field.wire.as_ref())
-            {
-                self.wire.append(header::SET_COOKIE, value.clone());
-            }
+            self.rebuild_cookies();
         } else {
             self.wire.append(header::SET_COOKIE, value.clone());
             self.entries.push(Field {
@@ -158,6 +148,23 @@ impl Fields {
                 wire: Some(value),
                 session_cookie: true,
             });
+        }
+    }
+
+    pub(super) fn discard_session_cookie(&mut self) {
+        self.entries.retain(|field| !field.session_cookie);
+        self.rebuild_cookies();
+    }
+
+    fn rebuild_cookies(&mut self) {
+        self.wire.remove(header::SET_COOKIE);
+        for value in self
+            .entries
+            .iter()
+            .filter(|field| field.name == header::SET_COOKIE)
+            .filter_map(|field| field.wire.as_ref())
+        {
+            self.wire.append(header::SET_COOKIE, value.clone());
         }
     }
 

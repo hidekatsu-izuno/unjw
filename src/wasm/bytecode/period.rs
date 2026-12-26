@@ -589,7 +589,9 @@ pub(super) fn units<R: Read + Seek>(
     code: &mut Vec<W<'static>>,
 ) -> Result<()> {
     let list = linker.builtin_instance(Builtin::Collections(collections::Class::ImmutableList));
-    let cache = linker.global(Value::Ref(list));
+    // Period and Duration expose different immutable lists.
+    let key = format!("java/time/units/{}", names.join("/"));
+    let cache = linker.builtin_global(&key, Value::Ref(list));
     code.extend([W::GlobalGet(cache), W::RefIsNull, W::If(BlockType::Empty)]);
     collections::snapshot_list(linker, code, |linker, code| {
         for &name in names {

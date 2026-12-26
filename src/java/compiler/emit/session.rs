@@ -125,6 +125,7 @@ pub(crate) fn declarations(namespace: &str, bean: Option<&str>) -> Result<(Vec<u
                 "requestDestroyed",
                 "(Ljakarta/servlet/ServletRequestEvent;)V",
             ),
+            ("save", "(Ljakarta/servlet/http/HttpSession;)V"),
             ("remove", "(Ljakarta/servlet/http/HttpSession;Z)V"),
             (
                 "sessionDestroyed",

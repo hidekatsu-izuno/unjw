@@ -24,7 +24,22 @@ public class JmxExternalServer {
         }
     }
     public static void main(String[] args) throws Exception {
-        RmiListServer directory = new RmiListServer(), endpoint = new RmiListServer();
+        RmiListServer directory = new RmiListServer();
+        java.rmi.server.RMIServerSocketFactory endpoint = new RmiListServer();
+        java.rmi.server.RMIClientSocketFactory client = null;
+        if (args.length > 0) {
+            // Keep the bootstrap registry plain. Both RMIServer and the
+            // RMIConnection returned by newClient must use mutual TLS.
+            javax.net.ssl.SSLContext context = SslRmiHandshakeProbe.context("server", false);
+            endpoint = port -> {
+                javax.net.ssl.SSLServerSocket socket = (javax.net.ssl.SSLServerSocket)
+                        context.getServerSocketFactory().createServerSocket(port, 50,
+                                java.net.InetAddress.getByName("127.0.0.1"));
+                socket.setNeedClientAuth(true);
+                return socket;
+            };
+            client = new javax.rmi.ssl.SslRMIClientSocketFactory();
+        }
         Registry registry = LocateRegistry.createRegistry(0, null, directory);
         MBeanServer beans = MBeanServerFactory.newMBeanServer("remote");
         beans.registerMBean(new Counter(), new ObjectName("remote:type=Counter"));
@@ -32,12 +47,29 @@ public class JmxExternalServer {
         env.put(RMIConnectorServer.RMI_SERVER_SOCKET_FACTORY_ATTRIBUTE, endpoint);
         env.put("jmx.remote.rmi.server.credentials.filter.pattern", "!java.lang.Integer");
         env.put(JMXConnectorServer.AUTHENTICATOR, (JMXAuthenticator) value -> {
+            if (args.length > 0 && value instanceof String[]
+                    && Arrays.equals((String[]) value, new String[]{"plain-connection", "local"})) {
+                Subject test = new Subject();
+                test.getPrincipals().add(new JMXPrincipal("plain-connection"));
+                return test;
+            }
             if (!(value instanceof String[]) ||
                     !Arrays.equals((String[])value, new String[]{"probe", "local"}))
                 throw new SecurityException("missing test credentials");
             return new Subject();
         });
-        RMIJRMPServerImpl stub = new RMIJRMPServerImpl(0, null, endpoint, env);
+        RMIJRMPServerImpl stub = new RMIJRMPServerImpl(0, client, endpoint, env) {
+            protected RMIConnection makeClient(String id, Subject subject) throws java.io.IOException {
+                if (!subject.getPrincipals().contains(new JMXPrincipal("plain-connection"))) {
+                    return super.makeClient(id, subject);
+                }
+                // The registry returned a TLS server. Its connection must be
+                // checked independently before the first JMX operation.
+                RMIConnection connection = new RMIConnectionImpl(this, id, null, subject, env);
+                java.rmi.server.UnicastRemoteObject.exportObject(connection, 0, null, new RmiListServer());
+                return connection;
+            }
+        };
         RMIConnectorServer server = new RMIConnectorServer(
                 new JMXServiceURL("service:jmx:rmi://127.0.0.1"), env, stub, beans);
         // Deny a single operation on the server side after successful login.

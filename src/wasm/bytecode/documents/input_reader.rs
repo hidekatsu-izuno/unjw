@@ -15,6 +15,7 @@ const DECODER: u32 = IN + 3;
 const NAME: u32 = IN + 4;
 const CLOSED: u32 = IN + 5;
 const LEFTOVER: u32 = IN + 6;
+const DECODER_PHASE: u32 = IN + 7;
 const CHAR_RANGE: &str = "([CII)I";
 const ARRAY: ValType = ValType::Ref(RefType {
     nullable: true,
@@ -27,6 +28,7 @@ pub(super) const FIELDS: &[ValType] = &[
     PAYLOAD,
     PAYLOAD,
     PAYLOAD,
+    ValType::I32,
     ValType::I32,
     ValType::I32,
 ];
@@ -273,7 +275,7 @@ const UNIT: u32 = 16;
 const INPUT: u32 = 17;
 const OUTPUT: u32 = 18;
 const OUTCOME: u32 = 19;
-const EOF: u32 = STATUS;
+const PHASE: u32 = STATUS;
 fn read_range<R: Read + Seek>(
     class: u32,
     linker: &mut Linker<R>,

@@ -65,6 +65,13 @@ def request(module, path, expected, cookie=None, *, access=None, status=200):
                     raise AssertionError((module, path, body, "created/accessed/saved/interval",
                                           timestamps, "request ms", start // 10**6, end // 10**6,
                                           "wall clock drift ms", drift // 10**6))
+            if path == "/sync":
+                # Same process and cookie. A one-shot rejection must not be retried
+                # at request end and the next request must reload the old value.
+                conn.request("GET", "/", headers={"Cookie": cookie})
+                retry = conn.getresponse()
+                data = retry.read().decode().strip()
+                assert (retry.status, data) == (200, "false/42/x:y/true"), (retry.status, data)
             conn.close()
             return response.getheader("Set-Cookie", "").split(";")[0]
         except Exception:
@@ -197,6 +204,7 @@ def exercise():
     request("plain", "/", "missing", cookie)
     request("other", "/", "missing", cookie)
     check("shop", cookie)
+    assert not request("shop", "/sync", "rejected", cookie)
     rotated = request("shop", "/rotate", saved, cookie)
     assert rotated.startswith("JSESSIONID=") and rotated != cookie
     check("shop", rotated)

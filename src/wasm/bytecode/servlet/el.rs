@@ -145,6 +145,7 @@ pub(super) enum Operation {
     Ops(ops::Action),
     Processor(processor::Action),
     NumericArgument(Primitive),
+    SubstringIndex,
     Reference,
 }
 
@@ -205,7 +206,8 @@ impl Operation {
             Processor(action) => return action.emit(class, l, c),
             Coerce => return coercion::fallback(class, l, c),
             StringArgument => coercion::string_argument(l, c)?,
-            NumericArgument(ty) => return coercion::numeric_argument(ty, class, l, c),
+            NumericArgument(ty) => return coercion::numeric_argument(ty, false, class, l, c),
+            SubstringIndex => return coercion::numeric_argument(Primitive::Int, true, class, l, c),
             ContextConversion => return coercion::emit(class, l, c),
             Import(action) => return action.emit(class, l, c),
             ReadOnlyBean => c.extend(exceptions::throw_new(
@@ -473,7 +475,7 @@ impl Operation {
     }
 }
 
-mod coercion;
+pub(super) mod coercion;
 mod dynamic;
 
 pub(in crate::wasm::bytecode) fn arithmetic_opcode(op: char) -> i32 {
@@ -574,6 +576,7 @@ runtime_methods! {
         (ElIndex, "findBeanMethod", "(Ljakarta/el/ELContext;Ljava/lang/Object;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/reflect/Method;") => Op::ElResolverMethod(Resolver(class)),
         (ElIndex, "findStaticMember", "(ZLjava/lang/Class;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/Object;") => Op::ElResolverMethod(Resolver(class)),
         (ElIndex, "stringArgument", "(Ljava/lang/Object;)Ljava/lang/String;") => Op::El(Operation::StringArgument),
+        (ElIndex, "substringIndex", "(Ljava/lang/Object;Ljava/lang/String;)I") => Op::El(Operation::SubstringIndex),
         (ElIndex, "integerArgument", "(Ljava/lang/Object;)I") => Op::El(Operation::NumericArgument(Primitive::Int)),
         (ElIndex, "byteArgument", "(Ljava/lang/Object;)B") => Op::El(Operation::NumericArgument(Primitive::Byte)),
         (ElIndex, "shortArgument", "(Ljava/lang/Object;)S") => Op::El(Operation::NumericArgument(Primitive::Short)),

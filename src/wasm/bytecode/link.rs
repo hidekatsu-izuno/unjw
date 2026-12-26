@@ -692,6 +692,7 @@ pub(super) struct Linker<R> {
     monitors: Option<u32>,
     thread_contention_globals: Option<threads::contention::Globals>,
     thread_globals: Option<scheduler::Globals>,
+    thread_callback_flag: Option<u32>,
     scoped_slot_mask: Option<u32>,
     shutdown_globals: Option<shutdown::Globals>,
     compute: Option<compute::State>,
@@ -934,6 +935,7 @@ impl<R: Read + Seek> Linker<R> {
             monitors: None,
             thread_contention_globals: None,
             thread_globals: None,
+            thread_callback_flag: None,
             scoped_slot_mask: None,
             shutdown_globals: None,
             compute: None,
@@ -1298,6 +1300,9 @@ impl<R: Read + Seek> Linker<R> {
     }
 
     pub(super) fn thread_cpu_schedule(&self) -> Option<u32> {
+        // CallbackWait has its own schedule import. Its presence alone must
+        // not add a host call to every ordinary thread switch.
+        self.indices.get(&Task::Import(Import::ThreadCpuMetric))?;
         self.indices
             .get(&Task::Import(Import::ThreadCpuSchedule))
             .copied()
@@ -1344,6 +1349,15 @@ impl<R: Read + Seek> Linker<R> {
         self.request(Task::SaveInitializationError)
     }
 
+    pub(super) fn thread_callback_flag(&mut self) -> u32 {
+        if let Some(flag) = self.thread_callback_flag {
+            return flag;
+        }
+        let flag = self.builtin_global(dynamic_class::THREAD_CALLBACK, Value::Int);
+        self.thread_callback_flag = Some(flag);
+        flag
+    }
+
     pub fn thread_globals(&mut self) -> scheduler::Globals {
         if let Some(globals) = self.thread_globals {
             return globals;
@@ -1383,7 +1397,7 @@ impl<R: Read + Seek> Linker<R> {
         if let Some(status) = self.command_status {
             return status;
         }
-        let status = self.global(Value::Int);
+        let status = self.builtin_global("java/lang/Runtime/exitStatus", Value::Int);
         self.command_status = Some(status);
         status
     }
@@ -1401,7 +1415,9 @@ impl<R: Read + Seek> Linker<R> {
             return index;
         }
         let entry = self.classes.load_builtin(Builtin::MonitorEntry);
-        let index = self.global(Value::Ref(entry));
+        // A callback may re-enter a lock acquired in a different image.
+        // Share its owner and recursion depth with the guest thread state.
+        let index = self.builtin_global("unjw/internal/MonitorEntry/head", Value::Ref(entry));
         self.monitors = Some(index);
         index
     }
@@ -1432,7 +1448,7 @@ impl<R: Read + Seek> Linker<R> {
         let class = self
             .classes
             .load_builtin(super::security_domain::Class::Policy.builtin());
-        let policy = self.global(Value::Ref(class));
+        let policy = self.builtin_global("java/security/Policy/system", Value::Ref(class));
         self.system_policy = Some(policy);
         policy
     }
@@ -1558,6 +1574,10 @@ impl<R: Read + Seek> Linker<R> {
 
     pub fn distributable_sessions(&self) -> bool {
         self.servlet.as_ref().is_some_and(|plan| plan.distributable)
+    }
+
+    pub fn session_store_writer(&self) -> Option<(u32, u32)> {
+        self.servlet.as_ref().and_then(|plan| plan.session_store_writer())
     }
 
     pub fn session_store_removal(&self) -> Option<(u32, u32)> {
@@ -2351,7 +2371,8 @@ impl<R: Read + Seek> Linker<R> {
             return global;
         }
         let value = Value::Ref(self.classes.load_builtin(builtin));
-        let global = self.global(value);
+        let global =
+            self.builtin_global(&format!("java/nio/file/FileSystems/{singleton:?}"), value);
         self.filesystem_singletons[index] = Some(global);
         global
     }
@@ -2360,7 +2381,7 @@ impl<R: Read + Seek> Linker<R> {
         if let Some(global) = self.loading_filesystem_providers {
             return global;
         }
-        let global = self.global(Value::Int);
+        let global = self.builtin_global("java/nio/file/FileSystems/loading", Value::Int);
         self.loading_filesystem_providers = Some(global);
         global
     }
@@ -5373,8 +5394,9 @@ impl<R: Read + Seek> Linker<R> {
     }
 
     // Runtime-defined classes execute in separate Wasm images within the
-    // same Java runtime. Their current thread and group identities must agree.
-    fn thread_singleton(
+    // same Java runtime. Share only objects whose identity is independent
+    // of the defining class loader and of the archive's module graph.
+    fn shared_singleton(
         &mut self,
         name: &str,
         builtin: Builtin,
@@ -8158,6 +8180,9 @@ impl<R: Read + Seek> Linker<R> {
             if let Some(method) = candidates.into_iter().next() {
                 return Ok(method);
             }
+        }
+        if reference.name == "getModule" && std::env::var_os("UNJW_TRACE_BEAN_MODULE").is_some() {
+            eprintln!("{}", std::backtrace::Backtrace::force_capture());
         }
         let detail = format!(
             "missing method {}.{}{}",
@@ -11685,8 +11710,15 @@ impl<R: Read + Seek> Linker<R> {
                                     | Builtin::ByteArrayInputStream
                             )
                         );
+                    // A plain Thread delegates run() to its captured Runnable.
+                    // Dispatch it here so the task sees this archive's classes.
+                    // The exact mirror check below excludes Thread subclasses.
+                    let thread_run = self.classes.builtin(class) == Some(Builtin::Thread)
+                        && call.method.name == "run"
+                        && call.method.descriptor == "()V";
                     let archive_target = archive
-                        && (self.loader_receiver(class)
+                        && (thread_run
+                            || self.loader_receiver(class)
                             || throwable.is_some_and(|base| self.classes.is_subclass(class, base))
                             || matches!(
                                 self.classes.builtin(class),
@@ -11821,6 +11853,8 @@ impl<R: Read + Seek> Linker<R> {
                 self.classes.name(receiver),
                 "java/nio/channels/spi/SelectorProvider"
                     | "java/nio/channels/spi/AsynchronousChannelProvider"
+                    | "java/nio/file/spi/FileSystemProvider"
+                    | "java/nio/file/spi/FileTypeDetector"
             )
             || matches!(
                 self.classes.builtin(receiver),
@@ -11850,6 +11884,11 @@ impl<R: Read + Seek> Linker<R> {
                         | Builtin::ContentHandler
                         | Builtin::InputStream
                         | Builtin::OutputStream
+                        // The scheduler publishes threads and their tasks. A local
+                        // shutdown hook can capture an application object whose
+                        // class is only linked in the original archive.
+                        | Builtin::Thread
+                        | Builtin::Sam(super::sam::RUNNABLE)
                         | Builtin::Sam(super::sam::EXECUTOR)
                         | Builtin::Sam(super::sam::BINARY_OPERATOR)
                         | Builtin::Serialization(resource::serialization::Class::Filter)
@@ -15120,7 +15159,7 @@ fn emit_with_archive<R: Read + Seek>(
                     let loader = linker.loader(linker.application_loader());
                     let name = concat::word("main", &mut linker);
                     let group = linker.main_thread_group();
-                    linker.thread_singleton(
+                    linker.shared_singleton(
                         "java/lang/Thread/main",
                         Builtin::Thread,
                         threads::main_fields(loader, name, group),
@@ -15133,7 +15172,7 @@ fn emit_with_archive<R: Read + Seek>(
                     } else {
                         W::Call(linker.request(Task::ThreadGroupRoot(true)))
                     };
-                    linker.thread_singleton(
+                    linker.shared_singleton(
                         if system { "java/lang/ThreadGroup/system" } else { "java/lang/ThreadGroup/main" },
                         Builtin::ThreadGroup,
                         threads::group::root_fields(name, parent),
@@ -15142,7 +15181,7 @@ fn emit_with_archive<R: Read + Seek>(
                 Task::VirtualThreadGroup => {
                     let name = concat::word("VirtualThreads", &mut linker);
                     let parent = W::Call(linker.system_thread_group());
-                    linker.thread_singleton(
+                    linker.shared_singleton(
                         "java/lang/ThreadGroup/virtual",
                         Builtin::ThreadGroup,
                         threads::group::root_fields(name, parent),
@@ -15174,7 +15213,11 @@ fn emit_with_archive<R: Read + Seek>(
                         ),
                     )
                 }
-                Task::RuntimeInstance => linker.singleton(shutdown::RUNTIME, []),
+                Task::RuntimeInstance => linker.shared_singleton(
+                    "java/lang/Runtime/currentRuntime",
+                    shutdown::RUNTIME,
+                    [],
+                ),
                 Task::GuestExit => Definition::GuestExit {
                     globals: linker.shutdown_globals(),
                     current: linker.thread_globals().current,
@@ -15186,7 +15229,8 @@ fn emit_with_archive<R: Read + Seek>(
                         .string_literal(&release.to_string().encode_utf16().collect::<Vec<_>>())
                         .1;
                     let numbers = linker.classes.load("[I")?;
-                    linker.singleton(
+                    linker.shared_singleton(
+                        "java/lang/Runtime/version",
                         Builtin::Language(super::language::Class::RuntimeVersion),
                         [
                             W::Call(display),
@@ -15914,7 +15958,13 @@ fn emit_with_archive<R: Read + Seek>(
                     let (signature, body) = helper.emit(&mut linker)?;
                     Definition::Method(signature, body)
                 }
-                Task::EnumMapNull => linker.singleton(Builtin::Object, []),
+                // EnumMap compares the null marker by reference, including when
+                // the writer and reader are in different Wasm instances.
+                Task::EnumMapNull => linker.shared_singleton(
+                    "java/util/EnumMap/NULL",
+                    Builtin::Object,
+                    [],
+                ),
                 Task::ClearBundleEntries(scope) => Definition::ClearBundleEntries(scope),
                 Task::BundleRequest(scope, request) => {
                     let (signature, body) = request.emit(scope, &mut linker)?;
@@ -16824,6 +16874,13 @@ fn emit_with_archive<R: Read + Seek>(
                     _ => None,
                 })
                 .collect();
+            // A class defined after launch may be the only hook registrar.
+            if !mains.is_empty()
+                && linker.cross_image_classes()
+                && linker.classes.shared_builtin_state()
+            {
+                linker.thread_op(scheduler::Operation::StartHooks);
+            }
             for main in mains {
                 linker.request(Task::ScheduleMain(main));
             }
@@ -16845,6 +16902,12 @@ fn emit_with_archive<R: Read + Seek>(
                 linker.thread_op(scheduler::Operation::BlockOnMonitor);
             }
             linker.thread_op(scheduler::Operation::Tick);
+            if linker.servlet.is_some()
+                && linker.indices.contains_key(&Task::Thread(scheduler::Operation::Worker))
+            {
+                linker.request(Task::MainThread);
+                linker.thread_callback_flag();
+            }
         }
         let allocated = linker.allocated.len();
         linker.expand_virtual_calls(&deferred)?;
@@ -17347,6 +17410,21 @@ fn emit_with_archive<R: Read + Seek>(
             entry_points.push((name, function));
         }
     }
+    // Servlet entry points run on a host stack. A wait temporarily runs the
+    // shared queue and returns to that stack, without ending the deployment.
+    let servlet_scheduler = if linker.servlet.is_some()
+        && linker.indices.contains_key(&Task::Thread(scheduler::Operation::Worker))
+    {
+        let tick = linker.indices[&Task::Thread(scheduler::Operation::Tick)];
+        entry_points.push((archive_runtime::SERVLET_THREAD_TICK, tick));
+        Some((
+            linker.indices[&Task::MainThread],
+            linker.thread_globals.unwrap().current,
+            linker.thread_callback_flag.unwrap(),
+        ))
+    } else {
+        None
+    };
     let future_tick = linker
         .indices
         .get(&Task::FutureSupport(concurrent::stages::Support::Tick))
@@ -17873,6 +17951,14 @@ fn emit_with_archive<R: Read + Seek>(
                 let (signature, mut body) = linker.servlet.as_ref().unwrap().emit(Phase::Start);
                 if let Some((global, getter)) = linker.servlet_default_locale {
                     body.prepend([W::Call(getter), W::GlobalSet(global)]);
+                }
+                if let Some((main, current, callback)) = servlet_scheduler {
+                    body.prepend([
+                        W::Call(main),
+                        W::GlobalSet(current),
+                        W::I32Const(1),
+                        W::GlobalSet(callback),
+                    ]);
                 }
                 (signature, body)
             }

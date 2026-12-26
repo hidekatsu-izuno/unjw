@@ -111,6 +111,8 @@ pub(super) enum ClientContext {
 
 #[derive(Clone, Default)]
 pub(super) struct ClientTls {
+    pub policy: Option<Arc<tls::policy::Rules>>,
+    pub platform_trust: bool,
     pub packet_size: usize,
     pub context: ClientContext,
     pub protocols: Option<i32>,
@@ -122,7 +124,9 @@ pub(super) type Session = Arc<tls::Session>;
 
 impl ClientTls {
     pub(super) fn matches(&self, other: &Self) -> bool {
-        self.packet_size == other.packet_size
+        self.platform_trust == other.platform_trust
+            && self.policy == other.policy
+            && self.packet_size == other.packet_size
             && self.protocols == other.protocols
             && self.ciphers == other.ciphers
             && self.server_names == other.server_names
@@ -204,6 +208,16 @@ impl ClientTls {
             ciphers = Some(&permitted);
             engine = Some(view);
         }
+        let restricted = match &self.policy {
+            Some(policy) => {
+                if let Some(filtered) = policy.algorithms(&algorithms) {
+                    algorithms = filtered;
+                }
+                policy.restrict(context, &mut protocols, ciphers).map_err(tls_error)?
+            }
+            None => None,
+        };
+        let ciphers = restricted.as_ref().or(ciphers);
         if let Some(ciphers) = ciphers {
             protocols &= ciphers.protocols();
         }
@@ -240,6 +254,9 @@ impl ClientTls {
         if callbacks.is_some() {
             tls::verification::prepare(&mut ssl, Some(host), true).map_err(tls_error)?;
             tls::identity::prepare(&mut ssl).map_err(tls_error)?;
+        }
+        if let Some(policy) = &self.policy {
+            policy.certificates.install(&mut ssl, true, self.platform_trust).map_err(tls_error)?;
         }
         tls::prepare_client(
             &mut ssl,
@@ -1163,6 +1180,8 @@ mod tests {
                 .await
         });
         let config = ClientTls {
+            policy: None,
+            platform_trust: false,
             packet_size: 0,
             context: ClientContext::Java(Some((Arc::new(client), jca::TLS_1_2 | jca::TLS_1_3))),
             protocols: Some(jca::TLS_1_3),
@@ -1233,6 +1252,8 @@ mod tests {
                 while connection.accept().await.is_some() {}
             });
             let config = ClientTls {
+                policy: None,
+                platform_trust: false,
                 packet_size: 0,
                 context: ClientContext::Java(Some((Arc::new(client), jca::TLS_1_2 | jca::TLS_1_3))),
                 protocols: None,
@@ -1321,6 +1342,8 @@ mod tests {
                 .await
         });
         let config = ClientTls {
+            policy: None,
+            platform_trust: false,
             packet_size: 0,
             context: ClientContext::Java(Some((Arc::new(client), jca::TLS_1_2 | jca::TLS_1_3))),
             protocols: None,

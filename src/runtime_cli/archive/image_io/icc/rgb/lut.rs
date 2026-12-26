@@ -163,13 +163,21 @@ pub(super) fn interpolate_planes(
 }
 
 // The two directions may use different tag types and grid sizes.
-enum DeviceTable<B> {
+pub(in crate::runtime_cli::archive::image_io) enum DeviceTable<B> {
     Classic(Lut<B>),
     Float(Box<super::mpet::Pipeline>),
     Multi(Box<super::mab::Pipeline<B, 4>>),
 }
 
 impl<'a> DeviceTable<&'a [u8]> {
+    fn read(data: &'a [u8], floating: bool, lab: bool, reverse: bool) -> Option<Self> {
+        if floating {
+            let pipeline = super::mpet::Pipeline::device(data, lab, reverse)?;
+            return Some(Self::Float(Box::new(pipeline)));
+        }
+        Self::parse(data, lab, reverse)
+    }
+
     fn parse(data: &'a [u8], lab: bool, reverse: bool) -> Option<Self> {
         let (src, dst, signature) = if reverse { (3, 4, b"mBA ") } else { (4, 3, b"mAB ") };
         if data.starts_with(signature) {
@@ -195,10 +203,19 @@ pub(in crate::runtime_cli::archive::image_io) struct Cmyk<B> {
 
 impl<'a> Cmyk<&'a [u8]> {
     pub(in crate::runtime_cli::archive::image_io) fn parse(data: &'a [u8]) -> Option<Self> {
-        Self::parse_intent(data, false)
+        let (lab, tags) = Self::directory(data)?;
+        let table = |reverse| {
+            let (bytes, floating) = super::super::device_table(&tags, reverse, false)?;
+            DeviceTable::read(bytes, floating, lab, reverse)
+        };
+        Some(Self {
+            perceptual: data[8] == 4,
+            forward: table(false)?,
+            reverse: table(true)?,
+        })
     }
 
-    pub(in crate::runtime_cli::archive::image_io) fn parse_intent(data: &'a [u8], relative: bool) -> Option<Self> {
+    fn directory(data: &'a [u8]) -> Option<(bool, Vec<super::super::Entry<'a>>)> {
         if data.get(16..20)? != b"CMYK" || data.len() % 4 != 0
             || super::super::word(data, 0)? != data.len() {
             return None;
@@ -208,20 +225,19 @@ impl<'a> Cmyk<&'a [u8]> {
             b"XYZ " => false,
             _ => return None,
         };
-        let tags = super::super::directory(data)?;
-        let table = |reverse| {
-            let (bytes, floating) = super::super::device_table(&tags, reverse, relative)?;
-            if floating {
-                let p = super::mpet::Pipeline::device(bytes, lab, reverse)?;
-                return Some(DeviceTable::Float(Box::new(p)));
-            }
-            DeviceTable::parse(bytes, lab, reverse)
+        Some((lab, super::super::directory(data)?))
+    }
+
+    // ICC_ColorSpace creates each transform separately. A missing transform
+    // is distinct from a malformed tag and does not disable the other direction.
+    pub(in crate::runtime_cli::archive::image_io) fn direction(
+        data: &'a [u8], relative: bool, reverse: bool,
+    ) -> Result<Option<DeviceTable<&'a [u8]>>, ()> {
+        let (lab, tags) = Self::directory(data).ok_or(())?;
+        let Some((bytes, floating)) = super::super::device_table(&tags, reverse, relative) else {
+            return Ok(None);
         };
-        Some(Self {
-            perceptual: data[8] == 4 && !relative,
-            forward: table(false)?,
-            reverse: table(true)?,
-        })
+        DeviceTable::read(bytes, floating, lab, reverse).map(Some).ok_or(())
     }
 
     pub(in crate::runtime_cli::archive::image_io) fn owned(self) -> Cmyk<Vec<u8>> {
@@ -235,7 +251,17 @@ impl<'a> Cmyk<&'a [u8]> {
 
 impl<B: AsRef<[u8]>> Cmyk<B> {
     pub(in crate::runtime_cli::archive::image_io) fn to_xyz(&self, values: [f64; 4]) -> [f64; 3] {
-        let t = match &self.forward {
+        self.forward.to_xyz(values)
+    }
+
+    pub(in crate::runtime_cli::archive::image_io) fn encode_xyz(&self, xyz: [f64; 3]) -> [f64; 4] {
+        self.reverse.encode_xyz(xyz)
+    }
+}
+
+impl<B: AsRef<[u8]>> DeviceTable<B> {
+    pub(in crate::runtime_cli::archive::image_io) fn to_xyz(&self, values: [f64; 4]) -> [f64; 3] {
+        let t = match self {
             DeviceTable::Classic(t) => t,
             DeviceTable::Float(p) => return p.cmyk_to_xyz(values),
             DeviceTable::Multi(m) => return m.cmyk_to_xyz(values),
@@ -250,7 +276,7 @@ impl<B: AsRef<[u8]>> Cmyk<B> {
     }
 
     pub(in crate::runtime_cli::archive::image_io) fn encode_xyz(&self, xyz: [f64; 3]) -> [f64; 4] {
-        let t = match &self.reverse {
+        let t = match self {
             DeviceTable::Classic(t) => t,
             DeviceTable::Float(p) => return p.cmyk_from_xyz(xyz),
             DeviceTable::Multi(m) => return m.cmyk_from_xyz(xyz),

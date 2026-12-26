@@ -127,28 +127,28 @@ fn sort_range<T>(
         (b'S', I16) => sorted!(
             copy_i16_range_to_slice,
             copy_i16_range_from_slice,
-            |items: &mut [u16]| parallel::sort(items, parallel, |&a, &b| (a as i16)
+            |items: &mut [u16]| parallel::sort(items, kind, parallel, |&a, &b| (a as i16)
                 .cmp(&(b as i16)))
         ),
         (b'C', I16) => sorted!(
             copy_i16_range_to_slice,
             copy_i16_range_from_slice,
-            |items: &mut [u16]| parallel::sort(items, parallel, u16::cmp)
+            |items: &mut [u16]| parallel::sort(items, kind, parallel, u16::cmp)
         ),
         (b'I', Storage(ValType::I32)) => sorted!(
             copy_i32_range_to_slice,
             copy_i32_range_from_slice,
-            |items: &mut [i32]| parallel::sort(items, parallel, i32::cmp)
+            |items: &mut [i32]| parallel::sort(items, kind, parallel, i32::cmp)
         ),
         (b'J', Storage(ValType::I64)) => sorted!(
             copy_i64_range_to_slice,
             copy_i64_range_from_slice,
-            |items: &mut [i64]| parallel::sort(items, parallel, i64::cmp)
+            |items: &mut [i64]| parallel::sort(items, kind, parallel, i64::cmp)
         ),
         (b'F', Storage(ValType::F32)) => sorted!(
             copy_f32_range_to_slice,
             copy_f32_range_from_slice,
-            |items: &mut [f32]| parallel::sort(items, parallel, |a, b| float_order(
+            |items: &mut [f32]| parallel::sort(items, kind, parallel, |a, b| float_order(
                 a.is_nan(),
                 b.is_nan(),
                 || a.total_cmp(b)
@@ -227,7 +227,7 @@ fn sort_doubles(items: &mut [f64], parallel: bool) {
             items.swap(index, end);
         }
     }
-    parallel::sort(&mut items[..end], parallel, f64::total_cmp);
+    parallel::sort(&mut items[..end], b'D', parallel, f64::total_cmp);
 }
 
 fn float_order(a_nan: bool, b_nan: bool, finite_order: impl FnOnce() -> Ordering) -> Ordering {

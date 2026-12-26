@@ -52,7 +52,7 @@ impl Value {
         )
     }
 
-    pub(crate) fn function(name: &str, mut args: Vec<Value>) -> Result<Self> {
+    pub(crate) fn function(prefix: &str, name: &str, mut args: Vec<Value>) -> Result<Self> {
         use Function::*;
         let (function, count) = match name {
             "escapeXml" => {
@@ -87,8 +87,7 @@ impl Value {
         ensure!(
             !args[1..].iter().any(Value::tokens)
                 && match function {
-                    Join => args[0].tokens() || args[0].object_property(),
-                    Length => true,
+                    Join | Length => true,
                     _ => !args[0].tokens(),
                 },
             "invalid split result in JSTL {name}"
@@ -100,13 +99,18 @@ impl Value {
         {
             return Ok(Self::Boolean(b));
         }
-        Ok(Self::Function(function, args))
+        let prefix = if matches!(function, Length | Join | Substring) {
+            prefix.into()
+        } else {
+            Box::default()
+        };
+        Ok(Self::Function(function, args, prefix))
     }
 
     // Arithmetic and numeric comparisons widen Integer to long. Keep
     // Integer boxing intact everywhere else, including c:set.
     pub(super) fn numeric_operand(self) -> Self {
-        if let Self::Function(op @ (Function::Length | Function::Index), args) = &self
+        if let Self::Function(op @ (Function::Length | Function::Index), args, _) = &self
             && let Some(constants::Constant::Int(n)) = constants::fold(*op, args, true)
         {
             return Self::Integer(i64::from(n));
@@ -119,7 +123,7 @@ impl Value {
     pub(crate) fn rendered_constant(&self) -> Option<String> {
         use constants::Constant;
         match self {
-            Self::Function(op, args) => match constants::fold(*op, args, false)? {
+            Self::Function(op, args, _) => match constants::fold(*op, args, false)? {
                 Constant::Text(s) => Some(s),
                 Constant::Int(n) => Some(n.to_string()),
                 Constant::Bool(b) => Some(b.to_string()),
@@ -163,7 +167,7 @@ impl Value {
     }
 
     pub(crate) fn tokens(&self) -> bool {
-        matches!(self, Self::Function(Function::Split, _))
+        matches!(self, Self::Function(Function::Split, _, _))
     }
 }
 
@@ -210,6 +214,7 @@ pub(super) struct Helpers<'a> {
 impl Function {
     pub(super) fn emit(
         self,
+        prefix: &str,
         args: &[Value],
         pool: &mut Pool,
         code: &mut Code,
@@ -233,7 +238,7 @@ impl Function {
                 }
             };
         }
-        if let Value::Function(Split, parts) = &args[0] {
+        if let Value::Function(Split, parts, _) = &args[0] {
             if self == Length {
                 for part in parts {
                     part.emit(pool, code, helpers)?;
@@ -247,28 +252,88 @@ impl Function {
                 )?;
                 return number(pool, code, raw);
             }
-        } else if args[0].object_property() && matches!(self, Length | Join) {
-            if self == Length && matches!(args[0], Value::Cookies) {
+        } else if self == Length
+            && !matches!(
+                &args[0],
+                Value::Literal(_)
+                    | Value::Composite(_)
+                    | Value::Output { .. }
+                    | Value::Parameter(_)
+                    | Value::Header(_)
+                    | Value::InitParameter(_)
+                    | Value::Function(
+                        Upper | Lower | Trim | Before | After | Substring | Replace | Join,
+                        ..
+                    )
+            )
+        {
+            // length takes Object. Coercing a number or boolean to String
+            // here would silently count its printed representation.
+            if matches!(args[0], Value::Cookies) {
                 super::cookies::request_array(pool, code)?;
             } else {
-                args[0].emit_property(pool, code, helpers)?;
+                args[0].emit_raw(pool, code, helpers)?;
             }
-            if self == Length {
-                helpers.call(pool, code, "length", "(Ljava/lang/Object;)I", 1)?;
-                return number(pool, code, raw);
-            }
-            args[1].emit(pool, code, helpers)?;
-            return helpers.call(
+            literal(
                 pool,
                 code,
-                "join",
-                "(Ljava/lang/Object;Ljava/lang/String;)Ljava/lang/String;",
+                &format!("Problems calling function [{prefix}:length]"),
+            )?;
+            code.indexed(
+                0xb8,
+                pool.member(
+                    10,
+                    "unjw/internal/JstlFormat",
+                    "length",
+                    "(Ljava/lang/Object;Ljava/lang/String;)I",
+                )?,
                 2,
+                1,
+            )?;
+            return number(pool, code, raw);
+        } else if self == Join {
+            args[0].emit_raw(pool, code, helpers)?;
+            args[1].emit(pool, code, helpers)?;
+            literal(
+                pool,
+                code,
+                &format!("Problems calling function [{prefix}:join]"),
+            )?;
+            return code.indexed(
+                0xb8,
+                pool.member(
+                    10,
+                    "unjw/internal/JstlFormat",
+                    "join",
+                    "(Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+                )?,
+                3,
+                1,
             );
         }
         for (i, arg) in args.iter().enumerate() {
             if self == Substring && i > 0 {
-                arg.emit_integer_argument(pool, code, helpers)?;
+                if let Some(value) = constants::index(arg) {
+                    code.indexed(0x13, pool.integer(value)?, 0, 1)?;
+                } else {
+                    arg.emit_raw(pool, code, helpers)?;
+                    literal(
+                        pool,
+                        code,
+                        &format!("Problems calling function [{prefix}:substring]"),
+                    )?;
+                    code.indexed(
+                        0xb8,
+                        pool.member(
+                            10,
+                            "unjw/internal/ElIndex",
+                            "substringIndex",
+                            "(Ljava/lang/Object;Ljava/lang/String;)I",
+                        )?,
+                        2,
+                        1,
+                    )?;
+                }
                 continue;
             }
             if self == Join && i == 0 {
@@ -605,10 +670,6 @@ pub(super) fn helper(
             locals.fill(Type::Object(pool.class("java/lang/Object")?));
             super::comparison::helper(owner, pool, &mut code, &locals, name)?;
         }
-        "length" | "join" => {
-            locals[0] = Type::Object(pool.class("java/lang/Object")?);
-            objects::emit(pool, &mut code, &locals, name)?;
-        }
         "before" | "after" => {
             code.op(&[0x2a, 0x2b], 0, 2)?;
             string_method(pool, &mut code, "indexOf", "(Ljava/lang/String;)I", 2)?;
@@ -733,8 +794,6 @@ pub(super) fn helper(
         _ => unreachable!(),
     }
     let max_locals = match name {
-        "length" => 2,
-        "join" => 4,
         _ => locals.len() as u16,
     };
     Ok(Member {
@@ -750,4 +809,3 @@ pub(super) fn helper(
 }
 
 mod constants;
-mod objects;

@@ -34,12 +34,9 @@ pub(in crate::runtime_cli) struct StaticFastPath {
 
 struct StaticAsset {
     bytes: Bytes,
-    content_type: Option<HeaderValue>,
+    headers: HeaderMap,
     content_type_str: String,
     validators: Validators,
-    etag: HeaderValue,
-    content_length: HeaderValue,
-    last_modified: Option<HeaderValue>,
     future_modified: bool,
 }
 
@@ -133,17 +130,25 @@ impl StaticFastPath {
             } else {
                 None
             };
-            let content_length = HeaderValue::from(bytes.len());
+            // Immutable representation metadata is shared by GET and HEAD.
+            // A future timestamp still needs a fresh check at request time.
+            let mut headers = HeaderMap::with_capacity(5);
+            headers.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
+            headers.insert(header::ETAG, etag);
+            if let Some(value) = last_modified {
+                headers.insert(header::LAST_MODIFIED, value);
+            }
+            if let Some(value) = content_type {
+                headers.insert(header::CONTENT_TYPE, value);
+            }
+            headers.insert(header::CONTENT_LENGTH, HeaderValue::from(bytes.len()));
             assets.insert(
                 candidate.path,
                 Arc::new(StaticAsset {
                     bytes,
-                    content_type,
+                    headers,
                     content_type_str: candidate.content_type,
                     validators: candidate.validators,
-                    etag,
-                    content_length,
-                    last_modified,
                     future_modified,
                 }),
             );
@@ -259,20 +264,13 @@ impl StaticFastPath {
                 .boxed_unsync();
             let mut response = Response::new(body);
             let out = response.headers_mut();
-            out.insert(header::ACCEPT_RANGES, HeaderValue::from_static("bytes"));
-            out.insert(header::ETAG, asset.etag.clone());
-            if let Some(lm) = &asset.last_modified {
-                out.insert(header::LAST_MODIFIED, lm.clone());
-            } else if asset.future_modified
+            *out = asset.headers.clone();
+            if asset.future_modified
                 && let Some(date) = asset.validators.modified()
                 && let Ok(val) = HeaderValue::from_str(&httpdate::fmt_http_date(date))
             {
                 out.insert(header::LAST_MODIFIED, val);
             }
-            if let Some(ct) = &asset.content_type {
-                out.insert(header::CONTENT_TYPE, ct.clone());
-            }
-            out.insert(header::CONTENT_LENGTH, asset.content_length.clone());
             return Some(response);
         }
 
@@ -328,7 +326,7 @@ impl StaticFastPath {
             if let Some(mime) = &plan.multipart_type {
                 let val = HeaderValue::from_str(mime).ok()?;
                 out.insert(header::CONTENT_TYPE, val);
-            } else if let Some(ct) = &asset.content_type {
+            } else if let Some(ct) = asset.headers.get(header::CONTENT_TYPE) {
                 out.insert(header::CONTENT_TYPE, ct.clone());
             }
             out.insert(header::CONTENT_LENGTH, HeaderValue::from(total_len));

@@ -224,9 +224,13 @@ impl Plan {
             .copied()
             .find(|&interface| linker.classes.reflected_modifiers(interface) & PUBLIC == 0)
             .unwrap_or(base);
-        let class = linker
-            .classes
-            .define_proxy(package_owner, base, &interfaces, ordinal, lambda.map(|shape| shape.owner.as_str()));
+        let class = linker.classes.define_proxy(
+            package_owner,
+            base,
+            &interfaces,
+            ordinal,
+            lambda.map(|shape| shape.owner.as_str()),
+        );
         linker.reflect_allocate(class)?;
         self.classes.insert(
             class,
@@ -310,10 +314,13 @@ impl Plan {
                 let definition = if let Some(failure) = failure {
                     Err(failure)
                 } else {
-                    let class =
-                        linker
-                            .classes
-                            .define_proxy(owner, base, &interfaces, self.classes.len(), None);
+                    let class = linker.classes.define_proxy(
+                        owner,
+                        base,
+                        &interfaces,
+                        self.classes.len(),
+                        None,
+                    );
                     linker.reflect_allocate(class)?;
                     self.classes.insert(
                         class,
@@ -406,26 +413,40 @@ impl Plan {
                 },
             ));
         }
-        interfaces.iter().find_map(|&interface| {
-            let mut selected = None;
-            for (owner, method) in matching_methods(interface, linker, Some((name, descriptor))) {
-                if selected
-                    .as_ref()
-                    .is_none_or(|(previous, _)| linker.classes.is_assignable(owner, *previous))
+        interfaces
+            .iter()
+            .find_map(|&interface| {
+                let mut selected = None;
+                for (owner, method) in matching_methods(interface, linker, Some((name, descriptor)))
                 {
-                    selected = Some((owner, method));
+                    if selected
+                        .as_ref()
+                        .is_none_or(|(previous, _)| linker.classes.is_assignable(owner, *previous))
+                    {
+                        selected = Some((owner, method));
+                    }
                 }
-            }
-            selected
-        }).or_else(|| {
-            definition.lambda.as_ref()?.bridges.iter().find_map(|(n, d)| {
-                (n == name && d == descriptor).then(|| (class, MethodRef {
-                    class: linker.classes.name(class).into(),
-                    name: n.clone(),
-                    descriptor: d.clone(),
-                }))
+                selected
             })
-        })
+            .or_else(|| {
+                definition
+                    .lambda
+                    .as_ref()?
+                    .bridges
+                    .iter()
+                    .find_map(|(n, d)| {
+                        (n == name && d == descriptor).then(|| {
+                            (
+                                class,
+                                MethodRef {
+                                    class: linker.classes.name(class).into(),
+                                    name: n.clone(),
+                                    descriptor: d.clone(),
+                                },
+                            )
+                        })
+                    })
+            })
     }
 
     // ProxyGenerator assigns the field number when it first encounters a
@@ -490,7 +511,11 @@ impl Plan {
             .into_iter()
             .filter(|signature| unique.insert(signature.clone()))
             .map(|signature| {
-                let flags = if bridges.contains(&signature) { bridge_flags } else { PUBLIC | FINAL };
+                let flags = if bridges.contains(&signature) {
+                    bridge_flags
+                } else {
+                    PUBLIC | FINAL
+                };
                 let (name, descriptor) = signature;
                 (
                     flags,
@@ -538,7 +563,17 @@ pub(super) fn is_lookup(method: &MethodRef) -> bool {
 pub(super) fn class_lookup<R: Read + Seek>(class: u32, linker: &mut Linker<R>) -> Result<Body> {
     use super::language::lookup;
     let mut code = Vec::new();
-    nonnull(0, linker, &mut code);
+    // The generated proxy method carries no parameter debug names.
+    code.extend([W::LocalGet(0), W::RefIsNull, W::If(BlockType::Empty)]);
+    exceptions::throw_new_with_message(
+        linker.exception(Builtin::NullPointerException),
+        W::Call(concat::word(
+            r#"Cannot invoke "java.lang.invoke.MethodHandles$Lookup.lookupClass()" because "<parameter1>" is null"#,
+            linker,
+        )),
+        &mut code,
+    );
+    code.push(W::End);
     let base = linker.classes.load_builtin(Builtin::Proxy);
     code.extend([
         W::LocalGet(0),
@@ -561,9 +596,19 @@ pub(super) fn class_lookup<R: Read + Seek>(class: u32, linker: &mut Linker<R>) -
         W::I32Eqz,
         W::If(BlockType::Empty),
     ]);
-    code.extend(exceptions::throw_new(
+    exceptions::throw_new_with_detail(
         linker.exception(Builtin::IllegalAccessException),
-    ));
+        [
+            W::LocalGet(0),
+            W::Call(virtual_call(
+                lookup::BUILTIN,
+                "toString",
+                "()Ljava/lang/String;",
+                linker,
+            )?),
+        ],
+        &mut code,
+    );
     code.push(W::End);
     lookup::original(class, linker, &mut code);
     code.push(W::End);
@@ -585,7 +630,14 @@ fn matching_methods<'a, R: Read + Seek>(
     // Preserve Class.getMethods order and clone only matching declarations.
     let legacy = linker.classes.target_release() == 8;
     std::iter::once(interface)
-        .chain(linker.classes.superinterfaces(interface).iter().rev().copied())
+        .chain(
+            linker
+                .classes
+                .superinterfaces(interface)
+                .iter()
+                .rev()
+                .copied(),
+        )
         .flat_map(move |owner| {
             let declarations = linker.proxy_declarations(owner);
             declarations.positions(signature).filter_map(move |index| {

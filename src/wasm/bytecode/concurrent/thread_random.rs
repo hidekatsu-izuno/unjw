@@ -96,16 +96,11 @@ impl Method {
         match self {
             Self::Current => {
                 let instance = linker.builtin_instance(OWNER);
-                let singleton = linker.global(Value::Ref(instance));
-                code.extend([
-                    W::GlobalGet(singleton),
-                    W::RefIsNull,
-                    W::If(BlockType::Empty),
-                    W::StructNewDefault(instance),
-                    W::GlobalSet(singleton),
-                    W::End,
-                    W::GlobalGet(singleton),
-                ]);
+                let singleton = linker.builtin_global(
+                    "java/util/concurrent/ThreadLocalRandom/instance",
+                    Value::Ref(instance),
+                );
+                crate::wasm::bytecode::resource::load_or_init_default(instance, singleton, code);
             }
             Self::Constructor => {}
             Self::SetSeed => throw(Builtin::UnsupportedOperationException, linker, code),
@@ -185,7 +180,7 @@ fn seed<R: Read + Seek>(
     const THREAD: u32 = 1;
     const SEED: u32 = 2;
     let class = linker.builtin_instance(Builtin::Thread);
-    let counter = linker.global(Value::Long);
+    let counter = linker.builtin_global("java/util/concurrent/ThreadLocalRandom/seeder", Value::Long);
     code.extend([W::Call(linker.current_thread()), W::LocalSet(THREAD)]);
     field(class, threads::RANDOM_INITIALIZED, THREAD, code);
     code.extend([W::I32Eqz, W::If(BlockType::Empty)]);

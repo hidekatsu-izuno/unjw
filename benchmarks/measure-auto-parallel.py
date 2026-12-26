@@ -12,6 +12,8 @@ from tempfile import TemporaryDirectory
 from threading import Barrier
 import time
 
+from servlet_phases import dispatch_phases
+
 os.chdir(Path(__file__).resolve().parents[1])
 cli = Path("target/debug/unjw")
 java = os.getenv("UNJW_REFERENCE_JAVA", "java")
@@ -160,7 +162,11 @@ def serve(work, name, args, expected, measure=True):
             conn.close()
             load(port, 4, 12, "mixed", expected)
             for c in [1, 4, 16]:
-                for mode in ["ping", "compute", "mixed", "io", "json", "ping"]:
+                for position, mode in enumerate(["ping", "compute", "mixed", "io", "json", "ping"]):
+                    trace_ping = (mode == "ping" and name != "tomcat"
+                                  and "UNJW_TRACE_COMPUTE" in os.environ)
+                    if trace_ping:
+                        offset = log.stat().st_size
                     ticks = cpu_ticks(server.pid)
                     rates, timings = [], defaultdict(list)
                     for _ in range(2):
@@ -172,6 +178,12 @@ def serve(work, name, args, expected, measure=True):
                           "cpu_s", round((cpu_ticks(server.pid) - ticks) / os.sysconf("SC_CLK_TCK"), 3),
                           "p99_ms", {key: round(sorted(v)[math.ceil(.99 * len(v)) - 1], 3)
                                      for key, v in timings.items()}, flush=True)
+                    if trace_ping:
+                        print(name, c, "after" if position else "before", "ping median_p99_us",
+                              dispatch_phases(log, offset), flush=True)
+                    status = Path(f"/proc/{server.pid}/status").read_text()
+                    print(name, c, mode, "rss_kib",
+                          dict(re.findall(r"^(RssAnon|RssFile|VmRSS):\s+(\d+)", status, re.M)))
             status = Path(f"/proc/{server.pid}/status").read_text()
             print(name, re.search(r"VmHWM:.*", status)[0], flush=True)
         except Exception:

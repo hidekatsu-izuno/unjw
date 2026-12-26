@@ -10,6 +10,19 @@ trap 'rm -rf "$work"' EXIT
 release=21
 case ${1:-threads} in
     threads) probe=CrossImageThreadProbe ;;
+    hooks)
+        javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/RuntimeShutdownProbe.java
+        jar cfe "$work/app.jar" RuntimeShutdownProbe -C "$work/classes" .
+        "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
+        for mode in subclass runnable plain; do
+            "$java" -jar "$work/app.jar" "$mode" >"$work/ref" 2>"$work/ref.err"
+            test ! -s "$work/ref.err"
+            "$cli" run --allow-dir "" "$work/app.wasm" -- "$mode" >"$work/out" 2>"$work/out.err"
+            diff -u "$work/ref.err" "$work/out.err"
+            diff -u "$work/ref" "$work/out"
+            echo "PASS RuntimeShutdownProbe $mode (Java $version)"
+        done
+        exit 0 ;;
     scoped) probe=CrossImageScopedValueProbe; release=25 ;;
     locals) probe=CrossImageThreadLocalProbe ;;
     storage)
@@ -23,7 +36,7 @@ case ${1:-threads} in
         diff -u "$work/ref" "$work/out"
         echo "PASS ThreadLocalProbe (Java $version)"
         exit 0 ;;
-    *) echo "Usage: $0 [threads|locals|scoped|storage]" >&2; exit 2 ;;
+    *) echo "Usage: $0 [threads|hooks|locals|scoped|storage]" >&2; exit 2 ;;
 esac
 javac --release "$release" -d "$work/classes" "tests/fixtures/$probe.java"
 mv "$work/classes/imagethread/$probe\$Worker.class" "$work/classes/worker.bin"

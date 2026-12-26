@@ -43,14 +43,14 @@ for transport in "${transports[@]}"; do
 done
 if (( $# == 0 )); then set -- 25; fi
 for release in "$@"; do
-    target/debug/unjw compile --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
-    run_lease_client "$work/out" reconnect 4000 route target/debug/unjw run "$work/app.wasm" --
+    target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
+    run_lease_client "$work/out" reconnect 4000 route target/debug/unjw run --allow-net 127.0.0.1 --allow-dir "" "$work/app.wasm" --
     diff -u "$work/ref-reconnect" "$work/out"
     echo "PASS JRMP factory reconnect (Java $release)"
     for transport in "${transports[@]}"; do
-        run_lease_client "$work/out" renew 800 "$transport" target/debug/unjw run "$work/app.wasm" --
+        run_lease_client "$work/out" renew 800 "$transport" target/debug/unjw run --allow-net 127.0.0.1 --allow-dir "" "$work/app.wasm" --
         diff -u "$work/ref-renew-$transport" "$work/out"
-        run_lease_client "$work/out" clean 60000 "$transport" target/debug/unjw run "$work/app.wasm" --
+        run_lease_client "$work/out" clean 60000 "$transport" target/debug/unjw run --allow-net 127.0.0.1 --allow-dir "" "$work/app.wasm" --
         diff -u "$work/ref-clean-$transport" "$work/out"
         echo "PASS JRMP lease renewal and release ($transport, Java $release)"
     done

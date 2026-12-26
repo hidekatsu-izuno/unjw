@@ -50,6 +50,15 @@ public class JmxConnectorClientProbe {
     public static void main(String[] args) throws Exception {
         Endpoint endpoint = new Endpoint();
         String checkStub = "jmx.remote.x.check.stub";
+        RMIServer unexpected = (RMIServer) java.lang.reflect.Proxy.newProxyInstance(
+                RMIServer.class.getClassLoader(), new Class<?>[]{RMIServer.class},
+                (proxy, method, arguments) -> { throw new AssertionError("handler invoked"); });
+        try {
+            new RMIConnector(unexpected, Map.of(checkStub, "true")).connect();
+            throw new AssertionError("accepted unexpected invocation handler");
+        } catch (SecurityException expected) {
+            System.out.println(expected.getMessage());
+        }
         JMXConnector checked = new RMIConnector(endpoint, Map.of(checkStub, "TrUe"));
         try { checked.connect(); }
         catch (SecurityException e) { System.out.println(e.getMessage()); }

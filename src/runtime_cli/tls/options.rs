@@ -88,6 +88,10 @@ impl CipherSuites {
         self.0.iter().map(|cipher| cipher.standard)
     }
 
+    pub(super) fn retain(&mut self, mut allowed: impl FnMut(&str) -> bool) {
+        self.0.retain(|suite| allowed(suite.standard));
+    }
+
     pub fn disable_dhe(&mut self) {
         self.0.retain(|suite| !suite.standard.starts_with("TLS_DHE_"));
     }

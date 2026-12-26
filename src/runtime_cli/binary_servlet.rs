@@ -165,6 +165,7 @@ pub(super) struct Deployment {
     release_request_bean: Option<request_beans::Release>,
     expire_session: Option<sessions::Expire>,
     future_tick: Option<TypedFunc<(), ()>>,
+    thread_tick: Option<TypedFunc<(), ()>>,
     token: i64,
     asynchronous: Option<asynchronous::Exports>,
     stream_callbacks: asynchronous::StreamCallbacks,
@@ -388,6 +389,10 @@ impl Deployment {
             .get_func(&mut store, abi::FUTURE_TICK)
             .map(|function| function.typed(&store))
             .transpose()?;
+        let thread_tick = instance
+            .get_func(&mut store, abi::SERVLET_THREAD_TICK)
+            .map(|function| function.typed(&store))
+            .transpose()?;
         store.data_mut().starting = true;
         let started = start.call(&mut store, ());
         archive::report_gc(&mut store, |host: &mut Host| &mut host.archive);
@@ -410,6 +415,7 @@ impl Deployment {
             release_request_bean,
             expire_session,
             future_tick,
+            thread_tick,
             token: 0,
             asynchronous,
             stream_callbacks,
@@ -583,7 +589,9 @@ impl Deployment {
         }
         exchange.apply_admission(admission);
         self.store.data_mut().exchange = Some(exchange);
+        self.begin_request();
         let _java = self.store.data().archive.enter_java();
+        let started = super::compute::TRACE.then(std::time::Instant::now);
         let selected = if denied { -1 } else { servlet };
         let result = if pair && self.compute_exports.is_some() && self.parked.is_none() {
             match self.drive_compute(selected, token, false) {
@@ -599,7 +607,16 @@ impl Deployment {
         } else {
             self.handle.call(&mut self.store, (selected, token))
         };
-        Ok(self.finish_dispatch(token, result))
+        let finished = started.map(|_| std::time::Instant::now());
+        let work = self.finish_dispatch(token, result);
+        if let (Some(start), Some(end)) = (started, finished) {
+            eprintln!(
+                "unjw servlet token={token} guest_us={} finish_us={}",
+                (end - start).as_micros(),
+                end.elapsed().as_micros(),
+            );
+        }
+        Ok(work)
     }
 
     fn finish_dispatch(&mut self, token: i64, result: wasmtime::Result<()>) -> Option<Work> {
@@ -662,11 +679,19 @@ impl Deployment {
     }
 
     pub(super) fn expire_sessions(&mut self) -> Result<()> {
-        if self.future_tick.is_none() && !self.store.data().sessions.has_due_expiration() {
+        if self.future_tick.is_none()
+            && self.thread_tick.is_none()
+            && !self.store.data().sessions.has_due_expiration()
+        {
             return Ok(());
         }
         let _java = self.store.data().archive.enter_java();
         if let Some(tick) = &self.future_tick {
+            tick.call(&mut self.store, ())?;
+        }
+        // Service a queue turn even when the application receives no HTTP
+        // traffic. This runs on the deployment worker, outside any request.
+        if let Some(tick) = &self.thread_tick {
             tick.call(&mut self.store, ())?;
         }
         sessions::expire(&mut self.store, self.expire_session.as_ref(), false).map_err(Into::into)
@@ -1572,7 +1597,9 @@ fn write_guest_chars(
     let mut start = 0usize;
     let total = length as usize;
     if fast_ascii {
-        let mut ascii = [0u8; COPY_SIZE];
+        // Move the first chunk directly into an empty response. Keep large
+        // scratch buffers off the stack, including on Wasm continuations.
+        let mut ascii = vec![0u8; total.min(COPY_SIZE)];
         while start < total {
             let count = (total - start).min(COPY_SIZE);
             let is_ascii =
@@ -1585,8 +1612,13 @@ fn write_guest_chars(
                 array.copy_i16_range_to_slice(&mut *caller, offset + start as u32, &mut units)?;
                 return write_text(caller, token, &units, mode);
             }
-            let accepted = active(caller, token)
-                .is_some_and(|exchange| exchange.write_bytes(&ascii[..count]));
+            let accepted = active(caller, token).is_some_and(|exchange| {
+                if start == 0 && count == total && exchange.body.is_empty() {
+                    exchange.write_owned_bytes(std::mem::take(&mut ascii))
+                } else {
+                    exchange.write_bytes(&ascii[..count])
+                }
+            });
             if !accepted || !flush_pending(caller, token)? {
                 return Ok(false);
             }
@@ -1603,7 +1635,7 @@ fn write_guest_chars(
     if total == 0 {
         return write_text(caller, token, &[], mode);
     }
-    let mut chunk = [0u16; COPY_SIZE];
+    let mut chunk = vec![0u16; total.min(COPY_SIZE)];
     while start < total {
         let count = (total - start).min(COPY_SIZE);
         array.copy_i16_range_to_slice(&mut *caller, offset + start as u32, &mut chunk[..count])?;

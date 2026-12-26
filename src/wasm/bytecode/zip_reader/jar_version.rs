@@ -347,7 +347,12 @@ fn version<R: Read + Seek>(
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
     let version = linker.classes.load_builtin(VERSION);
-    let cache = linker.global(Value::Ref(version));
+    let key = if runtime {
+        "java/util/jar/JarFile/runtimeVersion"
+    } else {
+        "java/util/jar/JarFile/baseVersion"
+    };
+    let cache = linker.builtin_global(key, Value::Ref(version));
     let integer = static_call(
         class,
         Builtin::Wrapper(Primitive::Int),

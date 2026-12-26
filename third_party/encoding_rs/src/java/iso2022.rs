@@ -270,8 +270,7 @@ pub fn mapped(k: i32, ch: char) -> Option<u16> {
     (v != NONE).then_some(v)
 }
 impl Encoder {
-    // A None code selects the Java replacement mode. For malformed UTF-16
-    // the caller writes the replacement bytes directly, without a shift.
+    // A None code selects replacement mode for malformed or unmappable input.
     pub fn write(
         &mut self,
         k: i32,
@@ -283,6 +282,13 @@ impl Encoder {
             // Korean and Chinese designations are scoped to the current line. The entire
             // shift and character must fit before advancing either buffer.
             let Some(code) = code else {
+                // Replacements start in ASCII, even after a shifted pair.
+                if self.0 & 1 != 0 {
+                    if !emit(&[15]) {
+                        return false;
+                    }
+                    self.0 &= !1;
+                }
                 return emit(replacement);
             };
             let mut out = [0; 8];

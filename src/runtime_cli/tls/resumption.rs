@@ -48,6 +48,7 @@ struct NativeContext {
 
 #[derive(Clone, Eq, Hash, PartialEq)]
 pub(super) struct Key {
+    certificates: Option<super::certificates::Scope>,
     generation: u64,
     protocols: i32,
     ciphers: Option<CipherSuites>,
@@ -179,6 +180,7 @@ fn prepare(
         return;
     };
     let key = Arc::new(Key {
+        certificates: super::certificates::scope(ssl),
         generation: native.generation,
         protocols,
         ciphers: ciphers.cloned(),

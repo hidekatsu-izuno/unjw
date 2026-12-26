@@ -71,8 +71,8 @@ pub(in crate::wasm::bytecode) struct Globals {
 impl Globals {
     pub fn new<R: Read + Seek>(linker: &mut Linker<R>) -> Self {
         Self {
-            enabled: linker.global(Value::Int),
-            epoch: linker.global(Value::Long),
+            enabled: linker.builtin_global("java/lang/Thread/contentionEnabled", Value::Int),
+            epoch: linker.builtin_global("java/lang/Thread/contentionEpoch", Value::Long),
         }
     }
 
