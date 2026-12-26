@@ -7,6 +7,7 @@ use std::collections::HashSet;
 
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(in crate::wasm::bytecode) struct Reduction {
+    pub(super) recursive: bool,
     pub(super) forwarded: Option<u32>,
     lookup: Option<Lookup>,
     unused: u32,
@@ -23,6 +24,7 @@ struct Lookup {
 impl Reduction {
     pub(in crate::wasm::bytecode) fn forwarding(id: u32, unused: u32) -> Self {
         Self {
+            recursive: false,
             lookup: None,
             forwarded: Some(id),
             unused,
@@ -34,6 +36,7 @@ impl Reduction {
     pub(super) fn analyze<R: Read + Seek>(
         owner: u32,
         method: &MethodRef,
+        recursive: bool,
         signature: &Signature,
         drop_width: usize,
         caller: &Frame,
@@ -73,6 +76,7 @@ impl Reduction {
                 _ => None,
             };
             return Some(Self {
+                recursive: false,
                 lookup: Some(Lookup { owner, name }),
                 forwarded: None,
                 unused: 0,
@@ -85,6 +89,19 @@ impl Reduction {
         }
         if body.bytes.len() > 512 {
             return None;
+        }
+        // Only a direct self-call can enter here. The invoking frame has
+        // already run (or is running) the declaring class initializer.
+        // Retain the descriptor and a real Java frame for each recursion.
+        if recursive {
+            return Some(Self {
+                recursive: true,
+                lookup: None,
+                forwarded: None,
+                unused: 0,
+                nonnull_slots: 0,
+                discard: false,
+            });
         }
         let ops = decode::instructions(&file, &body.bytes).ok()?;
         // Keep at most one non-null variant per reduced signature. Only
@@ -198,6 +215,7 @@ impl Reduction {
         }
         let discard = signature.result.is_some_and(|v| v.slots() == drop_width);
         (unused != 0 || discard || nonnull_slots != 0).then_some(Self {
+            recursive: false,
             lookup: None,
             forwarded: None,
             unused,
@@ -384,6 +402,7 @@ mod tests {
             result: None,
         };
         let r = Reduction {
+            recursive: false,
             lookup: None,
             forwarded: None,
             unused: 2,

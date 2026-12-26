@@ -82,6 +82,28 @@ fn valid_value(sig: &[u8; 4], value: &[u8]) -> bool {
 
 // Recognize profiles derived from a bundled layout even after edits. Never
 // interpret arbitrary device profiles as one of the built-in transforms.
+// ICC_ColorSpace uses the perceptual intent for sRGB and relative
+// colorimetry for XYZ, independently of the profile header preference.
+pub(super) fn device_table<'a>(
+    tags: &[Entry<'a>], reverse: bool, relative: bool,
+) -> Option<(&'a [u8], bool)> {
+    let get = |key: &[u8; 4]| tags.iter().find(|(k, _)| k == key).map(|(_, body)| *body);
+    let (mut float, mut integer) = if reverse {
+        (*b"B2D0", *b"B2A0")
+    } else {
+        (*b"D2B0", *b"A2B0")
+    };
+    let fallback = integer;
+    if relative {
+        float[3] = b'1';
+        integer[3] = b'1';
+    }
+    if let Some(bytes) = get(&float) {
+        return Some((bytes, true));
+    }
+    Some((get(&integer).or_else(|| get(&fallback))?, false))
+}
+
 fn identify(data: &[u8]) -> Option<i32> {
     if data.get(16..20)? == b"CMYK" {
         let body = data.get(..word(data, 0)?)?;
@@ -90,6 +112,13 @@ fn identify(data: &[u8]) -> Option<i32> {
     let entries = directory(data)?;
     if data[66] != 0 || data[67] > 3 {
         return None;
+    }
+    if &data[16..20] == b"RGB " && entries.iter().any(|(key, _)| matches!(key, b"D2B0" | b"A2B0")) {
+        // A table profile without matrix/TRC tags is an ICC_Profile, not ICC_ProfileRGB.
+        let body = data.get(..word(data, 0)?)?;
+        if matches!(convert::profile::bmp_transform(body)?, convert::profile::Profile::Tables(_)) {
+            return Some(-2);
+        }
     }
     for (i, profile) in PROFILES.iter().enumerate() {
         if data[12..24] != profile[12..24] {

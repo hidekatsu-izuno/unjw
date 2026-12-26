@@ -1,6 +1,5 @@
 //! Stream Java XML properties using only the standard local DTD grammar.
 
-mod legacy;
 pub(super) mod preferences;
 
 use std::{
@@ -77,11 +76,7 @@ fn load<T: 'static, const PREFS: bool>(
             properties.entries = preferences::parse(Cursor::new(prefix).chain(input), &mut status)?;
             return Ok(());
         }
-        if matches!(release, 11 | 17) {
-            properties.parse(prefix, legacy::References::new(input))
-        } else {
-            properties.parse(prefix, input)
-        }
+        properties.parse(prefix, input)
     })();
     if let Err(error) = &result {
         if error.kind() == io::ErrorKind::Unsupported && reader.failure.is_none() {
@@ -136,6 +131,8 @@ fn store<T>(
     } else {
         Encoding::Utf8
     };
+    // The empty array distinguishes invalid XML text from an unknown encoding
+    // (null). A successfully serialized document always has a declaration.
     let mut output = String::new();
     let standalone = if release == 8 {
         " standalone=\"no\""
@@ -168,25 +165,31 @@ fn store<T>(
             }
         } else {
             output.push_str("<comment>");
-            escape(&mut output, &comment, false, encoding, release);
+            if !escape(&mut output, &comment, false, encoding, release) {
+                return Ok(Some(template));
+            }
             output.push_str("</comment>\n");
         }
     }
     for entry in fields.chunks_exact(2) {
         output.push_str("<entry key=\"");
-        escape(
+        if !escape(
             &mut output,
             &string_units(&mut caller, &entry[0])?,
             true,
             encoding,
             release,
-        );
+        ) {
+            return Ok(Some(template));
+        }
         let value = string_units(&mut caller, &entry[1])?;
         if release == 8 && value.is_empty() {
             output.push_str("\"/>\n");
         } else {
             output.push_str("\">");
-            escape(&mut output, &value, false, encoding, release);
+            if !escape(&mut output, &value, false, encoding, release) {
+                return Ok(Some(template));
+            }
             output.push_str("</entry>\n");
         }
     }
@@ -194,7 +197,13 @@ fn store<T>(
     bytes_array(&mut caller, &template, &encoding.encode(&output)).map(Some)
 }
 
-fn escape(output: &mut String, units: &[u16], attribute: bool, encoding: Encoding, release: i32) {
+fn escape(
+    output: &mut String,
+    units: &[u16],
+    attribute: bool,
+    encoding: Encoding,
+    release: i32,
+) -> bool {
     for value in char::decode_utf16(units.iter().copied()) {
         match value {
             Ok('&') => output.push_str("&amp;"),
@@ -207,17 +216,16 @@ fn escape(output: &mut String, units: &[u16], attribute: bool, encoding: Encodin
             Ok(ch) if attribute && matches!(ch, '\t' | '\n') => {
                 escape_number(output, ch.into(), release)
             }
-            Ok(ch) if encoding.can_encode(ch) => output.push(ch),
-            Ok(ch) if release == 11 || release == 17 => {
-                let mut buffer = [0; 2];
-                for unit in ch.encode_utf16(&mut buffer) {
-                    escape_number(output, u32::from(*unit), release);
-                }
+            // XML 1.0 forbids these even as numeric character references.
+            Err(_)
+            | Ok('\0'..='\u{8}' | '\u{b}' | '\u{c}' | '\u{e}'..='\u{1f}' | '\u{fffe}' | '\u{ffff}') => {
+                return false;
             }
+            Ok(ch) if encoding.can_encode(ch) => output.push(ch),
             Ok(ch) => escape_number(output, ch.into(), release),
-            Err(error) => escape_number(output, error.unpaired_surrogate().into(), release),
         }
     }
+    true
 }
 
 fn escape_number(output: &mut String, value: u32, release: i32) {

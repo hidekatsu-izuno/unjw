@@ -6,7 +6,7 @@ unjw の開発中に見つけた現象を、OpenJDK 単体で再現した結果�
 
 ## OpenJDK で未解決の報告を基にした追加修正
 
-2026-12-26 の調査時に JDK Bug System で `issuetype = Bug AND resolution is EMPTY` に該当した報告から、OpenJDK 25 と修正前の unjw の Java 25 設定で実行結果を確認した。以下は両方で期待値と異なった 87 項目。報告が重複するものや、報告と同じ処理で入力を変えて再現したものを含む。標準ライブラリ全体の調査完了を示す一覧ではない。
+2026-12-26～27 の調査時に JDK Bug System で `issuetype = Bug AND resolution is EMPTY` に該当した報告から、OpenJDK 25 と修正前の unjw の Java 25 設定で実行結果を確認した。以下は両方で期待値と異なった 90 項目。報告が重複するものや、報告と同じ処理で入力を変えて再現したものを含む。標準ライブラリ全体の調査完了を示す一覧ではない。
 
 | 報告 | 再現条件と修正前の現象 | unjw の修正後の動作 |
 | --- | --- | --- |
@@ -93,8 +93,11 @@ unjw の開発中に見つけた現象を、OpenJDK 単体で再現した結果�
 | [JDK-8244572](https://bugs.openjdk.org/browse/JDK-8244572) | キーの比較方法が異なる `HashMap` と `TreeMap` の比較で、`equals` がエントリー集合の比較と食い違う。 | 受け手の `entrySet().equals` に従って判定する。 |
 | [JDK-6588783](https://bugs.openjdk.org/browse/JDK-6588783) | `IdentityHashMap.keySet().removeAll` が値の等しい別のオブジェクトを指定してもキーを削除する。 | 引数の要素と同一の参照を持つキーのみを削除する。 |
 | [JDK-8393186](https://bugs.openjdk.org/browse/JDK-8393186) | 逆順の `SortedSet` で `headSet(3).tailSet(4)` が 6、5、4 を返す。 | 入れ子の `tailSet` でも開始位置を適用し、元の範囲内の 4 だけを返す。 |
+| [JDK-5102290](https://bugs.openjdk.org/browse/JDK-5102290) | `Properties.storeToXML` が改ページ文字を含む値を XML 1.0 の文書に出力する。 | キー・値・コメントに XML 1.0 で表せない文字があれば、出力前に `IOException` を送出する。文字コードで直接表せない補助文字はコードポイント単位で数値参照にする。 |
+| [JDK-4742399](https://bugs.openjdk.org/browse/JDK-4742399) | ログの `XMLFormatter` がメッセージ中の制御文字を出力し、XML が不正になる。 | XML 1.0 で使えない文字を U+FFFD に置換し、タブ・改行・正しいサロゲートペアを保持する。 |
+| [JDK-8264876](https://bugs.openjdk.org/browse/JDK-8264876) | `newDurationYearMonth("P1Y").getXMLSchemaType()` が月の省略により `IllegalStateException` になる。 | 年月・日時の各専用ファクトリーが指定した型を保持し、省略したフィールドは未設定のまま型を返す。 |
 
-[回帰試験](../tests/check-unresolved-openjdk.sh)は `tools/low-load bash tests/check-unresolved-openjdk.sh` で実行する。[集合・マップ・乱数ストリーム](../tests/fixtures/OpenJdkBulkProbe.java)、[ZIP と JAR](../tests/fixtures/OpenJdkArchiveProbe.java)、[正規表現](../tests/fixtures/OpenJdkRegexProbe.java)、[書式・照合・復号・検索](../tests/fixtures/OpenJdkFormatProbe.java)、[URL とファイル URI](../tests/fixtures/OpenJdkNetworkProbe.java)、[ZIP ファイルシステム](../tests/fixtures/OpenJdkZipFsProbe.java)、[Java 2D の幾何計算](../tests/fixtures/OpenJdkGeometryProbe.java)、[JDBC と RowSet](../tests/fixtures/OpenJdkSqlProbe.java)、[入出力・パス・日時](../tests/fixtures/OpenJdkIoProbe.java)、[一般のケース](../tests/fixtures/OpenJdkUnresolvedProbe.java)、[文字列・数値・部分リスト](../tests/fixtures/OpenJdkTextCollectionsProbe.java)、[Java 21 以降のビュー](../tests/fixtures/OpenJdkViewsProbe.java)、[URI とリストの試験](../tests/fixtures/OpenJdkLibraryProbe.java)、[StAX の再読込](../tests/fixtures/StaxAttributeEscapeProbe.java)、[Java 25 のメモリー操作](../tests/fixtures/ForeignOverflowProbe.java)で、期待する値や例外を直接検査する。[JDK-8394795](https://bugs.openjdk.org/browse/JDK-8394795)、[JDK-8399586](https://bugs.openjdk.org/browse/JDK-8399586)、[JDK-8381696](https://bugs.openjdk.org/browse/JDK-8381696)、[JDK-8223933](https://bugs.openjdk.org/browse/JDK-8223933)、[JDK-8383625](https://bugs.openjdk.org/browse/JDK-8383625) の各試験は修正前の unjw でも成功したので修正件数に含めていない。
+[回帰試験](../tests/check-unresolved-openjdk.sh)は `tools/low-load bash tests/check-unresolved-openjdk.sh` で実行する。[XML 出力と期間型](../tests/fixtures/OpenJdkXmlOutputProbe.java)、[集合・マップ・乱数ストリーム](../tests/fixtures/OpenJdkBulkProbe.java)、[ZIP と JAR](../tests/fixtures/OpenJdkArchiveProbe.java)、[正規表現](../tests/fixtures/OpenJdkRegexProbe.java)、[書式・照合・復号・検索](../tests/fixtures/OpenJdkFormatProbe.java)、[URL とファイル URI](../tests/fixtures/OpenJdkNetworkProbe.java)、[ZIP ファイルシステム](../tests/fixtures/OpenJdkZipFsProbe.java)、[Java 2D の幾何計算](../tests/fixtures/OpenJdkGeometryProbe.java)、[JDBC と RowSet](../tests/fixtures/OpenJdkSqlProbe.java)、[入出力・パス・日時](../tests/fixtures/OpenJdkIoProbe.java)、[一般のケース](../tests/fixtures/OpenJdkUnresolvedProbe.java)、[文字列・数値・部分リスト](../tests/fixtures/OpenJdkTextCollectionsProbe.java)、[Java 21 以降のビュー](../tests/fixtures/OpenJdkViewsProbe.java)、[URI とリストの試験](../tests/fixtures/OpenJdkLibraryProbe.java)、[StAX の再読込](../tests/fixtures/StaxAttributeEscapeProbe.java)、[Java 25 のメモリー操作](../tests/fixtures/ForeignOverflowProbe.java)で、期待する値や例外を直接検査する。[JDK-8394795](https://bugs.openjdk.org/browse/JDK-8394795)、[JDK-8399586](https://bugs.openjdk.org/browse/JDK-8399586)、[JDK-8381696](https://bugs.openjdk.org/browse/JDK-8381696)、[JDK-8223933](https://bugs.openjdk.org/browse/JDK-8223933)、[JDK-8383625](https://bugs.openjdk.org/browse/JDK-8383625) の各試験は修正前の unjw でも成功したので修正件数に含めていない。
 
 ### 調査範囲と残件の読み方
 
@@ -120,7 +123,7 @@ AND component in (core-libs, client-libs, security-libs, xml, other-libs, core-s
 
 ### 日時書式の未実装により異なる例外が発生した報告
 
-[JDK-8193877](https://bugs.openjdk.org/browse/JDK-8193877) の `DateTimeFormatter.ofPattern("pdQ")` は OpenJDK 25 で書式を作成するときに `ClassCastException` になる。変更前の unjw は書式文字が未対応で `IllegalArgumentException` になっていたため、上記の 87 項目と分けて記録する。
+[JDK-8193877](https://bugs.openjdk.org/browse/JDK-8193877) の `DateTimeFormatter.ofPattern("pdQ")` は OpenJDK 25 で書式を作成するときに `ClassCastException` になる。変更前の unjw は書式文字が未対応で `IllegalArgumentException` になっていたため、上記の 90 項目と分けて記録する。
 
 unjw は `p` の個数で次のフィールドの幅を指定し、`Q` と `q` で四半期を扱う。例えば 4 月 7 日を `pdQ` で書式化すると `72` になる。解析すると日は 7、四半期は 2 となる。幅を超える 2 桁の日には `DateTimeException` を送出する。四半期の長い名称は日本語・英語・ドイツ語・フランス語に対応し、ほかの言語では `Q1` などの略称を使う。[日時書式の回帰試験](../tests/fixtures/OpenJdkPaddingProbe.java)も上記のスクリプトで実行する。
 

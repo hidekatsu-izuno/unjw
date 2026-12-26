@@ -62,6 +62,7 @@ fn prepare<T>(
         return Ok(None);
     }
     let mut path: Vec<Space> = Vec::new();
+    let mut relative = false;
     let mut previous: Option<GuestArray> = None;
     for i in 0..count + 2 {
         let id = if i == 0 {
@@ -101,7 +102,11 @@ fn prepare<T>(
         {
             let len = bytes.len(&c)? as usize;
             let Some(p) = bytes.with_i8_range(&mut c, 0, len, |raw| {
-                Profile::parse(raw, id).map(Profile::owned)
+                // ColorConvertOp chooses the intent for the chain from its first profile.
+                if i == 0 {
+                    relative = raw.get(12..16) == Some(b"prtr");
+                }
+                Profile::parse(raw, id, relative).map(Profile::owned)
             })?
             else {
                 return Ok(None);

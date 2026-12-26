@@ -1,5 +1,6 @@
 pub(super) mod arena;
 mod array_loop;
+mod byte_loop;
 mod append;
 mod range;
 mod array_temporary;
@@ -365,7 +366,11 @@ pub(super) fn compile<R: Read + Seek>(
     match entry {
         MethodEntry::Internal(initializer, reduction) => {
             reduction.remap(&mut locals);
-            code.extend(initializer.map(W::Call));
+            if reduction.recursive {
+                trace_optimization("recursive-entry");
+            } else {
+                code.extend(initializer.map(W::Call));
+            }
         }
         MethodEntry::Static(initializer) | MethodEntry::Array(initializer, _) => {
             code.extend(initializer.map(W::Call))
@@ -699,6 +704,13 @@ pub(super) fn compile<R: Read + Seek>(
                             link,
                             code,
                         );
+                    }
+                    if frame.stack.is_empty() && staged_loop.is_none()
+                        && let Some((exit, _)) = instructions.get(loop_end)
+                        && !crate::wasm::split::enabled()
+                    {
+                        byte_loop::emit(loop_ops, *exit, &hoisted_arrays, &mut locals,
+                            link, code, &mut loop_entries);
                     }
                     simd::try_emit_inner_kernel(
                         block,
@@ -2399,7 +2411,7 @@ fn emit<'a, R: Read + Seek>(
             };
             let reduction =
                 if matches!(kind, CallKind::Static) && !*interface && call_proof.is_none() {
-                    Reduction::analyze(owner, method, &call, drop_width, frame, link)
+                    Reduction::analyze(owner, method, method == current, &call, drop_width, frame, link)
                 } else {
                     None
                 };
@@ -3042,6 +3054,9 @@ fn emit<'a, R: Read + Seek>(
                 }
                 Comparison::Reference { equal, unary } => {
                     frame.pop_verified(owner, Value::Ref(OBJECT), link)?;
+                    if *unary && !link.arena_plan_is_empty() && arena::test_link(code, *equal) {
+                        return Ok(Flow::Conditional(*target));
+                    }
                     if *unary {
                         code.push(W::RefIsNull);
                     } else {

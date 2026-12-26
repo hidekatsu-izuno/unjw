@@ -144,13 +144,19 @@ impl<B: AsRef<[u8]>> Lut<B> {
 
 // Interpolate the two neighboring M/Y/K tetrahedra along cyan.
 pub(super) fn interpolate_cmyk(
-    planes: usize, side: [usize; 3], [c, m, y, k]: [f64; 4], grid: &[u8], wide: bool,
+    planes: usize, side: [usize; 3], values: [f64; 4], grid: &[u8], wide: bool,
+) -> [f64; 3] {
+    interpolate_planes(planes, side, values, |i| sample(grid, wide, i))
+}
+
+pub(super) fn interpolate_planes(
+    planes: usize, side: [usize; 3], [c, m, y, k]: [f64; 4], sample_at: impl Fn(usize) -> f64,
 ) -> [f64; 3] {
     let pos = c.clamp(0., 1.) * (planes - 1) as f64;
     let lo = (pos as usize).min(planes - 2);
     let plane = |index: usize| {
         let base = index * 3 * side.iter().product::<usize>();
-        convert::interpolate(side, [m, y, k], |i| sample(grid, wide, base + i))
+        convert::interpolate(side, [m, y, k], |i| sample_at(base + i))
     };
     let (a, b) = (plane(lo), plane(lo + 1));
     std::array::from_fn(|i| a[i] + (pos - lo as f64) * (b[i] - a[i]))
@@ -159,6 +165,7 @@ pub(super) fn interpolate_cmyk(
 // The two directions may use different tag types and grid sizes.
 enum DeviceTable<B> {
     Classic(Lut<B>),
+    Float(Box<super::mpet::Pipeline>),
     Multi(Box<super::mab::Pipeline<B, 4>>),
 }
 
@@ -174,6 +181,7 @@ impl<'a> DeviceTable<&'a [u8]> {
     fn owned(self) -> DeviceTable<Vec<u8>> {
         match self {
             Self::Classic(lut) => DeviceTable::Classic(lut.owned()),
+            Self::Float(p) => DeviceTable::Float(p),
             Self::Multi(m) => DeviceTable::Multi(Box::new(m.owned())),
         }
     }
@@ -187,6 +195,10 @@ pub(in crate::runtime_cli::archive::image_io) struct Cmyk<B> {
 
 impl<'a> Cmyk<&'a [u8]> {
     pub(in crate::runtime_cli::archive::image_io) fn parse(data: &'a [u8]) -> Option<Self> {
+        Self::parse_intent(data, false)
+    }
+
+    pub(in crate::runtime_cli::archive::image_io) fn parse_intent(data: &'a [u8], relative: bool) -> Option<Self> {
         if data.get(16..20)? != b"CMYK" || data.len() % 4 != 0
             || super::super::word(data, 0)? != data.len() {
             return None;
@@ -197,10 +209,18 @@ impl<'a> Cmyk<&'a [u8]> {
             _ => return None,
         };
         let tags = super::super::directory(data)?;
+        let table = |reverse| {
+            let (bytes, floating) = super::super::device_table(&tags, reverse, relative)?;
+            if floating {
+                let p = super::mpet::Pipeline::device(bytes, lab, reverse)?;
+                return Some(DeviceTable::Float(Box::new(p)));
+            }
+            DeviceTable::parse(bytes, lab, reverse)
+        };
         Some(Self {
-            perceptual: data[8] == 4 && data[64..68] == [0; 4],
-            forward: DeviceTable::parse(tag(&tags, b"A2B0")?, lab, false)?,
-            reverse: DeviceTable::parse(tag(&tags, b"B2A0")?, lab, true)?,
+            perceptual: data[8] == 4 && !relative,
+            forward: table(false)?,
+            reverse: table(true)?,
         })
     }
 
@@ -217,6 +237,7 @@ impl<B: AsRef<[u8]>> Cmyk<B> {
     pub(in crate::runtime_cli::archive::image_io) fn to_xyz(&self, values: [f64; 4]) -> [f64; 3] {
         let t = match &self.forward {
             DeviceTable::Classic(t) => t,
+            DeviceTable::Float(p) => return p.cmyk_to_xyz(values),
             DeviceTable::Multi(m) => return m.cmyk_to_xyz(values),
         };
         let size = 1 + usize::from(t.wide);
@@ -231,6 +252,7 @@ impl<B: AsRef<[u8]>> Cmyk<B> {
     pub(in crate::runtime_cli::archive::image_io) fn encode_xyz(&self, xyz: [f64; 3]) -> [f64; 4] {
         let t = match &self.reverse {
             DeviceTable::Classic(t) => t,
+            DeviceTable::Float(p) => return p.cmyk_from_xyz(xyz),
             DeviceTable::Multi(m) => return m.cmyk_from_xyz(xyz),
         };
         let size = 1 + usize::from(t.wide);

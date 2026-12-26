@@ -8,7 +8,7 @@ pub(in crate::runtime_cli::archive::image_io) fn bmp_transform(data: &[u8]) -> O
     {
         return None;
     }
-    let profile = Profile::parse(data, LINEAR)?;
+    let profile = Profile::parse(data, LINEAR, false)?;
     profile.encode_xyz(profile.to_xyz([0.5; 3])?)?;
     Some(profile)
 }
@@ -30,7 +30,7 @@ pub(in crate::runtime_cli::archive::image_io) fn bmp_profile<T: 'static>(
         return Ok((bytes_array(&mut c, &template, &data)?, ExternRef::new(&mut c, pair)?));
     }
     let profile = bmp_transform(&data).ok_or_else(|| wasmtime::format_err!("invalid BMP profile"))?.owned();
-    let perceptual = data[8] == 4 && data[64..68] == [0; 4] && matches!(profile, Profile::Tables(_));
+    let perceptual = data[8] == 4 && matches!(profile, Profile::Tables(_));
     if data[8] == 4 {
         icc::normalize_bmp_curves(&mut data);
     }
@@ -184,7 +184,7 @@ pub(in crate::runtime_cli::archive::image_io) enum Profile<B> {
 }
 
 impl<'a> Profile<&'a [u8]> {
-    pub(super) fn parse(data: &'a [u8], id: i32) -> Option<Self> {
+    pub(super) fn parse(data: &'a [u8], id: i32, relative: bool) -> Option<Self> {
         let tags = icc::directory(data)?;
         let get = |key: &[u8; 4]| tags.iter().find(|(k, _)| k == key).map(|(_, body)| *body);
         if id == GRAY {
@@ -196,17 +196,15 @@ impl<'a> Profile<&'a [u8]> {
             _ => return None,
         };
         if tags.iter().any(|(key, _)| matches!(&key[..3], b"A2B" | b"B2A" | b"D2B" | b"B2D")) {
-            let direction = |floating: &[u8; 4], integer: &[u8; 4], reverse| {
-                if let Some(bytes) = get(floating) {
+            let direction = |reverse| {
+                let (bytes, floating) = icc::device_table(&tags, reverse, relative)?;
+                if floating {
                     Some(Table::Floating(icc::Mpet::profile(bytes, lab)?))
                 } else {
-                    Table::parse(get(integer)?, lab, reverse)
+                    Table::parse(bytes, lab, reverse)
                 }
             };
-            return Some(Self::Tables(Box::new([
-                direction(b"D2B0", b"A2B0", false)?,
-                direction(b"B2D0", b"B2A0", true)?,
-            ])));
+            return Some(Self::Tables(Box::new([direction(false)?, direction(true)?])));
         }
         if lab { return None; }
         let mut matrix = [[0.; 3]; 3];
@@ -285,7 +283,7 @@ fn transform(data: &[u8], src: i32, dst: i32, reverse: bool, v: Triple) -> Optio
     if matches!(id, XYZ | PHOTO_YCC) {
         return Some(convert(src, dst, v));
     }
-    let profile = Profile::parse(data, id)?;
+    let profile = Profile::parse(data, id, src == XYZ || dst == XYZ)?;
     if reverse {
         // ComponentColorModel has already computed the 16-bit luminance.
         let xyz = if src == GRAY {
@@ -293,7 +291,8 @@ fn transform(data: &[u8], src: i32, dst: i32, reverse: bool, v: Triple) -> Optio
         } else {
             to_xyz(src, v)
         };
-        profile.encode_xyz(xyz)
+        let perceptual = src == SRGB && data[8] == 4 && matches!(profile, Profile::Tables(_));
+        profile.encode_xyz(if perceptual { perceptual_xyz(xyz) } else { xyz })
     } else {
         Some(encode_xyz(dst, profile.to_xyz(v)?))
     }
@@ -337,7 +336,7 @@ pub(in crate::runtime_cli::archive::image_io) fn cmyk_color<T>(
     input.copy_f32_range_to_slice(&mut caller, 0, &mut values[..count])?;
     let size = profile.len(&caller)? as usize;
     let Some(result) = profile.with_i8_range(&mut caller, 0, size, |data| {
-        let pair = icc::Cmyk::parse(data)?;
+        let pair = icc::Cmyk::parse_intent(data, endpoint != SRGB)?;
         if reverse != 0 {
             let xyz = to_xyz(endpoint, input_samples(endpoint, [values[0], values[1], values[2]]));
             let xyz = if pair.perceptual && endpoint == SRGB { perceptual_xyz(xyz) } else { xyz };

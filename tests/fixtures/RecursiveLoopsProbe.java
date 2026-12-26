@@ -1,0 +1,80 @@
+import java.util.Arrays;
+
+public class RecursiveLoopsProbe {
+    static int initialized;
+    static final int initial = descend(5, 3);
+
+    private static int descend(int n, int x) {
+        initialized++;
+        if (n == 0) return x;
+        return descend(n - 1, 5 * x - 3) + n;
+    }
+
+    private static int fail(int depth) {
+        if (depth == 0) throw new IllegalArgumentException("leaf");
+        return fail(depth - 1) + 1;
+    }
+
+    private static long scan(int n, int from, int end, int step, byte value) {
+        byte[] a = new byte[n];
+        for (int j = from; j < end; j += step) a[j] = value;
+        long positions = -1;
+        for (int i = from; i < end; i++) {
+            if (a[i] != 0) positions += i;
+        }
+        return positions;
+    }
+
+    private static long holes(int n, int first, int last, int stride) {
+        boolean[] seen = new boolean[n];
+        for (int j = first; j <= last; j += stride) seen[j] = true;
+        long missing = 7;
+        for (int j = first; j <= last; j++) {
+            if (!seen[j]) missing++;
+        }
+        return missing;
+    }
+
+    private static int write(byte[] bytes, int first, int limit, int stride) {
+        if (bytes == null) return -1;
+        int j = first;
+        for (; j < limit; j += stride) bytes[j] = -3;
+        return j;
+    }
+
+    private static void partial(int first, int limit, int stride) {
+        byte[] bytes = new byte[24];
+        try {
+            System.out.print(write(bytes, first, limit, stride) + " ");
+        } catch (ArrayIndexOutOfBoundsException ex) {
+            System.out.print("bounds ");
+        }
+        System.out.println(Arrays.toString(bytes));
+    }
+
+    public static void main(String[] args) {
+        System.out.println(initial + "/" + initialized + "/" + descend(12, -14) + "/" + initialized);
+        try {
+            System.out.println(fail(4));
+        } catch (IllegalArgumentException ex) {
+            for (StackTraceElement e : ex.getStackTrace())
+                if (e.getClassName().equals(RecursiveLoopsProbe.class.getName()))
+                    System.out.println(e.getMethodName() + " " + e.getLineNumber());
+        }
+        for (int n : new int[]{0, 1, 7, 8, 9, 15, 16, 17, 31, 102, 8193}) {
+            for (int step : new int[]{1, 2, 3, 5, 18, 1000000000}) {
+                System.out.println(scan(n, 0, n, step, (byte) -9));
+                System.out.println(scan(n, 1, n, step, (byte) 0));
+                System.out.println(holes(n, 0, n - 1, step));
+            }
+        }
+        partial(0, 24, 3);
+        partial(1, 24, 2);
+        partial(-1, 23, 3);
+        partial(1, 25, 1);
+        partial(0, 28, 3);
+        partial(9, 2, 0);
+        partial(5, 19, -1);
+        partial(4, 20, Integer.MAX_VALUE);
+    }
+}

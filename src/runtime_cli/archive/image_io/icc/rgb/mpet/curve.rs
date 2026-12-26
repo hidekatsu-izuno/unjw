@@ -115,15 +115,19 @@ impl Curve {
     }
 }
 
-pub(super) fn read(data: &[u8], budget: &mut usize) -> Option<[Curve; 3]> {
+pub(super) fn read<const N: usize>(data: &[u8], budget: &mut usize) -> Option<[Curve; N]> {
     let mut channel = |i| {
         let offset = word(data, i)?;
         let length = word(data, i + 4)?;
-        if offset < 36 || offset % 4 != 0 {
+        if offset < 12 + 8 * N || offset % 4 != 0 {
             return None;
         }
         let tail = data.get(offset..)?;
         Curve::read(&tail[..length.min(tail.len())], budget)
     };
-    Some([channel(12)?, channel(20)?, channel(28)?])
+    (0..N)
+        .map(|i| channel(12 + 8 * i))
+        .collect::<Option<Vec<_>>>()?
+        .try_into()
+        .ok()
 }

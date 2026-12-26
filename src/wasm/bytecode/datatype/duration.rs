@@ -199,6 +199,14 @@ pub(super) fn apply(op: i32, a: &str, b: &str, arg: i64) -> Output {
             }
             if k != 0 {
                 normalize(&mut f)?;
+                // Preserve the factory subtype without setting omitted fields
+                // to zero, which would change isSet() and the lexical form.
+                let subtype = if k == 1 {
+                    "dayTimeDuration"
+                } else {
+                    "yearMonthDuration"
+                };
+                return text(format!("{}|{subtype}", f.join("|")));
             }
         }
         53..=55 => return from_millis(op - DUR_MILLIS, arg),
@@ -252,6 +260,9 @@ pub(super) fn apply(op: i32, a: &str, b: &str, arg: i64) -> Output {
             return text(s);
         }
         DUR_TYPE => {
+            if let Some(subtype) = a.split('|').nth(7) {
+                return text(subtype.to_owned());
+            }
             return text(
                 match mask(&f) {
                     [true, true, true, true, true, true] => "duration",

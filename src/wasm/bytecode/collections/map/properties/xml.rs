@@ -402,6 +402,17 @@ pub(super) fn store<R: Read + Seek>(
     ]);
     exceptions::throw_new_with_message(linker.exception(UNSUPPORTED), W::LocalGet(label), code);
     code.push(W::End);
+    // PropertyXmlStore returns an empty array for text forbidden in XML 1.0.
+    code.extend([
+        W::LocalGet(pairs),
+        cast(bytes),
+        W::ArrayLen,
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+    ]);
+    let message = concat::word("Invalid XML 1.0 character in properties", linker);
+    exceptions::throw_new_with_message(linker.exception(Builtin::IOException), W::Call(message), code);
+    code.push(W::End);
     output::write(class, bytes, pairs, label, failure, linker, code)?;
     let mut locals = vec![PAYLOAD; 8];
     locals.extend_from_slice(output::LOCALS);

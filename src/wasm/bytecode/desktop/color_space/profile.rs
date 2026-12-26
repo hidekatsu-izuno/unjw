@@ -273,7 +273,10 @@ pub(super) fn emit<R: Read + Seek>(
                 Call(l.import(Import::ImageIccIdentify)),
                 LocalSet(1),
             ]);
-            for layout in SPACES {
+            // A table profile uses RGB components and its own data, without
+            // exposing the matrix and TRC getters of ICC_ProfileRGB.
+            let table = Layout { id: -2, name: "RGB LUT", kind: 5, count: 3 };
+            for layout in SPACES.iter().chain([&table]) {
                 let kind = match layout.id {
                     SRGB | LINEAR_RGB => IccProfileRgb,
                     GRAY => IccProfileGray,
@@ -284,7 +287,7 @@ pub(super) fn emit<R: Read + Seek>(
                     I32Const(layout.id),
                     I32Eq,
                     If(E),
-                    LocalGet(1),
+                    I32Const(if layout.id == -2 { LINEAR_RGB } else { layout.id }),
                     I32Const(layout.kind),
                     I32Const(layout.count),
                 ]);

@@ -132,7 +132,7 @@ public class SortedMatchProbe {
             Matcher m = pattern.matcher(b.toString());
             if (m.matches()) saved[i] = m.group();
         }
-        for (String text : saved) System.out.println(text);
+        for (int j = 0; j < saved.length; j++) System.out.println(saved[j]);
     }
 
     static void records(Pattern[] patterns, CharSequence[] inputs) {
@@ -211,8 +211,8 @@ public class SortedMatchProbe {
         boundaries();
         String[] texts = {"x", "猫", "", "y".repeat(17), "a", "𐐀", "99", "x".repeat(256),
                           "z".repeat(257), "x".repeat(17), "α", "42", "b", "33"};
-        Pattern suffix = Pattern.compile(".*?([a-z]+|[0-9]+)");
-        System.out.println(snapshots(suffix, texts));
+        Pattern suffixPattern = Pattern.compile(".*?([a-z]+|[0-9]+)");
+        System.out.println(snapshots(suffixPattern, texts));
         savedGroups(Pattern.compile("(.*)"), texts);
         Pattern digits = Pattern.compile("^(\\d+)0$");
         records(new Pattern[]{digits, Pattern.compile("(a)?(b+)")},

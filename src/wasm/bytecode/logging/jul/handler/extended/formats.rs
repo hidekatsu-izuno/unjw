@@ -211,6 +211,15 @@ fn element<R: Read + Seek>(tag: &str, indent: &str, l: &mut Linker<R>, c: &mut C
         Get(2),
         Call(word(&format!("{indent}<{tag}>"), l)),
         Get(3),
+        // Keep a log record readable even when a field contains non-XML text.
+        Call(word(r"[\x00-\x08\x0B\x0C\x0E-\x1F\x{D800}-\x{DFFF}\x{FFFE}\x{FFFF}]", l)),
+        Call(word("\u{fffd}", l)),
+        Call(virtual_call(
+            STR,
+            "replaceAll",
+            "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+            l,
+        )?),
     ]);
     for (from, to) in [("&", "&amp;"), ("<", "&lt;"), (">", "&gt;")] {
         c.extend([

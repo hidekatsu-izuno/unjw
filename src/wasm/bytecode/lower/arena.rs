@@ -1606,6 +1606,24 @@ pub(super) fn emit_field_access(
     }
 }
 
+/// A null test immediately consuming an arena link needs only its offset.
+/// Leave placeholders until local compaction so source positions stay valid.
+pub(super) fn test_link(code: &mut [W<'static>], equal: bool) -> bool {
+    let [.., W::I32Load(_), W::LocalTee(a), W::RefI31,
+         W::RefNull(null), W::LocalGet(b), W::TypedSelect(ty)] = code else {
+        return false;
+    };
+    if a != b || *null != NULL_REF || *ty != PAYLOAD {
+        return false;
+    }
+    let start = code.len() - 5;
+    code[start..].fill(W::Nop);
+    if equal {
+        code[start] = W::I32Eqz;
+    }
+    true
+}
+
 /// Rewrite `call clinit; struct.new_default $C; dup; <args...>; call $C.<init>`
 /// into `<args...>; call $arena_alloc_$C` for arena-allocated classes.
 pub(super) fn replace_allocations<R: Read + Seek>(

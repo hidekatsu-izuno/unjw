@@ -5,6 +5,77 @@ import java.nio.ByteBuffer;
 import java.nio.file.*;
 
 public class ImageJpegCmykIccWriter {
+    static byte[] floating(boolean reverse) {
+        int src = reverse ? 3 : 4, dst = reverse ? 4 : 3;
+        int cells = 1 << src;
+        ByteBuffer p = ByteBuffer.allocate(52 + 4 * cells * dst);
+        int dims = (src << 16) | dst;
+        p.putInt(0x6d706574).putInt(0).putInt(dims).putInt(1);
+        p.putInt(24).putInt(p.capacity() - 24);
+        p.putInt(0x636c7574).putInt(0).putInt(dims);
+        p.putInt(reverse ? 0x02020200 : 0x02020202).putLong(0).putInt(0);
+        for (int i = 0; i < cells; i++)
+            for (int j = 0; j < dst; j++)
+                p.putFloat(reverse ? (i + j) / 11f : (i + j + 3) / 30f);
+        return p.array();
+    }
+
+    // The relative colorimetric and perceptual paths intentionally differ.
+    static byte[] matrix(boolean reverse) {
+        int src = reverse ? 3 : 4, dst = reverse ? 4 : 3;
+        int dims = (src << 16) | dst;
+        ByteBuffer p = ByteBuffer.allocate(36 + 4 * (src + 1) * dst);
+        p.putInt(0x6d706574).putInt(0).putInt(dims).putInt(1);
+        p.putInt(24).putInt(p.capacity() - 24);
+        p.putInt(0x6d617466).putInt(0).putInt(dims);
+        for (int i = 0; i < dst; i++)
+            for (int j = 0; j < src; j++) p.putFloat(i == j ? .35f : .08f);
+        for (int i = 0; i < dst; i++) p.putFloat(.03f * (i + 1));
+        return p.array();
+    }
+
+    static byte[] curved(boolean reverse) {
+        byte[] grid = floating(reverse);
+        int n = grid.length - 24;
+        ByteBuffer p = ByteBuffer.allocate(32 + n + 204);
+        p.put(grid, 0, 12).putInt(2);
+        if (reverse) {
+            p.putInt(32).putInt(n).putInt(32 + n).putInt(204);
+            p.put(grid, 24, n);
+        } else {
+            p.putInt(32).putInt(204).putInt(236).putInt(n);
+        }
+        p.putInt(0x63767374).putInt(0).putInt(0x00040004);
+        for (int i = 0; i < 4; i++) p.putInt(44 + 40 * i).putInt(40);
+        for (int i = 0; i < 4; i++) {
+            p.putInt(0x63757266).putInt(0).putInt(0x00010000);
+            p.putInt(0x70617266).putInt(0).putInt(0);
+            p.putFloat(1 + .25f * i).putFloat(1).putFloat(0).putFloat(0);
+        }
+        if (!reverse) p.put(grid, 24, n);
+        return p.array();
+    }
+
+    static byte[] floatingProfile(boolean swap, boolean curves) {
+        byte[] base = profile(true, true);
+        byte[][] tables = {curves ? curved(false) : floating(false),
+                curves ? curved(true) : floating(true), matrix(false), matrix(true)};
+        int start = 212;
+        int size = start;
+        for (byte[] table : tables) size += table.length;
+        ByteBuffer p = ByteBuffer.allocate(size);
+        p.put(base, 0, 128).putInt(0, size).putInt(5);
+        p.putInt(0x77747074).putInt(192).putInt(20);
+        int[] tags = {0x44324230, 0x42324430, 0x44324231, 0x42324431};
+        for (int i = 0; i < tables.length; i++) {
+            p.putInt(tags[swap ? i ^ 2 : i]).putInt(start).putInt(tables[i].length);
+            start += tables[i].length;
+        }
+        p.put(base, 168, 20);
+        for (byte[] table : tables) p.put(table);
+        return p.array();
+    }
+
     static byte[] table(boolean wide, boolean reverse) {
         int src = reverse ? 3 : 4, dst = reverse ? 4 : 3;
         int count = wide ? 2 : 256;
@@ -96,6 +167,9 @@ public class ImageJpegCmykIccWriter {
     }
 
     public static void main(String[] args) throws Exception {
+        write("float.jpg", 0, floatingProfile(false, false));
+        write("matrix.jpg", 2, floatingProfile(true, false));
+        write("curves.jpg", 0, floatingProfile(false, true));
         write("lab.jpg", 0, profile(false, false));
         write("xyz.jpg", 2, profile(true, false));
         write("stages-lab.jpg", 0, profile(false, true));
