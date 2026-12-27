@@ -1729,6 +1729,25 @@ impl TypeRegistry {
         inner.types.get(id).and_then(|ty| ty.clone())
     }
 
+    /// Snapshot the field and data offset under one read lock. Numeric range
+    /// operations compare raw storage types and never dereference field types,
+    /// so they need neither a rooted recursion group nor a second layout lookup.
+    #[cfg(feature = "gc")]
+    pub(crate) fn array_field_and_base(
+        &self,
+        index: VMSharedTypeIndex,
+    ) -> Option<(wasmtime_environ::WasmFieldType, u32)> {
+        let inner = self.0.read();
+        let ty = inner.types.get(shared_type_index_to_slab_id(index))?.as_ref()?;
+        let wasmtime_environ::WasmCompositeInnerType::Array(array) = &ty.composite_type.inner else {
+            return None;
+        };
+        let GcLayout::Array(layout) = inner.type_to_gc_layout.get(index)?.as_ref()? else {
+            return None;
+        };
+        Some((array.0.clone(), layout.base_size))
+    }
+
     /// Get the GC layout for the given index's type.
     ///
     /// Returns `None` for types that do not have GC layouts (i.e. function

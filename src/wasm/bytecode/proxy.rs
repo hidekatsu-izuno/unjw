@@ -180,7 +180,7 @@ struct ProxyClass {
 pub(super) enum RuntimeDefinition {
     Class(u32),
     Missing(MissingType),
-    Incompatible(u32),
+    Incompatible(String),
 }
 
 struct Definition {
@@ -215,9 +215,7 @@ impl Plan {
         }
         linker.classes.set_linkage_requester(None);
         if let Some(message) = return_conflict(&interfaces, linker) {
-            return Ok(RuntimeDefinition::Incompatible(concat::word(
-                &message, linker,
-            )));
+            return Ok(RuntimeDefinition::Incompatible(message));
         }
         let package_owner = interfaces
             .iter()
@@ -653,14 +651,13 @@ fn matching_methods<'a, R: Read + Seek>(
         })
 }
 
-pub(super) fn legacy_initializer_types<R: Read + Seek>(
-    class: u32,
-    linker: &mut Linker<R>,
-) -> Result<Vec<u32>> {
-    use indexmap::IndexMap;
+// Proxies visit one group per name and parameter descriptor. The same
+// order determines class initialization and which conflicting method is
+// reported first. Values store the direct interface, owner and return type.
+type MethodGroups = indexmap::IndexMap<String, Vec<(u32, u32, String)>>;
 
-    // Java 8 through 17 initialize classes while caching the proxy Method objects.
-    let mut groups = IndexMap::<String, Vec<(u32, u32, String)>>::new();
+fn method_groups<R: Read + Seek>(interfaces: &[u32], linker: &Linker<R>) -> MethodGroups {
+    let mut groups = MethodGroups::new();
     for &(name, descriptor) in OBJECT_METHODS {
         let (params, result) = descriptor
             .split_once(')')
@@ -670,7 +667,7 @@ pub(super) fn legacy_initializer_types<R: Read + Seek>(
             vec![(OBJECT, OBJECT, result.into())],
         );
     }
-    for interface in linker.proxy_interfaces(class).to_vec() {
+    for &interface in interfaces {
         for (owner, method) in interface_methods(interface, linker) {
             let (params, result) = method
                 .descriptor
@@ -684,7 +681,6 @@ pub(super) fn legacy_initializer_types<R: Read + Seek>(
             }
         }
     }
-    let mut groups: Vec<_> = groups.into_iter().collect();
     if linker.classes.target_release() <= 11 {
         // The older generators iterate a default Java HashMap of method signatures.
         let capacity = 16.max(
@@ -694,13 +690,22 @@ pub(super) fn legacy_initializer_types<R: Read + Seek>(
                 .div_ceil(3)
                 .next_power_of_two(),
         );
-        groups.sort_by_key(|(signature, _)| {
+        groups.sort_by_cached_key(|signature, _| {
             let hash = signature.encode_utf16().fold(0_u32, |hash, unit| {
                 hash.wrapping_mul(31).wrapping_add(u32::from(unit))
             });
             (hash ^ (hash >> 16)) as usize & (capacity - 1)
         });
     }
+    groups
+}
+
+// Java 8 through 17 initialize classes while caching the proxy Method objects.
+pub(super) fn legacy_initializer_types<R: Read + Seek>(
+    class: u32,
+    linker: &mut Linker<R>,
+) -> Result<Vec<u32>> {
+    let groups = method_groups(linker.proxy_interfaces(class), linker);
     let mut types = Vec::new();
     let mut seen = HashSet::from([OBJECT]);
     for (signature, implementations) in groups {
@@ -781,76 +786,65 @@ pub(super) fn signature_types<R: Read + Seek>(
 // Preserve encounter order within each signature. The first primitive
 // return and the order of unrelated reference types are observable.
 fn return_conflict<R: Read + Seek>(interfaces: &[u32], linker: &mut Linker<R>) -> Option<String> {
-    let mut groups = BTreeMap::<_, Vec<String>>::new();
-    for (_, method) in interfaces
-        .iter()
-        .flat_map(|&id| interface_methods(id, linker))
-    {
-        let (parameters, result) = method
-            .descriptor
-            .split_once(')')
-            .expect("method descriptor");
-        let results = groups
-            .entry((method.name, parameters.to_owned()))
-            .or_default();
-        if !results.iter().any(|r| r == result) {
-            results.push(result.to_owned());
-        }
-    }
-    for ((name, parameters), results) in groups {
+    for (signature, results) in method_groups(interfaces, linker) {
         if results.len() < 2 {
             continue;
         }
-        let detail =
-            if let Some(primitive) = results.iter().find_map(|r| Primitive::of(r.as_bytes()[0])) {
-                format!("{} and others", primitive.name())
-            } else {
-                // Only the most specific return types are reported. A single
-                // surviving type can implement every declaration in the group.
-                let mut candidates = Vec::new();
-                for result in &results {
-                    let ty = if result.starts_with('[') {
-                        result
-                    } else {
-                        &result[1..result.len() - 1]
-                    };
-                    let Ok(id) = linker.classes.load(ty) else {
-                        return Some(format!("unresolved proxy return type: {ty}"));
-                    };
-                    if candidates
-                        .iter()
-                        .any(|&old| linker.classes.is_assignable(old, id))
-                    {
-                        continue;
-                    }
-                    let slot = candidates
-                        .iter()
-                        .position(|&old| linker.classes.is_assignable(id, old));
-                    if let Some(slot) = slot {
-                        candidates.retain(|&old| !linker.classes.is_assignable(id, old));
-                        candidates.insert(slot, id);
-                    } else {
-                        candidates.push(id);
-                    }
-                }
-                if candidates.len() == 1 {
+        let detail = if let Some(primitive) = results
+            .iter()
+            .find_map(|(_, _, r)| Primitive::of(r.as_bytes()[0]))
+        {
+            format!("{} and others", primitive.name())
+        } else {
+            // Only the most specific return types are reported. A single
+            // surviving type can implement every declaration in the group.
+            let mut candidates = Vec::new();
+            for (_, _, result) in &results {
+                let ty = if result.starts_with('[') {
+                    result
+                } else {
+                    &result[1..result.len() - 1]
+                };
+                let Ok(id) = linker.classes.load(ty) else {
+                    return Some(format!("unresolved proxy return type: {ty}"));
+                };
+                if candidates
+                    .iter()
+                    .any(|&old| linker.classes.is_assignable(old, id))
+                {
                     continue;
                 }
-                let names = candidates
-                    .into_iter()
-                    .map(|id| {
-                        let prefix = if linker.classes.is_interface(id) {
-                            "interface"
-                        } else {
-                            "class"
-                        };
-                        format!("{prefix} {}", linker.classes.binary_name(id))
-                    })
-                    .collect::<Vec<_>>();
-                format!("[{}]", names.join(", "))
-            };
-        let descriptor = linker.classes.original_descriptor(&parameters);
-        let mut rest = &descriptor[1..];
+                let slot = candidates
+                    .iter()
+                    .position(|&old| linker.classes.is_assignable(id, old));
+                if let Some(slot) = slot {
+                    candidates.retain(|&old| !linker.classes.is_assignable(id, old));
+                    candidates.insert(slot, id);
+                } else {
+                    candidates.push(id);
+                }
+            }
+            if candidates.len() == 1 {
+                continue;
+            }
+            let names = candidates
+                .into_iter()
+                .map(|id| {
+                    let prefix = if linker.classes.is_interface(id) {
+                        "interface"
+                    } else {
+                        "class"
+                    };
+                    format!("{prefix} {}", linker.classes.binary_name(id))
+                })
+                .collect::<Vec<_>>();
+            format!("[{}]", names.join(", "))
+        };
+        let (name, parameters) = signature.split_once('(').expect("proxy signature");
+        let descriptor = linker
+            .classes
+            .original_descriptor(parameters.strip_suffix(')').expect("proxy parameters"));
+        let mut rest = descriptor.as_ref();
         let mut types = Vec::new();
         while !rest.is_empty() {
             types.push(
@@ -1238,6 +1232,7 @@ impl Layout {
                         W::LocalGet(temporary - 1),
                         W::ArrayGet(self.array),
                         W::Call(owner),
+                        W::RefNull(NULL_REF),
                         W::Call(runtime.invalid),
                         W::Unreachable,
                     ]);

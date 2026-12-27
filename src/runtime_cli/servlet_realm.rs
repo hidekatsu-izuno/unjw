@@ -1,4 +1,4 @@
-//! Password verification for the Servlet deployment's BASIC login mechanism.
+//! Servlet password verification and explicit client certificate identities.
 
 use std::{collections::HashMap, num::NonZeroU32, path::Path};
 
@@ -13,6 +13,8 @@ use super::http_host::HostState;
 #[derive(Default)]
 pub(super) struct Realm {
     users: HashMap<String, User>,
+    pub(super) client_tls: bool,
+    certificates: HashMap<[u8; 32], String>,
     input: Vec<u8>,
     result: Vec<u8>,
 }
@@ -33,10 +35,32 @@ impl Realm {
 
     pub(super) fn parse(content: &[u8]) -> Result<Self> {
         let value: Value = serde_json::from_slice(content).context("invalid realm JSON")?;
+        let mut realm = Self::default();
+        if let Some(entries) = value.get("certificates") {
+            for entry in entries
+                .as_array()
+                .context("certificates must be an array")?
+            {
+                let key: [u8; 32] = hex(entry, "sha256")?
+                    .try_into()
+                    .ok()
+                    .context("sha256 must be 32 bytes")?;
+                let (_, fields) = identity_fields(entry)?;
+                ensure!(
+                    realm
+                        .certificates
+                        .insert(key, String::from_utf8(fields)?)
+                        .is_none(),
+                    "duplicate client certificate fingerprint"
+                );
+            }
+        }
+        if !realm.certificates.is_empty() && value.get("users").is_none() {
+            return Ok(realm);
+        }
         let users = value["users"]
             .as_array()
             .context("users must be an array")?;
-        let mut realm = Self::default();
         for (index, entry) in users.iter().enumerate() {
             let (name, user) = User::read(entry).with_context(|| format!("users[{index}]"))?;
             ensure!(
@@ -45,6 +69,14 @@ impl Realm {
             );
         }
         Ok(realm)
+    }
+
+    pub(super) fn has_certificates(&self) -> bool {
+        !self.certificates.is_empty()
+    }
+
+    pub(super) fn client_identity(&self, fingerprint: &[u8; 32]) -> Option<&str> {
+        self.certificates.get(fingerprint).map(String::as_str)
     }
 
     pub(super) fn link(linker: &mut Linker<HostState>) -> Result<()> {
@@ -65,18 +97,15 @@ impl Realm {
             "unjw-servlet-realm-verify",
             |mut store, (separator,): (i32,)| Ok((store.data_mut().realm.verify(separator),)),
         )?;
-        root.func_wrap(
-            "unjw-servlet-realm-read-byte",
-            |store, (index,): (i32,)| {
-                Ok((store
-                    .data()
-                    .realm
-                    .result
-                    .get(index as usize)
-                    .copied()
-                    .map_or(-1, i32::from),))
-            },
-        )?;
+        root.func_wrap("unjw-servlet-realm-read-byte", |store, (index,): (i32,)| {
+            Ok((store
+                .data()
+                .realm
+                .result
+                .get(index as usize)
+                .copied()
+                .map_or(-1, i32::from),))
+        })?;
         Ok(())
     }
 
@@ -137,16 +166,38 @@ impl Realm {
     }
 }
 
+fn identity_fields(entry: &Value) -> Result<(&str, Vec<u8>)> {
+    let name = entry["name"].as_str().context("name must be a string")?;
+    ensure!(
+        !name.is_empty()
+            && !name
+                .bytes()
+                .any(|byte| byte == b':' || byte.is_ascii_control()),
+        "invalid realm user name"
+    );
+    let roles = entry["roles"]
+        .as_array()
+        .context("roles must be an array")?;
+    let mut identity = name.as_bytes().to_vec();
+    for role in roles {
+        let role = role.as_str().context("each role must be a string")?;
+        ensure!(
+            !role.is_empty() && !role.contains('\0'),
+            "invalid role name"
+        );
+        identity.push(0);
+        identity.extend_from_slice(role.as_bytes());
+    }
+    ensure!(
+        identity.len() <= 65_536,
+        "user and role names exceed 64 KiB"
+    );
+    Ok((name, identity))
+}
+
 impl User {
     fn read(entry: &Value) -> Result<(String, Self)> {
-        let name = entry["name"].as_str().context("name must be a string")?;
-        ensure!(
-            !name.is_empty()
-                && !name
-                    .bytes()
-                    .any(|byte| byte == b':' || byte.is_ascii_control()),
-            "invalid BASIC user name"
-        );
+        let (name, identity) = identity_fields(entry)?;
         let salt = hex(entry, "salt")?;
         ensure!(salt.len() >= 16, "salt must be at least 16 bytes");
         let iterations = entry["iterations"]
@@ -158,23 +209,6 @@ impl User {
             .try_into()
             .ok()
             .context("hash must be 32 bytes")?;
-        let roles = entry["roles"]
-            .as_array()
-            .context("roles must be an array")?;
-        let mut identity = name.as_bytes().to_vec();
-        for role in roles {
-            let role = role.as_str().context("each role must be a string")?;
-            ensure!(
-                !role.is_empty() && !role.contains('\0'),
-                "invalid role name"
-            );
-            identity.push(0);
-            identity.extend_from_slice(role.as_bytes());
-        }
-        ensure!(
-            identity.len() <= 65_536,
-            "user and role names exceed 64 KiB"
-        );
         Ok((
             name.to_owned(),
             Self {

@@ -2,6 +2,7 @@
 
 use std::{collections::HashMap, ptr::NonNull};
 
+use super::super::principal;
 use super::*;
 
 mod expected;
@@ -103,7 +104,12 @@ impl NativeTree {
                     if depth != 0 && parent < 0 {
                         return Err(ErrorStack::get());
                     }
-                    let identifier = oid_text(X509_policy_node_get0_policy(node))?;
+                    let object = NonNull::new(X509_policy_node_get0_policy(node).cast_mut())
+                        .ok_or_else(ErrorStack::get)?;
+                    let identifier = principal::numeric_oid(
+                        openssl::asn1::Asn1ObjectRef::from_ptr(object.as_ptr()),
+                    )
+                    .map_err(|_| ErrorStack::get())?;
                     let expected = mappings
                         .get(&identifier)
                         .cloned()
@@ -131,22 +137,6 @@ fn policy_is_critical(cert: &X509) -> bool {
         let index = ffi::X509_get_ext_by_NID(cert.as_ptr(), Nid::CERTIFICATE_POLICIES.as_raw(), -1);
         index >= 0 && ffi::X509_EXTENSION_get_critical(ffi::X509_get_ext(cert.as_ptr(), index)) != 0
     }
-}
-
-unsafe fn oid_text(object: *const ffi::ASN1_OBJECT) -> std::result::Result<String, ErrorStack> {
-    // SAFETY: the caller holds the policy tree that owns this ASN.1 object.
-    let length = unsafe { ffi::OBJ_obj2txt(null_mut(), 0, object, 1) };
-    if length <= 0 {
-        return Err(ErrorStack::get());
-    }
-    let mut text = vec![0u8; length as usize + 1];
-    // SAFETY: the buffer has space for the characters and OpenSSL's terminator.
-    let written = unsafe { ffi::OBJ_obj2txt(text.as_mut_ptr().cast(), length + 1, object, 1) };
-    if written != length {
-        return Err(ErrorStack::get());
-    }
-    text.truncate(length as usize);
-    String::from_utf8(text).map_err(|_| ErrorStack::get())
 }
 
 unsafe fn encode_qualifiers(
@@ -320,14 +310,6 @@ fn read_node<T>(
     Ok((parent, depth, critical, identifier, qualifiers))
 }
 
-unsafe extern "C" {
-    fn d2i_ASN1_OBJECT(
-        object: *mut *mut ffi::ASN1_OBJECT,
-        input: *mut *const u8,
-        length: std::ffi::c_long,
-    ) -> *mut ffi::ASN1_OBJECT;
-}
-
 fn parse_qualifier(mut bytes: &[u8]) -> Option<(String, &[u8])> {
     let (tag, mut value) = cert_path::next_element(&mut bytes)?;
     if tag != 0x30 || !bytes.is_empty() {
@@ -343,19 +325,7 @@ fn parse_oid(value: &mut &[u8]) -> Option<String> {
         return None;
     }
     let length = oid.len() - value.len();
-    let mut pointer = oid.as_ptr();
-    // SAFETY: the derived slice contains one complete DER object identifier.
-    let object = unsafe { d2i_ASN1_OBJECT(null_mut(), &mut pointer, length as std::ffi::c_long) };
-    if object.is_null() {
-        return None;
-    }
-    // SAFETY: the returned object is owned and released once after reading its OID.
-    let name = unsafe {
-        let name = oid_text(object);
-        ffi::ASN1_OBJECT_free(object);
-        name.ok()?
-    };
-    Some(name)
+    principal::der_oid(&oid[..length])
 }
 
 fn build_guest<T>(

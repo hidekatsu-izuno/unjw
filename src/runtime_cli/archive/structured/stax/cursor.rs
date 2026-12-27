@@ -36,6 +36,7 @@ enum Event {
     End,
     Text(String),
     Comment(String),
+    Dtd(String),
     Instruction(String, Option<String>),
 }
 
@@ -46,6 +47,8 @@ struct Name {
 }
 
 struct Attribute {
+    specified: bool,
+    kind: &'static str,
     name: Name,
     value: String,
 }
@@ -188,6 +191,10 @@ impl Cursor {
                 self.event = Event::StartDocument;
                 self.position = position;
             }
+            Message::Dtd(text, position) => {
+                self.event = Event::Dtd(text);
+                self.position = position;
+            }
             Message::Event(event, position) => {
                 self.event = self.event(event);
                 self.position = position;
@@ -206,10 +213,33 @@ impl Cursor {
             XmlEvent::StartElement {
                 name,
                 prefix,
-                attributes,
-                namespace_decls,
+                mut attributes,
+                mut namespace_decls,
                 ..
             } => {
+                let supplied = attributes.len();
+                let rules = self
+                    .document
+                    .as_ref()
+                    .and_then(|doc| doc.defaults.as_ref())
+                    .and_then(|lists| match prefix.as_deref() {
+                        Some(p) => lists.get(&format!("{p}:{name}")),
+                        None => lists.get(name.as_ref()),
+                    })
+                    .map(Vec::as_slice)
+                    .unwrap_or_default();
+                for rule in rules {
+                    let Some(value) = &rule.default else { continue };
+                    let key = rule.name.as_ref();
+                    if key == "xmlns" || key.starts_with("xmlns:") {
+                        let p = key.strip_prefix("xmlns:").unwrap_or("");
+                        if !namespace_decls.iter().any(|ns| ns.prefix() == p) {
+                            namespace_decls.push(Namespace::new(p, value.as_ref()));
+                        }
+                    } else if !attributes.iter().any(|(name, _)| name == key) {
+                        attributes.push((key.into(), value.as_ref().into()));
+                    }
+                }
                 let mut restore = Vec::with_capacity(namespace_decls.len());
                 for ns in &namespace_decls {
                     let prefix = ns.prefix().to_owned();
@@ -225,12 +255,19 @@ impl Cursor {
                 Event::Start(
                     attributes
                         .into_iter()
-                        .map(|(name, value)| {
+                        .enumerate()
+                        .map(|(index, (name, value))| {
                             let (prefix, local) =
                                 name.split_once(':').unwrap_or(("", name.as_str()));
+                            let kind = rules
+                                .iter()
+                                .find(|rule| rule.name.as_ref() == name.as_str())
+                                .map_or("CDATA", |rule| rule.kind);
                             Attribute {
+                                specified: index < supplied,
+                                kind,
                                 name: self.name(local, prefix, true),
-                                value: value.to_string(),
+                                value: super::super::dom::dtd::normalize(kind, value.to_string()),
                             }
                         })
                         .collect(),
@@ -347,10 +384,7 @@ impl Cursor {
                     .as_ref()
                     .is_some_and(|doc| doc.standalone.is_some()),
             ),
-            abi::ATTRIBUTE_SPECIFIED => {
-                self.attribute(index)?;
-                1
-            }
+            abi::ATTRIBUTE_SPECIFIED => i32::from(self.attribute(index)?.specified),
             abi::COALESCING => i32::from(self.coalescing),
             _ => return Err(abi::ILLEGAL_STATE),
         })
@@ -386,10 +420,7 @@ impl Cursor {
             abi::ATTR_PREFIX => Some(&self.attribute(index)?.name.prefix),
             abi::ATTR_URI => self.attribute(index)?.name.uri.as_deref(),
             abi::ATTR_VALUE => Some(&self.attribute(index)?.value),
-            abi::ATTR_TYPE => {
-                self.attribute(index)?;
-                Some("CDATA")
-            }
+            abi::ATTR_TYPE => Some(self.attribute(index)?.kind),
             abi::ATTR_LOOKUP => self
                 .attributes()?
                 .iter()
@@ -446,13 +477,14 @@ impl Event {
             Self::End => abi::END_ELEMENT,
             Self::Text(_) => abi::CHARACTERS,
             Self::Comment(_) => abi::COMMENT,
+            Self::Dtd(_) => abi::DTD,
             Self::Instruction(..) => abi::PROCESSING_INSTRUCTION,
         }
     }
 
     fn text(&self) -> Result<&str, i32> {
         match self {
-            Self::Text(value) | Self::Comment(value) => Ok(value),
+            Self::Text(value) | Self::Comment(value) | Self::Dtd(value) => Ok(value),
             _ => Err(abi::ILLEGAL_STATE),
         }
     }

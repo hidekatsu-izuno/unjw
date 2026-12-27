@@ -5,7 +5,7 @@ cli=${UNJW_CLI:-target/debug/unjw}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 args=()
-files=(lab.jpg xyz.jpg stages-lab.jpg stages-xyz.jpg float{0..3}.jpg matrix.jpg curves.jpg legacy partial{0..2}.jpg)
+files=(lab.jpg xyz.jpg stages-lab.jpg stages-xyz.jpg float{0..3}.jpg matrix.jpg curves.jpg legacy partial{0..6}.jpg)
 while [[ ${1:-} == --profile || ${1:-} == --legacy-profile ]]; do
     if [[ $1 == --profile ]]; then
         args+=(device "$(realpath "$2")")

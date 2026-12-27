@@ -572,6 +572,23 @@ impl<T> Linker<T> {
         self.func_insert(module, name, HostFunc::wrap_async(&self.engine, func)?)
     }
 
+    /// Like [`Self::func_wrap_async`], but polls a concrete future on the
+    /// fiber stack. Use this for small async functions with bounded stack
+    /// usage. Large futures should use the boxed interface instead.
+    #[cfg(feature = "async")]
+    pub fn func_wrap_async_inline<F, P: crate::WasmTyList, R: crate::WasmRet>(
+        &mut self,
+        module: &str,
+        name: &str,
+        func: F,
+    ) -> Result<&mut Self>
+    where
+        F: for<'a> crate::InlineHostFn<'a, T, P, R> + Send + Sync + 'static,
+        T: Send + 'static,
+    {
+        self.func_insert(module, name, HostFunc::wrap_async_inline(&self.engine, func)?)
+    }
+
     /// Convenience wrapper to define an entire [`Instance`] in this linker.
     ///
     /// This function is a convenience wrapper around [`Linker::define`] which

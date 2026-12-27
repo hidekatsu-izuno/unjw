@@ -13,6 +13,7 @@ use wasmtime::{Caller, ExternRef, Linker, Result, ensure};
 use super::{GuestArray, Handle, Node, char_array, data, units};
 
 mod adopt;
+mod parser_names;
 mod attributes;
 mod copy;
 pub(super) mod dtd;
@@ -843,6 +844,7 @@ type NamespaceScope = Vec<(String, Option<Arc<str>>)>;
 
 #[derive(Default)]
 struct Builder {
+    names: parser_names::Names,
     reference_target: Option<String>,
     declarations: Option<Arc<dtd::AttributeLists>>,
     element_only: std::collections::HashSet<String>,
@@ -867,13 +869,13 @@ impl Builder {
                 let mut valid = true;
                 let mut restore = Vec::with_capacity(namespace_decls.len());
                 for ns in namespace_decls {
-                    let prefix = ns.prefix().to_owned();
+                    let prefix = self.names.original(ns.prefix()).to_owned();
                     let old = scopes.insert(prefix.clone(), Arc::from(ns.uri()));
                     restore.push((prefix, old));
                 }
                 let qualified: Arc<str> = match prefix {
-                    Some(prefix) => format!("{prefix}:{name}").into(),
-                    None => Arc::clone(name),
+                    Some(prefix) => format!("{}:{}", self.names.original(prefix), self.names.original(name)).into(),
+                    None => self.names.element(name),
                 };
                 let mut make_name = |qualified: Arc<str>, attribute: bool| {
                     if !aware {
@@ -901,7 +903,7 @@ impl Builder {
                 let mut values = Vec::with_capacity(attributes.len() + namespace_decls.len());
                 values.extend(attributes.iter().map(|(name, value)| {
                     tree.add(Kind::Attribute(Attribute::new(
-                        make_name(Arc::from(name.as_str()), true),
+                        make_name(self.names.attribute(name.as_str()), true),
                         Some(value.encode_utf16().collect()),
                         Some(id),
                     )))
@@ -911,7 +913,7 @@ impl Builder {
                         if ns.prefix().is_empty() {
                             Arc::from("xmlns")
                         } else {
-                            format!("xmlns:{}", ns.prefix()).into()
+                            format!("xmlns:{}", self.names.original(ns.prefix())).into()
                         },
                         true,
                     );
@@ -1071,6 +1073,7 @@ fn parse_xml_with_subset(
             .unwrap_or_default(),
         ..Builder::default()
     };
+    let input = builder.names.prepare(input.as_ref())?;
     let ls = flags & doc::PARSE_LS != 0;
     tree.schema_locations = original.spans;
     let parsed = if tracked && tree.schema_locations.is_empty() {

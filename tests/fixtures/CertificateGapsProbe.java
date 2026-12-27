@@ -72,5 +72,18 @@ public class CertificateGapsProbe {
         System.out.println(new PKIXBuilderParameters(Set.of(anchor), null));
         System.out.println(new PKIXCertPathValidatorResult(anchor, null, key));
         System.out.println(new PolicyQualifierInfo(new byte[]{48,7,6,2,42,3,22,1,65}));
+        for (byte[] invalid : new byte[][] {
+                {48, 2, 6, 0}, {48, 3, 6, 1, (byte)0x81},
+                {48, 3, 4, 1, 42}, {48, 3, 6, 2, 42}}) {
+            try {
+                new PolicyQualifierInfo(invalid);
+                throw new AssertionError(Arrays.toString(invalid));
+            } catch (IOException expected) {
+                System.out.println("invalid qualifier");
+            }
+        }
+        var multi = new PolicyQualifierInfo(new byte[]{48,6,6,2,(byte)0x81,52,5,0});
+        System.out.println(multi.getPolicyQualifierId() + " "
+                + Arrays.toString(multi.getPolicyQualifier()));
     }
 }

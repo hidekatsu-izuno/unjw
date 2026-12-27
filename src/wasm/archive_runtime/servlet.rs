@@ -150,6 +150,8 @@ pub struct ServletBasicConfig {
     pub declared_double_star: bool,
     #[serde(default)]
     pub session_authentication: bool,
+    #[serde(skip)]
+    pub client_cert: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -309,6 +311,10 @@ impl ServletMappings {
             "role-references": self.role_references,
             "basic": self.basic,
         });
+        // Older readers must never interpret a certificate login as BASIC.
+        if self.basic.as_ref().is_some_and(|config| config.client_cert) {
+            metadata["client-cert"] = metadata["basic"].take();
+        }
         if self.tomcat != TomcatContext::default() {
             metadata["tomcat-context"] = serde_json::to_value(&self.tomcat)?;
         }
@@ -442,6 +448,13 @@ impl ServletMappings {
                         .is_none_or(|config| !config.realm_name.chars().any(char::is_control)),
                     "invalid Servlet BASIC realm name"
                 );
+            }
+            if let Some(value) = fields.remove("client-cert") {
+                ensure!(basic.is_none(), "conflicting Servlet authentication methods");
+                let mut config: ServletBasicConfig = serde_json::from_value(value)?;
+                config.client_cert = true;
+                config.session_authentication = false;
+                basic = Some(config);
             }
             if let Some(value) = fields.remove("request-listeners") {
                 request_listeners = serde_json::from_value(value)?;

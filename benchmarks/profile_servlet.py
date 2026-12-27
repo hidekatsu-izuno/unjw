@@ -3,11 +3,19 @@ import collections
 import os
 from pathlib import Path
 import platform
+import re
 import struct
 import subprocess
 import tempfile
 
 import run_servlet_bench as bench
+
+
+def function_names(image, offsets):
+    names = subprocess.run(["addr2line", "-f", "-C", "-e", image],
+                           input="".join(f"{pos:x}\n" for pos in offsets),
+                           text=True, capture_output=True, check=True)
+    return names.stdout.splitlines()[::2]
 
 
 def profile(cmd, port):
@@ -16,7 +24,10 @@ def profile(cmd, port):
     subprocess.run(["gcc", "-shared", "-fPIC", "-O2", Path(__file__).with_name("servlet_samples.c"), "-o", lib], check=True)
     env = dict(os.environ, LD_PRELOAD=str(lib), UNJW_SAMPLE_FILE=str(samples))
     env.pop("UNJW_TRACE_COMPUTE", None)
-    proc = subprocess.Popen(cmd, env=env)
+    env["UNJW_TRACE_SERVLET_THREADS"] = "1"
+    log = bench.WORK / "threads.log"
+    with log.open("wb") as stream:
+        proc = subprocess.Popen(cmd, env=env, stderr=stream)
     traces = {}
     regions = {}
     workers = {}
@@ -42,7 +53,10 @@ def profile(cmd, port):
                     base = int(bounds.split("-")[0], 16)
     finally:
         bench.stop_server(proc)
+    for role, tid in re.findall(r"role=(\w+) tid=(\d+)", log.read_text(errors="replace")):
+        workers[int(tid)] = role
     symbols = {}
+    syscalls = collections.defaultdict(dict)
     addresses = {pc for trace in traces.values() for pc, _ in trace}
     libc = {}
     for pc in addresses:
@@ -57,7 +71,7 @@ def profile(cmd, port):
                         libc[image] = Path(image).read_bytes()
                     pos = pc - start + offset
                     if libc[image][pos-2:pos] == b"\x0f\x05":
-                        symbols[pc] = f"libc syscall return +0x{pos:x}"
+                        syscalls[image][pc] = pos
                     else:
                         symbols[pc] = f"libc user page +0x{pos & ~4095:x}"
                 else:
@@ -65,10 +79,11 @@ def profile(cmd, port):
                 break
         else:
             symbols[pc] = "<unmapped>"
+    for image, positions in syscalls.items():
+        for pc, name in zip(positions, function_names(image, positions.values()), strict=True):
+            symbols[pc] = f"libc {name} syscall return +0x{positions[pc]:x}"
     pcs = sorted(addresses.difference(symbols))
-    names = subprocess.run(["addr2line", "-f", "-C", "-e", bench.UNJW],
-                           input="".join(f"{pc-base:x}\n" for pc in pcs), text=True, capture_output=True, check=True)
-    symbols.update(zip(pcs, names.stdout.splitlines()[::2], strict=True))
+    symbols.update(zip(pcs, function_names(bench.UNJW, (pc - base for pc in pcs)), strict=True))
     for path, trace in traces.items():
         print(path, len(trace))
         by_thread = collections.Counter(tid for _, tid in trace)

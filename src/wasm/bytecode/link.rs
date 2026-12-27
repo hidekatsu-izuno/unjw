@@ -521,6 +521,8 @@ enum Task {
     EnumMapNull,
     BundleRequest(bundles::Scope, bundles::Request),
     ClearBundleEntries(Option<bundles::Scope>),
+    JmxReconnect,
+    BundleConstructor,
     BundleCandidate(bundles::Scope),
     BundlePath(bundles::Scope),
     BundleFactory(bundles::Source),
@@ -2441,6 +2443,14 @@ impl<R: Read + Seek> Linker<R> {
         let global = self.builtin_global("java/util/ResourceBundle/loaderCache", Value::Ref(entry));
         self.loader_bundle_cache = Some(global);
         global
+    }
+
+    pub fn jmx_reconnect(&mut self) -> u32 {
+        self.request(Task::JmxReconnect)
+    }
+
+    pub fn bundle_constructor(&mut self) -> u32 {
+        self.request(Task::BundleConstructor)
     }
 
     pub fn bundle_candidate(&mut self, scope: bundles::Scope) -> u32 {
@@ -12038,6 +12048,7 @@ impl VerificationFailure {
 }
 
 enum Definition {
+    BundleConstructor(Signature, Body),
     SingleThreadedScan,
     ScratchAvailable,
     ClearBundleEntries(Option<bundles::Scope>),
@@ -12308,8 +12319,11 @@ pub(in crate::wasm) fn compile_defined_class<'a, R: Read + Seek>(
     if !matches!(entry, dynamic_class::CompileEntry::Metadata(_)) {
         linker.enable_stack_traces()?;
     }
-    if let dynamic_class::CompileEntry::Proxy(proxy) = entry {
-        return emit_runtime_proxy(linker, proxy, hierarchy, names);
+    if let dynamic_class::CompileEntry::Proxy(proxy)
+        | dynamic_class::CompileEntry::CheckedProxy(proxy) = entry
+    {
+        let checked = matches!(entry, dynamic_class::CompileEntry::CheckedProxy(_));
+        return emit_runtime_proxy(linker, proxy, hierarchy, names, checked);
     }
     let class = linker.classes.load(name)?;
     if let dynamic_class::CompileEntry::BuiltinReflection(method) = entry {
@@ -13063,6 +13077,10 @@ pub fn compile_binary_web_archive<R: Read + Seek>(
             (_, true) => "eligible",
         };
         eprintln!("unjw optimize servlet-slots reason={reason}");
+    }
+    // The closed-class check finishes after linking all reachable methods.
+    if candidates.is_some() && !crate::wasm::split::enabled() {
+        linker.servlet_phase(Phase::Direct);
     }
     linker.request_classes = candidates;
     linker.servlet = Some(plan);
@@ -13926,7 +13944,12 @@ fn emit_with_archive<R: Read + Seek>(
                                 && linker.classes.builtin(call.receiver).is_some()
                             {
                                 let receiver = linker.classes.binary_name(call.receiver);
-                                let open = overridable && linker.classes.shared_mirrors();
+                                // A foreign application subclass can inherit a final
+                                // method even when this image never allocates its base.
+                                // Dispatch on the receiver's image in that case too.
+                                let open = linker.classes.shared_mirrors()
+                                    && declaration.access & PRIVATE == 0
+                                    && linker.classes.access(call.receiver) & FINAL == 0;
                                 let module = if open {
                                     dynamic_class::VIRTUAL_DISPATCH_MODULE
                                 } else {
@@ -16023,6 +16046,14 @@ fn emit_with_archive<R: Read + Seek>(
                     let (signature, body) = request.emit(scope, &mut linker)?;
                     Definition::Method(signature, body)
                 }
+                Task::JmxReconnect => {
+                    let (signature, body) = super::language::management::jmx::wire::reconnect(&mut linker)?;
+                    Definition::Method(signature, body)
+                }
+                Task::BundleConstructor => {
+                    let (signature, body) = bundles::bundle_constructor(false, &mut linker)?;
+                    Definition::BundleConstructor(signature, body)
+                }
                 Task::BundleCandidate(scope) => {
                     let (signature, body) = bundles::candidate(scope, &mut linker)?;
                     Definition::Method(signature, body)
@@ -17074,6 +17105,15 @@ fn emit_with_archive<R: Read + Seek>(
                 }
             }
         }
+        // A later reachable defineClass can enable runtime construction after
+        // a bundle request was linked. Leave static images free of reflection.
+        if linker.uses_runtime_modules()
+            && let Some(&index) = linker.indices.get(&Task::BundleConstructor)
+            && let Some(slot @ Definition::BundleConstructor(..)) = definitions.get_mut(index as usize)
+        {
+            let (signature, body) = bundles::bundle_constructor(true, &mut linker)?;
+            *slot = Definition::Method(signature, body);
+        }
         if linker.runtime_class_definition {
             if linker.indices.contains_key(&Task::ShallowSize) {
                 linker.import(Import::DefinedObjectSize);
@@ -17372,9 +17412,14 @@ fn emit_with_archive<R: Read + Seek>(
 
     // Reachable session methods register host callbacks while compiling servlet bytecode.
     let mut entry_points = entry_points.to_vec();
-    if !linker.thread_scheduling && !crate::wasm::split::enabled()
-        && let Some(names) = &linker.request_classes
-        && isolation::stateless(&linker.classes, names)
+    let isolated = !linker.thread_scheduling && !crate::wasm::split::enabled()
+        && linker.request_classes.as_ref().is_some_and(|names| isolation::stateless(&linker.classes, names));
+    if !linker.thread_scheduling && (isolated || linker.interleavable_requests)
+        && let Some(&direct) = linker.indices.get(&Task::Servlet(Phase::Direct))
+    {
+        entry_points.push((archive_runtime::SERVLET_DIRECT, direct));
+    }
+    if isolated
         && let Some(&(_, handle)) = entry_points.iter().find(|(name, _)| *name == archive_runtime::SERVLET_HANDLE)
     {
         entry_points.push((archive_runtime::SERVLET_ISOLATED, handle));
@@ -17400,6 +17445,9 @@ fn emit_with_archive<R: Read + Seek>(
         }
         if linker.classes.shared_builtin_state() {
             entry_points.push((dynamic_class::SHARED_BUILTIN_STATE, classifier));
+            if linker.classes.bundled_opentelemetry() {
+                entry_points.push((crate::wasm::BUNDLED_OTEL_MARKER, classifier));
+            }
         }
     }
     if let Some(&function) = linker.indices.get(&Task::UnboxDefinedArgument) {
@@ -17667,6 +17715,17 @@ fn emit_with_archive<R: Read + Seek>(
         })
         .flatten()
         .map(|test| (test, linker.registered_receivers()));
+    // Only after reachability analysis do we know whether another image can
+    // assign hashes to these objects. Keep standalone counters local.
+    if let Some(counter) = linker.identity_counter
+        && linker.classes.shared_builtin_state()
+        && (linker.cross_image_classes() || linker.shared_type_layout)
+    {
+        linker.imported_globals.insert(
+            counter,
+            (dynamic_class::BUILTIN_STATE_MODULE, "java/lang/Object/identityHashCounter".into()),
+        );
+    }
     let mut imported_globals = Vec::new();
     let mut global_indices = Vec::with_capacity(linker.globals.len());
     for (index, kind) in linker.globals.iter().enumerate() {
@@ -18150,6 +18209,7 @@ fn emit_with_archive<R: Read + Seek>(
                     .copied();
                 shutdown::exit(globals, current, host_exit, drive, delete)
             }
+            Definition::BundleConstructor(signature, body) => (signature, body),
             Definition::ClearBundleEntries(caller) => (
                 Signature {
                     params: Vec::new(),
@@ -19387,6 +19447,14 @@ fn emit_with_archive<R: Read + Seek>(
         module.section(&CustomSection {
             name: archive_runtime::regex::dfa::SECTION.into(),
             data: data.into(),
+        });
+    }
+    // The provider is fixed at conversion, even when no API call survives
+    // reachability analysis. Never embed an export destination in the image.
+    if linker.classes.bundled_opentelemetry() {
+        module.section(&CustomSection {
+            name: crate::wasm::BUNDLED_OTEL_MARKER.into(),
+            data: std::borrow::Cow::Borrowed(&[]),
         });
     }
     if linker.classes.stripped_assertions {

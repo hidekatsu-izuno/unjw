@@ -36,7 +36,7 @@ pub(in crate::wasm::bytecode::concurrent) enum Operation {
     CleanExecutor,
 }
 
-const FORWARDED: &[ForwardedMethod] = &[
+pub(in crate::wasm::bytecode) const FORWARDED: &[ForwardedMethod] = &[
     ("execute", EXECUTE, 1),
     ("shutdown", "()V", 0),
     ("shutdownNow", "()Ljava/util/List;", 0),
@@ -72,7 +72,7 @@ const FORWARDED: &[ForwardedMethod] = &[
     ),
 ];
 
-const SCHEDULED: &[ForwardedMethod] = &[
+pub(in crate::wasm::bytecode) const SCHEDULED: &[ForwardedMethod] = &[
     ("schedule", scheduled::SCHEDULE_RUNNABLE, 3),
     ("schedule", scheduled::SCHEDULE_CALLABLE, 3),
     ("scheduleAtFixedRate", scheduled::REPEAT, 4),

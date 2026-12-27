@@ -1067,7 +1067,7 @@ fn action(
                     (
                         path.unwrap_or(&exchange.view).clone(),
                         exchange.original_servlet,
-                        exchange.parameters_state.view.clone(),
+                        exchange.parameters_state.view().clone(),
                     )
                 } else {
                     // The old start selector also used the request at the point of the call.
@@ -1077,7 +1077,7 @@ fn action(
                         exchange.parameter_view().clone(),
                     )
                 };
-            exchange.async_cycle = Some(Cycle::new(id, request_path, request_servlet, parameters));
+            exchange.async_cycle = Some(Box::new(Cycle::new(id, request_path, request_servlet, parameters)));
             return Ok(id);
         }
         abi::ASYNC_READ_LISTENER => {

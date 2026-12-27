@@ -2,11 +2,7 @@
 
 mod selector_names;
 
-use std::{
-    ffi::c_long,
-    net::{Ipv4Addr, Ipv6Addr},
-    ptr,
-};
+use std::net::{Ipv4Addr, Ipv6Addr};
 
 use foreign_types::{ForeignType, ForeignTypeRef};
 use openssl::{
@@ -21,7 +17,10 @@ use crate::runtime_cli::{
     http_io::{GuestBytes, bytes_array},
 };
 
-use super::super::{cert_path, principal};
+use super::super::{
+    cert_path::{self, der},
+    principal::{self, der_oid as oid},
+};
 use super::{GuestArray, Handle, Import, abi, object, usage};
 
 #[derive(Clone)]
@@ -438,41 +437,6 @@ fn ip(value: &[u8]) -> Option<String> {
             .map(|segment| format!("{segment:x}"))
             .join(":"),
     )
-}
-
-fn oid(value: &[u8]) -> Option<String> {
-    unsafe extern "C" {
-        fn d2i_ASN1_OBJECT(
-            output: *mut *mut ffi::ASN1_OBJECT,
-            input: *mut *const u8,
-            length: c_long,
-        ) -> *mut ffi::ASN1_OBJECT;
-    }
-    let len = c_long::try_from(value.len()).ok()?;
-    let mut input = value.as_ptr();
-    // SAFETY: the pointer and length describe a complete, readable DER value.
-    let object = unsafe { d2i_ASN1_OBJECT(ptr::null_mut(), &mut input, len) };
-    if object.is_null() {
-        return None;
-    }
-    // SAFETY: OpenSSL transferred ownership of this object.
-    let object = unsafe { Asn1Object::from_ptr(object) };
-    principal::numeric_oid(&object).ok()
-}
-
-fn der(tag: u8, value: &[u8]) -> Vec<u8> {
-    let mut output = Vec::with_capacity(value.len().saturating_add(2 + size_of::<usize>()));
-    output.push(tag);
-    if value.len() < 128 {
-        output.push(value.len() as u8);
-    } else {
-        let bytes = value.len().to_be_bytes();
-        let start = bytes.iter().position(|&byte| byte != 0).unwrap();
-        output.push(0x80 | (bytes.len() - start) as u8);
-        output.extend_from_slice(&bytes[start..]);
-    }
-    output.extend_from_slice(value);
-    output
 }
 
 fn extension_oids(cert: &X509Ref, mode: i32) -> Option<Vec<String>> {

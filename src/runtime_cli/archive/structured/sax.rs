@@ -3,6 +3,7 @@
 use crate::runtime_cli::archive::object::RootedGcExt as _;
 mod bindings;
 mod external;
+pub(super) use external::{doctype, markup};
 pub(super) mod lexical;
 pub(super) mod locations;
 mod namespace;

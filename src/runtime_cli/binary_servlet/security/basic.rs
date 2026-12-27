@@ -42,19 +42,26 @@ impl Basic {
 #[derive(Clone)]
 pub(in crate::runtime_cli::binary_servlet) struct Identity {
     fields: String,
-    basic: bool,
+    scheme: &'static str,
 }
 
 impl Identity {
     pub fn new(fields: &str, basic: Option<&Basic>) -> Self {
         Self {
             fields: fields.to_owned(),
-            basic: basic.is_some(),
+            scheme: if basic.is_some() { "BASIC" } else { "NONE" },
+        }
+    }
+
+    pub fn certificate(fields: &str) -> Self {
+        Self {
+            fields: fields.to_owned(),
+            scheme: "CLIENT_CERT",
         }
     }
 
     pub fn scheme(&self) -> &'static str {
-        if self.basic { "BASIC" } else { "NONE" }
+        self.scheme
     }
 
     pub fn name(&self) -> &str {
@@ -135,8 +142,9 @@ pub(in crate::runtime_cli::binary_servlet) fn link(
          -> wasmtime::Result<i32> {
             if selector == abi::CHECK {
                 wasmtime::ensure!(
-                    caller.data().routing.security.basic.is_some(),
-                    "missing Servlet BASIC configuration"
+                    caller.data().routing.security.basic.is_some()
+                        || caller.data().routing.security.client_cert,
+                    "missing Servlet authentication configuration"
                 );
                 return Ok(0);
             }

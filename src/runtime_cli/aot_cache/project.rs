@@ -26,8 +26,6 @@ fn precompile_inner(path: &Path, directory: Option<&Path>, stderr: bool) -> Resu
     use super::Cache;
     use crate::runtime_cli::{archive, archive_engine, split};
     use anyhow::Context;
-    use std::cell::Cell;
-    use wasmtime::{Module, component::Component};
     let cache = Cache::open(&[], directory).context("private AOT cache unavailable")?;
     let bytes = std::fs::read(path)?;
     let component = wasmparser::Parser::is_component(&bytes);
@@ -36,33 +34,25 @@ fn precompile_inner(path: &Path, directory: Option<&Path>, stderr: bool) -> Resu
         !component && archive::stack_trace::section(&bytes).is_some(),
     )?;
     let populate = |name: &str, data: &[u8]| -> Result<()> {
-        let created = Cell::new(false);
-        cache.directory.load(
+        let created = cache.directory.load(
             &engine,
             data,
             if component { b"component" } else { b"module" },
             || {
-                created.set(true);
                 if component {
                     engine.precompile_component(data)
                 } else {
                     engine.precompile_module(data)
                 }
             },
-            |file| {
+            |artifact| {
+                let created = artifact.created;
                 if component {
-                    let path = super::linux::descriptor_path(&file);
-                    // SAFETY: Same private-cache contract as aot_cache::component.
-                    unsafe {
-                        Component::deserialize_file(&engine, path)?;
-                    }
+                    artifact.component(&engine)?;
                 } else {
-                    // SAFETY: Same private-cache contract as aot_cache::module.
-                    unsafe {
-                        Module::deserialize_open_file(&engine, file)?;
-                    }
+                    artifact.module(&engine)?;
                 }
-                Ok(())
+                Ok(created)
             },
             |_| {
                 Err(wasmtime::format_err!(
@@ -70,7 +60,7 @@ fn precompile_inner(path: &Path, directory: Option<&Path>, stderr: bool) -> Resu
                 ))
             },
         )?;
-        let action = if created.get() { "created" } else { "reused" };
+        let action = if created { "created" } else { "reused" };
         if stderr {
             eprintln!("AOT {action} {name}");
         } else {

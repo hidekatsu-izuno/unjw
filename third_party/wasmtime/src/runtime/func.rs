@@ -1978,6 +1978,25 @@ macro_rules! impl_into_func {
 
 for_each_function_signature!(impl_into_func);
 
+/// A typed host function whose future can borrow its caller. The lifetime
+/// parameter lets each invocation use its own concrete, sendable future.
+#[cfg(feature = "async")]
+pub trait InlineHostFn<'a, T: 'static, P, R> {
+    /// Start an invocation on the current Wasmtime fiber.
+    fn invoke(&self, caller: Caller<'a, T>, params: P) -> impl Future<Output = R> + Send + 'a;
+}
+
+#[cfg(feature = "async")]
+impl<'a, T: 'static, P, R, F, Fut> InlineHostFn<'a, T, P, R> for F
+where
+    F: Fn(Caller<'a, T>, P) -> Fut,
+    Fut: Future<Output = R> + Send + 'a,
+{
+    fn invoke(&self, caller: Caller<'a, T>, params: P) -> impl Future<Output = R> + Send + 'a {
+        self(caller, params)
+    }
+}
+
 /// Trait implemented for various tuples made up of types which implement
 /// [`WasmTy`] that can be passed to [`Func::wrap_async`].
 pub unsafe trait WasmTyList {
@@ -2655,6 +2674,30 @@ impl HostFunc {
             unsafe { Self::store_typed_results(caller.store.0, ret, args) }
         })?;
         Ok(HostFunc::new_raw(engine, ctx, Asyncness::No))
+    }
+
+    #[cfg(feature = "async")]
+    pub(crate) fn wrap_async_inline<T, F, P, R>(engine: &Engine, func: F) -> Result<Self, OutOfMemory>
+    where
+        F: for<'a> InlineHostFn<'a, T, P, R> + Send + Sync + 'static,
+        P: WasmTyList,
+        R: WasmRet,
+        T: Send + 'static,
+    {
+        // Reuse the typed trampoline, including its GC guards. Only the
+        // sendable future may be live across a suspension. Map cancellation
+        // to a trap before returning to the guest.
+        let mut host = Self::wrap(engine, move |Caller { store, caller }: Caller<'_, T>, params: P| {
+            store.with_blocking(|store, cx| {
+                match cx.block_on(func.invoke(Caller { store, caller }, params)) {
+                    Ok(value) => value.into_fallible(),
+                    Err(error) => R::fallible_from_error(error),
+                }
+            })
+        })?;
+        // As with wrap_async, require a fiber even when all polls are ready.
+        host.asyncness = Asyncness::Yes;
+        Ok(host)
     }
 
     /// Analog of [`Func::wrap_async`]

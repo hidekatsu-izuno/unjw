@@ -438,6 +438,9 @@ impl<R: Read + Seek> Classes<R> {
     }
 
     pub fn set_builtin_abi(&mut self, abi: BuiltinAbi) {
+        // The main archive already carries the build option. Late-linked
+        // images start with an empty archive and inherit the caller's choice.
+        self.archive.opentelemetry |= abi == BuiltinAbi::SharedStateWithTelemetry;
         self.builtin_abi = abi;
     }
 
@@ -596,6 +599,10 @@ impl<R: Read + Seek> Classes<R> {
 
     pub fn target_release(&self) -> u16 {
         self.target.release()
+    }
+
+    pub fn bundled_opentelemetry(&self) -> bool {
+        self.archive.opentelemetry
     }
 
     pub fn keep_assertions(&self) -> bool {
@@ -3185,12 +3192,12 @@ impl<R> Classes<R> {
     pub fn shared_mirrors(&self) -> bool {
         matches!(
             self.builtin_abi,
-            BuiltinAbi::SharedMirrors | BuiltinAbi::SharedState
+            BuiltinAbi::SharedMirrors | BuiltinAbi::SharedState | BuiltinAbi::SharedStateWithTelemetry
         )
     }
 
     pub fn shared_builtin_state(&self) -> bool {
-        self.builtin_abi == BuiltinAbi::SharedState
+        matches!(self.builtin_abi, BuiltinAbi::SharedState | BuiltinAbi::SharedStateWithTelemetry)
     }
 
     /// Class metadata read by the host must use the ID stored in the mirror.

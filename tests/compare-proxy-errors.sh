@@ -10,8 +10,9 @@ case ${1:-} in
     --access) probes=(ProxyDefaultAccessProbe); shift ;;
     --arguments) shift ;;
     --defaults) probes=("${defaults[@]}"); shift ;;
+    --returns) probes=(ProxyReturnConflictsProbe); shift ;;
     --loaders) probes=(ProxySignatureVisibilityProbe); shift ;;
-    *) probes+=("${defaults[@]}" ProxySignatureVisibilityProbe) ;;
+    *) probes+=("${defaults[@]}" ProxySignatureVisibilityProbe ProxyReturnConflictsProbe) ;;
 esac
 if (( $# == 0 )); then set -- "${UNJW_REFERENCE_JAVA:-java}"; fi
 for probe in "${probes[@]}"; do

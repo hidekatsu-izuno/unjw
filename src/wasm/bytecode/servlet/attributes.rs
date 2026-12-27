@@ -41,6 +41,7 @@ pub(super) fn transport<R: Read + Seek>(
     request: u32,
     key_size: u32,
     text: u32,
+    client_cert: bool,
     linker: &mut Linker<R>,
 ) -> Result<Vec<W<'static>>> {
     let entry = linker.builtin_instance(Builtin::Servlet(Class::AttributeEntry));
@@ -100,6 +101,27 @@ pub(super) fn transport<R: Read + Seek>(
         );
         code.push(W::End);
     }
+    if client_cert {
+        use crate::wasm::bytecode::crypto;
+        let array = linker.classes.load("[Ljava/security/cert/X509Certificate;")?;
+        let certificate = linker.builtin_instance(Builtin::Crypto(crypto::Class::CertificateImpl));
+        code.extend(get(class, 0, request));
+        code.extend([
+            empty_array(array),
+            W::StructNewDefault(certificate),
+            W::Call(linker.import(Import::ServletClientCertificates)),
+            W::LocalTee(text),
+            W::RefIsNull,
+            W::I32Eqz,
+            W::If(BlockType::Empty),
+        ]);
+        append(
+            word("jakarta.servlet.request.X509Certificate", linker),
+            &[W::LocalGet(text), W::RefCastNonNull(ARRAY_HEAP)],
+            &mut code,
+        );
+        code.push(W::End);
+    }
     code.push(W::End);
     Ok(code)
 }
@@ -124,6 +146,7 @@ fn namespace_aliases<R: Read + Seek>(owner: u32, linker: &mut Linker<R>) -> Vec<
             &["servlet.context.orderedLibs", "servlet.context.tempdir"]
         }
         Some(Builtin::Servlet(Class::RequestImpl)) => &[
+            "servlet.request.X509Certificate",
             "servlet.request.cipher_suite",
             "servlet.request.key_size",
             "servlet.request.ssl_session_id",

@@ -283,7 +283,16 @@ fn specifier(mut input: &[u16], release: i32) -> Result<(Spec, &[u16]), Failure>
     let width_units = &input[..width_end];
     input = &input[width_end..];
     let mut precision_units = &[][..];
+    let mut negative_precision = false;
     if let Some((&0x2e, rest)) = input.split_first() {
+        // Keep the sign for diagnostics instead of reporting the first
+        // width or index digit as an unknown conversion (JDK-5052416).
+        let rest = if let Some(rest) = rest.strip_prefix(&[u16::from(b'-')]) {
+            negative_precision = true;
+            rest
+        } else {
+            rest
+        };
         let length = digits(rest);
         if length == 0 {
             return Err(unknown(first));
@@ -334,6 +343,15 @@ fn specifier(mut input: &[u16], release: i32) -> Result<(Spec, &[u16]), Failure>
             .transpose()
     };
     let width = parse_size(width_units, Kind::IllegalWidth)?;
+    if negative_precision {
+        let value = number(precision_units, Kind::IllegalPrecision)?;
+        // -1 denotes unspecified precision and -0 is not negative.
+        // Neither is valid signed syntax in a format string.
+        if value <= 1 {
+            return Err(unknown(first));
+        }
+        return Err(Failure::number(Kind::IllegalPrecision, -value));
+    }
     let precision = parse_size(precision_units, Kind::IllegalPrecision)?;
     let conversion = if date_time.is_some() {
         symbol

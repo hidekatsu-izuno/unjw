@@ -57,10 +57,11 @@ impl Output {
     pub fn encode(
         &self,
         colors: &[i32],
-        text: Option<&png_text::Text>,
+        metadata: Option<&png_text::OutputMetadata>,
         mut fill: impl FnMut(usize, usize, usize, usize, &mut [u8]) -> Result<()>,
     ) -> Result<Vec<u8>> {
         use flate2::{Compression, write::ZlibEncoder};
+        let text = metadata.map(|meta| meta.text.as_ref());
         let mut bytes = Vec::new();
         let mut info = png::Info::with_size(self.width as u32, self.height as u32);
         info.pixel_dims = self.dimensions;
@@ -127,6 +128,9 @@ impl Output {
             }
             text.write(&mut writer)?;
         }
+        if let Some(meta) = metadata {
+            meta.write_chunks(&mut writer, false)?;
+        }
         let bits = self.depth as usize * self.color.samples();
         if !self.interlaced && !matches!(self.compression, 0 | 2) {
             let mut stream = writer.stream_writer()?;
@@ -176,6 +180,9 @@ impl Output {
             }
             let tail = stream.finish()?;
             writer.write_chunk(png::chunk::IDAT, &tail)?;
+        }
+        if let Some(meta) = metadata {
+            meta.write_chunks(&mut writer, true)?;
         }
         writer.finish()?;
         if (significant.is_some() || profile.is_some()) && self.color == png::ColorType::Indexed {

@@ -51,6 +51,11 @@ public class ImagePngTextProbe {
         // Palette histograms with unsigned frequencies.
         "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABAQMAAADO7O3JAAAABlBMVEUAAQIDBAUkTtcmAAAABGhJU1T//wAB56xFFQAAAApJREFUeJxjYAAAAAIAAUivpHEAAAAASUVORK5CYII=",
         "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABAgMAAACJTJcZAAAADFBMVEUAAQIDBAUGBwgJCgvcTDicAAAACGhJU1T//wABAACAADeNK+8AAAAKSURBVHicY2AAAAACAAFIr6RxAAAAAElFTkSuQmCC",
+        // Repeated private chunks before IDAT and a third one after IDAT.
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAA3ZwQWcA/wPQuSUlAAAAAHZwQWcBVcKzAAAAC0lEQVR4nGNgAAMAAAcAAbKGrPQAAAACdnBDZ4AAatEdjQAAAABJRU5ErkJggg==",
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAMAAADD/I+4AAAABlBMVEUAAQIDBAUkTtcmAAAAA3ZwQWcA/wPQuSUlAAAAAHZwQWcBVcKzAAAAC0lEQVR4nGNgYAAAAAMAAbitOmMAAAACdnBDZ4AAatEdjQAAAABJRU5ErkJggg==",
+        // Also expose a chunk marked unsafe to copy in the native tree.
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAA3ZwQWcA/wPQuSUlAAAAAHZwQWcBVcKzAAAAAXZwQkcTkxeDXAAAAAtJREFUeJxjYAADAAAHAAGyhqz0AAAAAnZwQ2eAAGrRHY0AAAAASUVORK5CYII=",
         // Gray, gray with alpha, and 16-bit RGBA backgrounds.
         "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABBAAAAAAUuc1XAAAAAmJLR0QACdNRm5YAAAAKSURBVHicY2AAAAACAAFIr6RxAAAAAElFTkSuQmCC",
         "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAQAAABeK7cBAAAAAmJLR0QAj9eKvYMAAAALSURBVHicY2AAAgAABQABel6rPwAAAABJRU5ErkJggg==",
@@ -62,6 +67,33 @@ public class ImagePngTextProbe {
     };
 
     static boolean limitReference;
+    static final int PRIVATE_RGB = DATA.length - 9;
+    static final int PRIVATE_INDEXED = DATA.length - 8;
+    static final int PRIVATE_UNSAFE = DATA.length - 7;
+
+    static void checkPrivateChunks(byte[] png, boolean edited) {
+        boolean data = false;
+        int before = 0, after = 0;
+        for (int pos = 8; pos <= png.length - 12;) {
+            int size = 0;
+            for (int i = 0; i < 4; i++) size = (size << 8) | (png[pos + i] & 255);
+            if (size < 0 || size > png.length - pos - 12) throw new AssertionError("chunk size");
+            String key = new String(png, pos + 4, 4, java.nio.charset.StandardCharsets.US_ASCII);
+            if (key.equals("IDAT")) data = true;
+            if (key.equals("vpAg")) {
+                if (data || size != (before == 0 ? 3 : 0)) throw new AssertionError("vpAg order");
+                if (before++ == 0 && png[pos + 8] != (edited ? 1 : 0)) throw new AssertionError("vpAg data");
+            }
+            if (key.equals("vpCg")) {
+                if (!data || size != 2 || (png[pos + 8] & 255) != (edited ? 129 : 128))
+                    throw new AssertionError("vpCg order or data");
+                after++;
+            }
+            pos += 12 + size;
+        }
+        if (before != 2 || after != (System.getProperty("java.specification.version").equals("1.8") ? 0 : 1))
+            throw new AssertionError("missing private chunks");
+    }
 
     static void checkChunkOrder(byte[] png) {
         boolean palette = false;
@@ -80,17 +112,17 @@ public class ImagePngTextProbe {
     }
     static void tree(Node n) {
         String name = n.getNodeName();
-        if (name.startsWith("hIST") || name.startsWith("sPLT") || name.equals("iCCP") || name.startsWith("sBIT") || name.equals("SignificantBitsPerSample")
+        if (name.startsWith("UnknownChunk") || name.startsWith("hIST") || name.startsWith("sPLT") || name.equals("iCCP") || name.startsWith("sBIT") || name.equals("SignificantBitsPerSample")
                 || name.startsWith("bKGD") || name.startsWith("Background") || (name.equals("PLTEEntry") && Integer.parseInt(n.getAttributes().getNamedItem("index").getNodeValue()) < 2)
                 || name.equals("cHRM") || name.equals("gAMA") || name.equals("Gamma") || name.equals("sRGB")
                 || name.equals("tIME") || name.equals("Document") || name.equals("ImageCreationTime")
                 || name.equals("ImageModificationTime") || name.equals("Text") || name.endsWith("Entry") && (name.startsWith("Text") || name.contains("TXt") || name.startsWith("tEXt"))) {
             System.out.print(" " + name);
-            if (name.equals("iCCP")) {
+            if (name.equals("iCCP") || name.equals("UnknownChunk")) {
                 byte[] payload = (byte[])((IIOMetadataNode)n).getUserObject();
                 System.out.print(" " + payload.length + "/" + java.util.Arrays.hashCode(payload));
-                // An edit to a detached tree must not affect the next write.
-                payload[0] ^= 1;
+                // iCCP returns a detached copy. UnknownChunk exposes the live array.
+                if (payload.length != 0) payload[0] ^= 1;
             }
             NamedNodeMap attrs = n.getAttributes();
             for (int j = 0; j < attrs.getLength(); j++) {
@@ -119,11 +151,15 @@ public class ImagePngTextProbe {
         ImageIO.setUseCache(false);
         ImageReader reader = ImageIO.getImageReadersByFormatName("png").next();
         ImageWriter writer = ImageIO.getImageWritersByFormatName("png").next();
+        boolean order = args.length > 0 && args[0].equals("chunk-order");
         boolean background = args.length > 0 && args[0].equals("background");
         for (int j = 0; j < DATA.length; j++) {
+            if (order && j != PRIVATE_RGB && j != PRIVATE_INDEXED) continue;
             if (background ? j < DATA.length - 8 : j == DATA.length - 1) continue;
             byte[] bytes = java.util.Base64.getDecoder().decode(DATA[j]);
-            for (boolean ignore : new boolean[]{false, true}) {
+            for (boolean second : new boolean[]{false, true}) {
+                boolean ignore = !order && second;
+                boolean edited = order && second;
                 System.out.print(j + "/" + ignore);
                 IIOMetadata meta;
                 try {
@@ -132,9 +168,11 @@ public class ImagePngTextProbe {
                     System.out.println(" IIOException");
                     continue;
                 }
-                for (String name : meta.getMetadataFormatNames()) tree(meta.getAsTree(name));
+                if (!order || edited) {
+                    for (String name : meta.getMetadataFormatNames()) tree(meta.getAsTree(name));
+                }
                 System.out.println();
-                if (ignore || j == 4) continue;
+                if (ignore || j == 4 || j == PRIVATE_UNSAFE) continue;
                 BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 try (ImageOutputStream stream = ImageIO.createImageOutputStream(out)) {
@@ -143,6 +181,10 @@ public class ImagePngTextProbe {
                 }
                 byte[] saved = out.toByteArray();
                 checkChunkOrder(saved);
+                if (order) {
+                    checkPrivateChunks(saved, edited);
+                    continue;
+                }
                 IIOMetadata copy = metadata(reader, saved, false);
                 System.out.print("saved");
                 tree(copy.getAsTree("javax_imageio_png_1.0"));

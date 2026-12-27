@@ -36,7 +36,7 @@ use anyhow::{Context, Result};
 use std::io::{Read, Seek};
 use wasm_encoder::{BlockType, Instruction as W, ValType};
 
-const DETAIL: u32 = exceptions::THROWABLE_FIELDS.len() as u32;
+pub(super) const DETAIL: u32 = exceptions::THROWABLE_FIELDS.len() as u32;
 const EMPTY: &str = "()V";
 const MESSAGE: &str = "(Ljava/lang/String;)V";
 const NESTED: &str = "(Ljava/lang/String;Ljava/lang/Exception;)V";

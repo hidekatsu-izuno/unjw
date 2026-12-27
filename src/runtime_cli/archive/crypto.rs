@@ -33,7 +33,7 @@ use openssl::{
 use wasmtime::{Caller, ExternRef, Linker, Result, Rooted, error::Context};
 use zeroize::Zeroizing;
 
-pub(super) use trust::certificate_array;
+pub(in crate::runtime_cli) use trust::certificate_array;
 
 use super::http::{GuestArray, string};
 use crate::runtime_cli::{

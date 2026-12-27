@@ -57,6 +57,7 @@ pub use shared::{is_shared_component, link_shared_components};
 pub const SYSTEM_PROPERTY_ENV_PREFIX: &str = "UNJW_PROPERTY_";
 pub const LAUNCH_COMMAND_ENV: &str = "UNJW_LAUNCH_COMMAND";
 pub const LAUNCH_VM_ARGUMENTS_ENV: &str = "UNJW_LAUNCH_VM_ARGUMENTS";
+pub const BUNDLED_OTEL_MARKER: &str = "unjw.otel-api-v1";
 const LAUNCH_PROPERTIES_MARKER: &str = "unjw.vm-launch-properties";
 pub const THREAD_SCHEDULER_MARKER: &str = "unjw.thread-scheduler";
 
@@ -112,11 +113,22 @@ pub fn uses_thread_scheduler(bytes: &[u8]) -> bool {
         })
 }
 
+fn has_marker(bytes: &[u8], marker: &str) -> bool {
+    wasmparser::Parser::new(0)
+        .parse_all(bytes)
+        .map_while(std::result::Result::ok)
+        .any(|payload| matches!(payload, wasmparser::Payload::CustomSection(s) if s.name() == marker))
+}
+
 /// Reports whether a compiled artifact reads Java launch properties.
 pub fn uses_vm_launch_properties(bytes: &[u8]) -> bool {
-    wasmparser::Parser::new(0).parse_all(bytes).map_while(std::result::Result::ok).any(|payload| {
-        matches!(payload, wasmparser::Payload::CustomSection(section) if section.name() == LAUNCH_PROPERTIES_MARKER)
-    })
+    has_marker(bytes, LAUNCH_PROPERTIES_MARKER)
+}
+
+/// Reports the provider selected at conversion. Older images lack this
+/// marker and cannot opt into runtime telemetry. It never authorizes I/O.
+pub fn uses_bundled_opentelemetry(bytes: &[u8]) -> bool {
+    has_marker(bytes, BUNDLED_OTEL_MARKER)
 }
 
 /// Reports whether a core module uses the full eight-bit Java exit status.

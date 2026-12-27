@@ -1,4 +1,5 @@
 mod runtime;
+pub(in crate::wasm::bytecode) use runtime::reconnect;
 use super::super::rmi;
 use super::PAYLOAD;
 const fn wire(k: Class) -> Builtin {
@@ -117,6 +118,10 @@ impl Class {
                 ValType::I32,
                 PAYLOAD,
                 ValType::I64,
+                ValType::I64, // connection notification sequence
+                ValType::I32, // effective stub check
+                ValType::I32, // block authenticated URL rediscovery
+                ValType::I32, // reconnect in progress
             ],
             RMIConnectionImpl => &[PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32, PAYLOAD],
             RMIJRMPServerImpl => &[ValType::I32, PAYLOAD, PAYLOAD],

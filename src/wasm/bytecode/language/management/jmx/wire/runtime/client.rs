@@ -2,6 +2,18 @@
 //! All requests therefore pass through the supplied RMIConnection, including guest stubs.
 use super::*;
 mod discovery;
+mod recovery;
+pub(in crate::wasm::bytecode) use recovery::reconnect;
+const EVENT_NUMBER: u32 = 10;
+const VERIFY: u32 = 11;
+const DENY_REDISCOVERY: u32 = 12;
+const RESTARTING: u32 = 13;
+enum Event {
+    Open,
+    Reopen,
+    Failed(u32),
+    Closed,
+}
 pub(super) mod subscriptions;
 const ENDPOINT: u32 = 1;
 const ENV: u32 = 2;
@@ -73,7 +85,7 @@ fn setting<R: Read + Seek>(
 
 fn notify<R: Read + Seek>(
     class: u32,
-    opened: bool,
+    event: Event,
     local: u32,
     l: &mut Linker<R>,
     c: &mut Vec<W<'static>>,
@@ -84,11 +96,18 @@ fn notify<R: Read + Seek>(
         "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/String;JLjava/lang/String;Ljava/lang/Object;)V",
         l,
     )?;
-    let (name, message) = if opened {
-        ("jmx.remote.connection.opened", "Successful connection")
-    } else {
-        ("jmx.remote.connection.closed", "Client has been closed")
+    let (name, message) = match event {
+        Event::Open => ("jmx.remote.connection.opened", "Successful connection"),
+        Event::Reopen => ("jmx.remote.connection.opened", "Reconnected to server"),
+        Event::Failed(_) => (
+            "jmx.remote.connection.failed",
+            "Failed to communicate with the server: ",
+        ),
+        Event::Closed => ("jmx.remote.connection.closed", "Client has been closed"),
     };
+    c.extend([LocalGet(0), cast(class)]);
+    field(class, EVENT_NUMBER, 0, c);
+    c.extend([I64Const(1), I64Add, set(class, EVENT_NUMBER)]);
     field(class, BROADCASTER, 0, c);
     c.extend([
         RefIsNull,
@@ -100,13 +119,19 @@ fn notify<R: Read + Seek>(
         LocalGet(0),
     ]);
     field(class, ID, 0, c);
-    field(class, CLOSE_ATTEMPTS, 0, c);
-    c.extend([
-        I64ExtendI32U,
-        Call(word(message, l)),
-        RefNull(NULL_REF),
-        Call(init),
-    ]);
+    field(class, EVENT_NUMBER, 0, c);
+    c.extend([I64Const(1), I64Sub, Call(word(message, l))]);
+    if let Event::Failed(error) = event {
+        c.extend([
+            LocalGet(error),
+            Call(virtual_call(Builtin::Throwable, "toString", STR, l)?),
+            Call(l.concatenate_strings(2)),
+            LocalGet(error),
+        ]);
+    } else {
+        c.push(RefNull(NULL_REF));
+    }
+    c.push(Call(init));
     field(class, BROADCASTER, 0, c);
     c.extend([
         LocalGet(local),
@@ -142,6 +167,28 @@ pub(super) fn emit<R: Read + Seek>(
             c.extend([LocalGet(1), RefIsNull, I32Eqz, If(E)]);
             super::super::super::remote::check_keys(1, 2, 3, l, c)?;
             c.push(End);
+            // Snapshot both maps before any provider callback. Later mutations
+            // must not change the registry socket factory on reconnect.
+            field(class, ENDPOINT, 0, c);
+            c.extend([RefIsNull, If(E)]);
+            let (map, init) =
+                collections::constructor(class, Builtin::Collections(Coll::HashMap), "()V", l)?;
+            c.extend([StructNewDefault(map), LocalTee(10), Call(init)]);
+            field(class, ENV, 0, c);
+            c.push(LocalSet(2));
+            for source in [2, 1] {
+                c.extend([
+                    LocalGet(source),
+                    RefIsNull,
+                    I32Eqz,
+                    If(E),
+                    LocalGet(10),
+                    LocalGet(source),
+                    Call(virtual_call(MAP, "putAll", "(Ljava/util/Map;)V", l)?),
+                    End,
+                ]);
+            }
+            c.extend([LocalGet(10), LocalSet(1), End]);
             discovery::resolve(class, l, c)?;
             const CHECK_STUB: u32 = 9;
             setting(class, "jmx.remote.x.check.stub", l, c)?;
@@ -150,6 +197,7 @@ pub(super) fn emit<R: Read + Seek>(
             rmi::check_jmx_stub(class, directory::TARGET, wire(ServerStub), 3, l, c)?;
             c.extend([End, LocalGet(directory::TARGET)]);
             setting(class, "jmx.remote.credentials", l, c)?;
+            c.push(LocalTee(10));
             c.extend([
                 Call(virtual_call(
                     wire(RMIServer),
@@ -169,6 +217,40 @@ pub(super) fn emit<R: Read + Seek>(
                 Call(virtual_call(CHANNEL, "getConnectionId", STR, l)?),
                 LocalSet(3),
             ]);
+            put(class, VERIFY, CHECK_STUB, c);
+            // Direct connectors keep the exact credentials object only for
+            // the original RMIServer instance. Never retain secrets for URL lookup.
+            c.extend([LocalGet(0), cast(class), RefNull(NULL_REF), set(class, ENV)]);
+            field(class, ENDPOINT, 0, c);
+            c.extend([
+                RefIsNull,
+                If(E),
+                LocalGet(10),
+                RefIsNull,
+                LocalGet(1),
+                Call(word("java.naming.security.credentials", l)),
+                Call(virtual_call(
+                    MAP,
+                    "get",
+                    "(Ljava/lang/Object;)Ljava/lang/Object;",
+                    l,
+                )?),
+                RefIsNull,
+                I32And,
+                If(E),
+            ]);
+            put(class, ENV, 1, c);
+            c.extend([
+                Else,
+                LocalGet(0),
+                cast(class),
+                I32Const(1),
+                set(class, DENY_REDISCOVERY),
+                End,
+                Else,
+            ]);
+            put(class, ENV, 10, c);
+            c.push(End);
             put(class, ID, 3, c);
             put(class, SESSION, 2, c);
             let view = l.builtin_instance(wire(ClientView));
@@ -179,9 +261,9 @@ pub(super) fn emit<R: Read + Seek>(
                 StructNew(view),
                 set(class, VIEW),
             ]);
-            notify(class, true, 2, l, c)?;
+            notify(class, self::Event::Open, 2, l, c)?;
             let mut locals = vec![PAYLOAD; 6];
-            locals.extend([ValType::I32, ValType::I32]);
+            locals.extend([ValType::I32, ValType::I32, PAYLOAD]);
             return Ok(locals);
         }
         ClientId | ClientViewGet => {
@@ -206,6 +288,7 @@ pub(super) fn emit<R: Read + Seek>(
             }
         }
         ClientClose => {
+            c.extend([LocalGet(0), cast(class), RefNull(NULL_REF), set(class, ENV)]);
             subscriptions::stop(class, 0, 3, l, c)?;
             // A terminated connector may retain its session solely for a retry.
             // Never reopen it to callers while a close is pending.
@@ -261,7 +344,7 @@ pub(super) fn emit<R: Read + Seek>(
             ]);
             put(class, SESSION, 1, c);
             c.push(End);
-            notify(class, false, 1, l, c)?;
+            notify(class, self::Event::Closed, 1, l, c)?;
             c.extend([
                 LocalGet(2),
                 RefIsNull,
@@ -339,6 +422,11 @@ pub(super) fn forward<R: Read + Seek>(
         return subscriptions::update(class, owner, tmp, name == "addNotificationListener", l, c);
     }
     field(owner, SESSION, tmp, c);
+    let session = tmp + 1;
+    let error = tmp + 2;
+    let mut next = tmp + 3;
+    c.push(LocalSet(session));
+    let mut invoke = vec![LocalGet(session)];
     let mut remote = String::from("(");
     for (i, ty) in args.split_inclusive(';').enumerate() {
         let arg = LocalGet(i as u32 + 1);
@@ -357,24 +445,35 @@ pub(super) fn forward<R: Read + Seek>(
                 "(Ljava/lang/Object;)V",
                 l,
             )?;
-            c.extend([
-                StructNewDefault(wrapper),
-                LocalTee(tmp),
-                arg,
-                Call(init),
-                LocalGet(tmp),
-            ]);
+            c.extend([StructNewDefault(wrapper), LocalTee(next), arg, Call(init)]);
+            invoke.push(LocalGet(next));
+            next += 1;
             remote.push_str("Ljava/rmi/MarshalledObject;");
         } else {
             remote.push_str(ty);
-            c.push(arg);
+            invoke.push(arg);
         }
     }
     remote.push_str("Ljavax/security/auth/Subject;)");
     remote.push_str(result);
-    c.extend([
+    invoke.extend([
         RefNull(NULL_REF),
         Call(virtual_call(CHANNEL, name, &remote, l)?),
     ]);
-    Ok(vec![PAYLOAD])
+    // Retry only the remote invocation. Marshalling can run user code.
+    exceptions::open_catch(c);
+    c.extend(invoke.iter().cloned());
+    c.push(Return);
+    exceptions::close_catch(c);
+    c.extend([
+        LocalSet(error),
+        LocalGet(tmp),
+        LocalGet(error),
+        LocalGet(session),
+        Call(l.jmx_reconnect()),
+    ]);
+    field(owner, SESSION, tmp, c);
+    c.push(LocalSet(session));
+    c.extend(invoke);
+    Ok(vec![PAYLOAD; (next - tmp) as usize])
 }

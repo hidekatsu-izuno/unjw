@@ -574,15 +574,10 @@ pub(super) fn tree<R: Read + Seek>(
         b.extend(attach(ROOT, ITEM));
         b.push(W::End);
     }
-    let packet_name = |kind, key, l: &mut Linker<R>, b: &mut Vec<W<'static>>| {
+    let packet_name = |kind, key, index, l: &mut Linker<R>, b: &mut Vec<W<'static>>| {
         b.extend([W::LocalGet(ITEM), literal(key, l)]);
         field(class, 13, 0, b);
-        b.extend([
-            W::RefAsNonNull,
-            W::I32Const(kind),
-            W::I32Const(0),
-            W::I32Const(0),
-        ]);
+        b.extend([W::RefAsNonNull, W::I32Const(kind), index, W::I32Const(0)]);
         b.extend(standard::text(1, l.runtime_string(), chars));
         b.extend([
             W::Call(l.import(Import::ImagePngTextValue)),
@@ -664,7 +659,7 @@ pub(super) fn tree<R: Read + Seek>(
     );
     load_fields(png_fields::PROFILE, l, b);
     b.extend(create(ITEM, literal("iCCP", l)));
-    packet_name(png_fields::PROFILE, "profileName", l, b);
+    packet_name(png_fields::PROFILE, "profileName", W::I32Const(0), l, b);
     b.extend([
         W::LocalGet(ITEM),
         literal("compressionMethod", l),
@@ -672,22 +667,26 @@ pub(super) fn tree<R: Read + Seek>(
         W::Call(attr),
         W::LocalGet(ITEM),
     ]);
-    field(class, 13, 0, b);
-    b.extend([
-        W::RefAsNonNull,
-        W::I32Const(png_fields::PROFILE),
-        W::I32Const(0),
-        W::I32Const(1),
-        W::I32Const(0),
-        W::ArrayNewDefault(l.classes.load("[B")?),
-        W::Call(l.import(Import::ImagePngTextValue)),
-        W::Call(virtual_call(
-            node,
-            "setUserObject",
-            "(Ljava/lang/Object;)V",
-            l,
-        )?),
-    ]);
+    let packet_value = |kind, index, l: &mut Linker<R>, b: &mut Vec<W<'static>>| -> Result<()> {
+        field(class, 13, 0, b);
+        b.extend([
+            W::RefAsNonNull,
+            W::I32Const(kind),
+            index,
+            W::I32Const(1),
+            W::I32Const(0),
+            W::ArrayNewDefault(l.classes.load("[B")?),
+            W::Call(l.import(Import::ImagePngTextValue)),
+            W::Call(virtual_call(
+                node,
+                "setUserObject",
+                "(Ljava/lang/Object;)V",
+                l,
+            )?),
+        ]);
+        Ok(())
+    };
+    packet_value(png_fields::PROFILE, W::I32Const(0), l, b)?;
     b.extend(attach(ROOT, ITEM));
     b.push(W::End);
     text(1, true, l, b);
@@ -739,7 +738,7 @@ pub(super) fn tree<R: Read + Seek>(
     load_fields(png_fields::SUGGESTED, l, b);
     b.extend(create(ITEM, literal("sPLT", l)));
     b.extend(attach(ROOT, ITEM));
-    packet_name(png_fields::SUGGESTED, "name", l, b);
+    packet_name(png_fields::SUGGESTED, "name", W::I32Const(0), l, b);
     b.extend([
         W::LocalGet(ITEM),
         literal("sampleDepth", l),
@@ -799,6 +798,30 @@ pub(super) fn tree<R: Read + Seek>(
     }
     b.extend([W::End, W::End]);
     text(2, true, l, b);
+    load_fields(png_fields::UNKNOWN, l, b);
+    b.extend(create(GROUP, literal("UnknownChunks", l)));
+    b.extend(attach(ROOT, GROUP));
+    b.extend([
+        W::I32Const(0),
+        W::LocalSet(INDEX),
+        W::Loop(BlockType::Empty),
+    ]);
+    b.extend(create(ITEM, literal("UnknownChunk", l)));
+    packet_name(png_fields::UNKNOWN, "type", W::LocalGet(INDEX), l, b);
+    b.push(W::LocalGet(ITEM));
+    packet_value(png_fields::UNKNOWN, W::LocalGet(INDEX), l, b)?;
+    b.extend(attach(GROUP, ITEM));
+    b.extend([
+        W::LocalGet(INDEX),
+        W::I32Const(1),
+        W::I32Add,
+        W::LocalTee(INDEX),
+        W::LocalGet(FIRST_ATTR),
+        W::I32LtU,
+        W::BrIf(0),
+        W::End,
+        W::End,
+    ]);
     b.extend([
         W::LocalGet(ROOT),
         W::Return,

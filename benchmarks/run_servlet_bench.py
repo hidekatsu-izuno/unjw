@@ -380,13 +380,15 @@ def compare_dynamic(servers, result_name):
         for path in paths:
             for clients in (1, 4, 16):
                 rows = [r for r in records if r["path"] == path and r["c"] == clients]
-                rps = statistics.median(r["rps"] for r in rows)
-                p99 = statistics.median(r["p99_us"] for r in rows)
-                print(f"{name} {path} c={clients} rps={rps:.1f} p99_us={p99:.1f}")
+                metrics = " ".join(
+                    f"{key}={statistics.median(r[key] for r in rows):.1f}"
+                    for key in ("rps", "avg_us", "p50_us", "p95_us", "p99_us")
+                )
+                print(f"{name} {path} c={clients} {metrics}")
     (RESULTS / result_name).write_text(json.dumps(results, indent=2))
 
 
-def main(dynamic=False, owner_control=False, diagnostic=None, result_name="servlet_dynamic.json"):
+def main(dynamic=False, owner_control=False, diagnostic=None, result_name="servlet_dynamic.json", direct_control=False):
     assert UNJW.exists(), f"Missing {UNJW}"
     assert HTTP_BENCH.exists(), f"Missing {HTTP_BENCH}"
     assert TOMCAT_JAR.exists(), f"Missing {TOMCAT_JAR}"
@@ -465,22 +467,27 @@ def main(dynamic=False, owner_control=False, diagnostic=None, result_name="servl
 
     if dynamic:
         servers = [("openjdk_tomcat", make_tomcat), ("unjw", make_unjw_aot)]
-        if owner_control:
-            # Keep the same CPU budget, guest code and connection drivers.
-            marker = b"unjw-servlet-isolated-v1"
+        def add_control(label, export):
+            # Hide just one optional export without moving Wasm sections.
+            marker = f"unjw-servlet-{export}-v1".encode()
             data = wasm_path.read_bytes()
             if data.count(marker) != 1:
-                raise RuntimeError("Expected one isolated request export")
-            control = WORK / "owner.wasm"
-            control.write_bytes(data.replace(marker, b"unjw-servlet-isolated-xx"))
+                raise RuntimeError(f"Expected one {export} request export")
+            control = WORK / f"{label}.wasm"
+            control.write_bytes(data.replace(marker, marker[:-2] + b"xx"))
             subprocess.run([str(UNJW), "aot", "--aot-cache-dir", str(aot_dir), str(control)], check=True)
 
-            def make_owner():
+            def make_control():
                 cmd, port = make_unjw_aot()
                 cmd[-1] = str(control)
                 return cmd, port
 
-            servers.append(("unjw_owner", make_owner))
+            servers.append((label, make_control))
+
+        if owner_control:
+            add_control("unjw_owner", "isolated")
+        if direct_control:
+            add_control("unjw_standard_entry", "direct")
         compare_dynamic(servers, result_name)
         return
 
@@ -536,12 +543,15 @@ if __name__ == "__main__":
     parser.add_argument("--trace-clients", type=int, choices=(1, 4, 16), help="concurrency for UNJW_TRACE_COMPUTE")
     parser.add_argument("--dynamic", action="store_true", help="compare equal dynamic request counts")
     parser.add_argument("--owner-control", action="store_true", help="also measure the same Wasm without request isolation")
+    parser.add_argument("--direct-control", action="store_true", help="also measure the same Wasm without initial request metadata")
     parser.add_argument("--result-name", help="JSON filename in target/benchmarks for a separate dynamic experiment")
     args = parser.parse_args()
     if args.trace_clients and "UNJW_TRACE_COMPUTE" not in os.environ:
         parser.error("--trace-clients requires UNJW_TRACE_COMPUTE")
     if args.result_name is not None and (not args.dynamic or not re.fullmatch(r"[a-zA-Z0-9_-]+[.]json", args.result_name)):
         parser.error("--result-name requires --dynamic and a simple .json filename")
+    if args.direct_control and not args.dynamic:
+        parser.error("--direct-control requires --dynamic")
     if args.owner_control and not args.dynamic:
         parser.error("--owner-control requires --dynamic")
     if "UNJW_TRACE_HOST_CALLS" in os.environ and (args.dynamic or "UNJW_TRACE_COMPUTE" in os.environ):
@@ -556,4 +566,4 @@ if __name__ == "__main__":
         if args.trace_clients:
             from functools import partial
             diagnostic = partial(trace_dispatch, clients=args.trace_clients)
-        main(args.dynamic, args.owner_control, diagnostic, args.result_name or "servlet_dynamic.json")
+        main(args.dynamic, args.owner_control, diagnostic, args.result_name or "servlet_dynamic.json", args.direct_control)

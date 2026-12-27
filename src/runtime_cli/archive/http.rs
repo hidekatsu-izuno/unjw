@@ -2213,6 +2213,30 @@ mod utf16_tests {
     }
 
     #[test]
+    fn strided_fill_keeps_padding_and_partial_blocks() -> Result<()> {
+        let engine = Engine::new(Config::new().wasm_gc(true))?;
+        let mut store = Store::new(&engine, ());
+        let ty = ArrayType::new(&engine, FieldType::new(Mutability::Var, StorageType::I8));
+        let allocator = ArrayRefPre::new(&mut store, ty);
+        for stride in [1, 2, 3, 7, 16, 31, usize::MAX] {
+            for len in [0, 1, 15, 16, 17, 23, 24, 25, 128, 255, 512] {
+                let mut expected = [7u8; 521];
+                let array = ArrayRef::new_from_i8_slice(&mut store, &allocator, &expected)?;
+                array.fill_i8_strided(&mut store, 3, len, stride, 0xf0)?;
+                for i in 0..len {
+                    if i % stride == 0 {
+                        expected[i + 3] = 0xf0;
+                    }
+                }
+                let mut actual = [0; 521];
+                array.copy_i8_range_to_slice(&mut store, 0, &mut actual)?;
+                assert_eq!(actual, expected, "stride={stride}, len={len}");
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
     fn packed_units_preserve_code_units_and_check_ranges() -> Result<()> {
         for collector in [Collector::Auto, Collector::DeferredReferenceCounting] {
             let engine = Engine::new(Config::new().wasm_gc(true).collector(collector))?;

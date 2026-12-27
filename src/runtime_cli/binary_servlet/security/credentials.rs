@@ -84,6 +84,14 @@ fn action(
     };
     let basic = host.routing.security.basic.as_ref();
     let authenticated = exchange.authentication.identity().is_some();
+    if host.routing.security.client_cert {
+        match operation {
+            abi::AUTHENTICATE if !authenticated => return Ok(abi::FAILED),
+            abi::LOGIN if !authenticated => return Ok(abi::FAILED),
+            abi::CACHE => return Ok(abi::SUCCESS),
+            _ => {}
+        }
+    }
     let identity = match operation {
         abi::AUTHENTICATE if authenticated || basic.is_none() => return Ok(abi::SUCCESS),
         abi::AUTHENTICATE => {

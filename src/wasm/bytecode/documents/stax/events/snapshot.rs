@@ -39,6 +39,7 @@ pub(super) fn capture<R: Read + Seek>(
         (abi::END_ELEMENT, XmlEndElementImpl),
         (abi::CHARACTERS, XmlCharactersImpl),
         (abi::COMMENT, XmlCommentImpl),
+        (abi::DTD, XmlDTDImpl),
         (abi::PROCESSING_INSTRUCTION, XmlProcessingInstructionImpl),
     ] {
         code.extend([
@@ -100,7 +101,7 @@ pub(super) fn capture<R: Read + Seek>(
                     code.extend([W::I32Const(shift), W::I32Shl, W::I32Or]);
                 }
             }
-            abi::CHARACTERS | abi::COMMENT => {
+            abi::CHARACTERS | abi::COMMENT | abi::DTD => {
                 code.push(NO_REF);
                 read("getText", STRING, linker, code)?;
                 code.extend([NO_REF, NO_REF, NO_REF, NO_REF]);

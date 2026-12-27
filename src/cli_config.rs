@@ -330,6 +330,11 @@ const OPTIONS: &[OptionSpec] = &[
         kind: Kind::Single("tls-cert"),
     },
     OptionSpec {
+        name: "--tls-client-ca",
+        actions: RUN,
+        kind: Kind::Single("tls-client-ca"),
+    },
+    OptionSpec {
         name: "--tls-key",
         actions: RUN,
         kind: Kind::Single("tls-key"),
@@ -338,7 +343,7 @@ const OPTIONS: &[OptionSpec] = &[
 
 const RUN_WASM_USAGE: &str = "unjw run [--max-cpus COUNT] [--no-aot-cache] [-Dkey=value] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-net HOST[:PORT]|CIDR] [--allow-process NAME=ABSOLUTE_PATH] [--invoke EXPORT] [--module NAME=PATH] <file.wasm> [-- args...]";
 const RUN_ARCHIVE_USAGE: &str = "unjw run [--max-cpus COUNT] [--no-aot-cache] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-net HOST[:PORT]|CIDR] [--java-version 8|11|17|21|25] [--enable-preview] [--keep-assertions] [--enable-opentelemetry | --disable-opentelemetry] [--disable-javax-to-jakarta] [--command] [--session-store nosql:NAMESPACE[:BEAN]] [--module-path PATHS] <app.jar|app.war> [-- args...]";
-const WEB_USAGE: &str = "unjw run [--max-cpus COUNT] [--module NAME=PATH] [--no-aot-cache] [-Dkey=value] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-net HOST[:PORT]|CIDR] [--listen ADDRESS] [--handler EXPORT] [--context-path PATH] [--max-locales COUNT] [--realm PATH] [--https-redirect-origin https://HOST[:PORT]] [--tls-cert PEM_CHAIN --tls-key PEM_KEY] <deployment.wasm>";
+const WEB_USAGE: &str = "unjw run [--max-cpus COUNT] [--module NAME=PATH] [--no-aot-cache] [-Dkey=value] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-net HOST[:PORT]|CIDR] [--listen ADDRESS] [--handler EXPORT] [--context-path PATH] [--max-locales COUNT] [--realm PATH] [--https-redirect-origin https://HOST[:PORT]] [--tls-cert PEM_CHAIN --tls-key PEM_KEY [--tls-client-ca PEM_CA]] <deployment.wasm>";
 
 pub(crate) fn usage() -> String {
     format!(

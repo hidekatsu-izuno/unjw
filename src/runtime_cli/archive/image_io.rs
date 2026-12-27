@@ -626,7 +626,7 @@ fn encode<T>(
         return Ok((bytes_array(&mut caller, &template, &bytes)?, 1));
     }
     let dimensions = png_output::dimensions([compression, tile_width, tile_height]);
-    let text = png_text::get(&caller, text)?;
+    let text = png_text::for_output(&mut caller, text)?;
     let key = png_output::color_key(orientation, optimize, share_tables);
     if format == Some(ImageFormat::Png)
         && (dimensions.is_some()
@@ -651,7 +651,7 @@ fn encode<T>(
             quality: quality.into(),
         };
         let channels = output.color.samples();
-        let bytes = output.encode(&[], text.as_deref(), |x, y, step, _, row| {
+        let bytes = output.encode(&[], text.as_ref(), |x, y, step, _, row| {
             let start = (y * output.width + x) * 4;
             for (dst, src) in row
                 .chunks_exact_mut(channels)

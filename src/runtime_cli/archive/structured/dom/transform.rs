@@ -128,6 +128,15 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     )?;
     linker.func_wrap(
         abi::MODULE,
+        Import::XmlOutputEncoding.name(),
+        |mut caller: Caller<'_, T>, options: Handle, template: GuestArray| {
+            let options = data::<Settings, _>(&caller, &options)?;
+            let encoding = options.lock_unpoisoned().explicit("encoding").map(str::to_owned);
+            encoding.map(|value| char_array(&mut caller, &template, value.encode_utf16())).transpose()
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
         Import::XmlOptionsGet.name(),
         |mut caller: Caller<'_, T>, options: Handle, key: GuestArray, template: GuestArray| {
             let key = string(&mut caller, &key)?;

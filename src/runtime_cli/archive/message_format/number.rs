@@ -151,10 +151,24 @@ impl Symbols {
             && let Some(values) = DATA.get(&(self.locale.0, nu, self.locale.1))
                 .or_else(|| DATA.get(&(self.locale.0, nu, "und")))
         {
+            // CLDR aliases the other supported numbering systems' symbols
+            // to latn in the requested locale. Only the digits come from
+            // the root numbering row (JDK-8190402).
+            chars[0] = values[0];
+            let symbols = if matches!(nu, "arab" | "arabext") {
+                values
+            } else if self.zero == '0' {
+                // The locale already has Latin symbols, even in Java 8
+                // where the numbering table only contains the root row.
+                return chars;
+            } else {
+                DATA.get(&(self.locale.0, "latn", self.locale.1))
+                    .unwrap_or(values)
+            };
             if chars[9] == chars[1] {
-                chars[9] = values[1];
+                chars[9] = symbols[1];
             }
-            chars[..9].copy_from_slice(values);
+            chars[1..9].copy_from_slice(&symbols[1..]);
         }
         chars
     }

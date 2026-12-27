@@ -47,6 +47,7 @@ pub(super) struct Policies {
     role_references: role_references::RoleReferences,
     https_redirect: Option<HttpsRedirect>,
     pub(super) basic: Option<basic::Basic>,
+    pub(super) client_cert: bool,
 }
 
 impl Policies {
@@ -65,13 +66,16 @@ impl Policies {
                 .as_ref()
                 .is_some_and(|config| config.declared_double_star),
         );
+        let client_cert = basic.as_ref().is_some_and(|config| config.client_cert);
         let basic = basic
+            .filter(|config| !config.client_cert)
             .map(|config| basic::Basic::new(&config.realm_name, config.session_authentication))
             .transpose()?;
         Ok(Self {
             index: index::Index::new(policies, descriptor, deny_uncovered, protected_transport)?,
             role_references,
             https_redirect,
+            client_cert,
             basic,
         })
     }
@@ -124,6 +128,14 @@ impl Policies {
             .flatten()
             .any(|rule| rule.access.requires_authentication())
         {
+            return admission;
+        }
+        if self.client_cert {
+            if !established.is_some_and(|identity| {
+                rules.iter().flatten().all(|rule| identity.permits_constraint(rule.access))
+            }) {
+                admission.status = Some(StatusCode::FORBIDDEN);
+            }
             return admission;
         }
         let Some(basic) = &self.basic else {

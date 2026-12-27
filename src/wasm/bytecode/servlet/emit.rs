@@ -481,10 +481,13 @@ impl Method {
                     W::RefTestNonNull(HeapType::Concrete(native)),
                     W::If(BlockType::Empty),
                 ]);
+                code.extend(get(native, 8, 1));
+                code.extend([W::LocalTee(tag), W::I32Eqz, W::If(BlockType::Empty)]);
                 code.extend(get(native, 0, 1));
                 code.extend([
                     W::Call(linker.import(Import::ServletDispatchMethod)),
                     W::LocalSet(tag),
+                    W::End,
                     W::End,
                     W::LocalGet(tag),
                     W::I32Eqz,

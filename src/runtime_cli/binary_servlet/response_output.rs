@@ -582,7 +582,11 @@ impl Exchange {
                     self.headers.copy_session_cookies(response.headers_mut());
                     response
                 };
-                if reply.send(Ok(response)).is_err() {
+                #[cfg(target_os = "linux")]
+                let sent = super::timing::send_buffered(reply, response);
+                #[cfg(not(target_os = "linux"))]
+                let sent = reply.send(Ok(response)).is_ok();
+                if !sent {
                     self.delivery = Delivery::Disconnected;
                     return false;
                 }
@@ -623,6 +627,17 @@ impl Exchange {
 enum Completion {
     Normal(bool),
     Http2ApplicationError,
+}
+
+pub(super) async fn writer_ready(caller: &mut Caller<'_, Host>, token: i64) -> bool {
+    let Some(exchange) = active(caller, token) else { return false };
+    if let Delivery::Streaming(stream) = &exchange.delivery
+        && stream.frames.capacity() == 0
+    {
+        let sender = stream.frames.clone();
+        return sender.reserve_owned().await.is_ok();
+    }
+    true
 }
 
 pub(super) fn flush_pending(caller: &mut Caller<'_, Host>, token: i64) -> wasmtime::Result<bool> {

@@ -46,6 +46,7 @@ use crate::wasm::bytecode::{
 pub(in crate::wasm::bytecode) enum Phase {
     Start,
     Handle,
+    Direct,
     Dispatch,
     AsyncRun,
     AsyncDispatch,
@@ -644,6 +645,7 @@ impl Plan {
                 HANDLE_REQUEST,
                 HANDLE_TLS_KEY_SIZE,
                 HANDLE_TLS_TEXT,
+                deployment.mappings.basic.as_ref().is_some_and(|config| config.client_cert),
                 linker,
             )?,
             response,
@@ -749,8 +751,17 @@ impl Plan {
                 }
                 (Vec::new(), START_LOCALS)
             }
+            Phase::Direct => {
+                // Parameter 2 carries the verb. The request can use the TLS
+                // text temporary since no transport attributes are required.
+                self.handle(HANDLE_TLS_TEXT, Some(2), &mut code);
+                (
+                    vec![Value::Int, Value::Long, Value::Int],
+                    &[PAYLOAD, PAYLOAD, ValType::I32, PAYLOAD],
+                )
+            }
             Phase::Handle => {
-                self.handle(&mut code);
+                self.handle(HANDLE_REQUEST, None, &mut code);
                 (
                     vec![Value::Int, Value::Long],
                     &[
@@ -1057,35 +1068,41 @@ impl Plan {
         )
     }
 
-    fn handle(&self, code: &mut Vec<W<'static>>) {
-        const REQUEST: u32 = HANDLE_REQUEST;
-        const RESPONSE: u32 = 3;
-        const FAILURE: u32 = 4;
-        const AUTHORIZATION: u32 = 5;
+    fn create_request(&self, response: u32, verb: W<'static>, code: &mut Vec<W<'static>>) {
         code.extend([
             W::LocalGet(1),
             W::RefNull(NULL_REF),
             W::StructNew(self.response),
-            W::LocalSet(RESPONSE),
+            W::LocalSet(response),
             W::LocalGet(1),
             W::RefNull(NULL_REF),
             W::RefNull(NULL_REF),
             W::GlobalGet(self.context.global),
-            W::LocalGet(RESPONSE),
+            W::LocalGet(response),
             W::RefNull(NULL_REF),
             W::RefNull(NULL_REF),
             W::RefNull(NULL_REF),
+            verb,
             W::StructNew(self.request),
-            W::LocalSet(REQUEST),
         ]);
-        code.extend_from_slice(&self.initial_request_attributes);
+    }
+
+    fn handle(&self, request: u32, verb: Option<u32>, code: &mut Vec<W<'static>>) {
+        const RESPONSE: u32 = 3;
+        const FAILURE: u32 = 4;
+        const AUTHORIZATION: u32 = 5;
+        self.create_request(RESPONSE, verb.map_or(W::I32Const(0), W::LocalGet), code);
+        code.push(W::LocalSet(request));
+        if verb.is_none() {
+            code.extend_from_slice(&self.initial_request_attributes);
+        }
         if let Some(adapter) = &self.session_store {
             adapter.restore(self.context.global, code);
         }
         let dispatch = [
             W::LocalGet(0),
             W::LocalGet(1),
-            W::LocalGet(REQUEST),
+            W::LocalGet(request),
             W::LocalGet(RESPONSE),
             W::Call(self.dispatch),
         ];
@@ -1101,7 +1118,7 @@ impl Plan {
         }
         if let Some(callbacks) = &self.request_callbacks {
             code.extend([
-                W::LocalGet(REQUEST),
+                W::LocalGet(request),
                 W::Call(callbacks.initialize),
                 W::I32Eqz,
                 W::If(BlockType::Empty),
@@ -1126,7 +1143,7 @@ impl Plan {
                 ]);
                 super::program_authentication::rotation(
                     self.request,
-                    REQUEST,
+                    request,
                     rotator,
                     credentials,
                     code,
@@ -1160,7 +1177,7 @@ impl Plan {
             ]);
             code.extend(asynchronous::request_action(
                 self.request,
-                REQUEST,
+                request,
                 abi::ASYNC_FAILURE,
                 W::LocalGet(FAILURE),
                 plan.state,
@@ -1176,7 +1193,7 @@ impl Plan {
         if let Some((error, _)) = self.errors {
             code.extend([
                 W::LocalGet(1),
-                W::LocalGet(REQUEST),
+                W::LocalGet(request),
                 W::LocalGet(RESPONSE),
                 W::LocalGet(FAILURE),
                 W::Call(error),
@@ -1188,13 +1205,13 @@ impl Plan {
             && let Some(plan) = &self.asynchronous
         {
             code.extend(asynchronous::request_state_call(
-                self.request, REQUEST, abi::ASYNC_HAS_CONTEXT, plan.state,
+                self.request, request, abi::ASYNC_HAS_CONTEXT, plan.state,
             ));
             code.extend([W::I32WrapI64, W::If(BlockType::Empty)]);
             if let Some(report) = &self.request_attribute_report {
-                report.read(REQUEST, code);
+                report.read(request, code);
                 code.extend([W::LocalTee(FAILURE), report.test_throwable(), W::If(BlockType::Empty)]);
-                code.extend(asynchronous::request_attribute_failure(self.request, REQUEST, FAILURE, plan.state));
+                code.extend(asynchronous::request_attribute_failure(self.request, request, FAILURE, plan.state));
                 // Explicit completion keeps onError closed while the stored
                 // throwable is still eligible for the default response report.
                 code.extend([W::I64Eqz, W::If(BlockType::Empty)]);
@@ -1204,10 +1221,10 @@ impl Plan {
             code.extend([W::Return, W::End]);
         }
         if let Some(callbacks) = &self.request_callbacks {
-            code.extend([W::LocalGet(REQUEST), W::I32Const(1), W::Call(callbacks.destroy)]);
+            code.extend([W::LocalGet(request), W::I32Const(1), W::Call(callbacks.destroy)]);
         }
         if let Some(report) = &self.request_attribute_report {
-            report.read(REQUEST, code);
+            report.read(request, code);
             code.extend([report.test_throwable(), W::If(BlockType::Empty)]);
             report.response.emit([W::LocalGet(RESPONSE)], code);
             code.push(W::End);
@@ -1216,9 +1233,9 @@ impl Plan {
         if let Some(callbacks) = &self.request_callbacks {
             // Destruction still runs after a failure. Preserve the exception that
             // escaped request processing even if a listener also throws.
-            callbacks.record(REQUEST, FAILURE, code);
+            callbacks.record(request, FAILURE, code);
             preserve_failure(
-                [W::LocalGet(REQUEST), W::I32Const(1), W::Call(callbacks.destroy)],
+                [W::LocalGet(request), W::I32Const(1), W::Call(callbacks.destroy)],
                 code,
             );
         }

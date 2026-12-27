@@ -52,7 +52,7 @@ impl ParameterView {
 
 #[derive(Default)]
 pub(super) struct RequestParameters {
-    pub(super) view: Arc<ParameterView>,
+    view: OnceLock<Arc<ParameterView>>,
     input: Input,
     header_encoding: Option<String>,
     override_encoding: Option<String>,
@@ -108,6 +108,10 @@ impl Failure {
 }
 
 impl RequestParameters {
+    pub(super) fn view(&self) -> &Arc<ParameterView> {
+        self.view.get_or_init(Arc::default)
+    }
+
     pub(super) fn new(header_encoding: Option<String>, default_encoding: Option<Vec<u16>>) -> Self {
         Self {
             header_encoding,
@@ -184,7 +188,7 @@ impl RequestParameters {
     pub(super) fn multipart_completed(&mut self) {
         if matches!(self.state, State::Complete(Ok(_))) {
             self.state = State::Initial;
-            self.view = Arc::default();
+            self.view.take();
         }
     }
 }
@@ -661,7 +665,7 @@ fn first(
     chars: GuestArray,
 ) -> Result<(i32, Option<GuestArray>)> {
     if let Some(exchange) = active(&mut caller, token)
-        && !Arc::ptr_eq(exchange.parameter_view(), &exchange.parameters_state.view)
+        && exchange.has_parameter_overlay()
     {
         return Ok((abi::USE_MAP, None));
     }
@@ -710,7 +714,7 @@ fn parameters(
 ) -> Result<(i32, Option<Rooted<EqRef>>)> {
     if mode & abi::DISPATCH_AWARE != 0
         && let Some(exchange) = active(&mut caller, token)
-        && !Arc::ptr_eq(exchange.parameter_view(), &exchange.parameters_state.view)
+        && exchange.has_parameter_overlay()
     {
         return Ok((abi::USE_MAP, None));
     }
@@ -925,4 +929,16 @@ fn plain_lookup_validates_all_fields_before_returning() {
     assert_eq!(plain_first(&query, Some("x")), Some(Some("1")));
     query.push_str("y=2");
     assert_eq!(plain_first(&query, Some("x")), None);
+}
+
+#[test]
+fn parameter_view_is_lazy_and_replaced_after_multipart() {
+    let mut parameters = RequestParameters::new(None, None);
+    assert!(parameters.view.get().is_none());
+    let retained = parameters.view().clone();
+    assert!(Arc::ptr_eq(&retained, parameters.view()));
+    parameters.state = State::Complete(Ok(Arc::default()));
+    parameters.multipart_completed();
+    assert!(parameters.view.get().is_none());
+    assert!(!Arc::ptr_eq(&retained, parameters.view()));
 }

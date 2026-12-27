@@ -35,17 +35,23 @@ compare() {
         grep -aFq 'unjw.virtual-dispatch' "$work/app.wasm"
     fi
     echo "$probe (Java $version) $(wc -c <"$work/app.wasm") bytes"
-    "$cli" run "$work/app.wasm" >"$work/actual"
+    "$cli" run "$work/app.wasm" >"$work/actual" || {
+        diff -u "$work/ref" "$work/actual" || true
+        exit 1
+    }
     diff -u "$work/ref" "$work/actual"
     echo "PASS $probe"
 }
 filter=${1:-}
 case "$filter" in
-    ""|DefinedLookupScopeProbe|DefinedSpecialProbe|DefinedInterfaceProbe|DefinedAccessProbe|SharedBuiltinStateProbe) ;;
+    ""|DefinedLookupScopeProbe|DefinedSpecialProbe|DefinedInterfaceProbe|DefinedAccessProbe|DefinedCallbackArrayProbe|DefinedCollectionViewProbe|DefinedIdentityHashProbe|SharedBuiltinStateProbe) ;;
     *) echo "Unknown probe: $filter" >&2; exit 2 ;;
 esac
 compare DefinedLookupScopeProbe DefinedLookupScopeProbe lookup.bin
 compare DefinedSpecialProbe DefinedSpecialProbe special.bin child.bin intermediate.bin
 compare DefinedInterfaceProbe DefinedInterfaceProbe Body.bin
 compare DefinedAccessProbe special.DefinedAccessProbe body.bin loader.bin
+compare DefinedCallbackArrayProbe DefinedCallbackArrayProbe callback-body.bin
+compare DefinedCollectionViewProbe DefinedCollectionViewProbe view-body.bin
+compare DefinedIdentityHashProbe DefinedIdentityHashProbe hash-body.bin
 compare SharedBuiltinStateProbe imagestate.SharedBuiltinStateProbe state-body.bin

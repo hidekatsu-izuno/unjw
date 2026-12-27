@@ -196,9 +196,11 @@ pub(in crate::wasm) fn compile_builtin_proxy<R: Read + Seek>(
     archive: BinaryArchive<R>,
     target: JavaVersion,
     proxy: dynamic_class::RuntimeProxy<'_>,
+    checked: bool,
+    abi: dynamic_class::BuiltinAbi,
 ) -> Result<Vec<u8>> {
-    let linker = builtin_linker(archive, target, dynamic_class::BuiltinAbi::SharedState);
-    emit_runtime_proxy(linker, proxy, &[], &dynamic_class::LinkedNames::default())
+    let linker = builtin_linker(archive, target, abi);
+    emit_runtime_proxy(linker, proxy, &[], &dynamic_class::LinkedNames::default(), checked)
 }
 
 pub(super) fn emit_runtime_proxy<R: Read + Seek>(
@@ -206,6 +208,7 @@ pub(super) fn emit_runtime_proxy<R: Read + Seek>(
     proxy: dynamic_class::RuntimeProxy<'_>,
     hierarchy: &[dynamic_class::LinkedClass<'_>],
     names: &dynamic_class::LinkedNames,
+    checked: bool,
 ) -> Result<Vec<u8>> {
     let mut interfaces = Vec::with_capacity(proxy.interfaces.len());
     for interface in proxy.interfaces {
@@ -232,7 +235,12 @@ pub(super) fn emit_runtime_proxy<R: Read + Seek>(
             module: linker.global(Value::Ref(OBJECT)),
         },
         proxy::RuntimeDefinition::Missing(missing) => RuntimeProxyState::Missing(missing),
-        proxy::RuntimeDefinition::Incompatible(message) => RuntimeProxyState::Incompatible(message),
+        proxy::RuntimeDefinition::Incompatible(message) if checked => {
+            return Err(dynamic_class::ProxyConflict(message).into());
+        }
+        proxy::RuntimeDefinition::Incompatible(message) => {
+            RuntimeProxyState::Incompatible(crate::wasm::bytecode::concat::word(&message, &mut linker))
+        }
     });
     let entry = linker.request(Task::RuntimeProxyCreate);
     let mut exports = vec![(dynamic_class::RUNTIME_PROXY_FACTORY, entry)];

@@ -77,6 +77,11 @@ pub(in crate::wasm::bytecode) enum Class {
     KeyImpl,
     Scope,
     ScopeImpl,
+    FixedService,
+    CurrentService,
+    FixedScheduled,
+    CurrentScheduled,
+    WrappedExecutor,
     WrappedRunnable,
     WrappedCallable,
     WrappedSupplier,
@@ -91,6 +96,7 @@ pub(in crate::wasm::bytecode) enum Class {
 pub(in crate::wasm::bytecode) mod attributes;
 mod baggage;
 mod composite;
+mod executor;
 pub(in crate::wasm::bytecode) mod signals;
 mod trace;
 mod tracer;
@@ -171,6 +177,11 @@ impl Class {
             KeyImpl => "unjw/internal/TelemetryKey",
             Scope => "io/opentelemetry/context/Scope",
             ScopeImpl => "unjw/internal/TelemetryScope",
+            FixedService => "io/opentelemetry/context/ContextExecutorService",
+            CurrentService => "io/opentelemetry/context/CurrentContextExecutorService",
+            FixedScheduled => "io/opentelemetry/context/ContextScheduledExecutorService",
+            CurrentScheduled => "io/opentelemetry/context/CurrentContextScheduledExecutorService",
+            WrappedExecutor => "unjw/internal/TelemetryExecutor",
             WrappedRunnable => "unjw/internal/TelemetryRunnable",
             WrappedCallable => "unjw/internal/TelemetryCallable",
             WrappedSupplier => "unjw/internal/TelemetrySupplier",
@@ -194,11 +205,18 @@ impl Class {
             | TracerBuilder | SpanBuilder | StateBuilder | Context | Key | Scope | Api => {
                 PUBLIC | INTERFACE | ABSTRACT
             }
+            FixedService | CurrentService => 0,
             Empty | TraceId | SpanId | W3c | W3cBag | Global => PUBLIC | FINAL,
             _ => FINAL,
         }
     }
     pub(super) fn parent(self) -> Builtin {
+        if self == FixedScheduled {
+            return builtin(FixedService);
+        }
+        if self == CurrentScheduled {
+            return builtin(CurrentService);
+        }
         if matches!(self, ValueType | Severity | AttributeType) {
             Builtin::Enum
         } else {
@@ -238,6 +256,9 @@ impl Class {
             KeyImpl => const { &[builtin(Key)] },
             ScopeImpl => const { &[builtin(Scope)] },
             Scope => &[Builtin::AutoCloseable],
+            FixedService | CurrentService => &[executor::SERVICE],
+            FixedScheduled | CurrentScheduled => &[executor::SCHEDULED],
+            WrappedExecutor => &[Builtin::Sam(sam::EXECUTOR)],
             WrappedRunnable => &[Builtin::Sam(sam::RUNNABLE)],
             WrappedCallable => &[Builtin::Sam(sam::CALLABLE)],
             WrappedSupplier => &[Builtin::Sam(sam::SUPPLIER)],
@@ -253,9 +274,10 @@ impl Class {
         match self {
             ContextImpl => &[PAYLOAD; 3],
             BagWriter => &[PAYLOAD, ValType::I32],
-            Pair | AttrKeyImpl | Composite | BagEntryImpl | ScopeImpl | WrappedRunnable
-            | WrappedCallable | WrappedSupplier | WrappedFunction | WrappedBiFunction
-            | WrappedConsumer | WrappedBiConsumer => &[PAYLOAD; 2],
+            Pair | AttrKeyImpl | Composite | BagEntryImpl | ScopeImpl | WrappedExecutor
+            | FixedService | CurrentService | WrappedRunnable | WrappedCallable
+            | WrappedSupplier | WrappedFunction | WrappedBiFunction | WrappedConsumer
+            | WrappedBiConsumer => &[PAYLOAD; 2],
             Datum(_) | AttrsImpl | AttrsBuilderImpl | BagMetaImpl | BagImpl | BagBuilderImpl
             | KeyImpl | SpanImpl => &[PAYLOAD],
             SpanContextImpl => &[
@@ -289,6 +311,8 @@ pub(in crate::wasm::bytecode) enum Method {
     With,
     MakeCurrent,
     Close,
+    TaskWrapping(Class),
+    Forward(Class, &'static str, &'static str, u32),
     Wrap(Class, &'static str),
     Run(sam::Sam, u32, bool),
     Abstract,
@@ -303,6 +327,11 @@ pub(in crate::wasm::bytecode) enum Method {
 impl Method {
     pub(super) fn signatures(class: Class) -> impl Iterator<Item = (&'static str, &'static str)> {
         Self::operation_signatures(class)
+            .chain(
+                executor::methods(class)
+                    .iter()
+                    .map(|&(name, desc, _)| (name, desc)),
+            )
             .chain(signals::signatures(class))
             .chain(values::Op::operation_signatures(class))
             .chain(attributes::Op::operation_signatures(class))
@@ -312,6 +341,11 @@ impl Method {
     }
     pub(super) fn lookup(class: Class, name: &str, desc: &str) -> Option<Self> {
         Self::operation(class, name, desc)
+            .or_else(|| {
+                executor::methods(class).iter().find_map(|&(n, d, count)| {
+                    (n == name && d == desc).then_some(Self::Forward(class, n, d, count))
+                })
+            })
             .or_else(|| trace::Op::operation(class, name, desc).map(Self::Trace))
             .or_else(|| values::Op::operation(class, name, desc).map(Self::Structured))
             .or_else(|| attributes::Op::operation(class, name, desc).map(Self::Attribute))
@@ -330,6 +364,12 @@ impl Method {
         (ContextImpl, "get", GET) => Self::Get,
         (ContextImpl, "with", WITH) => Self::With,
         (Context, "makeCurrent", SCOPE) => Self::MakeCurrent,
+        (Context, "wrap", "(Ljava/util/concurrent/Executor;)Ljava/util/concurrent/Executor;") => Self::Wrap(WrappedExecutor, "executor"),
+        (Context, "taskWrapping", "(Ljava/util/concurrent/Executor;)Ljava/util/concurrent/Executor;") => Self::TaskWrapping(WrappedExecutor),
+        (Context, "wrap", "(Ljava/util/concurrent/ExecutorService;)Ljava/util/concurrent/ExecutorService;") => Self::Wrap(FixedService, "executor"),
+        (Context, "taskWrapping", "(Ljava/util/concurrent/ExecutorService;)Ljava/util/concurrent/ExecutorService;") => Self::TaskWrapping(CurrentService),
+        (Context, "wrap", "(Ljava/util/concurrent/ScheduledExecutorService;)Ljava/util/concurrent/ScheduledExecutorService;") => Self::Wrap(FixedScheduled, "executor"),
+        (Context, "taskWrapping", "(Ljava/util/concurrent/ScheduledExecutorService;)Ljava/util/concurrent/ScheduledExecutorService;") => Self::TaskWrapping(CurrentScheduled),
         (Context, "wrap", "(Ljava/lang/Runnable;)Ljava/lang/Runnable;") => Self::Wrap(WrappedRunnable, "runnable"),
         (WrappedRunnable, "run", "()V") => Self::Run(sam::RUNNABLE, 0, false),
         (Context, "wrap", "(Ljava/util/concurrent/Callable;)Ljava/util/concurrent/Callable;") => Self::Wrap(WrappedCallable, "callable"),
@@ -368,6 +408,7 @@ impl Method {
                 | Self::With
                 | Self::MakeCurrent
                 | Self::Close
+                | Self::Forward(..)
                 | Self::Wrap(..)
                 | Self::Run(..) => 0,
                 _ => STATIC,
@@ -470,8 +511,26 @@ impl Method {
                     W::End,
                 ]);
             }
+            Self::Forward(kind, name, desc, count) => {
+                return executor::forward(class, kind, name, desc, count, l, c);
+            }
+            Self::TaskWrapping(wrapper) => {
+                let arg = if wrapper == WrappedExecutor {
+                    "executor"
+                } else {
+                    "executorService"
+                };
+                values::require(0, arg, l, c);
+                executor::reuse(wrapper, 0, l, c);
+                c.extend([
+                    W::RefNull(NULL_REF),
+                    W::LocalGet(0),
+                    W::StructNew(l.builtin_instance(builtin(wrapper))),
+                ]);
+            }
             Self::Wrap(wrapper, argument) => {
                 values::require(1, argument, l, c);
+                executor::reuse(wrapper, 1, l, c);
                 c.extend([
                     W::LocalGet(0),
                     W::LocalGet(1),

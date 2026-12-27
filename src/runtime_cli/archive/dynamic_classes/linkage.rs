@@ -126,7 +126,7 @@ pub(super) fn compile_reflection<T>(
             .chain(call.actual)
             .filter(|&dependency| dependency != id)
             .collect(),
-        CompileEntry::Proxy(proxy) => proxy
+        CompileEntry::Proxy(proxy) | CompileEntry::CheckedProxy(proxy) => proxy
             .interfaces
             .iter()
             .filter_map(|interface| match interface {
@@ -240,7 +240,11 @@ pub(super) fn builtin_abi<T>(caller: &mut Caller<'_, T>) -> BuiltinAbi {
         .get_export(dynamic_class::SHARED_BUILTIN_STATE)
         .is_some()
     {
-        BuiltinAbi::SharedState
+        if caller.get_export(unjw::wasm::BUNDLED_OTEL_MARKER).is_some() {
+            BuiltinAbi::SharedStateWithTelemetry
+        } else {
+            BuiltinAbi::SharedState
+        }
     } else if caller
         .get_export(dynamic_class::SHARED_CLASS_MIRRORS)
         .is_some()

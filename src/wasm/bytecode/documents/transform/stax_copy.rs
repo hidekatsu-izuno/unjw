@@ -6,6 +6,8 @@ const READER: u32 = 5;
 const WRITER: u32 = 6;
 const EVENT: u32 = 7;
 const KIND: u32 = 9;
+const ENCODING: u32 = 10;
+const VERSION: u32 = 11;
 const INDEX: u32 = 14;
 const DEPTH: u32 = 15;
 const DOCUMENT: u32 = 16;
@@ -39,6 +41,15 @@ pub(super) fn emit<R: Read + Seek>(
         W::RefTestNonNull(HeapType::Concrete(result)),
         W::If(BlockType::Empty),
     ]);
+    // Without an explicit override the writer retains its own defaults.
+    handle(class, 0, code);
+    template("[C", linker, code)?;
+    code.extend([
+        W::Call(linker.import(Import::XmlOutputEncoding)),
+        W::LocalSet(ENCODING),
+    ]);
+    wrap_string(ENCODING, linker, code);
+    code.push(W::LocalSet(ENCODING));
     // StreamSource can feed the chosen writer without materializing a DOM.
     let stream = instance(StreamSource, linker);
     code.extend([
@@ -157,6 +168,9 @@ fn pump<R: Read + Seek>(
             W::LocalTee(EVENT),
             call(XmlEvent, "getEventType", "()I", linker)?,
             W::LocalSet(KIND),
+        ]);
+        start_document(true, linker, code)?;
+        code.extend([
             W::LocalGet(WRITER),
             W::LocalGet(EVENT),
             call(
@@ -218,9 +232,89 @@ fn pump<R: Read + Seek>(
     Ok(())
 }
 
+fn start_document<R: Read + Seek>(
+    events: bool,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let (input, api) = if events {
+        (EVENT, XmlStartDocument)
+    } else {
+        (READER, XmlStreamReader)
+    };
+    code.extend([
+        W::LocalGet(KIND),
+        W::I32Const(7),
+        W::I32Eq,
+        W::If(BlockType::Empty),
+        W::LocalGet(ENCODING),
+        W::RefIsNull,
+        W::If(BlockType::Empty),
+    ]);
+    if !events {
+        code.extend([
+            W::LocalGet(WRITER),
+            call(XmlStreamWriter, "writeStartDocument", "()V", linker)?,
+        ]);
+    }
+    code.extend([
+        W::Else,
+        W::LocalGet(input),
+        call(api, "getVersion", GET_STRING, linker)?,
+        W::LocalTee(VERSION),
+        W::RefIsNull,
+        W::If(BlockType::Empty),
+        W::Call(crate::wasm::bytecode::concat::word("1.0", linker)),
+        W::LocalSet(VERSION),
+        W::End,
+    ]);
+    if events {
+        // Keep the input event immutable, including for user-provided readers.
+        code.extend([
+            W::I32Const(7),
+            W::LocalGet(EVENT),
+            call(
+                XmlEvent,
+                "getLocation",
+                "()Ljavax/xml/stream/Location;",
+                linker,
+            )?,
+            NONE,
+            W::LocalGet(VERSION),
+            W::LocalGet(ENCODING),
+            NONE,
+            NONE,
+            NONE,
+            W::I32Const(1),
+        ]);
+        for (name, shift) in [("isStandalone", 1), ("standaloneSet", 2)] {
+            code.extend([
+                W::LocalGet(EVENT),
+                call(api, name, "()Z", linker)?,
+                W::I32Const(shift),
+                W::I32Shl,
+                W::I32Or,
+            ]);
+        }
+        code.extend([
+            W::StructNew(instance(XmlStartDocumentImpl, linker)),
+            W::LocalSet(EVENT),
+        ]);
+    } else {
+        code.extend([
+            W::LocalGet(WRITER),
+            W::LocalGet(ENCODING),
+            W::LocalGet(VERSION),
+            call(XmlStreamWriter, "writeStartDocument", TWO, linker)?,
+        ]);
+    }
+    code.extend([W::End, W::End]);
+    Ok(())
+}
+
 fn cursor<R: Read + Seek>(linker: &mut Linker<R>, code: &mut Vec<W<'static>>) -> Result<()> {
+    start_document(false, linker, code)?;
     for (kind, name, desc, args) in [
-        (7, "writeStartDocument", "()V", &[][..]),
         (8, "writeEndDocument", "()V", &[][..]),
         (
             1,
@@ -238,6 +332,7 @@ fn cursor<R: Read + Seek>(linker: &mut Linker<R>, code: &mut Vec<W<'static>>) ->
         (4, "writeCharacters", SET_STRING, &["getText"][..]),
         (5, "writeComment", SET_STRING, &["getText"][..]),
         (6, "writeCharacters", SET_STRING, &["getText"][..]),
+        (11, "writeDTD", SET_STRING, &["getText"][..]),
         (12, "writeCData", SET_STRING, &["getText"][..]),
     ] {
         code.extend([

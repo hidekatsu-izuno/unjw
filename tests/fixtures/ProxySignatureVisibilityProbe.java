@@ -50,6 +50,11 @@ public final class ProxySignatureVisibilityProbe {
         Class<?> number = Class.forName("ProxyReturnNumber", false, declaring);
         Class<?> integer = Class.forName("ProxyReturnInteger", false, declaring);
         Class<?> text = Class.forName("ProxyReturnText", false, declaring);
+        // Both test() and select(String[],int) conflict. Report the first
+        // signature visited by this JDK, not the alphabetically first name.
+        conflict(declaring, a, b, number, text);
+        conflict(declaring, number, text, a, b);
+        conflict(declaring, text, b, number, a);
         conflict(declaring, number, integer, text);
         conflict(declaring, number, text, integer);
         conflict(declaring, text, integer, number);

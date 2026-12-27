@@ -22,6 +22,7 @@ type Reference = Option<Rooted<AnyRef>>;
 enum Rejection {
     Argument,
     Access,
+    Conflict(Object),
     Interface(Reason, Object, Reference),
 }
 
@@ -97,8 +98,13 @@ pub(super) fn link<T: 'static>(
                 lambda: lambda.as_ref(),
                 ordinal,
             };
-            let image = compile(&mut caller, state, wasi, release, proxy)?;
-            if let Some(hidden) = invisible_signature_type(&mut caller, image.0, loader, visible)? {
+            // A newer callback accepts a diagnostic string. Older images still
+            // need the generated exception factory to preserve the message.
+            let checked = invalid.is_some_and(|f| f.ty(&caller).params().len() == 4);
+            let image = compile(&mut caller, state, wasi, release, proxy, checked)?;
+            if let Ok((instance, _)) = &image
+                && let Some(hidden) = invisible_signature_type(&mut caller, *instance, loader, visible)?
+            {
                 return reject(
                     &mut caller,
                     invalid,
@@ -127,6 +133,17 @@ pub(super) fn link<T: 'static>(
                     ),
                 );
             }
+            // Keep access checks ahead of the return-type exception, just as
+            // when the factory itself throws.
+            let image = match image {
+                Ok(image) => image,
+                Err(message) => {
+                    let name = mirrors[0].payload_field(&mut caller, MIRROR_NAME as usize)?;
+                    let template = structure(&mut caller, name)?.context("missing interface name")?;
+                    let detail = super::proxy_modules::new_string(&mut caller, template, &message)?;
+                    return reject(&mut caller, invalid, Rejection::Conflict(detail));
+                }
+            };
             let class = manufacture(&mut caller, state, image, loader, module, None, 0)?;
             let image =
                 array_classes::remember_runtime_proxy(&mut caller, state, class, image, site)?;
@@ -344,7 +361,8 @@ fn compile<T: 'static>(
     wasi: WasiAccess<T>,
     release: i32,
     proxy: RuntimeProxy<'_>,
-) -> Result<(Instance, Func)> {
+    checked: bool,
+) -> Result<std::result::Result<(Instance, Func), String>> {
     let id = proxy
         .interfaces
         .iter()
@@ -356,18 +374,31 @@ fn compile<T: 'static>(
         let class = state(caller.data_mut()).defined_classes.classes[&id]
             .class
             .clone();
-        linkage::compile(caller, state, &class, id, CompileEntry::Proxy(proxy))
+        let entry = if checked {
+            CompileEntry::CheckedProxy(proxy)
+        } else {
+            CompileEntry::Proxy(proxy)
+        };
+        linkage::compile(caller, state, &class, id, entry)
     } else {
         let release = release.to_string().parse().map_err(wasmtime::Error::msg)?;
-        dynamic_class::compile_builtin_proxy(release, proxy)
-    }
-    .map_err(|error| wasmtime::format_err!("{error:#}"))?;
+        dynamic_class::compile_builtin_proxy_with_diagnostics(
+            release, proxy, checked, linkage::builtin_abi(caller),
+        )
+    };
+    let wasm = match wasm {
+        Ok(bytes) => bytes,
+        Err(error) => match error.downcast::<dynamic_class::ProxyConflict>() {
+            Ok(conflict) => return Ok(Err(conflict.0)),
+            Err(error) => return Err(wasmtime::format_err!("{error:#}")),
+        },
+    };
     let image = instantiate_image(caller, state, wasi, &wasm)
         .map_err(|error| wasmtime::format_err!("{error:#}"))?;
     let factory = image
         .get_func(caller, dynamic_class::RUNTIME_PROXY_FACTORY)
         .context("missing runtime proxy factory")?;
-    Ok((image, factory))
+    Ok(Ok((image, factory)))
 }
 
 fn manufacture<T>(
@@ -402,8 +433,14 @@ fn reject<T>(
     failure: Rejection,
 ) -> Result<Object> {
     let invalid = invalid.context("missing invalid proxy exception handler")?;
-    if invalid.ty(&*caller).params().len() == 3 {
+    let arity = invalid.ty(&*caller).params().len();
+    if matches!(arity, 3 | 4) {
+        let mut message = None;
         let (reason, class, loader) = match failure {
+            Rejection::Conflict(detail) => {
+                message = Some(detail.to_anyref());
+                (Reason::ReturnConflict, None, None)
+            }
             Rejection::Argument => (Reason::Argument, None, None),
             Rejection::Access => (Reason::Access, None, None),
             Rejection::Interface(reason, class, loader) => {
@@ -416,7 +453,8 @@ fn reject<T>(
                 Val::I32(reason as i32),
                 Val::AnyRef(class.map(Into::into)),
                 Val::AnyRef(loader.map(Into::into)),
-            ],
+                Val::AnyRef(message.map(Into::into)),
+            ][..arity],
             &mut [],
         )?;
     } else if let Ok(callback) = invalid.typed::<i32, ()>(&*caller) {

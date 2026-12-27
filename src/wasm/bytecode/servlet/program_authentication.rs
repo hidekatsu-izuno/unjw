@@ -85,6 +85,14 @@ impl Method {
             Self::Authenticate => {
                 code.extend([
                     W::LocalGet(result),
+                    W::I32Const(abi::FAILED),
+                    W::I32Eq,
+                    W::If(BlockType::Empty),
+                    W::LocalGet(1),
+                    W::I32Const(403),
+                    W::Call(virtual_method(class, Class::HttpResponse, "sendError", "(I)V", linker)?),
+                    W::End,
+                    W::LocalGet(result),
                     W::I32Const(abi::CHALLENGE),
                     W::I32Eq,
                     W::If(BlockType::Empty),

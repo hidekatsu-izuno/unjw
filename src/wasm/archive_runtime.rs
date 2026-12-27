@@ -204,6 +204,8 @@ pub mod image_storage {
         pub const BACKGROUND: i32 = 8;
         pub const HISTOGRAM: i32 = 9;
         pub const FIRST_HISTOGRAM_ENTRY: i32 = 10;
+        // At most 256 histogram entries can precede this selector.
+        pub const UNKNOWN: i32 = FIRST_HISTOGRAM_ENTRY + 256;
         // Negative selectors return sPLT entries. Entry i uses -1 - i.
         pub const FIRST_SUGGESTED_ENTRY: i32 = -1;
     }
@@ -597,6 +599,8 @@ pub const SERVLET_SLOTS: &str = "unjw-servlet-slots-v1";
 pub const MAX_SERVLET_JOBS: usize = 3;
 pub const SERVLET_COMPUTE: &str = "unjw-servlet-compute";
 pub const SERVLET_LEAVE: &str = "unjw-servlet-leave";
+/// Optional (servlet, token, verb) entry for initial requests without TLS attributes.
+pub const SERVLET_DIRECT: &str = "unjw-servlet-direct-v1";
 pub const SERVLET_HANDLE: &str = "unjw-servlet-handle";
 pub const SERVLET_RELEASE_REQUEST_BEAN: &str = "unjw-servlet-release-request-bean";
 pub const SERVLET_THREAD_TICK: &str = "unjw-servlet-thread-tick";
@@ -2823,6 +2827,7 @@ mod import_table {
         XmlStylesheetClear => "xml-stylesheet-clear" : [EXTERN] -> [],
         XmlOptionsNew => "xml-options-new" : [] -> [EXTERN_REF],
         XmlOptionsSet => "xml-options-set" : [EXTERN_REF, ARRAY_REF, ARRAY_REF] -> [I32],
+        XmlOutputEncoding => "xml-output-encoding" : [EXTERN_REF, ARRAY_REF] -> [NULLABLE_ARRAY],
         XmlOptionsGet => "xml-options-get" : [EXTERN_REF, ARRAY_REF, ARRAY_REF] -> [I32, NULLABLE_ARRAY],
         XmlWrite => "xml-write" : [EXTERN, EXTERN_REF, I32, ARRAY_REF] -> [NULLABLE_ARRAY],
         XmlSchemaStep => "xml-schema-step" : [EXTERN_REF, EXTERN_REF, I32] -> [EXTERN, I32, EXTERN, I32],
@@ -3454,6 +3459,7 @@ mod import_table {
         ServletRequireDenyUncovered => "servlet-require-deny-uncovered" : [] -> [],
         ServletRequireRoleReferences => "servlet-require-role-references" : [] -> [],
         ServletRequireProtectedTransport => "servlet-require-protected-transport" : [] -> [],
+        ServletClientCertificates => "servlet-client-certificates" : [I64, ARRAY_REF, STRUCT_REF] -> [NULLABLE_ARRAY],
         ServletAuthentication => "servlet-authentication" : [I64, I32, NULLABLE_ARRAY] -> [I32],
         ServletCredentials => "servlet-credentials" : [I64, I32, NULLABLE_ARRAY, NULLABLE_ARRAY] -> [I32],
         ServletSetResponseText => "servlet-set-response-text" : [I64, I32, NULLABLE_ARRAY] -> [I32],
@@ -4000,6 +4006,7 @@ pub mod stax {
     pub const COMMENT: i32 = 5;
     pub const START_DOCUMENT: i32 = 7;
     pub const END_DOCUMENT: i32 = 8;
+    pub const DTD: i32 = 11;
 
     pub const NEXT: i32 = 0;
     pub const NEXT_TAG: i32 = 1;

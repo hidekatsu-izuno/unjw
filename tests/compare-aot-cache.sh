@@ -10,8 +10,10 @@ mkdir -p "$TMPDIR" "$XDG_CACHE_HOME/unjw/aot"
 chmod 500 "$XDG_CACHE_HOME/unjw/aot"
 fallback="$TMPDIR/unjw-aot-$(id -u)"
 
-javac --release 11 -d "$work/classes" tests/fixtures/FindSpecialProbe.java
-jar cfe "$work/app.jar" FindSpecialProbe -C "$work/classes" .
+# Keep repeated cold compilations small. Method-handle linkage is covered
+# separately in compare-runtime.sh.
+javac --release 11 -d "$work/classes" tests/fixtures/LiteralHashInternProbe.java
+jar cfe "$work/app.jar" LiteralHashInternProbe -C "$work/classes" .
 java -jar "$work/app.jar" >"$work/reference"
 "$cli" wasm "$work/app.jar" -o "$work/app.wasm"
 
@@ -36,4 +38,19 @@ test -z "$(ls -A "$XDG_CACHE_HOME/unjw/aot")"
 printf '{"run":["--aot-cache-dir","%s"]}\n' "$work/off" >"$work/unjw.config.json"
 compare --config "$work/unjw.config.json" "$work/app.wasm"
 test -f "$work/off/${files[0]##*/}"
+# An entry with write permission must stay untouched. Ordinary execution
+# can compile in memory, while an explicit persistence request must fail.
+cached="$work/off/${files[0]##*/}"
+test "$(stat -c %a "$cached")" = 400
+"$cli" aot --aot-cache-dir "$work/off" "$work/app.wasm" >"$work/reused"
+grep -q '^AOT reused ' "$work/reused"
+chmod 600 "$cached"
+before=$(stat -c '%i %s %y %a' "$cached")
+compare --config "$work/unjw.config.json" "$work/app.wasm"
+if "$cli" aot --aot-cache-dir "$work/off" "$work/app.wasm" >"$work/error" 2>&1; then
+    echo 'unexpectedly accepted writable cache entry' >&2
+    exit 1
+fi
+grep -q 'unable to persist AOT cache' "$work/error"
+test "$before" = "$(stat -c '%i %s %y %a' "$cached")"
 echo 'PASS Linux AOT cache'

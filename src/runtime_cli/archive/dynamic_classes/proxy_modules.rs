@@ -706,7 +706,7 @@ fn new_module<T>(
     PayloadAllocator::allocate(caller, &allocate, &fields)
 }
 
-fn new_string<T>(caller: &mut Caller<'_, T>, template: Object, value: &str) -> Result<Object> {
+pub(super) fn new_string<T>(caller: &mut Caller<'_, T>, template: Object, value: &str) -> Result<Object> {
     let text = reference(caller, template, 0)?.context("missing string contents template")?;
     let text = text
         .rooted_array(&mut *caller)?

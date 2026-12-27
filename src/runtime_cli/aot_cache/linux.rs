@@ -1,4 +1,8 @@
 //! Private, atomically published cache files for Linux's executable mmap.
+//!
+//! The account and every writer with access to this directory must be trusted.
+//! Ownership and mode checks do not authenticate the bytes. Never modify a
+//! published inode, even if its directory entry has already been removed.
 
 #![forbid(unsafe_code)]
 
@@ -18,6 +22,18 @@ use std::{
 use openssl::sha::Sha256;
 use rustix::fs::{Mode, OFlags, StatVfsMountFlags, fstatvfs, open, openat};
 use wasmtime::{Engine, Result};
+
+// Only this module may authorize a file for executable mapping.
+pub(super) struct Artifact {
+    file: File,
+    pub(super) created: bool,
+}
+
+impl Artifact {
+    pub(super) fn into_file(self) -> File {
+        self.file
+    }
+}
 
 pub(super) struct Directory {
     handle: OwnedFd,
@@ -82,13 +98,11 @@ impl Directory {
             OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::DIRECTORY,
             Mode::empty(),
         )?;
-        let info = rustix::fs::fstat(&handle)?;
+        let writable = Self::check_directory(&handle, uid)?;
         let path = fs::read_link(descriptor_path(&handle))?;
-        if info.st_uid != uid
-            || info.st_mode & 0o077 != 0
-            || mounts
-                .iter()
-                .any(|mount| mount.starts_with(&path) || path.starts_with(mount))
+        if mounts
+            .iter()
+            .any(|mount| mount.starts_with(&path) || path.starts_with(mount))
         {
             return Err(io::ErrorKind::PermissionDenied.into());
         }
@@ -99,9 +113,20 @@ impl Directory {
         Ok(Self {
             handle,
             uid,
-            writable: info.st_mode & 0o300 == 0o300 && !flags.contains(StatVfsMountFlags::RDONLY),
+            writable: writable && !flags.contains(StatVfsMountFlags::RDONLY),
             fallback: None,
         })
+    }
+
+    // Keep checking the opened directory, not a path that may have been
+    // renamed since startup. An already-open descriptor survives chmod.
+    fn check_directory(handle: &OwnedFd, uid: u32) -> io::Result<bool> {
+        let info = rustix::fs::fstat(handle)?;
+        let permissions = info.st_mode & 0o777;
+        if info.st_uid != uid || info.st_nlink == 0 || !matches!(permissions, 0o500 | 0o700) {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
+        Ok(permissions == 0o700)
     }
 
     pub(super) fn load<T>(
@@ -110,18 +135,24 @@ impl Directory {
         wasm: &[u8],
         kind: &[u8],
         compile: impl FnOnce() -> Result<Vec<u8>>,
-        map: impl Fn(File) -> Result<T>,
+        map: impl Fn(Artifact) -> Result<T>,
         load: impl FnOnce(&[u8]) -> Result<T>,
     ) -> Result<T> {
         let key = key(engine, wasm, kind);
         if let Ok(file) = self.read(&key)
-            && let Ok(module) = map(file)
+            && let Ok(module) = map(Artifact {
+                file,
+                created: false,
+            })
         {
             return Ok(module);
         }
         if let Some(fallback) = self.fallback.as_deref()
             && let Ok(file) = fallback.read(&key)
-            && let Ok(module) = map(file)
+            && let Ok(module) = map(Artifact {
+                file,
+                created: false,
+            })
         {
             return Ok(module);
         }
@@ -137,6 +168,7 @@ impl Directory {
     }
 
     fn read(&self, key: &str) -> io::Result<File> {
+        Self::check_directory(&self.handle, self.uid)?;
         let file = File::from(openat(
             &self.handle,
             key,
@@ -145,6 +177,7 @@ impl Directory {
         )?);
         let info = file.metadata()?;
         if !info.is_file()
+            || info.len() == 0
             || info.uid() != self.uid
             || info.mode() & 0o7777 != 0o400
             || info.nlink() != 1
@@ -154,7 +187,10 @@ impl Directory {
         Ok(file)
     }
 
-    fn publish(&self, key: &str, contents: &[u8]) -> io::Result<File> {
+    fn publish(&self, key: &str, contents: &[u8]) -> io::Result<Artifact> {
+        if !self.writable || !Self::check_directory(&self.handle, self.uid)? {
+            return Err(io::ErrorKind::PermissionDenied.into());
+        }
         let directory = descriptor_path(&self.handle);
         let mut pending = tempfile::Builder::new()
             .prefix(".staged-")
@@ -164,10 +200,17 @@ impl Directory {
             .as_file()
             .set_permissions(Permissions::from_mode(0o400))?;
         pending.as_file().sync_all()?;
-        // Replace the directory entry with a new inode, so existing mappings
-        // are never truncated or otherwise modified by a concurrent writer.
-        pending.persist(directory.join(key))?;
-        self.read(key)
+        // First publisher wins. Reopen the winner read-only and apply the
+        // same checks even if another process populated the cache meanwhile.
+        let created = match pending.persist_noclobber(directory.join(key)) {
+            Ok(_) => true,
+            Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => false,
+            Err(error) => return Err(error.error),
+        };
+        Ok(Artifact {
+            file: self.read(key)?,
+            created,
+        })
     }
 }
 
@@ -276,7 +319,7 @@ mod tests {
                             compilations += 1;
                             Ok(b"compiled".to_vec())
                         },
-                        |file| Ok(io::read_to_string(file)?),
+                        |file| Ok(io::read_to_string(file.into_file())?),
                         |_| panic!("expected file-backed artifact"),
                     )
                     .unwrap();
@@ -290,6 +333,88 @@ mod tests {
         let cache = Directory::open_default(Some(&primary), &temporary, uid, &mounted).unwrap();
         assert!(cache.fallback.is_none());
         fs::set_permissions(primary, Permissions::from_mode(0o700)).unwrap();
+    }
+
+    #[test]
+    fn competing_publications_keep_the_first_inode() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("cache");
+        let uid = root.path().metadata().unwrap().uid();
+        let first = Directory::open_private(&path, uid, &[]).unwrap();
+        let second = Directory::open_private(&path, uid, &[]).unwrap();
+        let key = "module.cwasm";
+        let original = first.publish(key, b"first").unwrap();
+        let winner = second.publish(key, b"second").unwrap();
+        assert!(original.created);
+        assert!(!winner.created);
+        let original = original.into_file();
+        let winner = winner.into_file();
+        assert_eq!(
+            original.metadata().unwrap().ino(),
+            winner.metadata().unwrap().ino()
+        );
+        assert_eq!(io::read_to_string(winner).unwrap(), "first");
+        assert_eq!(io::read_to_string(original).unwrap(), "first");
+        assert_eq!(fs::read_dir(path).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn rejected_entry_stays_untouched_and_never_reaches_mapping() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("cache");
+        let uid = root.path().metadata().unwrap().uid();
+        let cache = Directory::open_private(&path, uid, &[]).unwrap();
+        let engine = Engine::default();
+        let wasm = b"input";
+        let entry = path.join(key(&engine, wasm, b"module"));
+        fs::write(&entry, b"untrusted").unwrap();
+        fs::set_permissions(&entry, Permissions::from_mode(0o600)).unwrap();
+        let value = cache
+            .load(
+                &engine,
+                wasm,
+                b"module",
+                || Ok(b"fresh".to_vec()),
+                |_| panic!("rejected entry reached the mapper"),
+                |bytes| Ok(bytes.to_vec()),
+            )
+            .unwrap();
+        assert_eq!(value, b"fresh");
+        assert_eq!(fs::read(entry).unwrap(), b"untrusted");
+        assert_eq!(fs::read_dir(path).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn rechecks_permissions_and_rejects_unusable_entries() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("cache");
+        let uid = root.path().metadata().unwrap().uid();
+        let cache = Directory::open_private(&path, uid, &[]).unwrap();
+        let key = "module.cwasm";
+        let entry = path.join(key);
+        cache.publish(key, b"valid").unwrap();
+
+        fs::set_permissions(&path, Permissions::from_mode(0o750)).unwrap();
+        assert!(cache.read(key).is_err());
+        assert!(cache.publish("other.cwasm", b"other").is_err());
+        fs::set_permissions(&path, Permissions::from_mode(0o500)).unwrap();
+        assert!(cache.read(key).is_ok());
+        assert!(cache.publish("other.cwasm", b"other").is_err());
+        fs::set_permissions(&path, Permissions::from_mode(0o700)).unwrap();
+
+        let alias = root.path().join("link");
+        fs::hard_link(&entry, &alias).unwrap();
+        assert!(cache.read(key).is_err());
+        assert!(cache.publish(key, b"replacement").is_err());
+        fs::remove_file(alias).unwrap();
+        fs::set_permissions(&entry, Permissions::from_mode(0o600)).unwrap();
+        assert!(cache.read(key).is_err());
+        fs::write(&entry, b"").unwrap();
+        fs::set_permissions(&entry, Permissions::from_mode(0o400)).unwrap();
+        assert!(cache.read(key).is_err());
+        assert!(cache.publish(key, b"replacement").is_err());
+        assert_eq!(entry.metadata().unwrap().len(), 0);
+        assert_eq!(fs::read_dir(path).unwrap().count(), 1);
     }
 
     #[test]
@@ -308,7 +433,10 @@ mod tests {
         let key = "entry.cwasm";
         std::os::unix::fs::symlink(&outside, directory.join(key)).unwrap();
         assert!(cache.read(key).is_err());
-        let mut entry = cache.publish(key, b"cached").unwrap();
+        assert!(cache.publish(key, b"cached").is_err());
+        assert!(directory.join(key).is_symlink());
+        fs::remove_file(directory.join(key)).unwrap();
+        let mut entry = cache.publish(key, b"cached").unwrap().into_file();
         let mut contents = Vec::new();
         io::Read::read_to_end(&mut entry, &mut contents).unwrap();
         assert_eq!(contents, b"cached");

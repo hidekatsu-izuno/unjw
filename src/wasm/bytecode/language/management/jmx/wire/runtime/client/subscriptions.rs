@@ -52,6 +52,73 @@ pub(super) fn stop<R: Read + Seek>(
     Ok(())
 }
 
+// Listener IDs are scoped to one channel. Reuse the original Java listener,
+// filter and handback, rebuilding the cursor and delegate subscription once.
+pub(super) fn restore<R: Read + Seek>(
+    owner: u32,
+    reader: u32,
+    index: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let task = l.classes.load_builtin(wire(ClientPoll));
+    let objects = l.classes.load(OBJECTS)?;
+    stop(owner, 0, reader, l, c)?;
+    c.extend([LocalGet(reader), RefIsNull, I32Eqz, If(E)]);
+    field(task, ENTRIES, reader, c);
+    c.extend([
+        Call(virtual_call(MAP, "values", "()Ljava/util/Collection;", l)?),
+        Call(virtual_call(
+            Builtin::Collections(Coll::Collection),
+            "toArray",
+            "()[Ljava/lang/Object;",
+            l,
+        )?),
+        LocalSet(4),
+        Block(E),
+        Loop(E),
+        LocalGet(index),
+        LocalGet(4),
+        cast(objects),
+        ArrayLen,
+        I32GeU,
+        BrIf(1),
+        LocalGet(4),
+        cast(objects),
+        LocalGet(index),
+        ArrayGet(objects),
+        LocalSet(5),
+        Block(E),
+    ]);
+    exceptions::open_catch(c);
+    field(owner, VIEW, 0, c);
+    for i in 0..4 {
+        c.extend([LocalGet(5), cast(objects), I32Const(i), ArrayGet(objects)]);
+    }
+    c.extend([Call(virtual_call(wire(ClientView),"addNotificationListener","(Ljavax/management/ObjectName;Ljavax/management/NotificationListener;Ljavax/management/NotificationFilter;Ljava/lang/Object;)V",l)?),Br(2)]);
+    exceptions::close_catch(c);
+    c.push(LocalTee(6));
+    let missing = l.classes.load_builtin(jmx(Jmx::InstanceNotFound));
+    l.type_test(missing, c);
+    c.extend([
+        I32Eqz,
+        If(E),
+        LocalGet(6),
+        Throw(exceptions::TAG),
+        End,
+        End,
+        LocalGet(index),
+        I32Const(1),
+        I32Add,
+        LocalSet(index),
+        Br(0),
+        End,
+        End,
+        End,
+    ]);
+    Ok(())
+}
+
 fn array(ty: u32, len: u32) -> W<'static> {
     ArrayNewFixed {
         array_type_index: ty,
@@ -96,6 +163,22 @@ pub(super) fn update<R: Read + Seek>(
         c,
     );
     c.push(End);
+    // A replacement connection assigns new listener IDs. Repeat the lookup
+    // in the restored map, never send IDs from the previous connection.
+    let session = client + 8;
+    let retried = client + 9;
+    let filter = client + 10;
+    locals.extend([PAYLOAD, ValType::I32, PAYLOAD]);
+    c.push(Loop(E));
+    field(owner, SESSION, client, c);
+    c.extend([
+        LocalSet(session),
+        I32Const(0),
+        LocalSet(i),
+        I32Const(0),
+        LocalSet(count),
+    ]);
+    exceptions::open_catch(c);
     field(owner, READER, client, c);
     c.extend([LocalTee(reader), RefIsNull]);
     if add {
@@ -120,16 +203,20 @@ pub(super) fn update<R: Read + Seek>(
             l,
         )?;
         c.extend([
+            LocalGet(filter),
+            RefIsNull,
+            If(E),
             StructNewDefault(wrapper),
-            LocalTee(row),
+            LocalTee(filter),
             LocalGet(3),
             Call(init),
+            End,
         ]);
         field(owner, SESSION, client, c);
         c.extend([
             LocalGet(1),
             array(l.classes.load("[Ljavax/management/ObjectName;")?, 1),
-            LocalGet(row),
+            LocalGet(filter),
             array(l.classes.load("[Ljava/rmi/MarshalledObject;")?, 1),
             NULL,
             Call(virtual_call(CHANNEL, "addNotificationListeners", ADD, l)?),
@@ -213,6 +300,7 @@ pub(super) fn update<R: Read + Seek>(
             )?),
             End,
         ]);
+        finish_update(client, session, retried, tmp, l, c);
         return Ok(locals);
     }
     missing(l, c);
@@ -345,7 +433,42 @@ pub(super) fn update<R: Read + Seek>(
     delegate::watch(owner, client, reader, tmp, row, false, l, c)?;
     stop(owner, client, tmp, l, c)?;
     c.push(End);
+    finish_update(client, session, retried, tmp, l, c);
     Ok(locals)
+}
+
+fn finish_update<R: Read + Seek>(
+    client: u32,
+    session: u32,
+    retried: u32,
+    error: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) {
+    c.push(Return);
+    exceptions::close_catch(c);
+    c.push(LocalTee(error));
+    let gone = l
+        .classes
+        .load_builtin(rmi::builtin(rmi::Class::NoSuchObjectException));
+    l.type_test(gone, c);
+    c.extend([
+        I32Eqz,
+        LocalGet(retried),
+        I32Or,
+        If(E),
+        LocalGet(error),
+        Throw(exceptions::TAG),
+        End,
+        I32Const(1),
+        LocalSet(retried),
+        LocalGet(client),
+        LocalGet(error),
+        LocalGet(session),
+        Call(l.jmx_reconnect()),
+        Br(0),
+        End,
+    ]);
 }
 
 // Cooperative scheduling cannot block an application thread waiting for
@@ -367,6 +490,7 @@ pub(in super::super) fn poll<R: Read + Seek>(
     c.push(Block(E));
     exceptions::open_catch(c);
     field(owner, SESSION, client, c);
+    c.push(LocalTee(batch));
     field(task, SEQUENCE, 0, c);
     c.extend([
         I32Const(1000),
@@ -386,6 +510,22 @@ pub(in super::super) fn poll<R: Read + Seek>(
     l.type_test(io, c);
     c.extend([I32Eqz, If(E), LocalGet(error), Throw(exceptions::TAG), End]);
     active(owner, client, c);
+    c.push(LocalGet(error));
+    let gone = l
+        .classes
+        .load_builtin(rmi::builtin(rmi::Class::NoSuchObjectException));
+    l.type_test(gone, c);
+    c.push(If(E));
+    exceptions::open_catch(c);
+    c.extend([
+        LocalGet(client),
+        LocalGet(error),
+        LocalGet(batch),
+        Call(l.jmx_reconnect()),
+        Return,
+    ]);
+    exceptions::close_catch(c);
+    c.extend([Drop, Return, End]);
     stop(owner, client, row, l, c)?;
     c.extend([Return, End]);
     active(owner, client, c);

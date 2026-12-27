@@ -5,6 +5,10 @@ mod context_resources;
 mod cookies;
 mod compute;
 mod isolated;
+mod local;
+#[cfg(target_os = "linux")]
+pub(super) mod timing;
+pub(super) use isolated::PendingBatch;
 mod dispatch;
 mod error;
 mod multipart;
@@ -186,6 +190,7 @@ pub(super) struct Deployment {
     store: Store<Host>,
     host_calls: Option<super::host_calls::Counters>,
     handle: TypedFunc<(i32, i64), ()>,
+    direct: Option<TypedFunc<(i32, i64, i32), ()>>,
     compute_exports: Option<compute::Exports>,
     parked: Vec<compute::Parked>,
     isolated: isolated::Workers,
@@ -205,6 +210,7 @@ pub(super) struct Deployment {
 pub(super) struct Host {
     compute: compute::Handoff,
     chars: Option<Arc<wasmtime::ArrayRefPre>>,
+    media_type: Option<response_encoding::MediaType>,
     archive: archive::Runtime,
     exchange: Option<Exchange>,
     sessions: sessions::Sessions,
@@ -295,6 +301,11 @@ impl Host {
     ) -> Result<(Self, abi::TomcatContext)> {
         let mut mappings =
             ServletMappings::decode(metadata).context("reading binary Servlet mappings")?;
+        let client_cert = mappings.basic.as_ref().is_some_and(|config| config.client_cert);
+        anyhow::ensure!(client_cert == realm.client_tls,
+            "CLIENT-CERT and --tls-client-ca must be configured together");
+        anyhow::ensure!(!client_cert || realm.has_certificates(),
+            "CLIENT-CERT requires --realm with certificate fingerprints");
         let units = |label: String| label.encode_utf16().collect();
         let default_encodings = DefaultEncodings {
             request: mappings.request_encoding.take().map(units),
@@ -336,6 +347,7 @@ impl Host {
         let host = Host {
             compute: compute::Handoff::default(),
             chars: None,
+            media_type: None,
             archive,
             exchange: None,
             sessions,
@@ -382,7 +394,7 @@ impl Deployment {
             && module.get_export(abi::SERVLET_ISOLATED).is_some();
         #[allow(unused_mut)]
         let mut owner = Self::from_module(module.clone(), compilation, bytes, libraries,
-            metadata, context_path, max_locales, environment, directories, realm, https_redirect, cache)?;
+            metadata, context_path, max_locales, environment, directories, realm, https_redirect, cache, false)?;
         #[cfg(feature = "compiler")]
         if eligible && owner.thread_tick.is_none() && owner.future_tick.is_none()
             && owner.expire_session.is_none()
@@ -392,10 +404,10 @@ impl Deployment {
             let context = context_path.to_owned();
             let environment = environment.to_owned();
             let cache = cache.cloned();
-            owner.isolated.create = Some(Box::new(move || {
+            owner.isolated.create = Some(Box::new(move |local| {
                 Self::from_module(module.clone(), std::time::Duration::ZERO, &bytes,
                     Default::default(), &metadata, &context, max_locales, &environment,
-                    &[], Default::default(), None, cache.as_ref())
+                    &[], Default::default(), None, cache.as_ref(), local)
             }));
         }
         Ok(owner)
@@ -414,6 +426,7 @@ impl Deployment {
         realm: super::servlet_realm::Realm,
         https_redirect: Option<super::servlet_transport::HttpsRedirect>,
         cache: Option<&super::aot_cache::Cache>,
+        local: bool,
     ) -> Result<Self> {
         let engine = module.engine().clone();
         let mut linker = Linker::new(&engine);
@@ -424,6 +437,9 @@ impl Deployment {
         #[cfg(not(feature = "compiler"))]
         image.link_servlet(&mut linker)?;
         link_servlet(&mut linker)?;
+        if local {
+            local::link_writers(&mut linker)?;
+        }
         let mut wasi = WasiCtx::builder();
         super::network::configure_wasi(&mut wasi);
         let temporary = super::servlet_host::ServletDirectory::mount(&mut wasi)?;
@@ -456,7 +472,14 @@ impl Deployment {
             &mut linker,
             &module,
         )?;
-        let instance = linker.instantiate(&mut store, &module)?;
+        // Local replicas are constructed on the blocking owner, outside
+        // the connection loop that will execute requests.
+        let io = local.then(tokio::runtime::Handle::current);
+        let instance = if let Some(rt) = &io {
+            rt.block_on(linker.instantiate_async(&mut store, &module))?
+        } else {
+            linker.instantiate(&mut store, &module)?
+        };
         #[cfg(not(feature = "compiler"))]
         let _ = libraries;
         #[cfg(feature = "compiler")]
@@ -473,6 +496,10 @@ impl Deployment {
         let upgrade = upgrade::Exports::from_instance(&mut store, &instance)?;
         let start = instance.get_typed_func::<(), ()>(&mut store, abi::SERVLET_START)?;
         let handle = instance.get_typed_func(&mut store, abi::SERVLET_HANDLE)?;
+        let direct = instance
+            .get_func(&mut store, abi::SERVLET_DIRECT)
+            .map(|function| function.typed(&store))
+            .transpose()?;
         let compute_exports = compute::Exports::load(instance, &mut store)?;
         let stop = instance.get_typed_func(&mut store, abi::SERVLET_STOP)?;
         let release_request_bean = instance
@@ -492,12 +519,21 @@ impl Deployment {
             .map(|function| function.typed(&store))
             .transpose()?;
         store.data_mut().starting = true;
-        let started = start.call(&mut store, ());
+        let started = if let Some(rt) = &io {
+            rt.block_on(start.call_async(&mut store, ()))
+        } else {
+            start.call(&mut store, ())
+        };
         archive::report_gc(&mut store, |host: &mut Host| &mut host.archive);
         store.data_mut().starting = false;
         if let Err(error) = started {
             sessions::discard_exception(&mut store, &error);
-            if let Err(cleanup) = stop.call(&mut store, ()) {
+            let stopped = if let Some(rt) = &io {
+                rt.block_on(stop.call_async(&mut store, ()))
+            } else {
+                stop.call(&mut store, ())
+            };
+            if let Err(cleanup) = stopped {
                 eprintln!("error cleaning up binary Servlet deployment: {cleanup:#}");
             }
             return Err(error.context("starting binary Servlet deployment").into());
@@ -508,6 +544,7 @@ impl Deployment {
             host_calls: super::host_calls::Counters::load(&mut store, instance),
             store,
             handle,
+            direct,
             compute_exports,
             parked: Vec::new(),
             isolated: Default::default(),
@@ -533,27 +570,28 @@ impl Deployment {
         }
     }
 
-    pub(super) fn handle<B>(
+    pub(super) fn try_handoff<B, F>(
         &mut self,
         input: Box<Incoming<B>>,
         socket: Option<i64>,
-        additional: impl FnOnce(&[(i64, Option<i64>)]) -> Option<(i64, Box<Incoming<B>>)>,
-    ) -> Option<Work>
+        additional: impl FnOnce(&[PendingBatch]) -> Option<(i64, Box<Incoming<B>>)>,
+        follow: impl FnOnce() -> F,
+    ) -> Option<Box<Incoming<B>>>
     where
+        F: Fn(usize) -> Option<Box<Incoming<B>>> + Send + 'static,
         B: Body<Data = Bytes> + Send + 'static,
         B::Error: Into<Error>,
     {
         let offer = self.isolated.enabled()
             && self.isolated.offer(input.prepared.route_index(), socket.is_some());
-        let input = if let Some(id) = socket.filter(|_| offer) {
-            self.isolated.submit(id, input, additional, |worker, input| worker.execute(input, false))?
+        if let Some(id) = socket.filter(|_| offer) {
+            self.isolated.submit(id, input, additional, follow(), |worker, input| worker.execute(input, false))
         } else {
-            input
-        };
-        self.execute(input, socket.is_some())
+            Some(input)
+        }
     }
 
-    fn execute<B>(&mut self, input: Box<Incoming<B>>, pair: bool) -> Option<Work>
+    pub(super) fn execute<B>(&mut self, input: Box<Incoming<B>>, pair: bool) -> Option<Work>
     where
         B: Body<Data = Bytes> + Send + 'static,
         B::Error: Into<Error>,
@@ -590,7 +628,83 @@ impl Deployment {
         B::Error: Into<Error>,
     {
         #[cfg(target_os = "linux")]
-        let cpu_start = super::compute::TRACE.then(thread_cpu);
+        let sample = timing::begin(&mut request);
+        #[cfg(target_os = "linux")]
+        let timed = sample.is_some() || *super::compute::TRACE;
+        #[cfg(not(target_os = "linux"))]
+        let timed = *super::compute::TRACE;
+        #[cfg(target_os = "linux")]
+        let cpu_start = timed.then(thread_cpu);
+        let Some((selected, token)) = self.prepare_dispatch(request, prepared, transport, reply)? else {
+            return Ok(None);
+        };
+        let _java = self.store.data().archive.enter_java();
+        #[cfg(target_os = "linux")]
+        let cpu_enter = cpu_start.map(|_| thread_cpu());
+        let started = timed.then(std::time::Instant::now);
+        let result = if pair && !self.isolated.enabled() && self.isolated.pending.is_empty() && self.compute_exports.is_some() {
+            match self.drive_compute(selected, token, None) {
+                Ok(1) => {
+                    self.park_compute();
+                    if *super::compute::TRACE {
+                        eprintln!("unjw servlet compute=park token={token}");
+                    }
+                    return Ok(None);
+                }
+                result => result.map(|_| ()),
+            }
+        } else if let Some(direct) = &self.direct
+            && selected >= 0
+            && transport.tls.is_none()
+        {
+            let verb = verb_tag(self.store.data().exchange.as_ref().unwrap().method.as_str());
+            direct.call(&mut self.store, (selected, token, verb))
+        } else {
+            self.handle.call(&mut self.store, (selected, token))
+        };
+        let finished = started.map(|_| std::time::Instant::now());
+        #[cfg(target_os = "linux")]
+        let cpu_exit = cpu_enter.map(|_| thread_cpu());
+        let work = self.finish_dispatch(token, result);
+        #[cfg(target_os = "linux")]
+        if let Some(sample) = sample {
+            sample.finish(started.unwrap(), finished.unwrap(), cpu_enter.unwrap(), cpu_exit.unwrap(), false);
+        }
+        let finish_time = finished.map(|end| end.elapsed());
+        if let Some(counters) = &mut self.host_calls {
+            counters.report(&mut self.store);
+        }
+        #[cfg(target_os = "linux")]
+        if *super::compute::TRACE && let (Some(start), Some(enter), Some(exit)) = (cpu_start, cpu_enter, cpu_exit) {
+            let done = thread_cpu();
+            eprintln!(
+                "unjw servlet token={token} setup_cpu_us={} guest_cpu_us={} finish_cpu_us={}",
+                (enter - start).as_micros(),
+                (exit - enter).as_micros(),
+                (done - exit).as_micros(),
+            );
+        }
+        if *super::compute::TRACE && let (Some(start), Some(end), Some(finish)) = (started, finished, finish_time) {
+            eprintln!(
+                "unjw servlet token={token} guest_us={} finish_us={}",
+                (end - start).as_micros(),
+                finish.as_micros(),
+            );
+        }
+        Ok(work)
+    }
+
+    fn prepare_dispatch<B>(
+        &mut self,
+        mut request: Request<B>,
+        prepared: Prepared,
+        transport: &Transport,
+        reply: &mut Option<ResponseSender>,
+    ) -> std::result::Result<Option<(i32, i64)>, StatusCode>
+    where
+        B: Body<Data = Bytes> + Send + 'static,
+        B::Error: Into<Error>,
+    {
         let raw = request.uri().path();
         let Prepared::Dispatch { prefix_len, normalized, index } = prepared else {
             let host = self.store.data();
@@ -626,7 +740,17 @@ impl Deployment {
             None => return Err(StatusCode::NOT_FOUND),
         };
         let session = host.sessions.begin(request.headers(), request.uri().path());
-        let cached = host.sessions.authentication(&session);
+        // A cookie or an Authorization header cannot establish a TLS identity.
+        let certificate;
+        let cached = if routing.security.client_cert {
+            certificate = transport.tls.as_ref()
+                .and_then(|tls| tls.fingerprint.as_ref())
+                .and_then(|hash| host.realm.client_identity(hash))
+                .map(security::basic::Identity::certificate);
+            certificate.as_ref()
+        } else {
+            host.sessions.authentication(&session)
+        };
         let basic = routing.security.basic.as_ref();
         let check_security = servlet >= 0 || secures_missing;
         let pending_security = (check_security
@@ -698,51 +822,7 @@ impl Deployment {
         exchange.apply_admission(admission);
         self.store.data_mut().exchange = Some(exchange);
         self.begin_request();
-        let _java = self.store.data().archive.enter_java();
-        #[cfg(target_os = "linux")]
-        let cpu_enter = cpu_start.map(|_| thread_cpu());
-        let started = super::compute::TRACE.then(std::time::Instant::now);
-        let selected = if denied { -1 } else { servlet };
-        let result = if pair && !self.isolated.enabled() && self.isolated.pending.is_empty() && self.compute_exports.is_some() {
-            match self.drive_compute(selected, token, None) {
-                Ok(1) => {
-                    self.park_compute();
-                    if *super::compute::TRACE {
-                        eprintln!("unjw servlet compute=park token={token}");
-                    }
-                    return Ok(None);
-                }
-                result => result.map(|_| ()),
-            }
-        } else {
-            self.handle.call(&mut self.store, (selected, token))
-        };
-        let finished = started.map(|_| std::time::Instant::now());
-        #[cfg(target_os = "linux")]
-        let cpu_exit = cpu_enter.map(|_| thread_cpu());
-        let work = self.finish_dispatch(token, result);
-        let finish_time = finished.map(|end| end.elapsed());
-        if let Some(counters) = &mut self.host_calls {
-            counters.report(&mut self.store);
-        }
-        #[cfg(target_os = "linux")]
-        if let (Some(start), Some(enter), Some(exit)) = (cpu_start, cpu_enter, cpu_exit) {
-            let done = thread_cpu();
-            eprintln!(
-                "unjw servlet token={token} setup_cpu_us={} guest_cpu_us={} finish_cpu_us={}",
-                (enter - start).as_micros(),
-                (exit - enter).as_micros(),
-                (done - exit).as_micros(),
-            );
-        }
-        if let (Some(start), Some(end), Some(finish)) = (started, finished, finish_time) {
-            eprintln!(
-                "unjw servlet token={token} guest_us={} finish_us={}",
-                (end - start).as_micros(),
-                finish.as_micros(),
-            );
-        }
-        Ok(work)
+        Ok(Some((if denied { -1 } else { servlet }, token)))
     }
 
     fn finish_dispatch(&mut self, token: i64, result: wasmtime::Result<()>) -> Option<Work> {
@@ -887,8 +967,8 @@ struct Exchange {
     async_allowed: bool,
     can_start_async: bool,
     async_generation: i64,
-    async_cycle: Option<asynchronous::Cycle>,
-    async_dispatch_cycle: Option<asynchronous::Cycle>,
+    async_cycle: Option<Box<asynchronous::Cycle>>,
+    async_dispatch_cycle: Option<Box<asynchronous::Cycle>>,
     async_original: Option<RequestPath>,
     upgrade: upgrade::State,
 }
@@ -897,6 +977,11 @@ enum RedirectBody {
     Keep,
     Empty,
     ContextDefault,
+}
+
+fn verb_tag(method: &str) -> i32 {
+    abi::SERVLET_VERBS.iter().position(|verb| *verb == method)
+        .map_or(0, |index| index as i32 + 1)
 }
 
 impl Exchange {
@@ -1431,6 +1516,19 @@ impl RequestBody {
 }
 
 fn link(linker: &mut Linker<Host>) -> wasmtime::Result<()> {
+    linker.func_wrap(
+        abi::MODULE,
+        Import::ServletClientCertificates.name(),
+        |mut caller: Caller<'_, Host>, token: i64, array: GuestArray,
+         template: wasmtime::Rooted<wasmtime::StructRef>| -> wasmtime::Result<Option<GuestArray>> {
+            let Some(tls) = active(&mut caller, token).and_then(|exchange| exchange.tls.clone())
+                .filter(|tls| !tls.certificates.is_empty()) else {
+                return Ok(None);
+            };
+            archive::certificate_array(&mut caller, &array, &template, tls.certificates.clone())
+                .map(Some)
+        },
+    )?;
     compute::link(linker)?;
     parameters::link(linker)?;
     request_headers::link(linker)?;
@@ -1502,11 +1600,7 @@ fn link(linker: &mut Linker<Host>) -> wasmtime::Result<()> {
         Import::ServletDispatchMethod.name(),
         |mut caller: Caller<'_, Host>, token: i64| {
             active(&mut caller, token)
-                .and_then(|exchange| {
-                    let method = exchange.dispatch_method().as_str();
-                    abi::SERVLET_VERBS.iter().position(|verb| *verb == method)
-                })
-                .map_or(0, |index| index as i32 + 1)
+                .map_or(0, |exchange| verb_tag(exchange.dispatch_method().as_str()))
         },
     )?;
     linker.func_wrap(
@@ -1734,22 +1828,6 @@ fn link(linker: &mut Linker<Host>) -> wasmtime::Result<()> {
     Ok(())
 }
 
-fn try_narrow_ascii(units: &[u16], dst: &mut [u8]) -> bool {
-    // The scalar encoder otherwise checks each code unit separately.
-    // Validate each group before narrowing so a failed conversion can
-    // still be repeated with the selected charset, including surrogates.
-    assert_eq!(units.len(), dst.len());
-    let (groups, tail) = units.as_chunks::<8>();
-    let (out, rest) = dst.as_chunks_mut::<8>();
-    for (&[a, b, c, d, e, f, g, h], chunk) in groups.iter().zip(out) {
-        if (a | b | c | d | e | f | g | h) > 127 {
-            return false;
-        }
-        *chunk = [a as u8, b as u8, c as u8, d as u8, e as u8, f as u8, g as u8, h as u8];
-    }
-    encoding_rs::mem::copy_basic_latin_to_ascii(tail, rest) == tail.len()
-}
-
 fn write_guest_chars(
     caller: &mut Caller<'_, Host>,
     token: i64,
@@ -1758,58 +1836,28 @@ fn write_guest_chars(
     length: u32,
     mode: i32,
 ) -> wasmtime::Result<bool> {
-    let fast_ascii = active(caller, token).is_some_and(|exchange| {
-        exchange.pending_error.is_none()
-            && !exchange.closed
-            && exchange.encoding.can_encode_fast_ascii()
-    });
-    let mut start = 0usize;
-    let total = length as usize;
-    if fast_ascii {
-        // Move the first chunk directly into an empty response. Keep large
-        // scratch buffers off the stack, including on Wasm continuations.
-        let mut ascii = vec![0u8; total.min(COPY_SIZE)];
-        while start < total {
-            let count = (total - start).min(COPY_SIZE);
-            let is_ascii =
-                array.with_i16_range(&mut *caller, offset + start as u32, count, |units| {
-                    try_narrow_ascii(units, &mut ascii[..count])
-                })?;
-            if !is_ascii {
-                // Fall back to full charset encoding for the remaining slice.
-                let mut units = vec![0u16; total - start];
-                array.copy_i16_range_to_slice(&mut *caller, offset + start as u32, &mut units)?;
-                return write_text(caller, token, &units, mode);
-            }
-            let accepted = active(caller, token).is_some_and(|exchange| {
-                if start == 0 && count == total && exchange.body.is_empty() {
-                    exchange.write_owned_bytes(std::mem::take(&mut ascii))
-                } else {
-                    exchange.write_bytes(&ascii[..count])
-                }
-            });
-            if !accepted || !flush_pending(caller, token)? {
-                return Ok(false);
-            }
-            start += count;
-        }
-        if mode == 1 {
-            let newline: &[u8] = if cfg!(windows) { b"\r\n" } else { b"\n" };
-            let accepted =
-                active(caller, token).is_some_and(|exchange| exchange.write_bytes(newline));
-            return Ok(accepted && flush_pending(caller, token)?);
-        }
-        return Ok(true);
-    }
-    if total == 0 {
+    if length == 0 {
         return write_text(caller, token, &[], mode);
     }
-    let mut chunk = vec![0u16; total.min(COPY_SIZE)];
+    let mut start = 0usize;
+    let total = length as usize;
     while start < total {
         let count = (total - start).min(COPY_SIZE);
-        array.copy_i16_range_to_slice(&mut *caller, offset + start as u32, &mut chunk[..count])?;
-        let accepted =
-            active(caller, token).is_some_and(|exchange| exchange.write(&chunk[..count], mode));
+        let Some(exchange) = active(caller, token) else {
+            return Ok(false);
+        };
+        // The no-GC borrow excludes access to the Store. Move only the
+        // encoder out, restore it before propagating errors or flushing,
+        // and never hold a guest slice across a callback.
+        let writable = exchange.pending_error.is_none() && !exchange.closed;
+        let mut encoding = std::mem::replace(&mut exchange.encoding, ResponseEncoding::new(None));
+        let encoded = array.with_i16_range(&mut *caller, offset + start as u32, count, |units| {
+            if writable { encoding.encode(units) } else { Vec::new() }
+        });
+        let exchange = active(caller, token).expect("no callbacks during guest array access");
+        exchange.encoding = encoding;
+        let bytes = encoded?;
+        let accepted = bytes.is_empty() || exchange.write_owned_bytes(bytes);
         if !accepted || !flush_pending(caller, token)? {
             return Ok(false);
         }

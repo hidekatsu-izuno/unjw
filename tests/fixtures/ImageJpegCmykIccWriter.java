@@ -79,15 +79,18 @@ public class ImageJpegCmykIccWriter {
 
     static byte[] floatingProfile(boolean swap, boolean curves) {
         byte[] base = profile(true, true);
-        byte[][] tables = {curves ? curved(false) : floating(false),
-                curves ? curved(true) : floating(true), matrix(false), matrix(true)};
+        return deviceProfile(base, swap, new int[]{0x44324230, 0x42324430, 0x44324231, 0x42324431},
+                new byte[][]{curves ? curved(false) : floating(false),
+                curves ? curved(true) : floating(true), matrix(false), matrix(true)});
+    }
+
+    static byte[] deviceProfile(byte[] base, boolean swap, int[] tags, byte[][] tables) {
         int start = 212;
         int size = start;
         for (byte[] table : tables) size += table.length;
         ByteBuffer p = ByteBuffer.allocate(size);
         p.put(base, 0, 128).putInt(0, size).putInt(5);
         p.putInt(0x77747074).putInt(192).putInt(20);
-        int[] tags = {0x44324230, 0x42324430, 0x44324231, 0x42324431};
         for (int i = 0; i < tables.length; i++) {
             p.putInt(tags[swap ? i ^ 2 : i]).putInt(start).putInt(tables[i].length);
             start += tables[i].length;
@@ -201,6 +204,17 @@ public class ImageJpegCmykIccWriter {
             if ((i & 1) == 0) data[132 + 3 * 12 + 3] = '2';
             if ((i & 2) == 0) data[132 + 4 * 12 + 3] = '2';
             write("partial" + i + ".jpg", 0, data);
+        }
+        // Supply the integer fallback for one direction only. The other
+        // direction has only a perceptual floating-point transform.
+        for (int i = 0; i < 4; i++) {
+            boolean reverse = (i & 1) != 0;
+            int integer = (reverse ? 0x42324130 : 0x41324230) + (i >> 1);
+            int unused = reverse ? 0x44324232 : 0x42324432;
+            byte[] data = deviceProfile(profile(true, true), false,
+                    new int[]{0x44324230, 0x42324430, integer, unused},
+                    new byte[][]{floating(false), floating(true), stages(true, reverse), matrix(!reverse)});
+            write("partial" + (i + 3) + ".jpg", 0, data);
         }
         write("matrix.jpg", 2, floatingProfile(true, false));
         write("curves.jpg", 0, floatingProfile(false, true));

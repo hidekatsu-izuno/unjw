@@ -436,8 +436,8 @@ fn encode<T>(
     };
     let mut chunk = [0i32; 4096];
     let mut invalid = false;
-    let text = png_text::get(&c, text)?;
-    let bytes = output.encode(&colors, text.as_deref(), |x0, j, pass_step, ncols, row| {
+    let text = png_text::for_output(&mut c, text)?;
+    let bytes = output.encode(&colors, text.as_ref(), |x0, j, pass_step, ncols, row| {
         let step = if ncols == 1 {
             1
         } else {

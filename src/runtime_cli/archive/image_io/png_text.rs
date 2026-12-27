@@ -2,8 +2,38 @@
 //! Store compressed profiles and text as supplied until a tree is requested.
 use super::super::http::char_array;
 use super::*;
+use crate::runtime_cli::MutexExt;
 use std::io::Write;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
+use wasmtime::OwnedRooted;
+
+// Unlike iCCP, the native UnknownChunk node exposes the live byte[].
+// Transfer ownership on first access and keep only the primitive array rooted.
+struct UnknownChunk {
+    name: [u8; 4],
+    after_data: bool,
+    payload: Mutex<Packet>,
+}
+
+enum Packet {
+    Original(Arc<[u8]>),
+    Exposed(OwnedRooted<ArrayRef>),
+}
+
+impl UnknownChunk {
+    fn expose<T>(&self, c: &mut Caller<'_, T>, template: &GuestArray) -> Result<GuestArray> {
+        let mut payload = self.payload.lock_unpoisoned();
+        match &*payload {
+            Packet::Exposed(array) => Ok(array.to_rooted(c)),
+            Packet::Original(bytes) => {
+                let array = bytes_array(&mut *c, template, bytes)?;
+                *payload = Packet::Exposed(array.to_owned_rooted(c)?);
+                Ok(array)
+            }
+        }
+    }
+}
+
 use unjw::wasm::archive_runtime::zoned_date_time as time;
 use wasmtime::error::Context;
 
@@ -12,6 +42,7 @@ const LIMIT: usize = 262_144;
 
 #[derive(Default)]
 pub(super) struct Text {
+    unknown: Vec<UnknownChunk>,
     profile: Option<(bool, NamedPacket)>,
     suggested: Option<NamedPacket>,
     background: Option<Background>,
@@ -216,6 +247,7 @@ impl Text {
         let mut chunks = data.get(8..)?;
         let mut text = Text::default();
         let mut palette = None;
+        let mut after_data = false;
         while let Some(header) = chunks.get(..8) {
             let name = &header[4..];
             if name == b"IEND" || (release < 11 && name == b"IDAT") {
@@ -283,6 +315,18 @@ impl Text {
                         u32::from_be_bytes(bytes[4 * i..4 * i + 4].try_into().unwrap())
                     }));
                 }
+                b"IDAT" => after_data = true,
+                b"pHYs" | b"tRNS" | b"iTXt" | b"tEXt" | b"zTXt" => {}
+                _ if name[0].is_ascii_lowercase()
+                    && name[2].is_ascii_uppercase()
+                    && name.iter().all(u8::is_ascii_alphabetic) =>
+                {
+                    text.unknown.push(UnknownChunk {
+                        name: name.try_into().ok()?,
+                        after_data,
+                        payload: Mutex::new(Packet::Original(packet.into())),
+                    });
+                }
                 _ => {}
             }
             let Some(group) = NAMES.iter().position(|n| n == name) else {
@@ -314,7 +358,8 @@ impl Text {
             }
             text.groups[group].push(packet.to_vec());
         }
-        let present = text.modified.is_some()
+        let present = !text.unknown.is_empty()
+            || text.modified.is_some()
             || text.profile.is_some()
             || text.suggested.is_some()
             || text.significant.is_some()
@@ -431,6 +476,12 @@ impl Text {
                 self.profile.as_ref()?;
             }
             HISTOGRAM => result[0] = (self.histogram.as_ref()?.1.len() / 2) as i32,
+            UNKNOWN => {
+                if self.unknown.is_empty() {
+                    return None;
+                }
+                result[0] = self.unknown.len().try_into().ok()?;
+            }
             n if n >= FIRST_HISTOGRAM_ENTRY => {
                 let offset = ((n - FIRST_HISTOGRAM_ENTRY) as usize).checked_mul(2)?;
                 let pair = self.histogram.as_ref()?.1.get(offset..)?.get(..2)?;
@@ -469,10 +520,54 @@ impl Text {
     }
 }
 
-pub(super) fn get<T>(
-    c: &Caller<'_, T>,
+// Freeze guest edits before starting the row callbacks that borrow the store.
+pub(super) struct OutputMetadata {
+    pub(super) text: Arc<Text>,
+    chunks: Vec<([u8; 4], bool, Arc<[u8]>)>,
+}
+
+impl OutputMetadata {
+    pub(super) fn write_chunks<W: Write>(
+        &self,
+        writer: &mut png::Writer<W>,
+        after_data: bool,
+    ) -> Result<()> {
+        for (name, after, bytes) in &self.chunks {
+            if *after == after_data {
+                writer.write_chunk(png::chunk::ChunkType(*name), bytes)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+pub(super) fn for_output<T>(
+    caller: &mut Caller<'_, T>,
     handle: Option<Rooted<ExternRef>>,
-) -> Result<Option<Arc<Text>>> {
+) -> Result<Option<OutputMetadata>> {
+    let Some(text) = get(caller, handle)? else {
+        return Ok(None);
+    };
+    let mut chunks = Vec::new();
+    for chunk in &text.unknown {
+        // IDAT is re-encoded. Only copy ancillary chunks marked safe to copy.
+        if !chunk.name[3].is_ascii_lowercase() {
+            continue;
+        }
+        let bytes = match &*chunk.payload.lock_unpoisoned() {
+            Packet::Original(bytes) => Arc::clone(bytes),
+            Packet::Exposed(array) => {
+                let array = array.to_rooted(&mut *caller);
+                let len = array.len(&*caller)? as usize;
+                array.with_i8_range(&mut *caller, 0, len, |bytes| Arc::<[u8]>::from(bytes))?
+            }
+        };
+        chunks.push((chunk.name, chunk.after_data, bytes));
+    }
+    Ok(Some(OutputMetadata { text, chunks }))
+}
+
+fn get<T>(c: &Caller<'_, T>, handle: Option<Rooted<ExternRef>>) -> Result<Option<Arc<Text>>> {
     let Some(handle) = handle else {
         return Ok(None);
     };
@@ -509,6 +604,17 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          -> Result<GuestArray> {
             let text = get(&c, Some(handle))?.context("missing PNG text")?;
             use unjw::wasm::archive_runtime::image_storage::png_fields;
+            if group == png_fields::UNKNOWN {
+                let chunk = text
+                    .unknown
+                    .get(index as usize)
+                    .context("PNG chunk index")?;
+                return match column {
+                    0 => char_array(&mut c, &template, chunk.name.into_iter().map(u16::from)),
+                    1 => chunk.expose(&mut c, &template),
+                    _ => Err(wasmtime::format_err!("invalid PNG chunk field")),
+                };
+            }
             if matches!(group, png_fields::PROFILE | png_fields::SUGGESTED) {
                 let packet = if group == png_fields::PROFILE {
                     &text.profile.as_ref().context("missing PNG profile")?.1

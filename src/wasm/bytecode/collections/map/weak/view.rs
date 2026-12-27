@@ -99,7 +99,7 @@ pub(super) fn has_next<R: Read + Seek>(
     code.extend([W::LocalTee(ENTRY), W::RefIsNull, W::If(BlockType::Empty)]);
     read(class, BUCKET, 0, code);
     code.extend([W::LocalTee(INDEX), W::I32Eqz, W::If(BlockType::Empty)]);
-    put_local(class, CURRENT_KEY, W::RefNull(NULL_REF), code);
+    // Exhaustion leaves the last successful next() eligible for remove().
     code.extend([W::I32Const(0), W::Return, W::End]);
     receiver(class, 0, code);
     code.extend([

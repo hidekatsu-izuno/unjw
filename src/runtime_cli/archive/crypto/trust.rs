@@ -825,7 +825,7 @@ pub(super) fn link<T: 'static>(
     keys::link(linker)
 }
 
-pub(in crate::runtime_cli::archive) fn certificate_array<T, Cert: Send + Sync + 'static>(
+pub(in crate::runtime_cli) fn certificate_array<T, Cert: Send + Sync + 'static>(
     caller: &mut Caller<'_, T>,
     array: &GuestArray,
     template: &Rooted<StructRef>,

@@ -1217,6 +1217,7 @@ impl Class {
                 PAYLOAD,
                 PAYLOAD,
                 PAYLOAD,
+                ValType::I32, // Initial HTTP verb, zero for ordinary dispatch.
             ],
             Self::WebConnectionImpl => &[ValType::I64, PAYLOAD, PAYLOAD],
             Self::ConnectionImpl => &[PAYLOAD, PAYLOAD, ValType::I32],

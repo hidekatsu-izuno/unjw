@@ -2,7 +2,7 @@
 
 mod configuration;
 mod counted;
-mod delegated;
+pub(in crate::wasm::bytecode) mod delegated;
 mod execute;
 pub(super) mod fork_join;
 pub(in crate::wasm::bytecode) mod fork_queue;

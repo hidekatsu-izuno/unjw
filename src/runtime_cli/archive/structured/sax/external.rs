@@ -45,7 +45,7 @@ pub(super) fn parse<T: 'static>(
 
 // Look only at the prolog. Replay every byte, including comments and PIs,
 // and stop at the first ordinary element without reading the document body.
-pub(super) fn doctype(input: &mut impl BufRead, prefix: &mut Vec<u8>) -> io::Result<Option<usize>> {
+pub(in super::super) fn doctype(input: &mut impl BufRead, prefix: &mut Vec<u8>) -> io::Result<Option<usize>> {
     let mut head = input.fill_buf()?.trim_ascii_start();
     if head.starts_with(b"<?xml")
         && let Some(stop) = head.windows(2).position(|s| s == b"?>")
@@ -131,7 +131,7 @@ pub(super) fn attributes(
 
 // Stop on the unquoted end of the tag or DTD. Comments, CDATA and
 // processing instructions are opaque to entity expansion.
-fn markup(input: &mut impl BufRead, out: &mut Vec<u8>, dtd: bool) -> io::Result<()> {
+pub(in super::super) fn markup(input: &mut impl BufRead, out: &mut Vec<u8>, dtd: bool) -> io::Result<()> {
     let mut quote = 0;
     let mut subset = false;
     let mut close: Option<&[u8]> = None;

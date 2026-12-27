@@ -18,6 +18,14 @@ pub(in crate::wasm::bytecode) fn invalid<R: Read + Seek>(
         W::Throw(TAG),
         W::End,
     ];
+    code.extend([
+        W::LocalGet(0),
+        W::I32Const(Reason::ReturnConflict as i32),
+        W::I32Eq,
+        W::If(BlockType::Empty),
+    ]);
+    exceptions::throw_new_with_message(invalid, W::LocalGet(3), &mut code);
+    code.push(W::End);
     for (reason, text) in [
         (
             Reason::PrivateLoader,
@@ -142,7 +150,7 @@ pub(in crate::wasm::bytecode) fn invalid<R: Read + Seek>(
         message.extend([
             W::LocalGet(2),
             W::Call(name),
-            W::LocalTee(3),
+            W::LocalTee(4),
             W::RefIsNull,
             W::If(BlockType::Result(PAYLOAD)),
             W::LocalGet(2),
@@ -155,7 +163,7 @@ pub(in crate::wasm::bytecode) fn invalid<R: Read + Seek>(
             )?),
             W::Else,
             W::Call(quote),
-            W::LocalGet(3),
+            W::LocalGet(4),
             W::Call(quote),
             W::Call(linker.concatenate_strings(3)),
             W::End,
@@ -205,7 +213,7 @@ pub(in crate::wasm::bytecode) fn invalid<R: Read + Seek>(
     code.push(W::End);
     Ok((
         Signature {
-            params: vec![Value::Int, Value::Ref(OBJECT), Value::Ref(OBJECT)],
+            params: vec![Value::Int, Value::Ref(OBJECT), Value::Ref(OBJECT), Value::Ref(OBJECT)],
             result: None,
         },
         Body::new([PAYLOAD], code),

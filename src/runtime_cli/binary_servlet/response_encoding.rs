@@ -8,6 +8,43 @@ use crate::runtime_cli::archive::{TextEncoding, http::charset_parameter};
 
 use super::{Exchange, GuestArray, Host, active, parameters::guest_units, response_output::Mode};
 
+// One short, validated value per Store. Only the parse result is reusable.
+// Writer selection, locale and explicit encoding remain request-local.
+#[derive(Clone)]
+pub(super) struct MediaType {
+    header: HeaderValue,
+    charset: Option<Vec<u16>>,
+    canonical_charset: bool,
+}
+
+impl MediaType {
+    fn parse(text: &str) -> Option<Self> {
+        let header = HeaderValue::from_str(text).ok()?;
+        let label = charset_parameter(text);
+        let canonical_charset = label.is_some_and(|label| {
+            text.split_once(';').is_some_and(|(_, field)| {
+                field.strip_prefix("charset=") == Some(label)
+            })
+        });
+        Some(Self {
+            header,
+            charset: label.map(|label| label.encode_utf16().collect()),
+            canonical_charset,
+        })
+    }
+
+    fn cached(slot: &mut Option<Self>, text: &str) -> Option<Self> {
+        if let Some(parsed) = slot
+            && parsed.header.as_bytes() == text.as_bytes()
+        {
+            return Some(parsed.clone());
+        }
+        let parsed = Self::parse(text)?;
+        *slot = Some(parsed.clone());
+        Some(parsed)
+    }
+}
+
 pub(super) struct ResponseEncoding {
     default: Option<Vec<u16>>,
     label: Option<Vec<u16>>,
@@ -33,12 +70,22 @@ pub(super) fn link(linker: &mut Linker<Host>) -> Result<()> {
                 if len <= 128 {
                     let mut ascii = [0u8; 128];
                     let is_ascii = array.with_i16_range(&mut caller, 0, len, |units| {
-                        super::try_narrow_ascii(units, &mut ascii[..len])
+                        encoding_rs::mem::copy_basic_latin_to_ascii(units, &mut ascii) == len
                     })?;
                     if is_ascii {
                         let text = std::str::from_utf8(&ascii[..len]).expect("ASCII media type");
-                        return Ok(active(&mut caller, token)
-                            .map_or(0, |exchange| i32::from(exchange.set_content_type(Some(text)))));
+                        let host = caller.data_mut();
+                        let Some(exchange) = host.exchange.as_mut().filter(|e| e.token == token) else {
+                            return Ok(0);
+                        };
+                        if exchange.is_committed() || exchange.including() {
+                            return Ok(1);
+                        }
+                        let Some(parsed) = MediaType::cached(&mut host.media_type, text) else {
+                            return Ok(0);
+                        };
+                        exchange.apply_media_type(parsed);
+                        return Ok(1);
                     }
                 }
             }
@@ -102,14 +149,6 @@ impl ResponseEncoding {
         self.pending_high.is_some()
     }
 
-    pub(super) fn can_encode_fast_ascii(&self) -> bool {
-        self.pending_high.is_none()
-            && matches!(
-                self.writer.unwrap_or(TextEncoding::Latin1),
-                TextEncoding::Utf8 | TextEncoding::Ascii | TextEncoding::Latin1
-            )
-    }
-
     pub(super) fn encode(&mut self, units: &[u16]) -> Vec<u8> {
         let Some((&last, rest)) = units.split_last() else {
             return Vec::new();
@@ -131,54 +170,9 @@ impl ResponseEncoding {
             } else {
                 units
             };
-            let mut out = Vec::with_capacity(units.len());
-            let mut off = 0usize;
-            while off + 16 <= units.len() {
-                let s = &units[off..off + 16];
-                let or = s[0]
-                    | s[1]
-                    | s[2]
-                    | s[3]
-                    | s[4]
-                    | s[5]
-                    | s[6]
-                    | s[7]
-                    | s[8]
-                    | s[9]
-                    | s[10]
-                    | s[11]
-                    | s[12]
-                    | s[13]
-                    | s[14]
-                    | s[15];
-                if or < 0x80 {
-                    out.extend_from_slice(&[
-                        s[0] as u8,
-                        s[1] as u8,
-                        s[2] as u8,
-                        s[3] as u8,
-                        s[4] as u8,
-                        s[5] as u8,
-                        s[6] as u8,
-                        s[7] as u8,
-                        s[8] as u8,
-                        s[9] as u8,
-                        s[10] as u8,
-                        s[11] as u8,
-                        s[12] as u8,
-                        s[13] as u8,
-                        s[14] as u8,
-                        s[15] as u8,
-                    ]);
-                    off += 16;
-                } else {
-                    break;
-                }
-            }
-            while off < units.len() && units[off] < 0x80 {
-                out.push(units[off] as u8);
-                off += 1;
-            }
+            let mut out = vec![0; units.len()];
+            let off = encoding_rs::mem::copy_basic_latin_to_ascii(units, &mut out);
+            out.truncate(off);
             if off == units.len() {
                 return out;
             }
@@ -333,30 +327,27 @@ impl Exchange {
             self.headers.remove(header::CONTENT_TYPE);
             return true;
         };
-        let Ok(header) = HeaderValue::from_str(content_type) else {
+        let Some(parsed) = MediaType::parse(content_type) else {
             return false;
         };
-        let charset = charset_parameter(content_type);
-        if self.output != Mode::Writer
-            && let Some(label) = charset
-        {
-            self.encoding.label = Some(label.encode_utf16().collect());
-            self.encoding.explicit = true;
-        }
-        // A single canonical charset needs no stripping and rebuilding.
-        // Once the writer is selected its encoding must still take precedence.
-        let canonical = match charset {
+        self.apply_media_type(parsed);
+        true
+    }
+
+    fn apply_media_type(&mut self, parsed: MediaType) {
+        let canonical = match parsed.charset {
             None => self.encoding.label.is_none(),
-            Some(label) => self.output != Mode::Writer
-                && content_type.split_once(';').is_some_and(|(_, field)| {
-                    field.strip_prefix("charset=") == Some(label)
-                }),
+            Some(label) if self.output != Mode::Writer => {
+                self.encoding.label = Some(label);
+                self.encoding.explicit = true;
+                parsed.canonical_charset
+            }
+            Some(_) => false,
         };
-        self.headers.insert(header::CONTENT_TYPE, header);
+        self.headers.insert(header::CONTENT_TYPE, parsed.header);
         if !canonical {
             self.update_content_type();
         }
-        true
     }
 
     fn update_content_type(&mut self) {
@@ -408,4 +399,21 @@ fn without_charset(content_type: &str) -> String {
         }
     }
     value
+}
+
+#[test]
+fn media_type_cache_preserves_spelling_and_rejects_invalid_values() {
+    let mut slot = None;
+    for text in ["text/plain;charset=utf-8", "text/plain;charset=UTF-8"] {
+        for _ in 0..2 {
+            let parsed = MediaType::cached(&mut slot, text).unwrap();
+            assert_eq!(parsed.header.as_bytes(), text.as_bytes());
+            assert!(parsed.canonical_charset);
+            assert_eq!(String::from_utf16(&parsed.charset.unwrap()).unwrap(), text.split_once('=').unwrap().1);
+        }
+        assert!(MediaType::cached(&mut slot, "text/plain\r\n").is_none());
+    }
+    let quoted = MediaType::cached(&mut slot, "text/plain; charset=\"UTF-8\"").unwrap();
+    assert!(!quoted.canonical_charset);
+    assert!(MediaType::cached(&mut slot, "text/plain").unwrap().charset.is_none());
 }

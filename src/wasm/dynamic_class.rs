@@ -31,6 +31,8 @@ pub enum CompileEntry<'a> {
     BuiltinReflection(&'a BuiltinReflectiveMethod),
     Invocation(Invocation<'a>),
     Proxy(RuntimeProxy<'a>),
+    /// Caller can throw ProxyConflict in the requesting image.
+    CheckedProxy(RuntimeProxy<'a>),
     ProxyDefault(ProxyDefault<'a>),
     StaticField(usize),
     Metadata(ReflectionMetadata),
@@ -143,6 +145,8 @@ pub enum BuiltinAbi {
     Portable,
     SharedMirrors,
     SharedState,
+    /// Auxiliary images must resolve the same optional API as their caller.
+    SharedStateWithTelemetry,
 }
 
 pub struct BuiltinStaticField {
@@ -414,6 +418,17 @@ pub struct LambdaShape {
     pub owner: String,
 }
 
+#[derive(Debug)]
+pub struct ProxyConflict(pub String);
+
+impl std::fmt::Display for ProxyConflict {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for ProxyConflict {}
+
 #[derive(Clone, Copy)]
 pub struct RuntimeProxy<'a> {
     pub interfaces: &'a [ProxyInterface],
@@ -422,9 +437,19 @@ pub struct RuntimeProxy<'a> {
 }
 
 pub fn compile_builtin_proxy(target: JavaVersion, proxy: RuntimeProxy<'_>) -> Result<Vec<u8>> {
+    compile_builtin_proxy_with_diagnostics(target, proxy, false, BuiltinAbi::SharedState)
+}
+
+/// New callers can report incompatible return types without instantiating a proxy image.
+pub fn compile_builtin_proxy_with_diagnostics(
+    target: JavaVersion,
+    proxy: RuntimeProxy<'_>,
+    checked: bool,
+    abi: BuiltinAbi,
+) -> Result<Vec<u8>> {
     let jar = ZipWriter::new(Cursor::new(Vec::new())).finish()?;
     let archive = BinaryArchive::open(jar, target, false)?;
-    super::bytecode::link::compile_builtin_proxy(archive, target, proxy)
+    super::bytecode::link::compile_builtin_proxy(archive, target, proxy, checked, abi)
 }
 
 #[derive(Clone, Copy)]
@@ -742,6 +767,7 @@ pub enum ProxyRejection {
     PrivateLoader = 7,
     PrivatePackage = 8,
     ModuleAccess = 9,
+    ReturnConflict = 10,
 }
 
 pub const PROXY_CLASS_KIND: i32 = 64;

@@ -22,6 +22,32 @@ mkdir -m 700 "$work/cache"
 compare() {
     local expected=$1
     shift
+    if [[ $1 == *.wasm ]]; then
+        python3 - "$1" "$expected" <<'PYTHON'
+import sys
+
+def uint(f):
+    n = 0
+    for shift in range(0, 35, 7):
+        b = f.read(1)[0]
+        n |= (b & 127) << shift
+        if b < 128:
+            return n
+    raise ValueError("invalid section length")
+
+markers = []
+with open(sys.argv[1], "rb") as f:
+    f.seek(8)
+    while section := f.read(1):
+        size = uint(f)
+        end = f.tell() + size
+        if section == b"\x00" and f.read(uint(f)) == b"unjw.otel-api-v1":
+            markers.append(end - f.tell())
+        f.seek(end)
+if markers != ([0] if sys.argv[2] == "runtime" else []):
+    raise SystemExit(f"unexpected provider marker in {sys.argv[1]}: {markers}")
+PYTHON
+    fi
     "$cli" run --allow-dir "" --aot-cache-dir "$work/cache" "$@" >"$work/actual"
     diff -u "$work/$expected" "$work/actual"
     echo "PASS $expected ($*)"

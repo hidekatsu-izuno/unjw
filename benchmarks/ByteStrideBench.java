@@ -11,7 +11,7 @@ public final class ByteStrideBench {
 
     public static void main(String[] args) {
         for (int step : new int[] {2, 3, 7, 16}) {
-            for (int count : new int[] {4096, 8192, 16384, 32768, 65536}) {
+            for (int count : new int[] {2048, 4096, 8192, 16384, 32768, 65536}) {
                 int stop = 3 + count * step;
                 byte[] data = new byte[stop + 8];
                 Arrays.fill(data, (byte) 73);

@@ -571,7 +571,7 @@ pub(in crate::wasm::bytecode) fn path<R: Read + Seek>(
     ))
 }
 
-pub(in crate::wasm::bytecode) use loader::candidate;
+pub(in crate::wasm::bytecode) use loader::{bundle_constructor, candidate};
 
 // Cache ownership belongs to the caller/loader pair, not the backing file.
 // The same constructor can serve several modules and different locales.

@@ -60,6 +60,8 @@ public class JmxExternalProbe {
             }
         }
         env.put(JMXConnector.CREDENTIALS, new String[]{"probe", "local"});
+        env.put("jmx.remote.x.client.connection.check.period", 0L);
+        env.put("jmx.remote.x.notification.fetch.timeout", 100L);
         client.connect(env);
         try {
             MBeanServerConnection remote = client.getMBeanServerConnection();
@@ -81,6 +83,21 @@ public class JmxExternalProbe {
             for (int i = 0; listener.value == null && i < 200; i++) Thread.sleep(25);
             if (!"counter.add/42".equals(listener.value)) throw new AssertionError(listener.value);
             System.out.println(listener.value);
+            if ("registry".equals(args[1])) {
+                String firstId = client.getConnectionId();
+                listener.value = null;
+                remote.invoke(name, "expire", new Object[0], new String[0]);
+                if (!"remote".equals(remote.getDefaultDomain()) || firstId.equals(client.getConnectionId()))
+                    throw new AssertionError("connection was not replaced");
+                System.out.println("reconnected");
+                // Allow an outstanding fetch on the old stub to finish before
+                // publishing to the new subscription.
+                Thread.sleep(300);
+                System.out.println(remote.invoke(name, "add", new Object[]{1}, new String[]{"int"}));
+                for (int i = 0; listener.value == null && i < 200; i++) Thread.sleep(25);
+                if (!"counter.add/43".equals(listener.value)) throw new AssertionError(listener.value);
+                System.out.println(listener.value);
+            }
             remote.removeNotificationListener(name, listener);
         } finally {
             client.close();

@@ -957,7 +957,20 @@ impl ArrayRef {
         if stride == 1 {
             bytes.fill(value);
         } else {
-            for byte in bytes.iter_mut().step_by(stride) {
+            // Group independent stores under one loop branch. Each block
+            // starts on a stride boundary, including the final partial block.
+            let tail = if let Some(width) = stride.checked_mul(8) {
+                let mut blocks = bytes.chunks_exact_mut(width);
+                for block in &mut blocks {
+                    for lane in 0..8 {
+                        block[lane * stride] = value;
+                    }
+                }
+                blocks.into_remainder()
+            } else {
+                bytes
+            };
+            for byte in tail.iter_mut().step_by(stride) {
                 *byte = value;
             }
         }
@@ -1183,9 +1196,13 @@ impl ArrayRef {
             self.comes_from_same_store(store),
             "attempted to use an array with the wrong store",
         );
-        let field = self.field_ty(store)?;
+        let Some((field, base)) = store.engine().signatures()
+            .array_field_and_base(self.type_index(store)?)
+        else {
+            bail_bug!("invalid array type or layout");
+        };
         ensure!(
-            StorageType::eq(field.element_type(), &expected),
+            field.element_type == expected.to_wasm_storage_type(),
             "array elements must be {expected}"
         );
         let width = match expected {
@@ -1196,7 +1213,7 @@ impl ArrayRef {
             _ => crate::bail!("unsupported numeric storage type"),
         };
         ensure!(
-            !write || field.mutability().is_var(),
+            !write || field.mutable,
             "array elements are not mutable",
         );
         let array = self.arrayref(store)?.unchecked_copy();
@@ -1206,9 +1223,7 @@ impl ArrayRef {
             start <= len && count <= len - start,
             "array range starting at {start} with length {count} exceeds {len}",
         );
-        let offset = self
-            .layout(store)?
-            .base_size
+        let offset = base
             .checked_add(
                 start
                     .checked_mul(width)

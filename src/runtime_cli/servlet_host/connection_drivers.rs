@@ -42,6 +42,7 @@ impl Drivers {
         let (stop, stopped) = oneshot::channel();
         let handle = runtime.handle().clone();
         tokio::task::spawn_blocking(move || {
+            super::report_thread("io");
             let _ = runtime.block_on(stopped);
         });
         self.workers.push((handle.clone(), stop));

@@ -1,7 +1,7 @@
 //! Suspend the streaming parser on demand, keeping Java reads on the caller.
 
 use std::{
-    io::{self, BufReader},
+    io::{self, BufReader, Read},
     sync::mpsc::{Receiver, SyncSender, sync_channel},
     thread::{self, JoinHandle},
 };
@@ -12,6 +12,7 @@ use super::super::xml_input::{Input, Mode};
 use super::position::{Position, Positioned, Tracker};
 
 pub(super) struct Document {
+    pub defaults: super::super::dom::Defaults,
     pub encoding: Option<&'static str>,
     pub scheme: Option<String>,
     pub version: Option<String>,
@@ -22,6 +23,7 @@ pub(super) enum Message {
     Read,
     Start(Document, Position),
     Event(XmlEvent, Position),
+    Dtd(String, Position),
     Error(String, Position),
 }
 
@@ -136,7 +138,18 @@ fn parse(
     let mut depth: usize = 0;
     let mut pending = String::new();
     let mut pending_position = Position::UNKNOWN;
-    let source = Positioned::new(BufReader::new(source), tracker);
+    // fastxml skips the DTD. Inspect only the prolog, then replay the same
+    // bytes through the position tracker. Never fetch an external subset.
+    let mut source = BufReader::new(source);
+    let mut prefix = Vec::new();
+    let doctype = super::super::sax::doctype(&mut source, &mut prefix)?;
+    let mut defaults = doctype.and_then(|_| super::super::dom::dtd::defaults(&prefix));
+    let mut declaration = doctype.map(|start| {
+        let mut end = Position::START;
+        end.advance(&prefix);
+        (start, end)
+    });
+    let source = Positioned::new(prefix.as_slice().chain(source), tracker);
     Parser::from_reader(source).for_each_event(|event| {
         let position = tracker.position(matches!(event, XmlEvent::Text(_)), characters);
         if !started {
@@ -159,6 +172,7 @@ fn parse(
             };
             publish(Message::Start(
                 Document {
+                    defaults: defaults.take(),
                     encoding,
                     scheme,
                     version,
@@ -166,6 +180,19 @@ fn parse(
                 },
                 start,
             ))?;
+        }
+        // The first token after the skipped declaration may itself be a
+        // comment or PI. Compare consumed UTF-16 offsets even on byte input.
+        if let Some((start, mut end)) = declaration
+            && tracker.position(false, true).offset >= end.offset
+        {
+            declaration = None;
+            let text = std::str::from_utf8(&prefix[start..])
+                .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+            if !characters {
+                end.offset = -1;
+            }
+            publish(Message::Dtd(text.to_owned(), end))?;
         }
         match event {
             XmlEvent::Declaration { .. } => return Ok(()),

@@ -223,3 +223,77 @@ impl<T: 'static> Query<T> {
         Ok(())
     }
 }
+
+// Private request Stores only resolve compiler-verified, already linked
+// classes. They have no user loader or observable failed-resolution cache.
+// Every call back into Wasm must use the same async ABI as the handler.
+pub(in crate::runtime_cli) fn link_local<T: Send + 'static>(
+    linker: &mut Linker<T>,
+    state: fn(&mut T) -> &mut Runtime,
+) -> Result<()> {
+    linker.func_wrap_async(
+        MODULE,
+        Import::ResolveClassConstant.name(),
+        move |mut caller,
+              (owner, index, chars, load, access, classify): (
+            Object,
+            i32,
+            GuestArray,
+            Option<Func>,
+            Option<Func>,
+            Option<Func>,
+        )| {
+            Box::new(async move {
+                let id = linkage::linkage_id(&mut caller, state, owner)?
+                    .context("missing class constant owner")?;
+                let index = u16::try_from(index)
+                    .ok()
+                    .filter(|&i| i != 0)
+                    .context("invalid class constant index")?;
+                let class = state(caller.data_mut()).defined_classes.classes[&id]
+                    .class
+                    .clone();
+                let query = Query::new(state, None, owner, chars, [load, access, classify])?;
+                if let Some(value) = query.cached(&mut caller, id, index, class.target())? {
+                    return Ok(value);
+                }
+                let name = class
+                    .class_symbol(index)
+                    .map_err(|e| wasmtime::format_err!("{e:#}"))?;
+                let (loader, origin) =
+                    linkage::symbolic_loader(&mut caller, state, id, name.starts_with('['))?;
+                let name = char_array(&mut caller, &chars, name.encode_utf16())?;
+                let mut found = [Val::AnyRef(None)];
+                origin
+                    .unwrap_or(query.load)
+                    .call_async(
+                        &mut caller,
+                        &[
+                            Val::AnyRef(Some(loader.to_anyref().into())),
+                            Val::AnyRef(Some(name.to_anyref().into())),
+                        ],
+                        &mut found,
+                    )
+                    .await?;
+                found[0].ensure_rooted(&mut caller)?;
+                query
+                    .access
+                    .call_async(
+                        &mut caller,
+                        &[Val::AnyRef(Some(owner.to_anyref().into())), found[0]],
+                        &mut [],
+                    )
+                    .await?;
+                let value = found[0]
+                    .unwrap_anyref()
+                    .context("missing resolved class mirror")?
+                    .rooted_struct(&mut caller)?
+                    .context("invalid resolved class mirror")?;
+                let mirror = WeakGcRef::new(&mut caller, value.to_anyref())?;
+                query.save(&mut caller, id, index, Binding::Resolved(mirror))?;
+                Ok(value)
+            }) as Box<dyn Future<Output = Result<Object>> + Send + '_>
+        },
+    )?;
+    Ok(())
+}

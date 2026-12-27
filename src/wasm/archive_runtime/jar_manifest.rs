@@ -267,18 +267,33 @@ pub fn fold(name: &[u16], value: &[u16], version: bool, legacy: bool) -> Vec<u8>
     header.extend_from_slice(b": ");
     header.extend_from_slice(&utf16(value));
     let width = if legacy { 70 } else { 72 };
-    if version || header.len() <= width {
+    if (version || header.len() <= width) && !header.iter().any(|b| matches!(b, b'\r' | b'\n')) {
         header.extend_from_slice(b"\r\n");
         return header;
     }
-    let (first, rest) = header.split_at(width);
-    let mut output = first.to_vec();
-    output.extend_from_slice(b"\r\n");
-    for segment in rest.chunks(width - 1) {
-        output.push(b' ');
-        output.extend_from_slice(segment);
-        output.extend_from_slice(b"\r\n");
+
+    // A physical blank line ends a manifest section. Encode each embedded
+    // newline as a continuation, including empty lines and trailing breaks.
+    // Count the leading space against the byte limit of the next line.
+    let mut output = Vec::with_capacity(header.len() + 2);
+    let mut column = 0;
+    let mut bytes = header.into_iter().peekable();
+    while let Some(byte) = bytes.next() {
+        let newline = matches!(byte, b'\r' | b'\n');
+        if newline || (!version && column == width) {
+            output.extend_from_slice(b"\r\n ");
+            column = 1;
+            if newline {
+                if byte == b'\r' {
+                    bytes.next_if_eq(&b'\n');
+                }
+                continue;
+            }
+        }
+        output.push(byte);
+        column += 1;
     }
+    output.extend_from_slice(b"\r\n");
     output
 }
 

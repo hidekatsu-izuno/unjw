@@ -306,12 +306,25 @@ fn protected(path: &str) -> bool {
         })
 }
 
-#[derive(Clone)]
+type Mapping = Arc<OnceLock<wasmtime::OwnedRooted<EqRef>>>;
+
 pub(super) struct RequestPath {
     // Clones retained by forward and async dispatch refer to the same Java object.
-    mapping_object: Arc<OnceLock<wasmtime::OwnedRooted<EqRef>>>,
+    mapping_object: OnceLock<Mapping>,
     pub(super) query: Option<String>,
     fields: Arc<PathFields>,
+}
+
+impl Clone for RequestPath {
+    fn clone(&self) -> Self {
+        // A clone can precede the first getHttpServletMapping call. Install
+        // one shared identity slot before either dispatch can access it.
+        Self {
+            mapping_object: OnceLock::from(self.mapping_object().clone()),
+            query: self.query.clone(),
+            fields: Arc::clone(&self.fields),
+        }
+    }
 }
 
 impl std::ops::Deref for RequestPath {
@@ -333,6 +346,10 @@ pub(super) struct PathFields {
 }
 
 impl RequestPath {
+    fn mapping_object(&self) -> &Mapping {
+        self.mapping_object.get_or_init(Arc::default)
+    }
+
     pub(super) fn relative_uri(&self) -> &str {
         self.uri
             .strip_prefix(&self.context_path)
@@ -366,7 +383,7 @@ impl RequestPath {
                 None => build(),
             },
             query: query.map(str::to_owned),
-            mapping_object: Arc::default(),
+            mapping_object: OnceLock::new(),
         }
     }
 }
@@ -472,22 +489,28 @@ impl Exchange {
         self.original_path().unwrap_or(&self.view).query.as_deref()
     }
 
-    pub(super) fn parameter_view(&self) -> &std::sync::Arc<super::parameters::ParameterView> {
+    fn dispatch_parameters(&self) -> Option<&Arc<super::parameters::ParameterView>> {
         if let Some(dispatch) = self.dispatches.last() {
-            &dispatch.parameters
-        } else if let Some(cycle) = self
-            .async_dispatch_cycle
-            .as_ref()
-            .or_else(|| self.parked_async_cycle())
-        {
-            &cycle.parameters
-        } else {
-            &self.parameters_state.view
+            return Some(&dispatch.parameters);
         }
+        self.async_dispatch_cycle
+            .as_deref()
+            .or_else(|| self.parked_async_cycle())
+            .map(|cycle| &cycle.parameters)
+    }
+
+    pub(super) fn parameter_view(&self) -> &Arc<super::parameters::ParameterView> {
+        self.dispatch_parameters().unwrap_or_else(|| self.parameters_state.view())
+    }
+
+    pub(super) fn has_parameter_overlay(&self) -> bool {
+        // A scalar lookup on the original request never needs a map.
+        self.dispatch_parameters()
+            .is_some_and(|view| !Arc::ptr_eq(view, self.parameters_state.view()))
     }
 
     fn parked_async_cycle(&self) -> Option<&super::asynchronous::Cycle> {
-        self.async_cycle.as_ref().filter(|_| !self.can_start_async)
+        self.async_cycle.as_deref().filter(|_| !self.can_start_async)
     }
 
     pub(super) fn request_path(&self) -> &RequestPath {
@@ -661,7 +684,7 @@ pub(super) fn link(linker: &mut Linker<Host>) -> wasmtime::Result<()> {
             else {
                 return Ok(None);
             };
-            let object = path.mapping_object.clone();
+            let object = path.mapping_object().clone();
             if let Some(value) = value {
                 let _ = object.set(value.to_owned_rooted(&mut caller)?);
             }
@@ -833,8 +856,11 @@ fn fixed_paths_share_only_routing_fields() {
     let a = make(Some("id=10"));
     let b = make(None);
     assert!(Arc::ptr_eq(&a.fields, &b.fields));
-    assert!(!Arc::ptr_eq(&a.mapping_object, &b.mapping_object));
-    assert!(Arc::ptr_eq(&a.mapping_object, &a.clone().mapping_object));
+    assert!(a.mapping_object.get().is_none());
+    let forwarded = a.clone();
+    assert!(Arc::ptr_eq(a.mapping_object(), forwarded.mapping_object()));
+    assert!(b.mapping_object.get().is_none());
+    assert!(!Arc::ptr_eq(a.mapping_object(), b.mapping_object()));
     assert_eq!(a.query.as_deref(), Some("id=10"));
     assert_eq!(b.query, None);
 }

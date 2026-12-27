@@ -3,6 +3,8 @@
 #[cfg(feature = "compiler")]
 mod binary_component;
 mod connection_drivers;
+mod continuation;
+mod local;
 
 use std::{
     collections::VecDeque,
@@ -75,6 +77,8 @@ pub(super) fn serve(
     tls: Option<Tls>,
     cache: Option<&super::aot_cache::Cache>,
 ) -> Result<()> {
+    let mut realm = realm;
+    realm.client_tls = tls.as_ref().is_some_and(|listener| listener.1);
     let routes = binary_servlet::routes(bytes);
     let mut builder = tokio::runtime::Builder::new_multi_thread();
     if routes.is_some() {
@@ -104,7 +108,7 @@ pub(super) fn serve(
                         cache,
                     )
                 })?;
-                let runner = BinaryRunner::spawn(instance);
+                let runner = BinaryRunner::spawn(instance, tls.is_none());
                 let worker = runner.worker();
                 (Serving::Binary(worker), Some(runner))
             } else {
@@ -221,6 +225,8 @@ pub(super) fn serve(
                     }
                 }
             };
+            #[cfg(target_os = "linux")]
+            binary_servlet::timing::report();
             result.and(stopped)
         })
 }
@@ -280,7 +286,7 @@ async fn serve_client<S>(
                 if let Ok(permit) = worker.admission.clone().try_acquire_owned() {
                     let (route, _) = prepared.unwrap();
                     let reply = publish_binary(
-                        &worker.tx,
+                        worker,
                         request.map(RequestBodyKind::Hyper),
                         Some(upgrade),
                         transport,
@@ -340,7 +346,10 @@ async fn serve_client<S>(
                 drive!(builder.serve_connection(io, service)).map_err(Into::into)
             }
             None => {
-                let builder = Builder::new(TokioExecutor::new());
+                let mut builder = Builder::new(TokioExecutor::new());
+                // Coalesce HTTP/1 headers and data in Hyper's write buffer.
+                // HTTP/2 and upgrades retain their own framing.
+                builder.http1().writev(false);
                 drive!(builder.serve_connection_with_upgrades(io, service))
             }
         }
@@ -442,6 +451,7 @@ impl Candidate {
 // Move the request through both queues and any helper handoff in one box.
 // Keep the admission permit with the request until dispatch starts.
 struct QueuedRequest {
+    barrier: Option<local::Barrier>,
     candidate: Option<Candidate>,
     permit: OwnedSemaphorePermit,
     timing: Option<RequestTiming>,
@@ -454,6 +464,7 @@ impl QueuedRequest {
         Box<binary_servlet::Incoming<RequestBodyKind>>,
         Option<mpsc::UnboundedSender<binary_servlet::Handshake>>,
     ) {
+        drop(self.barrier);
         drop(self.permit);
         if let Some(t) = self.timing {
             eprintln!(
@@ -478,7 +489,7 @@ enum WorkerCommand {
 // running exchange can resume ahead of queued requests, but after one
 // such promotion the oldest waiting request gets the next turn.
 struct WorkerInbox {
-    rx: std::sync::mpsc::Receiver<WorkerCommand>,
+    rx: Option<std::sync::mpsc::Receiver<WorkerCommand>>,
     waiting: VecDeque<WorkerCommand>,
     promoted: bool,
 }
@@ -486,7 +497,7 @@ struct WorkerInbox {
 impl WorkerInbox {
     fn new(rx: std::sync::mpsc::Receiver<WorkerCommand>) -> Self {
         Self {
-            rx,
+            rx: Some(rx),
             waiting: VecDeque::new(),
             promoted: false,
         }
@@ -519,7 +530,7 @@ impl WorkerInbox {
         &mut self,
         first: i64,
         route: i32,
-        pending: &[(i64, Option<i64>)],
+        pending: &[binary_servlet::PendingBatch],
     ) -> Option<(i64, Box<binary_servlet::Incoming<RequestBodyKind>>)> {
         let eligible = |command: &WorkerCommand| {
             let WorkerCommand::Handle(job) = command else {
@@ -529,7 +540,7 @@ impl WorkerInbox {
             let id = candidate.socket;
             (candidate.unbound && id != first
                 && job.input.prepared.route_index() == Some(route)
-                && !pending.iter().any(|&(a, b)| a == id || b == Some(id)))
+                && !pending.iter().any(|batch| batch.contains(id)))
                 .then_some(id)
         };
         let second = eligible(self.waiting.front()?)?;
@@ -544,9 +555,9 @@ impl WorkerInbox {
 
     fn recv(&mut self) -> Option<WorkerCommand> {
         if self.waiting.is_empty() {
-            // Only the blocking owner consumes commands. Park it directly
+            // Only the owner may block on the channel. Park it directly
             // without entering a Tokio executor. Replies still wake async I/O.
-            let next = self.rx.recv().ok()?;
+            let next = self.rx.as_ref().unwrap().recv().ok()?;
             if !matches!(next, WorkerCommand::Handle(_)) {
                 return Some(next);
             }
@@ -555,7 +566,7 @@ impl WorkerInbox {
         // Every deferred Handle keeps its permit, bounding lookahead to
         // MAX_QUEUED_REQUESTS plus at most one ordering barrier.
         if !self.promoted && matches!(self.waiting.back(), Some(WorkerCommand::Handle(_))) {
-            while let Ok(command) = self.rx.try_recv() {
+            while let Ok(command) = self.rx.as_ref().unwrap().try_recv() {
                 match command {
                     WorkerCommand::Run(_) => {
                         self.promoted = true;
@@ -576,6 +587,7 @@ impl WorkerInbox {
 
 #[derive(Clone)]
 pub(in crate::runtime_cli) struct BinaryWorker {
+    local: Option<Arc<local::Pool>>,
     tx: std::sync::mpsc::Sender<WorkerCommand>,
     admission: Arc<Semaphore>,
     ingress: Arc<binary_servlet::Ingress>,
@@ -588,8 +600,10 @@ impl BinaryWorker {
         task: impl FnOnce(&mut binary_servlet::Deployment) -> R + Send + 'static,
     ) -> Option<R> {
         let (done_tx, done_rx) = oneshot::channel();
+        let barrier = self.local.as_ref().map(local::Pool::barrier);
         self.tx
             .send(WorkerCommand::Run(Box::new(move |deployment| {
+                let _barrier = barrier;
                 let _ = done_tx.send(task(deployment));
             })))
             .ok()?;
@@ -608,17 +622,30 @@ impl BinaryWorker {
     }
 }
 
+// One line per worker, independent of request tracing. Tokio blocking
+// workers otherwise share the same name in /proc even across runtimes.
+fn report_thread(role: &str) {
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("UNJW_TRACE_SERVLET_THREADS").is_some() {
+        eprintln!("unjw servlet role={role} tid={}", rustix::thread::gettid().as_raw_nonzero());
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = role;
+}
+
 pub(super) struct BinaryRunner {
     worker: BinaryWorker,
     join: tokio::task::JoinHandle<()>,
 }
 
 impl BinaryRunner {
-    pub(super) fn spawn(mut deployment: binary_servlet::Deployment) -> Self {
+    pub(super) fn spawn(mut deployment: binary_servlet::Deployment, allow_local: bool) -> Self {
         let ingress = Arc::new(deployment.ingress());
         let (tx, rx) = std::sync::mpsc::channel();
         let expire_pending = Arc::new(AtomicBool::new(false));
+        let local = (allow_local && deployment.local_workers()).then(|| Arc::new(local::Pool::default()));
         let worker = BinaryWorker {
+            local: local.clone(),
             admission: Arc::new(Semaphore::new(MAX_QUEUED_REQUESTS)),
             tx: tx.clone(),
             ingress,
@@ -627,7 +654,9 @@ impl BinaryRunner {
         let worker_tx = tx;
         let worker_expire = expire_pending;
         let join = tokio::task::spawn_blocking(move || {
+            report_thread("owner");
             let mut inbox = WorkerInbox::new(rx);
+            let continuation = continuation::Continuation::default();
             let deliver =
                 |work, upgrade: Option<mpsc::UnboundedSender<binary_servlet::Handshake>>| match work
                 {
@@ -665,6 +694,10 @@ impl BinaryRunner {
                     WorkerCommand::Handle(job) => job.candidate.filter(|c| c.unbound).map(|c| c.socket),
                     _ => None,
                 };
+                let _owner = local.as_ref().map(|pool| {
+                    let guard = independent.is_none().then(|| pool.barrier());
+                    (pool.enter(independent), guard)
+                });
                 deployment.before_command(independent);
                 match command {
                     WorkerCommand::Handle(job) => {
@@ -680,10 +713,27 @@ impl BinaryRunner {
                             None
                         };
                         let route = input.prepared.route_index();
-                        let work = deployment.handle(input, socket, |pending| {
-                            inbox.additional(socket?, route?, pending)
-                        });
-                        deliver(work, upgrade);
+                        let input = if local.is_some() {
+                            Some(input)
+                        } else {
+                            deployment.try_handoff(
+                                input, socket,
+                                |pending| inbox.additional(socket?, route?, pending),
+                                || {
+                                    let shared = continuation.clone();
+                                    move |slot| shared.claim(slot)
+                                },
+                            )
+                        };
+                        if let Some(input) = input {
+                            let work = continuation.execute(
+                                &mut deployment, &mut inbox, input, candidate, socket.is_some(),
+                            );
+                            deliver(work, upgrade);
+                            if let Some(pool) = &local {
+                                pool.replenish(&deployment);
+                            }
+                        }
                         if let Some(id) = socket && deployment.has_parked_compute() {
                             batch.push(id);
                         } else {
@@ -701,6 +751,9 @@ impl BinaryRunner {
                         }
                     }
                     WorkerCommand::Stop(done) => {
+                        if let Some(pool) = &local {
+                            pool.stop();
+                        }
                         let _ = done.send(deployment.stop());
                         break;
                     }
@@ -830,16 +883,16 @@ async fn enqueue_binary(
     start: Option<std::time::Instant>,
 ) -> std::io::Result<Response<WasiBody>> {
     let ready = start.map(|start| (start, std::time::Instant::now()));
-    let Ok(permit) = worker.admission.acquire_owned().await else {
+    let Ok(permit) = worker.admission.clone().acquire_owned().await else {
         return Ok(empty_response(StatusCode::SERVICE_UNAVAILABLE));
     };
     receive_binary(publish_binary(
-        &worker.tx, request, upgrade, transport, prepared, ready, permit,
+        &worker, request, upgrade, transport, prepared, ready, permit,
     )).await
 }
 
 fn publish_binary(
-    tx: &std::sync::mpsc::Sender<WorkerCommand>,
+    worker: &BinaryWorker,
     request: Request<RequestBodyKind>,
     upgrade: Option<mpsc::UnboundedSender<binary_servlet::Handshake>>,
     transport: Arc<binary_servlet::Transport>,
@@ -848,10 +901,45 @@ fn publish_binary(
     permit: OwnedSemaphorePermit,
 ) -> oneshot::Receiver<HttpReply> {
     let (send, receive) = oneshot::channel();
+    #[cfg(target_os = "linux")]
+    let request = {
+        let mut request = request;
+        binary_servlet::timing::mark(&mut request);
+        request
+    };
     // On shutdown a failed send drops the reply sender. Both paths then
     // return the same error as a worker that exited before responding.
-    let _ = tx.send(WorkerCommand::Handle(QueuedRequest {
-        candidate: Candidate::inspect(&request, transport.sockets),
+    let candidate = Candidate::inspect(&request, transport.sockets);
+    if let Some(pool) = &worker.local
+        && let Some(c) = candidate.filter(|c| c.unbound)
+        && prepared.route_index().is_some()
+        && request.version() == hyper::Version::HTTP_11
+        && transport.tls.is_none()
+        // The connection and this request must be the sole holders. A
+        // previous owner request may still be unwinding a committed body.
+        && Arc::strong_count(&transport) == 2
+        && !worker.expire_pending.load(Ordering::Acquire)
+        && let Ok(driver) = tokio::runtime::Handle::try_current()
+        && driver.runtime_flavor() == tokio::runtime::RuntimeFlavor::CurrentThread
+        && let Some(loan) = pool.borrow(c.socket, &driver)
+    {
+        drop(permit);
+        let input = Box::new(binary_servlet::Incoming { request, transport, prepared, reply: send });
+        // Most handlers finish before Hyper asks for the response. If a
+        // streaming write needs capacity, schedule the same pinned future
+        // with a real task waker so Hyper can drain the body concurrently.
+        let mut task = Box::pin(loan.run(input));
+        if task.as_mut().poll(&mut TaskContext::from_waker(std::task::Waker::noop())).is_pending() {
+            tokio::spawn(task);
+        }
+        return receive;
+    }
+    let barrier = worker.local.as_ref().and_then(|pool| {
+        (!candidate.is_some_and(|c| c.unbound)).then(|| pool.barrier())
+    });
+    let _ = worker.tx.send(WorkerCommand::Handle(QueuedRequest {
+        barrier,
+        candidate,
         permit,
         timing: ready.map(|(start, prepared)| RequestTiming {
             start, prepared, admitted: std::time::Instant::now(),
@@ -863,9 +951,12 @@ fn publish_binary(
 }
 
 async fn receive_binary(receive: oneshot::Receiver<HttpReply>) -> HttpReply {
-    receive
-        .await
-        .unwrap_or_else(|_| Ok(empty_response(StatusCode::INTERNAL_SERVER_ERROR)))
+    #[allow(unused_mut)]
+    let mut response = receive.await
+        .unwrap_or_else(|_| Ok(empty_response(StatusCode::INTERNAL_SERVER_ERROR)))?;
+    #[cfg(target_os = "linux")]
+    binary_servlet::timing::received(&mut response);
+    Ok(response)
 }
 
 async fn shutdown_signal() -> std::io::Result<()> {
@@ -1098,8 +1189,9 @@ pub(super) fn empty_response(status: StatusCode) -> Response<WasiBody> {
 mod tests {
     use super::*;
 
-    fn queued(admission: &Arc<Semaphore>) -> WorkerCommand {
+    pub(super) fn queued(admission: &Arc<Semaphore>) -> WorkerCommand {
         WorkerCommand::Handle(QueuedRequest {
+            barrier: None,
             candidate: None,
             permit: admission.clone().try_acquire_owned().unwrap(),
             timing: None,
@@ -1143,11 +1235,11 @@ mod tests {
         }
         inbox.waiting.push_back(request(3, 7, true));
         for busy in [1, 2, 3] {
-            assert!(inbox.additional(busy, 7, &[(4, Some(2))]).is_none());
+            assert!(inbox.additional(busy, 7, &[binary_servlet::PendingBatch::new(0, 4, Some(2))]).is_none());
         }
         assert!(inbox.additional(2, 7, &[]).is_none());
         assert!(inbox.additional(3, 7, &[]).is_none());
-        assert!(inbox.additional(1, 7, &[(3, None)]).is_none());
+        assert!(inbox.additional(1, 7, &[binary_servlet::PendingBatch::new(0, 3, None)]).is_none());
         assert_eq!(admission.available_permits(), 1);
         assert_eq!(inbox.additional(1, 7, &[]).unwrap().0, 2);
         assert_eq!(admission.available_permits(), 2);

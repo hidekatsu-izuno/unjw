@@ -510,6 +510,7 @@ pub(super) struct Deployment {
     security_roles: Vec<String>,
     annotated_roles: Vec<String>,
     pub basic_realm: Option<String>,
+    pub client_cert: bool,
     deny_uncovered_methods: bool,
     session_config: SessionConfig,
     filters: Vec<Registration>,
@@ -835,7 +836,8 @@ pub(in crate::wasm) fn binary_registrations<R: Read + Seek>(
                 .map(|realm_name| archive_runtime::ServletBasicConfig {
                     realm_name,
                     declared_double_star,
-                    session_authentication: true,
+                    session_authentication: !settings.client_cert,
+                    client_cert: settings.client_cert,
                 }),
             request_listeners: false,
         },
@@ -885,6 +887,7 @@ impl Deployment {
             security_roles: Vec::new(),
             annotated_roles: Vec::new(),
             basic_realm: None,
+            client_cert: false,
             deny_uncovered_methods: false,
             session_config: SessionConfig::default(),
             filters: Vec::new(),
@@ -943,8 +946,9 @@ impl Deployment {
                 field(root, "response-character-encoding")
             })?;
         if let Some((method, realm)) = select_field(&layers, "login-config", login_config)? {
-            deployment.unsupported_login = !matches!(method.as_str(), "" | "NONE" | "BASIC");
-            deployment.basic_realm = (method == "BASIC").then_some(realm);
+            deployment.unsupported_login = !matches!(method.as_str(), "" | "NONE" | "BASIC" | "CLIENT-CERT");
+            deployment.client_cert = method == "CLIENT-CERT";
+            deployment.basic_realm = (method == "BASIC" || deployment.client_cert).then_some(realm);
         }
         let mut locale_encodings = Vec::new();
         let mut mime_types = Vec::new();

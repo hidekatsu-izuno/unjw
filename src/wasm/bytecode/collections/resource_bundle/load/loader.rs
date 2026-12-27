@@ -702,22 +702,67 @@ fn instantiate<R: Read + Seek>(
         ]);
     }
     code.extend([
+        W::LocalGet(CLASS),
+        W::Call(linker.bundle_constructor()),
+        W::LocalSet(FOUND),
+        W::End,
+    ]);
+    Ok(())
+}
+
+// A loader can return a class defined after the catalogue was built. Share
+// this cold path between Control.newBundle and the default search.
+pub(in crate::wasm::bytecode) fn bundle_constructor<R: Read + Seek>(
+    dynamic: bool,
+    linker: &mut Linker<R>,
+) -> Result<(Signature, Body)> {
+    let bundle = linker.classes.load_builtin(BUNDLE);
+    let signature = Signature {
+        params: vec![Value::Ref(linker.classes.load_builtin(Builtin::Class))],
+        result: Some(Value::Ref(bundle)),
+    };
+    let mut code = Vec::new();
+    if dynamic {
+        let (lookup, construct) = linker.no_arg_constructor(bundle, true)?;
+        exceptions::open_catch(&mut code);
+        code.extend([
+            W::LocalGet(0),
+            W::RefNull(NULL_REF),
+            W::Call(lookup),
+            W::RefNull(NULL_REF),
+            W::Call(construct),
+            W::Return,
+        ]);
+        exceptions::close_catch(&mut code);
+        code.push(W::LocalTee(1));
+        let missing = linker.exception(Builtin::NoSuchMethodException);
+        linker.type_test(missing, &mut code);
+        code.extend([
+            W::I32Eqz,
+            W::If(BlockType::Empty),
+            W::LocalGet(1),
+            W::Throw(exceptions::TAG),
+            W::End,
+        ]);
+    }
+    let get_name = virtual_call(Builtin::Class, "getName", "()Ljava/lang/String;", linker)?;
+    code.extend([
         W::Call(concat::word(
             "public no-arg constructor does not exist in ",
             linker,
         )),
-        W::LocalGet(CLASS),
+        W::LocalGet(0),
         W::Call(get_name),
         W::Call(linker.concatenate_strings(2)),
-        W::LocalSet(CAUGHT),
+        W::LocalSet(1),
     ]);
     exceptions::throw_new_with_message(
         linker.exception(Builtin::InstantiationException),
-        W::LocalGet(CAUGHT),
-        code,
+        W::LocalGet(1),
+        &mut code,
     );
     code.push(W::End);
-    Ok(())
+    Ok((signature, Body::new([PAYLOAD], code)))
 }
 
 fn read_properties<R: Read + Seek>(

@@ -1,6 +1,5 @@
 //! Shared budget for fork/join kernels. A caller always keeps its own lane.
 //! Only borrowed slices and scalar values enter the scoped worker jobs.
-mod mailbox;
 #[cfg(target_os = "linux")]
 mod pressure;
 #[cfg(feature = "compiler")]
@@ -36,7 +35,6 @@ pub(super) fn cpu_limit() -> usize {
 #[derive(Default)]
 struct Executor {
     pool: Option<ThreadPool>,
-    mailboxes: Vec<mailbox::Mailbox>,
     sampled: Option<Instant>,
     capacity: usize,
     sequence: i32,
@@ -153,7 +151,6 @@ impl Executor {
                 if new.cpus != old.cpus {
                     // Helpers inherit the caller's affinity at creation. Even a
                     // same-sized replacement mask needs fresh helpers.
-                    self.mailboxes.clear();
                     self.pool = None;
                     self.trials.clear();
                 } else if let Some(free) = new.available(old, active) {
@@ -191,7 +188,6 @@ impl Executor {
             .as_ref()
             .map_or(1, |p| p.current_num_threads() + 1);
         if current > limit || current < lanes {
-            self.mailboxes.clear();
             self.pool = None;
             if lanes > 1 {
                 self.pool = ThreadPoolBuilder::new()
@@ -227,8 +223,6 @@ impl Executor {
         cap: usize,
         work: impl FnOnce(&ThreadPool, usize) -> R,
     ) -> Option<R> {
-        // Scoped jobs can require every pool thread (e.g. broadcast).
-        self.mailboxes.clear();
         let lanes = self.reserve_pool(requested, cap)?;
         let pool = self.pool.as_ref()?;
         #[cfg(target_os = "linux")]
@@ -378,6 +372,68 @@ pub(super) fn available_lanes() -> Option<usize> {
     Some(executor.capacity.min(cap))
 }
 
+/// CPU reservations for work already scheduled on another executor.
+/// One caller owns the group and serializes admission and completion.
+/// When that caller is idle, the group can also use its reserved lane.
+#[derive(Default)]
+pub(super) struct LaneGroup {
+    helpers: Vec<BorrowedLane>,
+    lent: bool,
+}
+
+struct BorrowedLane;
+
+impl Drop for BorrowedLane {
+    fn drop(&mut self) {
+        DETACHED.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+impl LaneGroup {
+    pub(super) fn caller_lent(&self) -> bool {
+        self.lent
+    }
+
+    pub(super) fn try_acquire(&mut self, caller_idle: bool) -> bool {
+        let Ok(mut executor) = EXECUTOR.try_lock() else {
+            return false;
+        };
+        executor.refresh(Instant::now());
+        let capacity = executor.capacity.min(cpu_limit());
+        self.reserve(caller_idle, &mut executor, capacity)
+    }
+
+    fn reserve(&mut self, caller_idle: bool, _executor: &mut Executor, capacity: usize) -> bool {
+        let outstanding = DETACHED.load(Ordering::Acquire);
+        if outstanding + 2 <= capacity {
+            DETACHED.fetch_add(1, Ordering::AcqRel);
+            self.helpers.push(BorrowedLane);
+            #[cfg(target_os = "linux")]
+            {
+                _executor.peak_lanes = _executor.peak_lanes.max(outstanding + 2);
+            }
+            true
+        } else if caller_idle && !self.lent && outstanding != 0
+            && outstanding == self.helpers.len() && outstanding < capacity
+        {
+            // DETACHED already leaves one lane for the caller. Never
+            // transfer it while another group has work in flight.
+            self.lent = true;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Reservations are interchangeable. The first completion returns
+    /// the caller lane, regardless of which job originally borrowed it.
+    pub(super) fn release(&mut self) {
+        if !std::mem::take(&mut self.lent) {
+            self.helpers.pop().expect("missing CPU reservation");
+        }
+    }
+}
+
 pub(super) fn can_submit(parked: usize) -> bool {
     available_lanes().is_some_and(|lanes| DETACHED.load(Ordering::Acquire).max(parked) + 1 < lanes)
 }
@@ -437,10 +493,9 @@ pub(super) fn submit<T: Send + 'static, R: Send + 'static, E>(
     }
     debug_assert!(previous + 2 <= lanes);
     let queued = TRACE.then(Instant::now);
-    executor.deliver(move |idle| {
+    executor.pool.as_ref().unwrap().spawn(move || {
         let delay = queued.map(|start| start.elapsed());
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compute(input)));
-        idle.store(true, Ordering::Release);
         DETACHED.fetch_sub(1, Ordering::AcqRel);
         complete(result.ok().flatten());
         if let Some(delay) = delay {
@@ -584,6 +639,30 @@ impl Executor {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn idle_caller_lane_returns_on_first_completion() {
+        let _guard = EXECUTOR.lock().unwrap();
+        let mut executor = Executor::default();
+        let mut group = LaneGroup::default();
+        let mut other = LaneGroup::default();
+        assert!(!group.reserve(true, &mut executor, 1));
+        assert!(group.reserve(false, &mut executor, 2));
+        assert!(!group.reserve(false, &mut executor, 2));
+        assert!(!other.reserve(true, &mut executor, 2));
+        assert!(!group.reserve(true, &mut executor, 1));
+        assert!(group.reserve(true, &mut executor, 2));
+        assert!(group.caller_lent());
+        assert!(!group.reserve(true, &mut executor, 2));
+        group.release();
+        assert!(!group.caller_lent());
+        assert_eq!(DETACHED.load(Ordering::Acquire), 1);
+        assert!(other.reserve(true, &mut executor, 3));
+        assert!(!group.reserve(true, &mut executor, 3));
+        drop(other);
+        group.release();
+        assert_eq!(DETACHED.load(Ordering::Acquire), 0);
+    }
+
     #[test]
     fn completion_is_once_only_and_must_match_the_current_ticket() {
         let mut executor = Executor::default();

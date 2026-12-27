@@ -430,6 +430,21 @@ impl Class {
             management::telemetry::Class::ScopeImpl,
         )),
         Self::Management(management::Class::Telemetry(
+            management::telemetry::Class::FixedService,
+        )),
+        Self::Management(management::Class::Telemetry(
+            management::telemetry::Class::CurrentService,
+        )),
+        Self::Management(management::Class::Telemetry(
+            management::telemetry::Class::FixedScheduled,
+        )),
+        Self::Management(management::Class::Telemetry(
+            management::telemetry::Class::CurrentScheduled,
+        )),
+        Self::Management(management::Class::Telemetry(
+            management::telemetry::Class::WrappedExecutor,
+        )),
+        Self::Management(management::Class::Telemetry(
             management::telemetry::Class::WrappedRunnable,
         )),
         Self::Management(management::Class::Telemetry(

@@ -34,7 +34,19 @@ impl Throughput {
 
     // Do not split a handoff across warm-up or measurement boundaries.
     pub(in crate::runtime_cli) fn can_group(&self) -> bool {
-        self.seen != WARM && self.seen < WARM + WINDOW
+        self.group_budget() > 0
+    }
+
+    pub(in crate::runtime_cli) fn group_budget(&self) -> usize {
+        if self.seen <= WARM {
+            WARM - self.seen
+        } else {
+            WARM + WINDOW - self.seen
+        }
+    }
+
+    pub(in crate::runtime_cli) fn active_width(&self) -> usize {
+        self.trial.lanes()
     }
 
     pub(in crate::runtime_cli) fn grouped(&mut self) {

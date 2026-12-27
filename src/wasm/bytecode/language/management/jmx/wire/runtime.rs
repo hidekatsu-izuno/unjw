@@ -16,6 +16,7 @@ use W::*;
 use anyhow::Context;
 mod buffer;
 mod client;
+pub(in crate::wasm::bytecode) use client::reconnect;
 mod connector;
 mod directory;
 use connector::EVENT;

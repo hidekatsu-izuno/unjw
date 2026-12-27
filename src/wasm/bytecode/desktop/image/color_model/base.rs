@@ -168,6 +168,11 @@ pub(super) fn initialize<R: Read + Seek>(
         I32Const(1),
         I32LtS,
         I32Or,
+        // DataBuffer's concrete transfer types run from BYTE to DOUBLE.
+        LocalGet(transfer),
+        I32Const(5),
+        I32GtU,
+        I32Or,
     ]);
     reject(BAD, l, c);
     if mode == Init::Masks {

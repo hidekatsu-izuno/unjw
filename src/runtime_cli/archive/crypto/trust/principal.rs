@@ -12,11 +12,11 @@ use std::{
 
 use foreign_types::ForeignTypeRef;
 use icu_normalizer::DecomposingNormalizerBorrowed;
-use unjw::wasm::archive_runtime::{self as abi, Import};
 use openssl::{
     asn1::Asn1ObjectRef,
     x509::{X509, X509Crl, X509Name, X509NameRef},
 };
+use unjw::wasm::archive_runtime::{self as abi, Import};
 use wasmtime::{Caller, ExternRef, Linker, Result, error::Context};
 
 use super::{GuestArray, Handle, object, string, tls};
@@ -292,6 +292,35 @@ fn tlv<'a>(input: &mut &'a [u8]) -> Option<(u8, &'a [u8])> {
     Some((tag, data))
 }
 
+pub(super) fn der_oid(value: &[u8]) -> Option<String> {
+    use foreign_types::ForeignType;
+    use openssl::asn1::Asn1Object;
+    use openssl_sys as ffi;
+    use std::{ffi::c_long, ptr};
+
+    unsafe extern "C" {
+        fn d2i_ASN1_OBJECT(
+            output: *mut *mut ffi::ASN1_OBJECT,
+            input: *mut *const u8,
+            length: c_long,
+        ) -> *mut ffi::ASN1_OBJECT;
+    }
+    let len = c_long::try_from(value.len()).ok()?;
+    let mut input = value.as_ptr();
+    // SAFETY: the pointer and length describe a complete, readable DER value.
+    let object = unsafe { d2i_ASN1_OBJECT(ptr::null_mut(), &mut input, len) };
+    if object.is_null() {
+        let _ = openssl::error::ErrorStack::get();
+        return None;
+    }
+    // SAFETY: OpenSSL transferred ownership of this object.
+    let object = unsafe { Asn1Object::from_ptr(object) };
+    if input != value.as_ptr().wrapping_add(value.len()) {
+        return None;
+    }
+    numeric_oid(&object).ok()
+}
+
 pub(super) fn numeric_oid(oid: &Asn1ObjectRef) -> Result<String> {
     // SAFETY: First ask OpenSSL for the full length of the dotted representation.
     let length = unsafe { openssl_sys::OBJ_obj2txt(std::ptr::null_mut(), 0, oid.as_ptr(), 1) };
@@ -418,8 +447,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             };
             let name = object::<Name, _>(&caller, &principal)?;
             let result = if let Some(map) = map {
-                let aliases = object::<AliasTable, _>(&caller, &map)?
-                    .lock_unpoisoned();
+                let aliases = object::<AliasTable, _>(&caller, &map)?.lock_unpoisoned();
                 for attr in name.rdns.iter().flatten() {
                     if let Some(keyword) = aliases.get(&attr.oid) {
                         let key = keyword.trim();
@@ -526,6 +554,22 @@ mod tests {
     use openssl::x509::X509NameBuilder;
 
     use super::*;
+
+    #[test]
+    fn der_oid_requires_one_complete_numeric_identifier() {
+        let cn = [6, 3, 0x55, 4, 3];
+        assert_eq!(der_oid(&cn).as_deref(), Some("2.5.4.3"));
+        assert_eq!(der_oid(&[6, 2, 0x81, 0x34]).as_deref(), Some("2.100"));
+        for len in 0..cn.len() {
+            assert!(der_oid(&cn[..len]).is_none());
+        }
+        assert!(der_oid(&[6, 0]).is_none());
+        assert!(der_oid(&[6, 1, 0x81]).is_none());
+        assert!(der_oid(&[6, 1, 42, 0]).is_none());
+        assert!(der_oid(&[4, 1, 42]).is_none());
+        // A failed decode must not poison later operations on this thread.
+        assert!(openssl::error::ErrorStack::get().errors().is_empty());
+    }
 
     #[test]
     fn tls_principal_formats_and_normalizes_distinguished_names() {

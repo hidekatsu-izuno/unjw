@@ -341,13 +341,13 @@ pub(super) fn emit<R: Read + Seek>(
         }
         code.push(W::LocalSet(temp));
         // The preheader already checked all array bounds and the final
-        // increment. Amortize a host call over at least 8192 writes. Use
+        // increment. Amortize a host call over at least 4096 writes. Use
         // division here so even an unusually large stride cannot overflow.
         code.extend([
             W::LocalGet(end),
             W::LocalGet(counter),
             W::I32Sub,
-            W::I32Const(13),
+            W::I32Const(12),
             W::I32ShrS,
             W::LocalGet(stride),
             W::I32GeS,

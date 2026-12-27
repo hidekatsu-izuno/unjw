@@ -64,6 +64,9 @@ for java in "$@"; do
     "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     "$cli" run --allow-dir "$runtime::." "$work/app.wasm" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
+    if [[ $probe == ImagePngTextProbe ]]; then
+        "$cli" run --allow-dir "$runtime::." "$work/app.wasm" -- chunk-order >"$work/chunk-order"
+    fi
     if [[ $probe == ImagePngMetadataProbe ]]; then
         # OpenJDK leaves a negative chunk length in this case (ISSUES_OpenJDK.md).
         # unjw must omit the incompatible key and round-trip every pixel.

@@ -1031,6 +1031,16 @@ fn compile_resolved<R: Read + Seek>(
         }
     }
     code.push(W::StructNew(implementation));
+    // A lambda defined in a separate image may escape inside an Object[].
+    // Publish its origin once at allocation, without traversing shared arrays.
+    let publish = linker.classes.has_defined_types()
+        && linker.classes.defined_identity(owner).is_some()
+        && linker.classes.shared_builtin_state();
+    if publish {
+        let local = factory.params.len() as u32;
+        code.push(W::LocalTee(local));
+        linker.publish_shared_object(local, &mut code);
+    }
     if let Some(singleton) = singleton {
         code.extend([W::GlobalSet(singleton), W::End, W::GlobalGet(singleton)]);
     }
@@ -1048,7 +1058,7 @@ fn compile_resolved<R: Read + Seek>(
     );
     Ok((
         signature,
-        Body::new(initialize.into_iter().map(|_| PAYLOAD), code),
+        Body::new((initialize.is_some() || publish).then_some(PAYLOAD), code),
     ))
 }
 

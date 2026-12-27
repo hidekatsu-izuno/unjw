@@ -4,6 +4,7 @@ use crate::runtime_cli::archive::object::RootedGcExt as _;
 mod builtin_dispatch;
 mod builtin_reflection;
 mod class_resolution;
+pub(in crate::runtime_cli) use class_resolution::link_local as link_local_classes;
 mod constraints;
 mod construction;
 mod fields;

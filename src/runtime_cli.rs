@@ -136,6 +136,7 @@ pub fn run_with_launch_path(
     let mut max_cpus = None;
     let mut tls_cert = None;
     let mut tls_key = None;
+    let mut tls_client_ca = None;
     let mut network = network::Access::default();
     let mut inherit_dirs = true;
     let mut guest_env = None;
@@ -339,6 +340,11 @@ pub fn run_with_launch_path(
                         .ok_or("--tls-cert requires a PEM certificate path")?,
                 ));
             }
+            Some("--tls-client-ca") if tls_client_ca.is_none() => {
+                tls_client_ca = Some(PathBuf::from(
+                    args.next().ok_or("--tls-client-ca requires a PEM CA path")?,
+                ));
+            }
             Some("--tls-key") if tls_key.is_none() => {
                 tls_key = Some(PathBuf::from(
                     args.next()
@@ -530,7 +536,11 @@ pub fn run_with_launch_path(
     if tls_cert.is_some() != tls_key.is_some() {
         return Err("--tls-cert and --tls-key must be specified together".into());
     }
-    let tls_paths = tls_cert.as_deref().zip(tls_key.as_deref());
+    if tls_client_ca.is_some() && tls_cert.is_none() {
+        return Err("--tls-client-ca requires --tls-cert and --tls-key".into());
+    }
+    let tls_paths = tls_cert.as_deref().zip(tls_key.as_deref())
+        .map(|(cert, key)| (cert, key, tls_client_ca.as_deref()));
     if handler.is_some() && max_locales.is_some() {
         return Err("--max-locales requires a binary Servlet deployment".into());
     }
@@ -839,7 +849,7 @@ fn serve_embedded(
     environment: &[(String, String)],
     realm: Option<&Path>,
     https_redirect: Option<servlet_transport::HttpsRedirect>,
-    tls_paths: Option<(&Path, &Path)>,
+    tls_paths: Option<(&Path, &Path, Option<&Path>)>,
     cache: Option<&aot_cache::Cache>,
 ) -> Result<(), String> {
     let addr = addr.unwrap_or_else(|| OsStr::new("0.0.0.0:8080"));
@@ -850,7 +860,7 @@ fn serve_embedded(
         .map_err(|error| format!("{error:#}"))?
         .unwrap_or_default();
     let tls = tls_paths
-        .map(|(certificate, key)| servlet_tls::Tls::load(certificate, key))
+        .map(|(certificate, key, ca)| servlet_tls::Tls::load(certificate, key, ca))
         .transpose()
         .map_err(|error| format!("{error:#}"))?;
     servlet_host::serve(

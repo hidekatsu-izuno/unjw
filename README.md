@@ -155,6 +155,14 @@ unjw run --listen 0.0.0.0:8443 \
   --realm realm.json web.wasm
 ```
 
+For a WAR declaring `<auth-method>CLIENT-CERT</auth-method>`, add `--tls-client-ca clients.pem` to the HTTPS command. Provide only the intended client CA certificates in that PEM file. Map each verified leaf certificate to a user in `realm.json` using its 64 hexadecimal SHA-256 digits over DER. Replace the example fingerprint with the output of `openssl x509 -in client.pem -outform DER | sha256sum`.
+
+```json
+{"certificates":[{"sha256":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","name":"alice","roles":["reader"]}]}
+```
+
+Without a certificate, public URLs remain accessible. Protected URLs require a matching certificate and role. An invalid certificate fails the TLS handshake. Restart the listener after changing the CA file or realm.
+
 - **Java EE (`javax.*`) compatibility**: `javax.*` servlet/Jakarta types are mapped to `jakarta.*` automatically. Pass `--disable-javax-to-jakarta` to turn this off.
 - **CDI XML alternatives**: Pass `--cdi-xml-alternatives` to `wasm` to honor alternative selections in `beans.xml`.
 - **WASI HTTP component**: Pass `--wasi-http-component` to `wasm` to package a Servlet deployment as a [WASI HTTP component](docs/COMPATIBILITY.md#wasi-http).
@@ -290,7 +298,7 @@ By default, `unjw run` grants access to the host environment, filesystem, and ne
 | Processes | Denied | `--allow-process NAME=ABSOLUTE_PATH` | *(default)* |
 
 ```sh
-# Fully sandboxed run (also allows safe reuse of the Linux AOT cache)
+# Deny guest access to the host environment, files and network
 unjw run --allow-env "" --allow-dir "" --allow-net "" app.wasm
 
 # Scoped access
@@ -299,6 +307,10 @@ unjw run \
   --allow-dir "$PWD/data::/data" \
   --allow-net 127.0.0.1:8080 app.wasm
 ```
+
+**Linux AOT cache trust.** Cached `.cwasm` files contain native code. Use a dedicated directory accessible only to the current OS account, outside guest mounts. Trust every process running under that account and anyone who can populate or restore the directory. Ownership and permission checks cannot verify who generated the code. Use `--no-aot-cache` if you cannot trust those writers.
+
+unjw publishes each entry once and reuses the first file when writers race. Never edit a published file in place, including while a process may have it mapped. To rebuild a damaged entry, remove it after stopping its users and run `unjw aot` again. A rejected entry is left untouched. Normal runs can compile in memory, while explicit cache preparation reports a failure if it cannot persist a usable entry.
 
 Save reusable CLI defaults in `unjw.config.json` (see [docs/unjw.config.json](docs/unjw.config.json)) and load them with `--config FILE`:
 
@@ -389,7 +401,8 @@ See [Wasm scripts](docs/COMPATIBILITY.md#wasm-scripts) for binary `.wasm` input,
 | `--context-path PATH` | Mount a Servlet app at a context path such as `/demo` (default `/`) |
 | `--tls-cert PEM_CHAIN --tls-key PEM_KEY` | Enable HTTPS on the Servlet server |
 | `--https-redirect-origin https://HOST[:PORT]` | Set the HTTPS origin for Servlet transport redirects |
-| `--realm FILE` | Load Servlet users and roles from a JSON file |
+| `--tls-client-ca PEM_CA` | Request client certificates for a CLIENT-CERT deployment |
+| `--realm FILE` | Load Servlet users, certificate fingerprints and roles from a JSON file |
 | `--max-locales COUNT` | Limit request locales (default 10; `-1` for unlimited) |
 | `--handler EXPORT` | Select a WASI HTTP component export |
 

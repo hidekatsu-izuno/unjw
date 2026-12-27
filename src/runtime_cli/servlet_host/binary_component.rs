@@ -116,7 +116,7 @@ impl Deployment {
                 cache,
             )
         })?;
-        let runner = BinaryRunner::spawn(servlet);
+        let runner = BinaryRunner::spawn(servlet, false);
         let worker = runner.worker();
         let mut store = Store::new(
             &engine,
