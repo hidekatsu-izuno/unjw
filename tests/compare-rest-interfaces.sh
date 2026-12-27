@@ -38,6 +38,9 @@ for probe in "$@"; do
             *) java -cp "$out.jar:$classpath" "$probe" > "$out.expected" ;;
         esac
         args=()
+        if [[ $probe == RestBuiltinDelegateProbe || $probe == RestConfigurationProbe ]]; then
+            args=(-- check-spec)
+        fi
         if [[ $probe == RestResponseProbe ]]; then args=(-- check-status-range); fi
         if [[ $probe == RestLinkProbe ]]; then args=(-- check-quoted-semicolon); fi
         if target/debug/unjw run --java-version 25 "$out.jar" "${args[@]}" > "$out.actual" &&

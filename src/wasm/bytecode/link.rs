@@ -11736,6 +11736,10 @@ impl<R: Read + Seek> Linker<R> {
                                     // and notification on the waiting scheduler for an exact
                                     // FutureTask, preserving application overrides.
                                     | Builtin::Concurrent(concurrent::Class::FutureTask)
+                                    // RuntimeDelegate and the builders it returns are
+                                    // published through shared state. Keep their methods
+                                    // in the image that linked the nested factory calls.
+                                    | Builtin::Rest(_)
                                     | Builtin::PrintStream
                                     // A shared filter can call a local predicate or
                                     // another filter that still belongs to this image.
@@ -11909,6 +11913,9 @@ impl<R: Read + Seek> Linker<R> {
                         | Builtin::Cdi(_)
                         | Builtin::Jaxb(_)
                         | Builtin::BeanValidation(_)
+                        // A REST provider may return application-defined builders.
+                        // Match the defining archive before calling its overrides.
+                        | Builtin::Rest(_)
                         // The default JSP factory is shared. Its overrides may
                         // instantiate private engine info and page classes from
                         // their defining archive, just like CDI providers.

@@ -23,7 +23,13 @@ public class RestBuiltinDelegateProbe {
                 .languages(java.util.Locale.ENGLISH, java.util.Locale.JAPANESE)
                 .encodings("gzip", "identity").add().encodings("br").build();
         for (var v : first) System.out.println(v.getMediaType()+"/"+v.getLanguage()+"/"+v.getEncoding());
-        System.out.println(variants.languages(java.util.Locale.FRENCH).build().size()+"/"+first.size());
+        System.out.println(first.size());
+        // Jakarta REST requires build() to reset the builder. Jersey reuses its list.
+        var second = variants.languages(java.util.Locale.FRENCH).build();
+        if (args.length != 0 && (second.size() != 1 || first.size() != 9
+                || !java.util.Locale.FRENCH.equals(second.get(0).getLanguage())
+                || !variants.build().isEmpty()))
+            throw new AssertionError("variant builder did not reset");
         System.out.println(Variant.encodings("gzip").build().size());
         header(d, MediaType.class, "text/plain");
         header(d, EntityTag.class, "W/\"tag\"");

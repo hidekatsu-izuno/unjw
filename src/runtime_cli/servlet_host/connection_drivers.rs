@@ -41,6 +41,9 @@ impl Drivers {
             // A task may run an entire Java handler. Check socket readiness
             // between tasks even when other connections are already runnable.
             builder.event_interval(1);
+            if let Ok(value) = std::env::var("UNJW_EXPERIMENT_REMOTE_POLL") {
+                builder.global_queue_interval(value.parse().unwrap());
+            }
             builder.on_thread_park(move || pool.run_if_idle());
         }
         let Ok(runtime) = builder.enable_all().build() else {

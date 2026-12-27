@@ -39,12 +39,14 @@ pub(in crate::wasm::bytecode::rest) fn emit<R: Read + Seek>(
     l: &mut Linker<R>,
     c: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
-    let array = l.classes.load("[Ljava/lang/Object;")?;
     let add = virtual_call(builtin(LIST), "add", ADD, l)?;
     if let Some(slot) = ["mediaTypes", "languages", "encodings"]
         .iter()
         .position(|&s| s == name)
     {
+        // MediaType[], Locale[] and String[] share the reference storage
+        // type, but none has the concrete Wasm type of an Object[].
+        let array = l.classes.reference_array().expect("REST varargs storage");
         super::super::super::documents::nonnull_with(1, Builtin::IllegalArgumentException, l, c);
         get(id, slot as u32, 0, c);
         c.extend([

@@ -88,13 +88,14 @@ impl Pool {
     // Reserve capacity and remove the offered request in one transaction.
     // If no lane is available the owner can still reclaim it immediately.
     fn claim(self: &Arc<Self>) -> Option<(Loan, QueuedRequest)> {
+        let budget = compute::LaneBudget::sample()?;
         let mut state = self.state.try_lock().ok()?;
         let next = state.neighbor.as_ref()?;
         let id = next.candidate?.socket;
         if Arc::strong_count(&next.input.transport) != 2 || !state.owner {
             return None;
         }
-        let loan = self.reserve(&mut state, id, false)?;
+        let loan = self.reserve(&mut state, budget, id, false)?;
         let job = state.neighbor.take().unwrap();
         self.offered.store(false, Ordering::Release);
         Some((loan, job))
@@ -127,12 +128,19 @@ impl Pool {
         socket: i64,
         driver: &tokio::runtime::Handle,
     ) -> Option<Loan> {
+        let budget = compute::LaneBudget::sample()?;
         let mut state = self.state.try_lock().ok()?;
         let lend = !state.owner && driver.metrics().num_alive_tasks() == 1;
-        self.reserve(&mut state, socket, lend)
+        self.reserve(&mut state, budget, socket, lend)
     }
 
-    fn reserve(self: &Arc<Self>, state: &mut State, socket: i64, lend: bool) -> Option<Loan> {
+    fn reserve(
+        self: &Arc<Self>,
+        state: &mut State,
+        budget: compute::LaneBudget,
+        socket: i64,
+        lend: bool,
+    ) -> Option<Loan> {
         if state.failed
             || self.barriers.load(Ordering::Acquire) != 0
             || state.active.contains(&socket)
@@ -145,7 +153,7 @@ impl Pool {
             }
             return None;
         }
-        if !state.lanes.try_acquire(lend) {
+        if !budget.acquire(&mut state.lanes, lend) {
             return None;
         }
         state.active.push(socket);
@@ -167,6 +175,7 @@ impl Pool {
         if !self.demand.swap(false, Ordering::AcqRel) {
             return;
         }
+        let capacity = compute::available_lanes();
         {
             let state = self.state.lock().unwrap();
             // A previously busy slot may have returned before the owner
@@ -174,7 +183,7 @@ impl Pool {
             let allocated = state.active.len() + state.idle.len();
             if state.failed
                 || allocated >= MAX_LOCAL
-                || compute::available_lanes().is_none_or(|n| n <= allocated || n < 2)
+                || capacity.is_none_or(|n| n <= allocated || n < 2)
             {
                 return;
             }

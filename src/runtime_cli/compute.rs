@@ -367,9 +367,7 @@ pub(super) fn available_lanes() -> Option<usize> {
     if cap < 2 {
         return Some(1);
     }
-    let mut executor = EXECUTOR.try_lock().ok()?;
-    executor.refresh(Instant::now());
-    Some(executor.capacity.min(cap))
+    Some(LaneBudget::sample()?.0.capacity.min(cap))
 }
 
 /// CPU reservations for work already scheduled on another executor.
@@ -389,18 +387,26 @@ impl Drop for BorrowedLane {
     }
 }
 
+/// Sample before locking the caller's work queue. Hold the budget only
+/// through admission, so a concurrent fork cannot spend the same capacity.
+pub(super) struct LaneBudget(std::sync::MutexGuard<'static, Executor>);
+
+impl LaneBudget {
+    pub(super) fn sample() -> Option<Self> {
+        let mut executor = EXECUTOR.try_lock().ok()?;
+        executor.refresh(Instant::now());
+        Some(Self(executor))
+    }
+
+    pub(super) fn acquire(mut self, group: &mut LaneGroup, caller_idle: bool) -> bool {
+        let capacity = self.0.capacity.min(cpu_limit());
+        group.reserve(caller_idle, &mut self.0, capacity)
+    }
+}
+
 impl LaneGroup {
     pub(super) fn caller_lent(&self) -> bool {
         self.lent
-    }
-
-    pub(super) fn try_acquire(&mut self, caller_idle: bool) -> bool {
-        let Ok(mut executor) = EXECUTOR.try_lock() else {
-            return false;
-        };
-        executor.refresh(Instant::now());
-        let capacity = executor.capacity.min(cpu_limit());
-        self.reserve(caller_idle, &mut executor, capacity)
     }
 
     fn reserve(&mut self, caller_idle: bool, _executor: &mut Executor, capacity: usize) -> bool {
