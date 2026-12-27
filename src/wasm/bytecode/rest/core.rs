@@ -105,14 +105,8 @@ pub(super) fn emit<R: Read + Seek>(
             }
         }
         (CONFIG | BUILDER, _) => {
-            let key = match name {
-                "protocol" => "jakarta.ws.rs.SeBootstrap.Protocol",
-                "host" => "jakarta.ws.rs.SeBootstrap.Host",
-                "port" => "jakarta.ws.rs.SeBootstrap.Port",
-                "rootPath" => "jakarta.ws.rs.SeBootstrap.RootPath",
-                "sslContext" => "jakarta.ws.rs.SeBootstrap.SSLContext",
-                "sslClientAuthentication" => "jakarta.ws.rs.SeBootstrap.SSLClientAuthentication",
-                _ => anyhow::bail!("unsupported REST configuration method {owner}.{name}{desc}"),
+            let Some(&(_, key, _)) = configuration::KEYS.iter().find(|item| item.0 == name) else {
+                anyhow::bail!("unsupported REST configuration method {owner}.{name}{desc}");
             };
             c.push(Call(word(key, l)));
             if owner == BUILDER {

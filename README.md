@@ -18,13 +18,14 @@ Keep your existing Maven or Gradle builds and run their JAR/WAR outputs directly
   - Covers **158 / 158** Java SE 25 packages (**3,125** types, **27,605** methods & constructors, **5,438** fields) in the Java SE inventory, plus `jdk.unsupported` (`sun.misc.Unsafe`, `sun.reflect.ReflectionFactory`, `com.sun.nio.file`).
   - Supports multi-release JARs, JPMS modules (`--module-path`, `--add-opens`, etc.), Spring Boot executable JAR/WAR layouts, and Maven Shade / Gradle Shadow uber-JARs.
 - **Built-in Java EE & Jakarta EE runtime**:
-  - Covers **63 / 63** Jakarta EE packages (**905** types, **4,797** methods & constructors) across Servlet 6.1, JSP 4.0, JSTL 3.0, EL 6.0, CDI 4.1 (Lite), Jakarta REST (JAX-RS) 4.0, JSON-P 2.1, JAXB 4.0, Validation 3.1, Annotations 3.0, Dependency Injection 2.0, Transactions 2.0, WebSocket 2.2, and Authentication 3.1.
+  - Matches public API declarations in **63 / 63** tracked Jakarta packages (**905** types, **4,797** methods & constructors) across Servlet 6.1, JSP 4.0, JSTL 3.0, EL 6.0, CDI 4.1 (Lite), Jakarta REST (JAX-RS) 4.0, JSON-P 2.1, JAXB 4.0, Validation 3.1, Annotations 3.0, Dependency Injection 2.0, Transactions 2.0, WebSocket 2.2, and Authentication 3.1.
+  - See [Jakarta implementation boundaries](docs/COMPATIBILITY.md#jakarta-implementation-boundaries) for services that require an external provider or additional container support.
   - **Automatic `javax.*` → `jakarta.*` namespace mapping** is enabled by default, allowing both legacy Java EE and modern Jakarta EE applications to run seamlessly.
   - Built-in HTTP/1.1 & HTTP/2 Servlet server with TLS, authentication realms, and optional WASI HTTP component packaging.
 - **All-in-one Java project & dependency toolchain**:
   - Manage dependencies directly from Maven Central with `unjw init`, `install`, `uninstall`, `tree`, `outdated`, `update`, `compile`, `jar`, `build`, and `test` — supporting BOMs (`dependencyManagement`), lockfiles (`unjw.lock`), annotation processors, and reproducible `--offline --locked` builds.
 - **Explicit host access controls**:
-  - Restrict environment variables (`--allow-env`), host directories (`--allow-dir`), network destinations (`--allow-net`), and external processes (`--allow-process`) per run.
+  - Restrict environment variables (`--allow-env`), host directories (`--allow-dir`), incoming peers (`--allow-incoming`), network destinations (`--allow-outgoing`), and external processes (`--allow-process`) per run.
 - **Flexible deployment & interop**:
   - Split third-party JARs into separate Wasm modules (`--split-jar`), export and call static Java methods (`--entry` / `--invoke`), serve interactive AWT/Applet UIs in a browser (`--web`), or execute Wasm modules from Java via `javax.script`.
 
@@ -294,18 +295,41 @@ By default, `unjw run` grants access to the host environment, filesystem, and ne
 | --- | --- | --- | --- |
 | Environment | Inherit UTF-8 host env vars | `--allow-env NAME` or `--allow-env NAME=VALUE` | `--allow-env ""` |
 | Filesystem | Host root read/write | `--allow-dir HOST[::GUEST]` | `--allow-dir ""` |
-| Network | Unrestricted | `--allow-net HOST[:PORT]` or `--allow-net CIDR` | `--allow-net ""` |
+| Incoming | Unrestricted | `--allow-incoming HOST[:PORT]` or `--allow-incoming CIDR` | `--allow-incoming ""` |
+| Outgoing | Unrestricted | `--allow-outgoing HOST[:PORT]` or `--allow-outgoing CIDR` | `--allow-outgoing ""` |
 | Processes | Denied | `--allow-process NAME=ABSOLUTE_PATH` | *(default)* |
 
 ```sh
 # Deny guest access to the host environment, files and network
-unjw run --allow-env "" --allow-dir "" --allow-net "" app.wasm
+unjw run --allow-env "" --allow-dir "" --allow-incoming "" --allow-outgoing "" app.wasm
 
 # Scoped access
 unjw run \
   --allow-env LANG --allow-env APP_MODE=prod \
   --allow-dir "$PWD/data::/data" \
-  --allow-net 127.0.0.1:8080 app.wasm
+  --allow-incoming "" --allow-outgoing 127.0.0.1:8080 app.wasm
+```
+
+**Network permissions**
+
+Each direction is independent. Omitting a flag allows all traffic in that direction. Repeat a flag to add entries. An empty string clears that direction's list and denies it until another entry is added.
+
+- `--listen` selects the web server's local bind address. Java applications choose their own address with `ServerSocket` or `ServerSocketChannel`.
+- `--allow-incoming client.example.org:8080` permits connections **from** the resolved client addresses **to local port 8080**. Omit the port for an OS-assigned listener port. The peer is the immediate client, including any reverse proxy.
+- `--allow-outgoing api.example.org:443` permits connections **to** the resolved destination addresses on remote port 443. Replies on accepted TCP connections do not require a separate outgoing rule.
+
+The launcher resolves hostnames at startup. Rules match IP addresses, so names sharing an address are indistinguishable at the socket layer. Use IPv4, bracketed IPv6 with a port, or a CIDR without a port. Replace a previous shared network list with separate entries for each direction you want to restrict.
+
+```sh
+unjw run --listen 127.0.0.1:8080 --allow-incoming localhost:8080 --allow-outgoing "" app.war
+```
+
+The equivalent `unjw.config.json` is
+
+```json
+{
+  "run": ["--listen", "127.0.0.1:8080", "--allow-incoming", "localhost:8080", "--allow-outgoing", ""]
+}
 ```
 
 **Linux AOT cache trust.** Cached `.cwasm` files contain native code. Use a dedicated directory accessible only to the current OS account, outside guest mounts. Trust every process running under that account and anyone who can populate or restore the directory. Ownership and permission checks cannot verify who generated the code. Use `--no-aot-cache` if you cannot trust those writers.
@@ -370,6 +394,7 @@ See [Wasm scripts](docs/COMPATIBILITY.md#wasm-scripts) for binary `.wasm` input,
 | `--keep-assertions` | `wasm`, `run` | Keep `javac` assertion checks for runtime `-ea`/`-da` |
 | `--disable-javax-to-jakarta` | `wasm`, `run` | Disable automatic `javax.*` → `jakarta.*` mapping |
 | `--enable-opentelemetry`, `--disable-opentelemetry` | `wasm`, `run` | Select bundled OpenTelemetry API or application classes (default) |
+| `--otlp-endpoint HTTPS_BASE_URL` | `run` | Export command and Servlet spans to the collector under `/v1/traces`. Requires the bundled API and network access. |
 | `--session-store nosql:NAMESPACE[:BEAN]` | `wasm`, `run` | Enable Jakarta NoSQL HTTP session storage during WAR conversion |
 | `--module-path PATHS` | `wasm`, `run` | Module path for JPMS launches (also supports `--add-modules`, `--add-reads`, `--add-exports`, `--add-opens`, `--enable-native-access`) |
 | `-o FILE`, `--output FILE` | `wasm`, `native` | Output file path |
@@ -390,7 +415,7 @@ See [Wasm scripts](docs/COMPATIBILITY.md#wasm-scripts) for binary `.wasm` input,
 | --- | --- |
 | `-Dkey=value` | Set a Java system property |
 | `-ea[:SELECTOR]`, `-da[:SELECTOR]`, `-esa`, `-dsa` | Enable or disable Java assertions |
-| `--allow-env`, `--allow-dir`, `--allow-net`, `--allow-process` | Control guest access to host environment, files, network, and processes |
+| `--allow-env`, `--allow-dir`, `--allow-incoming`, `--allow-outgoing`, `--allow-process` | Control guest access to host environment, files, network, and processes |
 | `--module NAME=PATH` | Override the path of a split Wasm module |
 | `--invoke EXPORT` | Invoke an exported Wasm function created with `--entry` |
 | `--aot-cache-dir PATH`, `--no-aot-cache` | Set or disable the private Linux AOT cache |

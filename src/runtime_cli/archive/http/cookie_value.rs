@@ -550,13 +550,21 @@ impl ExpiryDate {
         let (minute, _) = date_number(&mut input)?;
         input = input.strip_prefix(':')?;
         let (second, _) = date_number(&mut input)?;
-        input = input.strip_prefix(" GMT")?;
         if !(0..24).contains(&hour) || !(0..60).contains(&minute) || !(0..60).contains(&second) {
             return None;
         }
-        let offset = if separator.is_none() {
-            date_offset(input, release, runtime)?
+        let offset = if separator.is_none()
+            && let Some(zone) = input.strip_prefix(" GMT").filter(|zone| !zone.is_empty())
+        {
+            // Preserve the legacy weekday-month-day format's explicit
+            // offset after the GMT prefix, e.g. GMT-0500.
+            date_offset(zone, release, runtime)?
         } else {
+            // RFC 6265 section 5.1.1 interprets cookie-date fields in UTC.
+            // A trailing zone token is not a required literal "GMT".
+            if !input.is_empty() && !input.starts_with([' ', '\t']) {
+                return None;
+            }
             DateOffset::Fixed(0)
         };
         Some(Self {

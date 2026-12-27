@@ -110,11 +110,10 @@ pub fn class_ends(
     }
 }
 
-// OpenJDK applies canonical rewriting before \Q...\E and reports the
-// rewritten pattern in PatternSyntaxException. Only materialize alternatives
-// for these observable cases. Ordinary matches use Literal above.
+// Only materialize alternatives for legacy matching, escapes and diagnostics.
+// Quoted literals use Literal above, including on Java 8.
 pub fn rewrite(source: &[u16], release: i32, expand: bool) -> Option<Vec<u16>> {
-    if release == 8 {
+    if release == 8 && expand {
         return legacy(source);
     }
     let rules = Grapheme::new(release);
@@ -123,6 +122,16 @@ pub fn rewrite(source: &[u16], release: i32, expand: bool) -> Option<Vec<u16>> {
     let mut budget = 16384usize;
     let mut scan_classes = true;
     while at < source.len() {
+        if source[at..].starts_with(&[92, 81]) {
+            let tail = &source[at + 2..];
+            let end = tail
+                .windows(2)
+                .position(|w| w == [92, 69])
+                .map_or(source.len(), |n| at + 4 + n);
+            out.extend_from_slice(&source[at..end]);
+            at = end;
+            continue;
+        }
         if scan_classes && source[at] == 91 {
             let Some(end) = class_end(source, at) else {
                 // Avoid rescanning the rest of a malformed nested class.

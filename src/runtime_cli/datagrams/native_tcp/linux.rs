@@ -63,8 +63,9 @@ impl SocketFile {
 
     pub(in crate::runtime_cli::datagrams) fn listen_host_tcp(&self, backlog: i32) -> i32 {
         // Linux listen() can implicitly bind an unbound socket to all interfaces.
-        if !crate::runtime_cli::network::unrestricted()
-            && self.socket.local_addr().ok().and_then(|a| a.as_socket()).is_none_or(|a| a.port() == 0)
+        if crate::runtime_cli::network::filters_incoming()
+            && self.socket.local_addr().ok().and_then(|a| a.as_socket())
+                .is_none_or(|a| !crate::runtime_cli::network::listen(a.port()))
         {
             return abi::FAILED;
         }
@@ -78,12 +79,15 @@ impl SocketFile {
         block: bool,
     ) -> io::Result<Self> {
         self.attempt(Interest::READABLE, block, || {
+            loop {
             let (socket, peer) = self.socket.accept()?;
-            if peer.as_socket().is_some_and(|addr| !crate::runtime_cli::network::permits(addr)) {
-                return Err(io::ErrorKind::WouldBlock.into());
+            let port = socket.local_addr()?.as_socket().ok_or(io::ErrorKind::InvalidData)?.port();
+            if peer.as_socket().is_none_or(|addr| !crate::runtime_cli::network::accept(addr, port)) {
+                continue;
             }
             socket.set_nonblocking(true)?;
-            Ok(Self::new(socket, Type::STREAM))
+            return Ok(Self::new(socket, Type::STREAM));
+            }
         })
         .await
     }

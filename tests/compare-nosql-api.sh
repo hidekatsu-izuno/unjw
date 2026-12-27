@@ -27,7 +27,7 @@ for probe in NoSqlApiProbe NoSqlInvocationProbe; do
     jar cfe "$work/$probe.jar" "$probe" -C "$work/$probe" .
     java -cp "$work/$probe.jar:$api" "$probe" >"$work/expected"
     for version in "$@"; do
-        "$cli" run --allow-dir "" --allow-net "" --java-version "$version" "$work/$probe.jar" >"$work/actual"
+        "$cli" run --allow-dir "" --allow-outgoing "" --java-version "$version" "$work/$probe.jar" >"$work/actual"
         if [[ $probe == NoSqlApiProbe ]]; then
             # Reflection does not specify member order. Preserve invocation order in the other probe.
             LC_ALL=C sort -o "$work/expected" "$work/expected"

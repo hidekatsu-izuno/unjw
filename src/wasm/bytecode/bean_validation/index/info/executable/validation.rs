@@ -387,6 +387,7 @@ fn validate<R: Read + Seek>(
     let member = Member {
         name: name.to_owned(),
         ty: part.ty,
+        arguments: part.arguments,
         source: Source::Supplied,
         constraints: part.rules,
         targets: part.targets,

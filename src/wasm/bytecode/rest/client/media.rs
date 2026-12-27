@@ -197,15 +197,13 @@ fn header<R: Read + Seek>(
     l: &mut Linker<R>,
     c: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
-    let slot = crate::wasm::bytecode::rest::delegate::slot(l);
+    let slot = crate::wasm::bytecode::rest::delegate::is_default(id, l, c)?;
     let (op, desc) = if parse {
         ("fromString", "(Ljava/lang/String;)Ljava/lang/Object;")
     } else {
         ("toString", "(Ljava/lang/Object;)Ljava/lang/String;")
     };
     c.extend([
-        GlobalGet(slot),
-        RefIsNull,
         I32Eqz,
         If(EMPTY),
         GlobalGet(slot),

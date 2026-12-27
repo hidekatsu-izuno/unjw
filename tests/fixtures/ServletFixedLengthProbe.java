@@ -16,6 +16,15 @@ public class ServletFixedLengthProbe extends HttpServlet {
         String mode = request.getPathInfo();
         if (!mode.equals("/automatic")) response.setContentLengthLong(7);
         if (mode.equals("/no-content")) response.setStatus(204);
+        if (mode.equals("/piecewise")) {
+            response.setCharacterEncoding("UTF-8");
+            var writer = response.getWriter();
+            writer.write("ab");
+            writer.write("\u00e9");
+            writer.write("cdef");
+            writer.write("ignored");
+            return;
+        }
         if (mode.equals("/short-writer")) {
             response.setCharacterEncoding("UTF-8");
             response.getWriter().write("\u00e9\u20ac");

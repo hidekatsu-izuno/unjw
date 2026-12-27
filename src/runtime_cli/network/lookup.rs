@@ -93,7 +93,7 @@ pub(in crate::runtime_cli) fn resolve(name: Option<String>, policy: i32) -> Vec<
         3 => Family::Both,
         _ => return Vec::new(),
     };
-    let mut addresses = if super::unrestricted() {
+    let mut addresses = if super::access::outgoing_unrestricted() {
         system_lookup(&name, family)
     } else {
         super::access::pinned(&name)

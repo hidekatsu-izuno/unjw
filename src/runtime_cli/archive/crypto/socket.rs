@@ -1027,16 +1027,15 @@ impl Listener {
                     return Err(op::BIND);
                 }
                 let addresses = if let Some(host) = host {
-                    crate::runtime_cli::network::endpoints((tls::host_name(host), port))
+                    crate::runtime_cli::network::bind_addresses(tls::host_name(host), port)
                         .await
                         .map_err(|_| op::BAD_HOST)?
-                        .collect()
                 } else {
                     vec![SocketAddr::new(IpAddr::V4(Ipv4Addr::UNSPECIFIED), port)]
                 };
                 let mut failure = op::BIND;
                 for address in addresses {
-                    if !crate::runtime_cli::network::permits(address) {
+                    if !crate::runtime_cli::network::listen(address.port()) {
                         continue;
                     }
                     let bound = self
@@ -1075,7 +1074,7 @@ impl Listener {
                 let listener = self.listener.lock().await.clone().ok_or(op::UNCONNECTED)?;
                 let (tcp, peer) = loop {
                     let (tcp, peer) = listener.accept().await.map_err(io_status)?;
-                    if crate::runtime_cli::network::permits(peer) {
+                    if crate::runtime_cli::network::accept(peer, tcp.local_addr().map_err(io_status)?.port()) {
                         break (tcp, peer);
                     }
                 };

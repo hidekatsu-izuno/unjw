@@ -3,6 +3,7 @@ mod cache_control;
 mod client;
 mod cookie;
 mod core;
+mod configuration;
 mod delegate;
 mod exceptions;
 mod ext;
@@ -94,6 +95,7 @@ static API: LazyLock<Vec<Interface>> = LazyLock::new(|| {
             signature: columns.next().filter(|s| !s.is_empty() && *s != "-"),
         });
     }
+    delegate::register(&mut api);
     response::register(&mut api);
     uri::register(&mut api);
     links::register(&mut api);
@@ -123,6 +125,7 @@ impl Class {
     pub(super) fn parent(self) -> Builtin {
         let owner = self.name();
         exceptions::parent(owner)
+            .or_else(|| delegate::parent(owner))
             .or_else(|| response::parent(owner))
             .or_else(|| cookie::parent(owner))
             .or_else(|| links::parent(owner))
@@ -143,6 +146,7 @@ impl Class {
             .unwrap_or_else(|| match owner {
                 multivalued::BASE | multivalued::FORM => &[PAYLOAD],
                 shutdown::HOOK => &[PAYLOAD; 2],
+                configuration::VALUE | configuration::BUILDER => &[PAYLOAD],
                 cache_control::OWNER => cache_control::FIELDS,
                 _ => client::layout(owner),
             })
@@ -194,6 +198,12 @@ impl Method {
         let locals = if m.access & ABSTRACT != 0 {
             code.push(W::Unreachable);
             vec![]
+        } else if owner == client::variants::IMPL {
+            client::variants::emit(m.name, id, l, &mut code)?
+        } else if matches!(owner, configuration::VALUE | configuration::BUILDER) {
+            configuration::emit(owner, m.name, id, l, &mut code)?
+        } else if delegate::handles(owner) {
+            delegate::default_method(owner, m.name, id, l, &mut code)?
         } else if matches!(owner, shutdown::HOOK | shutdown::INSTANCE) {
             shutdown::emit(owner, id, l, &mut code)?
         } else if exceptions::owns(owner) {

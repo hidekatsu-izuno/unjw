@@ -21,6 +21,10 @@ public class ValidationDynamicTemplateProbe {
             Object value = context.getValidatedValue();
             String prefix = value instanceof String ? "{min}/${min}/${ min }/{max}" : "other";
             String dynamic = prefix + "=${validatedValue}|${ validatedValue }|\\${validatedValue}|{unknown}";
+            dynamic += "|\\{field\\}|\\\\{field}|${field}|{nested}";
+            String invalid = "\\{field} | {field} | ${validatedValue}";
+            String raw = base.interpolate(invalid, context, Locale.US);
+            if (!invalid.equals(raw)) throw new AssertionError(raw);
             return base.interpolate(dynamic, context, Locale.US);
         }
         public String interpolate(String template, Context context, Locale locale) {

@@ -40,7 +40,7 @@ for limit in (None, 0, 1, 2, 6):
     opts = [] if limit is None else [f"-Djdk.httpclient.redirects.retrylimit={limit}"]
     results = []
     for cmd in ([java, *opts, "-jar", work + "/app.jar"],
-                [cli, "run", *opts, "--allow-net", "127.0.0.1", work + "/app.wasm", "--"]):
+                [cli, "run", *opts, "--allow-outgoing", "127.0.0.1", work + "/app.wasm", "--"]):
         observed.clear()
         text = subprocess.check_output([*cmd, str(server.server_port)], text=True, timeout=60)
         results.append(text.splitlines(True) + [str(observed) + "\n"])

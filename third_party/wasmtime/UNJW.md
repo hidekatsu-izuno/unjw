@@ -43,8 +43,8 @@ and write permission before accessing the range under a no-GC guard. Numeric
 values use little-endian encoding, including the original NaN payloads. No
 guest pointer leaves the callback or copy.
 
-`ArrayRef::fill_i8_strided` uses the same checked mutable range for bulk
-writes at a positive stride. `ArrayRefPre::matches_array` lets the host reuse
+`ArrayRef::with_i8_range_mut` lends a checked mutable byte slice to a host
+callback under the no-GC guard. `ArrayRefPre::matches_array` lets the host reuse
 an allocator only for an identical runtime array type in the same store.
 
 ## Native build dependencies

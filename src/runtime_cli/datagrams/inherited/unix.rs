@@ -423,6 +423,18 @@ impl SocketFile {
         let result = self
             .attempt(Interest::READABLE, wait, || {
                 use rustix::net::{RecvFlags, recv, recvfrom};
+                if self.is_datagram() && crate::runtime_cli::network::filters_incoming() {
+                    let local = self.socket.local_addr()?.as_socket().ok_or(ErrorKind::InvalidData)?;
+                    loop {
+                        data.clear();
+                        let out = rustix::buffer::spare_capacity(&mut data);
+                        let (len, _, addr) = recvfrom(&self.socket, out, RecvFlags::DONTWAIT)?;
+                        if let Some(peer) = addr.and_then(|a| SocketAddr::try_from(a).ok())
+                            && crate::runtime_cli::network::accept(peer, local.port()) {
+                            return Ok((len, (sender != 0).then_some(peer)));
+                        }
+                    }
+                }
                 let out = rustix::buffer::spare_capacity(&mut data);
                 if sender == 0 {
                     recv(&self.socket, out, RecvFlags::DONTWAIT)

@@ -9,6 +9,8 @@ tools/low-load cargo build --offline --locked --bin unjw
 tools/low-load bash tests/compare-sorted-match.sh
 tools/low-load bash tests/compare-recursive-loops.sh
 tools/low-load bash benchmarks/measure-byte-stride.sh
+tools/low-load bash benchmarks/measure-byte-filter.sh
+tools/low-load cargo test --offline --locked -p unjw-kernels
 tools/low-load bash tests/compare-general-optimizations.sh
 tools/low-load python3 benchmarks/run_cli_bench.py
 tools/low-load python3 -B benchmarks/repeat_cli_bench.py string_regex
@@ -24,15 +26,20 @@ tools/low-load bash benchmarks/compare-kernels.sh
 tools/low-load python3 benchmarks/measure-auto-parallel.py
 ```
 
-開発ビルドで CLI 本体の最適化の影響だけを調べる場合は、次の手順で通常の測定と別の JSON に保存する。依存ライブラリのビルド設定は変わらない。終了後は共有 CLI を通常の開発ビルドに戻す。
+開発ビルドで CLI 本体の最適化の影響だけを調べる場合は、次の手順で通常の測定と別の JSON に保存する。引数に 1 または 2 を指定すると、CLI バイナリだけに `-C opt-level=1` または `-C opt-level=2` を適用する。省略時は 1。ライブラリや依存パッケージのビルド設定は変わらない。並列実行の回帰試験後に動的配信と所有者のみの対照試験を行い、`target/benchmarks/servlet_dynamic_cli_opt1.json` または `target/benchmarks/servlet_dynamic_cli_opt2.json` に保存する。終了後は共有 CLI を通常の開発ビルドに戻す。
 
 ```sh
-tools/low-load bash -ec '
-  trap "cargo build --offline --locked --bin unjw" EXIT
-  cargo rustc --offline --locked --bin unjw -- -C opt-level=1
-  python3 -B benchmarks/run_servlet_bench.py --dynamic --owner-control --result-name servlet_dynamic_cli_opt1.json
-'
+tools/low-load bash benchmarks/measure-servlet-optimized.sh 2 --threads
 ```
+
+ウォームアップ条件、要求数、起動順の影響を分けて測るには `tools/low-load bash benchmarks/measure-servlet-optimized.sh 2 --matrix` を使う。通常ビルドの場合は `tools/low-load python3 -B benchmarks/run_servlet_bench.py --dynamic --matrix` を使う。結果はそれぞれ `servlet_matrix_cli_opt2.json` と `servlet_matrix.json`。各経路 12,000 件のウォームアップを 4 接続または 16 接続で行う。各条件で Tomcat 先行・unjw 先行の両方を実施し、プロセスを起動し直す。各プロセスで 4・16 接続と 4,800・9,600 件の 4 通りを順序を回転しながら各 4 回測る。起動順ごとの試行数は 4、合計は各条件 8。起動順は `reverse`、ウォームアップ時の接続数は `warm_clients`、本計測の接続数は `c`、要求数は `total` に記録する。
+
+任意の `--threads` を付けると、同じバイナリでスレッド別の比較と区間計測も実行し、上記の例では `target/benchmarks/servlet_threads_cli_opt2.json` に保存する。区間計測の `unjw_trace` には次の項目がある。
+
+- `drivers` は受付スレッド ID 別の要求数、接続担当での実行件数、平均開始待ち（µs）、接続担当で処理中だった時間の割合、最初の処理開始から最後の処理完了までの時間（µs）。
+- `concurrency_fraction` は要求の組み立てから応答引き渡しまでの区間が同時に何件重なったかを経過時間の割合で示す。最初の組み立て開始から最後の引き渡しまでを分母とする。CPU 上で実行を中断した時間も含む。
+- `claimed` は接続担当が所有者のキューから引き取った件数。`local` の内数で、1 件以上あれば `claim_wait_us` に受付から引き取りまで（`before`）と引き取りから要求組み立て開始まで（`after`）の平均時間を µs で記録する。
+- `owner_at_depth` は所有者に渡った要求を、受付時に接続担当が処理中だった件数で分類する。受付と実行枠の取得は異なる時点で、枠の取得失敗の原因までは判別できない。
 
 - `compare-general-optimizations.sh` は Java 17・25 向けの Wasm を生成する。配列の範囲外、連結リストの集計、反復中の変更、型検査、丸めとオーバーフロー、サロゲートと不正 UTF-8 の扱いを OpenJDK と照合し、主要な変換が適用されたことも確認する。
 - `compare-sorted-match.sh` はローカルなリストの拡張 for、マップの検索、ソート、文字列生成、正規表現の出力と例外を OpenJDK と照合し、対象の最適化が適用されたことも確認する。
@@ -47,7 +54,7 @@ tools/low-load bash -ec '
 - `measure-auto-parallel.py` は補足試験。CLI と Servlet の計算を OpenJDK、unjw の上限 1、自動の順で比較する。こちらの `/compute` は整数範囲の集計で、HTTP の同時接続数は 1・4・16。各接続数で軽負荷、計算、計算と ping の交互実行、本文到着を 5 ms 遅らせた POST を含む混在負荷、500 件の JSON、軽負荷の順に測る。Python クライアントの全接続が準備できてから計時する。2 試行の RPS、両試行を合わせた経路別 p99、サーバープロセスの合計 CPU 秒（接続準備を含む）、各負荷直後の RSS とその内訳、ピーク RSS を標準出力に記録する。
 - `tools/low-load python3 -B benchmarks/measure_servlet_drivers.py` は、Java 処理を所有者に固定し、計算の並列化を使わない経路と静的配信で I/O の並列度を比較する。CPU 上限を 4・1・2 に切り替え、4・16 接続で各 4,800 件を 3 回測る。結果は `target/benchmarks/servlet_drivers.json` に保存する。
 - Wasm からの直接呼び出しは `tools/low-load env UNJW_TRACE_HOST_CALLS=1 python3 -B benchmarks/run_servlet_bench.py` で集計する。入力件数や配列長を変えながら要求を 1 件ずつ送り、2 周のウォームアップ後に同期処理の呼び出し数を `target/benchmarks/servlet_host_calls.json` に記録する。同じ環境変数を JAR の Wasm 変換時と実行時の両方に指定すれば、エントリ関数の実行中に記録した合計を標準エラーで確認できる。計測対象はコンパイラが出力する archive-runtime インポートへの直接呼び出し。間接呼び出し、別モジュール、非同期処理の帰属や所要時間は測らない。計測用の Wasm は通常の性能比較には使わない。
-- Linux x86-64 でサーバーの CPU 使用箇所を調べるには `tools/low-load python3 -B benchmarks/profile_servlet.py` を実行する。専用の一時ライブラリを測定対象の unjw にだけ読み込み、`SIGPROF` で採取した命令位置をプロセス終了後に `addr2line` で集計する。16 接続で各経路 3,200 件のウォームアップ後、32,000 件を測る。スレッド別の標本数に所有者と I/O の役割を付け、unjw は関数単位、Wasm はファイル単位、libc はシステムコール復帰位置（関数名とオフセット）またはコードのページ単位で表示する。スレッドへのシグナル配送には偏りがあるため、標本の割合は CPU 時間の厳密な内訳には使えない。
+- Linux x86-64 でサーバーの CPU 使用箇所を調べるには `tools/low-load python3 -B benchmarks/profile_servlet.py` を実行する。専用の一時ライブラリを測定対象の unjw にだけ読み込み、`SIGPROF` で採取した命令位置をプロセス終了後に `addr2line` で集計する。16 接続で各経路 3,200 件のウォームアップ後、32,000 件を測る。スレッド別の標本数に所有者と I/O の役割を付け、unjw は関数単位、Wasm は `nm` と `objdump` から得た AOT の関数単位、libc はシステムコール復帰位置（関数名とオフセット）またはコードのページ単位で表示する。Wasm では標本数が最大の命令位置と周辺の逆アセンブル結果も表示する。スレッドへのシグナル配送には偏りがあるため、標本の割合は CPU 時間の厳密な内訳には使えない。
 - `tools/low-load python3 -B benchmarks/measure_servlet_slots.py` は同じ WAR で整数集計を測る。`/total?scale=2` は一次式の総和で各試行 4,800 件、`/total?scale=2&mask=31` は XOR で添字を変換する総和で各試行 192 件。後者は中断枠を 1 件に制限した場合も測る。結果は `target/benchmarks/servlet_slots.json` の `affine` と `results` にそれぞれ記録する。
 - 時間の内訳を調べる場合は `tools/low-load env UNJW_TRACE_COMPUTE=1 python3 benchmarks/measure-auto-parallel.py` を使う。負荷前後の ping について、受付準備、受付枠待ち、待ち行列、ゲスト実行、応答の引き渡しまでの後処理を中央値と p99（µs）で示す。接続準備の ping も含む。標準試験の経路別内訳は `tools/low-load env UNJW_TRACE_COMPUTE=1 python3 benchmarks/run_servlet_bench.py` で取得する。unjw に 4 接続で各 2,000 件を送信し、標準試験とは別の `target/benchmarks/servlet_phases.json` に保存する。Linux では同期ディスパッチの実行スレッドで CPU 時計を読み、要求の組み立て、ゲスト呼び出し（ホスト関数を含む）、応答の後処理についても中央値と p99 を µs 単位で記録する。`--trace-clients 1` または `--trace-clients 16` を付けると接続数を変えて `servlet_phases_c1.json` または `servlet_phases_c16.json` に保存する。補助ワーカーへの投入から実行開始までの時間を `handoff`、比較に使った期間数を並列度別に `sampled_windows` へ記録する。接続担当で実行した要求数を `local`、そのうち所有者の CPU 枠を借りている間に受け付けた件数を `lent`、接続担当を含む補助側で処理した要求数を `isolated_count`、2 件をまとめて引き渡した回数を `grouped_handoffs`、補助ワーカーが待ち行列から直接取得した件数を `continued` に記録する。同一接続の順序や管理処理のために、所有者が完了通知を待った回数を `order_wait_count`、その待ち時間の中央値と p99（µs）を `order_wait` に記録する。通知を即座に取得できた場合は含めない。Java スレッドの計算でも `UNJW_TRACE_COMPUTE=1` で `handoff_us` を確認できる。ワーカーを経由しない静的配信では内訳は空になる。接続担当で実行した要求はこのログの区間集計に含まれないため、両経路を合わせた時間は `measure_servlet_threads.py` で調べる。ログ出力が計測に影響するため、サーバー間の性能比較にはトレースを無効にした結果を使う。
 
@@ -79,13 +86,40 @@ Java 側で各反復のチェックサムの安定性を検証し、比較スク
 
 ### 一定間隔の配列書き込み
 
-`tools/low-load bash benchmarks/measure-byte-stride.sh` は同じ配列に同じ添字列で書き込む 2 条件を交互に実行する。開始位置は 3、間隔は 2・3・7・16。上限を 1 だけ変えても書き込みの位置や終了時の添字が同じになる。各条件 3 回のウォームアップ後、7 回の中央値を配列 1 回あたりの ns で示す。終了時の添字と OpenJDK との配列ハッシュの一致も検査する。
+`tools/low-load bash benchmarks/measure-byte-stride.sh` は同じ配列に同じ添字列で書き込む 2 条件を交互に実行する。開始位置は 3、間隔は 2〜8、16、24、32、48、64、128、256。上限を 1 だけ変えても書き込みの位置や終了時の添字が同じになる。各条件 3 回のウォームアップ後、7 回の中央値を配列 1 回あたりの ns で示す。終了時の添字と OpenJDK との配列ハッシュの一致も検査する。
 
-書き込みが 4,096 回の場合、短い上限では Wasm ループ、長い上限ではホストの一括書き込みが選択される。2,048 回はどちらも Wasm、8,192 回以上はどちらも一括書き込みになる。ホストは範囲の検査後、連続した範囲は一括で埋め、間隔がある場合は 8 回ずつ書き込んでから端数を処理する。2026-12-27 に 4,096 回の書き込みを測った。以下はループ単独の結果で、Servlet 全体の短縮率とは異なる。
+[一定間隔の書き込み](../src/wasm/bytecode/lower/byte_loop.rs)では、対象範囲を間隔で割った整数部分が、間隔 1〜4 では 1,024、5〜48 では 2,048、49 以上では 4,096 に達すると一括処理を試みる。配列境界、終了時の添字、他の Java タスクによる干渉の有無も検査する。ホストでは x86-64 で AVX2 が使える場合に間隔 3〜7 をベクトル化する。それ以外は間隔 2〜4 と 8 で 64 ビットのマスクを使い、疎な書き込みは 8 回ずつ展開する。
 
-| 間隔 | Wasm ループ（ns） | 一括処理（ns） |
+2026-12-28 の開発ビルドで各切り替え位置を測定した。間隔 128・256 では、切り替え直後は一括処理が遅い。今回の切り替え位置の引き下げは間隔 48 以下を対象とした。
+
+| 間隔 | 書き込み回数 | Wasm ループ（ns） | 一括処理（ns） |
+| ---: | ---: | ---: | ---: |
+| 2 | 1,024 | 338 | 261 |
+| 3 | 1,024 | 339 | 284 |
+| 4 | 1,024 | 338 | 303 |
+| 5 | 2,048 | 693 | 376 |
+| 6 | 2,048 | 679 | 532 |
+| 7 | 2,048 | 673 | 582 |
+| 8 | 2,048 | 668 | 504 |
+| 16 | 2,048 | 677 | 634 |
+| 24 | 2,048 | 681 | 644 |
+| 32 | 2,048 | 743 | 643 |
+| 48 | 2,048 | 787 | 698 |
+| 64 | 4,096 | 1,581 | 1,509 |
+| 128 | 4,096 | 1,788 | 1,951 |
+| 256 | 4,096 | 1,947 | 2,186 |
+
+### byte 配列と boolean 配列の条件付き集計
+
+[コンパイラ](../src/wasm/bytecode/lower/byte_loop.rs)は、ゼロまたは非ゼロの要素数と添字の合計を求めるループで、対象範囲が有効かつ 1,024 要素以上であり、実行中の他の Java タスクによる干渉がない場合に `filter-bytes` を使う。ホストは GC 配列を直接読み、x86-64 で AVX2 が利用できる場合は 512 バイト単位で集計する。他の環境と端数には 8 バイト単位の処理と逐次処理を使う。負の添字や部分的な範囲外アクセスでは元のループで例外までの結果を保持する。
+
+[単独試験](ByteFilterBench.java)は開始位置 3 からゼロの件数と添字の合計を求める。反復ごとに先頭の値を変更し、5 回のウォームアップ後の 9 回の中央値を走査 1 回あたりの ns で示す。通常の開発ビルドで 13 条件すべてのチェックサムが OpenJDK と一致した。以下は抜粋で、HTTP 処理や配列の初期化は含まない。
+
+| 要素数 | OpenJDK（ns） | unjw（ns） |
 | ---: | ---: | ---: |
-| 2 | 1,297 | 1,050 |
-| 3 | 1,292 | 982 |
-| 7 | 1,342 | 973 |
-| 16 | 1,337 | 996 |
+| 1,023 | 194 | 722 |
+| 1,024 | 200 | 253 |
+| 4,096 | 880 | 302 |
+| 50,000 | 11,173 | 1,191 |
+| 65,536 | 13,843 | 1,416 |
+| 524,288 | 127,891 | 9,489 |

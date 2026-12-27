@@ -338,7 +338,7 @@ Generated with OpenJDK 25.0.2+10-69 by `bash tests/compare-java-se.sh`.
 | `jakarta.validation.bootstrap` | 2/2 | 4/4 | — | Application resolvers and archive providers take precedence over the built-in provider. |
 | `jakarta.validation.constraints` | 45/45 | 105/105 | 7/7 |  |
 | `jakarta.validation.constraintvalidation` | 2/2 | 3/3 | 2/2 |  |
-| `jakarta.validation.executable` | 3/3 | 7/7 | 6/6 | REST routes invoke [validation](#jakarta-validation) automatically. Ordinary CDI method interception is unsupported. |
+| `jakarta.validation.executable` | 3/3 | 7/7 | 6/6 | REST routes invoke [validation](#jakarta-validation) automatically. [CDI executable validation](../src/wasm/bytecode/bean_validation/interception.rs) checks arguments and return values for selected signatures. |
 | `jakarta.validation.groups` | 3/3 | 3/3 | — |  |
 | `jakarta.validation.metadata` | 18/18 | 53/53 | 7/7 | [Constraint searches and executable metadata](#jakarta-validation). Partial behavior. |
 | `jakarta.validation.spi` | 3/3 | 14/14 | — |  |
@@ -349,7 +349,7 @@ Generated with OpenJDK 25.0.2+10-69 by `bash tests/compare-java-se.sh`.
 | `jakarta.ws.rs.client` | 17/17 | 261/261 | 1/1 | Transport requires an application provider. |
 | `jakarta.ws.rs.container` | 13/13 | 83/83 | 1/1 | WARs do not register filters automatically. |
 | `jakarta.ws.rs.core` | 42/42 | 452/452 | 127/127 | Input stream handling is incomplete. |
-| `jakarta.ws.rs.ext` | 16/16 | 54/54 | 1/1 | Applications must install `RuntimeDelegate` explicitly. |
+| `jakarta.ws.rs.ext` | 16/16 | 54/54 | 1/1 | Built-in delegate and application providers. See [REST](#rest-resource-dispatch). |
 | `jakarta.ws.rs.sse` | 9/9 | 49/49 | 2/2 | Applications supply the event stream transport. |
 | `jakarta.xml.bind` | 30/30 | 252/252 | 14/14 | See [XML binding limits](#jakarta-xml-binding). |
 | `jakarta.xml.bind.annotation` | 40/40 | 67/67 | 10/10 |  |
@@ -359,6 +359,19 @@ Generated with OpenJDK 25.0.2+10-69 by `bash tests/compare-java-se.sh`.
 | `jakarta.xml.bind.util` | 3/3 | 10/10 | — | `JAXBSource` and `JAXBResult` buffer XML in memory. |
 
 <!-- api-support:end -->
+
+### Jakarta implementation boundaries
+
+The package table counts API declarations. The following services need an application provider or additional container support.
+
+| Area | Built into unjw | Requires an application provider or additional support |
+|---|---|---|
+| [WebSocket](../src/wasm/bytecode/websocket/config.rs) | Endpoint configuration and client provider discovery | Client connections need a provider. Servlet Upgrade and server frame dispatch are unavailable. |
+| [REST](#rest-resource-dispatch) | WAR resource dispatch and response handling | Client and SSE transport need providers. RuntimeDelegate discovery and built-in factories are under test. |
+| [CDI](../src/wasm/bytecode/cdi/se.rs) | WAR dependency injection and lifecycle support | Standalone `SeContainerInitializer` needs a provider. Applications supply invokers. |
+| [Authentication](../tests/fixtures/JakartaAuthFactoryProbe.java) | Factory selection, callbacks and policy objects | Applications supply the factory and modules. Automatic Servlet dispatch is unavailable. |
+| [Validation](#jakarta-validation) | Built-in validator and precompiled XML mappings | Programmatic mapping streams require an external provider. |
+| [NoSQL](#jakarta-nosql) (separate from the package table) | API and CDI integration | An external provider implements database operations and mapping. |
 
 ### JDK compatibility extensions
 
@@ -394,8 +407,8 @@ inventory. See [JDK compatibility limits](#jdkunsupported).
 
 ## REST resource dispatch
 
-- `RuntimeDelegate` accepts an explicitly installed instance. The built-in outbound response builder supports in-memory entities, typed cookies and links. Reading input streams, converting generic entities and case-insensitive lookup through the full header map remain incomplete. `getHeaderString` supports case-insensitive lookup.
-- The REST client and SSE factories use application builders from system properties or ServiceLoader. Built-in network transport, automatic RuntimeDelegate discovery, and standalone server hosting remain incomplete. URI builders support templates, resource paths, matrix parameters and query parameters.
+- The [delegate tests](../tests/fixtures/RestDelegateProbe.java) cover an explicit instance, service metadata, the system property, and rediscovery after reset. The [built-in delegate](../tests/fixtures/RestBuiltinDelegateProbe.java) provides URI, link, response and variant builders and header conversion for media types, entity tags, cache control, cookies and links. The [SE configuration builder](../tests/fixtures/RestConfigurationProbe.java) snapshots its properties on build. These additions await comparison. The built-in outbound response builder supports in-memory entities, typed cookies and links. Reading input streams, converting generic entities and case-insensitive lookup through the full header map remain incomplete. `getHeaderString` supports case-insensitive lookup.
+- The REST client and SSE factories use application builders from system properties or ServiceLoader. Built-in network transport, `jaxrs.properties` discovery, multipart construction via the built-in delegate, and standalone server hosting remain incomplete. URI builders support templates, resource paths, matrix parameters and query parameters.
 - The [REST contract comparisons](../tests/compare-rest-interfaces.sh) use Jersey only as an OpenJDK reference provider. The guest checks the [Jakarta REST ResponseBuilder contract](https://jakarta.ee/specifications/restful-ws/4.0/apidocs/jakarta.ws.rs/jakarta/ws/rs/core/response.responsebuilder) for status codes outside 100–599 and checks that a cloned builder can change a header independently. Jersey 4.0.0 accepts status 600 and shares the cloned header list in these tests. A separate guest assertion checks a quoted semicolon in a Link title because this Jersey version rejects that header.
 - WAR resource methods can return `Response` or throw `WebApplicationException`. Both paths forward status, media type and repeated headers through the servlet response. The transport manages framing. Supported entities include strings, bytes, JSON-P values and `StreamingOutput`, including values wrapped in `GenericEntity`. A null result produces 204. Custom message body writers remain pending.
 - Pending features: custom `Application` selection, filter and interceptor registration, custom entity readers, custom `ParamConverterProvider` implementations, CDI resource construction, built-in REST client transport, multipart REST binding, and combining form parameters with a raw entity.
@@ -453,7 +466,11 @@ inventory. See [JDK compatibility limits](#jdkunsupported).
 - JMX timers: remote delivery remains unsupported (local timers use the guest `java.util.Timer` scheduler).
 - Runtime class selection: direct calls, reflection, and Servlet discovery ignore application definitions shadowed by enabled runtime classes (including annotations on them), and the reserved `java.*` namespace remains unavailable for application definitions.
 - OpenTelemetry uses application classes by default. `--enable-opentelemetry` selects the bundled API during JAR or WAR conversion. To switch providers, regenerate the Wasm from the original archive. An existing Wasm rejects both provider flags, including flags in the `run` array of `unjw.config.json`.
-- The bundled OpenTelemetry API implements a non-recording subset and has no active Rust SDK or OTLP exporter yet. The default tracer creates no new trace IDs, recording measurements or emitting logs sends no data, and observable callbacks are neither retained nor invoked.
+- Auxiliary Wasm modules generated at runtime inherit the selected OpenTelemetry provider. Reconvert older Wasm files if a call across modules fails to resolve an internal telemetry class.
+- [Executor context propagation](../tests/fixtures/otel/TelemetryExecutorProbe.java) covers `Executor`, `ExecutorService` and `ScheduledExecutorService`. `Context.wrap` binds a fixed context. `Context.taskWrapping` captures the submitting thread’s context for each submission, except for fixed-rate and fixed-delay tasks. Those run in the worker’s context, as in OpenTelemetry Java 1.68.0.
+- With the bundled API, `unjw run --otlp-endpoint https://collector.example:4318 app.wasm` enables [OTLP/HTTP JSON](https://opentelemetry.io/docs/specs/otlp/) for runtime spans. The launcher appends `/v1/traces` to the base path. The endpoint must pass `--allow-outgoing` restrictions. Credentials, queries and fragments in the URL are rejected. No endpoint is inferred from the guest environment.
+- A command span covers execution through exit. A Servlet span covers dispatch through response headers, including the HTTP method and response status. The exporter omits request paths, queries, headers, arguments, and exception text. It batches up to 128 Servlet spans, drops spans if the 2,048-entry queue fills, and waits up to three seconds at shutdown. Export errors do not change the command exit code or the Servlet response. Failed batches are not retried.
+- Java application instrumentation remains non-recording. The bundled tracer creates no new trace IDs, measurements and log records are not exported, and observable callbacks are neither retained nor invoked.
 - OpenTelemetry baggage and context diagnostics: on a null getter or a malformed percent escape in a baggage value, unjw returns the fallback context or skips the malformed entry without emitting the reference JVM's `stderr` warning.
 
 ## Browser display
@@ -1494,14 +1511,17 @@ memory or the combined size of all instances.
 
 ### Jakarta Validation
 
-- `Configuration`: mapping streams passed to `addMapping` are not yet compiled, and arbitrary provider-specific properties are not interpreted.
-- Provider bootstrap and groups: external provider registration causes bootstrap to throw `ValidationException`, selecting the default provider via `validation.xml` is unsupported, and requests mixing group sequences with other groups or using some provider-specific configuration remain unsupported.
+- [Runtime constraint mappings](../tests/fixtures/ValidationStreamProbe.java) require an external provider. The built-in provider accepts registration so a resolver can select an external provider later. It throws `ValidationException` at factory creation if programmatic streams remain, even with `ignoreXmlConfiguration()` or delegation back to the built-in provider. It leaves caller streams open and supports precompiled mappings from `validation.xml`. Arbitrary provider-specific properties are not interpreted.
+- [Provider discovery](../tests/compare-validation-spi.sh) supports an explicit resolver and service registration. [Provider selection](../tests/fixtures/ValidationXmlProviderProbe.java) honors an explicit `byProvider` choice first, then the `default-provider` in `validation.xml`, then the first provider from the resolver. XML selects the first assignable instance in the current resolver list at factory creation. An [unavailable provider](../tests/fixtures/ValidationXmlMissingProviderProbe.java) causes `ValidationException` unless XML is ignored or an explicit provider takes precedence. Provider classes must be available at Wasm conversion time.
+- [Mixed group sequences](../tests/fixtures/ValidationMixedGroupsProbe.java) stop each sequence at its first failing group. Where Hibernate Validator 9.1.6.Final varies with iteration order, the comparison uses [fixed expectations](../tests/fixtures/ValidationMixedGroupsProbe.expected).
 - `META-INF/validation.xml`: read from a single UTF-8 descriptor at link time; parsing checks supported structure and values without full XSD validation, and missing-class error messages omit the reference JVM's loader identity.
-- XML mappings and validator definitions: extending a built-in constraint while retaining the provider's validators is unsupported, and direct return-value validation for an XML getter can differ from Hibernate Validator 9.1.6.Final (which may invoke the getter on the supplied return value and throw `IllegalArgumentException`).
-- Container validation: explicit unwrapping of generic containers currently uses the erased element type.
+- [Inherited forwarding bridges](../tests/fixtures/ValidationForwardProbe.java) expose one constrained method under both the erased and concrete signatures. Hibernate Validator 9.1.6.Final can report different element types for the same validation rules depending on declaration order. unjw uses the concrete target for both lookups and merges return constraints only for the subclass implementing the generic interface.
+- [XML getter constraints](../tests/fixtures/ValidationMappingProbe.java) apply to the value supplied to `validateReturnValue`. Hibernate Validator 9.1.6.Final can invoke the getter on the return value and throw `IllegalArgumentException`. unjw never invokes the getter during this call. [XML validator extensions](../tests/fixtures/ValidationMappingExtendProbe.java) retain existing validators by default. The most specific applicable validator is selected using the declared type.
+- [Single-property validation](../tests/fixtures/ValidationTraversalProbe.java) skips unrelated properties. Neither `validateProperty` nor `validateValue` cascades through `@Valid`. [Cross-parameter constraints](../tests/fixtures/ValidationTargetProbe.java) and return-value constraints choose their validators independently even when both use the same annotation and Java type.
+- [Generic container unwrapping](../tests/fixtures/ValidationGenericUnwrapProbe.java) selects validators from the declared element type, including empty optionals and the type argument marked by a custom extractor. A raw container without a generic signature still falls back to the extractor's declared type or `Object`.
 - Constraint descriptors and factory callbacks: built-in constraints use direct Rust checks rather than invoking `ConstraintValidatorFactory` and return an empty validator class list, whereas Hibernate Validator 9.1.6.Final calls the factory for its internal `@NotNull` and `@Min` validators.
-- Executable validation: generic substitutions and parallel interface declarations remain incomplete; only simple `javac` bridge methods are followed, and inherited methods without a bridge retain the declaring class's erased parameter and return types (including type-variable upper bounds).
-- Message interpolation and EL: literal message expressions are compiled at link time; general EL evaluation is unsupported, and escaping and nested interpolation remain incomplete.
+- [Parallel interfaces](../tests/fixtures/ValidationParallelReturnProbe.java) contribute return constraints to a single method on their common subtype. Generic substitution remains limited to simple `javac` bridges. Without a bridge, the declaring class's erased types and type-variable upper bounds are retained.
+- Literal validation expressions are compiled at link time. [Replacement templates](../tests/fixtures/ValidationDynamicPathProbe.java) support arithmetic, conditionals and property reads through beans, maps, lists and arrays. Application method calls are disabled. [Message bundle expansion](../tests/fixtures/ValidationMessagesProbe.java) distinguishes escaped braces from pairs of backslashes. Unbalanced braces preserve the original template before substitution. Nested EL parsing remains incomplete.
 - Message EL expressions: arithmetic on values whose numeric type is unknown at link time is limited; integer remainder (`%`, `mod`) by zero preserves the expression text while floating-point zero produces `NaN`, and a null root, missing getter, formatting failure, or unknown expression leaves the expression text intact.
 - Message bundles and delegation: changing the default locale between factory creations does not retain a previous region; dynamic templates and replacement templates passed to the default interpolator use dynamic substitution rather than compiled expressions, application-created interpolation contexts support bundle lookup only, and built-in constraint messages use English fallbacks.
 - CDI validation: `ConstraintViolationException` messages use the standard unjw violation summary and omit the argument values and bean representation included by Hibernate Validator's CDI extension.

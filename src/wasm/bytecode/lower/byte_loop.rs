@@ -318,20 +318,8 @@ pub(super) fn emit<R: Read + Seek>(
         W::I32GtU,
         W::BrIf(0),
     ]);
-    if let Action::Filter { zero, sums } = &action
-        && link.request_scratch_memory()
-    {
-        packed_filter(
-            array.ref_local,
-            kind,
-            counter,
-            end,
-            *zero,
-            sums,
-            locals,
-            link,
-            code,
-        );
+    if let Action::Filter { zero, sums } = &action {
+        direct_filter(array.ref_local, counter, end, *zero, sums, locals, link, code);
     }
     if let Action::Fill(value, _) = &action {
         trace_optimization("byte-stride");
@@ -341,13 +329,24 @@ pub(super) fn emit<R: Read + Seek>(
         }
         code.push(W::LocalSet(temp));
         // The preheader already checked all array bounds and the final
-        // increment. Amortize a host call over at least 4096 writes. Use
-        // division here so even an unusually large stride cannot overflow.
+        // increment. Dense fills benefit from packed writes at smaller
+        // sizes. Shift the span rather than multiplying a variable stride
+        // by the crossover count, which could overflow.
         code.extend([
             W::LocalGet(end),
             W::LocalGet(counter),
             W::I32Sub,
+            W::I32Const(10),
+            W::I32Const(11),
             W::I32Const(12),
+            W::LocalGet(stride),
+            W::I32Const(48),
+            W::I32LeU,
+            W::Select,
+            W::LocalGet(stride),
+            W::I32Const(4),
+            W::I32LeU,
+            W::Select,
             W::I32ShrS,
             W::LocalGet(stride),
             W::I32GeS,
@@ -484,12 +483,11 @@ pub(super) fn accumulate(
     }
 }
 
-// Stage complete groups from a read-only leaf loop, one scratch page at
-// a time. No calls into Java or yields inside a tile. If a peer could
-// access scratch, or the range is short, retain the GC-array loop.
-fn packed_filter<R: Read + Seek>(
+// The preheader has proved the entire range valid. Scan the original
+// array while the Store is exclusively borrowed, without staging pages.
+// Retain the same scheduling guard as the former scratch-memory loop.
+fn direct_filter<R: Read + Seek>(
     array: u32,
-    kind: u8,
     counter: u32,
     end: u32,
     zero: bool,
@@ -498,147 +496,53 @@ fn packed_filter<R: Read + Seek>(
     link: &mut Linker<R>,
     code: &mut Instructions,
 ) {
-    use crate::wasm::archive_runtime::Import;
-    use wasm_encoder::{MemArg, MemArgTarget};
-    let remaining = locals.fresh_i32();
-    let size = locals.fresh_i32();
-    let offset = locals.fresh_i32();
     let count = locals.fresh_i32();
-    let positions = sums.iter().any(|sum| sum.index).then(|| {
-        (locals.fresh_v128(), locals.fresh_v128(), locals.fresh_v128())
-    });
-    // The enclosing preheader proves nonnegative counter and end <= length.
+    let positions = locals.params + locals.extra.len() as u32;
+    locals.extra.push(ValType::I64);
+    let flags = i32::from(zero) | (i32::from(sums.iter().any(|s| s.index)) << 1);
     code.extend([
-        W::Block(BlockType::Empty),
         W::LocalGet(end),
         W::LocalGet(counter),
         W::I32Sub,
-        W::I32Const(-16),
-        W::I32And,
-        W::LocalTee(remaining),
-        W::I32Const(4096),
-        W::I32LtS,
-        W::BrIf(0),
+        // Two complete 512-byte blocks amortize the host transition.
+        W::I32Const(1024),
+        W::I32GeS,
+        W::If(BlockType::Empty),
         W::Call(link.scratch_available()),
-        W::I32Eqz,
-        W::BrIf(0),
-        W::Loop(BlockType::Empty),
+        W::If(BlockType::Empty),
         W::LocalGet(array),
         W::RefAsNonNull,
         W::LocalGet(counter),
-        W::I32Const(65536),
-        W::LocalGet(remaining),
-        W::LocalGet(remaining),
-        W::I32Const(65536),
-        W::I32GtU,
-        W::Select,
-        W::LocalTee(size),
-        W::I32Const(0),
-        W::I32Const(i32::from(kind)),
-        W::Call(link.import(Import::StageArrayToMemory)),
-        W::I32Const(0),
-        W::LocalSet(offset),
-        W::I32Const(0),
+        W::LocalGet(end),
+        W::I32Const(flags),
+        W::Call(link.import(crate::wasm::archive_runtime::Import::FilterBytes)),
+        W::LocalSet(positions),
         W::LocalSet(count),
     ]);
-    if let Some((_, indices, partial)) = positions {
-        // Bias positions by half a page so all 65536 fit in signed i16.
-        let initial = (0i128..8).fold(0i128, |v, i| v | ((32768 + i) << (16 * i)));
-        code.extend([
-            W::V128Const(initial),
-            W::LocalSet(indices),
-            W::V128Const(0),
-            W::LocalSet(partial),
-        ]);
-    }
-    code.extend([
-        W::Loop(BlockType::Empty),
-        W::LocalGet(count),
-        W::LocalGet(offset),
-        W::V128Load(MemArg {
-            offset: 0,
-            align: 4,
-            target: MemArgTarget::Memory(0),
-            ordering: None,
-        }),
-        W::V128Const(0),
-        if zero { W::I8x16Eq } else { W::I8x16Ne },
-    ]);
-    if let Some((mask, _, _)) = positions {
-        code.push(W::LocalTee(mask));
-    }
-    code.extend([W::I8x16Bitmask, W::I32Popcnt, W::I32Add, W::LocalSet(count)]);
-    if let Some((mask, indices, partial)) = positions {
-        // True lanes sign-extend to -1. Each i32 lane accumulates at
-        // most 16384 products of magnitude <= 32768 per page.
-        code.extend([
-            W::LocalGet(partial),
-            W::LocalGet(mask),
-            W::I16x8ExtendLowI8x16S,
-            W::LocalGet(indices),
-            W::I32x4DotI16x8S,
-            W::I32x4Add,
-            W::LocalGet(mask),
-            W::I16x8ExtendHighI8x16S,
-            W::LocalGet(indices),
-            W::I32Const(8),
-            W::I16x8Splat,
-            W::I16x8Add,
-            W::I32x4DotI16x8S,
-            W::I32x4Add,
-            W::LocalSet(partial),
-            W::LocalGet(indices),
-            W::I32Const(16),
-            W::I16x8Splat,
-            W::I16x8Add,
-            W::LocalSet(indices),
-        ]);
-    }
-    code.extend([
-        W::LocalGet(offset),
-        W::I32Const(16),
-        W::I32Add,
-        W::LocalTee(offset),
-        W::LocalGet(size),
-        W::I32LtU,
-        W::BrIf(0),
-        W::End,
-    ]);
     for sum in sums {
-        code.extend([W::LocalGet(sum.local), W::LocalGet(count), W::I64ExtendI32U]);
+        code.push(W::LocalGet(sum.local));
         if sum.index {
-            let (_, _, partial) = positions.unwrap();
-            // Undo the bias and the sign of the comparison masks.
-            code.extend([
-                W::LocalGet(counter), W::I64ExtendI32U, W::I64Const(32768),
-                W::I64Add, W::I64Mul,
-            ]);
-            for lane in 0..4 {
-                code.extend([
-                    W::LocalGet(partial), W::I32x4ExtractLane(lane),
-                    W::I64ExtendI32S, W::I64Sub,
-                ]);
+            code.push(W::LocalGet(positions));
+            if !sum.wide {
+                code.push(W::I32WrapI64);
+            }
+        } else {
+            code.push(W::LocalGet(count));
+            if sum.wide {
+                code.push(W::I64ExtendI32U);
             }
         }
-        if sum.wide {
-            code.push(W::I64Add);
-        } else {
-            code.extend([W::I32WrapI64, W::I32Add]);
-        }
+        code.push(if sum.wide { W::I64Add } else { W::I32Add });
         code.push(W::LocalSet(sum.local));
     }
+    // Advance through the tail as well. The original loop checks its own
+    // exit condition with the same final induction variable.
     code.extend([
-        W::LocalGet(counter),
-        W::LocalGet(size),
-        W::I32Add,
+        W::LocalGet(end),
         W::LocalSet(counter),
-        W::LocalGet(remaining),
-        W::LocalGet(size),
-        W::I32Sub,
-        W::LocalTee(remaining),
-        W::BrIf(0),
+        W::Br(2),
         W::End,
         W::End,
     ]);
-    trace_optimization("byte-filter-simd");
+    trace_optimization("byte-filter-direct");
 }

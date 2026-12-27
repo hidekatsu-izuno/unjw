@@ -42,7 +42,6 @@ use hyper_util::{
 };
 use tokio::{
     io::{AsyncRead, AsyncWrite},
-    net::TcpListener,
     sync::{Mutex, OwnedSemaphorePermit, Semaphore, mpsc, oneshot, watch},
     task::JoinSet,
     time::{self, MissedTickBehavior},
@@ -75,6 +74,7 @@ pub(super) fn serve(
     realm: Realm,
     https_redirect: Option<HttpsRedirect>,
     tls: Option<Tls>,
+    otlp: Option<super::otlp::Endpoint>,
     cache: Option<&super::aot_cache::Cache>,
 ) -> Result<()> {
     let mut realm = realm;
@@ -90,7 +90,7 @@ pub(super) fn serve(
         .enable_all()
         .build()?
         .block_on(async {
-            let listener = TcpListener::bind(addr)
+            let listener = super::network::bind_http(addr)
                 .await
                 .context("binding HTTP listener")?;
             let (deployment, mut binary_runner) = if let Some(routes) = routes {
@@ -141,10 +141,11 @@ pub(super) fn serve(
                     (Serving::Component(Arc::new(Mutex::new(instance))), None)
                 }
             };
+            let (spans, exporter) = otlp.map(super::otlp::Endpoint::start).unzip();
             let (shutdown, _) = watch::channel(false);
             let mut connections = JoinSet::new();
-            let mut drivers = binary_runner.as_ref().map(|_| {
-                connection_drivers::Drivers::new(super::compute::cpu_limit())
+            let mut drivers = binary_runner.as_ref().map(|runner| {
+                connection_drivers::Drivers::new(super::compute::cpu_limit(), runner.worker.local.clone())
             });
             let mut maintenance = time::interval(Duration::from_secs(1));
             maintenance.set_missed_tick_behavior(MissedTickBehavior::Skip);
@@ -171,10 +172,14 @@ pub(super) fn serve(
                             Ok(connection) => connection,
                             Err(error) => break Err(error).context("accepting HTTP connection"),
                         };
+                        if !super::network::accept(peer, listener.local_addr()?.port()) {
+                            continue;
+                        }
                         let _ = stream.set_nodelay(true);
                         let local = stream.local_addr().ok();
                         let deployment = deployment.clone();
                         let tls = tls.clone();
+                        let spans = spans.clone();
                         let mut stopping = shutdown.subscribe();
                         let serve = move |stream| async move {
                             if let Some(tls) = tls {
@@ -185,14 +190,14 @@ pub(super) fn serve(
                                 match accepted {
                                     Ok(Ok((stream, tls))) => {
                                         let sockets = SocketConnection::new(peer, local, true);
-                                        serve_client(stream, Some(tls), sockets, deployment, stopping).await;
+                                        serve_client(stream, Some(tls), sockets, deployment, stopping, spans).await;
                                     }
                                     Ok(Err(error)) => eprintln!("TLS handshake failed for {peer}: {error}"),
                                     Err(_) => eprintln!("TLS handshake timed out for {peer}"),
                                 }
                             } else {
                                 let sockets = SocketConnection::new(peer, local, false);
-                                serve_client(stream, None, sockets, deployment, stopping).await;
+                                serve_client(stream, None, sockets, deployment, stopping, spans).await;
                             }
                         };
                         if let Some(drivers) = &mut drivers {
@@ -227,6 +232,10 @@ pub(super) fn serve(
             };
             #[cfg(target_os = "linux")]
             binary_servlet::timing::report();
+            drop(spans);
+            if let Some(exporter) = exporter {
+                super::otlp::flush(exporter).await;
+            }
             result.and(stopped)
         })
 }
@@ -244,6 +253,7 @@ async fn serve_client<S>(
     sockets: SocketConnection,
     deployment: Serving,
     mut stopping: watch::Receiver<bool>,
+    spans: Option<super::otlp::Sender>,
 ) where
     S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
 {
@@ -300,19 +310,27 @@ async fn serve_client<S>(
             let deferred = deployment.clone().handle(request, upgrade, prepared, transport);
             Continue((response, ResponseWait::Deferred(Box::pin(deferred))))
         };
-        let service = service_fn(move |request| {
+        let service = service_fn(move |request: Request<hyper::body::Incoming>| {
+            let span = spans.as_ref().map(|tx| {
+                (tx.clone(), super::otlp::Start::now(), super::otlp::method(request.method()))
+            });
             let action = dispatch(request);
             async move {
-                let (response, pending) = match action {
-                    Continue(wait) => wait,
-                    Break(response) => return response,
+                let result = match action {
+                    Break(response) => response,
+                    Continue((response, pending)) => {
+                        let result = match pending {
+                            ResponseWait::Queued(reply) => receive_binary(reply).await,
+                            ResponseWait::Deferred(future) => future.await,
+                        };
+                        if let Some(close) = response {
+                            close.headers_ready();
+                        }
+                        result
+                    }
                 };
-                let result = match pending {
-                    ResponseWait::Queued(reply) => receive_binary(reply).await,
-                    ResponseWait::Deferred(future) => future.await,
-                };
-                if let Some(close) = response {
-                    close.headers_ready();
+                if let Some((tx, start, method)) = span {
+                    tx.request(start, method, result.as_ref().ok().map(|r| r.status().as_u16()));
                 }
                 result
             }
@@ -451,6 +469,8 @@ impl Candidate {
 // Move the request through both queues and any helper handoff in one box.
 // Keep the admission permit with the request until dispatch starts.
 struct QueuedRequest {
+    // Only set after all local execution checks except lane acquisition.
+    retry_local: bool,
     barrier: Option<local::Barrier>,
     candidate: Option<Candidate>,
     permit: OwnedSemaphorePermit,
@@ -701,6 +721,12 @@ impl BinaryRunner {
                 deployment.before_command(independent);
                 match command {
                     WorkerCommand::Handle(job) => {
+                        let offered = local.as_ref().filter(|pool| {
+                            !inbox.waiting.is_empty()
+                                && batch.is_empty()
+                                && !worker_expire.load(Ordering::Acquire)
+                                && pool.offer_neighbor(&job, &mut inbox.waiting)
+                        });
                         let candidate = job.candidate;
                         let (input, upgrade) = job.admit();
                         // Admit only adjacent, already queued requests on distinct
@@ -729,6 +755,9 @@ impl BinaryRunner {
                             let work = continuation.execute(
                                 &mut deployment, &mut inbox, input, candidate, socket.is_some(),
                             );
+                            if let Some(pool) = offered {
+                                pool.reclaim(&mut inbox.waiting);
+                            }
                             deliver(work, upgrade);
                             if let Some(pool) = &local {
                                 pool.replenish(&deployment);
@@ -910,6 +939,7 @@ fn publish_binary(
     // On shutdown a failed send drops the reply sender. Both paths then
     // return the same error as a worker that exited before responding.
     let candidate = Candidate::inspect(&request, transport.sockets);
+    let mut retry_local = false;
     if let Some(pool) = &worker.local
         && let Some(c) = candidate.filter(|c| c.unbound)
         && prepared.route_index().is_some()
@@ -921,23 +951,20 @@ fn publish_binary(
         && !worker.expire_pending.load(Ordering::Acquire)
         && let Ok(driver) = tokio::runtime::Handle::try_current()
         && driver.runtime_flavor() == tokio::runtime::RuntimeFlavor::CurrentThread
-        && let Some(loan) = pool.borrow(c.socket, &driver)
     {
-        drop(permit);
-        let input = Box::new(binary_servlet::Incoming { request, transport, prepared, reply: send });
-        // Most handlers finish before Hyper asks for the response. If a
-        // streaming write needs capacity, schedule the same pinned future
-        // with a real task waker so Hyper can drain the body concurrently.
-        let mut task = Box::pin(loan.run(input));
-        if task.as_mut().poll(&mut TaskContext::from_waker(std::task::Waker::noop())).is_pending() {
-            tokio::spawn(task);
+        if let Some(loan) = pool.borrow(c.socket, &driver) {
+            drop(permit);
+            let input = Box::new(binary_servlet::Incoming { request, transport, prepared, reply: send });
+            loan.start(input);
+            return receive;
         }
-        return receive;
+        retry_local = true;
     }
     let barrier = worker.local.as_ref().and_then(|pool| {
         (!candidate.is_some_and(|c| c.unbound)).then(|| pool.barrier())
     });
     let _ = worker.tx.send(WorkerCommand::Handle(QueuedRequest {
+        retry_local,
         barrier,
         candidate,
         permit,
@@ -1191,6 +1218,7 @@ mod tests {
 
     pub(super) fn queued(admission: &Arc<Semaphore>) -> WorkerCommand {
         WorkerCommand::Handle(QueuedRequest {
+            retry_local: false,
             barrier: None,
             candidate: None,
             permit: admission.clone().try_acquire_owned().unwrap(),

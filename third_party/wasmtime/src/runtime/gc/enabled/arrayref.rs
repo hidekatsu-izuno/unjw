@@ -925,56 +925,24 @@ impl ArrayRef {
         self.with_i8_range(store, start, dst.len(), |bytes| dst.copy_from_slice(bytes))
     }
 
-    /// Write `value` to every `stride`th byte of a mutable i8 range,
-    /// beginning at `start`. Validate the entire range before the first store.
-    pub fn fill_i8_strided(
+    /// Mutate an i8 range without copying it. The store stays exclusively
+    /// borrowed and GC is disabled for the duration of the callback.
+    ///
+    /// Checks the root, element type, mutability and bounds before calling
+    /// `write`. Panics for a reference associated with another store.
+    pub fn with_i8_range_mut<R>(
         &self,
         mut store: impl AsContextMut,
         start: u32,
         len: usize,
-        stride: usize,
-        value: u8,
-    ) -> Result<()> {
-        self._fill_i8_strided(store.as_context_mut().0, start, len, stride, value)
-    }
-
-    // Compile the loop once in Wasmtime, independent of the host's Store data type.
-    fn _fill_i8_strided(
-        &self,
-        store: &mut StoreOpaque,
-        start: u32,
-        len: usize,
-        stride: usize,
-        value: u8,
-    ) -> Result<()> {
-        ensure!(stride != 0, "zero array stride");
-        let mut store = AutoAssertNoGc::new(store);
+        write: impl FnOnce(&mut [u8]) -> R,
+    ) -> Result<R> {
+        let mut store = AutoAssertNoGc::new(store.as_context_mut().0);
         let (array, offset, count) = self.numeric_range(&store, start, len, true, StorageType::I8)?;
-        let bytes = store
+        let data = store
             .require_gc_store_mut()?
-            .gc_object_data_mut(array.as_gc_ref())?
-            .slice_mut(offset, count)?;
-        if stride == 1 {
-            bytes.fill(value);
-        } else {
-            // Group independent stores under one loop branch. Each block
-            // starts on a stride boundary, including the final partial block.
-            let tail = if let Some(width) = stride.checked_mul(8) {
-                let mut blocks = bytes.chunks_exact_mut(width);
-                for block in &mut blocks {
-                    for lane in 0..8 {
-                        block[lane * stride] = value;
-                    }
-                }
-                blocks.into_remainder()
-            } else {
-                bytes
-            };
-            for byte in tail.iter_mut().step_by(stride) {
-                *byte = value;
-            }
-        }
-        Ok(())
+            .gc_object_data_mut(array.as_gc_ref())?;
+        Ok(write(data.slice_mut(offset, count)?))
     }
 
     /// Read an `i8` array range without copying it. The store stays exclusively
@@ -1002,12 +970,26 @@ impl ArrayRef {
     /// storage. Checks the root, element type and range before calling `read`.
     pub fn with_i16_range<R>(
         &self,
-        mut store: impl AsContextMut,
+        store: impl AsContextMut,
         start: u32,
         len: usize,
         read: impl FnOnce(&[u16]) -> R,
     ) -> Result<R> {
-        let mut store = AutoAssertNoGc::new(store.as_context_mut().0);
+        self.with_i16_range_and_data(store, start, len, |units, _| read(units))
+    }
+
+    /// Read packed i16 elements while mutating the disjoint host state.
+    /// The callback has no Store handle and cannot retain the guest slice.
+    /// Bounds, type and lifetime checks are the same as [`Self::with_i16_range`].
+    pub fn with_i16_range_and_data<T: 'static, R>(
+        &self,
+        mut store: impl AsContextMut<Data = T>,
+        start: u32,
+        len: usize,
+        read: impl FnOnce(&[u16], &mut T) -> R,
+    ) -> Result<R> {
+        let (data, opaque) = store.as_context_mut().0.data_and_opaque_mut();
+        let mut store = AutoAssertNoGc::new(opaque);
         let (array, offset, size) =
             self.numeric_range(&store, start, len, false, StorageType::I16)?;
         let bytes = store
@@ -1020,13 +1002,13 @@ impl ArrayRef {
             // and the callback cannot retain the slice beyond the no-GC guard.
             let (prefix, units, suffix) = unsafe { bytes.align_to::<u16>() };
             if prefix.is_empty() && suffix.is_empty() {
-                return Ok(read(units));
+                return Ok(read(units, data));
             }
         }
         let mut units = Vec::new();
         units.try_reserve_exact(len).context("copying packed i16 elements")?;
         units.extend(bytes.as_chunks::<2>().0.iter().copied().map(u16::from_le_bytes));
-        Ok(read(&units))
+        Ok(read(&units, data))
     }
 
     /// Read a packed numeric array range as raw little-endian bytes without

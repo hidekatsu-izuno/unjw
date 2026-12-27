@@ -236,15 +236,13 @@ fn header<R: Read + Seek>(
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<Vec<ValType>> {
-    let slot = super::delegate::slot(l);
+    let slot = super::delegate::is_default(id, l, c)?;
     let (method, sig) = if parse {
         ("fromString", "(Ljava/lang/String;)Ljava/lang/Object;")
     } else {
         ("toString", "(Ljava/lang/Object;)Ljava/lang/String;")
     };
     c.extend([
-        GlobalGet(slot),
-        RefIsNull,
         I32Eqz,
         If(E),
         GlobalGet(slot),

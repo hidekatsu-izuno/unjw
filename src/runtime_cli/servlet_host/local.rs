@@ -11,6 +11,7 @@ struct State {
     idle: Vec<Box<binary_servlet::Deployment>>,
     active: Vec<i64>,
     lanes: compute::LaneGroup,
+    neighbor: Option<QueuedRequest>,
     owner: bool,
     failed: bool,
 }
@@ -21,6 +22,7 @@ pub(super) struct Pool {
     finished: Condvar,
     barriers: std::sync::atomic::AtomicUsize,
     demand: AtomicBool,
+    offered: AtomicBool,
 }
 
 pub(super) struct Barrier(Arc<Pool>);
@@ -48,6 +50,73 @@ impl Drop for Owner<'_> {
 }
 
 impl Pool {
+    // Offer only the next command while the owner is itself executing an
+    // independent request. No new lane or runtime task is reserved in advance.
+    pub(super) fn offer_neighbor(
+        &self,
+        owner: &QueuedRequest,
+        waiting: &mut VecDeque<WorkerCommand>,
+    ) -> bool {
+        let Some(WorkerCommand::Handle(next)) = waiting.front() else {
+            return false;
+        };
+        if !retry_target(owner, next) {
+            return false;
+        }
+        let Ok(mut state) = self.state.try_lock() else {
+            return false;
+        };
+        if state.failed || self.barriers.load(Ordering::Acquire) != 0 {
+            return false;
+        }
+        let Some(WorkerCommand::Handle(job)) = waiting.pop_front() else {
+            unreachable!()
+        };
+        debug_assert!(state.owner && state.neighbor.is_none());
+        state.neighbor = Some(job);
+        self.offered.store(true, Ordering::Release);
+        true
+    }
+
+    pub(super) fn reclaim(&self, waiting: &mut VecDeque<WorkerCommand>) {
+        self.offered.store(false, Ordering::Release);
+        if let Some(job) = self.state.lock().unwrap().neighbor.take() {
+            waiting.push_front(WorkerCommand::Handle(job));
+        }
+    }
+
+    // Reserve capacity and remove the offered request in one transaction.
+    // If no lane is available the owner can still reclaim it immediately.
+    fn claim(self: &Arc<Self>) -> Option<(Loan, QueuedRequest)> {
+        let mut state = self.state.try_lock().ok()?;
+        let next = state.neighbor.as_ref()?;
+        let id = next.candidate?.socket;
+        if Arc::strong_count(&next.input.transport) != 2 || !state.owner {
+            return None;
+        }
+        let loan = self.reserve(&mut state, id, false)?;
+        let job = state.neighbor.take().unwrap();
+        self.offered.store(false, Ordering::Release);
+        Some((loan, job))
+    }
+
+    pub(super) fn run_if_idle(self: &Arc<Self>) {
+        if self.offered.load(Ordering::Acquire)
+            && let Some((loan, job)) = self.claim()
+        {
+            if *compute::TRACE {
+                eprintln!("unjw isolated retry=1");
+            }
+            #[allow(unused_mut)]
+            let mut input = job.admit().0;
+            #[cfg(target_os = "linux")]
+            binary_servlet::timing::claimed(&mut input.request);
+            // Leave the runtime hook before entering guest code. A panic
+            // must be confined to this task, just like a connection task.
+            tokio::spawn(loan.run(input));
+        }
+    }
+
     pub(super) fn barrier(self: &Arc<Self>) -> Barrier {
         self.barriers.fetch_add(1, Ordering::AcqRel);
         Barrier(self.clone())
@@ -59,6 +128,11 @@ impl Pool {
         driver: &tokio::runtime::Handle,
     ) -> Option<Loan> {
         let mut state = self.state.try_lock().ok()?;
+        let lend = !state.owner && driver.metrics().num_alive_tasks() == 1;
+        self.reserve(&mut state, socket, lend)
+    }
+
+    fn reserve(self: &Arc<Self>, state: &mut State, socket: i64, lend: bool) -> Option<Loan> {
         if state.failed
             || self.barriers.load(Ordering::Acquire) != 0
             || state.active.contains(&socket)
@@ -71,10 +145,6 @@ impl Pool {
             }
             return None;
         }
-        // Keep the owner available to drain queued work when this driver
-        // also services other connections. Lending its last lane here can
-        // delay every other socket on this event loop.
-        let lend = !state.owner && driver.metrics().num_alive_tasks() == 1;
         if !state.lanes.try_acquire(lend) {
             return None;
         }
@@ -139,8 +209,26 @@ impl Pool {
     }
 }
 
+fn retry_target(owner: &QueuedRequest, next: &QueuedRequest) -> bool {
+    owner.retry_local && next.retry_local
+        && matches!((owner.candidate, next.candidate), (Some(a), Some(b))
+            if a.unbound && b.unbound && a.socket != b.socket)
+        && owner.input.prepared.route_index().is_some()
+        && owner.input.prepared.route_index() == next.input.prepared.route_index()
+        && Arc::strong_count(&next.input.transport) == 2
+}
+
 impl Loan {
-    pub(super) async fn run(mut self, input: Box<binary_servlet::Incoming<RequestBodyKind>>) {
+    pub(super) fn start(self, input: Box<binary_servlet::Incoming<RequestBodyKind>>) {
+        // A streaming write may need Hyper to drain the body. Continue the
+        // same pinned future with a task waker if it cannot finish inline.
+        let mut task = Box::pin(self.run(input));
+        if task.as_mut().poll(&mut TaskContext::from_waker(std::task::Waker::noop())).is_pending() {
+            tokio::spawn(task);
+        }
+    }
+
+    async fn run(mut self, input: Box<binary_servlet::Incoming<RequestBodyKind>>) {
         let mut worker = self.worker.take().unwrap();
         worker.execute_local(input).await;
         self.worker = Some(worker);
@@ -164,6 +252,76 @@ impl Drop for Loan {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn retry_requires_adjacent_isolated_requests_and_preserves_permits() {
+        let admission = Arc::new(Semaphore::new(2));
+        let job = |socket, route| {
+            let WorkerCommand::Handle(mut job) = super::super::tests::queued(&admission) else {
+                unreachable!()
+            };
+            job.retry_local = true;
+            job.candidate = Some(Candidate { socket, unbound: true });
+            job.input.prepared = binary_servlet::Prepared::Dispatch {
+                prefix_len: 0,
+                normalized: None,
+                index: Some(route),
+            };
+            job
+        };
+        let first = job(1, 7);
+        {
+            let second = job(1, 7);
+            let _connection = second.input.transport.clone();
+            assert!(!retry_target(&first, &second));
+        }
+        {
+            let second = job(2, 8);
+            let _connection = second.input.transport.clone();
+            assert!(!retry_target(&first, &second));
+        }
+        let mut second = job(2, 7);
+        let connection = second.input.transport.clone();
+        assert!(retry_target(&first, &second));
+        let previous = connection.clone();
+        assert!(!retry_target(&first, &second));
+        drop(previous);
+        second.candidate.as_mut().unwrap().unbound = false;
+        assert!(!retry_target(&first, &second));
+        second.candidate.as_mut().unwrap().unbound = true;
+        second.retry_local = false;
+        assert!(!retry_target(&first, &second));
+        second.retry_local = true;
+        let pool = Arc::new(Pool::default());
+        let _owner = pool.enter(Some(1));
+        let mut waiting = VecDeque::from([
+            WorkerCommand::ExpireSessions,
+            WorkerCommand::Handle(second),
+        ]);
+
+        assert!(!pool.offer_neighbor(&first, &mut waiting));
+        assert!(matches!(waiting.pop_front(), Some(WorkerCommand::ExpireSessions)));
+        assert!(pool.offer_neighbor(&first, &mut waiting));
+        let barrier = pool.barrier();
+        assert!(pool.claim().is_none());
+        drop(barrier);
+        pool.reclaim(&mut waiting);
+        assert_eq!(waiting.len(), 1);
+        assert_eq!(admission.available_permits(), 0);
+        assert!(pool.offer_neighbor(&first, &mut waiting));
+        pool.state.lock().unwrap().active.push(2);
+        pool.run_if_idle();
+        assert!(!pool.demand.load(Ordering::Acquire));
+        pool.state.lock().unwrap().active.clear();
+        pool.run_if_idle();
+        assert!(pool.demand.load(Ordering::Acquire));
+        pool.reclaim(&mut waiting);
+        assert_eq!(waiting.len(), 1);
+        assert!(!pool.offered.load(Ordering::Acquire));
+        assert!(pool.claim().is_none());
+        drop(waiting.pop_front());
+        assert_eq!(admission.available_permits(), 1);
+    }
 
     #[tokio::test]
     async fn barrier_blocks_loans_until_last_ordered_command_returns() {

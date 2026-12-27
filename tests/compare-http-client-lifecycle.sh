@@ -11,7 +11,7 @@ for java in "$@"; do
     version=$("$java" -XshowSettings:properties -version 2>&1 | awk '/java.specification.version =/ {print $3}')
     "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     python3 tests/fixtures/http_client_lifecycle.py "$java" -jar "$work/app.jar" >"$work/ref"
-    python3 tests/fixtures/http_client_lifecycle.py "$cli" run --allow-net 127.0.0.1 "$work/app.wasm" -- >"$work/out"
+    python3 tests/fixtures/http_client_lifecycle.py "$cli" run --allow-outgoing 127.0.0.1 "$work/app.wasm" -- >"$work/out"
     diff -u "$work/ref" "$work/out"
     echo "PASS HttpClientLifecycleProbe (Java $version)"
 done

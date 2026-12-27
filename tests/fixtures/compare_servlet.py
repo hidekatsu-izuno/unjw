@@ -606,7 +606,7 @@ if session_cookie_order_probe:
 
 if fixed_length_probe:
     cases = [("GET", f"/fixed-length/{mode}") for mode in (
-        "short-stream", "short-writer", "short-empty", "short-flush", "short-close", "exact", "overflow",
+        "short-stream", "short-writer", "piecewise", "short-empty", "short-flush", "short-close", "exact", "overflow",
         "automatic", "no-content",
     )] + [("HEAD", "/fixed-length/short-stream")]
 
@@ -1239,6 +1239,7 @@ with (contextlib.nullcontext() if options == ["--mime-types"] else reference) as
             raise RuntimeError(f"Tomcat session cookie order probe failed: {expected}")
     if fixed_length_probe:
         results = [(200, "7", b"part", False), (200, "7", b"\xc3\xa9\xe2\x82\xac", False),
+                   (200, "7", b"ab\xc3\xa9cde", True),
                    (200, "7", b"", False), (200, "7", b"part", False), (200, "7", b"part", False),
                    (200, "7", b"1234567", True), (200, "7", b"1234567", True), (200, "7", b"1234567", True),
                    (204, None, b"", True), (200, "7", b"", True)]

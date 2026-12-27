@@ -55,6 +55,23 @@ public class RecursiveLoopsProbe {
         return count + "/" + low + "/" + positions;
     }
 
+    private static String range(byte[] values, int first, int end) {
+        int count = Integer.MAX_VALUE;
+        long positions = Long.MAX_VALUE;
+        int i = first;
+        try {
+            for (; i < end; i++) {
+                if (values[i] == 0) {
+                    count++;
+                    positions += i;
+                }
+            }
+            return "ok/" + i + "/" + count + "/" + positions;
+        } catch (ArrayIndexOutOfBoundsException ex) {
+            return "bounds/" + i + "/" + count + "/" + positions;
+        }
+    }
+
     private static int expanding(int n) {
         byte[] flags = new byte[n + 2];
         flags[0] = flags[n] = 1;
@@ -105,6 +122,16 @@ public class RecursiveLoopsProbe {
             System.out.println(mixed(n, 1));
             System.out.println(scan(n, 0, n, 1, (byte) -128));
         }
+        byte[] data = new byte[131101];
+        for (int i = 0; i < data.length; i++) data[i] = (byte) ((i % 7 == 0) ? -1 : 0);
+        for (int start : new int[]{0, 1, 3, 511, 65537}) {
+            for (int length : new int[]{-1, 0, 1023, 1024, 1025, 4095, 4096, 4097, 65535, 65536, 65537}) {
+                System.out.println(range(data, start, start + length));
+            }
+        }
+        System.out.println(range(data, -1, 4096));
+        System.out.println(range(data, 1, data.length + 1));
+        System.out.println(range(null, 0, 0));
         System.out.println(write(null, 3, 3, 1));
         try {
             write(null, 3, 50000, 2);

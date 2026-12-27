@@ -552,8 +552,9 @@ fn retry_time<R: Read + Seek>(
         LocalGet(3),
         Throw(errors::TAG),
         End,
-        GlobalGet(super::delegate::slot(l)),
-        RefIsNull,
+    ]);
+    let slot = super::delegate::is_default(id, l, c)?;
+    c.extend([
         If(E),
         StructNewDefault(date),
         LocalTee(3),
@@ -569,7 +570,7 @@ fn retry_time<R: Read + Seek>(
         LocalGet(3),
         Return,
         End,
-        GlobalGet(super::delegate::slot(l)),
+        GlobalGet(slot),
         Call(l.class_mirror(date).1),
         Call(virtual_call(
             delegate,

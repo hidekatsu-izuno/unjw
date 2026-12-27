@@ -100,6 +100,7 @@ enum Source {
 struct Member {
     name: String,
     ty: String,
+    arguments: Vec<String>,
     source: Source,
     constraints: Vec<Rule>,
     targets: Vec<container::TargetRules>,
@@ -169,7 +170,12 @@ pub(super) fn flatten(custom: &custom::Registry, items: Vec<RuntimeAnnotation>) 
         .collect()
 }
 
-fn members(custom: &custom::Registry, scope: &container::Scope<'_>) -> Result<Vec<Member>> {
+fn members(
+    custom: &custom::Registry,
+    scope: &container::Scope<'_>,
+    mapping: Option<&mappings::Bound>,
+) -> Result<Vec<Member>> {
+    use crate::java::classfile::signatures;
     let file = scope.file;
     let mut result = Vec::new();
     for (pos, f) in file
@@ -195,6 +201,16 @@ fn members(custom: &custom::Registry, scope: &container::Scope<'_>) -> Result<Ve
             )?,
             name: f.name.clone(),
             ty: f.descriptor.clone(),
+            arguments: f
+                .signature
+                .as_deref()
+                .filter(|_| {
+                    !constraints.is_empty()
+                        || mapping.is_some_and(|m| m.fields.contains_key(&f.name))
+                })
+                .and_then(signatures::field)
+                .map(|ty| container::arguments(&ty, scope, &[]))
+                .unwrap_or_default(),
             source: Source::Field(pos),
             constraints,
         });
@@ -218,8 +234,18 @@ fn members(custom: &custom::Registry, scope: &container::Scope<'_>) -> Result<Ve
                 m.signature.as_deref(),
                 true,
             )?,
-            name,
             ty: m.descriptor[2..].into(),
+            arguments: m
+                .signature
+                .as_deref()
+                .filter(|_| {
+                    !constraints.is_empty()
+                        || mapping.is_some_and(|m| m.getters.contains_key(&name))
+                })
+                .and_then(signatures::method)
+                .map(|sig| container::arguments(&sig.result, scope, &sig.parameters))
+                .unwrap_or_default(),
+            name,
             source: Source::Getter(
                 MethodRef {
                     class: file.name.clone(),
@@ -578,7 +604,7 @@ fn scan_classes<R: Read + Seek>(
         custom.custom_interpolator |= file.may_instantiate_any(&[Interpolator.name()]);
         custom.custom_names |= file.may_instantiate_any(&[NameProvider.name()]);
         custom.custom_factory |= file.may_instantiate_any(&[instances::provider().name()]);
-        hierarchy.record(&file);
+        hierarchy.record(&file, l);
         extractor::context::collect(&mut custom.extractors, &file)?;
         sequences.collect(&file)?;
         custom.collect(&file)?;
@@ -637,7 +663,7 @@ pub(super) fn plan<R: Read + Seek>(
                 break;
             }
             let variant = if mapped { mapping } else { None };
-            let mut properties = members(&custom, &scope)?;
+            let mut properties = members(&custom, &scope, variant)?;
             let mut class_rules = if file.access & crate::java::classfile::ANNOTATION == 0 {
                 flatten(&custom, file.runtime_annotations(|_| true)?)
             } else {
@@ -712,6 +738,7 @@ fn validate_member<R: Read + Seek>(
     let mut wrappers = Vec::new();
     let rule = |step| container::TargetRules {
         steps: vec![step],
+        arguments: Vec::new(),
         ty: "Ljava/lang/Object;".into(),
         constraints: Vec::new(),
     };
@@ -801,6 +828,7 @@ fn validate_member<R: Read + Seek>(
             } else {
                 let ty = container::unwrap_value(
                     ty,
+                    target.map_or(&member.arguments, |t| &t.arguments),
                     a,
                     &mut layers,
                     key,

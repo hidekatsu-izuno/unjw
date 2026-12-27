@@ -42,7 +42,7 @@ if (( $# == 0 )); then set -- 25; fi
 for version in "$@"; do
     "$cli" wasm --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     for mode in registry jndi; do
-        timeout 600s "$cli" run --allow-net 127.0.0.1 --allow-dir "" "$work/app.wasm" -- "$port" "$mode" >"$work/actual" || {
+        timeout 600s "$cli" run --allow-outgoing 127.0.0.1 --allow-dir "" "$work/app.wasm" -- "$port" "$mode" >"$work/actual" || {
             diff -u "$work/$mode" "$work/actual" || true
             exit 1
         }

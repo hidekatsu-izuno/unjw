@@ -66,6 +66,10 @@ opt-level = 2
 [profile.dev.package.encoding_rs]
 opt-level = 2
 
+# Keep slice kernels vectorized in the development runtime.
+[profile.dev.package.unjw-kernels]
+opt-level = 2
+
 [build-dependencies]
 encoding_rs = "0.8"
 
@@ -118,6 +122,7 @@ tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal
 tokio-openssl = "0.6"
 unicode-bidi = "0.3.18"
 unicode-general-category = "1"
+unjw-kernels = { path = "crates/unjw-kernels" }
 url = "2.5"
 wasm-encoder = { version = "0.264", features = ["wasmparser"] }
 wasmparser = { version = "0.264", default-features = false, features = ["std", "validate", "features", "component-model"] }

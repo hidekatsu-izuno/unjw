@@ -27,12 +27,10 @@ pub(super) const LOCALS: [ValType; 8] = [
 ];
 type Attributes = BTreeMap<(String, String, Option<Primitive>), Vec<i32>>;
 
-pub(super) fn emit<R: Read + Seek>(
-    class: u32,
-    attributes: Attributes,
-    l: &mut Linker<R>,
-    c: &mut Code,
-) -> Result<()> {
+// Run before bundle substitution and evaluation. No property access or
+// conversion of the validated value may occur for unbalanced input.
+// POS and EL are still zero at entry and are reset for the substitution loop.
+pub(super) fn check_template<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
     let index = virtual_call(Builtin::String, "indexOf", "(I)I", l)?;
     c.extend([
         W::LocalGet(INPUT),
@@ -49,6 +47,61 @@ pub(super) fn emit<R: Read + Seek>(
         W::Return,
         W::End,
     ]);
+    let char_at = virtual_call(Builtin::String, "charAt", "(I)C", l)?;
+    c.extend([
+        W::LocalGet(INPUT),
+        W::Call(virtual_call(Builtin::String, "length", "()I", l)?),
+        W::LocalSet(LEN),
+        W::Block(EMPTY),
+        W::Loop(EMPTY),
+        W::LocalGet(POS),
+        W::LocalGet(LEN),
+        W::I32GeU,
+        W::BrIf(1),
+        W::LocalGet(INPUT),
+        W::LocalGet(POS),
+        W::Call(char_at),
+        W::LocalSet(CH),
+        W::LocalGet(POS),
+        W::I32Const(1),
+        W::I32Add,
+        W::LocalGet(CH),
+        W::I32Const(b'\\' as i32),
+        W::I32Eq,
+        W::I32Add,
+        W::LocalSet(POS),
+        W::LocalGet(EL),
+        W::LocalGet(CH),
+        W::I32Const(b'{' as i32),
+        W::I32Eq,
+        W::I32Add,
+        W::LocalGet(CH),
+        W::I32Const(b'}' as i32),
+        W::I32Eq,
+        W::I32Sub,
+        W::LocalTee(EL),
+        W::I32Const(0),
+        W::I32GeS,
+        W::BrIf(0),
+        W::End,
+        W::End,
+        W::LocalGet(EL),
+        W::If(EMPTY),
+        W::LocalGet(INPUT),
+        W::Return,
+        W::End,
+        W::I32Const(0),
+        W::LocalSet(POS),
+    ]);
+    Ok(())
+}
+
+pub(super) fn emit<R: Read + Seek>(
+    class: u32,
+    attributes: Attributes,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
     let (builder, init) = collections::constructor(class, Builtin::StringBuilder, "()V", l)?;
     let char_at = virtual_call(Builtin::String, "charAt", "(I)C", l)?;
     let slice = virtual_call(Builtin::String, "substring", "(II)Ljava/lang/String;", l)?;
@@ -273,14 +326,8 @@ fn expression<R: Read + Seek>(
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
-    use crate::wasm::bytecode::servlet::{Class::*, EL_BEANS};
+    use crate::wasm::bytecode::servlet::{Class::*, message_context};
     use Builtin::Servlet as S;
-    let (standard, init) = collections::constructor(
-        class,
-        S(ElStandardContext),
-        "(Ljakarta/el/ExpressionFactory;)V",
-        l,
-    )?;
     let put = virtual_call(
         J(C::Map),
         "put",
@@ -291,13 +338,8 @@ fn expression<R: Read + Seek>(
         W::LocalGet(CTX),
         W::RefIsNull,
         W::If(EMPTY),
-        W::StructNewDefault(standard),
-        W::LocalTee(CTX),
-        W::StructNewDefault(l.builtin_instance(S(ElFactoryImpl))),
-        W::Call(init),
     ]);
-    field(standard, EL_BEANS, CTX, c);
-    c.push(W::LocalSet(TMP));
+    message_context(class, CTX, TMP, l, c)?;
     for ((name, value, kind), ids) in attributes {
         for (i, id) in ids.into_iter().enumerate() {
             c.extend([W::LocalGet(ID), W::I32Const(id), W::I32Eq]);

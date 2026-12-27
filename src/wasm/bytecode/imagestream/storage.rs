@@ -181,13 +181,80 @@ pub(super) fn emit<R: Read + Seek>(
             }
         }
         "skipBytes" => {
-            c.extend([W::LocalGet(0)]);
-            field(class, POS, 0, c);
+            // Local 2 holds the request, local 3 the actual distance.
+            set(class, BIT, W::I32Const(0), c);
             c.push(W::LocalGet(1));
             if d == "(I)I" {
                 c.push(W::I64ExtendI32S)
             }
-            c.extend([W::I64Add, call(INPUT, "seek", "(J)V", l)?, W::LocalGet(1)])
+            c.extend([
+                W::LocalTee(2),
+                W::I64Const(0),
+                W::I64GtS,
+                W::If(BlockType::Empty),
+                W::LocalGet(0),
+                call(INPUT, "length", "()J", l)?,
+                W::LocalTee(3),
+                W::I64Const(0),
+                W::I64LtS,
+                W::If(BlockType::Empty),
+                // Lazy caches have unknown length. Read through the virtual
+                // stream so skipped bytes remain available after a seek.
+                W::I64Const(0),
+                W::LocalSet(3),
+                W::Block(BlockType::Empty),
+                W::Loop(BlockType::Empty),
+                W::LocalGet(0),
+                call(INPUT, "read", "()I", l)?,
+                W::I32Const(0),
+                W::I32LtS,
+                W::BrIf(1),
+                W::LocalGet(3),
+                W::I64Const(1),
+                W::I64Add,
+                W::LocalTee(3),
+                W::LocalGet(2),
+                W::I64LtS,
+                W::BrIf(0),
+                W::End,
+                W::End,
+                W::Else,
+                // Clamp before addition to avoid overflow at Long.MAX_VALUE.
+                W::LocalGet(3),
+            ]);
+            field(class, POS, 0, c);
+            c.extend([
+                W::I64Sub,
+                W::LocalTee(3),
+                W::I64Const(0),
+                W::I64GtS,
+                W::If(BlockType::Empty),
+                W::LocalGet(2),
+                W::LocalGet(3),
+                W::LocalGet(2),
+                W::LocalGet(3),
+                W::I64LtS,
+                W::Select,
+                W::LocalSet(3),
+                W::LocalGet(0),
+            ]);
+            field(class, POS, 0, c);
+            c.extend([
+                W::LocalGet(3),
+                W::I64Add,
+                call(INPUT, "seek", "(J)V", l)?,
+                W::Else,
+                W::I64Const(0),
+                W::LocalSet(3),
+                W::End,
+                W::End,
+                W::End,
+                W::LocalGet(3),
+            ]);
+            if d == "(I)I" {
+                c.push(W::I32WrapI64)
+            }
+            return Ok(vec![LONG, LONG]);
         }
         "flush" => {
             c.push(W::LocalGet(0));

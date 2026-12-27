@@ -6,7 +6,7 @@ import java.util.concurrent.CompletionStage;
 public class RestDelegateProbe {
     public static final class App extends Application {}
     public static final class Delegate extends RuntimeDelegate {
-        public UriBuilder createUriBuilder() { throw new AssertionError(); }
+        public UriBuilder createUriBuilder() { System.out.println("uri"); return null; }
         public Response.ResponseBuilder createResponseBuilder() { throw new AssertionError(); }
         public Variant.VariantListBuilder createVariantListBuilder() { throw new AssertionError(); }
         public Link.Builder createLinkBuilder() { throw new AssertionError(); }
@@ -31,6 +31,22 @@ public class RestDelegateProbe {
     }
 
     public static void main(String[] args) {
+        if (args.length > 0) {
+            String key = RuntimeDelegate.class.getName();
+            System.setProperty(key, args[0].equals("service") ? "invalid.Missing" : Delegate.class.getName());
+            System.out.println(UriBuilder.newInstance() == null);
+            RuntimeDelegate found = RuntimeDelegate.getInstance();
+            System.out.println(found instanceof Delegate);
+            System.clearProperty(key);
+            System.out.println(found == RuntimeDelegate.getInstance());
+            RuntimeDelegate.setInstance(new Delegate());
+            System.out.println(found != RuntimeDelegate.getInstance());
+            RuntimeDelegate.setInstance(null);
+            if (args[0].equals("service")) {
+                System.out.println(RuntimeDelegate.getInstance() instanceof Delegate);
+            }
+            return;
+        }
         RuntimeDelegate delegate = new Delegate();
         RuntimeDelegate.setInstance(delegate);
         try {

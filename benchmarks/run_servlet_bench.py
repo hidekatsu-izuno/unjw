@@ -343,52 +343,76 @@ def record_server_cost(trial, pid, before, switches, wall, total):
         trial[f"server_{name}_switches_per_request"] = count / total
 
 
-def compare_dynamic(servers, result_name):
+def compare_dynamic(servers, result_name, matrix=False):
     """Match work per trial and rotate concurrency to reduce ordering effects."""
     paths = ("/ping", "/json?n=20", "/compute?n=50000")
-    total = 4800
     expected = {}
-    results = {"requests_per_trial": total, "profile": UNJW.parent.name, "servers": {}}
-    for name, make_command in servers:
-        cmd, port = make_command()
-        records = results["servers"][name] = []
-        with (WORK / f"{name}.log").open("w") as log:
-            proc = subprocess.Popen(cmd, stdout=log, stderr=log)
-            try:
-                wait_for_server_ready(proc, port, timeout_s=60)
-                for path in paths:
-                    status, _, body = fetch_body(port, path)
-                    if status != 200 or body != expected.setdefault(path, body):
-                        raise RuntimeError(f"Unexpected response from {name} on {path}")
-                    warm = run_http_bench(port, path, 4, 3000)
-                    if warm["ok"] != 12000 or warm["err"]:
-                        raise RuntimeError(f"{name} warmup failed: {warm}")
-                for order in ((1, 4, 16), (4, 16, 1), (16, 1, 4)):
-                    for clients in order:
-                        for path in paths:
-                            switches = server_switches(proc.pid)
-                            before = server_cpu_ticks(proc.pid)
-                            start = time.perf_counter()
-                            trial = run_http_bench(port, path, clients, total // clients)
-                            wall = time.perf_counter() - start
-                            record_server_cost(trial, proc.pid, before, switches, wall, total)
-                            if trial["ok"] != total or trial["err"] or trial["bytes"] != len(expected[path]):
-                                raise RuntimeError(f"{name} trial failed: {trial}")
-                            records.append(trial)
-            finally:
-                stop_server(proc)
-        for path in paths:
-            for clients in (1, 4, 16):
-                rows = [r for r in records if r["path"] == path and r["c"] == clients]
-                metrics = " ".join(
-                    f"{key}={statistics.median(r[key] for r in rows):.1f}"
-                    for key in ("rps", "avg_us", "p50_us", "p95_us", "p99_us")
-                )
-                print(f"{name} {path} c={clients} {metrics}")
+    results = {"profile": UNJW.parent.name, "servers": {name: [] for name, _ in servers}}
+    if matrix:
+        # Repeat both warmups in reverse order, restarting between conditions.
+        # Both servers see identical schedules in each pair of processes.
+        pairs = [(4, False), (16, True), (16, False), (4, True)]
+        results["warmup_pairs"] = pairs
+    else:
+        results["requests_per_trial"] = 4800
+        pairs = [(4, False)]
+    for pair, (warm_clients, reverse) in enumerate(pairs):
+        for name, make_command in (reversed(servers) if reverse else servers):
+            cmd, port = make_command()
+            records = []
+            with (WORK / f"{name}.log").open("w") as log:
+                proc = subprocess.Popen(cmd, stdout=log, stderr=log)
+                try:
+                    wait_for_server_ready(proc, port, timeout_s=60)
+                    for path in paths:
+                        status, _, body = fetch_body(port, path)
+                        if status != 200 or body != expected.setdefault(path, body):
+                            raise RuntimeError(f"Unexpected response from {name} on {path}")
+                        warm = run_http_bench(port, path, warm_clients, 12000 // warm_clients)
+                        if warm["ok"] != 12000 or warm["err"]:
+                            raise RuntimeError(f"{name} warmup failed: {warm}")
+                    if matrix:
+                        # Each condition appears once at each position in a round.
+                        cells = [(4, 4800), (16, 9600), (4, 9600), (16, 4800)]
+                        if reverse:
+                            cells.reverse()
+                        schedule = [cells[i:] + cells[:i] for i in range(len(cells))]
+                    else:
+                        schedule = [[(c, 4800) for c in order]
+                                    for order in ((1, 4, 16), (4, 16, 1), (16, 1, 4))]
+                    for iteration, order in enumerate(schedule):
+                        for clients, total in order:
+                            for path in paths:
+                                switches = server_switches(proc.pid)
+                                before = server_cpu_ticks(proc.pid)
+                                start = time.perf_counter()
+                                trial = run_http_bench(port, path, clients, total // clients)
+                                wall = time.perf_counter() - start
+                                record_server_cost(trial, proc.pid, before, switches, wall, total)
+                                if trial["ok"] != total or trial["err"] or trial["bytes"] != len(expected[path]):
+                                    raise RuntimeError(f"{name} trial failed: {trial}")
+                                if matrix:
+                                    trial.update(pair=pair, warm_clients=warm_clients, total=total,
+                                                 reverse=reverse, iteration=iteration)
+                                records.append(trial)
+                finally:
+                    stop_server(proc)
+            results["servers"][name].extend(records)
+            if matrix:
+                print(f"{name} pair={pair} warm_clients={warm_clients} trials={len(records)}", flush=True)
+                continue
+            for path in paths:
+                for clients in (1, 4, 16):
+                    rows = [r for r in records if r["path"] == path and r["c"] == clients]
+                    metrics = " ".join(
+                        f"{key}={statistics.median(r[key] for r in rows):.1f}"
+                        for key in ("rps", "avg_us", "p50_us", "p95_us", "p99_us")
+                    )
+                    print(f"{name} {path} c={clients} {metrics}")
     (RESULTS / result_name).write_text(json.dumps(results, indent=2))
 
 
-def main(dynamic=False, owner_control=False, diagnostic=None, result_name="servlet_dynamic.json", direct_control=False):
+def main(dynamic=False, owner_control=False, diagnostic=None, result_name="servlet_dynamic.json", direct_control=False, matrix=False):
     assert UNJW.exists(), f"Missing {UNJW}"
     assert HTTP_BENCH.exists(), f"Missing {HTTP_BENCH}"
     assert TOMCAT_JAR.exists(), f"Missing {TOMCAT_JAR}"
@@ -488,7 +512,7 @@ def main(dynamic=False, owner_control=False, diagnostic=None, result_name="servl
             add_control("unjw_owner", "isolated")
         if direct_control:
             add_control("unjw_standard_entry", "direct")
-        compare_dynamic(servers, result_name)
+        compare_dynamic(servers, result_name, matrix)
         return
 
     startup = {
@@ -542,6 +566,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--trace-clients", type=int, choices=(1, 4, 16), help="concurrency for UNJW_TRACE_COMPUTE")
     parser.add_argument("--dynamic", action="store_true", help="compare equal dynamic request counts")
+    parser.add_argument("--matrix", action="store_true", help="vary warmup concurrency, request count and server order")
     parser.add_argument("--owner-control", action="store_true", help="also measure the same Wasm without request isolation")
     parser.add_argument("--direct-control", action="store_true", help="also measure the same Wasm without initial request metadata")
     parser.add_argument("--result-name", help="JSON filename in target/benchmarks for a separate dynamic experiment")
@@ -550,6 +575,8 @@ if __name__ == "__main__":
         parser.error("--trace-clients requires UNJW_TRACE_COMPUTE")
     if args.result_name is not None and (not args.dynamic or not re.fullmatch(r"[a-zA-Z0-9_-]+[.]json", args.result_name)):
         parser.error("--result-name requires --dynamic and a simple .json filename")
+    if args.matrix and not args.dynamic:
+        parser.error("--matrix requires --dynamic")
     if args.direct_control and not args.dynamic:
         parser.error("--direct-control requires --dynamic")
     if args.owner_control and not args.dynamic:
@@ -566,4 +593,5 @@ if __name__ == "__main__":
         if args.trace_clients:
             from functools import partial
             diagnostic = partial(trace_dispatch, clients=args.trace_clients)
-        main(args.dynamic, args.owner_control, diagnostic, args.result_name or "servlet_dynamic.json", args.direct_control)
+        main(args.dynamic, args.owner_control, diagnostic, args.result_name or
+             ("servlet_matrix.json" if args.matrix else "servlet_dynamic.json"), args.direct_control, args.matrix)

@@ -260,6 +260,18 @@ fn map<R: Read + Seek>(
     c.extend([Call(init), LocalGet(local)]);
     Ok(())
 }
+pub(super) fn new_builder<R: Read + Seek>(
+    id: u32,
+    temp: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    c.extend([NULL, NULL]);
+    map(id, temp, None, l, c)?;
+    c.extend([I32Const(0), StructNew(l.builtin_instance(builtin(BUILDER)))]);
+    Ok(())
+}
+
 fn factory<R: Read + Seek>(
     name: &str,
     desc: &str,
@@ -269,12 +281,10 @@ fn factory<R: Read + Seek>(
 ) -> Result<Vec<ValType>> {
     if name == "newInstance" {
         let delegate = builtin("jakarta/ws/rs/ext/RuntimeDelegate");
-        let slot = super::delegate::slot(l);
-        c.extend([GlobalGet(slot), RefIsNull, If(P), NULL, NULL]);
-        map(id, 0, None, l, c)?;
+        let slot = super::delegate::is_default(id, l, c)?;
+        c.extend([If(P)]);
+        new_builder(id, 0, l, c)?;
         c.extend([
-            I32Const(0),
-            StructNew(l.builtin_instance(builtin(BUILDER))),
             Else,
             GlobalGet(slot),
             Call(virtual_call(delegate, "createResponseBuilder", desc, l)?),
@@ -1211,15 +1221,13 @@ fn tag<R: Read + Seek>(
     c: &mut Code,
 ) -> Result<Vec<ValType>> {
     if matches!(name, "valueOf" | "toString") {
-        let slot = super::delegate::slot(l);
+        let slot = super::delegate::is_default(id, l, c)?;
         let (op, sig) = if name == "valueOf" {
             ("fromString", "(Ljava/lang/String;)Ljava/lang/Object;")
         } else {
             ("toString", "(Ljava/lang/Object;)Ljava/lang/String;")
         };
         c.extend([
-            GlobalGet(slot),
-            RefIsNull,
             I32Eqz,
             If(E),
             GlobalGet(slot),

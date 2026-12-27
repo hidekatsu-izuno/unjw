@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 cli=target/debug/unjw
 work=$(mktemp -d)
 trap 'if [[ -n ${pid:-} ]]; then kill "$pid" 2>/dev/null || :; fi; rm -rf "$work"' EXIT
-for option in --env --dir --net; do
+for option in --env --dir --net --allow-net --allow-network --allow-incomming; do
     if "$cli" run "$option" "" 2>"$work/error"; then
         echo "Unexpectedly accepted run $option" >&2
         exit 1
@@ -44,12 +44,12 @@ probe() {
     shift
     "$cli" run "$@" "$work/app.wasm" -- "$mode" "$work/secret" "$first" "$second" "$third"
 }
-probe denied --allow-env "" --allow-dir "" --allow-net ""
-probe netOnly --allow-net ""
+probe denied --allow-env "" --allow-dir "" --allow-incoming "" --allow-outgoing ""
+probe netOnly --allow-incoming "" --allow-outgoing ""
 [[ ! -e $work/hits ]]
 probe listed --allow-env HOST_ONLY --allow-env "" --allow-env SHARED --allow-env GUEST_ONLY=visible \
     --allow-dir "$work::/data" --allow-dir "" --allow-dir "$work/data::/data" --allow-dir "$work/second::/other" \
-    --allow-net 127.0.0.0/8 --allow-net "" --allow-net "127.0.0.1:$first" --allow-net "127.0.0.1:$second"
+    --allow-incoming "" --allow-outgoing 127.0.0.0/8 --allow-outgoing "" --allow-outgoing "localhost:$first" --allow-outgoing "127.0.0.1:$second"
 probe full
 printf '/listed %s\n/full %s\n/full %s\n' "$second" "$second" "$third" >"$work/expected"
 diff -u "$work/expected" "$work/hits"

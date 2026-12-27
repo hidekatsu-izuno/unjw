@@ -2218,11 +2218,15 @@ mod utf16_tests {
         let mut store = Store::new(&engine, ());
         let ty = ArrayType::new(&engine, FieldType::new(Mutability::Var, StorageType::I8));
         let allocator = ArrayRefPre::new(&mut store, ty);
-        for stride in [1, 2, 3, 7, 16, 31, usize::MAX] {
-            for len in [0, 1, 15, 16, 17, 23, 24, 25, 128, 255, 512] {
-                let mut expected = [7u8; 521];
+        for stride in [1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 31, usize::MAX] {
+            // Cover all tail lengths for a 16-byte vector at strides 2..=8,
+            // including ranges that start at an unaligned address.
+            for len in (0..=129).chain(255..=512) {
+                let mut expected: [u8; 521] = std::array::from_fn(|i| i as u8);
                 let array = ArrayRef::new_from_i8_slice(&mut store, &allocator, &expected)?;
-                array.fill_i8_strided(&mut store, 3, len, stride, 0xf0)?;
+                array.with_i8_range_mut(&mut store, 3, len, |bytes| {
+                    unjw_kernels::fill_strided(bytes, stride, 0xf0)
+                })?;
                 for i in 0..len {
                     if i % stride == 0 {
                         expected[i + 3] = 0xf0;
@@ -2240,8 +2244,8 @@ mod utf16_tests {
     fn packed_units_preserve_code_units_and_check_ranges() -> Result<()> {
         for collector in [Collector::Auto, Collector::DeferredReferenceCounting] {
             let engine = Engine::new(Config::new().wasm_gc(true).collector(collector))?;
-            let mut store = Store::new(&engine, ());
-            let allocator = |store: &mut Store<()>, mutability, ty| {
+            let mut store = Store::new(&engine, Vec::<u16>::new());
+            let allocator = |store: &mut Store<Vec<u16>>, mutability, ty| {
                 let ty = ArrayType::new(&engine, FieldType::new(mutability, ty));
                 ArrayRefPre::new(store, ty)
             };
@@ -2260,11 +2264,15 @@ mod utf16_tests {
             assert!(mutable.matches_array(&store, &array)?);
             assert!(!mutable.matches_array(&store, &frozen)?);
             assert!(!bytes.matches_array(&store, &array)?);
-            assert!(array.fill_i8_strided(&mut store, 0, 2, 1, 1).is_err());
+            assert!(array.with_i8_range_mut(&mut store, 0, 2, |_| unreachable!()).is_err());
             let packed = ArrayRef::new_from_i8_slice(&mut store, &bytes, &[9; 9])?;
-            assert!(packed.fill_i8_strided(&mut store, 0, 8, 0, 1).is_err());
-            assert!(packed.fill_i8_strided(&mut store, 2, 8, 2, 1).is_err());
-            packed.fill_i8_strided(&mut store, 1, 7, 3, 255)?;
+            let readonly = allocator(&mut store, Mutability::Const, StorageType::I8);
+            let fixed = ArrayRef::new_from_i8_slice(&mut store, &readonly, &[9; 9])?;
+            assert!(fixed.with_i8_range_mut(&mut store, 0, 8, |_| unreachable!()).is_err());
+            assert!(packed.with_i8_range_mut(&mut store, 2, 8, |_| unreachable!()).is_err());
+            packed.with_i8_range_mut(&mut store, 1, 7, |bytes| {
+                unjw_kernels::fill_strided(bytes, 3, 255)
+            })?;
             let mut out = [0; 9];
             packed.copy_i8_range_to_slice(&mut store, 0, &mut out)?;
             assert_eq!(out, [9, 255, 9, 9, 255, 9, 9, 255, 9]);
@@ -2273,6 +2281,12 @@ mod utf16_tests {
                     .copy_i16_range_from_slice(&mut store, 0, &[1])
                     .is_err()
             );
+            frozen.with_i16_range_and_data(&mut store, 1, 3, |slice, data| {
+                data.extend_from_slice(slice);
+            })?;
+            assert!(array.with_i16_range_and_data(&mut store, 6, 2, |_, data| data.clear()).is_err());
+            assert!(packed.with_i16_range_and_data(&mut store, 0, 2, |_, data| data.clear()).is_err());
+            assert_eq!(store.data(), &input[1..4]);
             let copy = char_array(&mut store, &frozen, input)?;
             store.gc(None)?;
             assert_eq!(units(&mut store, &copy)?, input);

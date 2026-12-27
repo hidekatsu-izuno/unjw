@@ -25,6 +25,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         hash_primitive_array::<T>,
     )?;
     linker.func_wrap(MODULE, Import::SearchChars.name(), search_chars::<T>)?;
+    linker.func_wrap(MODULE, Import::FilterBytes.name(), filter_bytes::<T>)?;
     linker.func_wrap(MODULE, Import::FillByteStride.name(), fill_byte_stride::<T>)?;
     linker.func_wrap(
         MODULE,
@@ -669,6 +670,30 @@ fn search_chars<T>(
     }
 }
 
+// The caller has proved the whole range before replacing a Java loop.
+// Recheck the ABI arguments and the actual GC object before reading it.
+fn filter_bytes<T>(
+    mut caller: Caller<'_, T>,
+    array: Rooted<ArrayRef>,
+    start: i32,
+    end: i32,
+    flags: i32,
+) -> Result<(i32, i64)> {
+    ensure!(start >= 0 && start <= end && flags & !3 == 0, "invalid byte filter");
+    let positions = flags & 2 != 0;
+    let (count, mut sum) = array.with_i8_range(
+        &mut caller,
+        start as u32,
+        (end - start) as usize,
+        |bytes| unjw_kernels::filter_bytes(bytes, flags & 1 != 0, positions),
+    )?;
+    if positions {
+        // All selected indices are distinct, nonnegative Java ints.
+        sum += start as u64 * count;
+    }
+    Ok((count as i32, sum as i64))
+}
+
 // Return the exact induction variable after the last iteration, which
 // may be greater than the exclusive bound. Reject overflow before writing.
 fn fill_byte_stride<T>(
@@ -684,7 +709,9 @@ fn fill_byte_stride<T>(
     let step = stride as u32;
     let next = start as u32 + span.div_ceil(step) * step;
     let next = i32::try_from(next)?;
-    array.fill_i8_strided(&mut caller, start as u32, span as usize, step as usize, value as u8)?;
+    array.with_i8_range_mut(&mut caller, start as u32, span as usize, |bytes| {
+        unjw_kernels::fill_strided(bytes, step as usize, value as u8)
+    })?;
     Ok(next)
 }
 

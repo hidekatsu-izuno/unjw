@@ -285,11 +285,9 @@ fn serve(app: &'static Application) -> Result<ExitCode, String> {
             Some(option) if runtime_cli::is_listen_option(option) => {
                 runtime_cli::parse_listen(option, &mut args, &mut addr)?;
             }
-            Some("--allow-net") => {
-                let spec = args
-                    .next()
-                    .ok_or("--allow-net requires HOST[:PORT] or CIDR")?;
-                network.add(spec.to_str().ok_or("--allow-net requires UTF-8")?)?;
+            Some(option @ ("--allow-incoming" | "--allow-outgoing")) => {
+                let spec = args.next().ok_or_else(|| format!("{option} requires HOST[:PORT] or CIDR"))?;
+                network.add(option, spec.to_str().ok_or_else(|| format!("{option} requires UTF-8"))?)?;
             }
             Some("--trace-config-sources") => archive::filesystem::trace_config_sources(true),
             Some("--ipp-uri") => archive::ipp::configure(args.next())?,
@@ -326,6 +324,7 @@ fn serve(app: &'static Application) -> Result<ExitCode, String> {
         max_locales,
         &[],
         &[],
+        None,
         None,
         None,
         None,

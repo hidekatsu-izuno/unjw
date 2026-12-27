@@ -1,4 +1,5 @@
 """Linux/JDK 25. Attribute server CPU by thread, then trace phases separately."""
+from bisect import bisect_right
 from collections import defaultdict
 import json
 import os
@@ -63,6 +64,55 @@ def measure(pid, port, path, clients, names):
     return row
 
 
+def concurrency(rows):
+    """Elapsed overlap from request setup to reply handoff, including preemption."""
+    drivers = defaultdict(list)
+    events = defaultdict(int)
+    local_starts, local_ends = [], []
+    queued = []
+    for row in rows:
+        queue, setup, guest, finish, _, _, _, local, driver, start = row[:10]
+        end = start + setup + guest + finish
+        if local:
+            local_starts.append(start)
+            local_ends.append(end)
+        else:
+            queued.append(start - queue)
+        events[start] += 1
+        events[end] -= 1
+        drivers[driver].append((local, queue, start, end))
+    elapsed = defaultdict(int)
+    active = 0
+    previous = min(events)
+    for when, delta in sorted(events.items()):
+        elapsed[active] += when - previous
+        active += delta
+        assert active >= 0
+        previous = when
+    duration = sum(elapsed.values())
+    assert active == 0 and duration > 0
+    assert sum(k * ns for k, ns in elapsed.items()) == sum(sum(r[1:4]) for r in rows)
+    # Approximate local occupancy when a request was marked for dispatch.
+    # Pool admission occurs later and may see a different set of loans.
+    local_starts.sort()
+    local_ends.sort()
+    owner_at_depth = defaultdict(int)
+    for when in queued:
+        depth = bisect_right(local_starts, when) - bisect_right(local_ends, when)
+        owner_at_depth[depth] += 1
+    by_driver = {}
+    for driver, group in sorted(drivers.items()):
+        by_driver[driver] = dict(
+            requests=len(group),
+            local=sum(local for local, *_ in group),
+            queue_us=statistics.mean(r[1] for r in group) / 1000,
+            local_fraction=sum(end - start for local, _, start, end in group if local) / duration,
+            last_finish_us=(max(r[3] for r in group) - min(events)) / 1000,
+        )
+    return dict(drivers=by_driver, elapsed_ns=duration, owner_at_depth=owner_at_depth,
+                concurrency_fraction={n: ns / duration for n, ns in elapsed.items() if ns})
+
+
 def trace(log, proc, port, name, runs):
     # Both processes buffer samples and dump them on graceful shutdown.
     # Drain all prior responses before moving to a different path.
@@ -102,7 +152,18 @@ def trace(log, proc, port, name, runs):
         rows = samples[start:start + 2000]
         start += 2000
         if name == "unjw_trace":
-            assert all(len(row) == 8 and row[7] in (0, 1) for row in rows)
+            assert all(len(row) == 11 and row[7] in (0, 1) for row in rows)
+            claims = [row for row in rows if row[10] >= 0]
+            assert all(row[7] and row[10] <= row[0] for row in claims)
+            run["claimed"] = len(claims)
+            if claims:
+                run["claim_wait_us"] = {
+                    "before": statistics.mean(row[0] - row[10] for row in claims) / 1000,
+                    "after": statistics.mean(row[10] for row in claims) / 1000,
+                }
+            run.update(concurrency(rows))
+            print("concurrency", run["c"], run["path"],
+                  run["concurrency_fraction"], flush=True)
             run["local"] = sum(row[7] for row in rows)
             run["executor_cpu"] = {}
             for flag, key in ((0, "owner_queue"), (1, "local_queue")):
@@ -148,7 +209,7 @@ def run(command, unused_port):
     subprocess.run(["java", "-cp", f"{hooks}:{bench.TOMCAT_JAR}", "TomcatPhases", hooks], check=True)
     cp = f"{work / 'server'}:{bench.TOMCAT_JAR}:{bench.ANNOTATIONS_JAR}"
     expected = {}
-    report = bench.RESULTS / "servlet_threads.json"
+    report = bench.RESULTS / args.result_name
     results = json.loads(report.read_text()) if args.trace_only else {}
     allowed = sorted(os.sched_getaffinity(0))
     assert len(allowed) == 4, allowed
@@ -201,7 +262,10 @@ def run(command, unused_port):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--trace-only", action="store_true")
+    parser.add_argument("--result-name", default="servlet_threads.json")
     args = parser.parse_args()
+    if Path(args.result_name).name != args.result_name or not args.result_name.endswith(".json"):
+        parser.error("expected a JSON filename in target/benchmarks")
     with tempfile.TemporaryDirectory() as directory:
         bench.WORK = Path(directory)
         bench.HTTP_BENCH = bench.WORK / "http_bench"

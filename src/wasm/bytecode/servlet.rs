@@ -39,7 +39,7 @@ mod sql_control;
 mod sql_result;
 mod sql_source;
 mod el;
-pub(super) use el::standard::BEANS as EL_BEANS;
+pub(super) use el::standard::message_context;
 pub(super) use el::arithmetic_opcode;
 
 pub(super) mod methods;

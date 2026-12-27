@@ -11,7 +11,7 @@ use crate::wasm::{
 use W::*;
 use wasm_encoder::RefType;
 const BASE: &str = "jakarta/ws/rs/core/UriBuilder";
-const IMPL: &str = "jakarta/ws/rs/core/UriBuilder$UnjwBuilder";
+pub(super) const IMPL: &str = "jakarta/ws/rs/core/UriBuilder$UnjwBuilder";
 const INIT: &str = "()Ljakarta/ws/rs/core/UriBuilder;";
 const TEXT: &str = "()Ljava/lang/String;";
 const OBJECTS: &str = "[Ljava/lang/Object;";
@@ -77,10 +77,8 @@ fn factory<R: Read + Seek>(
         "<init>" => {}
         "clone" => c.extend([LocalGet(0), call(BASE, "clone", INIT, l)?]),
         "newInstance" => {
-            let slot = super::delegate::slot(l);
+            let slot = super::delegate::is_default(id, l, c)?;
             c.extend([
-                GlobalGet(slot),
-                RefIsNull,
                 If(BlockType::Result(PAYLOAD)),
                 StructNewDefault(l.builtin_instance(builtin(IMPL))),
                 Else,

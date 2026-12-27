@@ -39,7 +39,7 @@ def serving(module, path="", access=None):
         if path in ("/login", "/identity"):
             args = ["--realm", str(work / "realm.json"), *args]
         launched = time.monotonic()
-        server = subprocess.Popen([cli, "run", "--listen", "127.0.0.1:0",
+        server = subprocess.Popen([cli, "run", "--listen", "127.0.0.1:0", "--allow-incoming", "127.0.0.1",
                                    *(permissions if access is None else access), *args],
                                   stdout=log, stderr=subprocess.STDOUT)
         try:
@@ -152,7 +152,7 @@ def check(namespace=None, cookie=None):
 
 
 def redis_access(number):
-    return ["--allow-dir", "", "--allow-net", f"127.0.0.1:{number}", f"-Dprobe.redis.port={number}"]
+    return ["--allow-dir", "", "--allow-outgoing", f"127.0.0.1:{number}", f"-Dprobe.redis.port={number}"]
 
 
 def denied(command, path, cookie=None):
@@ -375,7 +375,7 @@ def exercise():
 
 
 if backend == "file":
-    permissions = ["--allow-dir", str(work / "data") + "::/data", "--allow-net", ""]
+    permissions = ["--allow-dir", str(work / "data") + "::/data", "--allow-outgoing", ""]
     exercise()
 else:
     with socket.socket() as address:

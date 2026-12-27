@@ -260,11 +260,19 @@ impl Socket {
         loop {
             match wasi.accept(self.handle()?) {
                 Ok((handle, input, output)) => {
-                    return Ok(Self {
+                    let accepted = Self {
                         handle: Some(handle),
                         streams: Some(Streams { input, output }),
                         ..Self::new(self.prefer_ipv6)
-                    });
+                    };
+                    if !crate::runtime_cli::network::filters_incoming()
+                        || accepted.address(wasi, true).zip(accepted.address(wasi, false))
+                            .is_some_and(|(peer, local)| crate::runtime_cli::network::accept(peer, local.port()))
+                    {
+                        return Ok(accepted);
+                    }
+                    accepted.close(wasi).await.map_err(SocketError::trap)?;
+                    continue;
                 }
                 Err(error) => {
                     let code = error.downcast().map_err(SocketError::trap)?;
@@ -549,7 +557,7 @@ impl Datagrams {
         connect: bool,
         block: bool,
     ) -> Result<i32> {
-        if !crate::runtime_cli::network::permits(address) {
+        if !crate::runtime_cli::network::endpoint(address, connect) {
             return Ok(abi::FAILED);
         }
         #[cfg(target_os = "linux")]

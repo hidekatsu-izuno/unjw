@@ -38,6 +38,7 @@ impl Declared {
                 targets.push(container::TargetRules {
                     steps: target.steps.clone(),
                     ty: target.ty.clone(),
+                    arguments: target.arguments.clone(),
                     constraints,
                 });
             }
@@ -78,6 +79,11 @@ fn declared(
                 targets.push(container::TargetRules {
                     steps: steps.clone(),
                     ty: container::element_descriptor(
+                        inner,
+                        scope,
+                        signature.map_or(&[], |s| s.parameters.as_slice()),
+                    ),
+                    arguments: container::arguments(
                         inner,
                         scope,
                         signature.map_or(&[], |s| s.parameters.as_slice()),

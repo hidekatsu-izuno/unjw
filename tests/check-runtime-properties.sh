@@ -41,6 +41,6 @@ for path, copies in zip(sys.argv[1:], (1, 0)):
             print(f"PASS {Path(path).name} {name} {len(block)} bytes x {copies}")
 PY
 # No profile is created and no Java installation is visible during guest execution.
-env -u HOME -u XDG_CONFIG_HOME "$cli" run --allow-dir "" --allow-net "" "$work/settings.wasm" >"$work/result"
+env -u HOME -u XDG_CONFIG_HOME "$cli" run --allow-dir "" --allow-outgoing "" "$work/settings.wasm" >"$work/result"
 printf 'INFO\n[DIRECT]\ntrue\ntrue\n' >"$work/expected"
 diff -u "$work/expected" "$work/result"

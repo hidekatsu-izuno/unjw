@@ -131,7 +131,7 @@ impl Boundaries {
             let mut dictionary = thai.then(Dictionary::load);
             let mut start = 0;
             while start < text.len() {
-                let (end, words, stopped) = rules.scan(text, start);
+                let (end, words, stopped) = rules.scan(text, start, kind == abi::LINE);
                 if !complete && !stopped {
                     break;
                 }
@@ -182,10 +182,11 @@ impl Boundaries {
                 let located = self.positions.get(before as usize) == Some(&current);
                 before + i64::from(input) - i64::from(input > 0 && !located)
             }
+            // Unlike stepping past an endpoint, an unsuccessful offset
+            // lookup leaves the previous boundary selected.
+            abi::FOLLOWING if input == end => return Ok((abi::DONE, current)),
+            abi::PRECEDING if input == begin => return Ok((abi::DONE, current)),
             abi::FOLLOWING => {
-                if self.grapheme && input == end && current != end {
-                    return Ok((end, end));
-                }
                 self.positions
                     .partition_point(|&position| position <= input) as i64
             }

@@ -2777,6 +2777,7 @@ mod import_table {
         TimedParallelIntMap => "parallel-int-map-timed" : [ARRAY_REF, ARRAY_REF, I32, I32, I32] -> [I32],
         TimedParallelMatrix => "parallel-matrix-timed" : [ARRAY_REF, ARRAY_REF, ARRAY_REF, I32] -> [I32],
         ComputeFinish => "compute-finish" : [I32] -> [],
+        FilterBytes => "filter-bytes" : [ARRAY_REF, I32, I32, I32] -> [I32, I64],
         FillByteStride => "fill-byte-stride" : [ARRAY_REF, I32, I32, I32, I32] -> [I32],
         StageArrayToMemory => "stage-array-to-memory" : [ARRAY_REF, I32, I32, I32, I32] -> [],
         StageArrayFromMemory => "stage-array-from-memory" : [ARRAY_REF, I32, I32, I32, I32] -> [],
@@ -4569,7 +4570,7 @@ mod tests {
 
     #[test]
     fn import_table_names_are_unique_and_signatures_valid() {
-        assert_eq!(Import::ALL.len(), 1668);
+        assert_eq!(Import::ALL.len(), 1683);
         let mut seen = HashSet::with_capacity(Import::ALL.len());
         for &import in Import::ALL {
             let name = import.name();

@@ -490,6 +490,25 @@ impl Exchange {
         !matches!(self.delivery, Delivery::Disconnected)
     }
 
+    pub(super) fn write_chars(&mut self, text: &[u16]) -> bool {
+        // The first encoded Vec becomes the body. For subsequent ASCII
+        // writes the byte length is known before applying Content-Length,
+        // so narrow only the accepted prefix into the existing allocation.
+        if !self.body.is_empty() && !text.is_empty() && self.encoding.ascii_identity(text) {
+            return self.write_body(text.len(), |exchange, count| {
+                let start = exchange.body.len();
+                exchange.body.resize(start + count, 0);
+                let n = encoding_rs::mem::copy_basic_latin_to_ascii(
+                    &text[..count],
+                    &mut exchange.body[start..],
+                );
+                debug_assert_eq!(n, count);
+            });
+        }
+        let bytes = self.encoding.encode(text);
+        bytes.is_empty() || self.write_owned_bytes(bytes)
+    }
+
     pub(super) fn write_bytes(&mut self, bytes: &[u8]) -> bool {
         self.write_body(bytes.len(), |exchange, count| {
             exchange.body.extend_from_slice(&bytes[..count])

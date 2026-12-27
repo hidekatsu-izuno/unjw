@@ -15,7 +15,8 @@ public class ValidationForwardProbe {
     public static class Sibling extends Parent {}
     public static void main(String[] args) throws Exception {
         // Run in fresh VMs with 0, 1, 2, 3 and 17 to expose order-dependent metadata.
-        int count = args.length == 0 ? 0 : Integer.parseInt(args[0]);
+        boolean spec = args.length != 0 && args[0].equals("spec");
+        int count = args.length == 0 || spec ? 0 : Integer.parseInt(args[0]);
         for (int i = 0; i < count; i++) System.identityHashCode(new Object());
         try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
             Validator validator = factory.getValidator();
@@ -24,12 +25,23 @@ public class ValidationForwardProbe {
                 Class<?> type = bean.getClass();
                 BeanDescriptor info = validator.getConstraintsForClass(type);
                 System.out.println(type.getSimpleName()+" "+info.getConstrainedMethods(MethodType.NON_GETTER).size());
+                Class<?> representative = null;
                 for (Class<?> arg : new Class<?>[]{Object.class, String.class, Integer.class}) {
                     var md = info.getConstraintsForMethod("read", arg);
                     if (md == null) continue;
                     var p = md.getParameterDescriptors().get(0);
-                    System.out.println(arg.getSimpleName()+" "+p.getElementClass().getSimpleName()
-                            +" "+md.getReturnValueDescriptor().getElementClass().getSimpleName()+" "+md.getReturnValueDescriptor().getConstraintDescriptors().size());
+                    // Hibernate can select the parameter and result declarations
+                    // independently. Check unjw consistency separately.
+                    Class<?> element = p.getElementClass();
+                    Class<?> result = md.getReturnValueDescriptor().getElementClass();
+                    if (count != 0) System.out.println(element.getName()+" "+result.getName());
+                    if (element != String.class && !(type == Child.class && element == Object.class)
+                            || result != String.class && !(type == Child.class && result == Object.class)
+                            || spec && (element != result || representative != null && representative != element)) {
+                        throw new AssertionError("inconsistent descriptor for " + type+" "+element+" "+result);
+                    }
+                    representative = element;
+                    System.out.println(arg.getSimpleName()+" "+md.getReturnValueDescriptor().getConstraintDescriptors().size());
                     Method method = type.getMethod("read",arg);
                     System.out.println(ev.validateReturnValue(bean,method,null).size()
                             +" "+ev.validateReturnValue(bean,method,"x").size());

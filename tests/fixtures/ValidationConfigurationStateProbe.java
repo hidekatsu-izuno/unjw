@@ -39,6 +39,17 @@ public class ValidationConfigurationStateProbe {
                 config.addProperty(null, "x");
                 throw new AssertionError("accepted null property name");
             } catch (IllegalArgumentException expected) {}
+            var stream = new ByteArrayInputStream(new byte[]{42});
+            config.addMapping(stream);
+            for (int i = 0; i < 2; ++i) {
+                if (i == 1) config.ignoreXmlConfiguration();
+                try (var unexpected = config.buildValidatorFactory()) {
+                    throw new AssertionError("ignored runtime constraint mapping");
+                } catch (ValidationException expected) {
+                    if (!expected.getMessage().contains("addMapping")) throw expected;
+                }
+            }
+            if (stream.read() != 42) throw new AssertionError("consumed caller stream");
             return;
         }
         var properties = state.getProperties();

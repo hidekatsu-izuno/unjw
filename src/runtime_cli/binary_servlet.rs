@@ -1427,10 +1427,7 @@ impl Exchange {
                 self.committed = true;
             }
             -1 => return self.commit_buffer(),
-            0 | 1 if !self.closed => {
-                let bytes = self.encoding.encode(text);
-                return bytes.is_empty() || self.write_owned_bytes(bytes);
-            }
+            0 | 1 if !self.closed => return self.write_chars(text),
             0 | 1 => {}
             _ => return false,
         }
@@ -1843,21 +1840,19 @@ fn write_guest_chars(
     let total = length as usize;
     while start < total {
         let count = (total - start).min(COPY_SIZE);
-        let Some(exchange) = active(caller, token) else {
-            return Ok(false);
-        };
-        // The no-GC borrow excludes access to the Store. Move only the
-        // encoder out, restore it before propagating errors or flushing,
-        // and never hold a guest slice across a callback.
-        let writable = exchange.pending_error.is_none() && !exchange.closed;
-        let mut encoding = std::mem::replace(&mut exchange.encoding, ResponseEncoding::new(None));
-        let encoded = array.with_i16_range(&mut *caller, offset + start as u32, count, |units| {
-            if writable { encoding.encode(units) } else { Vec::new() }
-        });
-        let exchange = active(caller, token).expect("no callbacks during guest array access");
-        exchange.encoding = encoding;
-        let bytes = encoded?;
-        let accepted = bytes.is_empty() || exchange.write_owned_bytes(bytes);
+        // Consume the slice before flushing. A flush may call back into
+        // Java or resume another operation that needs the Store.
+        let accepted = array.with_i16_range_and_data(
+            &mut *caller,
+            offset + start as u32,
+            count,
+            |units, host| {
+                host.exchange
+                    .as_mut()
+                    .filter(|exchange| exchange.token == token)
+                    .is_some_and(|exchange| exchange.write(units, mode))
+            },
+        )?;
         if !accepted || !flush_pending(caller, token)? {
             return Ok(false);
         }

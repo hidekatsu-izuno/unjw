@@ -67,6 +67,9 @@ fn accessible(access: u16, parent: &str, child: &str) -> bool {
 
 impl Part {
     fn inherit(&mut self, other: &Self) {
+        if self.arguments.is_empty() {
+            self.arguments.clone_from(&other.arguments);
+        }
         for rule in &other.rules {
             if !self.rules.contains(rule) {
                 self.rules.push(rule.clone());
@@ -124,14 +127,15 @@ pub(in crate::wasm::bytecode::bean_validation) struct Hierarchy {
 }
 
 impl Hierarchy {
-    pub(in crate::wasm::bytecode::bean_validation) fn record(
+    pub(in crate::wasm::bytecode::bean_validation) fn record<R: Read + Seek>(
         &mut self,
         file: &crate::java::classfile::ClassFile,
+        l: &mut Linker<R>,
     ) {
         self.bridges.extend(
             file.methods
                 .iter()
-                .filter_map(|m| bridges::Bridge::read(file, m)),
+                .filter_map(|m| bridges::Bridge::read(file, m, l)),
         );
         for parent in file.super_class.iter().chain(&file.interfaces) {
             if parent == "java/lang/Object" {
@@ -162,6 +166,119 @@ impl Hierarchy {
             }
         }
         seen
+    }
+
+    // Unrelated interfaces may contribute return constraints without an
+    // annotated override. Create one empty declaration where their paths
+    // first meet. The ordinary merge then handles both reflective calls and
+    // metadata, leaving unrelated receivers and overloads alone.
+    pub(super) fn join_returns<R: Read + Seek>(
+        &self,
+        methods: &mut Vec<Executable>,
+        sequences: &sequence::Sequences,
+        mappings: &std::collections::BTreeMap<String, mappings::Bound>,
+        l: &mut Linker<R>,
+    ) -> Result<()> {
+        use std::collections::BTreeMap;
+        let mut groups = BTreeMap::new();
+        for m in methods
+            .iter()
+            .filter(|m| !m.ctor && m.access & PRIVATE == 0)
+        {
+            for signature in m.signatures() {
+                groups
+                    .entry((&m.name, signature))
+                    .or_insert_with(Vec::new)
+                    .push(m);
+            }
+        }
+        let mut joins = Vec::new();
+        for ((name, signature), group) in groups {
+            if group
+                .iter()
+                .filter(|m| m.result.constrained())
+                .take(2)
+                .count()
+                < 2
+            {
+                continue;
+            }
+            let mut receivers = BTreeMap::new();
+            for &method in &group {
+                for receiver in Self::closure(&self.children, &method.owner) {
+                    if self.parents.get(receiver).is_some_and(|p| p.len() > 1)
+                        && accessible(method.access, &method.owner, receiver)
+                    {
+                        receivers
+                            .entry(receiver)
+                            .or_insert_with(Vec::new)
+                            .push(method);
+                    }
+                }
+            }
+            for (owner, inherited) in receivers {
+                if inherited.len() < 2 || inherited.iter().any(|m| m.owner == owner) {
+                    continue;
+                }
+                // If a single parent already sees every declaration, dispatch
+                // through it. This also removes redundant diamond paths.
+                if self.parents[owner].iter().any(|parent| {
+                    let ancestors = Self::closure(&self.parents, parent);
+                    inherited
+                        .iter()
+                        .all(|m| ancestors.contains(m.owner.as_str()))
+                }) {
+                    continue;
+                }
+                fn reference(ty: &str) -> Option<&str> {
+                    if ty.starts_with('[') {
+                        Some(ty)
+                    } else {
+                        ty.strip_prefix('L')?.strip_suffix(';')
+                    }
+                }
+                let mut source = inherited[0];
+                for &m in &inherited[1..] {
+                    if m.result.ty != source.result.ty
+                        && let (Some(child), Some(parent)) =
+                            (reference(&m.result.ty), reference(&source.result.ty))
+                    {
+                        let child = l.classes.load(child)?;
+                        let parent = l.classes.load(parent)?;
+                        if l.classes.is_assignable(child, parent) {
+                            source = m;
+                        }
+                    }
+                }
+                let empty = |part: &Part| Part {
+                    ty: part.ty.clone(),
+                    arguments: part.arguments.clone(),
+                    name: part.name.clone(),
+                    rules: Vec::new(),
+                    targets: Vec::new(),
+                };
+                let mut params: Vec<_> = source.params.iter().map(empty).collect();
+                for (p, ty) in params.iter_mut().zip(&signature) {
+                    p.ty.clone_from(ty);
+                }
+                joins.push(Executable {
+                    mapped: None,
+                    owner: owner.to_owned(),
+                    name: name.clone(),
+                    access: PUBLIC,
+                    ctor: false,
+                    getter: source.getter,
+                    overrides: Vec::new(),
+                    aliases: Vec::new(),
+                    params,
+                    result: empty(&source.result),
+                    cross: empty(&source.cross),
+                    defaults: sequences.mapped_defaults(owner, mappings.get(owner)),
+                });
+            }
+        }
+        methods.extend(joins);
+        Ok(())
     }
 
     pub(super) fn check<R: Read + Seek>(

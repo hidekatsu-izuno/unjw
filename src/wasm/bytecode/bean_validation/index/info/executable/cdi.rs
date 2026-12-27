@@ -89,9 +89,12 @@ impl MethodChecks {
             let Some(file) = l.classes.file(owner) else {
                 continue;
             };
+            let parent = l.classes.parent(owner).and_then(|id| l.classes.file(id));
             for bridge in &file.methods {
                 if bridge.name == method.name
-                    && let Some(target) = file.bridge_target(bridge)
+                    && let Some(reference) = file.bridge_reference(bridge)
+                    && let Some(target) = file.bridge_declaration(&reference)
+                        .or_else(|| parent.as_ref()?.bridge_declaration(&reference))
                     && target.name == method.name
                     && signatures.iter().any(|s| s == arguments(target))
                 {

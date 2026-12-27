@@ -81,7 +81,7 @@ impl Method {
         (RuleBreakIterator | GraphemeBreakIterator, "previous", INT) => Self::Step(Some(-1)),
         (RuleBreakIterator | GraphemeBreakIterator, "next", STEP) => Self::Step(None),
         (RuleBreakIterator | GraphemeBreakIterator, "following", STEP) => Self::Locate(abi::FOLLOWING),
-        (RuleBreakIterator, "preceding", STEP) => Self::Locate(abi::PRECEDING),
+        (RuleBreakIterator | GraphemeBreakIterator, "preceding", STEP) => Self::Locate(abi::PRECEDING),
         (RuleBreakIterator | GraphemeBreakIterator, "isBoundary", BOUNDARY) => Self::Locate(abi::BOUNDARY),
         (RuleBreakIterator | GraphemeBreakIterator, "getText", GET_ITERATOR) => Self::GetText,
         (RuleBreakIterator | GraphemeBreakIterator, "setText", SET_ITERATOR) => Self::SetText,

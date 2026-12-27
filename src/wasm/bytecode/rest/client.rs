@@ -6,12 +6,13 @@ use crate::wasm::bytecode::{
 use crate::wasm::bytecode::{concurrent, documents::virtual_call, exceptions};
 use W::*;
 use wasm_encoder::HeapType;
-mod builders;
+pub(super) mod builders;
 mod entity;
 mod media;
+pub(super) mod variants;
 const MEDIA: &str = "jakarta/ws/rs/core/MediaType";
 const VARIANT: &str = "jakarta/ws/rs/core/Variant";
-const VARIANTS: &str = "jakarta/ws/rs/core/Variant$VariantListBuilder";
+pub(super) const VARIANTS: &str = "jakarta/ws/rs/core/Variant$VariantListBuilder";
 const ENTITY: &str = "jakarta/ws/rs/client/Entity";
 const BUILDER: &str = "jakarta/ws/rs/client/ClientBuilder";
 const SOURCE: &str = "jakarta/ws/rs/sse/SseEventSource";
@@ -25,6 +26,7 @@ const NO_ARGS: &str = "()Ljava/lang/Object;";
 const SINGLE: &str = "(Ljava/lang/String;)Ljava/lang/String;";
 pub(super) fn layout(owner: &str) -> &'static [ValType] {
     match owner {
+        variants::IMPL => &[PAYLOAD; 4],
         ENTITY | VARIANT | MEDIA => &[PAYLOAD; 3],
         _ => &[],
     }

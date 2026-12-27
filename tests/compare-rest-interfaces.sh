@@ -9,7 +9,7 @@ api=${UNJW_REST_API:-$repo/jakarta/ws/rs/jakarta.ws.rs-api/4.0.0/jakarta.ws.rs-a
 legacy=${UNJW_REST_LEGACY_API:-$repo/javax/ws/rs/javax.ws.rs-api/2.1.1/javax.ws.rs-api-2.1.1.jar}
 # Only the OpenJDK reference process needs an implementation of RuntimeDelegate.
 provider=${UNJW_REST_REFERENCE_PROVIDER:-$repo/org/glassfish/jersey/core/jersey-common/4.0.0/jersey-common-4.0.0.jar:$repo/jakarta/inject/jakarta.inject-api/2.0.1/jakarta.inject-api-2.0.1.jar}
-if (( $# == 0 )); then set -- RestCacheProbe RestCookieProbe RestUriProbe RestLinkProbe RestShutdownProbe RestMapProbe RestEntityProbe RestMediaProbe RestResponseProbe RestExceptionsProbe RestGenericProbe RestBuilderProbe RestContractProbe RestCoreProbe RestExtProbe RestClientProbe RestDelegateProbe; fi
+if (( $# == 0 )); then set -- RestCacheProbe RestCookieProbe RestUriProbe RestLinkProbe RestShutdownProbe RestMapProbe RestEntityProbe RestMediaProbe RestResponseProbe RestExceptionsProbe RestGenericProbe RestBuilderProbe RestContractProbe RestCoreProbe RestExtProbe RestClientProbe RestDelegateProbe RestBuiltinDelegateProbe RestConfigurationProbe; fi
 failed=0
 for probe in "$@"; do
     for namespace in jakarta javax; do
@@ -23,13 +23,17 @@ for probe in "$@"; do
         javac --release 17 -cp "$classpath" -d "$out" "$work/$probe.java"
         jar cfe "$out.jar" "$probe" -C "$out" .
         case "$probe" in
-            RestCacheProbe|RestCookieProbe|RestUriProbe|RestLinkProbe|RestMediaProbe|RestResponseProbe|RestExceptionsProbe)
+            RestConfigurationProbe|RestBuiltinDelegateProbe|RestCacheProbe|RestCookieProbe|RestUriProbe|RestLinkProbe|RestMediaProbe|RestResponseProbe|RestExceptionsProbe)
                 # The legacy archive runs through unjw's javax aliases. Its
                 # reference is the same program using the Jakarta 4 provider.
                 if [[ $namespace == javax ]]; then
                     cp "$work/jakarta-$probe.expected" "$out.expected"
                 else
-                    java -cp "$out.jar:$classpath:$provider" "$probe" > "$out.expected"
+                    reference=$provider
+                    if [[ $probe == RestConfigurationProbe ]]; then
+                        reference="$repo/org/glassfish/jersey/core/jersey-server/4.0.0/jersey-server-4.0.0.jar:$reference"
+                    fi
+                    java -cp "$out.jar:$classpath:$reference" "$probe" > "$out.expected"
                 fi ;;
             *) java -cp "$out.jar:$classpath" "$probe" > "$out.expected" ;;
         esac
@@ -40,8 +44,26 @@ for probe in "$@"; do
            diff -u "$out.expected" "$out.actual"; then
             echo "PASS $probe ($namespace)"
         else
+            cat "$out.actual" >&2
             echo "FAIL $probe ($namespace)" >&2
             failed=1
+        fi
+        if [[ $probe == RestDelegateProbe ]]; then
+            for discovery in property service; do
+                if [[ $discovery == service ]]; then
+                    mkdir -p "$out/META-INF/services"
+                    echo 'RestDelegateProbe$Delegate' > "$out/META-INF/services/jakarta.ws.rs.ext.RuntimeDelegate"
+                fi
+                jar cfe "$out.jar" "$probe" -C "$out" .
+                java -cp "$out.jar:$classpath" "$probe" "$discovery" > "$out.expected"
+                if target/debug/unjw run --java-version 25 "$out.jar" -- "$discovery" > "$out.actual" &&
+                   diff -u "$out.expected" "$out.actual"; then
+                    echo "PASS $probe ($discovery)"
+                else
+                    echo "FAIL $probe ($discovery)" >&2
+                    failed=1
+                fi
+            done
         fi
     done
 done

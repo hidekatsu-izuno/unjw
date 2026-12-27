@@ -642,8 +642,18 @@ fn rest_values(exchange: &Exchange, mode: i32, name: &str) -> Vec<String> {
 // escaping or invalid syntax delegates to the regular parser with its
 // existing error precedence and limits.
 fn plain_first<'a>(query: &'a str, name: Option<&str>) -> Option<Option<&'a str>> {
-    if query.as_bytes().contains(&b'%') || query.as_bytes().contains(&b'+') {
-        return None;
+    match memchr::memchr3(b'%', b'+', b'&', query.as_bytes()) {
+        None if query.is_empty() => return Some(None),
+        None => {
+            let (key, value) = query.split_once('=').unwrap_or((query, ""));
+            return (!key.is_empty()).then_some((Some(key) == name).then_some(value));
+        }
+        Some(i) if query.as_bytes()[i] == b'&' => {
+            if memchr::memchr2(b'%', b'+', &query.as_bytes()[i + 1..]).is_some() {
+                return None;
+            }
+        }
+        Some(_) => return None,
     }
     let mut first = None;
     for (i, pair) in query.split('&').filter(|pair| !pair.is_empty()).enumerate() {
@@ -658,6 +668,26 @@ fn plain_first<'a>(query: &'a str, name: Option<&str>) -> Option<Option<&'a str>
     Some(first)
 }
 
+// Most parameter names are short ASCII strings. Keep them on the stack
+// until the lookup completes. Decode other names with the same replacement
+// semantics as the general guest string conversion.
+fn parameter_name<'a>(
+    caller: &mut Caller<'_, Host>,
+    name: GuestArray,
+    scratch: &'a mut [u8],
+) -> Result<Cow<'a, str>> {
+    let len = name.len(&*caller)? as usize;
+    name.with_i16_range(caller, 0, len, move |units| {
+        if len <= scratch.len()
+            && encoding_rs::mem::copy_basic_latin_to_ascii(units, scratch) == len
+        {
+            Cow::Borrowed(std::str::from_utf8(&scratch[..len]).expect("ASCII parameter name"))
+        } else {
+            Cow::Owned(String::from_utf16_lossy(units))
+        }
+    })
+}
+
 fn first(
     mut caller: Caller<'_, Host>,
     token: i64,
@@ -670,7 +700,8 @@ fn first(
         return Ok((abi::USE_MAP, None));
     }
     let mut scratch = [0; 64];
-    let name = name.map(|name| string(&mut caller, &name)).transpose()?;
+    let mut key = [0u8; 64];
+    let name = name.map(|name| parameter_name(&mut caller, name, &mut key)).transpose()?;
     if let Some(exchange) = active(&mut caller, token)
         && matches!(exchange.parameters_state.state, State::Initial)
         && !exchange.request_headers.contains_key(header::CONTENT_TYPE)
@@ -693,7 +724,7 @@ fn first(
         State::Complete(Err(failure)) => return Ok((failure.status(), None)),
         _ => return Ok((Failure::Reentrant.status(), None)),
     };
-    let value = name.and_then(|key| parsed.values.get(&key))
+    let value = name.as_deref().and_then(|key| parsed.values.get(key))
         .and_then(|values| values.first())
         .map(|text| utf16_text(text, &mut scratch));
     let result = value
@@ -919,6 +950,12 @@ pub(super) fn request_encoding(headers: &hyper::HeaderMap) -> Option<String> {
 
 #[test]
 fn plain_lookup_validates_all_fields_before_returning() {
+    assert_eq!(plain_first("", Some("")), Some(None));
+    assert_eq!(plain_first("=bad", Some("")), None);
+    assert_eq!(plain_first("x", Some("x")), Some(Some("")));
+    assert_eq!(plain_first("x=a=b", Some("x")), Some(Some("a=b")));
+    assert_eq!(plain_first("日本=語", Some("日本")), Some(Some("語")));
+    assert_eq!(plain_first("x=a&y=+", Some("x")), None);
     assert_eq!(plain_first("&&x=a=b&x=c", Some("x")), Some(Some("a=b")));
     assert_eq!(plain_first("q&x", Some("x")), Some(Some("")));
     assert_eq!(plain_first("x=y", Some("absent")), Some(None));

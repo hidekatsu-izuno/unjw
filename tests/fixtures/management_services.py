@@ -44,7 +44,7 @@ def network_sockets(pid):
 def run(listener, provider):
     wasm = work / f"{listener}-{provider}.wasm"
     net = "127.0.0.1" if listener == "linked" else ""
-    args = [cli, "run", "--allow-dir", "", "--allow-net", net,
+    args = [cli, "run", "--allow-dir", "", "--allow-incoming", net, "--allow-outgoing", net,
             "--aot-cache-dir", cache, wasm]
     with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0) as guest:
         try:

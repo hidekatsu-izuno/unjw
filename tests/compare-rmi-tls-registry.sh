@@ -26,7 +26,7 @@ for release in "$@"; do
     target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
     for protocol in TLSv1.2 TLSv1.3; do
         timeout 30s java -jar "$work/app.jar" "$port" "$protocol" "$directory" > "$work/ref"
-        target/debug/unjw run --allow-net 127.0.0.1 --allow-dir "" "$work/app.wasm" -- "$port" "$protocol" "$directory" > "$work/out" || { cat "$work/out"; exit 1; }
+        target/debug/unjw run --allow-outgoing 127.0.0.1 --allow-dir "" "$work/app.wasm" -- "$port" "$protocol" "$directory" > "$work/out" || { cat "$work/out"; exit 1; }
         diff -u "$work/ref" "$work/out"
         echo "PASS mutual TLS JRMP registry ($protocol, Java $release)"
     done

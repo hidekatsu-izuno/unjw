@@ -48,12 +48,28 @@ impl Rules {
     }
 
     pub fn next(&self, text: &[u16], begin: usize) -> usize {
-        self.scan(text, begin).0
+        self.scan(text, begin, false).0
+    }
+
+    // An apostrophe within a word follows the same line-break rules as
+    // ASCII apostrophe. Leave closing quotation marks in their own class.
+    fn category_at(&self, text: &[u16], at: usize, code: u32, line: bool) -> u8 {
+        let alphanumeric = |cp| char::from_u32(cp).is_some_and(char::is_alphanumeric);
+        if line
+            && code == 0x2019
+            && at > 0
+            && at + 1 < text.len()
+            && alphanumeric(super::super::string_case::point_before(text, at).0)
+            && alphanumeric(point_at(text, at + 1).0)
+        {
+            return self.category(u32::from(b'\''));
+        }
+        self.category(code)
     }
 
     // Find a safe forward restart before the requested offset, without
     // assuming the left edge of a partial window is itself a boundary.
-    pub(super) fn restart(&self, text: &[u16], mut cursor: usize) -> Option<usize> {
+    pub(super) fn restart(&self, text: &[u16], mut cursor: usize, line: bool) -> Option<usize> {
         let mut state = 1;
         let mut right = 0;
         while cursor > 0 {
@@ -62,7 +78,7 @@ impl Rules {
             if before == 0 || code == 0xffff {
                 return None;
             }
-            let category = self.category(code);
+            let category = self.category_at(text, before, code, line);
             if category != IGNORE {
                 state = usize::from(
                     self.machine.reverse[state * self.machine.categories + usize::from(category)],
@@ -77,7 +93,7 @@ impl Rules {
         None
     }
 
-    pub(super) fn scan(&self, text: &[u16], begin: usize) -> (usize, usize, bool) {
+    pub(super) fn scan(&self, text: &[u16], begin: usize, line: bool) -> (usize, usize, bool) {
         let mut cursor = begin;
         let mut boundary = begin + point_at(text, begin).1;
         let mut dictionary_chars = 0;
@@ -89,8 +105,8 @@ impl Rules {
                 state = 0;
                 break;
             }
+            let category = self.category_at(text, cursor, code, line);
             cursor += width;
-            let category = self.category(code);
             if category != IGNORE {
                 dictionary_chars += usize::from(self.is_dictionary_category(category));
                 let index = state * self.machine.categories + usize::from(category);

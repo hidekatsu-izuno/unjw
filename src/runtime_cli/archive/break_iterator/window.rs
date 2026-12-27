@@ -39,7 +39,7 @@ pub(super) fn navigate<T>(
     }
     let forward = op == abi::FOLLOWING || op == abi::STEP && input > 0;
     if forward && pivot == end || !forward && pivot == begin {
-        return done(abi::DONE, pivot);
+        return done(abi::DONE, current);
     }
     let thai =
         matches!(kind, abi::WORD | abi::LINE) && locale::language(&mut caller, &locale)? == "th";
@@ -69,7 +69,7 @@ pub(super) fn navigate<T>(
         if cursor > 0 {
             cursor -= super::super::string_case::point_before(&text, cursor).1;
         }
-        let Some(index) = rules.restart(&text, cursor) else {
+        let Some(index) = rules.restart(&text, cursor, kind == abi::LINE) else {
             return grow();
         };
         index

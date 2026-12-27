@@ -4,7 +4,7 @@ use super::*;
 use custom::metadata::collection;
 
 const PROPERTIES: u32 = 7;
-const MAPPINGS: u32 = 8;
+pub(super) const MAPPINGS: u32 = 8;
 const TRAVERSABLE: u32 = 9;
 pub(super) const RESOLVED_EXTRACTORS: u32 = 13;
 const ADD: &str = "(Ljava/lang/Object;)Z";

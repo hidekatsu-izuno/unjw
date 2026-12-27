@@ -34,7 +34,7 @@ def run(args):
     return lines, hits.copy()
 def guest(uri, protocol, allow):
     return run([cli,'run','--allow-dir',work+'/data::/data' if allow else '',
-                '--allow-net',address if allow else '',work+'/app.wasm','--',uri,protocol])
+                '--allow-outgoing',address if allow else '',work+'/app.wasm','--',uri,protocol])
 for base, protocol in [('file:/data/','file'),('jar:file:/data/data.jar!/','file'),(http,'http')]:
     uri = base.replace('file:/data/', 'file:'+work+'/data/')
     expected = run([java,'-jar',work+'/app.jar',uri,protocol])

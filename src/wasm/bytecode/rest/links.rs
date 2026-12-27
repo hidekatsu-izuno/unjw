@@ -95,6 +95,25 @@ fn call<R: Read + Seek>(
 ) -> Result<W<'static>> {
     Ok(Call(virtual_call(builtin(owner), name, desc, l)?))
 }
+pub(super) fn new_builder<R: Read + Seek>(
+    id: u32,
+    temp: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    let (map, init) = constructor(id, builtin(MAP_IMPL), "()V", l)?;
+    c.extend([
+        StructNewDefault(map),
+        LocalTee(temp),
+        Call(init),
+        NULL,
+        LocalGet(temp),
+        NULL,
+        StructNew(l.builtin_instance(builtin(IMPL))),
+    ]);
+    Ok(())
+}
+
 fn factory<R: Read + Seek>(
     id: u32,
     name: &str,
@@ -149,8 +168,7 @@ fn open<R: Read + Seek>(
         ]);
         return Ok(vec![]);
     }
-    let slot = delegate::slot(l);
-    let (map, init) = constructor(id, builtin(MAP_IMPL), "()V", l)?;
+    let slot = delegate::is_default(id, l, c)?;
     let (target, sig) = match name {
         "fromUri" => ("uri", desc),
         "fromUriBuilder" => ("uriBuilder", desc),
@@ -161,17 +179,9 @@ fn open<R: Read + Seek>(
         ),
         _ => anyhow::bail!("unknown Link factory {name}"),
     };
+    c.extend([If(P)]);
+    new_builder(id, 1, l, c)?;
     c.extend([
-        GlobalGet(slot),
-        RefIsNull,
-        If(P),
-        StructNewDefault(map),
-        LocalTee(1),
-        Call(init),
-        NULL,
-        LocalGet(1),
-        NULL,
-        StructNew(l.builtin_instance(builtin(IMPL))),
         Else,
         GlobalGet(slot),
         call(

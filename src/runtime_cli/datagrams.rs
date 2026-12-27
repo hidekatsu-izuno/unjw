@@ -184,7 +184,7 @@ impl Datagrams {
         address: SocketAddr,
         connect: bool,
     ) -> Result<i32> {
-        if !super::network::permits(address) {
+        if !super::network::endpoint(address, connect) {
             return Ok(abi::FAILED);
         }
         #[cfg(unix)]
@@ -422,6 +422,12 @@ impl Datagrams {
                 }
             };
             if let Some(packet) = packets.into_iter().next() {
+                if super::network::filters_incoming() {
+                    let local = SocketAddr::from(wasi.local_address(borrow(&socket.handle))?);
+                    if !super::network::accept(packet.remote_address.into(), local.port()) {
+                        continue;
+                    }
+                }
                 let mut remaining = packet.data.as_slice();
                 for entry in &buffers {
                     if remaining.is_empty() {

@@ -7,14 +7,27 @@ pub(super) struct Bridge {
     owner: String,
     name: String,
     access: u16,
+    inherited: bool,
     erased: Vec<String>,
     actual: Vec<String>,
     result: String,
 }
 
 impl Bridge {
-    pub(super) fn read(file: &ClassFile, method: &Method) -> Option<Self> {
-        let concrete = file.bridge_target(method)?;
+    pub(super) fn read<R: Read + Seek>(
+        file: &ClassFile,
+        method: &Method,
+        l: &mut Linker<R>,
+    ) -> Option<Self> {
+        let target = file.bridge_reference(method)?;
+        let parent;
+        let declaration = if target.class == file.name {
+            file
+        } else {
+            parent = l.classes.bean_file(&target.class)?;
+            parent.as_ref()
+        };
+        let concrete = declaration.bridge_declaration(&target)?;
         let args = |d: &str| {
             Some(
                 signatures::method(d)?
@@ -33,6 +46,7 @@ impl Bridge {
             owner: file.name.clone(),
             name: concrete.name.clone(),
             access: concrete.access,
+            inherited: target.class != file.name,
             erased,
             actual,
             result: container::descriptor(&signatures::method(&concrete.descriptor)?.result),
@@ -70,12 +84,14 @@ impl Hierarchy {
                 let Some(parent) = indices.iter().map(|&i| &methods[i]).find(|m| {
                     m.owner != b.owner
                         && ancestors.contains(m.owner.as_str())
-                        && m.params.iter().map(|p| &p.ty).eq(&b.erased)
+                        && (m.params.iter().map(|p| &p.ty).eq(&b.erased)
+                            || (b.inherited && m.params.iter().map(|p| &p.ty).eq(&b.actual)))
                 }) else {
                     continue;
                 };
                 let empty = |ty: String, name: String| Part {
                     ty,
+                    arguments: Vec::new(),
                     name,
                     rules: vec![],
                     targets: vec![],

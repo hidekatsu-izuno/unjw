@@ -36,7 +36,7 @@ with socket.socket() as listener:
     endpoint = '127.0.0.1:' + str(listener.getsockname()[1])
     threading.Thread(target=observe, args=(listener,), daemon=True).start()
     def run(setting=None, *properties):
-        args = [cli, 'run', '--allow-dir', f'{inputs}::/config', '--allow-net', endpoint]
+        args = [cli, 'run', '--allow-dir', f'{inputs}::/config', '--allow-outgoing', endpoint]
         if setting is not None:
             args.append('-Djava.security.properties=' + setting)
         result = subprocess.check_output([*args, *properties, app], timeout=30)

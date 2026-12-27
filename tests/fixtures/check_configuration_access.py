@@ -89,7 +89,7 @@ with tempfile.TemporaryDirectory() as tmp:
             for api in ("none", *configs):
                 start = time.monotonic_ns()
                 result = subprocess.check_output(
-                    [cli, "run", "--allow-dir", "", "--allow-net", "", wasm, "--", api],
+                    [cli, "run", "--allow-dir", "", "--allow-outgoing", "", wasm, "--", api],
                     env=env, text=True)
                 elapsed = time.monotonic_ns() - start
                 reads = opened(fd)

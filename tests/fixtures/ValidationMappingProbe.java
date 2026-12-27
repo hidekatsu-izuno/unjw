@@ -8,7 +8,8 @@ public class ValidationMappingProbe {
     public static class Plain {
         String code="X";
         long amount=4;
-        public String getName(){return "";}
+        int reads;
+        public String getName(){reads++; return "";}
     }
     public static class Child {
         @NotNull String missing;
@@ -40,11 +41,35 @@ public class ValidationMappingProbe {
         report(v.validateProperty(new Mixed(),"value"));
         report(v.validateValue(Mixed.class,"value","xx"));
     }
+    // Jakarta Validation 3.1 section 6.1.2 takes the supplied return value.
+    static void checkReturn(Validator validator, boolean xml) throws Exception {
+        Plain owner = new Plain();
+        var method = Plain.class.getMethod("getName");
+        var executable = validator.forExecutables();
+        for (String value : new String[]{"valid", "", null}) {
+            var failures = executable.validateReturnValue(owner, method, value);
+            boolean invalid = xml && (value == null || value.isEmpty());
+            if (failures.size() != (invalid ? 1 : 0)) throw new AssertionError("violation count");
+            for (var failure : failures) {
+                if (failure.getRootBean() != owner || failure.getLeafBean() != owner
+                        || failure.getInvalidValue() != value || failure.getExecutableReturnValue() != value
+                        || !"getName.<return value>".equals(failure.getPropertyPath().toString()))
+                    throw new AssertionError("incorrect return violation");
+            }
+        }
+        if (owner.reads != 0) throw new AssertionError("getter executed");
+    }
     public static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.US);
         var c=Validation.byDefaultProvider().configure();
         System.out.println(c.getBootstrapConfiguration().getConstraintMappingResourcePaths());
         try(var f=c.buildValidatorFactory();var g=Validation.byDefaultProvider().configure().ignoreXmlConfiguration().buildValidatorFactory()){
+            if (args.length != 0) {
+                checkReturn(f.getValidator(), true);
+                checkReturn(g.getValidator(), false);
+                checkReturn(f.usingContext().getValidator(), true);
+                return;
+            }
             check(f.getValidator());
             check(g.getValidator());
             check(f.usingContext().getValidator());

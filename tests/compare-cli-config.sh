@@ -7,7 +7,7 @@ trap 'rm -rf "$work"' EXIT
 cp docs/unjw.config.json "$work/"
 cd "$work"
 
-printf '{"run":["--allow-env","","--allow-dir","","--allow-net",""]}\n' > grants.json
+printf '{"run":["--allow-env","","--allow-dir","","--allow-outgoing",""]}\n' > grants.json
 "$cli" run --config grants.json --help > grants-help.txt
 for resource in env dir net; do
     grep -Fq -- "--allow-$resource" grants-help.txt
@@ -123,7 +123,7 @@ test -s override.wasm
 test ! -e default.wasm
 printf '%s\n' true cli 'CLI name' > expected
 for release in 8 11 17 21 25; do
-    "$cli" --config unjw.config.json run --java-version "$release" --allow-dir "" --allow-net "" --allow-env APP_MODE=cli '-Dapp.name=CLI name' probe.jar > actual
+    "$cli" --config unjw.config.json run --java-version "$release" --allow-dir "" --allow-outgoing "" --allow-env APP_MODE=cli '-Dapp.name=CLI name' probe.jar > actual
     diff -u expected actual
 done
 

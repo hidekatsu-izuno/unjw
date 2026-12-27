@@ -10,8 +10,9 @@ public final class ByteStrideBench {
     }
 
     public static void main(String[] args) {
-        for (int step : new int[] {2, 3, 7, 16}) {
-            for (int count : new int[] {2048, 4096, 8192, 16384, 32768, 65536}) {
+        for (int step : new int[] {2, 3, 4, 5, 6, 7, 8, 16, 24, 32, 48, 64, 128, 256}) {
+            for (int count : new int[] {1024, 2048, 4096, 8192, 16384, 32768, 65536}) {
+                if (step > 16 && count > 16384) continue;
                 int stop = 3 + count * step;
                 byte[] data = new byte[stop + 8];
                 Arrays.fill(data, (byte) 73);

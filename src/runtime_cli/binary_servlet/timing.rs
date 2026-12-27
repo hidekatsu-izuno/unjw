@@ -3,21 +3,41 @@
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-static SAMPLES: LazyLock<Option<Mutex<Vec<([u64; 7], bool)>>>> = LazyLock::new(|| {
+struct Row {
+    times: [u64; 7],
+    local: bool,
+    driver: i32,
+    claimed: Option<Duration>,
+    start: Instant,
+}
+
+static SAMPLES: LazyLock<Option<Mutex<Vec<Row>>>> = LazyLock::new(|| {
     std::env::var_os("UNJW_TRACE_SERVLET_PHASES").map(|_| Mutex::new(Vec::with_capacity(65536)))
 });
 
 #[derive(Clone, Copy)]
-struct Queued(Instant);
+struct Queued(Instant, i32, Option<Instant>);
 
 pub(crate) fn mark<B>(request: &mut hyper::Request<B>) {
     if SAMPLES.is_some() {
-        request.extensions_mut().insert(Queued(Instant::now()));
+        // Retain the accepting driver even when execution moves to the owner.
+        let driver = rustix::thread::gettid().as_raw_nonzero().get();
+        request.extensions_mut().insert(Queued(Instant::now(), driver, None));
+    }
+}
+
+pub(crate) fn claimed<B>(request: &mut hyper::Request<B>) {
+    if SAMPLES.is_some()
+        && let Some(queued) = request.extensions_mut().get_mut::<Queued>()
+    {
+        queued.2 = Some(Instant::now());
     }
 }
 
 pub(super) struct Sample {
     queue: Duration,
+    driver: i32,
+    claimed: Option<Duration>,
     start: Instant,
     cpu: Duration,
 }
@@ -30,6 +50,8 @@ pub(super) fn begin<B>(request: &mut hyper::Request<B>) -> Option<Sample> {
     let start = Instant::now();
     Some(Sample {
         queue: start - queued.0,
+        driver: queued.1,
+        claimed: queued.2.map(|claim| start - claim),
         start,
         cpu: super::thread_cpu(),
     })
@@ -56,7 +78,13 @@ impl Sample {
         ];
         let mut samples = SAMPLES.as_ref().unwrap().lock().unwrap();
         if samples.len() < samples.capacity() {
-            samples.push((values.map(|d| d.as_nanos() as u64), local));
+            samples.push(Row {
+                times: values.map(|d| d.as_nanos() as u64),
+                local,
+                driver: self.driver,
+                claimed: self.claimed,
+                start: self.start,
+            });
         }
     }
 }
@@ -78,11 +106,17 @@ pub(crate) fn report() {
                 }
             }
         }
-        for ([q, a, b, c, d, e, f], local) in samples.lock().unwrap().drain(..) {
+        let mut rows = samples.lock().unwrap();
+        let Some(origin) = rows.iter().map(|r| r.start).min() else {
+            return;
+        };
+        for Row { times: [q, a, b, c, d, e, f], local, driver, claimed, start } in rows.drain(..) {
             let _ = writeln!(
                 log,
-                "unjw phases {q} {a} {b} {c} {d} {e} {f} {}",
-                u8::from(local)
+                "unjw phases {q} {a} {b} {c} {d} {e} {f} {} {driver} {} {}",
+                u8::from(local),
+                (start - origin).as_nanos(),
+                claimed.map_or(-1, |d| d.as_nanos() as i128)
             );
         }
     }

@@ -7,6 +7,7 @@ public class ValidationStreamProbe {
     static ConfigurationState state;
     static boolean fail;
     static boolean abort;
+    static boolean forward;
     static ValidationProvider<?> delegate;
     static class CallerStream extends ByteArrayInputStream {
         boolean closed;
@@ -79,7 +80,10 @@ public class ValidationStreamProbe {
             Collections.sort(contents);
             System.out.println(contents);
             if (abort) throw new ValidationException("failure");
-            return delegate.buildValidatorFactory(active);
+            if (forward) return delegate.buildValidatorFactory(active);
+            // This provider consumed the supplied mappings above. Request a
+            // separate factory with no programmatic streams for its delegate.
+            return Validation.byDefaultProvider().configure().ignoreXmlConfiguration().buildValidatorFactory();
         }
     }
     static void provider(boolean broken) {
@@ -89,13 +93,21 @@ public class ValidationStreamProbe {
         state = (ConfigurationState) config;
         before = state.getMappingStreams();
         try (var factory = config.buildValidatorFactory()) {
+            if (forward) throw new AssertionError("mapping silently ignored");
             System.out.println("built");
         } catch (ValidationException e) {
+            if (forward && !e.getMessage().contains("addMapping")) throw e;
+            if (!forward && !broken) throw e;
             System.out.println(e.getMessage());
         }
         show();
     }
     public static void main(String[] args) {
+        if (args.length != 0) {
+            forward = true;
+            provider(false);
+            return;
+        }
         check(false, false);
         check(false, true);
         check(true, false);

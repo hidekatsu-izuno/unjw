@@ -8,7 +8,7 @@ javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/PoolCallback
 jar cfe "$work/app.jar" PoolCallbackProbe -C "$work/classes" .
 java -jar "$work/app.jar" >"$work/expected"
 for version in 8 11 17 21 25; do
-    "$cli" run --allow-dir "" --allow-net "" --java-version "$version" "$work/app.jar" >"$work/actual"
+    "$cli" run --allow-dir "" --allow-outgoing "" --java-version "$version" "$work/app.jar" >"$work/actual"
     diff -u "$work/expected" "$work/actual"
     echo "PASS executor callback (Java $version)"
 done

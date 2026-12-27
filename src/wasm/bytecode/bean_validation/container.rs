@@ -11,6 +11,7 @@ use crate::java::classfile::{
 pub(super) struct TargetRules<T = index::Rule> {
     pub steps: Vec<(String, u8)>,
     pub ty: String,
+    pub arguments: Vec<String>,
     pub constraints: Vec<T>,
 }
 
@@ -140,6 +141,23 @@ pub(super) fn element_descriptor(
     descriptor(ty)
 }
 
+// Resolve the declared element type at link time, including empty containers
+// where there is no runtime value from which to infer a validator.
+pub(super) fn arguments(
+    ty: &Type,
+    scope: &Scope<'_>,
+    method: &[signatures::TypeParameter],
+) -> Vec<String> {
+    match ty {
+        Type::Class { arguments, .. } => arguments
+            .iter()
+            .map(|arg| element_descriptor(read_type(arg), scope, method))
+            .collect(),
+        Type::Array(inner) => vec![element_descriptor(inner, scope, method)],
+        _ => Vec::new(),
+    }
+}
+
 pub(super) fn extract(
     custom: &custom::Registry,
     scope: &Scope<'_>,
@@ -236,6 +254,7 @@ pub(super) fn extract_at(
             targets.push(TargetRules {
                 steps,
                 ty: element_descriptor(ty, scope, &parameters),
+                arguments: arguments(ty, scope, &parameters),
                 constraints,
             });
         }
@@ -731,6 +750,7 @@ pub(super) fn path<R: Read + Seek>(
 // optionals contribute a null value, distinct from an absent container.
 pub(super) fn unwrap_value<'a, R: Read + Seek>(
     ty: &'a str,
+    arguments: &'a [String],
     a: &index::Rule,
     layers: &mut Vec<Layer>,
     key: PathName,
@@ -768,7 +788,12 @@ pub(super) fn unwrap_value<'a, R: Read + Seek>(
             resumes.push(resume);
             layers.push(layer);
             *depth = (*depth).max(layers.len());
-            return Ok(extracted);
+            return Ok(custom
+                .extractors
+                .target(provider)
+                .1
+                .and_then(|index| arguments.get(index as usize))
+                .map_or(extracted, String::as_str));
         }
         Err(()) => {
             throw(B(DeclarationException), l, c);
@@ -794,7 +819,9 @@ pub(super) fn unwrap_value<'a, R: Read + Seek>(
                 let class = l.classes.load(&name)?;
                 layers.push(Layer::open(kind, layers.len(), class, l, c)?);
                 *depth = (*depth).max(layers.len());
-                return Ok("Ljava/lang/Object;");
+                return Ok(arguments
+                    .first()
+                    .map_or("Ljava/lang/Object;", String::as_str));
             }
             throw(B(DeclarationException), l, c);
             return Ok(ty);

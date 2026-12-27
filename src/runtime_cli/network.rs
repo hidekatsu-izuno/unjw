@@ -18,7 +18,7 @@ use super::http_host::HostState;
 
 mod access;
 pub(in crate::runtime_cli) use access::{
-    Access, allowed, check_http_target, configure_nio, configure_wasi, endpoints, permits,
+    Access, accept, allowed, bind_addresses, bind_http, check_http_target, configure_nio, configure_wasi, endpoint, endpoints, filters_incoming, listen, permits,
     permits_host, unrestricted,
 };
 

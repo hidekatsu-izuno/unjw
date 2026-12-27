@@ -28,6 +28,21 @@ public class ValidationTraversalProbe {
             return cascade;
         }
     }
+    static void checkProperty(Validator validator, Policy policy) {
+        Form form = new Form();
+        policy.readable = policy.cascade = true;
+        var failures = validator.validateProperty(form, "secret");
+        if (failures.size() != 1 || form.reads != 1
+                || !policy.events.equals(java.util.Set.of("read/true/true//secret/METHOD")))
+            throw new AssertionError(policy.events.toString());
+        policy.events.clear();
+        if (!validator.validateProperty(form, "child").isEmpty() || form.reads != 1)
+            throw new AssertionError("validateProperty cascaded");
+        if (!validator.validateValue(Form.class, "child", new Child()).isEmpty())
+            throw new AssertionError("validateValue cascaded");
+        for (String event : policy.events)
+            if (event.startsWith("cascade/")) throw new AssertionError(event);
+    }
     static void check(Validator validator, Policy policy) {
         Form form = new Form();
         TreeSet<String> paths = new TreeSet<>();
@@ -42,6 +57,10 @@ public class ValidationTraversalProbe {
         System.out.println(config.getDefaultTraversableResolver() != null);
         try (ValidatorFactory factory = config.traversableResolver(policy).buildValidatorFactory()) {
             System.out.println(factory.getTraversableResolver() == policy);
+            if (args.length != 0) {
+                checkProperty(factory.getValidator(), policy);
+                return;
+            }
             check(factory.getValidator(), policy);
             Policy override = new Policy();
             override.readable = override.cascade = true;

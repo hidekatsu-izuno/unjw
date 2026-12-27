@@ -7,8 +7,10 @@ use std::{
 
 #[derive(Default)]
 pub(in crate::runtime_cli) struct Access {
-    restricted: bool,
-    grants: Vec<Grant>,
+    restrict_incoming: bool,
+    restrict_outgoing: bool,
+    incoming: Vec<Grant>,
+    outgoing: Vec<Grant>,
 }
 
 struct Grant {
@@ -30,13 +32,18 @@ impl Grant {
 }
 
 impl Access {
-    pub(in crate::runtime_cli) fn add(&mut self, spec: &str) -> Result<(), String> {
-        self.restricted = true;
+    pub(in crate::runtime_cli) fn add(&mut self, option: &str, spec: &str) -> Result<(), String> {
+        let (restricted, grants) = match option {
+            "--allow-incoming" => (&mut self.restrict_incoming, &mut self.incoming),
+            "--allow-outgoing" => (&mut self.restrict_outgoing, &mut self.outgoing),
+            _ => return Err(format!("unknown network option {option}")),
+        };
+        *restricted = true;
         if spec.is_empty() {
-            self.grants.clear();
+            grants.clear();
             return Ok(());
         }
-        let invalid = || format!("invalid --allow-net value {spec:?}, expected HOST[:PORT] or CIDR");
+        let invalid = || format!("invalid {option} value {spec:?}, expected HOST[:PORT] or CIDR");
         if let Some((ip, prefix)) = spec.split_once('/') {
             let address = ip.parse::<IpAddr>().map_err(|_| invalid())?;
             let prefix = prefix.parse::<u8>().map_err(|_| invalid())?;
@@ -45,7 +52,7 @@ impl Access {
             {
                 return Err(invalid());
             }
-            self.grants.push(Grant {
+            grants.push(Grant {
                 address,
                 prefix,
                 port: None,
@@ -76,31 +83,47 @@ impl Access {
             }
             Some(host.to_ascii_lowercase())
         };
-        let before = self.grants.len();
+        let before = grants.len();
         for addr in (host, 0)
             .to_socket_addrs()
-            .map_err(|e| format!("--allow-net {spec}: {e}"))?
+            .map_err(|e| format!("{option} {spec}: {e}"))?
         {
             let address = addr.ip().to_canonical();
-            self.grants.push(Grant {
+            grants.push(Grant {
                 address,
                 prefix: if address.is_ipv4() { 32 } else { 128 },
                 port,
                 name: name.clone(),
             });
         }
-        if before == self.grants.len() {
+        if before == grants.len() {
             return Err(invalid());
         }
         Ok(())
     }
 
     fn permits(&self, addr: SocketAddr) -> bool {
-        !self.restricted
+        !self.restrict_outgoing
             || self
-                .grants
+                .outgoing
                 .iter()
                 .any(|g| g.port.is_none_or(|p| p == addr.port()) && g.matches(addr.ip()))
+    }
+
+    fn listen(&self, port: u16) -> bool {
+        !self.restrict_incoming
+            || self
+                .incoming
+                .iter()
+                .any(|g| g.port.is_none_or(|p| p == port))
+    }
+
+    fn accept(&self, peer: SocketAddr, port: u16) -> bool {
+        !self.restrict_incoming
+            || self
+                .incoming
+                .iter()
+                .any(|g| g.port.is_none_or(|p| p == port) && g.matches(peer.ip()))
     }
 
     pub(in crate::runtime_cli) fn install(self) -> Result<(), String> {
@@ -117,29 +140,71 @@ fn policy() -> &'static Access {
 }
 
 pub(in crate::runtime_cli) fn unrestricted() -> bool {
-    !policy().restricted
+    !policy().restrict_outgoing && !policy().restrict_incoming
 }
 
 pub(in crate::runtime_cli) fn allowed() -> bool {
-    unrestricted() || !policy().grants.is_empty()
+    !policy().restrict_outgoing
+        || !policy().restrict_incoming
+        || !policy().incoming.is_empty()
+        || !policy().outgoing.is_empty()
 }
 
 pub(in crate::runtime_cli) fn permits(address: SocketAddr) -> bool {
     policy().permits(address)
 }
 
-pub(in crate::runtime_cli) fn pinned(host: &str) -> Vec<SocketAddr> {
+pub(super) fn outgoing_unrestricted() -> bool {
+    !policy().restrict_outgoing
+}
+
+pub(in crate::runtime_cli) fn filters_incoming() -> bool {
+    policy().restrict_incoming
+}
+
+pub(in crate::runtime_cli) fn listen(port: u16) -> bool {
+    policy().listen(port)
+}
+
+pub(in crate::runtime_cli) fn accept(peer: SocketAddr, port: u16) -> bool {
+    policy().accept(peer, port)
+}
+
+pub(in crate::runtime_cli) async fn bind_http(
+    address: &str,
+) -> std::io::Result<tokio::net::TcpListener> {
+    let addresses: Vec<_> = tokio::net::lookup_host(address)
+        .await?
+        .filter(|a| listen(a.port()))
+        .collect();
+    if addresses.is_empty() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "no listener address permitted by --allow-incoming",
+        ));
+    }
+    tokio::net::TcpListener::bind(&addresses[..]).await
+}
+
+pub(in crate::runtime_cli) fn endpoint(address: SocketAddr, connect: bool) -> bool {
+    if connect {
+        permits(address)
+    } else {
+        listen(address.port())
+    }
+}
+
+pub(super) fn pinned(host: &str) -> Vec<SocketAddr> {
+    let grants = &policy().outgoing;
     if let Ok(ip) = host.parse::<IpAddr>() {
-        return policy()
-            .grants
+        return grants
             .iter()
             .any(|g| g.matches(ip))
             .then_some(SocketAddr::new(ip, 0))
             .into_iter()
             .collect();
     }
-    policy()
-        .grants
+    grants
         .iter()
         .filter(|g| {
             g.name
@@ -150,10 +215,41 @@ pub(in crate::runtime_cli) fn pinned(host: &str) -> Vec<SocketAddr> {
         .collect()
 }
 
+// ServerSocket.bind may use a local address unrelated to the remote peer.
+// Do not perform arbitrary DNS lookups to resolve a guest's local address.
+pub(in crate::runtime_cli) async fn bind_addresses(
+    host: &str,
+    port: u16,
+) -> std::io::Result<Vec<SocketAddr>> {
+    if !policy().restrict_outgoing {
+        return Ok(tokio::net::lookup_host((host, port)).await?.collect());
+    }
+    if let Ok(ip) = host.parse::<IpAddr>() {
+        return Ok(vec![SocketAddr::new(ip, port)]);
+    }
+    if host.eq_ignore_ascii_case("localhost") {
+        return Ok(vec![
+            ([127, 0, 0, 1], port).into(),
+            (std::net::Ipv6Addr::LOCALHOST, port).into(),
+        ]);
+    }
+    Ok(policy()
+        .incoming
+        .iter()
+        .chain(&policy().outgoing)
+        .filter(|g| {
+            g.name
+                .as_deref()
+                .is_some_and(|name| name.eq_ignore_ascii_case(host))
+        })
+        .map(|g| SocketAddr::new(g.address, port))
+        .collect())
+}
+
 // A proxy connection only checks the relay's address. Check the requested
 // origin separately, even when the connection comes from a pool.
 pub(in crate::runtime_cli) fn permits_host(host: &str, port: u16) -> bool {
-    unrestricted()
+    !policy().restrict_outgoing
         || pinned(crate::runtime_cli::tls::host_name(host))
             .into_iter()
             .any(|a| permits(SocketAddr::new(a.ip(), port)))
@@ -163,7 +259,7 @@ pub(in crate::runtime_cli) fn check_http_target(
     uri: &hyper::Uri,
 ) -> Result<(), wasmtime_wasi_http::Error> {
     use wasmtime_wasi_http::Error;
-    if unrestricted() {
+    if !policy().restrict_outgoing {
         return Ok(());
     }
     let host = uri.host().ok_or(Error::HttpRequestUriInvalid)?;
@@ -182,7 +278,7 @@ pub(in crate::runtime_cli) fn check_http_target(
 pub(in crate::runtime_cli) async fn endpoints(
     (host, port): (&str, u16),
 ) -> std::io::Result<std::vec::IntoIter<SocketAddr>> {
-    let addresses: Vec<_> = if unrestricted() {
+    let addresses: Vec<_> = if !policy().restrict_outgoing {
         tokio::net::lookup_host((host, port)).await?.collect()
     } else {
         pinned(host)
@@ -194,7 +290,7 @@ pub(in crate::runtime_cli) async fn endpoints(
             .filter(|a| permits(*a))
             .collect()
     };
-    if addresses.is_empty() && !unrestricted() {
+    if addresses.is_empty() && policy().restrict_outgoing {
         return Err(std::io::ErrorKind::PermissionDenied.into());
     }
     Ok(addresses.into_iter())
@@ -213,7 +309,7 @@ fn configure(builder: &mut wasmtime_wasi::WasiCtxBuilder, nio: bool) {
     builder
         .allow_tcp(allowed())
         .allow_udp(allowed())
-        .allow_ip_name_lookup(unrestricted());
+        .allow_ip_name_lookup(!policy().restrict_outgoing);
     if unrestricted() {
         builder.inherit_network();
     } else {
@@ -226,7 +322,34 @@ fn configure(builder: &mut wasmtime_wasi::WasiCtxBuilder, nio: bool) {
                 && address.port() == 0
                 && address.ip().is_unspecified()
                 && matches!(usage, SocketAddrUse::TcpBind | SocketAddrUse::UdpBind);
-            Box::pin(async move { implicit || permits(address) })
+            let grant = match usage {
+                SocketAddrUse::TcpBind | SocketAddrUse::UdpBind => {
+                    implicit || listen(address.port())
+                }
+                SocketAddrUse::TcpListen => listen(address.port()),
+                SocketAddrUse::TcpConnect | SocketAddrUse::UdpSend => permits(address),
+                SocketAddrUse::TcpAccept | SocketAddrUse::UdpReceive => {
+                    // The callback only carries the peer. Private Java sockets
+                    // check the full pair again before delivering any data.
+                    // Raw WASI must be safe for every permitted local port.
+                    let rules = &policy().incoming;
+                    let incoming = if !policy().restrict_incoming {
+                        true
+                    } else if nio {
+                        rules.iter().any(|g| g.matches(address.ip()))
+                    } else {
+                        rules
+                            .iter()
+                            .any(|g| g.port.is_none() && g.matches(address.ip()))
+                            || (!rules.is_empty()
+                                && rules
+                                    .iter()
+                                    .all(|g| g.port.is_some_and(|p| accept(address, p))))
+                    };
+                    incoming
+                }
+            };
+            Box::pin(async move { grant })
         });
     }
 }

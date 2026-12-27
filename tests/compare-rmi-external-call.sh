@@ -24,7 +24,7 @@ timeout 30s java -jar "$work/app.jar" "$port" > "$work/ref"
 if (( $# == 0 )); then set -- 25; fi
 for release in "$@"; do
     target/debug/unjw wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
-    target/debug/unjw run --allow-net 127.0.0.1 --allow-dir "" "$work/app.wasm" -- "$port" > "$work/out" || { cat "$work/out"; exit 1; }
+    target/debug/unjw run --allow-outgoing 127.0.0.1 --allow-dir "" "$work/app.wasm" -- "$port" > "$work/out" || { cat "$work/out"; exit 1; }
     diff -u "$work/ref" "$work/out"
     echo "PASS external JRMP application calls (Java $release)"
 done

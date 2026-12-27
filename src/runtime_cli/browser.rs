@@ -27,7 +27,6 @@ use std::{
     sync::{Arc, Mutex},
 };
 use tokio::{
-    net::TcpListener,
     sync::{Semaphore, mpsc},
 };
 use wasmtime::{Caller, Linker};
@@ -108,7 +107,7 @@ pub(super) fn serve(
         .context("invalid --listen address")?;
     headless(&mut environment, false);
     tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(async {
-        let listener = TcpListener::bind(addr).await.context("binding browser listener")?;
+        let listener = super::network::bind_http(addr).await.context("binding browser listener")?;
         let local = listener.local_addr()?;
         let app = Arc::new(Application {
             applet: entry.starts_with("applet:"),
@@ -122,7 +121,10 @@ pub(super) fn serve(
             tokio::select! {
                 _ = &mut shutdown => return Ok(()),
                 connection = listener.accept() => {
-                    let (socket, _) = connection?;
+                    let (socket, peer) = connection?;
+                    if !super::network::accept(peer, listener.local_addr()?.port()) {
+                        continue;
+                    }
                     let app = app.clone();
                     tokio::spawn(async move {
                         let _ = http1::Builder::new().serve_connection(

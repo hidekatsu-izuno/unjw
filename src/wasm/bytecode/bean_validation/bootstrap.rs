@@ -146,6 +146,18 @@ fn configure<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code) -> Res
             W::LocalGet(RES),
             W::RefIsNull,
             W::If(EMPTY),
+        ]);
+        // The built-in provider is also discoverable through the default
+        // resolver. It has no classfile constructor for Class.newInstance().
+        let builtin = l.builtin_instance(B(BuiltinProvider));
+        c.extend([
+            W::LocalGet(REQUESTED),
+            W::Call(l.class_mirror(builtin).1),
+            W::RefEq,
+            W::If(EMPTY),
+            W::StructNewDefault(builtin),
+            W::LocalSet(SELECTED),
+            W::Else,
             W::Block(EMPTY),
         ]);
         exceptions::open_catch(c);
@@ -169,6 +181,7 @@ fn configure<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code) -> Res
             c,
         );
         c.extend([
+            W::End,
             W::End,
             W::LocalGet(SELECTED),
             W::LocalGet(STATE),
@@ -287,6 +300,39 @@ fn configure<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code) -> Res
     Ok(vec![PAYLOAD; 6])
 }
 
+// Only the built-in provider is restricted. A resolver may select a
+// different provider on every build, so never reject streams at registration.
+fn reject_streams<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    c.extend([
+        W::Call(virtual_call(J(C::Set), "isEmpty", "()Z", l)?),
+        W::I32Eqz,
+        W::If(EMPTY),
+    ]);
+    let detail = concat::word(
+        "Configuration.addMapping() requires an external Jakarta Validation provider",
+        l,
+    );
+    exceptions::throw_new_with_message(l.exception(ERROR), W::Call(detail), c);
+    c.push(W::End);
+    Ok(())
+}
+
+fn check_builtin<R: Read + Seek>(
+    config: u32,
+    slot: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    // ConfigurationState.getMappingStreams also contains the supported
+    // validation.xml resources. Inspect only the programmatic set here.
+    field(config, config_state::MAPPINGS, slot, c);
+    c.extend([W::RefIsNull, W::I32Eqz, W::If(EMPTY)]);
+    field(config, config_state::MAPPINGS, slot, c);
+    reject_streams(l, c)?;
+    c.push(W::End);
+    Ok(())
+}
+
 fn build<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec<ValType>> {
     nonnull_with(1, ILLEGAL, l, c);
     let build = virtual_call_from(class, B(Configuration), "buildValidatorFactory", FACTORY, l)?;
@@ -302,6 +348,9 @@ fn build<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code) -> Result<
         W::RefIsNull,
         W::I32Eqz,
         W::If(EMPTY),
+    ]);
+    check_builtin(config, 1, l, c)?;
+    c.extend([
         W::LocalGet(2),
         W::Return,
         W::End,
@@ -310,6 +359,16 @@ fn build<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code) -> Result<
         W::Return,
         W::End,
     ]);
+    c.extend([
+        W::LocalGet(1),
+        W::Call(virtual_call(
+            B(ConfigurationState),
+            "getMappingStreams",
+            "()Ljava/util/Set;",
+            l,
+        )?),
+    ]);
+    reject_streams(l, c)?;
     // A third-party ConfigurationState can supply the same provider overrides
     // as the fluent API. Copy them into a fresh configuration before snapshot.
     extractor::context::create(ConfigurationImpl, l, c)?;
@@ -382,24 +441,91 @@ pub(super) fn capture_resolver<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) 
             l,
         )?),
         set(config, CONFIG_RESOLVER),
-        W::End,
-        W::LocalGet(2),
     ]);
+    if l.classes
+        .validation_xml()?
+        .is_some_and(|s| s.services[0].is_some())
+    {
+        // Only generic configurations consult XML for the provider. Keep the
+        // original default resolver (and its instances) when none was supplied.
+        field(config, CONFIG_RESOLVER, 2, c);
+        c.extend([
+            W::RefIsNull,
+            W::If(EMPTY),
+            W::LocalGet(2),
+            cast(config),
+            W::LocalGet(1),
+            W::Call(virtual_call(
+                B(BootstrapState),
+                "getDefaultValidationProviderResolver",
+                RESOLVER,
+                l,
+            )?),
+            set(config, CONFIG_RESOLVER),
+            W::End,
+        ]);
+    }
+    c.extend([W::End, W::LocalGet(2)]);
+    Ok(())
+}
+
+// The class named in XML is fixed at link time. The candidate instances
+// and their order belong to the resolver and may change between builds.
+fn select_xml<R: Read + Seek>(binary: &str, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    let name = binary.replace('.', "/");
+    let provider = l.classes.load_builtin(B(Provider));
+    let target = if name == B(BuiltinProvider).name() {
+        Some(l.builtin_instance(B(BuiltinProvider)))
+    } else if l.classes.bean_file(&name).is_some() {
+        let id = l.classes.load(&name)?;
+        l.classes.is_assignable(id, provider).then_some(id)
+    } else {
+        None
+    };
+    c.push(W::Block(BlockType::Result(PAYLOAD)));
+    if let Some(target) = target {
+        c.extend([
+            W::LocalGet(2),
+            W::Call(virtual_call(LIST, "iterator", "()Ljava/util/Iterator;", l)?),
+            W::LocalSet(3),
+            W::Block(EMPTY),
+            W::Loop(EMPTY),
+            W::LocalGet(3),
+            W::Call(virtual_call(J(C::Iterator), "hasNext", "()Z", l)?),
+            W::I32Eqz,
+            W::BrIf(1),
+            W::LocalGet(3),
+            W::Call(virtual_call(J(C::Iterator), "next", OBJECT, l)?),
+            W::LocalTee(4),
+        ]);
+        l.type_test(target, c);
+        c.extend([
+            W::I32Eqz,
+            W::BrIf(0),
+            W::LocalGet(4),
+            W::Br(2),
+            W::End,
+            W::End,
+        ]);
+    }
+    let message = concat::word(&format!("Unable to find validation provider: {binary}"), l);
+    exceptions::throw_new_with_message(l.exception(ERROR), W::Call(message), c);
+    c.push(W::End);
     Ok(())
 }
 
 // Continue after the services in validation.xml have been initialized.
 // Reuse snapshot's locals 1..4 (references) and 5 (index).
 pub(super) fn finish<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
-    let paths = l.classes.validation_xml()?.map_or(0, |s| s.mappings.len());
-    let delegated = l.classes.classpath_class_names().into_iter().any(|name| {
-        l.classes
-            .bean_file(&name)
-            .is_some_and(|file| file.interfaces.iter().any(|i| i == B(Provider).name()))
-    });
-    if !delegated && paths == 0 {
-        return Ok(());
-    }
+    let settings = l.classes.validation_xml()?;
+    let paths = settings.as_ref().map_or(0, |s| s.mappings.len());
+    let requested = settings.as_ref().and_then(|s| s.services[0].as_deref());
+    let delegated = requested.is_some()
+        || l.classes.classpath_class_names().into_iter().any(|name| {
+            l.classes
+                .bean_file(&name)
+                .is_some_and(|file| file.interfaces.iter().any(|i| i == B(Provider).name()))
+        });
     c.push(W::LocalSet(1));
     if paths != 0 {
         let factory = l.builtin_instance(B(BuiltinFactory));
@@ -423,17 +549,16 @@ pub(super) fn finish<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code
         ]);
     }
     if !delegated {
+        check_builtin(class, 0, l, c)?;
         c.push(W::LocalGet(1));
         return Ok(());
     }
+    c.push(W::Block(EMPTY));
     field(class, CONFIG_RESOLVER, 0, c);
     c.extend([
         W::LocalTee(2),
         W::RefIsNull,
-        W::If(EMPTY),
-        W::LocalGet(1),
-        W::Return,
-        W::End,
+        W::BrIf(0),
         W::LocalGet(2),
         W::Call(virtual_call(
             B(ProviderResolver),
@@ -446,20 +571,26 @@ pub(super) fn finish<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code
         W::If(EMPTY),
     ]);
     throw(ERROR, l, c);
+    c.push(W::End);
+    if let Some(binary) = requested {
+        config_state::emit(class, 0, l, c)?;
+        c.extend([W::I32Eqz, W::If(BlockType::Result(PAYLOAD))]);
+        select_xml(binary, l, c)?;
+        c.push(W::Else);
+    }
     c.extend([
-        W::End,
         W::LocalGet(2),
         W::I32Const(0),
         W::Call(virtual_call(LIST, "get", "(I)Ljava/lang/Object;", l)?),
-        W::LocalTee(2),
     ]);
+    if requested.is_some() {
+        c.push(W::End);
+    }
+    c.push(W::LocalTee(2));
     let builtin = l.builtin_instance(B(BuiltinProvider));
     l.type_test(builtin, c);
     c.extend([
-        W::If(EMPTY),
-        W::LocalGet(1),
-        W::Return,
-        W::End,
+        W::BrIf(0),
         W::LocalGet(0),
         cast(class),
         W::LocalGet(1),
@@ -502,6 +633,10 @@ pub(super) fn finish<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code
         W::Throw(exceptions::TAG),
         W::End,
         W::LocalGet(1),
+        W::Return,
+        W::End,
     ]);
+    check_builtin(class, 0, l, c)?;
+    c.push(W::LocalGet(1));
     Ok(())
 }

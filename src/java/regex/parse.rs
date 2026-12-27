@@ -163,12 +163,11 @@ pub fn parse(source: &[u16], flags: i32, release: i32) -> Result<Parsed> {
     if source.iter().all(|&unit| unit < 128) {
         return parse_tokens(source, flags, release, true);
     }
-    // Java expands before quoting. For ordinary expressions avoid building
-    // a potentially huge alternation unless diagnostics expose its text.
-    let expand = release == 8
-        || source
-            .windows(2)
-            .any(|w| w[0] == 92 && (w[1] == 81 || w[1] >= 128));
+    // Expanding inside a quoted span would turn the generated regex
+    // syntax into literal text. Match those clusters directly instead.
+    let quoted = source.windows(2).any(|w| w == [92, 81])
+        && tokenize(source).iter().any(|token| token.literal);
+    let expand = !quoted && (release == 8 || source.windows(2).any(|w| w[0] == 92 && w[1] >= 128));
     let rewritten = super::canonical::rewrite(source, release, expand);
     let result = parse_tokens(
         rewritten.as_deref().unwrap_or(source),
@@ -177,6 +176,7 @@ pub fn parse(source: &[u16], flags: i32, release: i32) -> Result<Parsed> {
         release == 8 || !expand || rewritten.is_none(),
     );
     if !expand
+        && !quoted
         && result.is_err()
         && let Some(diagnostic) = super::canonical::rewrite(source, release, true)
     {
@@ -404,10 +404,7 @@ impl Parser<'_> {
     fn atom(&mut self) -> Result<Node> {
         let token = self.next().expect("checked regex token");
         if token.literal {
-            return Ok(Node::Atom(Atom::Rune(Set::literal(
-                token.point,
-                self.flags,
-            ))));
+            return Ok(Node::Atom(self.literal(token)));
         }
         let atom = match token.point {
             40 => return self.group(),

@@ -265,7 +265,12 @@ const OPTIONS: &[OptionSpec] = &[
         kind: Kind::Named("env"),
     },
     OptionSpec {
-        name: "--allow-net",
+        name: "--allow-incoming",
+        actions: EXECUTION,
+        kind: Kind::Append,
+    },
+    OptionSpec {
+        name: "--allow-outgoing",
         actions: EXECUTION,
         kind: Kind::Append,
     },
@@ -278,6 +283,11 @@ const OPTIONS: &[OptionSpec] = &[
         name: "--trace-config-sources",
         actions: EXECUTION,
         kind: Kind::Flag,
+    },
+    OptionSpec {
+        name: "--otlp-endpoint",
+        actions: RUN,
+        kind: Kind::Single("otlp-endpoint"),
     },
     OptionSpec {
         name: "--ipp-uri",
@@ -341,9 +351,9 @@ const OPTIONS: &[OptionSpec] = &[
     },
 ];
 
-const RUN_WASM_USAGE: &str = "unjw run [--max-cpus COUNT] [--no-aot-cache] [-Dkey=value] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-net HOST[:PORT]|CIDR] [--allow-process NAME=ABSOLUTE_PATH] [--invoke EXPORT] [--module NAME=PATH] <file.wasm> [-- args...]";
-const RUN_ARCHIVE_USAGE: &str = "unjw run [--max-cpus COUNT] [--no-aot-cache] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-net HOST[:PORT]|CIDR] [--java-version 8|11|17|21|25] [--enable-preview] [--keep-assertions] [--enable-opentelemetry | --disable-opentelemetry] [--disable-javax-to-jakarta] [--command] [--session-store nosql:NAMESPACE[:BEAN]] [--module-path PATHS] <app.jar|app.war> [-- args...]";
-const WEB_USAGE: &str = "unjw run [--max-cpus COUNT] [--module NAME=PATH] [--no-aot-cache] [-Dkey=value] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-net HOST[:PORT]|CIDR] [--listen ADDRESS] [--handler EXPORT] [--context-path PATH] [--max-locales COUNT] [--realm PATH] [--https-redirect-origin https://HOST[:PORT]] [--tls-cert PEM_CHAIN --tls-key PEM_KEY [--tls-client-ca PEM_CA]] <deployment.wasm>";
+const RUN_WASM_USAGE: &str = "unjw run [--max-cpus COUNT] [--no-aot-cache] [-Dkey=value] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-incoming HOST[:PORT]|CIDR] [--allow-outgoing HOST[:PORT]|CIDR] [--allow-process NAME=ABSOLUTE_PATH] [--invoke EXPORT] [--module NAME=PATH] <file.wasm> [-- args...]";
+const RUN_ARCHIVE_USAGE: &str = "unjw run [--max-cpus COUNT] [--no-aot-cache] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-incoming HOST[:PORT]|CIDR] [--allow-outgoing HOST[:PORT]|CIDR] [--java-version 8|11|17|21|25] [--enable-preview] [--keep-assertions] [--enable-opentelemetry | --disable-opentelemetry] [--disable-javax-to-jakarta] [--command] [--session-store nosql:NAMESPACE[:BEAN]] [--module-path PATHS] <app.jar|app.war> [-- args...]";
+const WEB_USAGE: &str = "unjw run [--max-cpus COUNT] [--module NAME=PATH] [--no-aot-cache] [-Dkey=value] [--allow-env NAME[=VALUE]] [--allow-dir HOST[::GUEST]] [--allow-incoming HOST[:PORT]|CIDR] [--allow-outgoing HOST[:PORT]|CIDR] [--listen ADDRESS] [--handler EXPORT] [--context-path PATH] [--max-locales COUNT] [--realm PATH] [--https-redirect-origin https://HOST[:PORT]] [--tls-cert PEM_CHAIN --tls-key PEM_KEY [--tls-client-ca PEM_CA]] <deployment.wasm>";
 
 pub(crate) fn usage() -> String {
     format!(
@@ -373,6 +383,7 @@ Use --config FILE to load command options from unjw.config.json.
 JARs default to CLI and WARs to Web. Use --command to launch an executable WAR through main. Use --web for browser display. Use --desktop for Windows GUI subsystem packaging. Desktop rendering is pending.
 Use --trace-config-sources to report Java configuration sources on stderr.
 Use --ipp-uri URI and --aot-cache-dir PATH with run.
+Use --otlp-endpoint HTTPS_BASE_URL with run to export runtime spans for the bundled OpenTelemetry API.
 Use --keep-assertions to preserve Java assertions during archive conversion.
 For wasm, --keep-class matches Java binary names. Use * within a segment or ** across packages.
 Runtime assertion switches are -ea[:SELECTOR], -da[:SELECTOR], -esa, and -dsa.
@@ -398,6 +409,7 @@ Assertion switches are -ea[:SELECTOR], -da[:SELECTOR], -esa, and -dsa.
 Module launch options are --add-modules, --add-reads, --add-exports, --add-opens, and --enable-native-access.
 For embedded run, --allow-process NAME=ABSOLUTE_PATH maps a Java command to a host executable.
 Use --trace-config-sources to report Java configuration sources on stderr.
+Use --otlp-endpoint HTTPS_BASE_URL to export runtime spans for the bundled OpenTelemetry API.
 Use --ipp-uri URI to select an IPP printer and --aot-cache-dir PATH for the Linux AOT cache.
 All commands use embedded Wasmtime."
     )

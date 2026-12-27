@@ -29,7 +29,12 @@ compare() {
         done
     fi
     jar cfe "$work/app.jar" "$main" -C "$classes" .
-    "$java" -jar "$work/app.jar" >"$work/ref"
+    local reference=$java
+    if [[ $probe == DefinedCallbackArrayProbe && $version -lt 25 ]]; then
+        # Earlier JDKs fail when invoking a lambda owned by a hidden class.
+        reference=${UNJW_REFERENCE_JAVA_25:-java}
+    fi
+    "$reference" -jar "$work/app.jar" >"$work/ref"
     "$cli" compile --java-version "$version" "$work/app.jar" -o "$work/app.wasm"
     if [[ $probe == SharedBuiltinStateProbe ]]; then
         grep -aFq 'unjw.virtual-dispatch' "$work/app.wasm"

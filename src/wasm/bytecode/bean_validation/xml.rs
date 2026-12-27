@@ -229,14 +229,10 @@ pub(super) fn apply<R: Read + Seek>(
         c.push(W::End);
         return Ok(());
     }
-    if spec.services[0].is_some()
-        || index::mappings::resolve(&spec, l).is_none()
-    {
-        // Never silently validate with a different provider or omit mapped constraints.
-        let detail = concat::word(
-            "Unsupported validation.xml provider or constraint mapping",
-            l,
-        );
+    // Provider selection is deferred to bootstrap::finish so an explicit
+    // provider or ignoreXmlConfiguration can take precedence.
+    if index::mappings::resolve(&spec, l).is_none() {
+        let detail = concat::word("Unsupported validation.xml constraint mapping", l);
         super::super::exceptions::throw_new_with_message(l.exception(ERROR), W::Call(detail), c);
         c.push(W::End);
         return Ok(());

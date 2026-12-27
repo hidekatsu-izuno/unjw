@@ -2583,6 +2583,7 @@ dependencies = [
  "tokio-openssl",
  "unicode-bidi",
  "unicode-general-category",
+ "unjw-kernels",
  "url",
  "wasm-compose",
  "wasm-encoder",
@@ -2600,6 +2601,10 @@ dependencies = [
  "zip",
  "zlib-rs",
 ]
+
+[[package]]
+name = "unjw-kernels"
+version = "0.1.0"
 
 [[package]]
 name = "url"

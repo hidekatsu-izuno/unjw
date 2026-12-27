@@ -28,6 +28,7 @@ mod http_tls;
 pub(crate) mod native;
 mod native_memory;
 mod network;
+mod otlp;
 mod servlet_connection;
 mod servlet_host;
 mod servlet_path;
@@ -126,6 +127,7 @@ pub fn run_with_launch_path(
     let mut keep_assertions = false;
     let mut session_store = None;
     let mut opentelemetry = None;
+    let mut otlp_endpoint = None;
     let mut remap_javax = true;
     let mut addr = None;
     let mut handler = None;
@@ -157,6 +159,13 @@ pub fn run_with_launch_path(
             }
             Some("--trace-config-sources") => trace_config_sources = true,
             Some("--no-aot-cache") => aot_enabled = false,
+            Some("--otlp-endpoint") => {
+                if otlp_endpoint.is_some() {
+                    return Err("specify --otlp-endpoint only once".into());
+                }
+                otlp_endpoint = Some(args.next().and_then(|v| v.into_string().ok())
+                    .ok_or("--otlp-endpoint requires an HTTPS base URL")?);
+            }
             Some("--ipp-uri") => archive::ipp::configure(args.next())?,
             Some("--aot-cache-dir") if cache_dir.is_none() => {
                 cache_dir = Some(PathBuf::from(
@@ -211,11 +220,9 @@ pub fn run_with_launch_path(
                 crate::read_module_option(option, &mut module_options, &mut args)?;
             }
             Some("--disable-javax-to-jakarta") => remap_javax = false,
-            Some("--allow-net") => {
-                let spec = args
-                    .next()
-                    .ok_or("--allow-net requires HOST[:PORT] or CIDR")?;
-                network.add(spec.to_str().ok_or("--allow-net requires UTF-8")?)?;
+            Some(option @ ("--allow-incoming" | "--allow-outgoing")) => {
+                let spec = args.next().ok_or_else(|| format!("{option} requires HOST[:PORT] or CIDR"))?;
+                network.add(option, spec.to_str().ok_or_else(|| format!("{option} requires UTF-8"))?)?;
             }
             Some("--allow-dir") => {
                 let spec = args.next().ok_or("--allow-dir requires HOST[::GUEST]")?;
@@ -558,6 +565,10 @@ pub fn run_with_launch_path(
         return Err("desktop GUI rendering is not implemented yet".into());
     }
     let display = browser::entry(&app).map_err(|e| e.to_string())?;
+    let otlp = otlp_endpoint.as_deref().map(|s| otlp::Endpoint::parse(s, &app)).transpose()?;
+    if otlp.is_some() && (display.is_some() || handler.is_some()) {
+        return Err("--otlp-endpoint requires a Java command or Servlet deployment".into());
+    }
     let web = display.is_some() || handler.is_some() || is_web_deployment(&app);
     if web {
         if !trailing.is_empty() || invoke.is_some() || !processes.programs.is_empty() {
@@ -601,6 +612,7 @@ pub fn run_with_launch_path(
             None,
             &directories,
             &environment,
+            None,
             None,
             None,
             None,
@@ -675,6 +687,7 @@ pub fn run_with_launch_path(
             realm.as_deref(),
             https_redirect,
             tls_paths,
+            otlp,
             open_cache().as_ref(),
         )
         .map(|()| ExitCode::SUCCESS);
@@ -706,7 +719,7 @@ pub fn run_with_launch_path(
             unjw::wasm::uses_vm_launch_properties(&app),
             &mut environment,
         );
-        return embedded_status(component_host::run(
+        return run_command(otlp, || component_host::run(
             &app,
             &module,
             invoke.as_deref(),
@@ -723,7 +736,7 @@ pub fn run_with_launch_path(
     if !processes.programs.is_empty() && !inputs.has_runtime(&app) {
         return Err("--allow-process requires an embedded Java archive command".into());
     }
-    embedded_status(core_host::run(
+    run_command(otlp, || core_host::run(
         &app,
         &module,
         command_path,
@@ -735,6 +748,19 @@ pub fn run_with_launch_path(
         inputs,
         open_cache().as_ref(),
     ))
+}
+
+#[cfg(feature = "compiler")]
+fn run_command(
+    endpoint: Option<otlp::Endpoint>,
+    run: impl FnOnce() -> anyhow::Result<()>,
+) -> Result<ExitCode, String> {
+    let start = endpoint.as_ref().map(|_| otlp::Start::now());
+    let status = embedded_status(run());
+    if let Some((endpoint, start)) = endpoint.zip(start) {
+        endpoint.command(start, !status.as_ref().is_ok_and(|code| *code == ExitCode::SUCCESS));
+    }
+    status
 }
 
 fn embedded_status(result: anyhow::Result<()>) -> Result<ExitCode, String> {
@@ -850,6 +876,7 @@ fn serve_embedded(
     realm: Option<&Path>,
     https_redirect: Option<servlet_transport::HttpsRedirect>,
     tls_paths: Option<(&Path, &Path, Option<&Path>)>,
+    otlp: Option<otlp::Endpoint>,
     cache: Option<&aot_cache::Cache>,
 ) -> Result<(), String> {
     let addr = addr.unwrap_or_else(|| OsStr::new("0.0.0.0:8080"));
@@ -874,6 +901,7 @@ fn serve_embedded(
         realm,
         https_redirect,
         tls,
+        otlp,
         cache,
     )
     .map_err(|error| format!("Wasmtime serve failed: {error:#}"))

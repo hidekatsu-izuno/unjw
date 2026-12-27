@@ -13,8 +13,8 @@ mod candidates;
 mod formatter;
 mod interpolation;
 mod property;
-pub(in crate::wasm::bytecode) use property::GetterIndex;
 pub(super) use interpolation::Template;
+pub(in crate::wasm::bytecode) use property::GetterIndex;
 
 pub(super) const INTERPOLATE: &str = "(Ljava/lang/String;)Ljava/lang/String;";
 
@@ -173,6 +173,14 @@ impl Messages {
     }
 
     pub(super) fn resolve(&self, template: &str, format: impl Fn(String) -> Template) -> Text {
+        // Do not partially interpolate a malformed descriptor. In particular,
+        // an escaped opening brace does not pair with a plain closing brace.
+        if !balanced(template) {
+            return Text {
+                base: Template::literal(template.to_owned()),
+                variants: Vec::new(),
+            };
+        }
         let base = format(self.base.resolve(template));
         let mut variants = Vec::new();
         for (n, (_, bundle)) in self.localized.iter().enumerate() {
@@ -246,6 +254,24 @@ impl Messages {
     }
 }
 
+// Dynamic templates use the equivalent check in callback::dynamic.
+fn balanced(template: &str) -> bool {
+    let mut bytes = template.bytes();
+    let mut depth = 0usize;
+    while let Some(b) = bytes.next() {
+        match b {
+            b'\\' => {
+                bytes.next();
+            }
+            b'{' => depth += 1,
+            b'}' if depth == 0 => return false,
+            b'}' => depth -= 1,
+            _ => {}
+        }
+    }
+    depth == 0
+}
+
 impl Bundle {
     fn parse(data: &[u8]) -> Self {
         // PropertyResourceBundle uses UTF-8 with an ISO-8859-1 fallback.
@@ -293,7 +319,15 @@ impl Bundle {
             }
             *budget -= 1;
             out.push_str(&input[..start]);
-            let escaped = input[..start].ends_with(['\\', '$']);
+            // Pairs of backslashes represent literal backslashes. Bundle keys
+            // are expanded before EL, including the braces in a dollar token.
+            let escaped = input.as_bytes()[..start]
+                .iter()
+                .rev()
+                .take_while(|&&b| b == b'\\')
+                .count()
+                % 2
+                != 0;
             input = &input[start..];
             let Some(end) = input.find('}') else { break };
             let key = &input[1..end];
@@ -352,11 +386,7 @@ pub(super) fn empty_value<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Re
 
 // Linked only for computed subscripts on a list, array or erased receiver.
 // Map keys keep their Java type. Lists and arrays use the JSP EL conversion.
-pub(super) fn subscript<R: Read + Seek>(
-    class: u32,
-    l: &mut Linker<R>,
-    c: &mut Code,
-) -> Result<()> {
+pub(super) fn subscript<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
     use crate::wasm::bytecode::servlet::Class::ElIndex;
     let map = l.classes.load_builtin(J(C::Map));
     c.push(W::LocalGet(0));

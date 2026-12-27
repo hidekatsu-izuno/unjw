@@ -136,21 +136,62 @@ fn init<R: Read + Seek>(
         ]);
         c.extend(get(class, CHAIN, 0));
         c.extend([W::LocalGet(2), W::Call(add), W::End]);
-        for ty in [
-            ElStaticFieldResolver,
-            ElMapResolver,
-            ElBundleResolver,
-            ElListResolver,
-            ElArrayResolver,
-            ElRecordResolver,
-            ElBeanResolver,
-        ] {
-            c.extend(get(class, CHAIN, 0));
-            c.extend([
-                W::StructNewDefault(l.builtin_instance(Builtin::Servlet(ty))),
-                W::Call(add),
-            ]);
-        }
+        property_resolvers(class, 0, add, l, c)?;
+    }
+    Ok(())
+}
+
+// evalMessage reads its bindings directly and never resolves functions,
+// imports or methods. No variable mapper, custom chain or factory is needed.
+// Leave the bindings map in the caller's scratch local for population.
+pub(in crate::wasm::bytecode) fn message_context<R: Read + Seek>(
+    caller: u32,
+    context: u32,
+    bindings: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let class = l.builtin_instance(STANDARD);
+    let (map, init) = collections::constructor(caller, Builtin::Collections(C::HashMap), "()V", l)?;
+    c.extend([
+        W::StructNewDefault(map),
+        W::LocalTee(bindings),
+        W::Call(init),
+        W::StructNewDefault(class),
+        W::LocalTee(context),
+        cast(class),
+        W::LocalGet(bindings),
+        set(class, BEANS),
+        W::LocalGet(context),
+        cast(class),
+        W::StructNewDefault(l.builtin_instance(COMPOSITE)),
+        set(class, CHAIN),
+    ]);
+    let add = virtual_call(COMPOSITE, "add", ADD, l)?;
+    property_resolvers(class, context, add, l, c)
+}
+
+fn property_resolvers<R: Read + Seek>(
+    class: u32,
+    context: u32,
+    add: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    for ty in [
+        ElStaticFieldResolver,
+        ElMapResolver,
+        ElBundleResolver,
+        ElListResolver,
+        ElArrayResolver,
+        ElRecordResolver,
+        ElBeanResolver,
+    ] {
+        c.extend(get(class, CHAIN, context));
+        c.extend([
+            W::StructNewDefault(l.builtin_instance(Builtin::Servlet(ty))),
+            W::Call(add),
+        ]);
     }
     Ok(())
 }

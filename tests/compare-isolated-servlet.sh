@@ -118,7 +118,9 @@ for module, cap in [("legacy.wasm", 1), ("eager.wasm", 1), ("local.wasm", 1), ("
     trace = path.read_text()
     peak = max(map(int, re.findall(r"unjw isolated pending=(\d+)", trace)), default=0)
     local = trace.count(" local=1")
-    print(f"cap={cap} peak={peak} local={local} responses=256")
+    retries = trace.count("unjw isolated retry=1")
+    assert retries <= local
+    print(f"cap={cap} peak={peak} local={local} retries={retries} responses=256")
     assert "error calling binary Servlet" not in trace
     assert "error stopping local Servlet" not in trace
     if cap == 1:

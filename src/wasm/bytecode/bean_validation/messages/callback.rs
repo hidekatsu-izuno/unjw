@@ -198,6 +198,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn delegate<R: Read + Seek>(
     }
     // Only an explicit call to the default interpolator can reach this
     // fallback. Custom constraint violations keep their own EL policy.
+    dynamic::check_template(l, c)?;
     bundles.interpolate(1, l, c)?;
     c.push(W::LocalSet(1));
     dynamic::emit(class, attributes, l, c)?;

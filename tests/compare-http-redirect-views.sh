@@ -42,7 +42,7 @@ first, other = [http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler) for _
 for server in first, other:
     threading.Thread(target=server.serve_forever, daemon=True).start()
 for name, command in [('ref', [java, '-jar', work + '/app.jar']),
-                      ('out', [cli, 'run', '--allow-dir', '', '--allow-env', '', '--allow-net', '127.0.0.1', work + '/app.wasm', '--'])]:
+                      ('out', [cli, 'run', '--allow-dir', '', '--allow-env', '', '--allow-outgoing', '127.0.0.1', work + '/app.wasm', '--'])]:
     observed.clear()
     with open(work + '/' + name, 'wb') as out:
         subprocess.run(command + [str(first.server_port)], check=True, stdout=out, timeout=120)

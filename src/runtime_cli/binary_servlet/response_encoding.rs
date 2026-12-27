@@ -149,6 +149,15 @@ impl ResponseEncoding {
         self.pending_high.is_some()
     }
 
+    pub(super) fn ascii_identity(&self, text: &[u16]) -> bool {
+        self.pending_high.is_none()
+            && matches!(
+                self.writer.unwrap_or(TextEncoding::Latin1),
+                TextEncoding::Utf8 | TextEncoding::Ascii | TextEncoding::Latin1
+            )
+            && encoding_rs::mem::is_basic_latin(text)
+    }
+
     pub(super) fn encode(&mut self, units: &[u16]) -> Vec<u8> {
         let Some((&last, rest)) = units.split_last() else {
             return Vec::new();

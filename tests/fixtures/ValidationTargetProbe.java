@@ -32,6 +32,30 @@ public class ValidationTargetProbe {
         @Check(validationAppliesTo=ConstraintTarget.PARAMETERS)
         public Object[] write(String text) { throw new AssertionError(); }
     }
+    // Same annotation attributes and Object[] type for both validation targets.
+    static class SameConstraint {
+        @Check public void pair(String a, String b) { throw new AssertionError(); }
+        @Check public Object[] load() { throw new AssertionError(); }
+    }
+    static void checkOrder(boolean parametersFirst) throws Exception {
+        try (var factory = Validation.buildDefaultValidatorFactory()) {
+            var ev = factory.getValidator().forExecutables();
+            var bean = new SameConstraint();
+            Method pair = SameConstraint.class.getMethod("pair", String.class, String.class);
+            Method load = SameConstraint.class.getMethod("load");
+            for (int i = 0; i < 4; i++) {
+                Object[] two = new Object[]{"a", "b"};
+                if ((i % 2 == 0) == parametersFirst) {
+                    if (!ev.validateParameters(bean, pair, two).isEmpty())
+                        throw new AssertionError("result validator used on parameters");
+                } else {
+                    if (ev.validateReturnValue(bean, load, two).size() != 1
+                            || !ev.validateReturnValue(bean, load, new Object[3]).isEmpty())
+                        throw new AssertionError("parameter validator used on result");
+                }
+            }
+        }
+    }
     static class Ambiguous {
         @Check public Object[] both(String text) { throw new AssertionError(); }
     }
@@ -44,6 +68,11 @@ public class ValidationTargetProbe {
         public void write(String text) {}
     }
     public static void main(String[] args) throws Exception {
+        if (args.length > 0) {
+            checkOrder(true);
+            checkOrder(false);
+            return;
+        }
         try (ValidatorFactory factory = Validation.buildDefaultValidatorFactory()) {
             Validator v = factory.getValidator();
             var ev = v.forExecutables();

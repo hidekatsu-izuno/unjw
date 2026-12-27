@@ -14,7 +14,7 @@ for java in "$@"; do
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
     "$java" -jar "$work/app.jar" "file:$work/data/" >"$work/ref"
     "$cli" wasm --java-version "$release" "$work/app.jar" -o "$work/app.wasm"
-    "$cli" run --allow-dir "$work/data::/data" --allow-net "" "$work/app.wasm" -- file:/data/ >"$work/actual"
+    "$cli" run --allow-dir "$work/data::/data" --allow-outgoing "" "$work/app.wasm" -- file:/data/ >"$work/actual"
     # Validator.reset restores the original settings even when OpenJDK
     # loses the security manager before the first StreamSource validation.
     sed '/^reset-/d' "$work/ref" >"$work/expected"
@@ -26,7 +26,7 @@ reset-snapshot accepted
 EXPECTED
     diff -u "$work/expected" "$work/actual"
     # Even restored file access cannot read outside the guest mount.
-    "$cli" run --allow-net "" "$work/app.wasm" -- file:/data/ >"$work/restricted"
+    "$cli" run --allow-outgoing "" "$work/app.wasm" -- file:/data/ >"$work/restricted"
     sed 's/ accepted$/ rejected/' "$work/expected" >"$work/denied"
     diff -u "$work/denied" "$work/restricted"
     echo "PASS XmlValidatorResetProbe access settings (Java $release)"

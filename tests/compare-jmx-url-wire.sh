@@ -31,7 +31,7 @@ for java in "$@"; do
         "$java" -jar "$work/app.jar" scope >"$work/scope"
         "$cli" run --allow-dir "" "$work/app.wasm" -- scope >"$work/out"
         diff -u "$work/scope" "$work/out"
-        "$cli" run --allow-net 127.0.0.1 --allow-dir "" "$work/app.wasm" -- scope >"$work/restricted"
+        "$cli" run --allow-outgoing 127.0.0.1 --allow-dir "" "$work/app.wasm" -- scope >"$work/restricted"
         printf '%s\n' 'Bad IPv6 address: ::1%lo' 'Bad IPv6 address: fe80::1%lo' \
             'Bad IPv6 address: ::1%no_such_interface_42' 'service:jmx:rmi://[::1%3]' >"$work/hidden"
         diff -u "$work/hidden" "$work/restricted"

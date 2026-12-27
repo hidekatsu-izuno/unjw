@@ -52,7 +52,7 @@ ref = run(java, "-jar", work + "/app.jar")
 assert ref[0] == ["307 200 direct/payload"] * 3 + ["307 200 proxy/payload"] * 3, ref
 assert len(ref[1]) == 12 and sum(p == other for _, p, _, _ in ref[1]) == 2, ref
 for restricted in (False, True):
-    flags = ["--allow-net", f"127.0.0.1:{origin}", "--allow-net", f"127.0.0.1:{proxy}"] if restricted else ["--allow-net", "127.0.0.0/8"]
+    flags = ["--allow-outgoing", f"127.0.0.1:{origin}", "--allow-outgoing", f"127.0.0.1:{proxy}"] if restricted else ["--allow-outgoing", "127.0.0.0/8"]
     actual = run(cli, "run", "--allow-dir", "", "--allow-env", "", *flags, work + "/app.wasm", "--")
     expected = ref
     if restricted:

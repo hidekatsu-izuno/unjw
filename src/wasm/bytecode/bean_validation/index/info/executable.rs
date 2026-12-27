@@ -16,6 +16,7 @@ pub enum Query {
 #[derive(Clone, PartialEq)]
 struct Part {
     ty: String,
+    arguments: Vec<String>,
     name: String,
     rules: Vec<Rule>,
     targets: Vec<container::TargetRules>,
@@ -230,6 +231,7 @@ fn collect_variant<R: Read + Seek>(
                     constraints.extend(flatten(registry, extra.rules.clone()));
                 }
                 let mut param = Part {
+                    arguments: Vec::new(),
                     ty: container::descriptor(ty),
                     name,
                     rules: constraints,
@@ -247,6 +249,7 @@ fn collect_variant<R: Read + Seek>(
                 params.push(param);
             }
             let mut cross = Part {
+                arguments: Vec::new(),
                 ty: "[Ljava/lang/Object;".into(),
                 name: String::new(),
                 rules: Vec::new(),
@@ -275,6 +278,7 @@ fn collect_variant<R: Read + Seek>(
                 cross.rules.extend(flatten(registry, extra.rules.clone()));
             }
             let mut result = Part {
+                arguments: Vec::new(),
                 ty: if ctor {
                     format!("L{owner};")
                 } else {
@@ -298,6 +302,14 @@ fn collect_variant<R: Read + Seek>(
                 && !params.iter().any(Part::constrained)
             {
                 continue;
+            }
+            if let Some(sig) = m.signature.as_deref().and_then(signatures::method) {
+                // Generic constructor signatures may omit synthetic leading arguments.
+                let offset = params.len().saturating_sub(sig.formals.len());
+                for (part, ty) in params[offset..].iter_mut().zip(&sig.formals) {
+                    part.arguments = container::arguments(ty, &scope, &sig.parameters);
+                }
+                result.arguments = container::arguments(&sig.result, &scope, &sig.parameters);
             }
             if params
                 .iter()
@@ -343,6 +355,7 @@ fn collect_variant<R: Read + Seek>(
     hierarchy.specialize(&mut methods, sequences);
     hierarchy.check(&methods, l, registry)?;
     if metadata {
+        hierarchy.join_returns(&mut methods, sequences, mappings, l)?;
         inheritance::merge(&mut methods, l)?;
     }
     Ok(methods)

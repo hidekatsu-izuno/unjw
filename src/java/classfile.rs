@@ -1676,6 +1676,24 @@ impl ClassFile {
     /// Resolve a javac forwarding bridge without executing it. The REST
     /// route index and executable validation must use the same overload.
     pub(crate) fn bridge_target(&self, method: &Method) -> Option<&Method> {
+        let target = self.bridge_reference(method)?;
+        self.bridge_declaration(&target)
+    }
+
+    pub(crate) fn bridge_declaration(&self, target: &MethodRef) -> Option<&Method> {
+        if target.class != self.name {
+            return None;
+        }
+        self.methods.iter().find(|m| {
+            m.name == target.name
+                && m.descriptor == target.descriptor
+                && m.access & (PRIVATE | STATIC | SYNTHETIC) == 0
+        })
+    }
+
+    /// A subclass can satisfy an erased interface method by forwarding
+    /// directly to a concrete superclass method via invokespecial.
+    pub(crate) fn bridge_reference(&self, method: &Method) -> Option<MethodRef> {
         if method.access & (BRIDGE | SYNTHETIC | STATIC) != BRIDGE | SYNTHETIC {
             return None;
         }
@@ -1685,27 +1703,30 @@ impl ClassFile {
         }
         // aload_0, parameter loads with optional checkcasts, invoke, return.
         let mut bytes = code.bytes.strip_prefix(&[0x2a])?;
-        let index = loop {
+        let (index, inherited) = loop {
             bytes = match bytes {
                 [0x1a..=0x2d, rest @ ..]
                 | [0x15..=0x19, _, rest @ ..]
                 | [0xc0, _, _, rest @ ..] => rest,
                 [0xb6, a, b, 0xac..=0xb1] | [0xb9, a, b, _, 0, 0xac..=0xb1] => {
-                    break u16::from_be_bytes([*a, *b]);
+                    break (u16::from_be_bytes([*a, *b]), false);
+                }
+                [0xb7, a, b, 0xac..=0xb1] => {
+                    break (u16::from_be_bytes([*a, *b]), true);
                 }
                 _ => return None,
             };
         };
-        let (target, _) = self.method_ref(index).ok()?;
-        if target.class != self.name || target.name != method.name {
-            return None;
-        }
-        let concrete = self.methods.iter().find(|m| {
-            m.name == target.name
-                && m.descriptor == target.descriptor
-                && m.access & (PRIVATE | STATIC | SYNTHETIC) == 0
-        })?;
-        Some(concrete)
+        let (target, interface) = self.method_ref(index).ok()?;
+        let owner = if inherited {
+            if interface {
+                return None;
+            }
+            self.super_class.as_ref()?
+        } else {
+            &self.name
+        };
+        (target.class == *owner && target.name == method.name).then_some(target)
     }
 
     pub fn method_ref(&self, index: u16) -> Result<(MethodRef, bool)> {
