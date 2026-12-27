@@ -32,6 +32,17 @@ public class ServletParameterProbe extends HttpServlet {
                 + (request.getParameterValues("absent") == null));
     }
 
+    protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        response.setContentType("text/plain;charset=UTF-8");
+        PrintWriter out = response.getWriter();
+        out.println("first " + request.getParameter("item"));
+        request.setCharacterEncoding("UTF-8");
+        out.println(request.getCharacterEncoding());
+        out.println(Arrays.toString(request.getParameterValues("item")));
+        out.println(request.getParameterMap().keySet());
+        out.println(request.getParameter("z"));
+    }
+
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws IOException, ServletException {
         String path = request.getPathInfo();

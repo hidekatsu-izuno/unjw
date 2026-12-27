@@ -191,7 +191,34 @@ def check_static_connection(port, prefix):
             assert initial[name] == head[name] == final[name], name
 
 
+def request_identities(port):
+    # Compare relationships, since the spelling of IDs is container-specific.
+    rows = []
+    for paths in (("/remember", "/inspect", "/forward", "/async"), ("/inspect",)):
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=15)
+        try:
+            for path in paths:
+                connection.request("GET", path)
+                reply = connection.getresponse()
+                row = reply.read().decode().strip().split("|")
+                if reply.status != 200 or len(row) != 15:
+                    raise AssertionError((path, reply.status, row))
+                rows.append(row)
+        finally:
+            connection.close()
+    ids = {row[0] for row in rows}
+    if len(ids) != len(rows) or "" in ids:
+        raise AssertionError(f"expected distinct request IDs: {rows}")
+    saved = rows[0][1]
+    if not saved or any(row[9] != saved or (row[1] == saved) != (i < 4)
+                        for i, row in enumerate(rows)):
+        raise AssertionError(f"connection ID changed on reuse or survived reconnect: {rows}")
+    return [(row[2:9], row[10:]) for row in rows]
+
+
 def request(port, method, path):
+    if options == ["--request-identity"]:
+        return request_identities(port)
     # Creating three defining loaders can include cold Wasmtime compilation.
     timeout = 120 if options == ["--library-loader"] else 10
     # The JDBC fixture creates several proxy classes on the first request.
@@ -288,6 +315,8 @@ def request(port, method, path):
             body = reply.read()
             return (reply.status, reply.getheader("X-Options"), reply.getheader("X-Head"),
                     body if reply.status < 400 else None)
+        elif options == ["--parameters"] and method == "GET":
+            connection.request(method, path)
         elif options == ["--parameters"]:
             connection.request(method, path + "?first=1&item=query&item=%C3%A9",
                                body=b"item=form&third=3&item=%C3%A9",
@@ -617,6 +646,9 @@ if options == ["--parameters"]:
     cases = [("POST", "/params/" + variant) for variant in (
         "utf8", "latin", "default", "forward", "async", "forward-original", "forward-supplied", "shared",
         "raw-latin", "raw-utf8", "raw-default", "raw-sjis",
+    )]
+    cases += [("GET", "/params/scalar" + query) for query in (
+        "", "?item=one&item=two&z=last", "?item&z=a=b", "?z=none", "?item=a+b&z=%26",
     )]
 
 if async_access_probe:
@@ -957,6 +989,9 @@ if options == ["--context-lookup"]:
 
 if options == ["--reflection-adapters"]:
     cases = [("GET", "/adapters")] * 2
+
+if options == ["--request-identity"]:
+    cases = [("GET", "/remember")]
 
 if options == ["--http-methods"]:
     cases = [(verb, "/endpoint") for verb in
@@ -1554,6 +1589,13 @@ with (contextlib.nullcontext() if options == ["--mime-types"] else reference) as
     if options == ["--reflection-adapters"]:
         if any(r[0] != 200 or r[6] != b"cd/4/NumberFormatException/null/argument/7/T/true/true/java.lang.Number" for r in expected):
             raise RuntimeError(f"Tomcat reflection probe failed: {expected}")
+    if options == ["--request-identity"]:
+        # ServletRequest.getProtocolRequestId() requires an empty string for
+        # HTTP/1.x. Tomcat 11.0.27 returns null. Keep all identity checks.
+        for _, detail in expected[0]:
+            if detail[2:] not in (["null", "true", "false"], ["", "true", "true"]):
+                raise AssertionError(f"unexpected Tomcat protocol ID: {detail}")
+            detail[2:] = ["", "true", "true"]
     if options == ["--http-methods"] and expected[-1] != (200, None, None, b"PATCH:body"):
         raise RuntimeError(f"Tomcat method override failed: {expected}")
     if options == ["--filter-bases"]:

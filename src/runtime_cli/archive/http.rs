@@ -2056,6 +2056,12 @@ pub(in crate::runtime_cli) fn charset_parameter(content_type: &str) -> Option<&s
     let fields = content_type
         .split_once(';')
         .map_or(content_type, |(_, fields)| fields);
+    // With a single parameter no separator can be hidden by quotes.
+    if !fields.as_bytes().contains(&b';') {
+        let (key, value) = fields.split_once('=')?;
+        return key.trim().eq_ignore_ascii_case("charset")
+            .then(|| value.trim().trim_matches('"'));
+    }
     let (mut quoted, mut escaped) = (false, false);
     fields
         .split(|ch| {
@@ -2145,7 +2151,10 @@ pub(in crate::runtime_cli) fn string(
     caller: &mut impl AsContextMut,
     text: &GuestArray,
 ) -> Result<String> {
-    Ok(String::from_utf16_lossy(&units(caller, text)?))
+    // The checked, no-GC borrow validates the packed element type and
+    // keeps the source alive until the owned string has been constructed.
+    let len = text.len(caller.as_context())? as usize;
+    text.with_i16_range(caller, 0, len, String::from_utf16_lossy)
 }
 
 pub(super) fn array(
@@ -2156,6 +2165,17 @@ pub(super) fn array(
     let ty = template.ty(caller.as_context())?;
     let allocator = ArrayRefPre::new(caller.as_context_mut(), ty);
     ArrayRef::new_fixed(caller, &allocator, values)
+}
+
+// UTF-8 byte length bounds the number of UTF-16 code units. Return no
+// borrow of the source so the caller can re-enter the Store to allocate
+// the Java array even when the original text belongs to its host state.
+pub(in crate::runtime_cli) fn utf16_text<'a>(text: &str, scratch: &'a mut [u16]) -> Cow<'a, [u16]> {
+    if text.len() > scratch.len() {
+        return Cow::Owned(text.encode_utf16().collect());
+    }
+    let len = encoding_rs::mem::convert_str_to_utf16(text, scratch);
+    Cow::Borrowed(&scratch[..len])
 }
 
 pub(in crate::runtime_cli) fn char_array(
@@ -2183,6 +2203,16 @@ mod utf16_tests {
     use wasmtime::{ArrayType, Collector, Config, Engine, FieldType, Mutability, Store};
 
     #[test]
+    fn short_text_uses_local_storage_without_truncating_unicode() {
+        for text in ["", "abc", "日本", "a😀", "éééé", "more than eight"] {
+            let mut scratch = [0xffff; 8];
+            let value = utf16_text(text, &mut scratch);
+            assert_eq!(value.as_ref(), text.encode_utf16().collect::<Vec<_>>());
+            assert_eq!(matches!(value, Cow::Borrowed(_)), text.len() <= 8);
+        }
+    }
+
+    #[test]
     fn packed_units_preserve_code_units_and_check_ranges() -> Result<()> {
         for collector in [Collector::Auto, Collector::DeferredReferenceCounting] {
             let engine = Engine::new(Config::new().wasm_gc(true).collector(collector))?;
@@ -2203,6 +2233,17 @@ mod utf16_tests {
                 );
             }
             let frozen = ArrayRef::new_from_i16_slice(&mut store, &immutable, &input)?;
+            assert!(mutable.matches_array(&store, &array)?);
+            assert!(!mutable.matches_array(&store, &frozen)?);
+            assert!(!bytes.matches_array(&store, &array)?);
+            assert!(array.fill_i8_strided(&mut store, 0, 2, 1, 1).is_err());
+            let packed = ArrayRef::new_from_i8_slice(&mut store, &bytes, &[9; 9])?;
+            assert!(packed.fill_i8_strided(&mut store, 0, 8, 0, 1).is_err());
+            assert!(packed.fill_i8_strided(&mut store, 2, 8, 2, 1).is_err());
+            packed.fill_i8_strided(&mut store, 1, 7, 3, 255)?;
+            let mut out = [0; 9];
+            packed.copy_i8_range_to_slice(&mut store, 0, &mut out)?;
+            assert_eq!(out, [9, 255, 9, 9, 255, 9, 9, 255, 9]);
             assert!(
                 frozen
                     .copy_i16_range_from_slice(&mut store, 0, &[1])

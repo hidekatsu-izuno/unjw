@@ -811,6 +811,8 @@ impl Method {
                 );
                 code.push(W::End);
                 code.extend(super::standard::text(0, string, chars));
+                let error = 1 + u32::from(explicit_radix);
+                let locals = decimal_prefix(chars, error, explicit_radix, wide, unsigned, &mut code);
                 code.extend([
                     if explicit_radix {
                         W::LocalGet(1)
@@ -825,17 +827,11 @@ impl Method {
                         crate::wasm::archive_runtime::Import::ParseSignedInteger
                     })),
                 ]);
-                number_parse_error(
-                    1 + u32::from(explicit_radix),
-                    chars,
-                    string,
-                    linker,
-                    &mut code,
-                );
+                number_parse_error(error, chars, string, linker, &mut code);
                 if !wide {
                     code.push(W::I32WrapI64);
                 }
-                vec![PAYLOAD]
+                locals
             }
             Self::ParseSequence(wide) => sequence_parse::emit(wide, false, class, linker, &mut code)?,
             Self::FloatingBits(primitive, operation) => {
@@ -987,6 +983,110 @@ impl Method {
         code.push(W::End);
         Ok(Body::new(locals, code))
     }
+}
+
+// Consume the String backing array. Return directly for ASCII decimal
+// magnitudes that always fit, otherwise leave the original array on the
+// stack for Unicode digits, other radices and release-specific diagnostics.
+fn decimal_prefix(
+    chars: u32,
+    error: u32,
+    explicit_radix: bool,
+    wide: bool,
+    unsigned: bool,
+    code: &mut Vec<W<'static>>,
+) -> Vec<ValType> {
+    let input = error + 1;
+    let length = input + 1;
+    let index = input + 2;
+    let negative = input + 3;
+    let digit = input + 4;
+    let magnitude = input + 5;
+    code.extend([W::LocalSet(input), W::Block(BlockType::Empty)]);
+    if explicit_radix {
+        code.extend([W::LocalGet(1), W::I32Const(10), W::I32Ne, W::BrIf(0)]);
+    }
+    code.extend([
+        W::LocalGet(input),
+        W::ArrayLen,
+        W::LocalTee(length),
+        W::I32Eqz,
+        W::BrIf(0),
+        W::LocalGet(input),
+        W::I32Const(0),
+        W::ArrayGetU(chars),
+        W::LocalTee(digit),
+        W::I32Const(i32::from(b'-')),
+        W::I32Eq,
+        W::LocalTee(negative),
+    ]);
+    if unsigned {
+        code.extend([W::BrIf(0), W::I32Const(0)]);
+    }
+    code.extend([
+        W::LocalGet(digit),
+        W::I32Const(i32::from(b'+')),
+        W::I32Eq,
+        W::I32Or,
+        W::LocalSet(index),
+        // 1..=9 or 1..=18 digits after the optional sign.
+        W::LocalGet(length),
+        W::LocalGet(index),
+        W::I32Sub,
+        W::I32Const(1),
+        W::I32Sub,
+        W::I32Const(if wide { 18 } else { 9 }),
+        W::I32GeU,
+        W::BrIf(0),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(input),
+        W::LocalGet(index),
+        W::ArrayGetU(chars),
+        W::I32Const(i32::from(b'0')),
+        W::I32Sub,
+        W::LocalTee(digit),
+        W::I32Const(9),
+        W::I32GtU,
+        W::BrIf(1),
+        W::LocalGet(magnitude),
+        W::I64Const(10),
+        W::I64Mul,
+        W::LocalGet(digit),
+        W::I64ExtendI32U,
+        W::I64Add,
+        W::LocalSet(magnitude),
+        W::LocalGet(index),
+        W::I32Const(1),
+        W::I32Add,
+        W::LocalTee(index),
+        W::LocalGet(length),
+        W::I32LtU,
+        W::BrIf(0),
+        W::End,
+    ]);
+    if !unsigned {
+        code.extend([W::I64Const(0), W::LocalGet(magnitude), W::I64Sub]);
+    }
+    code.push(W::LocalGet(magnitude));
+    if !unsigned {
+        code.extend([W::LocalGet(negative), W::Select]);
+    }
+    if !wide {
+        code.push(W::I32WrapI64);
+    }
+    code.extend([W::Return, W::End, W::LocalGet(input), W::RefAsNonNull]);
+    vec![
+        PAYLOAD,
+        ValType::Ref(wasm_encoder::RefType {
+            nullable: true,
+            heap_type: HeapType::Concrete(chars),
+        }),
+        ValType::I32,
+        ValType::I32,
+        ValType::I32,
+        ValType::I32,
+        ValType::I64,
+    ]
 }
 
 impl FloatingClass {

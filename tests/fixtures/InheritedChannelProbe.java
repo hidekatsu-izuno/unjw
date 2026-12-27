@@ -6,7 +6,24 @@ import java.nio.channels.Selector;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 
-public final class InheritedChannelProbe {
+public final class InheritedChannelProbe extends ClassLoader {
+    public static final class Reader {
+        public static Channel channel() throws Exception {
+            return java.nio.channels.spi.SelectorProvider.provider().inheritedChannel();
+        }
+    }
+
+    private java.lang.reflect.Method reader() throws Exception {
+        try (java.io.InputStream in = getResourceAsStream("Reader.bin")) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buffer = new byte[1024];
+            for (int count; (count = in.read(buffer)) >= 0;) out.write(buffer, 0, count);
+            byte[] bytes = out.toByteArray();
+            return defineClass("InheritedChannelProbe$Reader", bytes, 0, bytes.length)
+                    .getMethod("channel");
+        }
+    }
+
     private static void require(boolean condition, String message) {
         if (!condition) {
             throw new AssertionError(message);
@@ -26,7 +43,12 @@ public final class InheritedChannelProbe {
     }
 
     public static void main(String[] args) throws Exception {
-        Channel inherited = System.inheritedChannel();
+        java.lang.reflect.Method reader = args.length > 1 ? new InheritedChannelProbe().reader() : null;
+        Channel inherited = reader != null && args[1].equals("first")
+                ? (Channel)reader.invoke(null) : System.inheritedChannel();
+        if (reader != null) {
+            require(inherited == reader.invoke(null), "Different channel in dynamically defined class");
+        }
         require(inherited == System.inheritedChannel(), "Inherited channel identity changed");
         if (args.length == 0) {
             System.out.println("ordinary|" + (inherited == null));
@@ -51,6 +73,7 @@ public final class InheritedChannelProbe {
         inherited.close();
         require(!inherited.isOpen(), "Closed inherited channel remained open");
         require(inherited == System.inheritedChannel(), "Closed inherited channel was replaced");
+        if (reader != null && inherited != reader.invoke(null)) System.exit(3);
         System.out.println("detached stdout");
         System.err.println("detached stderr");
     }

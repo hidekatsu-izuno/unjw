@@ -211,7 +211,6 @@ impl Parts {
     fn parse(&mut self, spec: &[u16], release: i32) -> std::result::Result<(), String> {
         let mut path = spec;
         let query = find(path, b'?');
-        let query_only = query == Some(0);
         if let Some(index) = query {
             self.query = Some(path[index + 1..].to_vec());
             path = &path[..index];
@@ -251,9 +250,6 @@ impl Parts {
             } else {
                 base
             });
-        } else if query_only && let Some(base) = &mut self.path {
-            base.truncate(base.iter().rposition(|&unit| unit == 47).unwrap_or(0));
-            base.push(47);
         }
         self.path.get_or_insert_with(Vec::new);
         Ok(())

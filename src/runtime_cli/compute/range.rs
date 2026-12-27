@@ -6,83 +6,25 @@ use super::{Work, dispatch};
 use std::{cell::RefCell, collections::VecDeque, sync::Mutex};
 use unjw::wasm::archive_runtime::parallel_int::{self as abi, range as op};
 use wasm_encoder::{
-    BlockType, CodeSection, ExportKind, ExportSection, Function, FunctionSection, Instruction as W,
-    Module, TypeSection, ValType::I32,
+    CodeSection, ExportKind, ExportSection, Function, FunctionSection, Instruction as W, Module,
+    TypeSection, ValType::I32,
 };
 
-fn module(mut program: u64) -> Option<Vec<u8>> {
-    let fold = op::Fold::decode(program)?;
-    program &= (1 << op::TAG_SHIFT) - 1;
+fn module(program: u64) -> Option<Vec<u8>> {
     let mut types = TypeSection::new();
     types.ty().function([I32; 6], [I32]);
     let mut funcs = FunctionSection::new();
     funcs.function(0);
     let mut exports = ExportSection::new();
     exports.export("sum", ExportKind::Func, 0);
-    let mut f = Function::new([(1, I32)]);
-    f.instruction(&W::I32Const(fold.identity()));
-    f.instruction(&W::LocalSet(6));
-    f.instruction(&W::Loop(BlockType::Empty));
+    let mut f = Function::new([(1, I32), (1, wasm_encoder::ValType::V128)]);
+    let args = [2, 3, 4, 5].map(W::LocalGet);
+    for instruction in unjw::wasm::archive_runtime::range_kernel::emit(program, 0, 1, 6, 7, &args)?
+    {
+        f.instruction(&instruction);
+    }
     f.instruction(&W::LocalGet(6));
-    let mut depth = 0usize;
-    while program != 0 {
-        let symbol = program & 15;
-        program >>= 4;
-        let instruction = match symbol {
-            op::INDEX => {
-                depth += 1;
-                W::LocalGet(0)
-            }
-            op::FIRST..=op::LAST => {
-                depth += 1;
-                W::LocalGet(2 + (symbol - op::FIRST) as u32)
-            }
-            _ => {
-                if depth < 2 {
-                    return None;
-                }
-                depth -= 1;
-                match symbol {
-                    op::ADD => W::I32Add,
-                    op::SUB => W::I32Sub,
-                    op::MUL => W::I32Mul,
-                    op::AND => W::I32And,
-                    op::OR => W::I32Or,
-                    op::XOR => W::I32Xor,
-                    op::SHL => W::I32Shl,
-                    op::SHR => W::I32ShrS,
-                    op::USHR => W::I32ShrU,
-                    _ => return None,
-                }
-            }
-        };
-        f.instruction(&instruction);
-    }
-    if depth != 1 {
-        return None;
-    }
-    for instruction in [
-        match fold {
-            op::Fold::Add => W::I32Add,
-            op::Fold::Mul => W::I32Mul,
-            op::Fold::And => W::I32And,
-            op::Fold::Or => W::I32Or,
-            op::Fold::Xor => W::I32Xor,
-        },
-        W::LocalSet(6),
-        W::LocalGet(0),
-        W::I32Const(1),
-        W::I32Add,
-        W::LocalTee(0),
-        W::LocalGet(1),
-        W::I32LtU,
-        W::BrIf(0),
-        W::End,
-        W::LocalGet(6),
-        W::End,
-    ] {
-        f.instruction(&instruction);
-    }
+    f.instruction(&W::End);
     let mut code = CodeSection::new();
     code.function(&f);
     let mut module = Module::new();
@@ -200,8 +142,49 @@ mod tests {
     use super::*;
     #[test]
     fn reject_invalid_expression() {
-        for program in [0, op::ADD, 0x11, 0x101, 0xf11, 5 << op::TAG_SHIFT | op::INDEX] {
+        for program in [
+            0,
+            op::ADD,
+            0x11,
+            0x101,
+            0xf11,
+            5 << op::TAG_SHIFT | op::INDEX,
+        ] {
             assert!(module(program).is_none());
+        }
+    }
+
+    #[cfg(feature = "compiler")]
+    #[test]
+    fn shifts_and_tails_follow_java_int_semantics() {
+        for shift in [op::SHL, op::SHR, op::USHR] {
+            for varying in [false, true] {
+                let (lhs, rhs) = if varying {
+                    (op::FIRST, op::INDEX)
+                } else {
+                    (op::INDEX, op::FIRST)
+                };
+                let kernel = Kernel::get(lhs | rhs << 4 | shift << 8).unwrap();
+                for count in 0..16 {
+                    let start = i32::MAX as u32 - 5;
+                    let end = start + count;
+                    let expected = (start..end)
+                        .map(|i| {
+                            let (x, n) = if varying {
+                                (-33, i)
+                            } else {
+                                (i as i32, (-33i32) as u32)
+                            };
+                            match shift {
+                                op::SHL => x.wrapping_shl(n),
+                                op::SHR => x.wrapping_shr(n),
+                                _ => (x as u32).wrapping_shr(n) as i32,
+                            }
+                        })
+                        .fold(0i32, i32::wrapping_add);
+                    assert_eq!(kernel.sum(start, end, [-33, 0, 0, 0]), Some(expected));
+                }
+            }
         }
     }
 
@@ -210,7 +193,8 @@ mod tests {
     fn fold_parts_include_empty_intervals() {
         use op::Fold::*;
         for fold in [Add, Mul, And, Or, Xor] {
-            let program = ((fold as u64) << op::TAG_SHIFT) | op::INDEX | op::FIRST << 4 | op::OR << 8;
+            let program =
+                ((fold as u64) << op::TAG_SHIFT) | op::INDEX | op::FIRST << 4 | op::OR << 8;
             let kernel = Kernel::get(program).unwrap();
             let parts = [(0, 7), (7, 7), (7, 31)];
             let actual = parts.into_iter().fold(123, |acc, (start, end)| {
@@ -239,10 +223,17 @@ mod tests {
 /// The generated kernel has no imports or guest references.
 #[cfg(feature = "compiler")]
 pub(in crate::runtime_cli) fn submit(
-    program: u64, count: u32, args: [i32; 4],
-) -> wasmtime::Result<Option<std::sync::mpsc::Receiver<Option<i32>>>> {
+    program: u64,
+    count: u32,
+    args: [i32; 4],
+    complete: impl FnOnce(Option<i32>) + Send + 'static,
+) -> wasmtime::Result<bool> {
     if !(2 * abi::GRAIN..=1 << 28).contains(&(count as usize)) {
-        return Ok(None);
+        return Ok(false);
     }
-    super::submit(|| Ok(Kernel::get(program)), move |kernel| kernel.sum(0, count, args))
+    super::submit(
+        || Ok(Kernel::get(program)),
+        move |kernel| kernel.sum(0, count, args),
+        complete,
+    )
 }

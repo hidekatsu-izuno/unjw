@@ -54,6 +54,7 @@ impl FunctionTarget {
 #[derive(Clone, Copy)]
 pub(super) struct Emission<'a> {
     pub targets: &'a [FunctionTarget],
+    pub host_counters: Option<&'a [Option<u32>]>,
     pub globals: Option<&'a [u32]>,
     pub imported_references: &'a std::collections::BTreeMap<u32, (i32, u32)>,
     pub ticks: [Option<(u32, Option<u32>)>; 2],
@@ -440,6 +441,13 @@ impl Writer<'_> {
                 if target.empty_initializer {
                     return;
                 }
+                if let Some(global) = self.emission.host_counters.and_then(|map| map[logical as usize]) {
+                    self.function
+                        .instruction(&W::GlobalGet(global))
+                        .instruction(&W::I64Const(1))
+                        .instruction(&W::I64Add)
+                        .instruction(&W::GlobalSet(global));
+                }
                 if let Some(arm) = target.arm {
                     self.function.instruction(&W::I32Const(i32::from(arm)));
                 }
@@ -564,6 +572,7 @@ mod tests {
             });
             let emission = Emission {
                 targets: &targets,
+                host_counters: None,
                 globals: None,
                 imported_references: &Default::default(),
                 ticks: [

@@ -22,6 +22,7 @@ mod json_pointer;
 mod json_provider;
 mod json_references;
 mod json_values;
+mod json_map;
 mod line_number_input;
 mod line_number_reader;
 mod object_io;
@@ -1436,7 +1437,7 @@ impl Class {
             JsonParserView => &[Builtin::Collections(super::collections::Class::Spliterator)],
             JsonLocationImpl => &[Api(JsonLocation)],
             Structure | String | Number | Literal => &[Api(Value)],
-            Object => &[Api(Structure)],
+            Object => &[Api(Structure), Builtin::Collections(super::collections::Class::Map)],
             Array => &[
                 Api(Structure),
                 Builtin::Collections(super::collections::Class::List),
@@ -1781,6 +1782,7 @@ enum Op {
     Integral,
     IntValue,
     ConvertNumber(i32),
+    JsonMap(&'static str),
     JsonValues(bool),
     JsonStringCompare(bool),
     JsonAtPointer,
@@ -1845,6 +1847,9 @@ impl Method {
         (Value | ObjectImpl | ArrayImpl | StringImpl | NumberImpl | Literal, "asJsonArray", GET_ARRAY) => Op::As(doc::ARRAY),
         (Object | ObjectImpl | Array | ArrayImpl, "size", "()I") => Op::Size,
         (Object | ObjectImpl | Array | ArrayImpl, "isEmpty", "()Z") => Op::Empty,
+        (ObjectImpl, "entrySet", "()Ljava/util/Set;") => Op::JsonMap("entrySet"),
+        (ObjectImpl, "keySet", "()Ljava/util/Set;") => Op::JsonMap("keySet"),
+        (ObjectImpl, "values", "()Ljava/util/Collection;") => Op::JsonMap("values"),
         (Object | ObjectImpl, "containsKey", "(Ljava/lang/Object;)Z") => Op::Scalar(doc::MEMBER, 0, false),
         (Object | ObjectImpl, "get", "(Ljava/lang/Object;)Ljava/lang/Object;") => Op::Sub(doc::MEMBER, 0),
         (Object | ObjectImpl, "getJsonObject", "(Ljava/lang/String;)Ljakarta/json/JsonObject;") => Op::Sub(doc::MEMBER, doc::OBJECT),
@@ -2220,6 +2225,7 @@ impl Method {
             }
             Op::BuildJson(operation) => locals.extend(operation.emit(class, linker, &mut code)?),
             Op::JsonAtPointer => json_values::pointer(linker, &mut code)?,
+            Op::JsonMap(method) => locals.extend(json_map::view(class, method, linker, &mut code)?),
             Op::JsonValues(map) => locals.extend(json_values::values(map, linker, &mut code)?),
             Op::JsonStringCompare(equals) => {
                 json_values::string_compare(equals, linker, &mut code)?

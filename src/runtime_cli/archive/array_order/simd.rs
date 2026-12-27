@@ -25,6 +25,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         hash_primitive_array::<T>,
     )?;
     linker.func_wrap(MODULE, Import::SearchChars.name(), search_chars::<T>)?;
+    linker.func_wrap(MODULE, Import::FillByteStride.name(), fill_byte_stride::<T>)?;
     linker.func_wrap(
         MODULE,
         Import::StageArrayToMemory.name(),
@@ -666,6 +667,25 @@ fn search_chars<T>(
             -1
         })
     }
+}
+
+// Return the exact induction variable after the last iteration, which
+// may be greater than the exclusive bound. Reject overflow before writing.
+fn fill_byte_stride<T>(
+    mut caller: Caller<'_, T>,
+    array: Rooted<ArrayRef>,
+    start: i32,
+    end: i32,
+    stride: i32,
+    value: i32,
+) -> Result<i32> {
+    ensure!(start >= 0 && start < end && stride > 0, "invalid fill range");
+    let span = (end - start) as u32;
+    let step = stride as u32;
+    let next = start as u32 + span.div_ceil(step) * step;
+    let next = i32::try_from(next)?;
+    array.fill_i8_strided(&mut caller, start as u32, span as usize, step as usize, value as u8)?;
+    Ok(next)
 }
 
 fn stage_array_to_memory<T>(

@@ -59,18 +59,7 @@ public class ArraysCopyProbe {
         expect(NullPointerException.class, () -> Arrays.copyOf(new Object[0], 0, null));
         expect(NegativeArraySizeException.class, () -> Arrays.copyOf(new short[0], -1));
         expect(IllegalArgumentException.class, () -> Arrays.copyOfRange(new int[0], 2, 1));
-        try {
-            Arrays.copyOfRange(new int[0], Integer.MIN_VALUE, Integer.MAX_VALUE);
-            throw new AssertionError();
-        } catch (RuntimeException overflow) {
-            if (System.getProperty("java.specification.version").equals("21")) {
-                check(overflow.getClass() == NegativeArraySizeException.class);
-                check(overflow.getMessage().equals("-1"));
-            } else {
-                check(overflow.getClass() == IllegalArgumentException.class);
-                check(overflow.getMessage().equals("-2147483648 > 2147483647"));
-            }
-        }
+        // Extreme endpoints intentionally differ from OpenJDK. See OpenJdkArrayRangeProbe.
         System.out.println("array copies");
     }
 

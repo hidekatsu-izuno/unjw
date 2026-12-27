@@ -88,73 +88,153 @@ pub(super) fn verify<R: Read + Seek>(
     Ok(())
 }
 
-// Compact a newly constructed view before publishing it. Disabled entries
-// are null. Preserve rank ordering and recalculate the winning group.
-pub(super) fn compact(id: u32, array: u32, c: &mut Code) -> Vec<ValType> {
+// The linked rows are already ordered except for alternatives whose priority
+// was supplied by the observer. Compact and stably insert in the same pass.
+// Ranks are signed i64 so both sentinels lie outside the Java int range.
+pub(super) fn compact(id: u32, array: u32, bean: u32, c: &mut Code) -> Vec<ValType> {
+    const ROWS: u32 = 1;
+    const READ: u32 = 2;
+    const ROW: u32 = 3;
+    const COUNT: u32 = 4;
+    const POS: u32 = 5;
+    const PREV: u32 = 6;
+    const RANK: u32 = 7;
+    const LAST: u32 = 8;
+    const GROUP: u32 = 9;
+    const WINNERS: u32 = 10;
+    const TOP: u32 = 11;
+    let rows = || [W::LocalGet(ROWS), cast(array)];
+    let rank = |local| {
+        [
+            W::LocalGet(local),
+            cast(array),
+            W::I32Const(0),
+            W::ArrayGet(array),
+            cast(bean),
+            W::StructGet {
+                struct_type_index: bean,
+                field_index: 12,
+            },
+        ]
+    };
+    let increment = |slot| {
+        [
+            W::LocalGet(slot),
+            W::I32Const(1),
+            W::I32Add,
+            W::LocalSet(slot),
+        ]
+    };
     field(id, 0, 0, c);
     c.extend([
-        cast(array),
-        W::LocalSet(1),
+        W::LocalSet(ROWS),
         W::Block(E),
         W::Loop(E),
-        W::LocalGet(2),
-        W::LocalGet(1),
-        cast(array),
-        W::ArrayLen,
-        W::I32GeU,
+        W::LocalGet(READ),
+    ]);
+    c.extend(rows());
+    c.extend([W::ArrayLen, W::I32GeU, W::BrIf(1)]);
+    c.extend(rows());
+    c.extend([W::LocalGet(READ), W::ArrayGet(array), W::LocalSet(ROW)]);
+    c.extend(increment(READ));
+    c.extend([W::LocalGet(ROW), W::RefIsNull, W::BrIf(0)]);
+    c.extend(rank(ROW));
+    c.extend([
+        W::LocalSet(RANK),
+        W::LocalGet(COUNT),
+        W::LocalSet(POS),
+        W::Block(E),
+        W::Loop(E),
+        W::LocalGet(POS),
+        W::I32Eqz,
         W::BrIf(1),
-        W::LocalGet(1),
-        cast(array),
-        W::LocalGet(2),
-        W::ArrayGet(array),
-        W::LocalSet(3),
-        W::LocalGet(2),
+    ]);
+    c.extend(rows());
+    c.extend([
+        W::LocalGet(POS),
         W::I32Const(1),
-        W::I32Add,
-        W::LocalSet(2),
-        W::LocalGet(3),
-        W::RefIsNull,
-        W::BrIf(0),
-        W::LocalGet(1),
-        cast(array),
-        W::LocalGet(4),
-        W::LocalGet(3),
+        W::I32Sub,
+        W::ArrayGet(array),
+        W::LocalSet(PREV),
+    ]);
+    c.extend(rank(PREV));
+    c.extend([W::LocalGet(RANK), W::I64GeS, W::BrIf(1)]);
+    c.extend(rows());
+    c.extend([
+        W::LocalGet(POS),
+        W::LocalGet(PREV),
         W::ArraySet(array),
-        W::LocalGet(3),
-        cast(array),
-        W::I32Const(3),
-        W::ArrayGet(array),
-        W::RefCastNonNull(wasm_encoder::HeapType::I31),
-        W::I31GetU,
-        W::LocalSet(5),
-        W::LocalGet(4),
-        W::I32Eqz,
-        W::If(E),
-        W::LocalGet(5),
-        W::LocalSet(6),
-        W::End,
-        W::LocalGet(7),
-        W::LocalGet(5),
-        W::LocalGet(6),
-        W::I32Eq,
-        W::LocalGet(6),
-        W::I32Eqz,
-        W::LocalGet(5),
-        W::I32Const(0x3fff_ffff),
-        W::I32Ne,
-        W::I32And,
-        W::I32Or,
-        W::I32Add,
-        W::LocalSet(7),
-        W::LocalGet(4),
+        W::LocalGet(POS),
         W::I32Const(1),
-        W::I32Add,
-        W::LocalSet(4),
+        W::I32Sub,
+        W::LocalSet(POS),
         W::Br(0),
         W::End,
         W::End,
     ]);
-    for (index, local) in [(1, 7), (2, 4)] {
+    c.extend(rows());
+    c.extend([W::LocalGet(POS), W::LocalGet(ROW), W::ArraySet(array)]);
+    c.extend(increment(COUNT));
+    c.extend([W::Br(0), W::End, W::End]);
+
+    // Instance.select narrows an existing view using dense rank groups.
+    // XML alternatives tie with all enabled alternatives, never ordinary beans.
+    c.extend([
+        W::I64Const(i64::MAX),
+        W::LocalSet(LAST),
+        W::I32Const(0),
+        W::LocalSet(POS),
+        W::Block(E),
+        W::Loop(E),
+        W::LocalGet(POS),
+        W::LocalGet(COUNT),
+        W::I32GeU,
+        W::BrIf(1),
+    ]);
+    c.extend(rows());
+    c.extend([W::LocalGet(POS), W::ArrayGet(array), W::LocalSet(ROW)]);
+    c.extend(rank(ROW));
+    c.extend([W::LocalTee(RANK), W::LocalGet(LAST), W::I64Ne, W::If(E)]);
+    c.extend(increment(GROUP));
+    c.extend([
+        W::LocalGet(RANK),
+        W::LocalSet(LAST),
+        W::End,
+        W::LocalGet(POS),
+        W::I32Eqz,
+        W::If(E),
+        W::LocalGet(RANK),
+        W::LocalSet(TOP),
+        W::End,
+        W::LocalGet(ROW),
+        cast(array),
+        W::I32Const(3),
+        W::I32Const(0x3fff_ffff),
+        W::LocalGet(GROUP),
+        W::LocalGet(RANK),
+        W::I64Const(i64::MIN),
+        W::I64Eq,
+        W::Select,
+        W::RefI31,
+        W::ArraySet(array),
+        W::LocalGet(RANK),
+        W::LocalGet(TOP),
+        W::I64Eq,
+        W::LocalGet(TOP),
+        W::I64Const(i64::MAX),
+        W::I64Eq,
+        W::LocalGet(RANK),
+        W::I64Const(i64::MIN),
+        W::I64Ne,
+        W::I32And,
+        W::I32Or,
+        W::LocalGet(WINNERS),
+        W::I32Add,
+        W::LocalSet(WINNERS),
+    ]);
+    c.extend(increment(POS));
+    c.extend([W::Br(0), W::End, W::End]);
+    for (index, local) in [(1, WINNERS), (2, COUNT)] {
         c.extend([
             W::LocalGet(0),
             cast(id),
@@ -166,5 +246,17 @@ pub(super) fn compact(id: u32, array: u32, c: &mut Code) -> Vec<ValType> {
         ]);
     }
     c.push(W::LocalGet(0));
-    vec![PAYLOAD, I, PAYLOAD, I, I, I, I]
+    vec![
+        PAYLOAD,
+        I,
+        PAYLOAD,
+        I,
+        I,
+        PAYLOAD,
+        ValType::I64,
+        ValType::I64,
+        I,
+        I,
+        ValType::I64,
+    ]
 }

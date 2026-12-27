@@ -65,7 +65,7 @@ impl Plan {
             || *count >= params
             || head != back
             || exit != target
-            || !matches!(instructions.as_slice(), [W::I32Add | W::I32Mul | W::I32And | W::I32Or | W::I32Xor])
+            || !matches!(instructions.as_slice(), [W::I32Add | W::I32Sub | W::I32Mul | W::I32And | W::I32Or | W::I32Xor])
             || !(1..=16).contains(&expr.len())
             || !expr.iter().all(|(_, op)| match op {
                 Load(Int, i) => i == index || *i < params,
@@ -104,6 +104,76 @@ impl Plan {
         }
     }
 
+    // Prove that f(i) is affine over Java's wrapping int arithmetic. Only
+    // captured, unguarded Wasm operations can participate. In particular,
+    // calls, memory loads and operations that might throw are excluded.
+    fn affine_sum(&self, index: u32, locals: &mut Locals) -> Option<Instructions> {
+        if !matches!(self.combine, W::I32Add | W::I32Sub) {
+            return None;
+        }
+        let mut dependent = Vec::new();
+        for op in &self.expression {
+            match *op {
+                W::LocalGet(slot) if slot == index => dependent.push(true),
+                W::LocalGet(slot) if slot < locals.params => dependent.push(false),
+                W::I32Const(_) => dependent.push(false),
+                _ => {
+                    let right = dependent.pop()?;
+                    let left = dependent.pop()?;
+                    match op {
+                        W::I32Add | W::I32Sub => {}
+                        W::I32Mul if !left || !right => {}
+                        W::I32Shl if !right => {}
+                        _ => return None,
+                    }
+                    dependent.push(left || right);
+                }
+            }
+        }
+        if dependent.len() != 1 {
+            return None;
+        }
+        let evaluate = |i| self.expression.iter().map(move |op| match op {
+            W::LocalGet(slot) if *slot == index => W::I32Const(i),
+            _ => op.clone(),
+        });
+        // sum = n*f(0) + (f(1)-f(0))*n*(n-1)/2. Divide the exact
+        // 64-bit product before truncating. All other arithmetic wraps.
+        let base = locals.fresh_i32();
+        let mut code = vec![
+            self.seed.clone(),
+            W::LocalGet(self.count),
+            W::I32Const(0),
+            W::I32LeS,
+            W::If(BlockType::Result(ValType::I32)),
+            W::I32Const(0),
+            W::Else,
+        ];
+        code.extend(evaluate(0));
+        code.extend([W::LocalTee(base), W::LocalGet(self.count), W::I32Mul]);
+        code.extend(evaluate(1));
+        code.extend([
+            W::LocalGet(base),
+            W::I32Sub,
+            W::LocalGet(self.count),
+            W::I64ExtendI32U,
+            W::LocalGet(self.count),
+            W::I32Const(1),
+            W::I32Sub,
+            W::I64ExtendI32U,
+            W::I64Mul,
+            W::I64Const(1),
+            W::I64ShrU,
+            W::I32WrapI64,
+            W::I32Mul,
+            W::I32Add,
+            W::End,
+            self.combine.clone(),
+            W::Return,
+        ]);
+        Some(code)
+    }
+
     pub(super) fn emit<R: Read + Seek>(
         self,
         link: &mut Linker<R>,
@@ -114,6 +184,10 @@ impl Plan {
             return None;
         }
         let index = locals.index(Location::Java(self.index), Value::Int);
+        if let Some(code) = self.affine_sum(index, locals) {
+            trace_optimization("int-affine-sum");
+            return Some(code);
+        }
         let mut args = Vec::new();
         let fold = match self.combine {
             W::I32Add => op::Fold::Add,
@@ -177,7 +251,7 @@ impl Plan {
             W::BrIf(0),
         ];
         let mut operands = vec![W::I64Const(program as i64), W::LocalGet(self.count)];
-        operands.extend(args);
+        operands.extend_from_slice(&args);
         // With only primitive inputs a peer Java thread can run on the
         // owning Store while the range is evaluated on another CPU.
         if let Some(guard) = link.thread_compute_guard() {
@@ -221,13 +295,21 @@ impl Plan {
             W::LocalSet(subtotal),
         ]);
         array_loop::committed(ticket, &mut code);
+        // Use the same kernel on the owning thread when the CPU budget
+        // is exhausted or when measuring a single-threaded trial.
+        let cursor = locals.fresh_i32();
+        let lanes = locals.fresh_v128();
+        let kernel = crate::wasm::archive_runtime::range_kernel::emit(
+            program, cursor, self.count, subtotal, lanes, &args,
+        )?;
         code.extend([
             W::I32Eqz,
-            W::BrIf(0),
-            self.seed,
-            W::LocalGet(subtotal),
-            self.combine,
+            W::If(BlockType::Empty),
+            W::I32Const(0),
+            W::LocalSet(cursor),
         ]);
+        code.extend(kernel);
+        code.extend([W::End, self.seed, W::LocalGet(subtotal), self.combine]);
         array_loop::finish(link, ticket, &mut code);
         code.extend([W::Return, W::End]);
         trace_optimization("int-range");

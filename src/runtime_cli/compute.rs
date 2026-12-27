@@ -1,5 +1,6 @@
 //! Shared budget for fork/join kernels. A caller always keeps its own lane.
 //! Only borrowed slices and scalar values enter the scoped worker jobs.
+mod mailbox;
 #[cfg(target_os = "linux")]
 mod pressure;
 #[cfg(feature = "compiler")]
@@ -35,6 +36,7 @@ pub(super) fn cpu_limit() -> usize {
 #[derive(Default)]
 struct Executor {
     pool: Option<ThreadPool>,
+    mailboxes: Vec<mailbox::Mailbox>,
     sampled: Option<Instant>,
     capacity: usize,
     sequence: i32,
@@ -145,11 +147,13 @@ impl Executor {
             let sample = Usage::sample();
             // Idle helpers are retained between calls. Count lanes actually
             // dispatched during the interval, not the size of the pool.
-            let active = std::mem::take(&mut self.peak_lanes).max(1);
+            let outstanding = 1 + DETACHED.load(Ordering::Acquire);
+            let active = std::mem::replace(&mut self.peak_lanes, outstanding).max(outstanding);
             if let (Some(new), Some(old)) = (sample, self.previous) {
                 if new.cpus != old.cpus {
                     // Helpers inherit the caller's affinity at creation. Even a
                     // same-sized replacement mask needs fresh helpers.
+                    self.mailboxes.clear();
                     self.pool = None;
                     self.trials.clear();
                 } else if let Some(free) = new.available(old, active) {
@@ -179,12 +183,7 @@ impl Executor {
         self.capacity = capacity;
     }
 
-    fn run<R>(
-        &mut self,
-        requested: usize,
-        cap: usize,
-        work: impl FnOnce(&ThreadPool, usize) -> R,
-    ) -> Option<R> {
+    fn reserve_pool(&mut self, requested: usize, cap: usize) -> Option<usize> {
         let limit = self.capacity.min(cap);
         let lanes = requested.min(limit);
         let current = self
@@ -192,6 +191,7 @@ impl Executor {
             .as_ref()
             .map_or(1, |p| p.current_num_threads() + 1);
         if current > limit || current < lanes {
+            self.mailboxes.clear();
             self.pool = None;
             if lanes > 1 {
                 self.pool = ThreadPoolBuilder::new()
@@ -201,6 +201,35 @@ impl Executor {
                     .ok();
             }
         }
+        self.pool.as_ref().map(|_| lanes)
+    }
+
+    // Detached jobs reserve one lane each before submission. Retain idle
+    // helpers across transient load changes, without widening admission.
+    // Scoped algorithms may use every worker and still need reserve_pool.
+    fn reserve_detached(&mut self, lanes: usize, cap: usize) -> bool {
+        if lanes > self.capacity.min(cap) {
+            return false;
+        }
+        if let Some(pool) = &self.pool {
+            let width = pool.current_num_threads() + 1;
+            if (lanes..=cap).contains(&width) {
+                return true;
+            }
+        }
+        // Grow in small batches when starting or expanding the pool.
+        self.reserve_pool(lanes.max(4), cap).is_some()
+    }
+
+    fn run<R>(
+        &mut self,
+        requested: usize,
+        cap: usize,
+        work: impl FnOnce(&ThreadPool, usize) -> R,
+    ) -> Option<R> {
+        // Scoped jobs can require every pool thread (e.g. broadcast).
+        self.mailboxes.clear();
+        let lanes = self.reserve_pool(requested, cap)?;
         let pool = self.pool.as_ref()?;
         #[cfg(target_os = "linux")]
         {
@@ -337,56 +366,88 @@ impl Executor {
     }
 }
 
-pub(super) fn can_submit(parked: usize) -> bool {
-    if LIMIT.load(Ordering::Relaxed) < 2 {
-        return false;
+// A failed sample means another operation owns the pool. Keep any
+// previous tuning decision, but do not admit new work without a fresh check.
+pub(super) fn available_lanes() -> Option<usize> {
+    let cap = cpu_limit();
+    if cap < 2 {
+        return Some(1);
     }
-    let Ok(mut executor) = EXECUTOR.try_lock() else {
-        return false;
-    };
+    let mut executor = EXECUTOR.try_lock().ok()?;
     executor.refresh(Instant::now());
-    DETACHED.load(Ordering::Acquire).max(parked) + 1
-        < executor.capacity.min(LIMIT.load(Ordering::Relaxed))
+    Some(executor.capacity.min(cap))
+}
+
+pub(super) fn can_submit(parked: usize) -> bool {
+    available_lanes().is_some_and(|lanes| DETACHED.load(Ordering::Acquire).max(parked) + 1 < lanes)
+}
+
+// One lazily allocated mailbox per owner. Admission bounds outstanding
+// work. Workers never block on delivery, including during shutdown.
+pub(super) struct Completions<K, R>(Option<(
+    std::sync::mpsc::Sender<(K, Option<R>)>,
+    std::sync::mpsc::Receiver<(K, Option<R>)>,
+)>);
+
+impl<K, R> Default for Completions<K, R> {
+    fn default() -> Self {
+        Self(None)
+    }
+}
+
+impl<K: Send + 'static, R: Send + 'static> Completions<K, R> {
+    pub(super) fn sender(&mut self, key: K) -> impl FnOnce(Option<R>) + Send + 'static + use<K, R> {
+        let tx = self.0.get_or_insert_with(std::sync::mpsc::channel).0.clone();
+        move |result| {
+            let _ = tx.send((key, result));
+        }
+    }
+
+    pub(super) fn receiver(&self) -> &std::sync::mpsc::Receiver<(K, Option<R>)> {
+        &self.0.as_ref().expect("pending computation").1
+    }
 }
 
 /// Reserve one helper while the caller runs another unit of work. Snapshot
 /// creation only runs after admission. No borrowed Store data can escape.
 pub(super) fn submit<T: Send + 'static, R: Send + 'static, E>(
     snapshot: impl FnOnce() -> Result<Option<T>, E>,
-    compute: impl FnOnce(T) -> R + Send + 'static,
-) -> Result<Option<std::sync::mpsc::Receiver<R>>, E> {
+    compute: impl FnOnce(T) -> Option<R> + Send + 'static,
+    complete: impl FnOnce(Option<R>) + Send + 'static,
+) -> Result<bool, E> {
     let cap = LIMIT.load(Ordering::Relaxed);
     let Ok(mut executor) = EXECUTOR.try_lock() else {
-        return Ok(None);
+        return Ok(false);
     };
     if cap < 2 {
-        return Ok(None);
+        return Ok(false);
     }
     executor.refresh(Instant::now());
     let lanes = DETACHED.load(Ordering::Acquire) + 2;
-    if executor.capacity.min(cap) < lanes {
-        return Ok(None);
+    if !executor.reserve_detached(lanes, cap) {
+        return Ok(false);
     }
-    // Allocate enough helpers for the bounded batch on the first submission.
-    let width = executor.capacity.min(cap).min(1 + unjw::wasm::archive_runtime::MAX_SERVLET_JOBS);
-    // Defer taking ownership until the worker pool has been created. On
-    // failure the caller must still own the original input for serial use.
-    executor.run(width.max(lanes), cap, |pool, _| {
-        let Some(input) = snapshot()? else { return Ok(None) };
-        let owner = std::thread::current();
-        let (tx, rx) = std::sync::mpsc::sync_channel(1);
-        DETACHED.fetch_add(1, Ordering::AcqRel);
-        pool.spawn(move || {
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compute(input)));
-            DETACHED.fetch_sub(1, Ordering::AcqRel);
-            if let Ok(value) = result {
-                let _ = tx.send(value);
-            }
-            drop(tx);
-            owner.unpark();
-        });
-        Ok(Some(rx))
-    }).unwrap_or(Ok(None))
+    let Some(input) = snapshot()? else {
+        return Ok(false);
+    };
+    let previous = DETACHED.fetch_add(1, Ordering::AcqRel);
+    #[cfg(target_os = "linux")]
+    {
+        executor.peak_lanes = executor.peak_lanes.max(previous + 2);
+    }
+    debug_assert!(previous + 2 <= lanes);
+    let queued = TRACE.then(Instant::now);
+    executor.deliver(move |idle| {
+        let delay = queued.map(|start| start.elapsed());
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compute(input)));
+        idle.store(true, Ordering::Release);
+        DETACHED.fetch_sub(1, Ordering::AcqRel);
+        complete(result.ok().flatten());
+        if let Some(delay) = delay {
+            eprintln!("unjw compute handoff_us={}", delay.as_micros());
+        }
+    });
+    Ok(true)
 }
 
 /// Never block a nested or competing caller waiting for extra lanes.
@@ -594,6 +655,40 @@ mod tests {
             trial.record(Duration::from_millis(10), 2);
         }
         assert_eq!(trial.best, 2);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn pool_reservation_does_not_count_idle_threads() {
+        let mut e = Executor {
+            capacity: 4,
+            ..Default::default()
+        };
+        assert_eq!(e.reserve_pool(4, 4), Some(4));
+        assert_eq!(e.peak_lanes, 0);
+        assert_eq!(e.run(2, 4, |_, lanes| lanes), Some(2));
+        assert_eq!(e.peak_lanes, 2);
+    }
+
+    #[test]
+    fn detached_budget_changes_reuse_idle_workers() {
+        let mut executor = Executor { capacity: 4, ..Default::default() };
+        let workers = |e: &Executor| {
+            e.pool.as_ref().unwrap().broadcast(|_| std::thread::current().id())
+        };
+        assert!(executor.reserve_detached(2, 4));
+        let original = workers(&executor);
+        assert_eq!(original.len(), 3);
+        executor.capacity = 2;
+        assert!(!executor.reserve_detached(3, 4));
+        assert!(executor.reserve_detached(2, 4));
+        assert_eq!(workers(&executor), original);
+        executor.capacity = 4;
+        assert!(executor.reserve_detached(4, 4));
+        assert_eq!(workers(&executor), original);
+        // An explicit cap still shrinks the pool.
+        assert!(executor.reserve_detached(2, 2));
+        assert_eq!(workers(&executor).len(), 1);
     }
 
     #[test]

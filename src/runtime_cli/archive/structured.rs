@@ -321,6 +321,7 @@ impl Node {
 
     fn select(&self, op: i32, name: Option<&str>, index: i32) -> Option<Self> {
         match (self, op) {
+            (Self::Json(value), doc::OBJECT_ENTRIES) => value.entries().map(Self::Json),
             (Self::Json(value), doc::MEMBER) => value.member(name?).map(Self::Json),
             (Self::Json(value), doc::ITEM) => {
                 value.item(usize::try_from(index).ok()?).map(Self::Json)

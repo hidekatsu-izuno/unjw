@@ -85,6 +85,15 @@ impl ArrayRefPre {
         ArrayRefPre { store_id, ty }
     }
 
+    /// Whether this allocator creates arrays with the exact runtime type of
+    /// `template` in this store. A subtype match is not sufficient for cloning.
+    pub fn matches_array(&self, store: impl AsContext, template: &ArrayRef) -> Result<bool> {
+        let store = store.as_context().0;
+        Ok(self.store_id == store.id()
+            && template.comes_from_same_store(store)
+            && self.type_index() == template.type_index(store)?)
+    }
+
     pub(crate) fn layout(&self) -> &GcArrayLayout {
         self.ty
             .registered_type()
@@ -914,6 +923,45 @@ impl ArrayRef {
         dst: &mut [u8],
     ) -> Result<()> {
         self.with_i8_range(store, start, dst.len(), |bytes| dst.copy_from_slice(bytes))
+    }
+
+    /// Write `value` to every `stride`th byte of a mutable i8 range,
+    /// beginning at `start`. Validate the entire range before the first store.
+    pub fn fill_i8_strided(
+        &self,
+        mut store: impl AsContextMut,
+        start: u32,
+        len: usize,
+        stride: usize,
+        value: u8,
+    ) -> Result<()> {
+        self._fill_i8_strided(store.as_context_mut().0, start, len, stride, value)
+    }
+
+    // Compile the loop once in Wasmtime, independent of the host's Store data type.
+    fn _fill_i8_strided(
+        &self,
+        store: &mut StoreOpaque,
+        start: u32,
+        len: usize,
+        stride: usize,
+        value: u8,
+    ) -> Result<()> {
+        ensure!(stride != 0, "zero array stride");
+        let mut store = AutoAssertNoGc::new(store);
+        let (array, offset, count) = self.numeric_range(&store, start, len, true, StorageType::I8)?;
+        let bytes = store
+            .require_gc_store_mut()?
+            .gc_object_data_mut(array.as_gc_ref())?
+            .slice_mut(offset, count)?;
+        if stride == 1 {
+            bytes.fill(value);
+        } else {
+            for byte in bytes.iter_mut().step_by(stride) {
+                *byte = value;
+            }
+        }
+        Ok(())
     }
 
     /// Read an `i8` array range without copying it. The store stays exclusively

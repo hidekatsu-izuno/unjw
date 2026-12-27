@@ -78,6 +78,30 @@ impl Json {
         }
     }
 
+    // JSON-P keeps the first key position and the last value for duplicates.
+    // Produce one alternating key/value array instead of scanning per key.
+    pub(super) fn entries(&self) -> Option<Self> {
+        let mut pairs = Vec::new();
+        let mut append = |key: &str, value: &Self| {
+            pairs.push(Self::Parsed(Value::from(key)));
+            pairs.push(value.clone());
+        };
+        match self {
+            Self::Object(object) => {
+                for (key, value) in object.iter() {
+                    append(key, value);
+                }
+            }
+            Self::Parsed(value) if value.as_object().is_some() => {
+                for (key, value) in self.object_members() {
+                    append(&key, &value);
+                }
+            }
+            _ => return None,
+        }
+        Some(Self::Array(Arc::new(pairs)))
+    }
+
     pub(super) fn member(&self, name: &str) -> Option<Self> {
         match self {
             Self::Object(object) => object.get(name).cloned(),

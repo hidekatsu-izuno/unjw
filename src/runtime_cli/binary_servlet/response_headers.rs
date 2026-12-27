@@ -40,6 +40,13 @@ impl Fields {
     }
 
     pub(super) fn set(&mut self, name: HeaderName, value: HeaderValue, spelling: &str) {
+        // The Servlet API exposes these fields as singletons with fixed
+        // names. Their validated wire value already contains all the data
+        // needed by getHeader(s), containsHeader and getHeaderNames.
+        if name == header::CONTENT_TYPE || name == header::CONTENT_LENGTH {
+            self.wire.insert(name, value);
+            return;
+        }
         let text = header_text(&value);
         self.store(name, spelling, text, Some(value), false);
     }
@@ -221,6 +228,9 @@ impl Exchange {
         if name.eq_ignore_ascii_case(header::CONTENT_LENGTH.as_str()) {
             return self.content_length().map(|length| length.to_string());
         }
+        if name.eq_ignore_ascii_case(header::CONTENT_TYPE.as_str()) {
+            return self.headers.get(header::CONTENT_TYPE).map(header_text);
+        }
         self.headers.values(name).next().map(str::to_owned)
     }
 
@@ -272,6 +282,8 @@ pub(super) fn link(linker: &mut Linker<Host>) -> Result<()> {
                 |exchange| {
                     if name.eq_ignore_ascii_case(header::CONTENT_LENGTH.as_str()) {
                         exchange.content_length().is_some()
+                    } else if name.eq_ignore_ascii_case(header::CONTENT_TYPE.as_str()) {
+                        exchange.headers.contains_key(header::CONTENT_TYPE)
                     } else {
                         exchange.headers.values(&name).next().is_some()
                     }

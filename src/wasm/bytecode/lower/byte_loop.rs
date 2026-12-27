@@ -236,6 +236,7 @@ pub(super) fn emit<R: Read + Seek>(
     ops: &Ops,
     exit: usize,
     arrays: &BTreeMap<u16, (structured::HoistedArray, usize)>,
+    frame: &Frame,
     locals: &mut Locals,
     link: &mut Linker<R>,
     code: &mut Instructions,
@@ -250,10 +251,37 @@ pub(super) fn emit<R: Read + Seek>(
     } = plan(ops, exit, &mut |slot, ty| {
         locals.index(Location::Java(slot), ty)
     })?;
-    let (array, _) = arrays.get(&slot)?;
-    let Some(Component::Primitive(kind @ (b'B' | b'Z'))) = link.classes.component(array.heap)
-    else {
+    let heap = match arrays.get(&slot) {
+        Some((array, _)) => array.heap,
+        None => match frame.locals.get(usize::from(slot))? {
+            Some(Value::Ref(heap)) => *heap,
+            _ => return None,
+        },
+    };
+    let Some(Component::Primitive(kind @ (b'B' | b'Z'))) = link.classes.component(heap) else {
         return None;
+    };
+    code.push(W::Block(BlockType::Empty));
+    let array = if let Some((array, _)) = arrays.get(&slot) {
+        *array
+    } else {
+        // The recognised leaf loop cannot reassign its array. A null
+        // parameter must reach the original Java access (if any), so an
+        // empty loop still succeeds and a fault retains its exact location.
+        let source = locals.index(Location::Java(slot), Value::Ref(OBJECT));
+        let ref_local = locals.fresh_typed_ref(heap);
+        let len_local = locals.fresh_i32();
+        code.extend([
+            W::LocalGet(source),
+            W::RefIsNull,
+            W::BrIf(0),
+            W::LocalGet(source),
+            W::RefCastNonNull(HeapType::Concrete(heap)),
+            W::LocalTee(ref_local),
+            W::ArrayLen,
+            W::LocalSet(len_local),
+        ]);
+        structured::HoistedArray { heap, ref_local, len_local }
     };
     let end = locals.fresh_i32();
     let stride = locals.fresh_i32();
@@ -265,7 +293,6 @@ pub(super) fn emit<R: Read + Seek>(
     // Bound the stride so that (WIDTH - 1)*stride fits in a signed
     // integer, and require even the final increment to fit.
     code.extend([
-        W::Block(BlockType::Empty),
         W::LocalGet(counter),
         W::I32Const(0),
         W::I32LtS,
@@ -306,14 +333,6 @@ pub(super) fn emit<R: Read + Seek>(
             code,
         );
     }
-    code.extend([
-        W::LocalGet(end),
-        W::LocalGet(stride),
-        W::I32Const(WIDTH - 1),
-        W::I32Mul,
-        W::I32Sub,
-        W::LocalSet(end),
-    ]);
     if let Action::Fill(value, _) = &action {
         trace_optimization("byte-stride");
         code.push(value.clone());
@@ -321,6 +340,32 @@ pub(super) fn emit<R: Read + Seek>(
             code.extend([W::I32Const(1), W::I32And]);
         }
         code.push(W::LocalSet(temp));
+        // The preheader already checked all array bounds and the final
+        // increment. Amortize a host call over at least 8192 writes. Use
+        // division here so even an unusually large stride cannot overflow.
+        code.extend([
+            W::LocalGet(end),
+            W::LocalGet(counter),
+            W::I32Sub,
+            W::I32Const(13),
+            W::I32ShrS,
+            W::LocalGet(stride),
+            W::I32GeS,
+            W::If(BlockType::Empty),
+            W::Call(link.single_threaded_scan()),
+            W::If(BlockType::Empty),
+            W::LocalGet(array.ref_local),
+            W::RefAsNonNull,
+            W::LocalGet(counter),
+            W::LocalGet(end),
+            W::LocalGet(stride),
+            W::LocalGet(temp),
+            W::Call(link.import(crate::wasm::archive_runtime::Import::FillByteStride)),
+            W::LocalSet(counter),
+            W::Br(2),
+            W::End,
+            W::End,
+        ]);
     } else {
         trace_optimization("byte-filter");
         if let Action::Filter { sums, .. } = &action
@@ -329,6 +374,14 @@ pub(super) fn emit<R: Read + Seek>(
             trace_optimization("byte-filter-int");
         }
     }
+    code.extend([
+        W::LocalGet(end),
+        W::LocalGet(stride),
+        W::I32Const(WIDTH - 1),
+        W::I32Mul,
+        W::I32Sub,
+        W::LocalSet(end),
+    ]);
     code.push(W::Loop(BlockType::Empty));
     loops.push(code.len());
     code.extend([
@@ -450,15 +503,17 @@ fn packed_filter<R: Read + Seek>(
     let remaining = locals.fresh_i32();
     let size = locals.fresh_i32();
     let offset = locals.fresh_i32();
-    let word = locals.params + locals.extra.len() as u32;
-    locals.extra.push(ValType::I64);
+    let count = locals.fresh_i32();
+    let positions = sums.iter().any(|sum| sum.index).then(|| {
+        (locals.fresh_v128(), locals.fresh_v128(), locals.fresh_v128())
+    });
     // The enclosing preheader proves nonnegative counter and end <= length.
     code.extend([
         W::Block(BlockType::Empty),
         W::LocalGet(end),
         W::LocalGet(counter),
         W::I32Sub,
-        W::I32Const(-8),
+        W::I32Const(-16),
         W::I32And,
         W::LocalTee(remaining),
         W::I32Const(4096),
@@ -483,42 +538,100 @@ fn packed_filter<R: Read + Seek>(
         W::Call(link.import(Import::StageArrayToMemory)),
         W::I32Const(0),
         W::LocalSet(offset),
+        W::I32Const(0),
+        W::LocalSet(count),
+    ]);
+    if let Some((_, indices, partial)) = positions {
+        // Bias positions by half a page so all 65536 fit in signed i16.
+        let initial = (0i128..8).fold(0i128, |v, i| v | ((32768 + i) << (16 * i)));
+        code.extend([
+            W::V128Const(initial),
+            W::LocalSet(indices),
+            W::V128Const(0),
+            W::LocalSet(partial),
+        ]);
+    }
+    code.extend([
         W::Loop(BlockType::Empty),
+        W::LocalGet(count),
         W::LocalGet(offset),
-        W::I64Load(MemArg {
+        W::V128Load(MemArg {
             offset: 0,
-            align: 3,
+            align: 4,
             target: MemArgTarget::Memory(0),
             ordering: None,
         }),
-        // Set the high bit of each nonzero byte, including negative Java
-        // bytes. The per-lane sum is at most 254 and cannot carry.
-        W::LocalTee(word),
-        W::I64Const(0x7f7f7f7f7f7f7f7f),
-        W::I64And,
-        W::I64Const(0x7f7f7f7f7f7f7f7f),
-        W::I64Add,
-        W::LocalGet(word),
-        W::I64Or,
-        W::I64Const(7),
-        W::I64ShrU,
-        W::I64Const(0x0101010101010101),
-        W::I64And,
+        W::V128Const(0),
+        if zero { W::I8x16Eq } else { W::I8x16Ne },
     ]);
-    accumulate(locals, counter, zero, sums, code);
+    if let Some((mask, _, _)) = positions {
+        code.push(W::LocalTee(mask));
+    }
+    code.extend([W::I8x16Bitmask, W::I32Popcnt, W::I32Add, W::LocalSet(count)]);
+    if let Some((mask, indices, partial)) = positions {
+        // True lanes sign-extend to -1. Each i32 lane accumulates at
+        // most 16384 products of magnitude <= 32768 per page.
+        code.extend([
+            W::LocalGet(partial),
+            W::LocalGet(mask),
+            W::I16x8ExtendLowI8x16S,
+            W::LocalGet(indices),
+            W::I32x4DotI16x8S,
+            W::I32x4Add,
+            W::LocalGet(mask),
+            W::I16x8ExtendHighI8x16S,
+            W::LocalGet(indices),
+            W::I32Const(8),
+            W::I16x8Splat,
+            W::I16x8Add,
+            W::I32x4DotI16x8S,
+            W::I32x4Add,
+            W::LocalSet(partial),
+            W::LocalGet(indices),
+            W::I32Const(16),
+            W::I16x8Splat,
+            W::I16x8Add,
+            W::LocalSet(indices),
+        ]);
+    }
     code.extend([
-        W::LocalGet(counter),
-        W::I32Const(8),
-        W::I32Add,
-        W::LocalSet(counter),
         W::LocalGet(offset),
-        W::I32Const(8),
+        W::I32Const(16),
         W::I32Add,
         W::LocalTee(offset),
         W::LocalGet(size),
         W::I32LtU,
         W::BrIf(0),
         W::End,
+    ]);
+    for sum in sums {
+        code.extend([W::LocalGet(sum.local), W::LocalGet(count), W::I64ExtendI32U]);
+        if sum.index {
+            let (_, _, partial) = positions.unwrap();
+            // Undo the bias and the sign of the comparison masks.
+            code.extend([
+                W::LocalGet(counter), W::I64ExtendI32U, W::I64Const(32768),
+                W::I64Add, W::I64Mul,
+            ]);
+            for lane in 0..4 {
+                code.extend([
+                    W::LocalGet(partial), W::I32x4ExtractLane(lane),
+                    W::I64ExtendI32S, W::I64Sub,
+                ]);
+            }
+        }
+        if sum.wide {
+            code.push(W::I64Add);
+        } else {
+            code.extend([W::I32WrapI64, W::I32Add]);
+        }
+        code.push(W::LocalSet(sum.local));
+    }
+    code.extend([
+        W::LocalGet(counter),
+        W::LocalGet(size),
+        W::I32Add,
+        W::LocalSet(counter),
         W::LocalGet(remaining),
         W::LocalGet(size),
         W::I32Sub,
@@ -527,5 +640,5 @@ fn packed_filter<R: Read + Seek>(
         W::End,
         W::End,
     ]);
-    trace_optimization("byte-filter-packed");
+    trace_optimization("byte-filter-simd");
 }

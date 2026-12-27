@@ -44,7 +44,26 @@ impl Encoding {
         self
     }
 
+    pub(in crate::runtime_cli) fn open_utf16(label: &[u16]) -> Option<Self> {
+        // Charset names only allow ASCII. Keep short labels on the stack
+        // and leave validation and alias resolution to the normal lookup.
+        let mut ascii = [0; 64];
+        if let Some(buffer) = ascii.get_mut(..label.len()) {
+            if encoding_rs::mem::copy_basic_latin_to_ascii(label, buffer) != label.len() {
+                return None;
+            }
+            return Self::open(std::str::from_utf8(buffer).ok()?);
+        }
+        Self::open(&String::from_utf16(label).ok()?)
+    }
+
     pub(in crate::runtime_cli) fn open(label: &str) -> Option<Self> {
+        if label.eq_ignore_ascii_case("UTF-8") {
+            return Some(Self::Utf8);
+        }
+        if label.eq_ignore_ascii_case("ISO-8859-1") {
+            return Some(Self::Latin1);
+        }
         let (first, suffix) = label.as_bytes().split_first()?;
         if !first.is_ascii_alphanumeric()
             || !suffix.iter().all(|&unit| {
@@ -54,7 +73,7 @@ impl Encoding {
             return None;
         }
         Some(match label.to_ascii_lowercase().as_str() {
-            "utf-8" | "utf8" | "unicode-1-1-utf-8" => Self::Utf8,
+            "utf8" | "unicode-1-1-utf-8" => Self::Utf8,
             "utf-32" | "utf32" | "utf_32" => Self::Utf32(Utf32::Auto),
             "utf-32be" | "utf_32be" | "x-utf-32be" => Self::Utf32(Utf32::Big),
             "utf-32le" | "utf_32le" | "x-utf-32le" => Self::Utf32(Utf32::Little),
@@ -62,7 +81,7 @@ impl Encoding {
             "utf-16be" | "utf_16be" | "unicodebigunmarked" => Self::Utf16Be,
             "utf-16le" | "utf_16le" | "unicodelittleunmarked" => Self::Utf16Le,
             "us-ascii" | "ascii" | "iso646-us" | "ansi_x3.4-1968" => Self::Ascii,
-            "iso-8859-1" | "iso8859_1" | "iso8859-1" | "latin1" | "l1" => Self::Latin1,
+            "iso8859_1" | "iso8859-1" | "latin1" | "l1" => Self::Latin1,
             label => match abi::charsets::registry(25).single_byte(label) {
                 Some(codec) => Self::Single(codec),
                 None => {

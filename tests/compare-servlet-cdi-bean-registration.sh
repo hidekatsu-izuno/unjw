@@ -34,14 +34,14 @@ javac --release 17 -cp "$classes:$tomcat:$weld" -d "$work/ref" "$work/Reference.
 printf '%s\n' '<beans xmlns="https://jakarta.ee/xml/ns/jakartaee" version="4.0" bean-discovery-mode="annotated"/>' >"$classes/META-INF/beans.xml"
 jar cf "$work/registration.war" -C "$work/app" .
 "$cli" wasm "$work/registration.war" -o "$work/registration.wasm"
-for mode in group second off; do
+for mode in group second off rank2147483647 rank-2147483648; do
     java "-Dprobe.mode=$mode" -cp "$work/ref:$classes:$tomcat:$weld" Reference >"$work/reference" 2>"$work/weld.log" || {
         cat "$work/weld.log" >&2
         exit 1
     }
     case $mode in
-        group) expected=$'group 1 2\ngroup 3 4' ;;
-        second) expected=$'group 11 12\ngroup 13 14' ;;
+        group|rank2147483647) expected=$'group 1 2\ngroup 3 4' ;;
+        second|rank-2147483648) expected=$'group 11 12\ngroup 13 14' ;;
         off) expected=$'group fallback fallback\ngroup fallback fallback' ;;
     esac
     diff -u <(printf '%s\n' "$expected") "$work/reference"

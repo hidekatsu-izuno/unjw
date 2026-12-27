@@ -10,7 +10,7 @@ use crate::wasm::bytecode::{
 pub(super) struct Plan {
     class: u32,
     scope: u32,
-    priority: i32,
+    priority: u32,
     active: u32,
 }
 
@@ -47,17 +47,14 @@ pub(super) fn resolve<R: Read + Seek>(
             calls == ["read", "beanClass", "alternative", "priority", "scope"],
             "unsupported BeanConfigurator chain {calls:?}"
         );
-        let [
-            ..,
-            (_, Op::Constant(Number::Int(1))),
-            _,
-            (_, Op::Constant(Number::Int(priority))),
-            _,
-            (_, Op::ClassLiteral { name: scope, .. }),
-            _,
-        ] = chain
-        else {
-            bail!("expected literal alternative, priority and scope");
+        let [.., (_, Op::ClassLiteral { name: scope, .. }), _] = chain else {
+            bail!("expected a literal portable bean scope");
+        };
+        // A literal is only a sorting hint. A jump may also reach priority()
+        // with a different value, so always read the actual argument at startup.
+        let hint = match &chain[chain.len() - 4].1 {
+            Op::Constant(Number::Int(value)) => *value,
+            _ => 0,
         };
         ensure!(
             matches!(
@@ -104,7 +101,7 @@ pub(super) fn resolve<R: Read + Seek>(
             let class = l.classes.load(name)?;
             if plans
                 .iter()
-                .any(|p: &Plan| p.class == class && p.scope == scope_id && p.priority == *priority)
+                .any(|p: &Plan| p.class == class && p.scope == scope_id)
             {
                 continue;
             }
@@ -123,13 +120,14 @@ pub(super) fn resolve<R: Read + Seek>(
                 "portable registration would override existing scope or priority of {name}"
             );
             let active = l.global(Value::Int);
-            l.bean_discovery
-                .portable_alternative(class, scope, *priority)?;
+            l.bean_discovery.portable_alternative(class, scope, hint)?;
             l.bean_discovery.portable_enabled.insert(class, active);
+            let priority = l.global(Value::Int);
+            l.bean_discovery.portable_priorities.insert(class, priority);
             plans.push(Plan {
                 class,
                 scope: scope_id,
-                priority: *priority,
+                priority,
                 active,
             });
         }
@@ -197,15 +195,10 @@ pub(super) fn finish<R: Read + Seek>(
         code.extend([W::Call(l.class_mirror(plan.class).1), W::RefEq]);
         get(1, code);
         code.extend([W::Call(l.class_mirror(plan.scope).1), W::RefEq, W::I32And]);
+        code.extend([W::GlobalGet(plan.active), W::I32Eqz, W::I32And, W::If(E)]);
         get(2, code);
         code.extend([
-            W::I32Const(plan.priority),
-            W::I32Eq,
-            W::I32And,
-            W::GlobalGet(plan.active),
-            W::I32Eqz,
-            W::I32And,
-            W::If(E),
+            W::GlobalSet(plan.priority),
             W::I32Const(1),
             W::GlobalSet(plan.active),
             W::Br(1),

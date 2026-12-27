@@ -6,6 +6,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <sys/time.h>
+#include <sys/syscall.h>
 #include <ucontext.h>
 #include <unistd.h>
 #include <errno.h>
@@ -14,8 +15,11 @@ static int output;
 
 static void sample(int sig, siginfo_t *info, void *ctx) {
     int saved = errno;
-    uintptr_t pc = ((ucontext_t *)ctx)->uc_mcontext.gregs[REG_RIP];
-    ssize_t n = write(output, &pc, sizeof pc);
+    uint64_t record[2] = {
+        ((ucontext_t *)ctx)->uc_mcontext.gregs[REG_RIP],
+        syscall(SYS_gettid)
+    };
+    ssize_t n = write(output, record, sizeof record);
     (void)n;
     errno = saved;
 }

@@ -48,7 +48,7 @@ use self::response_output::{COPY_SIZE, Delivery, flush_pending};
 use super::{
     archive::{
         self,
-        http::{GuestArray, char_array, string},
+        http::{GuestArray, string},
         stages::{self, IoEvents},
     },
     http_io::{BodyFrames, GuestBytes, bytes_array},
@@ -71,13 +71,31 @@ pub(super) struct Ingress {
     fast_static: Option<StaticFastPath>,
 }
 
+// Sample on the executing thread only. A parked continuation returns
+// before the final sample and cannot span multiple workers here.
+#[cfg(target_os = "linux")]
+fn thread_cpu() -> std::time::Duration {
+    use rustix::time::{ClockId, clock_gettime};
+    let t = clock_gettime(ClockId::ThreadCPUTime);
+    std::time::Duration::new(t.tv_sec as u64, t.tv_nsec as u32)
+}
+
 pub(super) enum Prepared {
     Redirect,
     Dispatch {
         prefix_len: usize,
-        path: String,
+        normalized: Option<String>,
         index: Option<i32>,
     },
+}
+
+impl Prepared {
+    pub(super) fn route_index(&self) -> Option<i32> {
+        match self {
+            Self::Dispatch { index, .. } => *index,
+            Self::Redirect => None,
+        }
+    }
 }
 
 impl Ingress {
@@ -128,7 +146,14 @@ impl Ingress {
         let index = self.paths.select(relative.as_bytes());
         Continue(Prepared::Dispatch {
             prefix_len: prefix.len(),
-            path: relative.to_owned(),
+            // The original request already owns unmodified path bytes.
+            normalized: match normalized {
+                RoutePath::Normalized(mut path) => {
+                    path.drain(..self.context.len());
+                    Some(path)
+                }
+                _ => None,
+            },
             index,
         })
     }
@@ -159,6 +184,7 @@ pub(super) fn section<'a>(bytes: &'a [u8], name: &str) -> Option<&'a [u8]> {
 
 pub(super) struct Deployment {
     store: Store<Host>,
+    host_calls: Option<super::host_calls::Counters>,
     handle: TypedFunc<(i32, i64), ()>,
     compute_exports: Option<compute::Exports>,
     parked: Vec<compute::Parked>,
@@ -178,6 +204,7 @@ pub(super) struct Deployment {
 
 pub(super) struct Host {
     compute: compute::Handoff,
+    chars: Option<Arc<wasmtime::ArrayRefPre>>,
     archive: archive::Runtime,
     exchange: Option<Exchange>,
     sessions: sessions::Sessions,
@@ -198,6 +225,34 @@ pub(super) struct Host {
 struct DefaultEncodings {
     request: Option<Vec<u16>>,
     response: Option<Vec<u16>>,
+}
+
+// Cache the allocator, never a guest array or its contents. A template
+// supplied by another module may have a different (even immutable) type.
+fn char_array(
+    caller: &mut Caller<'_, Host>,
+    template: &GuestArray,
+    units: impl IntoIterator<Item = u16>,
+) -> wasmtime::Result<GuestArray> {
+    let units: Vec<u16> = units.into_iter().collect();
+    char_array_from_slice(caller, template, &units)
+}
+
+fn char_array_from_slice(
+    caller: &mut Caller<'_, Host>,
+    template: &GuestArray,
+    units: &[u16],
+) -> wasmtime::Result<GuestArray> {
+    let allocator = match &caller.data().chars {
+        Some(cached) if cached.matches_array(&*caller, template)? => Arc::clone(cached),
+        _ => {
+            let ty = template.ty(&*caller)?;
+            let allocator = Arc::new(wasmtime::ArrayRefPre::new(&mut *caller, ty));
+            caller.data_mut().chars = Some(Arc::clone(&allocator));
+            allocator
+        }
+    };
+    wasmtime::ArrayRef::new_from_i16_slice(caller, &allocator, units)
 }
 
 pub(super) fn runtime(host: &mut Host) -> &mut archive::Runtime {
@@ -280,6 +335,7 @@ impl Host {
         )?;
         let host = Host {
             compute: compute::Handoff::default(),
+            chars: None,
             archive,
             exchange: None,
             sessions,
@@ -449,6 +505,7 @@ impl Deployment {
         store.data_mut().sessions.apply_context(tomcat)?;
         store.data_mut().routing.mapper_ready = true;
         Ok(Self {
+            host_calls: super::host_calls::Counters::load(&mut store, instance),
             store,
             handle,
             compute_exports,
@@ -480,39 +537,36 @@ impl Deployment {
         &mut self,
         input: Box<Incoming<B>>,
         socket: Option<i64>,
+        additional: impl FnOnce(&[(i64, Option<i64>)]) -> Option<(i64, Box<Incoming<B>>)>,
     ) -> Option<Work>
+    where
+        B: Body<Data = Bytes> + Send + 'static,
+        B::Error: Into<Error>,
+    {
+        let offer = self.isolated.enabled()
+            && self.isolated.offer(input.prepared.route_index(), socket.is_some());
+        let input = if let Some(id) = socket.filter(|_| offer) {
+            self.isolated.submit(id, input, additional, |worker, input| worker.execute(input, false))?
+        } else {
+            input
+        };
+        self.execute(input, socket.is_some())
+    }
+
+    fn execute<B>(&mut self, input: Box<Incoming<B>>, pair: bool) -> Option<Work>
     where
         B: Body<Data = Bytes> + Send + 'static,
         B::Error: Into<Error>,
     {
         // A pipelined request may have reached Hyper while the previous Java
         // handler was unwinding after it had already closed the response body.
-        if input.request
-            .extensions()
-            .get::<CloseConnection>()
-            .is_some_and(CloseConnection::requested)
-        {
+        if input.transport.close.as_ref().is_some_and(CloseConnection::requested) {
             let _ = input.reply.send(Err(std::io::ErrorKind::ConnectionAborted.into()));
             return None;
         }
-        // Only preselected, unbound GETs from the closed, stateless
-        // deployment can change Stores. The worker performs normal routing,
-        // authorization and exchange construction, with no state to merge.
-        let offer = self.isolated.enabled() && self.isolated.offer(
-            match &input.prepared {
-                Prepared::Dispatch { index, .. } => *index,
-                Prepared::Redirect => None,
-            },
-            socket.is_some(),
-        );
-        let input = if let Some(id) = socket.filter(|_| offer) {
-            self.isolated.submit(id, input, |worker, input| worker.handle(input, None))?
-        } else {
-            input
-        };
-        let Incoming { request, prepared, reply } = *input;
+        let Incoming { request, prepared, reply, transport } = *input;
         let mut reply = Some(reply);
-        match self.dispatch(request, prepared, socket.is_some(), &mut reply) {
+        match self.dispatch(request, prepared, &transport, pair, &mut reply) {
             Ok(pending) => pending,
             Err(status) => {
                 if let Some(reply) = reply {
@@ -527,6 +581,7 @@ impl Deployment {
         &mut self,
         mut request: Request<B>,
         prepared: Prepared,
+        transport: &Transport,
         pair: bool,
         reply: &mut Option<ResponseSender>,
     ) -> std::result::Result<Option<Work>, StatusCode>
@@ -534,8 +589,10 @@ impl Deployment {
         B: Body<Data = Bytes> + Send + 'static,
         B::Error: Into<Error>,
     {
+        #[cfg(target_os = "linux")]
+        let cpu_start = super::compute::TRACE.then(thread_cpu);
         let raw = request.uri().path();
-        let Prepared::Dispatch { prefix_len, path, index } = prepared else {
+        let Prepared::Dispatch { prefix_len, normalized, index } = prepared else {
             let host = self.store.data();
             let mut location = format!("{}/", host.routing.encoded_context);
             host.sessions
@@ -552,18 +609,19 @@ impl Deployment {
             let _ = reply.take().expect("response sender").send(Ok(response));
             return Ok(None);
         };
-        let prefix = &raw[..prefix_len];
+        let (prefix, relative) = raw.split_at(prefix_len);
+        let path = normalized.as_deref().unwrap_or(relative);
         if let Err(error) = self.expire_sessions() {
             eprintln!("error expiring binary Servlet sessions: {error:#}");
             return Err(StatusCode::INTERNAL_SERVER_ERROR);
         }
         let host = self.store.data_mut();
         let routing = &host.routing;
-        let secures_missing = routing.secures_missing_resource(&path);
-        let (servlet, pattern, mapped) = match routing.select_indexed(&path, abi::DISPATCH_REQUEST, index) {
+        let secures_missing = routing.secures_missing_resource(path);
+        let (servlet, pattern, mapped) = match routing.select_indexed(path, abi::DISPATCH_REQUEST, index) {
             Some(route) => route,
             None if secures_missing || routing.error_page(404).is_some() => {
-                (-1, "/", std::borrow::Cow::Borrowed(path.as_str()))
+                (-1, "/", std::borrow::Cow::Borrowed(path))
             }
             None => return Err(StatusCode::NOT_FOUND),
         };
@@ -574,22 +632,19 @@ impl Deployment {
         let pending_security = (check_security
             && basic.is_some_and(|basic| basic.session_authentication))
         .then(|| security::Pending {
-            path: path.clone(),
+            path: path.to_owned(),
             mapped: mapped.to_string(),
             missing_resource: servlet < 0,
         });
         let mut admission = if check_security && pending_security.is_none() {
             routing.security.admit(
                 security::Incoming {
-                    path: &path,
+                    path,
                     mapped: &mapped,
                     method: request.method(),
                     headers: request.headers(),
                     target: request.uri().path_and_query(),
-                    secure: request
-                        .extensions()
-                        .get::<SocketConnection>()
-                        .is_some_and(|socket| socket.is_secure()),
+                    secure: transport.sockets.is_some_and(SocketConnection::is_secure),
                 },
                 &host.realm,
                 cached,
@@ -601,17 +656,12 @@ impl Deployment {
             }
         };
         let denied = admission.status.is_some();
-        let name = if servlet < 0 {
-            "default"
-        } else {
-            routing.name(servlet)
-        };
         let filters = if servlet >= 0 && !denied {
             routing.filters(servlet, Some(&mapped), abi::DISPATCH_REQUEST)
         } else {
             Vec::new()
         };
-        let view = RequestPath::new(prefix, raw, request.uri().query(), &mapped, pattern, name);
+        let view = routing.incoming_path(index, prefix, request.uri(), &mapped, servlet, pattern);
         let default_encodings = host.default_encodings.clone();
         let multipart = routing.multipart(servlet);
         let async_allowed =
@@ -626,6 +676,7 @@ impl Deployment {
             token,
             servlet,
             request,
+            transport,
             view,
             filters,
             session,
@@ -648,6 +699,8 @@ impl Deployment {
         self.store.data_mut().exchange = Some(exchange);
         self.begin_request();
         let _java = self.store.data().archive.enter_java();
+        #[cfg(target_os = "linux")]
+        let cpu_enter = cpu_start.map(|_| thread_cpu());
         let started = super::compute::TRACE.then(std::time::Instant::now);
         let selected = if denied { -1 } else { servlet };
         let result = if pair && !self.isolated.enabled() && self.isolated.pending.is_empty() && self.compute_exports.is_some() {
@@ -665,12 +718,28 @@ impl Deployment {
             self.handle.call(&mut self.store, (selected, token))
         };
         let finished = started.map(|_| std::time::Instant::now());
+        #[cfg(target_os = "linux")]
+        let cpu_exit = cpu_enter.map(|_| thread_cpu());
         let work = self.finish_dispatch(token, result);
-        if let (Some(start), Some(end)) = (started, finished) {
+        let finish_time = finished.map(|end| end.elapsed());
+        if let Some(counters) = &mut self.host_calls {
+            counters.report(&mut self.store);
+        }
+        #[cfg(target_os = "linux")]
+        if let (Some(start), Some(enter), Some(exit)) = (cpu_start, cpu_enter, cpu_exit) {
+            let done = thread_cpu();
+            eprintln!(
+                "unjw servlet token={token} setup_cpu_us={} guest_cpu_us={} finish_cpu_us={}",
+                (enter - start).as_micros(),
+                (exit - enter).as_micros(),
+                (done - exit).as_micros(),
+            );
+        }
+        if let (Some(start), Some(end), Some(finish)) = (started, finished, finish_time) {
             eprintln!(
                 "unjw servlet token={token} guest_us={} finish_us={}",
                 (end - start).as_micros(),
-                end.elapsed().as_micros(),
+                finish.as_micros(),
             );
         }
         Ok(work)
@@ -682,7 +751,10 @@ impl Deployment {
             .is_err_and(|error| error.is::<wasmtime::ThrownException>());
         let result = result.and_then(|()| {
             let exchange = self.active_exchange();
-            if exchange.async_cycle.is_none() && exchange.committed_error_close.is_none() {
+            if exchange.async_cycle.is_none()
+                && exchange.committed_error_close.is_none()
+                && exchange.has_response_trailers()
+            {
                 response_trailers::collect(&mut self.store, token)?;
             }
             Ok(())
@@ -786,7 +858,7 @@ struct Exchange {
     close_connection: Option<CloseConnection>,
     local_name: OnceCell<String>,
     view: RequestPath,
-    authority: Option<Authority>,
+    authority: OnceCell<Option<Authority>>,
     transport_target: Option<PathAndQuery>,
     request_headers: HeaderMap,
     identity: request_identity::State,
@@ -866,6 +938,7 @@ impl Exchange {
         token: i64,
         original_servlet: i32,
         request: Request<B>,
+        transport: &Transport,
         view: RequestPath,
         filters: Vec<i32>,
         session: sessions::RequestSession,
@@ -878,20 +951,15 @@ impl Exchange {
     {
         let (request, body) = request.into_parts();
         let trailers_possible = trailers::request_can_have_trailers(&request);
-        let identity = request_identity::State::new(&request);
+        let identity = request_identity::State::new(&request, transport.object.clone());
         let parameters_state = parameters::RequestParameters::new(
             parameters::request_encoding(&request.headers),
             default_encodings.request,
         );
-        let authority = request.uri.authority().cloned().or_else(|| {
-            request
-                .headers
-                .get(header::HOST)?
-                .to_str()
-                .ok()?
-                .parse()
-                .ok()
-        });
+        let authority = OnceCell::new();
+        if let Some(value) = request.uri.authority() {
+            let _ = authority.set(Some(value.clone()));
+        }
         Self {
             request_beans: Default::default(),
             token,
@@ -903,12 +971,9 @@ impl Exchange {
             version: request.version,
             relative_redirects: true,
             send_redirect_body: false,
-            sockets: request.extensions.get::<SocketConnection>().copied(),
-            tls: request
-                .extensions
-                .get::<Arc<servlet_tls::Attributes>>()
-                .cloned(),
-            close_connection: request.extensions.get::<CloseConnection>().cloned(),
+            sockets: transport.sockets,
+            tls: transport.tls.clone(),
+            close_connection: transport.close.clone(),
             local_name: OnceCell::new(),
             identity,
             authentication: security::basic::RequestAuthentication::default(),
@@ -919,7 +984,11 @@ impl Exchange {
             request_content_length: request_headers::content_length(&request.headers),
             request_headers: request.headers,
             request_body: RequestBody {
-                frames: BodyFrames::new(body.map_err(Into::into).boxed_unsync()),
+                frames: if body.is_end_stream() {
+                    BodyFrames::default()
+                } else {
+                    BodyFrames::new(body.map_err(Into::into).boxed_unsync())
+                },
                 trailers_possible,
                 closed: false,
                 end_notified: false,
@@ -951,6 +1020,26 @@ impl Exchange {
             async_original: None,
             upgrade: upgrade::State::Unavailable,
         }
+    }
+
+    fn authority(&self) -> Option<&Authority> {
+        self.authority
+            .get_or_init(|| self.request_headers.get(header::HOST)?.to_str().ok()?.parse().ok())
+            .as_ref()
+    }
+
+    fn request_text(&self, kind: i32) -> Option<&str> {
+        Some(match kind {
+            abi::SERVLET_METHOD => self.dispatch_method().as_str(),
+            abi::SERVLET_URI => &self.request_path().uri,
+            abi::SERVLET_QUERY => self.request_path().query.as_deref()?,
+            abi::SERVLET_PATH => &self.request_path().servlet_path,
+            abi::SERVLET_PATH_INFO => self.request_path().path_info.as_deref()?,
+            abi::SERVLET_REQUEST_CONTEXT_PATH | abi::SERVLET_CONTEXT => {
+                &self.request_path().context_path
+            }
+            _ => return None,
+        })
     }
 
     fn text(&self, kind: i32, name: Option<&str>) -> Option<Vec<u16>> {
@@ -1032,14 +1121,6 @@ impl Exchange {
             };
         }
         let text = match kind {
-            abi::SERVLET_METHOD => self.dispatch_method().as_str(),
-            abi::SERVLET_URI => &self.request_path().uri,
-            abi::SERVLET_QUERY => self.request_path().query.as_deref()?,
-            abi::SERVLET_PATH => &self.request_path().servlet_path,
-            abi::SERVLET_PATH_INFO => self.request_path().path_info.as_deref()?,
-            abi::SERVLET_REQUEST_CONTEXT_PATH | abi::SERVLET_CONTEXT => {
-                &self.request_path().context_path
-            }
             abi::SERVLET_DISPATCH_ATTRIBUTE | abi::SERVLET_LEGACY_DISPATCH_ATTRIBUTE => {
                 self.dispatch_attribute(name?, kind == abi::SERVLET_LEGACY_DISPATCH_ATTRIBUTE)?
             }
@@ -1272,7 +1353,32 @@ impl Exchange {
     }
 }
 
+// Immutable for the lifetime of an HTTP connection. Keep stream identity
+// on the individual request, including multiplexed HTTP/2 streams.
+#[derive(Default)]
+pub(super) struct Transport {
+    pub(super) sockets: Option<SocketConnection>,
+    pub(super) tls: Option<Arc<servlet_tls::Attributes>>,
+    pub(super) close: Option<CloseConnection>,
+    pub(super) object: ConnectionObject,
+}
+
+#[cfg(feature = "compiler")]
+impl Transport {
+    // WASI components carry their original connection through extensions.
+    pub(super) fn component<B>(request: &Request<B>) -> Self {
+        let extensions = request.extensions();
+        Self {
+            sockets: extensions.get::<SocketConnection>().copied(),
+            tls: extensions.get::<Arc<servlet_tls::Attributes>>().cloned(),
+            close: extensions.get::<CloseConnection>().cloned(),
+            object: extensions.get::<ConnectionObject>().cloned().unwrap_or_default(),
+        }
+    }
+}
+
 pub(super) struct Incoming<B> {
+    pub(super) transport: Arc<Transport>,
     pub(super) request: Request<B>,
     pub(super) prepared: Prepared,
     pub(super) reply: ResponseSender,
@@ -1412,6 +1518,14 @@ fn link(linker: &mut Linker<Host>) -> wasmtime::Result<()> {
          name: Option<GuestArray>,
          template: GuestArray| {
             let name = name.map(|name| string(&mut caller, &name)).transpose()?;
+            if token != 0
+                && let Some(text) = active(&mut caller, token)
+                    .and_then(|exchange| exchange.request_text(kind))
+            {
+                let mut scratch = [0; 64];
+                let units = archive::http::utf16_text(text, &mut scratch);
+                return char_array_from_slice(&mut caller, &template, &units).map(Some);
+            }
             // Older programmatic BASIC artifacts share the local-name selector.
             let challenge = matches!(
                 kind,

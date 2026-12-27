@@ -1238,11 +1238,19 @@ fn bean_descriptor<R: Read + Seek>(
         W::I32Const(index),
         W::RefNull(NULL_REF),
         W::I32Const(types),
-        W::I64Const(match rank {
+    ]);
+    if producer.is_none() && synthetic.is_none()
+        && let Some(&slot) = l.bean_discovery.portable_priorities.get(&class)
+    {
+        code.extend([W::GlobalGet(slot), W::I64ExtendI32S]);
+    } else {
+        code.push(W::I64Const(match rank {
             selection::Rank::Ordinary => i64::MIN,
             selection::Rank::Xml => i64::MAX,
             selection::Rank::Alternative(priority) => i64::from(priority),
-        }),
+        }));
+    }
+    code.extend([
         W::I32Const(l.context_id(&bean)),
         W::Call(identifier),
     ]);

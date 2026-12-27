@@ -124,14 +124,17 @@ impl Op {
             }
         }
         for (axis, min, size) in [(0, MIN_X, WIDTH), (1, MIN_Y, HEIGHT)] {
-            if matches!(self, Self::Region | Self::CopyData) {
+            if matches!(self, Self::Region) {
                 read_at(raster, DST, min, c);
                 c.extend([W::LocalTee(SX + axis), W::LocalSet(DX + axis)]);
                 read_at(raster, DST, size, c);
                 c.push(W::LocalSet(WIDE + axis));
             } else {
                 // Widen the translated interval before testing or clipping it.
-                let delta = || W::LocalGet(axis + 1);
+                let delta = || match self {
+                    Self::CopyData => W::I32Const(0),
+                    _ => W::LocalGet(axis + 1),
+                };
                 read_at(raster, SRC, min, c);
                 c.extend([
                     W::I64ExtendI32S,
@@ -177,6 +180,11 @@ impl Op {
                     W::LocalGet(END),
                     W::I64GeS,
                     W::If(BlockType::Empty),
+                ]);
+                if matches!(self, Self::CopyData) {
+                    c.push(W::LocalGet(DST));
+                }
+                c.extend([
                     W::Return,
                     W::End,
                     W::LocalGet(END),
@@ -192,36 +200,6 @@ impl Op {
                     W::LocalSet(SX + axis),
                 ]);
             }
-        }
-        if matches!(self, Self::SetRect(true)) {
-            // OpenJDK 25 ByteInterleavedRaster's unordered BGR/ABGR path
-            // clips the extent but still reads from the original source origin.
-            let byte_view = l.builtin_instance(Builtin::Desktop(ByteInterleavedRaster));
-            for obj in [SRC, DST] {
-                c.extend([
-                    W::LocalGet(obj),
-                    W::RefTestNonNull(HeapType::Concrete(byte_view)),
-                ]);
-            }
-            c.push(W::I32And);
-            for obj in [SRC, DST] {
-                read_at(raster, obj, KIND, c);
-                c.extend([
-                    W::I32Const(BYTE_BGR),
-                    W::I32Sub,
-                    W::I32Const(BYTE_ABGR_PRE - BYTE_BGR),
-                    W::I32LeU,
-                ]);
-            }
-            c.extend([W::I32Or, W::I32And, W::If(BlockType::Empty)]);
-            // Reversing every BGR/ABGR band restores the ordered fast path.
-            // Both views must have the same stride and no gaps.
-            ordered_pair(raster, l, c)?;
-            c.extend([W::I32Eqz, W::If(BlockType::Empty)]);
-            read_at(raster, SRC, MIN_X, c);
-            c.push(W::LocalSet(SX));
-            read_at(raster, SRC, MIN_Y, c);
-            c.extend([W::LocalSet(SY), W::End, W::End]);
         }
         if matches!(self, Self::SetRect(_)) {
             // Preserve fractional samples across each row. The source model
@@ -284,72 +262,6 @@ impl Op {
         }
         Ok(locals)
     }
-}
-
-// ROW is unused until the first scanline. Use it briefly for the private
-// band map and restore null so getPixels can allocate the transfer array.
-fn ordered_pair<R: Read + Seek>(
-    raster: u32,
-    l: &mut Linker<R>,
-    c: &mut Vec<W<'static>>,
-) -> Result<()> {
-    let model = l.classes.load_builtin(Builtin::Desktop(SampleModel));
-    let ints = l.classes.load("[I")?;
-    c.extend([W::Block(BlockType::Result(ValType::I32)), W::I32Const(0)]);
-    for obj in [SRC, DST] {
-        read_at(raster, obj, model::MODEL, c);
-        c.extend([W::LocalTee(ROW), W::RefIsNull, W::BrIf(0)]);
-        read_at(model, ROW, bands::MAP, c);
-        c.extend([W::LocalTee(ROW), W::RefIsNull, W::BrIf(0)]);
-        // A three-byte image needs [2,1,0], a four-byte image [3,2,1,0].
-        c.extend([W::LocalGet(ROW), cast(ints), W::ArrayLen]);
-        read_at(raster, obj, KIND, c);
-        c.extend([
-            W::I32Const(BYTE_BGR),
-            W::I32Ne,
-            W::I32Const(3),
-            W::I32Add,
-            W::I32Ne,
-            W::BrIf(0),
-        ]);
-        for i in 0..4 {
-            c.extend([
-                W::LocalGet(ROW),
-                cast(ints),
-                W::ArrayLen,
-                W::I32Const(i),
-                W::I32GtU,
-                W::If(BlockType::Empty),
-                W::LocalGet(ROW),
-                cast(ints),
-                W::I32Const(i),
-                W::ArrayGet(ints),
-                W::LocalGet(ROW),
-                cast(ints),
-                W::ArrayLen,
-                W::I32Const(i + 1),
-                W::I32Sub,
-                W::I32Ne,
-                W::If(BlockType::Empty),
-                W::I32Const(0),
-                W::Br(2),
-                W::End,
-                W::End,
-            ]);
-        }
-    }
-    c.push(W::Drop);
-    for obj in [SRC, DST] {
-        read_at(raster, obj, KIND, c);
-        c.extend([W::I32Const(BYTE_BGR), W::I32Eq]);
-    }
-    c.extend([
-        W::I32Eq,
-        W::End,
-        W::RefNull(crate::wasm::bytecode::link::NULL_REF),
-        W::LocalSet(ROW),
-    ]);
-    Ok(())
 }
 
 fn rows(get: u32, set: u32, c: &mut Vec<W<'static>>) {

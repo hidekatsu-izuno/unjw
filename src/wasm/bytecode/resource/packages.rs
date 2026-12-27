@@ -160,7 +160,9 @@ pub(in crate::wasm::bytecode) fn map<R: Read + Seek>(
     const MAP: u32 = 2;
     let loader = linker.classes.load_builtin(Builtin::ClassLoader);
     let (map, init) = class_map_constructor(linker)?;
-    let bootstrap = linker.global(Value::Ref(map));
+    // Non-bootstrap loaders already own their package maps. The bootstrap
+    // loader has no Java object to carry that state across linked images.
+    let bootstrap = linker.builtin_global("java/lang/ClassLoader/bootstrapPackages", Value::Ref(map));
     let core = linker.bootstrap_package();
     let mut code = vec![
         W::LocalGet(LOADER),

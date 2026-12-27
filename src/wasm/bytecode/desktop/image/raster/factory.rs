@@ -51,40 +51,14 @@ impl Op {
                 if !buffer {
                     c.extend([
                         LocalGet(0),
+                        // The model allocates through the last used band. A trailing
+                        // gap in the pixel stride does not require extra storage.
+                        LocalGet(0),
                         Call(virtual_call(SM, "createDataBuffer", BUFFER, l)?),
-                        LocalSet(2),
-                        // A compatible one-pixel byte raster can have a
-                        // trailing gap larger than its allocated storage.
-                        LocalGet(0),
-                        RefTestNonNull(HeapType::Concrete(
-                            l.classes
-                                .load_builtin(Builtin::Desktop(PixelInterleavedSampleModel)),
-                        )),
-                        LocalGet(0),
-                        Call(virtual_call(SM, "getDataType", "()I", l)?),
-                        I32Eqz,
-                        I32And,
-                        If(E),
-                        LocalGet(0),
-                        Call(virtual_call(
-                            Builtin::Desktop(ComponentSampleModel),
-                            "getPixelStride",
-                            "()I",
-                            l,
-                        )?),
-                        LocalGet(2),
-                        Call(virtual_call(DB, "getSize", "()I", l)?),
-                        I32GtS,
-                    ]);
-                    check(FORMAT, l, c);
-                    c.extend([
-                        End,
-                        LocalGet(0),
-                        LocalGet(2),
                         LocalGet(1),
                         Call(static_call(class, R, CREATE, WRAP, l)?),
                     ]);
-                    return Ok(vec![PAYLOAD]);
+                    return Ok(vec![]);
                 }
                 nonnull(1, l, c);
                 c.extend([

@@ -45,6 +45,7 @@ pub(super) struct Routing {
     pub(super) paths: Arc<Mappings<u8>>,
     pub(super) security: security::Policies,
     deployment: ServletMappings,
+    fixed_paths: Vec<OnceLock<Arc<PathFields>>>,
     before_filter_count: usize,
     multipart_overrides: HashMap<i32, RegisteredConfig>,
     pub(super) web: Option<web::Resources>,
@@ -79,12 +80,39 @@ impl Routing {
             mapper_ready: false,
             paths: Arc::new(paths),
             security,
+            fixed_paths: vec![OnceLock::new(); deployment.routes.len()],
             deployment,
             before_filter_count: 0,
             multipart_overrides: HashMap::new(),
             web,
             default_dispatch,
         })
+    }
+
+    // Only retain values determined entirely by deployment metadata.
+    // A welcome file, encoded prefix or matrix parameter can change the
+    // observed URI even when lookup found the same servlet.
+    pub(super) fn incoming_path(
+        &self,
+        index: Option<i32>,
+        prefix: &str,
+        uri: &hyper::Uri,
+        mapped: &str,
+        servlet: i32,
+        pattern: &str,
+    ) -> RequestPath {
+        let fixed = index.and_then(|index| {
+            let i = index as usize;
+            let (slot, registered) = self.deployment.routes.get(i)?;
+            (*slot == servlet
+                && registered == pattern
+                && pattern == mapped
+                && prefix == self.encoded_context
+                && uri.path().strip_prefix(prefix) == Some(pattern))
+                .then(|| &self.fixed_paths[i])
+        });
+        let name = if servlet < 0 { "default" } else { self.name(servlet) };
+        RequestPath::with_cache(prefix, uri.path(), uri.query(), mapped, pattern, name, fixed)
     }
 
     pub(super) fn multipart(&self, servlet: i32) -> Multipart {
@@ -282,10 +310,22 @@ fn protected(path: &str) -> bool {
 pub(super) struct RequestPath {
     // Clones retained by forward and async dispatch refer to the same Java object.
     mapping_object: Arc<OnceLock<wasmtime::OwnedRooted<EqRef>>>,
+    pub(super) query: Option<String>,
+    fields: Arc<PathFields>,
+}
+
+impl std::ops::Deref for RequestPath {
+    type Target = PathFields;
+
+    fn deref(&self) -> &PathFields {
+        &self.fields
+    }
+}
+
+pub(super) struct PathFields {
     pub(super) context_path: String,
     pub(super) uri: String,
     pub(super) mapped: String,
-    pub(super) query: Option<String>,
     pub(super) servlet_path: String,
     pub(super) path_info: Option<String>,
     pattern: String,
@@ -307,6 +347,32 @@ impl RequestPath {
         pattern: &str,
         servlet: &str,
     ) -> Self {
+        Self::with_cache(context_path, uri, query, mapped, pattern, servlet, None)
+    }
+
+    fn with_cache(
+        context_path: &str,
+        uri: &str,
+        query: Option<&str>,
+        mapped: &str,
+        pattern: &str,
+        servlet: &str,
+        fixed: Option<&OnceLock<Arc<PathFields>>>,
+    ) -> Self {
+        let build = || Arc::new(PathFields::new(context_path, uri, mapped, pattern, servlet));
+        Self {
+            fields: match fixed {
+                Some(cache) => Arc::clone(cache.get_or_init(build)),
+                None => build(),
+            },
+            query: query.map(str::to_owned),
+            mapping_object: Arc::default(),
+        }
+    }
+}
+
+impl PathFields {
+    fn new(context_path: &str, uri: &str, mapped: &str, pattern: &str, servlet: &str) -> Self {
         let (servlet_path, path_info) = if pattern.is_empty() {
             (String::new(), Some("/".to_owned()))
         } else if let Some(prefix) = pattern.strip_suffix("/*") {
@@ -321,18 +387,18 @@ impl RequestPath {
             (mapped.to_owned(), None)
         };
         Self {
-            mapping_object: Arc::default(),
             context_path: context_path.to_owned(),
             uri: uri.to_owned(),
             mapped: mapped.to_owned(),
-            query: query.map(str::to_owned),
             servlet_path,
             path_info,
             pattern: pattern.to_owned(),
             servlet: servlet.to_owned(),
         }
     }
+}
 
+impl RequestPath {
     fn attribute(&self, name: &str) -> Option<&str> {
         match name {
             "request_uri" => Some(&self.uri),
@@ -756,4 +822,19 @@ fn begin(
     exchange.begin_dispatch(kind, servlet, target, filters);
     exchange.async_allowed &= allowed;
     Ok(servlet)
+}
+
+#[test]
+fn fixed_paths_share_only_routing_fields() {
+    let cache = OnceLock::new();
+    let make = |query| RequestPath::with_cache(
+        "/app", "/app/item", query, "/item", "/item", "items", Some(&cache),
+    );
+    let a = make(Some("id=10"));
+    let b = make(None);
+    assert!(Arc::ptr_eq(&a.fields, &b.fields));
+    assert!(!Arc::ptr_eq(&a.mapping_object, &b.mapping_object));
+    assert!(Arc::ptr_eq(&a.mapping_object, &a.clone().mapping_object));
+    assert_eq!(a.query.as_deref(), Some("id=10"));
+    assert_eq!(b.query, None);
 }

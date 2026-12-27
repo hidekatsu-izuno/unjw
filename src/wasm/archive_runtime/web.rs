@@ -76,34 +76,13 @@ pub fn context_path(path: &str) -> String {
     encoded
 }
 
-// ParseUtil.encodePath escapes each Java char independently, including
-// the two surrogate code units of a supplementary character.
+// Escape UTF-8 bytes so a supplementary character stays one scalar value.
 pub fn encode_jar_entry(output: &mut String, member: &str) {
-    for unit in member.encode_utf16() {
-        match unit {
-            0x21..=0x7e if !br#"=;?#<>%"{}|\^[]`"#.contains(&(unit as u8)) => {
-                output.push(char::from(unit as u8));
-            }
-            0..=0x7f => write!(output, "%{unit:02x}").unwrap(),
-            0x80..=0x7ff => {
-                write!(
-                    output,
-                    "%{:02x}%{:02x}",
-                    0xc0 | (unit >> 6),
-                    0x80 | (unit & 63)
-                )
-                .unwrap();
-            }
-            _ => {
-                write!(
-                    output,
-                    "%{:02x}%{:02x}%{:02x}",
-                    0xe0 | (unit >> 12),
-                    0x80 | ((unit >> 6) & 63),
-                    0x80 | (unit & 63)
-                )
-                .unwrap();
-            }
+    for byte in member.bytes() {
+        if (0x21..=0x7e).contains(&byte) && !br#"=;?#<>%"{}|\^[]`"#.contains(&byte) {
+            output.push(char::from(byte));
+        } else {
+            write!(output, "%{byte:02x}").unwrap();
         }
     }
 }

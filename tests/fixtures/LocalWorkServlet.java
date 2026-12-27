@@ -32,6 +32,10 @@ public final class LocalWorkServlet extends HttpServlet {
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
         int id = Integer.parseInt(request.getParameter("id"));
         response.setContentType("text/plain;charset=UTF-8");
+        response.getWriter().write(request.getHeader("X-Request") + "|" + request.getRequestURI()
+                + "|" + request.getQueryString() + "|" + request.getRemotePort()
+                + "|" + request.getLocalPort() + "|" + request.getScheme()
+                + "|" + request.isSecure() + "|" + request.getProtocol() + "\n");
         response.getWriter().write(render(id));
     }
 }

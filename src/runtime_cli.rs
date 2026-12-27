@@ -21,6 +21,7 @@ mod file_locks;
 mod finalization;
 mod heap;
 mod host_text;
+mod host_calls;
 mod http_host;
 mod http_io;
 mod http_tls;

@@ -341,7 +341,14 @@ pub(super) fn supported<R: Read + Seek>(
     const SET: Builtin = Builtin::Collections(collections::Class::Set);
     const HASH_SET: Builtin = Builtin::Collections(collections::Class::HashSet);
     let class = linker.builtin_instance(HASH_SET);
-    let cache = linker.global(Value::Ref(class));
+    let cache = linker.builtin_global(
+        if server {
+            "java/net/ServerSocket/supportedOptions"
+        } else {
+            "java/net/Socket/supportedOptions"
+        },
+        Value::Ref(class),
+    );
     let init = MethodRef {
         class: HASH_SET.name().into(),
         name: "<init>".into(),

@@ -634,7 +634,7 @@ fn encode_url(
         &host.routing.context_path,
         &exchange.view.uri,
         exchange.view.query.as_deref(),
-        exchange.authority.as_ref(),
+        exchange.authority(),
         super::request_origin::scheme(exchange),
         &id,
     )

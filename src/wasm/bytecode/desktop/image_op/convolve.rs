@@ -26,6 +26,11 @@ pub(super) fn init(class: u32, full: bool, c: &mut Vec<W<'static>>) {
             (false, 2) => I32Const(0),
             _ => LocalGet(local),
         });
+        if full && field_index == 2 {
+            // Only EDGE_NO_OP preserves the border. Store the effective rule
+            // so getEdgeCondition also reports EDGE_ZERO_FILL for unknown values.
+            c.extend([I32Const(1), I32Eq]);
+        }
         c.push(StructSet {
             struct_type_index: class,
             field_index,
@@ -221,7 +226,7 @@ pub(super) fn filter<R: Read + Seek>(
         LocalSet(ROW),
     ]);
     rectangle::get(class, 0, 2, c);
-    c.extend([I32Const(1), I32Eq, LocalSet(EDGE)]);
+    c.push(LocalSet(EDGE));
     begin(Y, HEIGHT, c);
     begin(X, WIDTH, c);
     // An even-sized kernel has the same edge width on both sides, but

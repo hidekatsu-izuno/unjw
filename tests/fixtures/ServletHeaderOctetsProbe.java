@@ -39,8 +39,9 @@ public class ServletHeaderOctetsProbe extends HttpServlet {
 
     private static void report(HttpServletResponse response, java.io.PrintWriter out, String phase) {
         out.println(phase);
+        out.println("Content-Type listed " + response.getHeaderNames().contains("Content-Type"));
         out.println("X-Outside listed " + response.getHeaderNames().contains("X-Outside"));
-        for (String name : new String[] {"X-Bytes", "X-Mixed", "X-Outside", "X-Replaced", "X-Whitespace", "Set-Cookie"}) {
+        for (String name : new String[] {"cOntent-TyPe", "X-Bytes", "X-Mixed", "X-Outside", "X-Replaced", "X-Whitespace", "Set-Cookie"}) {
             out.print(name + " " + response.containsHeader(name) + " " + units(response.getHeader(name)));
             for (String field : response.getHeaders(name)) {
                 out.print(" [" + units(field) + "]");

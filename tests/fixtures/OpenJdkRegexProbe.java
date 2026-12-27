@@ -9,6 +9,17 @@ public class OpenJdkRegexProbe {
     }
 
     public static void main(String[] args) {
+        int canon = Pattern.CANON_EQ;
+        Matcher omega = Pattern.compile("(Ω)+", canon).matcher("xΩΩy");
+        check(8271919, Pattern.compile("Ω", canon).matcher("Ω").matches()
+                && Pattern.compile("Ω", canon).matcher("Ω").matches()
+                && Pattern.compile("K", canon).matcher("K").matches()
+                && Pattern.compile("K", canon).matcher("K").matches()
+                && !Pattern.compile("Ω").matcher("Ω").matches()
+                && !Pattern.compile("K", canon).matcher("Ｋ").matches()
+                && omega.find() && omega.start() == 1 && omega.end() == 3
+                && omega.group().equals("ΩΩ") && omega.group(1).equals("Ω"));
+
         Matcher changed = Pattern.compile("(a)").matcher("xax");
         changed.find();
         changed.usePattern(Pattern.compile("(x)"));

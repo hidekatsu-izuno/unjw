@@ -15,6 +15,13 @@ public final class IndependentServlet extends HttpServlet {
         return sum;
     }
 
+    // Keep a non-affine workload for testing suspended continuations.
+    private static int masked(int n, int scale, int seed, int mask) {
+        int sum = seed;
+        for (int i = 0; i < n; ++i) sum += (i ^ mask) * scale;
+        return sum;
+    }
+
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {
         int scale = Integer.parseInt(request.getParameter("scale"));
@@ -24,7 +31,9 @@ public final class IndependentServlet extends HttpServlet {
         }
         started++;
         int n = (scale & 1) == 0 ? 1 << 22 : 1 << 24;
-        int value = total(n, scale, scale);
+        String mask = request.getParameter("mask");
+        int value = mask == null ? total(n, scale, scale)
+                : masked(n, scale, scale, Integer.parseInt(mask));
         finished++;
         response.getWriter().write(Integer.toString(value));
     }

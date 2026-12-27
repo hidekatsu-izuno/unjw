@@ -1,6 +1,7 @@
 import java.io.*;
 import java.nio.*;
 import java.nio.charset.*;
+import java.util.Arrays;
 
 public class OpenJdkCodecProbe {
     static int failures;
@@ -60,6 +61,14 @@ public class OpenJdkCodecProbe {
     }
 
     public static void main(String[] args) throws Exception {
+        Charset windows = Charset.forName("x-windows-iso2022jp");
+        String symbols = "√∫⊥￢";
+        byte[] standard = {27,36,66, 0x22,0x65, 0x22,0x69, 0x22,0x5d, 0x22,0x4c, 27,40,66};
+        byte[] extended = {27,36,66, 0x2d,0x75, 0x2d,0x72, 0x2d,0x76, 0x7c,0x7b, 27,40,66};
+        check(6824780, Arrays.equals(symbols.getBytes(windows), standard)
+                && windows.newEncoder().encode(CharBuffer.wrap(symbols)).equals(ByteBuffer.wrap(standard))
+                && new String(standard, windows).equals(symbols)
+                && new String(extended, windows).equals(symbols));
         check(4744247, tail());
         Growing g = new Growing();
         try (Reader r = new InputStreamReader(g, "UTF-16")) {
@@ -72,7 +81,7 @@ public class OpenJdkCodecProbe {
                 && replace("x-ISO-2022-CN-GB") && replace("x-ISO-2022-CN-CNS"));
         byte[] sign = {(byte)0xfc, (byte)0xfb};
         check(6824785, new String(sign, "eucJP-Open").equals("￢")
-                && java.util.Arrays.equals("￢".getBytes("eucJP-Open"), sign)
+                && Arrays.equals("￢".getBytes("eucJP-Open"), sign)
                 && new String(new byte[]{(byte)0xa4, (byte)0xb2}, "eucJP-Open").equals("げ"));
         if (failures != 0) throw new AssertionError(failures);
     }

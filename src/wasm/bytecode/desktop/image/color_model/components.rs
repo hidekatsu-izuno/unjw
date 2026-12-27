@@ -418,13 +418,9 @@ fn pack<T: Read + Seek>(owner: Class, l: &mut Linker<T>, c: &mut Code) -> Result
     for (ty, desc) in [(0, "[B"), (1, "[S"), (3, "[I")] {
         let array = l.classes.load(desc)?;
         transfer(ty, l, c)?;
-        c.push(LocalGet(3));
-        if direct {
-            c.extend([RefTestNonNull(HeapType::Concrete(array)), I32Eqz]);
-        } else {
-            c.push(RefIsNull);
-        }
         c.extend([
+            LocalGet(3),
+            RefIsNull,
             If(E),
             LocalGet(N),
             ArrayNewDefault(array),

@@ -1352,7 +1352,10 @@ impl Method {
             (BeanDescriptor | LazyHandle, _) | (View, "destroy" | "handles") => {
                 locals = handles::emit(owner, n, class, array, l, c)?;
             }
-            (View, "unjwActiveBeans") => locals = bean_config::compact(class, array, c),
+            (View, "unjwActiveBeans") => {
+                let bean = l.builtin_instance(B(BeanDescriptor));
+                locals = bean_config::compact(class, array, bean, c);
+            }
             (View, "isUnsatisfied" | "isAmbiguous" | "isResolvable") => {
                 field(class, 1, 0, c);
                 match n {

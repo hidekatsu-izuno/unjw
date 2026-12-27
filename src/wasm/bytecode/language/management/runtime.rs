@@ -167,7 +167,10 @@ fn input_arguments<R: Read + Seek>(
     let list = linker
         .classes
         .load_builtin(Builtin::Collections(collections::Class::List));
-    let cache = linker.global(Value::Ref(list));
+    let cache = linker.builtin_global(
+        "java/lang/management/RuntimeMXBean/inputArguments",
+        Value::Ref(list),
+    );
     let as_list = reference(ARRAYS, "asList", "([Ljava/lang/Object;)Ljava/util/List;");
     let immutable = reference(
         COLLECTIONS,

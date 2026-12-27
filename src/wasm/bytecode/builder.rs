@@ -521,7 +521,7 @@ impl Method {
                 layout.copy(dest, W::I32Const(0), source, length, &mut code);
                 layout.store(VALUE, dest, &mut code);
                 layout.store(LENGTH, length, &mut code);
-                if sequence::reads_after_inflating(linker.classes.target_release()) {
+                if tracks_encoding(linker.classes.target_release()) {
                     sequence::track_encoding(
                         layout,
                         source,
@@ -540,7 +540,7 @@ impl Method {
                 locals.extend(append_char(
                     layout,
                     linker.exception(Builtin::OutOfMemoryError),
-                    sequence::reads_after_inflating(linker.classes.target_release()),
+                    linker.classes.target_release(),
                     &mut code,
                 ));
             }
@@ -580,8 +580,10 @@ impl Method {
                 locals.extend(append(
                     layout,
                     linker.exception(Builtin::OutOfMemoryError),
-                    sequence::reads_after_inflating(linker.classes.target_release())
+                    tracks_encoding(linker.classes.target_release())
                         && !matches!(self, Self::Append(Argument::Primitive(kind)) if kind != Primitive::Char),
+                    linker.classes.target_release() >= 25
+                        && matches!(self, Self::Append(Argument::String | Argument::Object)),
                     &mut code,
                 ));
             }
@@ -902,9 +904,19 @@ fn concrete_ref(type_index: u32) -> ValType {
     })
 }
 
-fn prepare_append_typed(
+fn prepare_append_typed(layout: Layout, locals: [u32; 6], code: &mut Vec<W<'static>>) {
+    prepare_typed_growth(layout, locals, None, code);
+}
+
+enum Inflation {
+    Character(u32),
+    Text { source: u32, length: u32 },
+}
+
+fn prepare_typed_growth(
     layout: Layout,
     [receiver, buffer, length, total, capacity, grown]: [u32; 6],
+    inflation: Option<Inflation>,
     code: &mut Vec<W<'static>>,
 ) {
     code.extend([
@@ -919,6 +931,26 @@ fn prepare_append_typed(
         W::If(BlockType::Empty),
         W::LocalGet(capacity),
         W::I32Const(2),
+    ]);
+    if let Some(input) = inflation {
+        // JDK 25 computes preferred growth in bytes using the new coder.
+        // When growth coincides with inflation, the preferred character
+        // capacity is old + 2 instead of twice old + 2. The old capacity
+        // stays on the stack, freeing its local for the scan cursor.
+        sequence::track_encoding(layout, buffer, W::I32Const(0), length, capacity, code);
+        code.extend([W::LocalGet(receiver), layout.get(UTF16), W::I32Eqz]);
+        match input {
+            Inflation::Character(unit) => code.extend([
+                W::LocalGet(unit), W::I32Const(255), W::I32GtU,
+            ]),
+            Inflation::Text { source, length } => {
+                sequence::track_encoding(layout, source, W::I32Const(0), length, capacity, code);
+                code.extend([W::LocalGet(receiver), layout.get(UTF16)]);
+            }
+        }
+        code.extend([W::I32And, W::I32Sub]);
+    }
+    code.extend([
         W::I32Mul,
         W::I32Const(2),
         W::I32Add,
@@ -950,7 +982,7 @@ fn prepare_append_typed(
 fn append_char(
     layout: Layout,
     oom: u32,
-    track_encoding: bool,
+    release: u16,
     code: &mut Vec<W<'static>>,
 ) -> [ValType; 6] {
     let (receiver, buffer, grown, length, total, capacity) = (2, 3, 4, 5, 6, 7);
@@ -963,9 +995,10 @@ fn append_char(
         W::I32Const(1),
     ]);
     checked_add(total, oom, code);
-    prepare_append_typed(
+    prepare_typed_growth(
         layout,
         [receiver, buffer, length, total, capacity, grown],
+        (release >= 25).then_some(Inflation::Character(1)),
         code,
     );
     code.extend([
@@ -977,7 +1010,7 @@ fn append_char(
         W::LocalGet(total),
         layout.set(LENGTH),
     ]);
-    if track_encoding {
+    if tracks_encoding(release) {
         code.extend([
             W::LocalGet(1),
             W::I32Const(255),
@@ -1000,34 +1033,18 @@ fn append_char(
     ]
 }
 
-fn append_int(layout: Layout, oom: u32, code: &mut Vec<W<'static>>) -> [ValType; 10] {
-    let (receiver, buffer, grown, digits, magnitude, counting, length, total, capacity, index) =
-        (2, 3, 4, 5, 6, 7, 8, 9, 10, 11);
+fn append_int(layout: Layout, oom: u32, code: &mut Vec<W<'static>>) -> [ValType; 9] {
+    let (receiver, buffer, grown, digits, magnitude, length, total, capacity, index) =
+        (2, 3, 4, 5, 6, 7, 8, 9, 10);
+    concat::integer::magnitude(1, code);
+    code.push(W::LocalSet(magnitude));
+    concat::integer::digits(magnitude, code);
     code.extend([
         W::LocalGet(1),
         W::I32Const(0),
         W::I32LtS,
-        W::LocalTee(digits),
-        W::If(BlockType::Result(ValType::I32)),
-        W::I32Const(0),
-        W::LocalGet(1),
-        W::I32Sub,
-        W::Else,
-        W::LocalGet(1),
-        W::End,
-        W::LocalTee(magnitude),
-        W::LocalSet(counting),
-        W::Loop(BlockType::Empty),
-        W::LocalGet(digits),
-        W::I32Const(1),
         W::I32Add,
         W::LocalSet(digits),
-        W::LocalGet(counting),
-        W::I32Const(10),
-        W::I32DivU,
-        W::LocalTee(counting),
-        W::BrIf(0),
-        W::End,
         W::LocalGet(0),
         W::RefCastNonNull(HeapType::Concrete(layout.class)),
         W::LocalTee(receiver),
@@ -1080,7 +1097,6 @@ fn append_int(layout: Layout, oom: u32, code: &mut Vec<W<'static>>) -> [ValType;
         concrete_ref(layout.class),
         concrete_ref(layout.chars),
         concrete_ref(layout.chars),
-        ValType::I32,
         ValType::I32,
         ValType::I32,
         ValType::I32,
@@ -1281,10 +1297,68 @@ fn append_floating<R: Read + Seek>(
     locals
 }
 
+pub(super) fn tracks_encoding(release: u16) -> bool {
+    release >= 25 || sequence::reads_after_inflating(release)
+}
+
+// Suffix and builder storage are distinct. Both the standalone method and
+// the inlined path can combine the Latin-1 check with the short copy.
+pub(super) fn copy_short(
+    [class, chars]: [u32; 2],
+    [receiver, buffer, length, suffix, added]: [u32; 5],
+    [cursor, bits, unit]: [u32; 3],
+    track_encoding: bool,
+    code: &mut Vec<W<'static>>,
+) {
+    if track_encoding {
+        code.extend([W::I32Const(0), W::LocalSet(bits)]);
+    }
+    code.extend([
+        W::I32Const(0),
+        W::LocalSet(cursor),
+        W::Block(BlockType::Empty),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(cursor),
+        W::LocalGet(added),
+        W::I32GeU,
+        W::BrIf(1),
+        W::LocalGet(buffer),
+        W::LocalGet(length),
+        W::LocalGet(cursor),
+        W::I32Add,
+        W::LocalGet(suffix),
+        W::LocalGet(cursor),
+        W::ArrayGetU(chars),
+    ]);
+    if track_encoding {
+        code.extend([W::LocalTee(unit), W::LocalGet(bits), W::I32Or, W::LocalSet(bits), W::LocalGet(unit)]);
+    }
+    code.extend([
+        W::ArraySet(chars),
+        W::LocalGet(cursor),
+        W::I32Const(1),
+        W::I32Add,
+        W::LocalSet(cursor),
+        W::Br(0),
+        W::End,
+        W::End,
+    ]);
+    if track_encoding {
+        code.extend([W::LocalGet(bits), W::I32Const(255), W::I32GtU, W::If(BlockType::Empty)]);
+        code.extend([
+            W::LocalGet(receiver),
+            W::I32Const(1),
+            W::StructSet { struct_type_index: class, field_index: UTF16 },
+        ]);
+        code.push(W::End);
+    }
+}
+
 fn append(
     layout: Layout,
     oom: u32,
     track_encoding: bool,
+    combined_growth: bool,
     code: &mut Vec<W<'static>>,
 ) -> [ValType; 9] {
     let (suffix, receiver, buffer, grown, added, length, total, capacity) =
@@ -1302,54 +1376,24 @@ fn append(
         W::LocalGet(added),
     ]);
     checked_add(total, oom, code);
-    prepare_append_typed(
+    prepare_typed_growth(
         layout,
         [receiver, buffer, length, total, capacity, grown],
+        combined_growth.then_some(Inflation::Text { source: suffix, length: added }),
         code,
     );
-    // On short appends combine the Latin-1 check and copy in one pass.
-    // The suffix comes from a String or a separate char[] and cannot
-    // overlap the private builder buffer. Reuse the growth temporaries.
+    // The short copy can reuse the growth temporaries.
     let (cursor, bits) = (capacity, 10);
     code.extend([
         W::LocalGet(added),
         W::I32Const(32),
         W::I32LeU,
         W::If(BlockType::Empty),
-        W::I32Const(0),
-        W::LocalSet(cursor),
-        W::Block(BlockType::Empty),
-        W::Loop(BlockType::Empty),
-        W::LocalGet(cursor),
-        W::LocalGet(added),
-        W::I32GeU,
-        W::BrIf(1),
-        W::LocalGet(buffer),
-        W::LocalGet(length),
-        W::LocalGet(cursor),
-        W::I32Add,
-        W::LocalGet(suffix),
-        W::LocalGet(cursor),
-        W::ArrayGetU(layout.chars),
     ]);
-    if track_encoding {
-        code.extend([W::LocalTee(total), W::LocalGet(bits), W::I32Or, W::LocalSet(bits), W::LocalGet(total)]);
-    }
-    code.extend([
-        W::ArraySet(layout.chars),
-        W::LocalGet(cursor),
-        W::I32Const(1),
-        W::I32Add,
-        W::LocalSet(cursor),
-        W::Br(0),
-        W::End,
-        W::End,
-    ]);
-    if track_encoding {
-        code.extend([W::LocalGet(bits), W::I32Const(255), W::I32GtU, W::If(BlockType::Empty)]);
-        sequence::set_utf16(layout, code);
-        code.push(W::End);
-    }
+    copy_short(
+        [layout.class, layout.chars], [receiver, buffer, length, suffix, added],
+        [cursor, bits, total], track_encoding, code,
+    );
     code.extend([
         W::Else,
         W::LocalGet(buffer),
@@ -1477,7 +1521,7 @@ fn append_char_range<R: Read + Seek>(
     }
     layout.copy_range(buffer, W::LocalGet(length), 1, W::LocalGet(2), 3, code);
     layout.store(LENGTH, total, code);
-    if sequence::reads_after_inflating(release) {
+    if tracks_encoding(release) {
         sequence::track_encoding(layout, 1, W::LocalGet(2), end, capacity, code);
     }
     code.push(W::LocalGet(0));
@@ -1539,7 +1583,7 @@ fn append_code_point<R: Read + Seek>(
     code.extend([W::ArraySet(layout.chars), W::End]);
     layout.store(VALUE, buffer, code);
     layout.store(LENGTH, total, code);
-    if sequence::reads_after_inflating(release) {
+    if tracks_encoding(release) {
         code.extend([
             W::LocalGet(1),
             W::I32Const(255),

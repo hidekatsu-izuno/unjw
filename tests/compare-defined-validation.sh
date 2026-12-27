@@ -25,6 +25,18 @@ elif [[ ${1:-} == --file-services ]]; then
     shift
     probe=DefinedFileServicesProbe
     bodies=(Reader)
+elif [[ ${1:-} == --class-bundle ]]; then
+    shift
+    probe=DefinedClassBundleProbe
+    bodies=(Reader Messages Missing Broken)
+elif [[ ${1:-} == --bundle-cache ]]; then
+    shift
+    probe=DefinedBundleCacheProbe
+    bodies=(Reader Peer)
+elif [[ ${1:-} == --shared-services ]]; then
+    shift
+    probe=DefinedSharedServicesProbe
+    bodies=(Reader)
 elif [[ ${1:-} == --runtime-services ]]; then
     shift
     probe=DefinedRuntimeServicesProbe
@@ -56,6 +68,9 @@ elif [[ ${1:-} == --order ]]; then
     release=8
 fi
 javac --release "$release" -Xlint:-options -d "$work/c" "tests/fixtures/$probe.java"
+if [[ $probe == DefinedBundleCacheProbe ]]; then
+    echo 'message=ok' >"$work/c/ProbeMessages.properties"
+fi
 if [[ $probe == DefinedFileServicesProbe ]]; then
     javac --release "$release" -d "$work/c" tests/fixtures/FileSystemsProbe.java
     mkdir -p "$work/c/META-INF/services"

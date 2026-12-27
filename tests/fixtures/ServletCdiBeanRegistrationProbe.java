@@ -39,6 +39,14 @@ public class ServletCdiBeanRegistrationProbe extends HttpServlet {
         public void add(@Observes AfterBeanDiscovery event, BeanManager manager) {
             String mode = System.getProperty("probe.mode", "group");
             if (mode.equals("off")) return;
+            if (mode.startsWith("rank")) {
+                int priority = Integer.parseInt(mode.substring(4));
+                event.addBean().read(manager.createAnnotatedType(Group.class))
+                    .beanClass(Group.class).alternative(true).priority(priority).scope(ApplicationScoped.class);
+                event.addBean().read(manager.createAnnotatedType(Second.class))
+                    .beanClass(Second.class).alternative(true).priority(100).scope(ApplicationScoped.class);
+                return;
+            }
             Class<? extends Metadata> type = mode.equals("second") ? Second.class : Group.class;
             event.addBean().read(manager.createAnnotatedType(type))
                 .beanClass(type).alternative(true).priority(2000).scope(ApplicationScoped.class);
@@ -50,6 +58,9 @@ public class ServletCdiBeanRegistrationProbe extends HttpServlet {
     public String result() {
         var selected = CDI.current().select(Metadata.class);
         if (!selected.isResolvable()) throw new AssertionError("metadata resolution");
+        var manager = CDI.current().getBeanManager();
+        var bean = manager.resolve(manager.getBeans(Metadata.class));
+        if (bean == null || !bean.getBeanClass().isInstance(injected)) throw new AssertionError("manager");
         return "group " + injected.next() + " " + selected.get().next();
     }
 

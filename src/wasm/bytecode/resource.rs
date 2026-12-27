@@ -224,7 +224,6 @@ const ENTRY_FLAGS: i32 = 2;
 const DIRECTORY_LISTING: i32 = 8;
 const BAD_JAR_URL: i32 = 16;
 const DIRECTORY_FILE: i32 = 32;
-const INVALID_JAR_UTF8: i32 = 64;
 const ENTRY_MODULE: i32 = 5;
 const ENTRY_ACCESS: i32 = 6;
 const ENTRY_JRT: i32 = 7;
@@ -1347,7 +1346,6 @@ pub(super) struct Table {
     directory: Option<DirectoryStream>,
     stat_base: i32,
     malformed_jar_url: Option<u32>,
-    invalid_jar_utf8: Option<(u32, u32)>,
     pub payload: i64,
     read: u32,
     copy: u32,
@@ -1617,7 +1615,6 @@ impl Table {
     pub fn build<R: Read + Seek>(linker: &mut Linker<R>) -> Result<Self> {
         let release = linker.classes.target_release();
         let mut has_bad_jar_url = false;
-        let mut invalid_jar_utf8 = false;
         let mut modules: BTreeMap<i32, Vec<i32>> = linker
             .classes
             .boot_module_names()
@@ -1976,10 +1973,6 @@ impl Table {
                                 flags |= DIRECTORY_LISTING;
                             } else if !zip {
                                 flags |= DIRECTORY_FILE;
-                            } else if child.is_none() && member.chars().any(|c| c.len_utf16() == 2)
-                            {
-                                invalid_jar_utf8 = true;
-                                flags |= INVALID_JAR_UTF8;
                             }
                             let source = if !zip {
                                 data.add_file_stat(
@@ -2049,9 +2042,7 @@ impl Table {
             if system_count == 1 && visible_count == 1 && hidden.is_empty() {
                 let index = *matches.last().unwrap() as usize;
                 let flags = data.entries[index + 2];
-                if flags & (DIRECTORY_LISTING | DIRECTORY_FILE | BAD_JAR_URL | INVALID_JAR_UTF8)
-                    == 0
-                {
+                if flags & (DIRECTORY_LISTING | DIRECTORY_FILE | BAD_JAR_URL) == 0 {
                     let start = records[row as usize] as usize;
                     linker.stream_ranges.insert(
                         names[start..].to_vec(),
@@ -2161,12 +2152,6 @@ impl Table {
         Ok(Self {
             directory,
             stat_base,
-            invalid_jar_utf8: invalid_jar_utf8.then(|| {
-                (
-                    linker.exception(Builtin::IllegalArgumentException),
-                    super::concat::word("Error decoding percent encoded characters", linker),
-                )
-            }),
             malformed_jar_url: has_bad_jar_url
                 .then(|| linker.exception(Builtin::MalformedURLException)),
             payload: payload.finish(&mut linker.resources)?,
@@ -2588,18 +2573,6 @@ impl Table {
         // A fragment or a Boot query can hide the !/ separator even
         // when the class loader successfully opened the backing JAR.
         self.check_jar_url(entry, direct, code);
-        // A loader stream bypasses JarURLConnection. Preserve its decode
-        // failure when the JAR URL contains encoded surrogate code units.
-        if let Some((error, detail)) = self.invalid_jar_utf8 {
-            self.int(self.entries, entry, ENTRY_FLAGS, code);
-            code.extend([
-                W::I32Const(INVALID_JAR_UTF8),
-                W::I32And,
-                W::If(BlockType::Empty),
-            ]);
-            exceptions::throw_new_with_message(error, W::Call(detail), code);
-            code.push(W::End);
-        }
         if let Some(directory) = self.directory {
             self.int(self.entries, entry, ENTRY_FLAGS, code);
             code.extend([

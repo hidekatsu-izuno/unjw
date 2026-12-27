@@ -283,6 +283,7 @@ impl Routing {
             paths.insert(pattern.as_bytes(), (start + offset) as i32);
             self.security.add_mapping(slot, &units);
             self.deployment.routes.push((slot, pattern));
+            self.fixed_paths.push(Default::default());
         }
         Ok(Vec::new())
     }

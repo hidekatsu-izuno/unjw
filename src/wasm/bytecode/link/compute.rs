@@ -347,14 +347,24 @@ pub(super) fn request_call(m: &MethodRef) -> bool {
         ("jakarta/servlet/http/HttpServlet", "<init>", "()V")
             | (
                 "jakarta/servlet/http/HttpServletRequest",
-                "getParameter",
+                "getParameter" | "getHeader",
                 "(Ljava/lang/String;)Ljava/lang/String;"
+            )
+            // Immutable request/transport values. Never transfer an object
+            // identifying a connection or an authenticated principal.
+            | (
+                "jakarta/servlet/http/HttpServletRequest",
+                "getServletPath" | "getMethod" | "getRequestURI" | "getQueryString"
+                | "getContextPath" | "getPathInfo" | "getProtocol" | "getScheme"
+                | "getServerName" | "getRemoteAddr" | "getLocalAddr",
+                "()Ljava/lang/String;"
             )
             | (
                 "jakarta/servlet/http/HttpServletRequest",
-                "getServletPath" | "getMethod",
-                "()Ljava/lang/String;"
+                "getServerPort" | "getRemotePort" | "getLocalPort",
+                "()I"
             )
+            | ("jakarta/servlet/http/HttpServletRequest", "isSecure", "()Z")
             | (
                 "jakarta/servlet/http/HttpServletResponse",
                 "getWriter",

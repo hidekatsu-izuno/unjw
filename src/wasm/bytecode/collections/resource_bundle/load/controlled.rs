@@ -35,7 +35,7 @@ pub(super) fn request<R: Read + Seek>(
     let arg = params.len() as u32;
     params.push(Value::Ref(policy));
     let mut code = Vec::new();
-    if !matches!(scope, Scope::Archive) {
+    if !matches!(scope, Scope::Archive | Scope::Defined(_)) {
         exceptions::throw_new_with_message(
             linker.exception(Builtin::UnsupportedOperationException),
             W::Call(concat::word(
@@ -64,10 +64,10 @@ pub(super) fn request<R: Read + Seek>(
         code.extend([W::Call(default), W::LocalSet(REQUESTED)]);
     }
     if request != Request::LoaderControl {
-        let app = linker.application_loader();
-        code.extend([W::Call(linker.loader(app)), W::LocalSet(LOADER)]);
+        code.extend(scope.caller_loader(linker)?);
+        code.push(W::LocalSet(LOADER));
     }
-    loader::exact_hit(linker, &mut code)?;
+    loader::exact_hit(scope, linker, &mut code)?;
     let formats = virtual_call(
         CONTROL,
         "getFormats",
@@ -88,7 +88,7 @@ pub(super) fn request<R: Read + Seek>(
     )?;
     let size = call(linker, List, "size", "()I")?;
     let item = call(linker, List, "get", "(I)Ljava/lang/Object;")?;
-    let lookup = linker.bundle_candidate(Scope::Controlled);
+    let lookup = linker.bundle_candidate(Scope::Controlled(scope.defined()));
     let root = linker.object_constant(LOCALE, "ROOT").index;
     let equals = virtual_call(LOCALE, "equals", LOCALE_EQUALS, linker)?;
     code.extend([

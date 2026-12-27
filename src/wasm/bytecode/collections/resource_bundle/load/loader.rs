@@ -58,6 +58,20 @@ fn cache_value<R: Read + Seek>(entry: u32, linker: &mut Linker<R>, code: &mut Ve
     ]);
 }
 
+// Unnamed modules are identified by their defining loader, including when
+// the caller explicitly asks a different loader to locate the bundle.
+// Named modules use the linked module name literal. Java 8 has no caller key.
+fn caller_key<R: Read + Seek>(scope: Scope, linker: &mut Linker<R>) -> Result<Vec<W<'static>>> {
+    if linker.classes.target_release() < 9 {
+        return Ok(vec![W::RefNull(NULL_REF)]);
+    }
+    let name = scope.caller_name(linker);
+    if name.is_empty() {
+        return scope.caller_loader(linker);
+    }
+    Ok(vec![W::Call(concat::word(&name, linker))])
+}
+
 pub(super) fn clear<R: Read + Seek>(
     scope: Scope,
     explicit: bool,
@@ -92,8 +106,8 @@ pub(super) fn clear<R: Read + Seek>(
     {
         let by_loader = explicit || linker.classes.target_release() < 9;
         if by_loader && !explicit {
-            let app = linker.application_loader();
-            code.extend([W::Call(linker.loader(app)), W::LocalSet(0)]);
+            code.extend(scope.caller_loader(linker)?);
+            code.push(W::LocalSet(0));
         }
         let entry = linker.builtin_instance(Builtin::Collections(BundleCacheEntry));
         let cache = linker.loader_bundle_cache(entry);
@@ -113,10 +127,8 @@ pub(super) fn clear<R: Read + Seek>(
             code.extend([W::LocalGet(0), W::RefEq]);
         } else {
             code.extend(get(entry, CACHE_CALLER, CURRENT));
-            code.extend([
-                W::Call(concat::word(&scope.caller_name(linker), linker)),
-                W::Call(linker.string_equals()),
-            ]);
+            code.extend(caller_key(scope, linker)?);
+            code.push(W::RefEq);
         }
         code.extend([
             W::If(BlockType::Empty),
@@ -155,7 +167,7 @@ pub(super) fn clear<R: Read + Seek>(
 
 fn matches_key<R: Read + Seek>(
     entry: u32,
-    caller: u32,
+    caller: &[W<'static>],
     [row, loader, base, locale]: [u32; 4],
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
@@ -164,9 +176,10 @@ fn matches_key<R: Read + Seek>(
     let locale_equals = virtual_call(LOCALE, "equals", LOCALE_EQUALS, linker)?;
     code.push(W::LocalGet(loader));
     code.extend(get(entry, CACHE_LOADER, row));
-    code.extend([W::RefEq, W::Call(caller)]);
+    code.push(W::RefEq);
+    code.extend_from_slice(caller);
     code.extend(get(entry, CACHE_CALLER, row));
-    code.extend([W::Call(equals), W::I32And, W::LocalGet(base)]);
+    code.extend([W::RefEq, W::I32And, W::LocalGet(base)]);
     code.extend(get(entry, CACHE_BASE, row));
     code.extend([W::Call(equals), W::I32And, W::LocalGet(locale)]);
     code.extend(get(entry, CACHE_LOCALE, row));
@@ -190,6 +203,7 @@ fn clock<R: Read + Seek>(linker: &mut Linker<R>) -> Result<u32> {
 // each parent before returning, since a parent may expire before its child.
 // Classpath requests share argument slots 0..2 and scratch slots 4..6.
 pub(super) fn exact_hit<R: Read + Seek>(
+    scope: Scope,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<()> {
@@ -199,7 +213,7 @@ pub(super) fn exact_hit<R: Read + Seek>(
     let entry = linker.builtin_instance(Builtin::Collections(BundleCacheEntry));
     let cache = linker.loader_bundle_cache(entry);
     let bundle = linker.classes.load_builtin(BUNDLE);
-    let caller = concat::word("", linker);
+    let empty = concat::word("", linker);
     let locale = linker.classes.load_builtin(LOCALE);
     code.push(W::Block(BlockType::Empty));
     // A script-only candidate can also be an intermediate node in a
@@ -208,14 +222,14 @@ pub(super) fn exact_hit<R: Read + Seek>(
     // reusable when their parent matches, including implied Chinese regions.
     code.extend(get(locale, 1, 1)); // script
     code.extend([
-        W::Call(caller), // empty string
+        W::Call(empty),
         W::Call(linker.string_equals()),
         W::I32Eqz,
         W::If(BlockType::Empty),
     ]);
     code.extend(get(locale, 2, 1)); // country
     code.extend([
-        W::Call(caller),
+        W::Call(empty),
         W::Call(linker.string_equals()),
         W::BrIf(1),
         W::End,
@@ -229,7 +243,8 @@ pub(super) fn exact_hit<R: Read + Seek>(
         W::RefIsNull,
         W::If(BlockType::Result(ValType::I32)),
     ]);
-    matches_key(entry, caller, [ROW, 2, 0, 1], linker, code)?;
+    let caller = caller_key(scope, linker)?;
+    matches_key(entry, &caller, [ROW, 2, 0, 1], linker, code)?;
     code.push(W::Else);
     cached(entry, ROW, linker, code);
     code.extend([
@@ -291,7 +306,7 @@ pub(super) fn exact_hit<R: Read + Seek>(
 fn check_publication<R: Read + Seek>(
     entry: u32,
     cache: u32,
-    caller: u32,
+    caller: &[W<'static>],
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<()> {
@@ -369,7 +384,7 @@ pub(in crate::wasm::bytecode) fn candidate<R: Read + Seek>(
     let loader = linker.classes.load_builtin(Builtin::ClassLoader);
     let entry = linker.builtin_instance(Builtin::Collections(BundleCacheEntry));
     let cache = linker.bundle_cache(scope, entry);
-    let caller = concat::word(&scope.caller_name(linker), linker);
+    let caller = caller_key(scope, linker)?;
     let mut code = vec![
         W::Block(BlockType::Empty),
         W::GlobalGet(cache),
@@ -383,16 +398,16 @@ pub(in crate::wasm::bytecode) fn candidate<R: Read + Seek>(
     ];
     matches_key(
         entry,
-        caller,
+        &caller,
         [ENTRY, LOADER, BASE_NAME_ARG, LOCALE_ARG],
         linker,
         &mut code,
     )?;
     code.push(W::If(BlockType::Empty));
-    let controlled = scope == Scope::Controlled;
+    let controlled = matches!(scope, Scope::Controlled(_));
     let clock = if matches!(
         scope,
-        Scope::Archive | Scope::Controlled | Scope::Explicit(None)
+        Scope::Archive | Scope::Controlled(_) | Scope::Explicit(None) | Scope::Defined(_)
     ) {
         Some(clock(linker)?)
     } else {
@@ -432,7 +447,7 @@ pub(in crate::wasm::bytecode) fn candidate<R: Read + Seek>(
     code.push(W::Block(BlockType::Empty));
     if controlled {
         try_formats(linker, &mut code)?;
-    } else if !matches!(scope, Scope::Explicit(_)) {
+    } else if !matches!(scope, Scope::Explicit(_) | Scope::Defined(_)) {
         indexed(scope, linker, &mut code)?;
     } else {
         for properties in [false, true] {
@@ -529,7 +544,12 @@ pub(in crate::wasm::bytecode) fn candidate<R: Read + Seek>(
     } else {
         code.extend([W::I64Const(-2), W::LocalSet(TTL)]);
     }
-    check_publication(entry, cache, caller, linker, &mut code)?;
+    check_publication(entry, cache, &caller, linker, &mut code)?;
+    // Only a cache shared across images can expose a new receiver. Publishing
+    // a module-local class would route its overrides through a different image.
+    if !matches!(scope, Scope::Module { .. } | Scope::Named(_)) {
+        linker.publish_shared_object(FOUND, &mut code);
+    }
     {
         code.extend([
             W::LocalGet(ENTRY),
@@ -566,8 +586,8 @@ pub(in crate::wasm::bytecode) fn candidate<R: Read + Seek>(
         W::RefNull(wasm_encoder::HeapType::EXTERN),
         W::GlobalGet(cache),
         W::LocalGet(LOADER),
-        W::Call(caller),
     ]);
+    code.extend(caller);
     code.extend([W::LocalGet(FORMAT), W::LocalGet(TIME), W::LocalGet(TTL)]);
     code.extend([W::StructNew(entry), W::LocalSet(ENTRY)]);
     cache_value(entry, linker, &mut code);

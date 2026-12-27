@@ -11,9 +11,9 @@ use indexmap::{IndexMap, IndexSet};
 use unjw::wasm::archive_runtime::{Import, MODULE, servlet_parameters as abi};
 use wasmtime::{ArrayRef, ArrayRefPre, Caller, EqRef, Linker, Result, Rooted, StructRef, Val};
 
-use super::{Exchange, GuestArray, Host, active, char_array, multipart, read_all, string};
+use super::{Exchange, GuestArray, Host, active, char_array_from_slice, multipart, read_all, string};
 use crate::runtime_cli::archive::{
-    TextEncoding, http::charset_parameter, object::PayloadAllocator,
+    TextEncoding, http::{charset_parameter, utf16_text}, object::PayloadAllocator,
 };
 
 pub(super) const MAX_POST_BYTES: i32 = 2 * 1024 * 1024;
@@ -72,6 +72,9 @@ enum Input {
 enum State {
     #[default]
     Initial,
+    // A scalar lookup validated the original UTF-8 query,
+    // but the index is deferred until another parameter operation needs it.
+    QueryValidated,
     Reading,
     Complete(std::result::Result<Arc<Parsed>, Failure>),
 }
@@ -155,7 +158,10 @@ impl RequestParameters {
     }
 
     fn set_encoding(&mut self, encoding: Option<String>) -> i32 {
-        if self.has_reader() || !matches!(self.state, State::Initial) {
+        // Tomcat exposes a later encoding change until getReader(). The
+        // cached parameters retain their values, and deferred query parsing
+        // always uses UTF-8 independently of the body encoding.
+        if self.has_reader() || matches!(self.state, State::Reading) {
             return abi::OK;
         }
         if encoding
@@ -171,10 +177,7 @@ impl RequestParameters {
     pub(super) fn form_encoding(&self) -> TextEncoding {
         self.explicit_encoding()
             .and_then(TextEncoding::open)
-            .or_else(|| {
-                let label = String::from_utf16(self.default_encoding.as_deref()?).ok()?;
-                TextEncoding::open(&label)
-            })
+            .or_else(|| self.default_encoding.as_deref().and_then(TextEncoding::open_utf16))
             .unwrap_or(TextEncoding::Latin1)
     }
 
@@ -267,7 +270,9 @@ fn parse_request(caller: &mut Caller<'_, Host>, token: i64, rest: bool) -> Resul
     let Some(exchange) = active(caller, token) else {
         return Ok(());
     };
-    if !matches!(exchange.parameters_state.state, State::Initial) || exchange.multipart.reading() {
+    if !matches!(exchange.parameters_state.state, State::Initial | State::QueryValidated)
+        || exchange.multipart.reading()
+    {
         return Ok(());
     }
     let mut parsed = Parsed::default();
@@ -402,7 +407,7 @@ type Layer = (Arc<ParameterView>, Arc<Parsed>);
 fn layers(exchange: &Exchange) -> std::result::Result<Vec<Layer>, Failure> {
     let state = &exchange.parameters_state;
     let base = match &state.state {
-        State::Initial | State::Reading => return Err(Failure::Reentrant),
+        State::Initial | State::QueryValidated | State::Reading => return Err(Failure::Reentrant),
         State::Complete(result) => result.as_ref().map_err(|&failure| failure)?,
     };
     let mut count = base.count;
@@ -628,6 +633,27 @@ fn rest_values(exchange: &Exchange, mode: i32, name: &str) -> Vec<String> {
 
 // A dispatch wrapper can expose a modified parameter map. Only the
 // original view can read the parsed values directly.
+// Plain queries are already UTF-8. Check the entire input even after a
+// match, since a malformed later pair invalidates the whole request. Any
+// escaping or invalid syntax delegates to the regular parser with its
+// existing error precedence and limits.
+fn plain_first<'a>(query: &'a str, name: Option<&str>) -> Option<Option<&'a str>> {
+    if query.as_bytes().contains(&b'%') || query.as_bytes().contains(&b'+') {
+        return None;
+    }
+    let mut first = None;
+    for (i, pair) in query.split('&').filter(|pair| !pair.is_empty()).enumerate() {
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        if key.is_empty() || i >= MAX_PARAMETERS {
+            return None;
+        }
+        if first.is_none() && Some(key) == name {
+            first = Some(value);
+        }
+    }
+    Some(first)
+}
+
 fn first(
     mut caller: Caller<'_, Host>,
     token: i64,
@@ -639,7 +665,21 @@ fn first(
     {
         return Ok((abi::USE_MAP, None));
     }
+    let mut scratch = [0; 64];
     let name = name.map(|name| string(&mut caller, &name)).transpose()?;
+    if let Some(exchange) = active(&mut caller, token)
+        && matches!(exchange.parameters_state.state, State::Initial)
+        && !exchange.request_headers.contains_key(header::CONTENT_TYPE)
+        && !exchange.multipart.reading()
+        && let Some(value) = plain_first(exchange.original_query().unwrap_or_default(), name.as_deref())
+    {
+        let value = value.map(|text| utf16_text(text, &mut scratch));
+        exchange.parameters_state.state = State::QueryValidated;
+        let result = value
+            .map(|units| char_array_from_slice(&mut caller, &chars, &units))
+            .transpose()?;
+        return Ok((abi::OK, result));
+    }
     parse(&mut caller, token)?;
     let Some(exchange) = active(&mut caller, token) else {
         return Ok((abi::OK, None));
@@ -651,10 +691,10 @@ fn first(
     };
     let value = name.and_then(|key| parsed.values.get(&key))
         .and_then(|values| values.first())
-        .map(|text| text.encode_utf16().collect::<Vec<_>>());
-    let result = value.map(|units| super::archive::http::char_array_from_slice(
-        &mut caller, &chars, &units
-    )).transpose()?;
+        .map(|text| utf16_text(text, &mut scratch));
+    let result = value
+        .map(|units| char_array_from_slice(&mut caller, &chars, &units))
+        .transpose()?;
     Ok((abi::OK, result))
 }
 
@@ -834,7 +874,8 @@ pub(super) fn text_value(
     chars: &GuestArray,
     text: &str,
 ) -> Result<Rooted<StructRef>> {
-    let chars = char_array(caller, chars, text.encode_utf16())?;
+    let mut scratch = [0; 64];
+    let chars = char_array_from_slice(caller, chars, &utf16_text(text, &mut scratch))?;
     PayloadAllocator::allocate(caller, allocator, &[Val::AnyRef(Some(chars.into()))])
 }
 
@@ -870,4 +911,18 @@ pub(super) fn request_encoding(headers: &hyper::HeaderMap) -> Option<String> {
             )
         });
     charset_parameter(&value).map(str::to_owned)
+}
+
+#[test]
+fn plain_lookup_validates_all_fields_before_returning() {
+    assert_eq!(plain_first("&&x=a=b&x=c", Some("x")), Some(Some("a=b")));
+    assert_eq!(plain_first("q&x", Some("x")), Some(Some("")));
+    assert_eq!(plain_first("x=y", Some("absent")), Some(None));
+    for query in ["x=ok&=bad", "x=ok&y=%", "x=a+b", "x=%20"] {
+        assert_eq!(plain_first(query, Some("x")), None);
+    }
+    let mut query = "x=1&".repeat(MAX_PARAMETERS);
+    assert_eq!(plain_first(&query, Some("x")), Some(Some("1")));
+    query.push_str("y=2");
+    assert_eq!(plain_first(&query, Some("x")), None);
 }

@@ -35,9 +35,17 @@ pub(super) fn native<R: Read + Seek>(
     const PORT: u32 = 3;
     const BYTES: u32 = 4;
     const OBJECT: u32 = 5;
-    let attempted = linker.global(Value::Int);
+    // The descriptor belongs to the guest. A second image must observe the
+    // same channel even after close, and must not probe stdin again on a miss.
+    let attempted = linker.builtin_global(
+        "java/nio/channels/spi/SelectorProvider/inheritedAttempted",
+        Value::Int,
+    );
     let object = linker.classes.load_builtin(Builtin::Object);
-    let channel = linker.global(Value::Ref(object));
+    let channel = linker.builtin_global(
+        "java/nio/channels/spi/SelectorProvider/inheritedChannel",
+        Value::Ref(object),
+    );
     let server_class = linker.classes.load_builtin(builtin(NativeServer));
     let socket_class = linker.classes.load_builtin(builtin(Native));
     linker.reflect_allocate(server_class)?;

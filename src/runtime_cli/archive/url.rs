@@ -63,7 +63,7 @@ pub(super) fn link<T: 'static>(
             let base = string(&mut caller, &file)?;
             let spec = super::http::units(&mut caller, &spec)?;
             let tail = String::from_utf16_lossy(spec.get(start as usize..).unwrap_or_default());
-            let address = resolve_jar(&base, tail.trim_end_matches(|c| c <= ' '));
+            let address = resolve_jar_reference(&base, tail.trim_end_matches(|c| c <= ' '));
             char_array(&mut caller, &file, address.encode_utf16())
         },
     )?;
@@ -571,12 +571,24 @@ fn loader_resource(address: &str, name: &str) -> Option<(String, String)> {
     Some((format!("{archive}!/"), decode_path(entry)?))
 }
 
+// A pathless URL reference keeps the entry verbatim, including dot segments.
+// Class loader resource names, in contrast, are literal entry paths.
+fn resolve_jar_reference(base: &str, spec: &str) -> String {
+    if spec.is_empty() || spec.starts_with('#') {
+        return format!("jar:{base}{spec}");
+    }
+    if spec.starts_with('?')
+        && let Some((archive, entry)) = base.rsplit_once("!/")
+    {
+        let path = entry.split_once('?').map_or(entry, |(path, _)| path);
+        return format!("jar:{archive}!/{path}{spec}");
+    }
+    resolve_jar(base, spec)
+}
+
 // Resolve only the entry. The enclosing archive may itself contain slashes
 // and dot segments, and percent escapes belong to JarURLConnection.
 fn resolve_jar(base: &str, spec: &str) -> String {
-    if spec.starts_with('#') {
-        return format!("jar:{base}{spec}");
-    }
     let Some((archive, entry)) = base.rsplit_once("!/") else {
         return "jar:".into();
     };

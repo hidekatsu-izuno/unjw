@@ -18,6 +18,19 @@ public class JsonValuesProbe {
         }
         System.out.println(text.toString().equals("[\"" + payload + "\",42]"));
         JsonObject root = Json.createReader(new StringReader("{\"a/b\":[\"玉\",\"sky\"]}")).readObject();
+        JsonObject ordered = Json.createObjectBuilder().add("z", 42).add("玉", root).addNull("n").build();
+        java.util.Map<String, JsonValue> asMap = ordered;
+        for (var entry : asMap.entrySet()) {
+            System.out.println(entry.getKey() + "=" + entry.getValue().getValueType());
+        }
+        System.out.println(root.entrySet().iterator().next().getKey());
+        System.out.println(ordered.keySet().size() + " " + ordered.values().size());
+        try {
+            ordered.entrySet().iterator().next().setValue(JsonValue.TRUE);
+            throw new AssertionError("mutable entry");
+        } catch (UnsupportedOperationException expected) {
+            System.out.println("immutable entry");
+        }
         JsonArray values = root.getJsonArray("a/b");
         JsonString first = (JsonString) root.getValue("/a~1b/0");
         System.out.println(first.getChars().length() + " " + first.getString());

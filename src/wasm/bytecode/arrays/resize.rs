@@ -79,8 +79,6 @@ impl Method {
         let destination = size + 1;
         let available = size + 2;
         let release = linker.classes.target_release();
-        // Java 21 checks the endpoints before subtracting them for primitive ranges.
-        let compare_range_ends = self.range && primitive.is_some() && release == 21;
         if matches!(self.target, Target::Original) {
             original_nonnull(true, linker, code);
         } else if primitive.is_some() && release >= 21 {
@@ -94,7 +92,7 @@ impl Method {
         }
 
         if self.range {
-            range_size(compare_range_ends, size, destination, linker, code)?;
+            check_range_order(destination, linker, code)?;
         } else {
             code.extend([W::LocalGet(START), W::LocalSet(size)]);
         }
@@ -112,7 +110,7 @@ impl Method {
             exceptions::check_nonnull(code, destination, null);
             code.push(W::Drop);
         }
-        if !self.range || compare_range_ends {
+        if !self.range {
             if release >= 11 {
                 check_size(size, destination, linker, code)?;
             } else {
@@ -123,6 +121,38 @@ impl Method {
                 );
             }
         }
+        if !matches!(self.target, Target::Original) {
+            original_nonnull(false, linker, code);
+        }
+        code.extend([
+            W::LocalGet(SOURCE),
+            W::RefCastNonNull(ARRAY_HEAP),
+            W::ArrayLen,
+        ]);
+        code.push(W::LocalSet(available));
+        if self.range {
+            // An unsigned comparison also rejects negative starts. Validate before
+            // subtracting or allocating, even when the mathematical length exceeds i32.
+            code.extend([
+                W::LocalGet(START),
+                W::LocalGet(available),
+                W::I32GtU,
+                W::If(BlockType::Empty),
+            ]);
+            code.extend(exceptions::throw_new(
+                linker.exception(Builtin::ArrayIndexOutOfBoundsException),
+            ));
+            code.push(W::End);
+            for (end, result) in [(END, size), (available, available)] {
+                code.extend([
+                    W::LocalGet(end),
+                    W::LocalGet(START),
+                    W::I32Sub,
+                    W::LocalSet(result),
+                ]);
+            }
+        }
+
         if let Some(array) = primitive {
             code.extend([W::LocalGet(size), W::ArrayNewDefault(array)]);
         } else if specified {
@@ -142,19 +172,6 @@ impl Method {
             ]);
         }
         code.push(W::LocalSet(destination));
-        if !matches!(self.target, Target::Original) {
-            original_nonnull(false, linker, code);
-        }
-        code.extend([
-            W::LocalGet(SOURCE),
-            W::RefCastNonNull(ARRAY_HEAP),
-            W::ArrayLen,
-        ]);
-        if self.range {
-            code.extend([W::LocalGet(START), W::I32Sub]);
-        }
-        code.push(W::LocalSet(available));
-
         let position = if self.range {
             W::LocalGet(START)
         } else {
@@ -162,10 +179,6 @@ impl Method {
         };
         if let Some(array) = primitive {
             let heap = HeapType::Concrete(array);
-            if self.range {
-                let bounds = linker.exception(Builtin::ArrayIndexOutOfBoundsException);
-                primitive_bounds(available, bounds, code);
-            }
             code.extend([
                 W::LocalGet(destination),
                 W::RefCastNonNull(heap),
@@ -244,9 +257,7 @@ pub(super) fn integer_text<R: Read + Seek>(linker: &mut Linker<R>) -> Result<u32
     )
 }
 
-fn range_size<R: Read + Seek>(
-    compare_ends: bool,
-    size: u32,
+fn check_range_order<R: Read + Seek>(
     detail: u32,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
@@ -256,15 +267,6 @@ fn range_size<R: Read + Seek>(
     code.extend([
         W::LocalGet(END),
         W::LocalGet(START),
-        W::I32Sub,
-        W::LocalSet(size),
-    ]);
-    if compare_ends {
-        code.extend([W::LocalGet(END), W::LocalGet(START)]);
-    } else {
-        code.extend([W::LocalGet(size), W::I32Const(0)]);
-    }
-    code.extend([
         W::I32LtS,
         W::If(BlockType::Empty),
         W::LocalGet(START),
@@ -306,19 +308,4 @@ fn check_size<R: Read + Seek>(
     );
     code.push(W::End);
     Ok(())
-}
-
-fn primitive_bounds(available: u32, exception: u32, code: &mut Vec<W<'static>>) {
-    code.extend([
-        W::LocalGet(START),
-        W::I32Const(0),
-        W::I32LtS,
-        W::LocalGet(available),
-        W::I32Const(0),
-        W::I32LtS,
-        W::I32Or,
-        W::If(BlockType::Empty),
-    ]);
-    code.extend(exceptions::throw_new(exception));
-    code.push(W::End);
 }

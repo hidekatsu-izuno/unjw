@@ -50,7 +50,14 @@ public final class ParallelThreadProbe extends Thread {
         data[0] = total;
         data[data.length - 1] = index;
         int subtotal = sum(data, index);
-        result = dot(data, data, data.length, subtotal, index);
+        // Cover both aliasing and distinct right operands after suspension.
+        int[] right = data;
+        if ((index & 1) == 0) {
+            right = new int[data.length];
+            right[0] = -index;
+            right[right.length - 1] = Integer.MAX_VALUE;
+        }
+        result = dot(data, right, data.length, subtotal, index);
         if (local.get() != index || Thread.currentThread() != this) throw new AssertionError();
         synchronized (ParallelThreadProbe.class) {
             completed++;

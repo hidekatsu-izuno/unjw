@@ -297,9 +297,10 @@ pub(super) fn sample<T: Read + Seek>(
         c.extend([LocalGet(shift), I32ShrU, LocalSet(mask)]);
     } else {
         check(RANGE, l, c);
-        c.push(I32Const(1));
+        // Shift by zero for a full 32-bit pixel. Wasm masks shift counts to 5 bits.
+        c.extend([I32Const(-1), I32Const(32)]);
         read(class, BITS, c);
-        c.extend([I32Shl, I32Const(1), I32Sub, LocalSet(mask)]);
+        c.extend([I32Sub, I32ShrU, LocalSet(mask)]);
         read(class, WORD, c);
         read(class, START, c);
         c.push(LocalGet(1));

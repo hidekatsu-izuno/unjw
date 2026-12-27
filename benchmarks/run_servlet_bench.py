@@ -235,9 +235,38 @@ def run_server_suite(label, cmd, port):
         stop_server(proc)
 
 
-def trace_dispatch(cmd, port):
+def trace_host_calls(cmd, port):
+    # A single connection at a time keeps the host log in request order.
+    paths = ["/ping", "/json?n=1", "/json?n=20", "/json?n=200",
+             "/compute?n=1000", "/compute?n=50000", "/compute?n=500000"]
+    log = WORK / "host-calls.log"
+    with log.open("wb") as stream:
+        proc = subprocess.Popen(cmd, stdout=stream, stderr=stream)
+        try:
+            wait_for_server_ready(proc, port)
+            for path in paths * 3:  # two warm-up rounds for lazy class resolution
+                status, _, body = fetch_body(port, path)
+                assert status == 200 and body, (path, status)
+        finally:
+            stop_server(proc)
+    lines = [line.split()[2:] for line in log.read_text().splitlines()
+             if line.startswith("unjw host-calls ")]
+    assert len(lines) == 3 * len(paths) + 1, log.read_text()
+    report = {}
+    for path, entries in zip(paths, lines[-len(paths):], strict=True):
+        counts = {}
+        for entry in entries:
+            name, count = entry.rsplit("=", 1)
+            counts[name] = counts.get(name, 0) + int(count)
+        report[path] = counts
+        print(path, sum(counts.values()), counts)
+    (RESULTS / "servlet_host_calls.json").write_text(json.dumps(report, indent=2))
+
+
+def trace_dispatch(cmd, port, clients=4):
     from servlet_phases import dispatch_phases
 
+    measurements = {}
     log = WORK / "dispatch.log"
     with log.open("wb") as stream:
         proc = subprocess.Popen(cmd, stdout=stream, stderr=stream)
@@ -245,21 +274,73 @@ def trace_dispatch(cmd, port):
             wait_for_server_ready(proc, port)
             for path in ["/ping", "/json?n=20", "/compute?n=50000", "/static/sample.txt"]:
                 offset = log.stat().st_size
-                result = run_http_bench(port, path, 4, 500)
+                result = run_http_bench(port, path, clients, 2000 // clients)
                 assert result["ok"] == 2000 and result["err"] == 0, result
                 phases = dispatch_phases(log, offset)
+                measurements[path] = phases
                 print(path, "median_p99_us", phases)
         finally:
             stop_server(proc)
+    name = "servlet_phases.json" if clients == 4 else f"servlet_phases_c{clients}.json"
+    (RESULTS / name).write_text(json.dumps(measurements, indent=2))
 
 
-def server_cpu_seconds(pid):
+def server_cpu_ticks(pid):
     # Process totals include all Java, I/O and compute threads, excluding
     # the separate load generator. comm can contain spaces or parentheses.
     if not sys.platform.startswith("linux"):
         return None
     fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
-    return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+    return int(fields[11]), int(fields[12])
+
+
+def server_cpu_seconds(pid):
+    ticks = server_cpu_ticks(pid)
+    return None if ticks is None else sum(ticks) / os.sysconf("SC_CLK_TCK")
+
+
+def server_switches(pid):
+    # The process status file only counts the thread group leader. Match
+    # tasks by TID and start tick, excluding threads that start or disappear.
+    counts = {}
+    if sys.platform.startswith("linux"):
+        for task in Path(f"/proc/{pid}/task").iterdir():
+            try:
+                start = (task / "stat").read_text().rsplit(")", 1)[1].split()[19]
+                status = dict(line.split(":", 1) for line in (task / "status").read_text().splitlines())
+                counts[task.name, start] = (int(status["voluntary_ctxt_switches"]),
+                                            int(status["nonvoluntary_ctxt_switches"]),
+                                            status["Name"].strip())
+            except (FileNotFoundError, ProcessLookupError):
+                continue
+    return counts
+
+
+def record_server_cost(trial, pid, before, switches, wall, total):
+    if before is None:
+        return
+    ticks = server_cpu_ticks(pid)
+    scale = 1e6 / (os.sysconf("SC_CLK_TCK") * total)
+    user, system = ((end - start) * scale for end, start in zip(ticks, before))
+    trial["server_user_us_per_request"] = user
+    trial["server_system_us_per_request"] = system
+    trial["server_cpu_us_per_request"] = user + system
+    trial["server_cpus"] = (user + system) * total / (1e6 * wall)
+    after = server_switches(pid)
+    common = switches.keys() & after.keys()
+    trial["server_unmatched_threads"] = len(switches.keys() ^ after.keys())
+    # Report group totals by Linux thread name, combining numbered workers.
+    # Only group on the final name. Renaming does not create another task.
+    groups = {}
+    for key in common:
+        group = re.sub(r"[- ]?[0-9]+$", "", after[key][2])
+        pair = groups.setdefault(group, [0, 0])
+        for i in range(2):
+            pair[i] += after[key][i] - switches[key][i]
+    trial["server_switches_by_thread_name"] = groups
+    for i, name in enumerate(("voluntary", "involuntary")):
+        count = sum(pair[i] for pair in groups.values())
+        trial[f"server_{name}_switches_per_request"] = count / total
 
 
 def compare_dynamic(servers, result_name):
@@ -285,14 +366,12 @@ def compare_dynamic(servers, result_name):
                 for order in ((1, 4, 16), (4, 16, 1), (16, 1, 4)):
                     for clients in order:
                         for path in paths:
-                            before = server_cpu_seconds(proc.pid)
+                            switches = server_switches(proc.pid)
+                            before = server_cpu_ticks(proc.pid)
                             start = time.perf_counter()
                             trial = run_http_bench(port, path, clients, total // clients)
                             wall = time.perf_counter() - start
-                            if before is not None:
-                                cpu = server_cpu_seconds(proc.pid) - before
-                                trial["server_cpu_us_per_request"] = cpu * 1e6 / total
-                                trial["server_cpus"] = cpu / wall
+                            record_server_cost(trial, proc.pid, before, switches, wall, total)
                             if trial["ok"] != total or trial["err"] or trial["bytes"] != len(expected[path]):
                                 raise RuntimeError(f"{name} trial failed: {trial}")
                             records.append(trial)
@@ -375,6 +454,10 @@ def main(dynamic=False, owner_control=False, diagnostic=None, result_name="servl
         diagnostic(*make_unjw_aot())
         return
 
+    if "UNJW_TRACE_HOST_CALLS" in os.environ:
+        trace_host_calls(*make_unjw_aot())
+        return
+
     if "UNJW_TRACE_COMPUTE" in os.environ:
         # Keep trace I/O out of benchmark scores and avoid filling a stderr pipe.
         trace_dispatch(*make_unjw_aot())
@@ -450,18 +533,27 @@ def main(dynamic=False, owner_control=False, diagnostic=None, result_name="servl
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--trace-clients", type=int, choices=(1, 4, 16), help="concurrency for UNJW_TRACE_COMPUTE")
     parser.add_argument("--dynamic", action="store_true", help="compare equal dynamic request counts")
     parser.add_argument("--owner-control", action="store_true", help="also measure the same Wasm without request isolation")
     parser.add_argument("--result-name", help="JSON filename in target/benchmarks for a separate dynamic experiment")
     args = parser.parse_args()
+    if args.trace_clients and "UNJW_TRACE_COMPUTE" not in os.environ:
+        parser.error("--trace-clients requires UNJW_TRACE_COMPUTE")
     if args.result_name is not None and (not args.dynamic or not re.fullmatch(r"[a-zA-Z0-9_-]+[.]json", args.result_name)):
         parser.error("--result-name requires --dynamic and a simple .json filename")
     if args.owner_control and not args.dynamic:
         parser.error("--owner-control requires --dynamic")
+    if "UNJW_TRACE_HOST_CALLS" in os.environ and (args.dynamic or "UNJW_TRACE_COMPUTE" in os.environ):
+        parser.error("run UNJW_TRACE_HOST_CALLS separately from timing experiments")
     if args.dynamic and "UNJW_TRACE_COMPUTE" in os.environ:
         parser.error("unset UNJW_TRACE_COMPUTE for --dynamic")
     with TemporaryDirectory() as directory:
         WORK = Path(directory)
         HTTP_BENCH = WORK / "http_bench"
         subprocess.run(["gcc", "-O2", "-pthread", BENCH_DIR / "http_bench.c", "-o", HTTP_BENCH], check=True)
-        main(args.dynamic, args.owner_control, result_name=args.result_name or "servlet_dynamic.json")
+        diagnostic = None
+        if args.trace_clients:
+            from functools import partial
+            diagnostic = partial(trace_dispatch, clients=args.trace_clients)
+        main(args.dynamic, args.owner_control, diagnostic, args.result_name or "servlet_dynamic.json")

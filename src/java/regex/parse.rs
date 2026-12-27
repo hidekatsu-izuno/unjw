@@ -156,8 +156,12 @@ pub fn parse(source: &[u16], flags: i32, release: i32) -> Result<Parsed> {
             names: HashMap::new(),
         });
     }
-    if flags & abi::CANON_EQ == 0 || source.iter().all(|&unit| unit < 128) {
+    if flags & abi::CANON_EQ == 0 {
         return parse_tokens(source, flags, release, false);
+    }
+    // An ASCII pattern can still match non-ASCII input (K and the Kelvin sign).
+    if source.iter().all(|&unit| unit < 128) {
+        return parse_tokens(source, flags, release, true);
     }
     // Java expands before quoting. For ordinary expressions avoid building
     // a potentially huge alternation unless diagnostics expose its text.
@@ -170,7 +174,7 @@ pub fn parse(source: &[u16], flags: i32, release: i32) -> Result<Parsed> {
         rewritten.as_deref().unwrap_or(source),
         flags,
         release,
-        !expand || rewritten.is_none(),
+        release == 8 || !expand || rewritten.is_none(),
     );
     if !expand
         && result.is_err()

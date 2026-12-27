@@ -10,13 +10,14 @@ pub(super) struct Handoff {
     // The guest calls the reduction imports even on the ordinary stack.
     // Keep the hint across one intervening request for alternating workloads.
     recent_reduction: u8,
-    job: Option<std::sync::mpsc::Receiver<Option<i32>>>,
+    submitted: bool,
+    failed: bool,
+    completed: compute::Completions<i64, i32>,
     subtotal: Option<i32>,
 }
 
 pub(super) struct Parked {
     exchange: Exchange,
-    job: std::sync::mpsc::Receiver<Option<i32>>,
     slot: usize,
 }
 
@@ -71,7 +72,7 @@ pub(super) fn link(linker: &mut Linker<Host>) -> wasmtime::Result<()> {
 }
 
 fn eligible(host: &mut Host) -> bool {
-    let candidate = host.compute.job.is_none()
+    let candidate = !host.compute.submitted
         && host.exchange.as_ref().is_some_and(|e| {
             e.async_cycle.is_none()
                 && !e.committed
@@ -98,10 +99,11 @@ fn submit_range(
     {
         return Ok(0);
     }
-    let job = compute::range::submit(program, count, [a, b, c, d])?;
-    let Some(job) = job else { return Ok(0) };
-    caller.data_mut().compute.job = Some(job);
-    Ok(1)
+    let host = caller.data_mut();
+    let complete = host.compute.completed.sender(host.exchange.as_ref().unwrap().token);
+    let submitted = compute::range::submit(program, count, [a, b, c, d], complete)?;
+    caller.data_mut().compute.submitted = submitted;
+    Ok(i32::from(submitted))
 }
 
 fn submit(
@@ -115,10 +117,11 @@ fn submit(
     {
         return Ok(0);
     }
-    let job = compute::reduction::submit(&mut caller, left, right, count)?;
-    let Some(job) = job else { return Ok(0) };
-    caller.data_mut().compute.job = Some(job);
-    Ok(1)
+    let host = caller.data_mut();
+    let complete = host.compute.completed.sender(host.exchange.as_ref().unwrap().token);
+    let submitted = compute::reduction::submit(&mut caller, left, right, count, complete)?;
+    caller.data_mut().compute.submitted = submitted;
+    Ok(i32::from(submitted))
 }
 
 impl Deployment {
@@ -141,10 +144,10 @@ impl Deployment {
 
     pub(super) fn park_compute(&mut self) {
         let host = self.store.data_mut();
+        assert!(std::mem::take(&mut host.compute.submitted));
         self.parked.push(Parked {
             slot: self.parked.len(),
             exchange: host.exchange.take().expect("active request"),
-            job: host.compute.job.take().expect("submitted reduction"),
         });
         if *compute::TRACE {
             eprintln!("unjw servlet suspended={}", self.parked.len());
@@ -157,6 +160,7 @@ impl Deployment {
         }
         if !self.isolated.pending.is_empty()
             || self.compute_exports.is_none()
+            || self.store.data().compute.failed
             || self.store.data().compute.recent_reduction == 0
             || !compute::can_submit(self.parked.len())
         {
@@ -189,51 +193,48 @@ impl Deployment {
         let result = exports
             .drive
             .call(&mut self.store, (selected, token, flags));
+        self.store.data_mut().compute.armed = false;
+        let result = exports.leave.call(&mut self.store, ()).and(result);
         let handoff = &mut self.store.data_mut().compute;
-        handoff.armed = false;
         let result = match result {
-            Ok(1) if resume || handoff.job.is_none() => {
+            Ok(1) if resume || !handoff.submitted => {
                 Err(wasmtime::Error::msg("unexpected servlet suspension"))
             }
             other => other,
         };
         if !matches!(result, Ok(1)) {
-            handoff.job = None;
+            // A trap between submission and suspension leaves an orphan.
+            // Stop admitting new jobs but keep peers' completions intact.
+            handoff.failed |= handoff.submitted;
+            handoff.submitted = false;
             handoff.subtotal = None;
         }
-        exports.leave.call(&mut self.store, ())?;
         result
     }
 
     pub(in crate::runtime_cli) fn resume_compute(&mut self) -> Option<Work> {
-        use std::sync::mpsc::TryRecvError;
-        // The batch is closed before draining. Scan all ready jobs after
-        // every wakeup, including coalesced and spurious notifications.
+        // Tokens are never reused. A trap after submission can leave a
+        // completion whose exchange has already been discarded.
+        let rx = self.store.data().compute.completed.receiver();
         let (index, value) = loop {
-            let ready = self
-                .parked
-                .iter()
-                .enumerate()
-                .find_map(|(i, p)| match p.job.try_recv() {
-                    Err(TryRecvError::Empty) => None,
-                    other => Some((i, other)),
-                });
-            if let Some(done) = ready {
-                break done;
+            let (token, value) = rx.recv().expect("owner retains sender");
+            if let Some(index) = self.parked.iter().position(|p| p.exchange.token == token) {
+                break (index, value);
             }
-            std::thread::park();
         };
         let Parked { exchange, slot, .. } = self.parked.swap_remove(index);
         let token = exchange.token;
         self.store.data_mut().exchange = Some(exchange);
         let _java = self.store.data().archive.enter_java();
         let result = match value {
-            Ok(Some(value)) => {
+            Some(value) => {
                 self.store.data_mut().compute.subtotal = Some(value);
                 self.drive_compute(0, token, Some(slot)).map(|_| ())
             }
-            Ok(None) => Err(wasmtime::Error::msg("isolated reduction failed")),
-            Err(_) => Err(wasmtime::Error::msg("reduction helper stopped")),
+            None => {
+                self.store.data_mut().compute.failed = true;
+                Err(wasmtime::Error::msg("isolated reduction failed"))
+            }
         };
         if *compute::TRACE {
             eprintln!("unjw servlet compute=resume token={token}");

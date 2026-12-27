@@ -61,7 +61,7 @@ public class ColorComponentsProbe {
         check(palette,new byte[]{1},1);
         System.out.println(Arrays.toString(palette.getComponents(1,new int[3],0)));
         ColorModel rgb=ColorModel.getRGBdefault();
-        System.out.println(format(rgb.getDataElements(new int[]{42,11,55,99},0,new byte[1])));
+        System.out.println(format(rgb.getDataElements(new int[]{42,11,55,99},0,new int[1])));
         try { rgb.getComponents(new byte[1],null,0); }
         catch (ClassCastException ex) { System.out.println("cast"); }
         try { rgb.getComponents(0,new int[2],0); }

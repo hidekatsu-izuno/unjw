@@ -12,13 +12,14 @@ import sys
 import tempfile
 import time
 
-cli, directory, backend = sys.argv[1:]
+cli, directory, backend = sys.argv[1:4]
+provider = sys.argv[4] if len(sys.argv) > 4 else backend
 work = Path(directory)
 
 
 def stored_times(module, cookie):
     # Retain timestamps only. A failed restore can remove the entire record.
-    if module == "plain" or not cookie:
+    if backend == "jnosql" or module == "plain" or not cookie:
         return None
     key = module + ":" + cookie.partition("=")[2]
     if backend == "redis":
@@ -37,11 +38,12 @@ def serving(module, path="", access=None):
                 if module in ("other", "direct") else [str(work / (module + ".wasm"))])
         if path in ("/login", "/identity"):
             args = ["--realm", str(work / "realm.json"), *args]
+        launched = time.monotonic()
         server = subprocess.Popen([cli, "run", "--listen", "127.0.0.1:0",
                                    *(permissions if access is None else access), *args],
                                   stdout=log, stderr=subprocess.STDOUT)
         try:
-            for _ in range(600):
+            for _ in range(18000 if backend == "jnosql" else 600):
                 match = re.search(rb"Serving HTTP on http://127.0.0.1:(\d+)/",
                                   os.pread(log.fileno(), 65536, 0))
                 if match:
@@ -51,6 +53,8 @@ def serving(module, path="", access=None):
                 time.sleep(.1)
             else:
                 raise TimeoutError()
+            if backend == "jnosql":
+                print(f"{provider} listen {time.monotonic() - launched:.3f}s", flush=True)
             yield int(match[1])
         except Exception:
             print(os.pread(log.fileno(), 65536, 0).decode(errors="replace"), file=sys.stderr)
@@ -62,7 +66,7 @@ def serving(module, path="", access=None):
 
 def request(module, path, expected, cookie=None, *, access=None, status=200):
     with serving(module, path, access) as server_port:
-        conn = http.client.HTTPConnection("127.0.0.1", server_port, timeout=30)
+        conn = http.client.HTTPConnection("127.0.0.1", server_port, timeout=180 if backend == "jnosql" else 30)
         timestamps = stored_times(module, cookie)
         start = time.time_ns()
         elapsed = time.monotonic_ns()
@@ -121,6 +125,21 @@ def redis(*args):
                                     "--raw", *args], text=True, timeout=5).strip()
 
 
+def command_counts():
+    stats = redis("INFO", "commandstats")
+    return {op: int(count) for op, count in re.findall(r"cmdstat_([^:]+):calls=(\d+)", stats)
+            if op != "info"}
+
+
+def restart_request(expected, cookie=None):
+    before = command_counts()
+    result = request("app", "/", expected, cookie)
+    changes = {op: n - before.get(op, 0) for op, n in command_counts().items() if n != before.get(op)}
+    phase = "restore" if cookie else "create"
+    print(f"{provider} {phase} Redis commands {changes}", flush=True)
+    return result
+
+
 def check(namespace=None, cookie=None):
     expected = [] if not cookie else [namespace + ":" + cookie.split("=", 1)[1]]
     if backend == "redis":
@@ -147,6 +166,47 @@ def denied(command, path, cookie=None):
         assert redis("ACL", "SETUSER", "default", "+" + command) == "OK"
 
 
+def wait_until_ms(timestamp):
+    # Sleep uses the monotonic clock. A wall-clock correction during the
+    # wait can leave the record in the future, so check the actual clock.
+    deadline = time.monotonic() + 30
+    while time.time_ns() // 10**6 < timestamp:
+        if time.monotonic() >= deadline:
+            raise TimeoutError("wall clock did not catch up")
+        time.sleep(0.05)
+
+
+def clock_rollback(cookie, read, write):
+    # Keep the process alive across the retry and never change the system clock.
+    with serving("shop") as server_port:
+        def lookup():
+            conn = http.client.HTTPConnection("127.0.0.1", server_port, timeout=30)
+            try:
+                conn.request("GET", "/", headers={"Cookie": cookie})
+                response = conn.getresponse()
+                body = response.read().decode().strip()
+                assert response.getheader("Set-Cookie") is None, "reissued session cookie"
+                return response.status, body
+            finally:
+                conn.close()
+
+        raw = read()
+        # An extreme value also exercises the signed subtraction boundary.
+        for delay in [None, 3000]:
+            saved = 2**63 - 1 if delay is None else time.time_ns() // 10**6 + delay
+            future = raw[:-12] + struct.pack(">q", saved) + raw[-4:]
+            write(future)
+            status, body = lookup()
+            assert status == 500, (status, body)
+            assert read() == future, "clock rollback deleted or rewrote the session"
+        wait_until_ms(saved)
+        before = time.time_ns() // 10**6
+        status, body = lookup()
+        assert (status, body) == (200, "false/42/x:y/true"), (
+            status, body, "saved/before/after", saved, before, time.time_ns() // 10**6)
+    print("PASS", backend, "clock rollback preserves session and retry restores it")
+
+
 def failures(cookie):
     key = "shop:" + cookie.split("=", 1)[1]
     # A locally reserved, non-listening port guarantees connection refusal.
@@ -166,6 +226,10 @@ def failures(cookie):
     def record():
         return subprocess.check_output([*cli_args, "--raw", "GET", key])[:-1]
 
+    def write_record(data):
+        subprocess.run([*cli_args, "-x", "SET", key], input=data, check=True, stdout=subprocess.PIPE)
+
+    clock_rollback(cookie, record, write_record)
     for path in ("/rotate", "/delete"):
         before = record()
         denied("del", path, cookie)
@@ -173,9 +237,20 @@ def failures(cookie):
         assert record() == before, "failed deletion rewrote the stored session"
         request("shop", "/", "false/42/x:y/true", cookie)
 
+    # Simulate a Template with no native expiry. An expired but structurally
+    # valid row must be rejected and deleted even if Redis retained it.
+    original = record()
+    saved = time.time_ns() // 1_000_000 - 60_000
+    expired = original[:-28] + struct.pack(">qqqi", saved - 2, saved - 1, saved, 10)
+    subprocess.run([*cli_args, "-x", "SET", key], input=expired, check=True, stdout=subprocess.PIPE)
+    assert redis("TTL", key) == "-1"
+    assert not request("shop", "/", "missing", cookie)
+    check()
+    print("PASS Redis row without TTL discarded on expired session lookup")
+
     # Retain the first field, damage the last one in an otherwise valid entity.
     # DataOutputStream ends the record with three longs and one int.
-    raw = record()
+    raw = original
     start = 2 + len(key) + 2
     stop = len(raw) - 28
     assert raw[start:start + 2] == b"1;" and stop > start + 8
@@ -189,6 +264,7 @@ def file_recovery(cookie):
     # The fixture writes two DataOutputStream UTF strings, three longs and an int.
     # Alter only the supplied record. Leave the machine clock unchanged.
     row = work / "data" / ("shop:" + cookie.split("=", 1)[1])
+    clock_rollback(cookie, row.read_bytes, row.write_bytes)
     raw = row.read_bytes()
     key_end = 2 + struct.unpack_from(">H", raw)[0]
     created, accessed, saved, interval = struct.unpack_from(">qqqi", raw, len(raw) - 28)
@@ -202,7 +278,6 @@ def file_recovery(cookie):
         (-1, accessed, saved, interval),
         (created, created - 1, saved, interval),
         (created, accessed, accessed - 1, interval),
-        (created, accessed, 2**63 - 1, interval),
         (1, 1, 1, 1),
     ]:
         row.write_bytes(raw[:-28] + struct.pack(">qqqi", *times))
@@ -278,9 +353,22 @@ def exercise():
     cookie = request("direct", "/set", new)
     check("direct", cookie)
     request("direct", "/short", saved, cookie)
-    time.sleep(1.1)
     if backend == "redis":
+        key = "direct:" + cookie.split("=", 1)[1]
+        # Redis expiration uses its wall clock. Verify the requested TTL
+        # before polling, so a missing or overly long TTL cannot pass.
+        ttl = int(redis("PTTL", key))
+        assert ttl == -2 or 0 <= ttl <= 1000, ttl
+        deadline = time.monotonic() + 10
+        while redis("EXISTS", key) != "0":
+            if time.monotonic() >= deadline:
+                raise AssertionError(("session TTL did not expire", redis("PTTL", key)))
+            time.sleep(0.05)
         check()  # Provider TTL must expire even before the next HTTP request.
+    else:
+        _, _, timestamp, interval = stored_times("direct", cookie)
+        assert interval == 1
+        wait_until_ms(timestamp + 1000)
     request("direct", "/", "missing", cookie)
     check()
     print("PASS", backend, "opt-in sessions, namespaces, restoration, rotation, invalidation and expiry")
@@ -309,8 +397,18 @@ else:
         else:
             raise TimeoutError("Redis startup")
         assert f"process_id:{store.pid}" in redis("INFO", "server").splitlines()
-        sticky_sessions()
-        exercise()
+        if backend == "jnosql":
+            permissions.extend(["--aot-cache-dir", str(work / "aot")])
+            cookie = restart_request("null")
+            assert cookie.startswith("JSESSIONID="), "missing session cookie"
+            assert redis("DBSIZE") == "1"
+            # request() starts a fresh process while Redis keeps the same row.
+            restart_request("hello", cookie)
+            assert redis("DBSIZE") == "1"
+            print("PASS", provider, "Redis session restart")
+        else:
+            sticky_sessions()
+            exercise()
     finally:
         store.terminate()
         store.wait(timeout=10)

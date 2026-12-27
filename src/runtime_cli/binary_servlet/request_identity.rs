@@ -27,15 +27,13 @@ impl State {
         self.principal.take();
     }
 
-    pub(super) fn new(request: &Parts) -> Self {
+    pub(super) fn new(request: &Parts, connection: ConnectionObject) -> Self {
         Self {
-            connection: request
-                .extensions
-                .get::<ConnectionObject>()
-                .cloned()
-                .unwrap_or_default(),
+            connection,
             stream_id: request.extensions.get::<h2::StreamId>().copied(),
-            ..Self::default()
+            request_id: OnceLock::new(),
+            protocol_request_id: OnceLock::new(),
+            principal: OnceLock::new(),
         }
     }
 }

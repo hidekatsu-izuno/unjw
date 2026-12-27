@@ -63,7 +63,6 @@ public class RecursiveLoopsProbe {
     }
 
     private static int write(byte[] bytes, int first, int limit, int stride) {
-        if (bytes == null) return -1;
         int j = first;
         for (; j < limit; j += stride) bytes[j] = -3;
         return j;
@@ -97,12 +96,30 @@ public class RecursiveLoopsProbe {
                 System.out.println(holes(n, 0, n - 1, step));
             }
         }
-        for (int n : new int[]{4095, 4096, 4103, 65535, 65536, 65537, 131091}) {
+        for (int n : new int[]{4095, 4096, 4103, 32767, 32768, 32769, 65535, 65536, 65537, 131091}) {
             for (byte b : new byte[]{0, 1, 127, -128, -1}) {
                 System.out.println(scan(n, 3, n, 5, b));
             }
             System.out.println(holes(n, 2, n - 1, 7));
             System.out.println(mixed(n, 3));
+            System.out.println(mixed(n, 1));
+            System.out.println(scan(n, 0, n, 1, (byte) -128));
+        }
+        System.out.println(write(null, 3, 3, 1));
+        try {
+            write(null, 3, 50000, 2);
+            throw new AssertionError("missing null check");
+        } catch (NullPointerException ex) {
+            System.out.println(ex.getStackTrace()[0].getMethodName());
+        }
+        for (int stride : new int[]{1, 2, 3, 17}) {
+            for (int delta : new int[]{-1, 0, 1}) {
+                int bound = 7 + 8192 * stride + delta;
+                byte[] bytes = new byte[bound + 64];
+                Arrays.fill(bytes, (byte) 13);
+                int next = write(bytes, 7, bound, stride);
+                System.out.println(next + ":" + Arrays.hashCode(bytes));
+            }
         }
         System.out.println(expanding(32));
         partial(0, 24, 3);

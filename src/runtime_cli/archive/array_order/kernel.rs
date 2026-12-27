@@ -186,21 +186,10 @@ fn dot<T, const TIMED: bool>(
 }
 
 fn reduce(pool: &rayon_core::ThreadPool, lanes: usize, bytes: &[u8], rhs: Option<&[u8]>) -> i32 {
-    fn ints(bytes: &[u8]) -> impl Iterator<Item = i32> + '_ {
-        bytes
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .copied()
-            .map(i32::from_le_bytes)
-    }
     let step = (bytes.len() / 4).div_ceil(lanes) * 4;
-    let subtotal = |i: usize, part: &[u8]| match rhs {
-        Some(other) => ints(part)
-            .zip(ints(&other[i * step..]))
-            .map(|(a, b)| a.wrapping_mul(b))
-            .fold(0, i32::wrapping_add),
-        None => ints(part).fold(0, i32::wrapping_add),
+    let subtotal = |i: usize, part: &[u8]| {
+        let other = rhs.map(|b| &b[i * step..][..part.len()]);
+        compute::reduction::subtotal(part, other)
     };
     let mut sums = vec![0; lanes];
     pool.in_place_scope(|scope| {
@@ -412,7 +401,13 @@ mod tests {
 #[derive(Default)]
 pub(in crate::runtime_cli::archive) struct Jobs {
     next: u32,
-    pending: std::collections::HashMap<u32, std::sync::mpsc::Receiver<Option<i32>>>,
+    pending: std::collections::HashMap<u32, Ticket>,
+    completed: compute::Completions<u32, i32>,
+}
+
+enum Ticket {
+    Running,
+    Ready(Option<i32>),
 }
 
 pub(super) fn link_jobs<T: 'static>(
@@ -435,7 +430,8 @@ pub(super) fn link_jobs<T: 'static>(
             if !jobs.available() {
                 return Ok(0);
             }
-            Ok(jobs.insert(compute::range::submit(program, count, [a, b, c, d])?))
+            let complete = jobs.completed.sender(jobs.next + 1);
+            Ok(jobs.insert(compute::range::submit(program, count, [a, b, c, d], complete)?))
         },
     )?;
     #[cfg(not(feature = "compiler"))]
@@ -452,10 +448,12 @@ pub(super) fn link_jobs<T: 'static>(
               right: Option<Rooted<ArrayRef>>,
               count: u32|
               -> Result<u32> {
-            if !runtime(caller.data_mut()).compute_jobs.available() {
+            let jobs = &mut runtime(caller.data_mut()).compute_jobs;
+            if !jobs.available() {
                 return Ok(0);
             }
-            let job = compute::reduction::submit(&mut caller, left, right, count)?;
+            let complete = jobs.completed.sender(jobs.next + 1);
+            let job = compute::reduction::submit(&mut caller, left, right, count, complete)?;
             Ok(runtime(caller.data_mut()).compute_jobs.insert(job))
         },
     )?;
@@ -464,22 +462,9 @@ pub(super) fn link_jobs<T: 'static>(
         Import::ThreadComputeJoin.name(),
         move |mut caller: Caller<'_, T>, id: u32, tick: i32| -> Result<(i32, i32)> {
             let jobs = &mut runtime(caller.data_mut()).compute_jobs;
-            let job = jobs
-                .pending
-                .get(&id)
-                .ok_or_else(|| wasmtime::Error::msg("unknown computation ticket"))?;
-            // The queue may contain only sleeping peers. Bound the rate of
-            // retries in that case, and block directly for the last thread.
-            let result = if tick & 1 != 0 {
-                match job.recv_timeout(std::time::Duration::from_micros(50)) {
-                    Ok(value) => value,
-                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => return Ok((0, 0)),
-                    Err(_) => None,
-                }
-            } else {
-                job.recv().ok().flatten()
+            let Some(result) = jobs.join(id, tick & 1 != 0)? else {
+                return Ok((0, 0));
             };
-            jobs.pending.remove(&id);
             let value = result.ok_or_else(|| wasmtime::Error::msg("thread computation failed"))?;
             if *compute::TRACE {
                 eprintln!("unjw thread join={id}");
@@ -495,10 +480,41 @@ impl Jobs {
         self.next < u32::MAX && compute::can_submit(self.pending.len())
     }
 
-    fn insert(&mut self, job: Option<std::sync::mpsc::Receiver<Option<i32>>>) -> u32 {
-        let Some(job) = job else { return 0 };
+    // Joining one thread must not consume a peer's result. Bound the
+    // entire polling interval even when several peers finish first.
+    fn join(&mut self, id: u32, poll: bool) -> Result<Option<Option<i32>>> {
+        let start = poll.then(std::time::Instant::now);
+        loop {
+            match self.pending.get(&id) {
+                None => bail!("unknown computation ticket"),
+                Some(Ticket::Ready(value)) => {
+                    let value = *value;
+                    self.pending.remove(&id);
+                    return Ok(Some(value));
+                }
+                Some(Ticket::Running) => {}
+            }
+            let rx = self.completed.receiver();
+            let (key, value) = if let Some(start) = start {
+                let remaining = std::time::Duration::from_micros(50).saturating_sub(start.elapsed());
+                match rx.recv_timeout(remaining) {
+                    Ok(done) => done,
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => return Ok(None),
+                    Err(_) => bail!("thread computation stopped"),
+                }
+            } else {
+                rx.recv().expect("owner retains sender")
+            };
+            *self.pending.get_mut(&key).expect("active ticket") = Ticket::Ready(value);
+        }
+    }
+
+    fn insert(&mut self, submitted: bool) -> u32 {
+        if !submitted {
+            return 0;
+        }
         self.next += 1;
-        self.pending.insert(self.next, job);
+        self.pending.insert(self.next, Ticket::Running);
         if *compute::TRACE {
             eprintln!(
                 "unjw thread submit={} pending={}",
@@ -508,4 +524,23 @@ impl Jobs {
         }
         self.next
     }
+}
+
+
+#[test]
+fn thread_joins_preserve_out_of_order_results_and_failures() {
+    let mut jobs = Jobs::default();
+    assert_eq!(jobs.insert(false), 0);
+    let a = jobs.insert(true);
+    let b = jobs.insert(true);
+    let c = jobs.insert(true);
+    jobs.completed.sender(c)(None);
+    jobs.completed.sender(b)(Some(42));
+    assert_eq!(jobs.join(a, true).unwrap(), None);
+    jobs.completed.sender(a)(Some(-1));
+    assert_eq!(jobs.join(a, false).unwrap(), Some(Some(-1)));
+    assert_eq!(jobs.join(c, false).unwrap(), Some(None));
+    assert_eq!(jobs.join(b, true).unwrap(), Some(Some(42)));
+    assert!(jobs.join(a, false).is_err());
+    assert!(jobs.pending.is_empty());
 }

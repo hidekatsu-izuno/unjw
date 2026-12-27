@@ -41,7 +41,8 @@ pub(in crate::wasm::bytecode) struct Entry {
 #[derive(Clone, Copy, Eq, Hash, PartialEq)]
 pub(in crate::wasm::bytecode) enum Scope {
     Archive,
-    Controlled,
+    Defined(u32),
+    Controlled(Option<u32>),
     Explicit(Option<usize>),
     Module {
         target: usize,
@@ -51,6 +52,29 @@ pub(in crate::wasm::bytecode) enum Scope {
 }
 
 impl Scope {
+    fn defined(self) -> Option<u32> {
+        match self {
+            Self::Defined(class) => Some(class),
+            Self::Controlled(class) => class,
+            _ => None,
+        }
+    }
+
+    fn caller_loader<R: Read + Seek>(self, linker: &mut Linker<R>) -> Result<Vec<W<'static>>> {
+        if let Some(class) = self.defined() {
+            let mirror = linker.class_mirror(class).1;
+            let loader = virtual_call(
+                Builtin::Class,
+                "getClassLoader",
+                "()Ljava/lang/ClassLoader;",
+                linker,
+            )?;
+            return Ok(vec![W::Call(mirror), W::Call(loader)]);
+        }
+        let app = linker.application_loader();
+        Ok(vec![W::Call(linker.loader(app))])
+    }
+
     pub fn caller(self) -> Option<usize> {
         match self {
             Self::Module { caller, .. } | Self::Explicit(caller) => caller,
@@ -130,7 +154,11 @@ impl Request {
                 linker.classes.load_builtin(Builtin::ClassLoader),
             ));
             nonnull(LOADER, linker, &mut code);
-            Scope::Explicit(scope.caller())
+            if scope.defined().is_some() {
+                scope
+            } else {
+                Scope::Explicit(scope.caller())
+            }
         } else {
             scope
         };
@@ -151,17 +179,23 @@ impl Request {
         if !explicit {
             code.extend([W::LocalGet(FALLBACK), W::LocalSet(REQUESTED)]);
         }
-        if matches!(scope, Scope::Archive | Scope::Explicit(None)) {
-            if scope == Scope::Archive {
-                let app = linker.application_loader();
-                code.extend([W::Call(linker.loader(app)), W::LocalSet(LOADER)]);
+        if matches!(
+            scope,
+            Scope::Archive | Scope::Explicit(None) | Scope::Defined(_)
+        ) {
+            if self != Self::ExplicitLoader {
+                code.extend(scope.caller_loader(linker)?);
+                code.push(W::LocalSet(LOADER));
             }
             // Java 8 limits discovery to installed extensions. Later releases
             // use the system loader for unnamed modules. Explicit controls
             // bypass this path, even when the provider cache is still empty.
             if linker.classes.declares_bundle_control_provider() {
                 let select = linker.bundle_request(Scope::Archive, Request::DefaultControl);
-                let load = linker.bundle_request(Scope::Archive, Request::LoaderControl);
+                let load = linker.bundle_request(
+                    scope.defined().map_or(Scope::Archive, Scope::Defined),
+                    Request::LoaderControl,
+                );
                 code.extend([
                     W::LocalGet(BASE),
                     W::Call(select),
@@ -178,7 +212,7 @@ impl Request {
                     W::End,
                 ]);
             }
-            loader::exact_hit(linker, &mut code)?;
+            loader::exact_hit(scope, linker, &mut code)?;
         }
         code.extend([
             W::StructNewDefault(failure),
@@ -498,7 +532,7 @@ pub(in crate::wasm::bytecode) fn path<R: Read + Seek>(
         W::LocalGet(PARENT),
         W::LocalGet(FAILURE_STATE),
     ]);
-    if matches!(scope, Scope::Explicit(_)) {
+    if matches!(scope, Scope::Explicit(_) | Scope::Defined(_)) {
         code.push(W::LocalGet(LOADER));
     } else {
         let app = linker.application_loader();

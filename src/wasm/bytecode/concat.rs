@@ -20,7 +20,7 @@ use super::{
 };
 
 pub(super) mod pattern;
-mod integer;
+pub(super) mod integer;
 
 const FACTORY: &str = "java/lang/invoke/StringConcatFactory";
 const CONCAT: &str = "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/invoke/MethodType;)Ljava/lang/invoke/CallSite;";

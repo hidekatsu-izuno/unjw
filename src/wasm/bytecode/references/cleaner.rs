@@ -116,7 +116,10 @@ impl Method {
             Self::Create(factory) => create(class, factory, false, linker, &mut code)?,
             Self::Common => {
                 let cleaner = linker.builtin_instance(builtin(Cleaner));
-                let shared = linker.global(Value::Ref(cleaner));
+                let shared = linker.builtin_global(
+                    "jdk/internal/ref/CleanerFactory/commonCleaner",
+                    Value::Ref(cleaner),
+                );
                 code.extend([W::GlobalGet(shared), W::RefIsNull, W::If(BlockType::Empty)]);
                 let locals = create(cleaner, false, true, linker, &mut code)?;
                 code.extend([W::GlobalSet(shared), W::End, W::GlobalGet(shared)]);

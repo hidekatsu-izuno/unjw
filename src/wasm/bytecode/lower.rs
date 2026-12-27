@@ -718,7 +718,7 @@ pub(super) fn compile<R: Read + Seek>(
                         && let Some((exit, _)) = instructions.get(loop_end)
                         && !crate::wasm::split::enabled()
                     {
-                        byte_loop::emit(loop_ops, *exit, &hoisted_arrays, &mut locals,
+                        byte_loop::emit(loop_ops, *exit, &hoisted_arrays, &frame, &mut locals,
                             link, code, &mut loop_entries);
                     }
                     simd::try_emit_inner_kernel(
@@ -3268,15 +3268,75 @@ fn new_array<R: Read + Seek>(
     if let TypeResolution::Runtime(index) = resolution {
         let length = locals.index(Location::Temporary(0), Value::Int);
         code.push(W::LocalSet(length));
+        // A declared member can share its constant pool entry with reflection.
+        // Resolve it normally until we see the exact compiled array mirror.
+        // Only archive owners have a stable binding for the instance lifetime.
+        let cache = if !crate::wasm::split::enabled()
+            && link.classes.defined_identity(owner).is_none()
+            && let Some((name, _)) = component
+            && link.dynamic_class_constant(owner, index, name)
+            && let Some(Component::Reference(leaf)) = link.classes.component(class)
+            && link.classes.file(leaf).is_some()
+            && link.classes.defined_identity(leaf).is_none()
+            && link.classes.name(leaf) == name
+            && link.classes.missing_verification_dependency(class).is_none()
+            && link.classes.missing_verification_dependency(leaf).is_none()
+        {
+            let bound = link.global(Value::Int);
+            code.extend([
+                W::Block(BlockType::Result(exceptions::PAYLOAD)),
+                W::GlobalGet(bound),
+                W::If(BlockType::Empty),
+            ]);
+            if !nonnegative {
+                arrays::check_length(length, link.throw_negative_array_size(), code);
+            }
+            code.extend([W::LocalGet(length), link.new_array(class), W::Br(1), W::End]);
+            Some(bound)
+        } else {
+            None
+        };
         link.emit_class_constant(owner, index, code)?;
         if !nonnegative {
             arrays::check_length(length, link.throw_negative_array_size(), code);
         }
+        code.push(W::Call(link.array_class()));
+        if let Some(bound) = cache {
+            let resolved = locals.index(Location::Temporary(1), Value::Ref(OBJECT));
+            let mirror = link.builtin_instance(Builtin::Class);
+            // Filter IDs before calling a factory to avoid initiating unrelated
+            // classes. Equal names or IDs alone do not prove loader identity.
+            code.extend([
+                W::LocalTee(resolved),
+                W::RefCastNonNull(HeapType::Concrete(mirror)),
+                W::StructGet {
+                    struct_type_index: mirror,
+                    field_index: crate::wasm::dynamic_class::MIRROR_ID,
+                },
+                W::I32Const(link.classes.mirror_id(class)),
+                W::I32Eq,
+                W::If(BlockType::Empty),
+                W::LocalGet(resolved),
+                W::Call(link.class_mirror(class).1),
+                W::RefEq,
+                W::If(BlockType::Empty),
+                W::I32Const(1),
+                W::GlobalSet(bound),
+                W::LocalGet(length),
+                link.new_array(class),
+                W::Br(2),
+                W::End,
+                W::End,
+                W::LocalGet(resolved),
+            ]);
+        }
         code.extend([
-            W::Call(link.array_class()),
             W::LocalGet(length),
             W::Call(link.array_helper(ArrayHelper::NewByClass)),
         ]);
+        if cache.is_some() {
+            code.push(W::End);
+        }
         return Ok((result, false));
     }
 

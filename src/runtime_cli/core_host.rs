@@ -397,7 +397,11 @@ pub(super) fn invoke_entry<T: 'static>(
         }
     }
     let mut results = vec![Val::I32(0); ty.results().len()];
+    let counters = super::host_calls::Counters::load(&mut store, instance);
     let called = function.call(&mut store, &params, &mut results);
+    if let Some(mut counters) = counters {
+        counters.report(&mut store);
+    }
     super::archive::report_gc(&mut store, runtime);
     called?;
     for result in results {

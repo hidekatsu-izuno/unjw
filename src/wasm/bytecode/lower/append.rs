@@ -1,6 +1,7 @@
 //! Inline common StringBuilder appends that fit the existing buffer.
 //! Preserve the linked call for growth, foreign layouts and uncommon inputs.
 use super::super::builder::{LENGTH, UTF16, VALUE};
+use super::super::concat::integer;
 use super::*;
 
 #[derive(Clone, Copy)]
@@ -11,6 +12,7 @@ pub(super) struct Scratch {
     arg: u32,
     number: u32,
     buffer: u32,
+    source: u32,
     length: u32,
     count: u32,
     pos: u32,
@@ -31,19 +33,21 @@ pub(super) fn inline<R: Read + Seek>(
     if link.classes.builtin(class) != Some(Builtin::StringBuilder) {
         return None;
     }
-    let literal = match method.descriptor.as_str() {
-        "(Ljava/lang/String;)Ljava/lang/StringBuilder;" => {
-            let Hint::StringLiteral(id) = hint? else {
-                return None;
-            };
-            let units = link.literal_units(id)?;
-            if units.len() > 32 {
-                return None;
-            }
-            Some((id, units.to_vec()))
+    let string_arg = method.descriptor == "(Ljava/lang/String;)Ljava/lang/StringBuilder;";
+    let bool_arg = method.descriptor == "(Z)Ljava/lang/StringBuilder;";
+    let char_arg = method.descriptor == "(C)Ljava/lang/StringBuilder;";
+    if !string_arg && !bool_arg && !char_arg && method.descriptor != "(I)Ljava/lang/StringBuilder;"
+    {
+        return None;
+    }
+    let literal = if string_arg && let Some(Hint::StringLiteral(id)) = hint {
+        let units = link.literal_units(id)?;
+        if units.len() > 32 {
+            return None;
         }
-        "(I)Ljava/lang/StringBuilder;" | "(C)Ljava/lang/StringBuilder;" => None,
-        _ => return None,
+        Some((id, units.to_vec()))
+    } else {
+        None
     };
     let chars = link.classes.load("[C").ok()?;
     let scratch = locals.append.unwrap_or_else(|| {
@@ -56,6 +60,7 @@ pub(super) fn inline<R: Read + Seek>(
             arg: receiver + 1,
             number: locals.fresh_i32(),
             buffer: locals.fresh_typed_ref(chars),
+            source: locals.fresh_typed_ref(chars),
             length: locals.fresh_i32(),
             count: locals.fresh_i32(),
             pos: locals.fresh_i32(),
@@ -68,6 +73,7 @@ pub(super) fn inline<R: Read + Seek>(
         arg,
         number,
         buffer,
+        source,
         length,
         count,
         pos,
@@ -82,8 +88,7 @@ pub(super) fn inline<R: Read + Seek>(
     // An immediately preceding literal load already produced the exact
     // reference. Keep the identity guard for values arriving via locals.
     let direct = matches!((&literal, code.last()), (Some((id, _)), Some(W::Call(f))) if id == f);
-    let argument = if literal.is_some() { arg } else { number };
-    let char_arg = method.descriptor.starts_with("(C)");
+    let argument = if string_arg { arg } else { number };
     let get = |field_index| W::StructGet {
         struct_type_index: class,
         field_index,
@@ -118,6 +123,32 @@ pub(super) fn inline<R: Read + Seek>(
             ]);
         }
         code.push(W::I32Const(units.len() as i32));
+    } else if string_arg {
+        let string = link.runtime_string();
+        code.extend([
+            W::LocalGet(arg),
+            W::RefTestNonNull(HeapType::Concrete(string)),
+            W::I32Eqz,
+            W::BrIf(0),
+            W::LocalGet(arg),
+        ]);
+        code.extend(super::super::standard::backing(string, chars));
+        code.extend([
+            W::LocalTee(source),
+            W::ArrayLen,
+            W::LocalTee(count),
+            W::I32Const(32),
+            W::I32GtU,
+            W::BrIf(0),
+            W::LocalGet(count),
+        ]);
+    } else if bool_arg {
+        code.extend([
+            W::I32Const(4),
+            W::I32Const(5),
+            W::LocalGet(number),
+            W::Select,
+        ]);
     } else if char_arg {
         code.extend([
             W::LocalGet(number),
@@ -127,21 +158,11 @@ pub(super) fn inline<R: Read + Seek>(
             W::I32Const(1),
         ]);
     } else {
-        code.extend([
-            W::LocalGet(number),
-            W::I32Const(1_000_000),
-            W::I32GeU,
-            W::BrIf(0),
-            W::I32Const(1),
-        ]);
-        for limit in [10, 100, 1000, 10000, 100000] {
-            code.extend([
-                W::LocalGet(number),
-                W::I32Const(limit),
-                W::I32GeU,
-                W::I32Add,
-            ]);
-        }
+        // Preserve the original signed argument until the capacity check.
+        integer::magnitude(number, code);
+        code.push(W::LocalSet(pos));
+        integer::digits(pos, code);
+        code.extend([W::LocalGet(number), W::I32Const(0), W::I32LtS, W::I32Add]);
     }
     code.extend([
         W::LocalTee(count),
@@ -163,16 +184,23 @@ pub(super) fn inline<R: Read + Seek>(
                 },
             ]);
         }
-        for (i, unit) in units.iter().enumerate() {
-            code.extend([
-                W::LocalGet(buffer),
-                W::LocalGet(length),
-                W::I32Const(i as i32),
-                W::I32Add,
-                W::I32Const(*unit as i32),
-                W::ArraySet(chars),
-            ]);
-        }
+        write_units(buffer, length, chars, units, code);
+    } else if bool_arg {
+        code.extend([W::LocalGet(number), W::If(BlockType::Empty)]);
+        write_units(buffer, length, chars, "true".encode_utf16(), code);
+        code.push(W::Else);
+        write_units(buffer, length, chars, "false".encode_utf16(), code);
+        code.push(W::End);
+    } else if string_arg {
+        let track = super::super::builder::tracks_encoding(link.classes.target_release());
+        let unit = if track { locals.fresh_i32() } else { number };
+        super::super::builder::copy_short(
+            [class, chars],
+            [builder, buffer, length, source, count],
+            [pos, number, unit],
+            track,
+            code,
+        );
     } else if char_arg {
         code.extend([
             W::LocalGet(buffer),
@@ -182,6 +210,17 @@ pub(super) fn inline<R: Read + Seek>(
         ]);
     } else {
         code.extend([
+            W::LocalGet(number),
+            W::I32Const(0),
+            W::I32LtS,
+            W::If(BlockType::Empty),
+            W::LocalGet(buffer),
+            W::LocalGet(length),
+            W::I32Const(45),
+            W::ArraySet(chars),
+            W::End,
+            W::LocalGet(pos),
+            W::LocalSet(number),
             W::LocalGet(length),
             W::LocalGet(count),
             W::I32Add,
@@ -224,4 +263,23 @@ pub(super) fn inline<R: Read + Seek>(
         W::End,
     ]);
     Some(())
+}
+
+fn write_units(
+    buffer: u32,
+    length: u32,
+    chars: u32,
+    units: impl IntoIterator<Item = u16>,
+    code: &mut Instructions,
+) {
+    for (i, unit) in units.into_iter().enumerate() {
+        code.extend([
+            W::LocalGet(buffer),
+            W::LocalGet(length),
+            W::I32Const(i as i32),
+            W::I32Add,
+            W::I32Const(unit as i32),
+            W::ArraySet(chars),
+        ]);
+    }
 }

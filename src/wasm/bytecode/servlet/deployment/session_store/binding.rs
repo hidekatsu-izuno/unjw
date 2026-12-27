@@ -389,14 +389,26 @@ impl<R: Read + Seek> Binding<'_, R> {
         self.get(ROW, SNAPSHOT, "key", TEXT)?;
         self.call(STR, "equals", "(Ljava/lang/Object;)Z")?;
         self.c.extend([I32Eqz, BrIf(0), I64Const(0)]);
-        // 0 <= created <= accessed <= saved <= now. Subtraction below
-        // cannot overflow even with untrusted timestamps from the provider.
+        // A negative or out-of-order timestamp is an invalid record.
         for field in ["created", "accessed", "saved"] {
             self.get(ROW, SNAPSHOT, field, "J")?;
             self.c.extend([I64GtS, BrIf(0)]);
             self.get(ROW, SNAPSHOT, field, "J")?;
         }
-        self.c.extend([LocalGet(NOW), I64GtS, BrIf(0)]);
+        // Clock rollback can put a valid snapshot ahead of this server.
+        // Fail before session creation and outside the deletion path. Only
+        // subtract once 0 <= saved <= now, even for untrusted i64 values.
+        self.c.extend([LocalGet(NOW), I64GtS, If(E)]);
+        let message = crate::wasm::bytecode::concat::word(
+            "Session store timestamp is ahead of the server clock",
+            self.l,
+        );
+        exceptions::throw_new_with_message(
+            self.l.exception(Builtin::IllegalStateException),
+            Call(message),
+            &mut self.c,
+        );
+        self.c.push(End);
         self.get(ROW, SNAPSHOT, "interval", "I")?;
         self.c.extend([I32Const(0), I32GtS, If(E), LocalGet(NOW)]);
         self.get(ROW, SNAPSHOT, "saved", "J")?;

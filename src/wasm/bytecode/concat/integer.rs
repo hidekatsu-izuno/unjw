@@ -25,41 +25,20 @@ pub(super) fn compile<R: Read + Seek>(
     };
     let chars = linker.classes.load("[C")?;
     let (out, pos, x) = (n, n + 1, n + 2);
-    let mut code = vec![W::I32Const(recipe.len() as i32), W::LocalSet(pos)];
-    // Each placeholder contributes at least one digit. Wrapping negation
-    // followed by unsigned division handles Integer.MIN_VALUE too.
+    let mut code = vec![W::I32Const(recipe.len() as i32 - n as i32)];
     for i in 0..n {
+        magnitude(i, &mut code);
+        code.push(W::LocalSet(x));
+        digits(x, &mut code);
         code.extend([
+            W::I32Add,
             W::LocalGet(i),
             W::I32Const(0),
             W::I32LtS,
-            W::If(BlockType::Empty),
-            W::LocalGet(pos),
-            W::I32Const(1),
             W::I32Add,
-            W::LocalSet(pos),
-            W::End,
-        ]);
-        magnitude(i, &mut code);
-        code.extend([
-            W::LocalSet(x),
-            W::Block(BlockType::Empty),
-            W::Loop(BlockType::Empty),
-            W::LocalGet(x),
-            W::I32Const(10),
-            W::I32DivU,
-            W::LocalTee(x),
-            W::I32Eqz,
-            W::BrIf(1),
-            W::LocalGet(pos),
-            W::I32Const(1),
-            W::I32Add,
-            W::LocalSet(pos),
-            W::Br(0),
-            W::End,
-            W::End,
         ]);
     }
+    code.push(W::LocalSet(pos));
     code.extend([
         W::LocalGet(pos),
         W::ArrayNewDefault(chars),
@@ -112,7 +91,33 @@ pub(super) fn compile<R: Read + Seek>(
     Ok(Some(Body::new([array, ValType::I32, ValType::I32], code)))
 }
 
-fn magnitude(i: u32, code: &mut Vec<W<'static>>) {
+// Count decimal digits without a second division loop. Use unsigned
+// comparisons so wrapping negation also handles Integer.MIN_VALUE.
+pub(in crate::wasm::bytecode) fn digits(magnitude: u32, code: &mut Vec<W<'static>>) {
+    code.extend([
+        W::LocalGet(magnitude),
+        W::I32Const(100_000),
+        W::I32LtU,
+        W::If(BlockType::Result(ValType::I32)),
+    ]);
+    for (base, first) in [(1, 10), (6, 1_000_000)] {
+        if base == 6 {
+            code.push(W::Else);
+        }
+        code.push(W::I32Const(base));
+        for factor in [1, 10, 100, 1_000] {
+            code.extend([
+                W::LocalGet(magnitude),
+                W::I32Const(first * factor),
+                W::I32GeU,
+                W::I32Add,
+            ]);
+        }
+    }
+    code.push(W::End);
+}
+
+pub(in crate::wasm::bytecode) fn magnitude(i: u32, code: &mut Vec<W<'static>>) {
     code.extend([
         W::I32Const(0),
         W::LocalGet(i),

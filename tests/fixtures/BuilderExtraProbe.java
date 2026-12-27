@@ -28,7 +28,33 @@ public class BuilderExtraProbe {
         }
     }
 
+    static void mixedAppends() {
+        int[] values = {Integer.MIN_VALUE, -1000000000, -100000, -10, -1, 0, 9, 10,
+                99, 100, 999, 1000, 9999, 10000, 99999, 100000, 999999, 1000000,
+                9999999, 10000000, 99999999, 100000000, 999999999, 1000000000, Integer.MAX_VALUE};
+        String[] texts = {null, "", "a", "é", "あ", "\ud83d\ude00", "\ud800",
+                "01234567890123456789012345678901", "012345678901234567890123456789012"};
+        for (int capacity : new int[]{0, 4, 5, 11, 64}) {
+            StringBuilder full = new StringBuilder(capacity);
+            full.setLength(capacity);
+            full.append('あ');
+            System.out.println(BuilderModernProbe.growth(full.capacity()) + ":" + full.length());
+            for (int i = 0; i < values.length; i++) {
+                int x = values[i];
+                String suffix = texts[i % texts.length];
+                StringBuilder builder = new StringBuilder(capacity);
+                builder.append(x).append(x < 0).append(suffix).append(false).append(x);
+                StringBuffer buffer = new StringBuffer(capacity);
+                buffer.append(x).append(x < 0).append(suffix).append(false).append(x);
+                System.out.println(BuilderModernProbe.growth(builder.capacity()) + ":" + builder.toString().hashCode());
+                System.out.println(BuilderModernProbe.growth(buffer.capacity()) + ":" + buffer.toString().hashCode());
+                System.out.println("pair=" + x + "," + (-x));
+            }
+        }
+    }
+
     public static void main(String[] args) {
+        mixedAppends();
         decimals();
         StringBuffer b = new StringBuffer(0);
         b.ensureCapacity(-1);

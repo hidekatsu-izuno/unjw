@@ -18,12 +18,8 @@ impl Literal {
     pub fn compile(cluster: &[u16], flags: i32) -> Option<Self> {
         let original = String::from_utf16(cluster).ok()?;
         let nfd = Nfd::new_nfd().normalize(&original);
-        if nfd == original
-            && Nfc::new_nfc().normalize(&original) == original
-            && original.chars().count() == 1
-        {
-            return None;
-        }
+        // Even a single normalized scalar can have other spellings. For
+        // example, both the Greek capital omega and the ohm sign decompose to Ω.
         Some(Self {
             nfd: nfd.chars().collect(),
             flags,

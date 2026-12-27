@@ -48,7 +48,8 @@ for cap in (1, 2, 4):
             def check(scale):
                 conn = http.client.HTTPConnection("127.0.0.1", int(match[1]), timeout=30)
                 try:
-                    conn.request("GET", f"/total?scale={scale}")
+                    # XOR permutes this power-of-two range for any mask in it.
+                    conn.request("GET", f"/total?scale={scale}&mask={scale * 7}")
                     response = conn.getresponse()
                     n = 1 << (24 if scale & 1 else 22)
                     expected = (scale * (1 + n * (n-1)//2) + 2**31) % 2**32 - 2**31

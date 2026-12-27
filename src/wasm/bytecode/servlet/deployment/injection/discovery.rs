@@ -55,6 +55,7 @@ pub(in crate::wasm::bytecode) struct Discovery {
     pub(super) registered_scopes: Option<u32>,
     pub(super) lookup_invocation: Option<u32>,
     excluded: HashSet<usize>,
+    pub(super) portable_priorities: std::collections::HashMap<u32, u32>,
     pub(in crate::wasm::bytecode) portable_enabled: std::collections::HashMap<u32, u32>,
     added: HashSet<u32>,
     metadata: std::collections::HashMap<String, Vec<RuntimeAnnotation>>,

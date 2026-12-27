@@ -10,7 +10,10 @@ from urllib.error import URLError
 
 import run_servlet_bench as bench
 
-PATH = "/total?scale=2"
+# A mask below N permutes the range, preserving the expected sum while
+# retaining actual loop work for the continuation-slot comparison.
+PATH = "/total?scale=2&mask=31"
+AFFINE = "/total?scale=2"
 COUNT = 192
 N = 1 << 22
 EXPECTED = str((2 + N * (N - 1) + 2**31) % 2**32 - 2**31).encode()
@@ -40,7 +43,7 @@ def prepare(root):
     (root / "cache").mkdir(mode=0o700)
 
 
-def measure(root, name, order, trace=False):
+def measure(root, name, order, trace=False, path=PATH):
     port = bench.free_port()
     env = dict(os.environ)
     env.pop("UNJW_TRACE_COMPUTE", None)
@@ -56,6 +59,7 @@ def measure(root, name, order, trace=False):
         if trace:
             env["UNJW_TRACE_COMPUTE"] = "1"
 
+    count = 4800 if path == AFFINE else COUNT
     rows = []
     with log.open("w") as stream:
         proc = subprocess.Popen(cmd, stdout=stream, stderr=stream, env=env)
@@ -63,7 +67,7 @@ def measure(root, name, order, trace=False):
             deadline = time.monotonic() + 60
             while proc.poll() is None and time.monotonic() < deadline:
                 try:
-                    status, _, body = bench.fetch_body(port, PATH)
+                    status, _, body = bench.fetch_body(port, path)
                 except URLError:
                     time.sleep(.05)
                     continue
@@ -73,8 +77,8 @@ def measure(root, name, order, trace=False):
             else:
                 raise RuntimeError(log.read_text()[-1500:])
             for c in (4, *order):
-                trial = bench.run_http_bench(port, PATH, c, COUNT // c)
-                if trial["ok"] != COUNT or trial["err"] or trial["bytes"] != len(EXPECTED):
+                trial = bench.run_http_bench(port, path, c, count // c)
+                if trial["ok"] != count or trial["err"] or trial["bytes"] != len(EXPECTED):
                     raise RuntimeError(trial)
                 rows.append(trial)
         finally:
@@ -89,10 +93,18 @@ def measure(root, name, order, trace=False):
 
 def main(root):
     prepare(root)
+    affine = {"tomcat": [], "multi": []}
     results = {name: [] for name in SERVERS}
     for i, order in enumerate(((1, 4, 16), (4, 16, 1), (16, 1, 4))):
         for name in SERVERS[i:] + SERVERS[:i]:
             results[name].extend(measure(root, name, order))
+            if name in affine:
+                affine[name].extend(measure(root, name, order, path=AFFINE))
+    for name, rows in affine.items():
+        for c in (1, 4, 16):
+            group = [r for r in rows if r["c"] == c]
+            print("affine", name, c, *(statistics.median(r[k] for r in group)
+                                      for k in ("rps", "p99_us")), flush=True)
     for name, rows in results.items():
         for c in (1, 4, 16):
             group = [r for r in rows if r["c"] == c]
@@ -101,7 +113,7 @@ def main(root):
     peaks = {name: measure(root, name, (16,), trace=True) for name in ("one", "multi")}
     bench.RESULTS.mkdir(exist_ok=True, parents=True)
     (bench.RESULTS / "servlet_slots.json").write_text(
-        json.dumps({"results": results, "peaks": peaks}, indent=2))
+        json.dumps({"results": results, "peaks": peaks, "affine": affine}, indent=2))
 
 
 if __name__ == "__main__":

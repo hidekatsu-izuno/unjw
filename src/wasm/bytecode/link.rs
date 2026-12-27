@@ -2438,7 +2438,7 @@ impl<R: Read + Seek> Linker<R> {
         if let Some(global) = self.loader_bundle_cache {
             return global;
         }
-        let global = self.global(Value::Ref(entry));
+        let global = self.builtin_global("java/util/ResourceBundle/loaderCache", Value::Ref(entry));
         self.loader_bundle_cache = Some(global);
         global
     }
@@ -3356,6 +3356,11 @@ impl<R: Read + Seek> Linker<R> {
         let runtime_proxy_packages =
             self.classes.shared_builtin_state() && self.classes.target_release() >= 9;
         if self.indices.contains_key(&Task::ClassPackage) {
+            if self.classes.shared_builtin_state() {
+                // Canonicalize packages through the defining loader even when
+                // the image only uses Class.getPackage, without loader queries.
+                self.loader_package_map();
+            }
             if self.runtime_class_definition {
                 self.defined_class_package();
             }
@@ -6570,6 +6575,7 @@ impl<R: Read + Seek> Linker<R> {
                     caller: Some(unit),
                 },
                 (_, Some(module)) => bundles::Scope::Named(module),
+                _ if self.classes.defined_identity(from).is_some() => bundles::Scope::Defined(from),
                 _ => bundles::Scope::Archive,
             };
             return Ok(self.request(Task::BundleRequest(scope, operation)));
@@ -17711,8 +17717,26 @@ fn emit_with_archive<R: Read + Seek>(
         .map(|_| linker.indices[&Task::StackCapture(stack_trace::Capture::Ensure)]);
     let imported_references = std::mem::take(&mut linker.imported_references);
     let thread_tick_guard = linker.thread_globals.map(|globals| globals.tick_active);
+    // Instrument direct archive imports only in diagnostic images. Count
+    // inside Wasm so observation never introduces another host transition.
+    let host_counters = std::env::var_os("UNJW_TRACE_HOST_CALLS").map(|_| {
+        let mut counters = vec![None; targets.len()];
+        for (i, definition) in definitions.iter().enumerate() {
+            let Definition::Import(import) = definition else { continue };
+            let global = imported_globals.len() as u32 + globals.len();
+            globals.global(
+                GlobalType { val_type: ValType::I64, mutable: true, shared: false },
+                &ConstExpr::i64_const(0),
+            );
+            let name = format!("{}{i}/{}", archive_runtime::HOST_CALL_COUNTER, import.name());
+            exports.export(&name, ExportKind::Global, global);
+            counters[i] = Some(global);
+        }
+        counters
+    });
     let emission = Emission {
         targets: &targets,
+        host_counters: host_counters.as_deref(),
         globals: (!imported_globals.is_empty()).then_some(global_indices.as_slice()),
         imported_references: &imported_references,
         ticks: [

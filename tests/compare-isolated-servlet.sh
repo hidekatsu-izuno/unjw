@@ -6,11 +6,14 @@ trap 'rm -rf "$work"' EXIT
 cli=target/debug/unjw
 repo=${MAVEN_REPO_LOCAL:-$HOME/.m2/repository}
 tomcat="$repo/org/apache/tomcat/embed/tomcat-embed-core/11.0.27/tomcat-embed-core-11.0.27.jar"
-for variant in local shared; do
+for variant in local shared connection; do
     source=tests/fixtures/LocalWorkServlet.java
     if [[ $variant == shared ]]; then
         sed '/extends HttpServlet {/a\    private static int requests;
              /int id = Integer/i\        requests++;' "$source" > "$work/LocalWorkServlet.java"
+        source="$work/LocalWorkServlet.java"
+    elif [[ $variant == connection ]]; then
+        sed '/int id = Integer/i\        request.getServletConnection();' "$source" > "$work/LocalWorkServlet.java"
         source="$work/LocalWorkServlet.java"
     fi
     javac --release 17 -cp "$tomcat" -d "$work/war/WEB-INF/classes" "$source"
@@ -18,8 +21,8 @@ for variant in local shared; do
     UNJW_TRACE_OPTIMIZATIONS=1 "$cli" compile --java-version 25 "$work/$variant.war" -o "$work/$variant.wasm"
 done
 grep -aq 'unjw-servlet-isolated-v1' "$work/local.wasm"
-if grep -aq 'unjw-servlet-isolated-v1' "$work/shared.wasm"; then
-    echo 'replicated static state' >&2
+if grep -aq 'unjw-servlet-isolated-v1' "$work/shared.wasm" "$work/connection.wasm"; then
+    echo 'replicated shared state or connection identity' >&2
     exit 1
 fi
 UNJW_TRACE_COMPUTE=1 python3 - "$cli" "$work" <<'PY'
@@ -44,9 +47,12 @@ for cap in (1, 2, 4):
             def check(n):
                 conn = http.client.HTTPConnection("127.0.0.1", int(match[1]), timeout=30)
                 try:
-                    conn.request("GET", f"/local?id={n}")
+                    conn.request("GET", f"/local?id={n}", headers={"X-Request": f"v{n}"})
+                    remote = conn.sock.getsockname()[1]
+                    local = conn.sock.getpeername()[1]
                     response = conn.getresponse()
-                    expected = ''.join(f"{i+n},item-{(i*133*n)%32767}\n" for i in range(100))
+                    expected = f"v{n}|/local|id={n}|{remote}|{local}|http|false|HTTP/1.1\n"
+                    expected += ''.join(f"{i+n},item-{(i*133*n)%32767}\n" for i in range(100))
                     assert (response.status, response.read().decode()) == (200, expected), n
                 finally:
                     conn.close()

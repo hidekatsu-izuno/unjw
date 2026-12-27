@@ -298,9 +298,7 @@ impl Exchange {
         }
         self.output = Mode::Writer;
         self.encoding.writer = match self.encoding.label.as_deref() {
-            Some(label) => String::from_utf16(label)
-                .ok()
-                .and_then(|label| TextEncoding::open(&label)),
+            Some(label) => TextEncoding::open_utf16(label),
             None => Some(TextEncoding::Latin1),
         };
         if self.encoding.writer.is_some() {

@@ -225,6 +225,13 @@ pub(super) fn serve(
         })
 }
 
+type HttpReply = std::io::Result<Response<WasiBody>>;
+
+enum ResponseWait {
+    Queued(oneshot::Receiver<HttpReply>),
+    Deferred(Pin<Box<dyn std::future::Future<Output = HttpReply> + Send>>),
+}
+
 async fn serve_client<S>(
     stream: S,
     tls: Option<TlsConnection>,
@@ -238,15 +245,14 @@ async fn serve_client<S>(
     let (close, mut close_requested) = CloseConnection::channel();
     let result = {
         let deployment = deployment.clone();
-        let connection_object = match &deployment {
-            #[cfg(feature = "compiler")]
-            Serving::Component(_) => None,
-            _ => Some(binary_servlet::ConnectionObject::default()),
-        };
-        let tls_attributes = tls.as_ref().and_then(|tls| tls.attributes.clone());
-        let dispatch = move |mut request: Request<hyper::body::Incoming>| {
-            // Static responses need neither request extensions nor a worker
-            // message. Resolve the route once, before cloning connection state.
+        let transport = Arc::new(binary_servlet::Transport {
+            sockets: Some(sockets),
+            close: Some(close.clone()),
+            tls: tls.as_ref().and_then(|tls| tls.attributes.clone()),
+            object: Default::default(),
+        });
+        let dispatch = move |request: Request<hyper::body::Incoming>| {
+            // Static responses do not need to retain the transport.
             let prepared = match &deployment {
                 Serving::Binary(worker) => {
                     if close.requested() {
@@ -258,39 +264,51 @@ async fn serve_client<S>(
                 #[cfg(feature = "compiler")]
                 _ => None,
             };
-            let deployment = deployment.clone();
-            let upgrade = upgrade.clone();
-            request.extensions_mut().insert(sockets);
-            request.extensions_mut().insert(close.clone());
-            if let Some(attributes) = &tls_attributes {
-                request.extensions_mut().insert(attributes.clone());
-            }
-            if let Some(object) = &connection_object {
-                request.extensions_mut().insert(object.clone());
-            }
-            let http1 = matches!(
+            let response = matches!(
                 request.version(),
                 hyper::Version::HTTP_10 | hyper::Version::HTTP_11
-            );
-            let response = http1.then(|| close.clone());
-            Continue(Box::pin(async move {
-                if let Some(close) = &response {
-                    close.begin_response();
+            ).then(|| close.clone());
+            if let Some(close) = &response {
+                close.begin_response();
+            }
+            let transport = Arc::clone(&transport);
+            let upgrade = upgrade.clone();
+            // Publish synchronously when admission is available. Only a
+            // queued reply crosses the await point on this path.
+            if let (Serving::Binary(worker), Some((_, start))) = (&deployment, &prepared) {
+                let ready = start.map(|start| (start, std::time::Instant::now()));
+                if let Ok(permit) = worker.admission.clone().try_acquire_owned() {
+                    let (route, _) = prepared.unwrap();
+                    let reply = publish_binary(
+                        &worker.tx,
+                        request.map(RequestBodyKind::Hyper),
+                        Some(upgrade),
+                        transport,
+                        route,
+                        ready,
+                        permit,
+                    );
+                    return Continue((response, ResponseWait::Queued(reply)));
                 }
-                let result = deployment.handle(request, upgrade, prepared).await;
-                if let Some(close) = response {
-                    close.headers_ready();
-                }
-                result
-            }))
+            }
+            let deferred = deployment.clone().handle(request, upgrade, prepared, transport);
+            Continue((response, ResponseWait::Deferred(Box::pin(deferred))))
         };
         let service = service_fn(move |request| {
             let action = dispatch(request);
             async move {
-                match action {
-                    Continue(pending) => pending.await,
-                    Break(response) => response,
+                let (response, pending) = match action {
+                    Continue(wait) => wait,
+                    Break(response) => return response,
+                };
+                let result = match pending {
+                    ResponseWait::Queued(reply) => receive_binary(reply).await,
+                    ResponseWait::Deferred(future) => future.await,
+                };
+                if let Some(close) = response {
+                    close.headers_ready();
                 }
+                result
             }
         });
         macro_rules! drive {
@@ -404,7 +422,7 @@ struct Candidate {
 }
 
 impl Candidate {
-    fn inspect(request: &Request<RequestBodyKind>) -> Option<Self> {
+    fn inspect(request: &Request<RequestBodyKind>, sockets: Option<SocketConnection>) -> Option<Self> {
         use hyper::header::{AUTHORIZATION, COOKIE, UPGRADE};
         let headers = request.headers();
         let path = request.uri().path();
@@ -414,7 +432,7 @@ impl Candidate {
             return None;
         }
         Some(Self {
-            socket: request.extensions().get::<SocketConnection>()?.id(),
+            socket: sockets?.id(),
             unbound: !headers.contains_key(COOKIE)
                 && !headers.contains_key(AUTHORIZATION) && !path.contains('%'),
         })
@@ -431,6 +449,24 @@ struct QueuedRequest {
     upgrade: Option<mpsc::UnboundedSender<binary_servlet::Handshake>>,
 }
 
+impl QueuedRequest {
+    fn admit(self) -> (
+        Box<binary_servlet::Incoming<RequestBodyKind>>,
+        Option<mpsc::UnboundedSender<binary_servlet::Handshake>>,
+    ) {
+        drop(self.permit);
+        if let Some(t) = self.timing {
+            eprintln!(
+                "unjw servlet queue_us={} prepare_us={} admission_us={}",
+                t.admitted.elapsed().as_micros(),
+                (t.prepared - t.start).as_micros(),
+                (t.admitted - t.prepared).as_micros()
+            );
+        }
+        (self.input, self.upgrade)
+    }
+}
+
 enum WorkerCommand {
     Handle(QueuedRequest),
     Run(Box<dyn FnOnce(&mut binary_servlet::Deployment) + Send>),
@@ -442,13 +478,13 @@ enum WorkerCommand {
 // running exchange can resume ahead of queued requests, but after one
 // such promotion the oldest waiting request gets the next turn.
 struct WorkerInbox {
-    rx: mpsc::UnboundedReceiver<WorkerCommand>,
+    rx: std::sync::mpsc::Receiver<WorkerCommand>,
     waiting: VecDeque<WorkerCommand>,
     promoted: bool,
 }
 
 impl WorkerInbox {
-    fn new(rx: mpsc::UnboundedReceiver<WorkerCommand>) -> Self {
+    fn new(rx: std::sync::mpsc::Receiver<WorkerCommand>) -> Self {
         Self {
             rx,
             waiting: VecDeque::new(),
@@ -476,14 +512,42 @@ impl WorkerInbox {
         deployment.can_pair(first.headers(), second.input.request.headers()).then_some(a.socket)
     }
 
+    // Only consume a second adjacent, independently routable GET if
+    // there is already work left for the owner. Never wait to fill a batch
+    // or skip a command, a busy socket, or a maintenance barrier.
+    fn additional(
+        &mut self,
+        first: i64,
+        route: i32,
+        pending: &[(i64, Option<i64>)],
+    ) -> Option<(i64, Box<binary_servlet::Incoming<RequestBodyKind>>)> {
+        let eligible = |command: &WorkerCommand| {
+            let WorkerCommand::Handle(job) = command else {
+                return None;
+            };
+            let candidate = job.candidate?;
+            let id = candidate.socket;
+            (candidate.unbound && id != first
+                && job.input.prepared.route_index() == Some(route)
+                && !pending.iter().any(|&(a, b)| a == id || b == Some(id)))
+                .then_some(id)
+        };
+        let second = eligible(self.waiting.front()?)?;
+        if eligible(self.waiting.get(1)?)? == second {
+            return None;
+        }
+        let WorkerCommand::Handle(job) = self.waiting.pop_front()? else {
+            unreachable!()
+        };
+        Some((second, job.admit().0))
+    }
+
     fn recv(&mut self) -> Option<WorkerCommand> {
         if self.waiting.is_empty() {
-            let next = match self.rx.try_recv() {
-                Ok(next) => next,
-                Err(mpsc::error::TryRecvError::Empty) => self.rx.blocking_recv()?,
-                Err(mpsc::error::TryRecvError::Disconnected) => return None,
-            };
-            if !matches!(next, WorkerCommand::Handle(_)) || self.rx.is_empty() {
+            // Only the blocking owner consumes commands. Park it directly
+            // without entering a Tokio executor. Replies still wake async I/O.
+            let next = self.rx.recv().ok()?;
+            if !matches!(next, WorkerCommand::Handle(_)) {
                 return Some(next);
             }
             self.waiting.push_back(next);
@@ -512,7 +576,7 @@ impl WorkerInbox {
 
 #[derive(Clone)]
 pub(in crate::runtime_cli) struct BinaryWorker {
-    tx: mpsc::UnboundedSender<WorkerCommand>,
+    tx: std::sync::mpsc::Sender<WorkerCommand>,
     admission: Arc<Semaphore>,
     ingress: Arc<binary_servlet::Ingress>,
     expire_pending: Arc<AtomicBool>,
@@ -552,7 +616,7 @@ pub(super) struct BinaryRunner {
 impl BinaryRunner {
     pub(super) fn spawn(mut deployment: binary_servlet::Deployment) -> Self {
         let ingress = Arc::new(deployment.ingress());
-        let (tx, rx) = mpsc::unbounded_channel();
+        let (tx, rx) = std::sync::mpsc::channel();
         let expire_pending = Arc::new(AtomicBool::new(false));
         let worker = BinaryWorker {
             admission: Arc::new(Semaphore::new(MAX_QUEUED_REQUESTS)),
@@ -604,18 +668,8 @@ impl BinaryRunner {
                 deployment.before_command(independent);
                 match command {
                     WorkerCommand::Handle(job) => {
-                        let QueuedRequest {
-                            candidate, permit, timing, input, upgrade,
-                        } = job;
-                        drop(permit);
-                        if let Some(t) = timing {
-                            eprintln!(
-                                "unjw servlet queue_us={} prepare_us={} admission_us={}",
-                                t.admitted.elapsed().as_micros(),
-                                (t.prepared - t.start).as_micros(),
-                                (t.admitted - t.prepared).as_micros()
-                            );
-                        }
+                        let candidate = job.candidate;
+                        let (input, upgrade) = job.admit();
                         // Admit only adjacent, already queued requests on distinct
                         // sockets. A callback or maintenance command ends the batch.
                         let socket = if (batch.is_empty() || deployment.interleavable())
@@ -625,7 +679,10 @@ impl BinaryRunner {
                         } else {
                             None
                         };
-                        let work = deployment.handle(input, socket);
+                        let route = input.prepared.route_index();
+                        let work = deployment.handle(input, socket, |pending| {
+                            inbox.additional(socket?, route?, pending)
+                        });
                         deliver(work, upgrade);
                         if let Some(id) = socket && deployment.has_parked_compute() {
                             batch.push(id);
@@ -702,15 +759,36 @@ impl Serving {
         request: Request<hyper::body::Incoming>,
         upgrade: mpsc::UnboundedSender<binary_servlet::Handshake>,
         prepared: Option<(binary_servlet::Prepared, Option<std::time::Instant>)>,
+        transport: Arc<binary_servlet::Transport>,
     ) -> std::io::Result<Response<WasiBody>> {
+        #[cfg(feature = "compiler")]
+        let request = if matches!(self, Self::Binary(_)) {
+            request
+        } else {
+            let mut request = request;
+            let extensions = request.extensions_mut();
+            if let Some(sockets) = transport.sockets {
+                extensions.insert(sockets);
+            }
+            if let Some(close) = &transport.close {
+                extensions.insert(close.clone());
+            }
+            if let Some(attributes) = &transport.tls {
+                extensions.insert(attributes.clone());
+            }
+            if matches!(self, Self::BinaryComponent(_)) {
+                extensions.insert(transport.object.clone());
+            }
+            request
+        };
         match self {
             #[cfg(feature = "compiler")]
-            Self::Component(instance) => Ok(handle(instance, request).await),
+            Self::Component(instance) => Ok(Box::pin(handle(instance, request)).await),
             #[cfg(feature = "compiler")]
-            Self::BinaryComponent(instance) => Ok(binary_component::Deployment::handle(
+            Self::BinaryComponent(instance) => Ok(Box::pin(binary_component::Deployment::handle(
                 instance.lock_owned().await,
                 request,
-            )
+            ))
             .await),
             Self::Binary(worker) => {
                 let (route, start) = prepared.expect("binary ingress prepared the request");
@@ -718,6 +796,7 @@ impl Serving {
                     worker,
                     request.map(RequestBodyKind::Hyper),
                     Some(upgrade),
+                    transport,
                     route,
                     start,
                 )
@@ -738,13 +817,15 @@ async fn serve_binary(
         std::ops::ControlFlow::Continue(prepared) => prepared,
         std::ops::ControlFlow::Break(response) => return response,
     };
-    enqueue_binary(worker, request, upgrade, prepared, start).await
+    let transport = Arc::new(binary_servlet::Transport::component(&request));
+    enqueue_binary(worker, request, upgrade, transport, prepared, start).await
 }
 
 async fn enqueue_binary(
     worker: BinaryWorker,
     request: Request<RequestBodyKind>,
     upgrade: Option<mpsc::UnboundedSender<binary_servlet::Handshake>>,
+    transport: Arc<binary_servlet::Transport>,
     prepared: binary_servlet::Prepared,
     start: Option<std::time::Instant>,
 ) -> std::io::Result<Response<WasiBody>> {
@@ -752,22 +833,36 @@ async fn enqueue_binary(
     let Ok(permit) = worker.admission.acquire_owned().await else {
         return Ok(empty_response(StatusCode::SERVICE_UNAVAILABLE));
     };
+    receive_binary(publish_binary(
+        &worker.tx, request, upgrade, transport, prepared, ready, permit,
+    )).await
+}
+
+fn publish_binary(
+    tx: &std::sync::mpsc::Sender<WorkerCommand>,
+    request: Request<RequestBodyKind>,
+    upgrade: Option<mpsc::UnboundedSender<binary_servlet::Handshake>>,
+    transport: Arc<binary_servlet::Transport>,
+    prepared: binary_servlet::Prepared,
+    ready: Option<(std::time::Instant, std::time::Instant)>,
+    permit: OwnedSemaphorePermit,
+) -> oneshot::Receiver<HttpReply> {
     let (send, receive) = oneshot::channel();
-    if worker
-        .tx
-        .send(WorkerCommand::Handle(QueuedRequest {
-            candidate: Candidate::inspect(&request),
-            permit,
-            timing: ready.map(|(start, prepared)| RequestTiming {
-                start, prepared, admitted: std::time::Instant::now(),
-            }),
-            input: Box::new(binary_servlet::Incoming { request, prepared, reply: send }),
-            upgrade,
-        }))
-        .is_err()
-    {
-        return Ok(empty_response(StatusCode::INTERNAL_SERVER_ERROR));
-    }
+    // On shutdown a failed send drops the reply sender. Both paths then
+    // return the same error as a worker that exited before responding.
+    let _ = tx.send(WorkerCommand::Handle(QueuedRequest {
+        candidate: Candidate::inspect(&request, transport.sockets),
+        permit,
+        timing: ready.map(|(start, prepared)| RequestTiming {
+            start, prepared, admitted: std::time::Instant::now(),
+        }),
+        input: Box::new(binary_servlet::Incoming { request, transport, prepared, reply: send }),
+        upgrade,
+    }));
+    receive
+}
+
+async fn receive_binary(receive: oneshot::Receiver<HttpReply>) -> HttpReply {
     receive
         .await
         .unwrap_or_else(|_| Ok(empty_response(StatusCode::INTERNAL_SERVER_ERROR)))
@@ -1009,6 +1104,7 @@ mod tests {
             permit: admission.clone().try_acquire_owned().unwrap(),
             timing: None,
             input: Box::new(binary_servlet::Incoming {
+                transport: Default::default(),
                 request: Request::new(RequestBodyKind::Boxed(
                     empty_response(StatusCode::OK).into_body(),
                 )),
@@ -1020,9 +1116,48 @@ mod tests {
     }
 
     #[test]
+    fn grouped_requests_require_independent_neighbors_and_owner_work() {
+        let admission = Arc::new(Semaphore::new(3));
+        let (_, rx) = std::sync::mpsc::channel();
+        let mut inbox = WorkerInbox::new(rx);
+        let request = |socket, index, unbound| {
+            let WorkerCommand::Handle(mut job) = queued(&admission) else { unreachable!() };
+            job.candidate = Some(Candidate { socket, unbound });
+            job.input.prepared = binary_servlet::Prepared::Dispatch {
+                prefix_len: 0,
+                normalized: None,
+                index: Some(index),
+            };
+            WorkerCommand::Handle(job)
+        };
+        inbox.waiting.push_back(request(2, 7, true));
+        assert!(inbox.additional(1, 7, &[]).is_none());
+        for barrier in [
+            WorkerCommand::ExpireSessions,
+            request(3, 7, false),
+            request(3, 8, true),
+        ] {
+            inbox.waiting.push_back(barrier);
+            assert!(inbox.additional(1, 7, &[]).is_none());
+            inbox.waiting.pop_back();
+        }
+        inbox.waiting.push_back(request(3, 7, true));
+        for busy in [1, 2, 3] {
+            assert!(inbox.additional(busy, 7, &[(4, Some(2))]).is_none());
+        }
+        assert!(inbox.additional(2, 7, &[]).is_none());
+        assert!(inbox.additional(3, 7, &[]).is_none());
+        assert!(inbox.additional(1, 7, &[(3, None)]).is_none());
+        assert_eq!(admission.available_permits(), 1);
+        assert_eq!(inbox.additional(1, 7, &[]).unwrap().0, 2);
+        assert_eq!(admission.available_permits(), 2);
+        assert_eq!(inbox.waiting.len(), 1);
+    }
+
+    #[test]
     fn resumptions_share_turns_under_saturation() {
         let admission = Arc::new(Semaphore::new(MAX_QUEUED_REQUESTS));
-        let (tx, rx) = mpsc::unbounded_channel();
+        let (tx, rx) = std::sync::mpsc::channel();
         let mut inbox = WorkerInbox::new(rx);
         for _ in 0..MAX_QUEUED_REQUESTS {
             tx.send(queued(&admission)).unwrap();
@@ -1042,7 +1177,7 @@ mod tests {
     #[test]
     fn maintenance_and_shutdown_are_ordering_barriers() {
         let admission = Arc::new(Semaphore::new(2));
-        let (tx, rx) = mpsc::unbounded_channel();
+        let (tx, rx) = std::sync::mpsc::channel();
         let mut inbox = WorkerInbox::new(rx);
         tx.send(queued(&admission)).unwrap();
         tx.send(WorkerCommand::ExpireSessions).unwrap();

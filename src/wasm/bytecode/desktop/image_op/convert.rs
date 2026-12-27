@@ -411,6 +411,14 @@ fn filter<T: Read + Seek>(
             If(E),
             LocalGet(2),
             LocalSet(PALETTE_DEST),
+        ]);
+        // Check the supplied image before replacing it with a temporary of source size.
+        for name in ["getWidth", "getHeight"] {
+            let get = virtual_call(IMAGE, name, "()I", l)?;
+            c.extend([LocalGet(1), Call(get), LocalGet(2), Call(get), I32Ne]);
+            reject(BAD, l, c);
+        }
+        c.extend([
             RefNull(NULL_REF),
             LocalSet(2),
             End,
@@ -424,7 +432,21 @@ fn filter<T: Read + Seek>(
     c.extend([LocalGet(2), RefIsNull, If(E), LocalGet(0), LocalGet(1)]);
     if image {
         c.extend([
-            RefNull(NULL_REF),
+            // With no explicit profiles, use the palette's sRGB space for
+            // the intermediate image. A missing destination still needs a profile.
+            LocalGet(PALETTE_DEST),
+            RefIsNull,
+            I32Eqz,
+            LocalGet(CHAIN),
+            cast(ints),
+            ArrayLen,
+            I32Eqz,
+            I32And,
+            If(E),
+            Call(static_call(class, MODEL, "getRGBdefault", GET_MODEL, l)?),
+            LocalSet(2),
+            End,
+            LocalGet(2),
             Call(virtual_call(
                 OP,
                 "createCompatibleDestImage",

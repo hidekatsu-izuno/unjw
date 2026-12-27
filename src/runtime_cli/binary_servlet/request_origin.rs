@@ -97,7 +97,7 @@ fn local_name(exchange: &Exchange) -> &str {
 }
 
 fn server_name(exchange: &Exchange) -> Cow<'_, str> {
-    if let Some(authority) = &exchange.authority {
+    if let Some(authority) = exchange.authority() {
         return Cow::Borrowed(authority.host());
     }
     let local = exchange.sockets.and_then(SocketConnection::local);
@@ -111,7 +111,7 @@ fn server_name(exchange: &Exchange) -> Cow<'_, str> {
 }
 
 fn server_port(exchange: &Exchange) -> u16 {
-    match &exchange.authority {
+    match exchange.authority() {
         Some(authority) => authority.port_u16().unwrap_or_else(|| default_port(exchange)),
         None => exchange
             .sockets

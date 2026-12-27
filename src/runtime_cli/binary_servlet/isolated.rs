@@ -2,13 +2,14 @@
 //! deployment owner creates contexts and controls admission and shutdown.
 use super::*;
 use crate::runtime_cli::compute;
-use std::{sync::mpsc::Receiver, time::Instant};
+use std::time::Instant;
 
 #[derive(Default)]
 pub(super) struct Workers {
     pub(super) create: Option<Box<dyn Fn() -> Result<Deployment> + Send>>,
     idle: Vec<Box<Deployment>>,
-    pub(super) pending: Vec<(i64, Receiver<Box<Deployment>>)>,
+    pub(super) pending: Vec<(i64, Option<i64>)>,
+    completed: compute::Completions<i64, Box<Deployment>>,
     traffic: Option<(i32, compute::Throughput)>,
 }
 
@@ -25,17 +26,21 @@ impl Workers {
             return false;
         };
         let now = Instant::now();
+        let available = || compute::available_lanes().map(|n| n.min(abi::MAX_SERVLET_JOBS + 1));
         if !matches!(&self.traffic, Some((previous, _)) if *previous == index) {
-            self.traffic = Some((index, compute::Throughput::new(now)));
+            self.traffic = Some((index, compute::Throughput::new(now, available().unwrap_or(1))));
         }
         let (_, traffic) = self.traffic.as_mut().unwrap();
-        traffic.parallel(now, pair) && pair && compute::can_submit(self.pending.len())
+        let lanes = traffic.lanes(now, pair, available);
+        pair && self.pending.len() + 1 < lanes
+            && (!self.idle.is_empty() || compute::can_submit(self.pending.len()))
     }
 
     pub(super) fn submit<T: Send + 'static>(
         &mut self,
         socket: i64,
         input: T,
+        additional: impl FnOnce(&[(i64, Option<i64>)]) -> Option<(i64, T)>,
         run: fn(&mut Deployment, T) -> Option<Work>,
     ) -> Option<T> {
         if self.pending.len() >= abi::MAX_SERVLET_JOBS {
@@ -58,25 +63,42 @@ impl Workers {
         }
         let mut input = Some(input);
         let handle = tokio::runtime::Handle::current();
+        let traffic = &mut self.traffic.as_mut().unwrap().1;
+        let mut second = None;
         let job = compute::submit(
-            || -> Result<_> { Ok(Some((self.idle.pop().unwrap(), input.take().unwrap()))) },
-            move |(mut worker, input)| {
-                let _entered = handle.enter();
-                let work = run(&mut worker, input);
-                // The compiler excludes asynchronous and upgrade paths.
-                assert!(
-                    work.is_none(),
-                    "unexpected continuation in an isolated handler"
-                );
-                worker
+            || -> Result<_> {
+                // Take another request only after the helper is reserved.
+                // A refused submission must leave the inbox untouched.
+                let extra = if traffic.can_group() {
+                    additional(&self.pending).map(|(id, request)| {
+                        second = Some(id);
+                        request
+                    })
+                } else {
+                    None
+                };
+                Ok(Some((self.idle.pop().unwrap(), input.take().unwrap(), extra)))
             },
+            move |(mut worker, input, extra)| {
+                let _entered = handle.enter();
+                for request in [Some(input), extra].into_iter().flatten() {
+                    let work = run(&mut worker, request);
+                    // The compiler excludes asynchronous and upgrade paths.
+                    assert!(work.is_none(), "unexpected continuation in an isolated handler");
+                }
+                Some(worker)
+            },
+            self.completed.sender(socket),
         )
         .expect("infallible input transfer");
-        if let Some(job) = job {
-            self.pending.push((socket, job));
-            self.traffic.as_mut().unwrap().1.submitted();
+        if job {
+            self.pending.push((socket, second));
+            traffic.submitted();
+            if second.is_some() {
+                traffic.grouped();
+            }
             if *compute::TRACE {
-                eprintln!("unjw isolated pending={}", self.pending.len());
+                eprintln!("unjw isolated pending={} requests={}", self.pending.len(), 1 + usize::from(second.is_some()));
             }
         }
         input
@@ -85,17 +107,16 @@ impl Workers {
     // Only wait at an ordering boundary. A slow response on one
     // connection must not prevent unrelated connections from making progress.
     fn reap(&mut self, next: Option<i64>) {
-        for i in (0..self.pending.len()).rev() {
-            let (id, job) = &self.pending[i];
-            let result = if next.is_none() || next == Some(*id) {
-                job.recv().ok()
+        while !self.pending.is_empty() {
+            let rx = self.completed.receiver();
+            let (socket, result) = if next.is_none_or(|id| self.pending.iter().any(|&(a, b)| a == id || b == Some(id))) {
+                rx.recv().expect("owner retains sender")
+            } else if let Ok(done) = rx.try_recv() {
+                done
             } else {
-                match job.try_recv() {
-                    Ok(result) => Some(result),
-                    Err(std::sync::mpsc::TryRecvError::Empty) => continue,
-                    Err(_) => None,
-                }
+                break;
             };
+            let i = self.pending.iter().position(|&(id, _)| id == socket).unwrap();
             self.pending.swap_remove(i);
             if let Some(worker) = result {
                 self.idle.push(worker);

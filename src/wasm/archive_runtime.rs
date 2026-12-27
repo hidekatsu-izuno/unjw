@@ -2,6 +2,7 @@
 
 pub mod tls_algorithms;
 pub mod numeric;
+pub mod range_kernel;
 
 pub const MATRIX_MIN: u32 = 128;
 
@@ -575,6 +576,7 @@ pub mod compiler_modules {
 }
 
 pub const MODULE: &str = "unjw:archive-runtime";
+pub const HOST_CALL_COUNTER: &str = "unjw-host-calls/";
 pub const STRIPPED_ASSERTIONS_SECTION: &str = "unjw-stripped-assertions";
 pub const ASSERTION_OPTIONS_ENV: &str = "UNJW_ASSERTION_OPTIONS";
 pub const DESKTOP_SECTION: &str = "unjw-desktop-v1";
@@ -755,6 +757,7 @@ pub mod document {
     pub const NEXT_ELEMENT_SIBLING: i32 = 20;
     pub const LS_FILTER_BEGIN: i32 = 21;
     pub const LS_FILTER_NEXT: i32 = 22;
+    pub const OBJECT_ENTRIES: i32 = 23;
     // LS_FILTER_NEXT returns this instead of a node kind at the first XML error.
     pub const LS_FILTER_ERROR: i32 = -1;
 
@@ -2770,6 +2773,7 @@ mod import_table {
         TimedParallelIntMap => "parallel-int-map-timed" : [ARRAY_REF, ARRAY_REF, I32, I32, I32] -> [I32],
         TimedParallelMatrix => "parallel-matrix-timed" : [ARRAY_REF, ARRAY_REF, ARRAY_REF, I32] -> [I32],
         ComputeFinish => "compute-finish" : [I32] -> [],
+        FillByteStride => "fill-byte-stride" : [ARRAY_REF, I32, I32, I32, I32] -> [I32],
         StageArrayToMemory => "stage-array-to-memory" : [ARRAY_REF, I32, I32, I32, I32] -> [],
         StageArrayFromMemory => "stage-array-from-memory" : [ARRAY_REF, I32, I32, I32, I32] -> [],
         EncodeObjectArrayBlock => "encode-object-array-block" : [ARRAY_REF, I32, I32, ARRAY_REF] -> [],
