@@ -186,6 +186,10 @@ impl Fields {
             .map(|entry| entry.text.as_str())
     }
 
+    pub(super) fn take_wire(&mut self) -> HeaderMap {
+        std::mem::take(&mut self.wire)
+    }
+
     pub(super) fn commit(&mut self) {
         // An unrepresentable value is visible to the servlet until serialization.
         self.entries.retain(|entry| entry.wire.is_some());

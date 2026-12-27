@@ -4,6 +4,7 @@ mod asynchronous;
 mod context_resources;
 mod cookies;
 mod compute;
+mod isolated;
 mod dispatch;
 mod error;
 mod multipart;
@@ -134,8 +135,8 @@ impl Ingress {
 }
 
 pub(super) enum Work {
-    Async(Pending),
-    Upgrade(Handshake),
+    Async(Box<Pending>),
+    Upgrade(Box<Handshake>),
 }
 
 pub(super) fn routes(bytes: &[u8]) -> Option<&[u8]> {
@@ -160,7 +161,8 @@ pub(super) struct Deployment {
     store: Store<Host>,
     handle: TypedFunc<(i32, i64), ()>,
     compute_exports: Option<compute::Exports>,
-    parked: Option<Exchange>,
+    parked: Vec<compute::Parked>,
+    isolated: isolated::Workers,
     stop: TypedFunc<(), ()>,
     release_request_bean: Option<request_beans::Release>,
     expire_session: Option<sessions::Expire>,
@@ -318,6 +320,46 @@ impl Deployment {
         )?;
         let (module, compilation) = archive::compile_module(&engine, bytes, cache);
         let module = module?;
+        #[cfg(feature = "compiler")]
+        let eligible = libraries.modules.is_empty() && https_redirect.is_none()
+            && bytes.len() <= 32 * 1024 * 1024 && super::compute::cpu_limit() > 1
+            && module.get_export(abi::SERVLET_ISOLATED).is_some();
+        #[allow(unused_mut)]
+        let mut owner = Self::from_module(module.clone(), compilation, bytes, libraries,
+            metadata, context_path, max_locales, environment, directories, realm, https_redirect, cache)?;
+        #[cfg(feature = "compiler")]
+        if eligible && owner.thread_tick.is_none() && owner.future_tick.is_none()
+            && owner.expire_session.is_none()
+        {
+            let bytes = bytes.to_owned();
+            let metadata = metadata.to_owned();
+            let context = context_path.to_owned();
+            let environment = environment.to_owned();
+            let cache = cache.cloned();
+            owner.isolated.create = Some(Box::new(move || {
+                Self::from_module(module.clone(), std::time::Duration::ZERO, &bytes,
+                    Default::default(), &metadata, &context, max_locales, &environment,
+                    &[], Default::default(), None, cache.as_ref())
+            }));
+        }
+        Ok(owner)
+    }
+
+    fn from_module(
+        module: wasmtime::Module,
+        compilation: std::time::Duration,
+        bytes: &[u8],
+        libraries: super::split::Libraries,
+        metadata: &[u8],
+        context_path: &str,
+        max_locales: Option<i32>,
+        environment: &[(String, String)],
+        directories: &[(PathBuf, String)],
+        realm: super::servlet_realm::Realm,
+        https_redirect: Option<super::servlet_transport::HttpsRedirect>,
+        cache: Option<&super::aot_cache::Cache>,
+    ) -> Result<Self> {
+        let engine = module.engine().clone();
         let mut linker = Linker::new(&engine);
         #[cfg(feature = "compiler")]
         archive::link_with_exchange(&mut linker, runtime, None, exchange)?;
@@ -410,7 +452,8 @@ impl Deployment {
             store,
             handle,
             compute_exports,
-            parked: None,
+            parked: Vec::new(),
+            isolated: Default::default(),
             stop,
             release_request_bean,
             expire_session,
@@ -435,10 +478,8 @@ impl Deployment {
 
     pub(super) fn handle<B>(
         &mut self,
-        request: Request<B>,
-        prepared: Prepared,
-        pair: bool,
-        reply: ResponseSender,
+        input: Box<Incoming<B>>,
+        socket: Option<i64>,
     ) -> Option<Work>
     where
         B: Body<Data = Bytes> + Send + 'static,
@@ -446,16 +487,32 @@ impl Deployment {
     {
         // A pipelined request may have reached Hyper while the previous Java
         // handler was unwinding after it had already closed the response body.
-        if request
+        if input.request
             .extensions()
             .get::<CloseConnection>()
             .is_some_and(CloseConnection::requested)
         {
-            let _ = reply.send(Err(std::io::ErrorKind::ConnectionAborted.into()));
+            let _ = input.reply.send(Err(std::io::ErrorKind::ConnectionAborted.into()));
             return None;
         }
+        // Only preselected, unbound GETs from the closed, stateless
+        // deployment can change Stores. The worker performs normal routing,
+        // authorization and exchange construction, with no state to merge.
+        let offer = self.isolated.enabled() && self.isolated.offer(
+            match &input.prepared {
+                Prepared::Dispatch { index, .. } => *index,
+                Prepared::Redirect => None,
+            },
+            socket.is_some(),
+        );
+        let input = if let Some(id) = socket.filter(|_| offer) {
+            self.isolated.submit(id, input, |worker, input| worker.handle(input, None))?
+        } else {
+            input
+        };
+        let Incoming { request, prepared, reply } = *input;
         let mut reply = Some(reply);
-        match self.dispatch(request, prepared, pair, &mut reply) {
+        match self.dispatch(request, prepared, socket.is_some(), &mut reply) {
             Ok(pending) => pending,
             Err(status) => {
                 if let Some(reply) = reply {
@@ -593,10 +650,10 @@ impl Deployment {
         let _java = self.store.data().archive.enter_java();
         let started = super::compute::TRACE.then(std::time::Instant::now);
         let selected = if denied { -1 } else { servlet };
-        let result = if pair && self.compute_exports.is_some() && self.parked.is_none() {
-            match self.drive_compute(selected, token, false) {
+        let result = if pair && !self.isolated.enabled() && self.isolated.pending.is_empty() && self.compute_exports.is_some() {
+            match self.drive_compute(selected, token, None) {
                 Ok(1) => {
-                    self.parked = self.store.data_mut().exchange.take();
+                    self.park_compute();
                     if *super::compute::TRACE {
                         eprintln!("unjw servlet compute=park token={token}");
                     }
@@ -634,6 +691,20 @@ impl Deployment {
             self.release_request_beans();
         }
         archive::report_gc(&mut self.store, |host: &mut Host| &mut host.archive);
+        // Most calls complete synchronously. Finish these in place instead
+        // of moving a full exchange through async and upgrade return values.
+        let host = self.store.data_mut();
+        if result.is_ok()
+            && let Some(exchange) = host.exchange.as_mut()
+            && exchange.async_cycle.is_none()
+            && exchange.committed_error_close.is_none()
+            && !exchange.defers_upgrade_response()
+        {
+            host.sessions.finish(&exchange.session);
+            exchange.finish_terminal_response();
+            host.exchange = None;
+            return None;
+        }
         let mut exchange = self
             .store
             .data_mut()
@@ -642,7 +713,7 @@ impl Deployment {
             .expect("active Servlet exchange");
         if result.is_ok() && exchange.async_cycle.is_some() {
             exchange.arm_async_timeout();
-            return Some(Work::Async(self.park(exchange)));
+            return Some(Work::Async(Box::new(self.park(exchange))));
         }
         self.store.data_mut().sessions.finish(&exchange.session);
         if let Err(error) = &result {
@@ -659,7 +730,7 @@ impl Deployment {
         if java_failure && !exchange.committed {
             exchange.report_uncaught_exception();
         }
-        upgrade::finish_http(exchange, result.is_ok()).map(Work::Upgrade)
+        upgrade::finish_http(exchange, result.is_ok()).map(|value| Work::Upgrade(Box::new(value)))
     }
 
     fn active_exchange(&mut self) -> &mut Exchange {
@@ -671,6 +742,7 @@ impl Deployment {
     }
 
     pub(super) fn stop(&mut self) -> Result<()> {
+        self.isolated.stop();
         let _java = self.store.data().archive.enter_java();
         self.store.data_mut().routing.mapper_ready = false;
         self.stop
@@ -984,7 +1056,7 @@ impl Exchange {
         Some(text.encode_utf16().collect())
     }
 
-    fn buffered_response(&mut self) -> Response<WasiBody> {
+    fn buffered_response(&mut self, terminal: bool) -> Response<WasiBody> {
         let head = self.method == Method::HEAD;
         let sends_body = self.sends_body();
         let mut incomplete = false;
@@ -1016,7 +1088,7 @@ impl Exchange {
                     .boxed_unsync()
             }
         };
-        let mut response = self.response_with_body(body);
+        let mut response = self.response_with_body(body, terminal);
         if head && size != 0 && self.status_allows_body() {
             response
                 .headers_mut()
@@ -1026,7 +1098,7 @@ impl Exchange {
         response
     }
 
-    fn response_with_body(&mut self, body: WasiBody) -> Response<WasiBody> {
+    fn response_with_body(&mut self, body: WasiBody, terminal: bool) -> Response<WasiBody> {
         if self.chunked_trailers() {
             self.headers.remove(header::CONTENT_LENGTH);
             self.headers.insert(
@@ -1049,7 +1121,11 @@ impl Exchange {
         self.headers.commit();
         let mut response = Response::new(body);
         *response.status_mut() = self.status;
-        *response.headers_mut() = (*self.headers).clone();
+        *response.headers_mut() = if terminal {
+            self.headers.take_wire()
+        } else {
+            (*self.headers).clone()
+        };
         response
     }
 
@@ -1196,6 +1272,12 @@ impl Exchange {
     }
 }
 
+pub(super) struct Incoming<B> {
+    pub(super) request: Request<B>,
+    pub(super) prepared: Prepared,
+    pub(super) reply: ResponseSender,
+}
+
 type ResponseSender = oneshot::Sender<std::io::Result<Response<WasiBody>>>;
 
 struct RequestBody {
@@ -1307,6 +1389,18 @@ fn link(linker: &mut Linker<Host>) -> wasmtime::Result<()> {
             abi::rest_media::select(&header, &candidates)
                 .map(|media| char_array(&mut caller, &offers, media.encode_utf16()))
                 .transpose()
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::ServletDispatchMethod.name(),
+        |mut caller: Caller<'_, Host>, token: i64| {
+            active(&mut caller, token)
+                .and_then(|exchange| {
+                    let method = exchange.dispatch_method().as_str();
+                    abi::SERVLET_VERBS.iter().position(|verb| *verb == method)
+                })
+                .map_or(0, |index| index as i32 + 1)
         },
     )?;
     linker.func_wrap(
@@ -1527,58 +1621,19 @@ fn link(linker: &mut Linker<Host>) -> wasmtime::Result<()> {
 }
 
 fn try_narrow_ascii(units: &[u16], dst: &mut [u8]) -> bool {
-    debug_assert_eq!(units.len(), dst.len());
-    let mut off = 0usize;
-    let n = units.len();
-    while off + 16 <= n {
-        let s = &units[off..off + 16];
-        let or = s[0]
-            | s[1]
-            | s[2]
-            | s[3]
-            | s[4]
-            | s[5]
-            | s[6]
-            | s[7]
-            | s[8]
-            | s[9]
-            | s[10]
-            | s[11]
-            | s[12]
-            | s[13]
-            | s[14]
-            | s[15];
-        if or >= 0x80 {
+    // The scalar encoder otherwise checks each code unit separately.
+    // Validate each group before narrowing so a failed conversion can
+    // still be repeated with the selected charset, including surrogates.
+    assert_eq!(units.len(), dst.len());
+    let (groups, tail) = units.as_chunks::<8>();
+    let (out, rest) = dst.as_chunks_mut::<8>();
+    for (&[a, b, c, d, e, f, g, h], chunk) in groups.iter().zip(out) {
+        if (a | b | c | d | e | f | g | h) > 127 {
             return false;
         }
-        let d = &mut dst[off..off + 16];
-        d[0] = s[0] as u8;
-        d[1] = s[1] as u8;
-        d[2] = s[2] as u8;
-        d[3] = s[3] as u8;
-        d[4] = s[4] as u8;
-        d[5] = s[5] as u8;
-        d[6] = s[6] as u8;
-        d[7] = s[7] as u8;
-        d[8] = s[8] as u8;
-        d[9] = s[9] as u8;
-        d[10] = s[10] as u8;
-        d[11] = s[11] as u8;
-        d[12] = s[12] as u8;
-        d[13] = s[13] as u8;
-        d[14] = s[14] as u8;
-        d[15] = s[15] as u8;
-        off += 16;
+        *chunk = [a as u8, b as u8, c as u8, d as u8, e as u8, f as u8, g as u8, h as u8];
     }
-    while off < n {
-        let u = units[off];
-        if u >= 0x80 {
-            return false;
-        }
-        dst[off] = u as u8;
-        off += 1;
-    }
-    true
+    encoding_rs::mem::copy_basic_latin_to_ascii(tail, rest) == tail.len()
 }
 
 fn write_guest_chars(

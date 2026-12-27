@@ -82,6 +82,12 @@ impl Policies {
         realm: &Realm,
         established: Option<&basic::Identity>,
     ) -> Admission {
+        if !self.index.configured() {
+            return Admission {
+                identity: established.cloned(),
+                ..Admission::default()
+            };
+        }
         let rules = [
             self.index.access(request.path, request.method.as_str()),
             (request.mapped != request.path)

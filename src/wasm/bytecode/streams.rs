@@ -222,6 +222,8 @@ pub(in crate::wasm::bytecode) enum Class {
     JoinCombiner,
     JoinFinisher,
     GroupMapSupplier,
+    GroupResultSupplier,
+    GroupState,
     ConcurrentMapSupplier,
     GroupContainerFactory,
     GroupAccumulator,
@@ -404,6 +406,8 @@ impl Class {
         Self::JoinCombiner,
         Self::JoinFinisher,
         Self::GroupMapSupplier,
+        Self::GroupResultSupplier,
+        Self::GroupState,
         Self::ConcurrentMapSupplier,
         Self::GroupContainerFactory,
         Self::GroupAccumulator,
@@ -595,6 +599,8 @@ impl Class {
             Self::JoinFinisher => "unjw/internal/CollectorJoinFinisher",
             Self::ConcurrentMapSupplier => "unjw/internal/CollectorConcurrentMapSupplier",
             Self::GroupMapSupplier => "unjw/internal/CollectorGroupMapSupplier",
+            Self::GroupResultSupplier => "unjw/internal/CollectorGroupResultSupplier",
+            Self::GroupState => "unjw/internal/CollectorGroupState",
             Self::GroupContainerFactory => "unjw/internal/CollectorGroupContainerFactory",
             Self::ConcurrentGroupAccumulator => {
                 "unjw/internal/CollectorConcurrentGroupAccumulator"
@@ -839,6 +845,7 @@ impl Class {
             | Self::JsonArraySupplier
             | Self::JsonObjectSupplier
             | Self::ConcurrentMapSupplier
+            | Self::GroupResultSupplier
             | Self::GroupMapSupplier => Builtin::Sam(super::sam::Sam::by_name(SUPPLIER).unwrap()),
             Self::CollectionAccumulator
             | Self::NumericAccumulator
@@ -1044,7 +1051,9 @@ impl Class {
             Self::UniqueMapAccumulator => &[PAYLOAD; 2],
             Self::FlatAccumulator | Self::FlatConsumer => &[PAYLOAD; 2],
             Self::AdaptedAccumulator => &[ValType::I32, PAYLOAD, PAYLOAD],
-            Self::GroupContainerFactory
+            Self::GroupState => &[PAYLOAD; 2],
+            Self::GroupResultSupplier
+            | Self::GroupContainerFactory
             | Self::GroupCombiner
             | Self::GroupFinisher
             | Self::GroupValueFinisher => &[PAYLOAD],

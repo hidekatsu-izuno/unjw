@@ -1,11 +1,12 @@
-//! Extract a wrapping integer sum over an index range. Only accept a complete
-//! method with one induction variable and an accumulator read solely by +=.
+//! Extract an associative integer reduction over an index range. Only accept a complete
+//! method with one induction variable and an accumulator used only by the fold.
 use super::*;
 use crate::java::classfile::Number;
 use crate::wasm::archive_runtime::parallel_int::{self as abi, range as op};
 
 pub(super) struct Plan {
     count: u32,
+    combine: W<'static>,
     seed: W<'static>,
     index: u16,
     next: usize,
@@ -64,7 +65,7 @@ impl Plan {
             || *count >= params
             || head != back
             || exit != target
-            || !matches!(instructions.as_slice(), [W::I32Add])
+            || !matches!(instructions.as_slice(), [W::I32Add | W::I32Mul | W::I32And | W::I32Or | W::I32Xor])
             || !(1..=16).contains(&expr.len())
             || !expr.iter().all(|(_, op)| match op {
                 Load(Int, i) => i == index || *i < params,
@@ -87,6 +88,7 @@ impl Plan {
         };
         Some(Self {
             count: u32::from(*count),
+            combine: instructions[0].clone(),
             seed,
             index: *index,
             next: 8,
@@ -108,12 +110,20 @@ impl Plan {
         locals: &mut Locals,
         ticket: u32,
     ) -> Option<Instructions> {
-        if self.next != self.end || self.expression.len() > 16 {
+        if self.next != self.end || self.expression.len() > 15 {
             return None;
         }
         let index = locals.index(Location::Java(self.index), Value::Int);
         let mut args = Vec::new();
-        let mut program = 0u64;
+        let fold = match self.combine {
+            W::I32Add => op::Fold::Add,
+            W::I32Mul => op::Fold::Mul,
+            W::I32And => op::Fold::And,
+            W::I32Or => op::Fold::Or,
+            W::I32Xor => op::Fold::Xor,
+            _ => return None,
+        };
+        let mut program = (fold as u64) << op::TAG_SHIFT;
         let mut depth = 0usize;
         let mut uses_index = false;
         for (i, instruction) in self.expression.into_iter().enumerate() {
@@ -165,12 +175,30 @@ impl Plan {
             W::I32Const((2 * abi::GRAIN) as i32),
             W::I32LtS,
             W::BrIf(0),
-            W::Call(link.single_threaded_scan()),
-            W::I32Eqz,
-            W::BrIf(0),
         ];
         let mut operands = vec![W::I64Const(program as i64), W::LocalGet(self.count)];
         operands.extend(args);
+        // With only primitive inputs a peer Java thread can run on the
+        // owning Store while the range is evaluated on another CPU.
+        if let Some(guard) = link.thread_compute_guard() {
+            let job = locals.fresh_i32();
+            code.extend(guard);
+            code.push(W::If(BlockType::Empty));
+            code.extend_from_slice(&operands);
+            code.extend([
+                W::Call(link.import(Import::ThreadRangeSubmit)),
+                W::LocalTee(job),
+                W::If(BlockType::Empty),
+            ]);
+            code.extend(link.thread_compute_wait(job));
+            code.extend([
+                self.seed.clone(),
+                self.combine.clone(),
+                W::Return,
+                W::End, W::End,
+            ]);
+        }
+        code.extend([W::Call(link.single_threaded_scan()), W::I32Eqz, W::BrIf(0)]);
         if let Some(guard) = link.compute_guard() {
             code.extend(guard);
             code.push(W::If(BlockType::Empty));
@@ -181,7 +209,7 @@ impl Plan {
                 W::Suspend(super::super::threads::scheduler::PAUSE),
                 W::Call(link.import(Import::ServletSubtotal)),
                 self.seed.clone(),
-                W::I32Add,
+                self.combine.clone(),
                 W::Return,
                 W::End,
                 W::End,
@@ -198,7 +226,7 @@ impl Plan {
             W::BrIf(0),
             self.seed,
             W::LocalGet(subtotal),
-            W::I32Add,
+            self.combine,
         ]);
         array_loop::finish(link, ticket, &mut code);
         code.extend([W::Return, W::End]);

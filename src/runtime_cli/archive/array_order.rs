@@ -9,7 +9,10 @@ use std::{cmp::Ordering, ops::Range};
 use unjw::wasm::archive_runtime::{Import, MODULE};
 use wasmtime::{ArrayRef, Caller, Linker, Result, Rooted, StorageType, ValType, bail, ensure};
 
-pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
+pub(super) use kernel::Jobs;
+
+pub(super) fn link<T: 'static>(linker: &mut Linker<T>, runtime: fn(&mut T) -> &mut super::Runtime) -> Result<()> {
+    kernel::link_jobs(linker, runtime)?;
     linker.func_wrap(MODULE, Import::IntSetScan.name(), int_set_scan::<T>)?;
     linker.func_wrap(
         MODULE,

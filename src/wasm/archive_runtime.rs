@@ -8,6 +8,50 @@ pub const MATRIX_MIN: u32 = 128;
 pub mod parallel_int {
     // A postfix expression packed into sixteen nibbles, low nibble first.
     pub mod range {
+        // A binary expression has odd length, so at most 15 nibbles
+        // are operands and operators. Old sum programs have a zero tag.
+        pub const TAG_SHIFT: u32 = 60;
+        #[derive(Clone, Copy)]
+        #[repr(u64)]
+        pub enum Fold {
+            Add = 0,
+            Mul = 1,
+            And = 2,
+            Or = 3,
+            Xor = 4,
+        }
+
+        impl Fold {
+            pub fn decode(program: u64) -> Option<Self> {
+                Some(match program >> TAG_SHIFT {
+                    0 => Self::Add,
+                    1 => Self::Mul,
+                    2 => Self::And,
+                    3 => Self::Or,
+                    4 => Self::Xor,
+                    _ => return None,
+                })
+            }
+
+            pub fn identity(self) -> i32 {
+                match self {
+                    Self::Mul => 1,
+                    Self::And => -1,
+                    _ => 0,
+                }
+            }
+
+            pub fn combine(self, a: i32, b: i32) -> i32 {
+                match self {
+                    Self::Add => a.wrapping_add(b),
+                    Self::Mul => a.wrapping_mul(b),
+                    Self::And => a & b,
+                    Self::Or => a | b,
+                    Self::Xor => a ^ b,
+                }
+            }
+        }
+
         pub const INDEX:u64=1;
         pub const FIRST:u64=2;
         pub const LAST:u64=5;
@@ -546,6 +590,9 @@ pub const COMMAND_SECTION: &str = "unjw-archive-command";
 pub const MODULE_COMMAND_PREFIX: &[u8] = b"JWM1";
 pub const SERVLET_SECTION: &str = "unjw-archive-servlet";
 pub const SERVLET_START: &str = "unjw-servlet-start";
+pub const SERVLET_ISOLATED: &str = "unjw-servlet-isolated-v1";
+pub const SERVLET_SLOTS: &str = "unjw-servlet-slots-v1";
+pub const MAX_SERVLET_JOBS: usize = 3;
 pub const SERVLET_COMPUTE: &str = "unjw-servlet-compute";
 pub const SERVLET_LEAVE: &str = "unjw-servlet-leave";
 pub const SERVLET_HANDLE: &str = "unjw-servlet-handle";
@@ -1536,6 +1583,7 @@ pub mod formatter {
     pub const HASH: i32 = 2;
     pub const RAW: i32 = 3;
     pub const INTEGER: i32 = 4;
+    pub const DATE_TIME: i32 = 5;
 
     pub const NULL: i32 = 0;
     pub const OBJECT: i32 = 1;
@@ -2712,6 +2760,9 @@ mod import_table {
         ParallelIntSum => "parallel-int-sum" : [ARRAY_REF, I32] -> [I32, I32],
         ParallelIntMap => "parallel-int-map" : [ARRAY_REF, ARRAY_REF, I32, I32, I32] -> [I32],
         ParallelMatrix => "parallel-matrix" : [ARRAY_REF, ARRAY_REF, ARRAY_REF, I32] -> [I32],
+        ThreadRangeSubmit => "thread-range-submit" : [I64, I32, I32, I32, I32, I32] -> [I32],
+        ThreadReduce => "thread-reduce" : [ARRAY_REF, NULLABLE_ARRAY, I32] -> [I32],
+        ThreadComputeJoin => "thread-compute-join" : [I32, I32] -> [I32, I32],
         TimedIntRange => "int-range-timed" : [I64, I32, I32, I32, I32, I32] -> [I32, I32],
         TimedParallelIntArray => "parallel-int-array-timed" : [ARRAY_REF, I32, ARRAY_REF, I32, ARRAY_REF, I32, I32, I32] -> [I32],
         TimedParallelIntDot => "parallel-int-dot-timed" : [ARRAY_REF, ARRAY_REF, I32] -> [I32, I32],
@@ -3334,6 +3385,7 @@ mod import_table {
         ServletRange => "servlet-range" : [I64, I32, I32, I32, I32, I32] -> [I32],
         ServletReduce => "servlet-reduce" : [ARRAY_REF, NULLABLE_ARRAY, I32] -> [I32],
         ServletSubtotal => "servlet-subtotal" : [] -> [I32],
+        ServletDispatchMethod => "servlet-dispatch-method" : [I64] -> [I32],
         ServletText => "servlet-text" : [I64, I32, NULLABLE_ARRAY, ARRAY_REF] -> [NULLABLE_ARRAY],
         RestResponseMedia => "rest-response-media" : [ARRAY_REF, ARRAY_REF] -> [NULLABLE_ARRAY],
         RestResourceIndex => "rest-resource-index" : [ARRAY_REF, ARRAY_REF, ARRAY_REF] -> [I32],
@@ -3381,6 +3433,7 @@ mod import_table {
         ServletCookieEquals => "servlet-cookie-equals" : [STRUCT_REF, STRUCT_REF] -> [I32],
         ServletCookieHash => "servlet-cookie-hash" : [STRUCT_REF] -> [I32],
         ServletCookieAttributeKeysEqual => "servlet-cookie-attribute-keys-equal" : [STRUCT_REF, ARRAY_REF] -> [I32],
+        ServletParameterFirst => "servlet-parameter-first" : [I64, NULLABLE_ARRAY, ARRAY_REF] -> [I32, NULLABLE_ARRAY],
         ServletParameters => "servlet-parameters" : [I64, I32, NULLABLE_ARRAY, ARRAY_REF, ARRAY_REF, STRUCT_REF, ARRAY_REF] -> [I32, EQ],
         ServletParameterMap => "servlet-parameter-map" : [I64, EQ] -> [EQ],
         ServletSetRequestEncoding => "servlet-set-request-encoding" : [I64, NULLABLE_ARRAY] -> [I32],
@@ -4145,6 +4198,11 @@ pub mod future {
     pub const PAIR_RIGHT: u32 = 1;
     pub const PAIR_CALLBACK: u32 = 2;
 }
+
+// Stable wire tags are one-based. Zero requires virtual getMethod().
+pub const SERVLET_VERBS: [&str; 8] = [
+    "GET", "HEAD", "PATCH", "POST", "PUT", "DELETE", "OPTIONS", "TRACE",
+];
 
 pub const SERVLET_METHOD: i32 = 0;
 pub const SERVLET_URI: i32 = 1;

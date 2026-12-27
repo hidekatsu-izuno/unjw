@@ -406,3 +406,106 @@ mod tests {
         }
     }
 }
+
+// Tickets belong to the Store. Each suspended thread keeps its own ticket
+// on its continuation stack. Never resolve a ticket in another deployment.
+#[derive(Default)]
+pub(in crate::runtime_cli::archive) struct Jobs {
+    next: u32,
+    pending: std::collections::HashMap<u32, std::sync::mpsc::Receiver<Option<i32>>>,
+}
+
+pub(super) fn link_jobs<T: 'static>(
+    linker: &mut Linker<T>,
+    runtime: fn(&mut T) -> &mut super::super::Runtime,
+) -> Result<()> {
+    #[cfg(feature = "compiler")]
+    linker.func_wrap(
+        MODULE,
+        Import::ThreadRangeSubmit.name(),
+        move |mut caller: Caller<'_, T>,
+              program: u64,
+              count: u32,
+              a: i32,
+              b: i32,
+              c: i32,
+              d: i32|
+              -> Result<u32> {
+            let jobs = &mut runtime(caller.data_mut()).compute_jobs;
+            if !jobs.available() {
+                return Ok(0);
+            }
+            Ok(jobs.insert(compute::range::submit(program, count, [a, b, c, d])?))
+        },
+    )?;
+    #[cfg(not(feature = "compiler"))]
+    linker.func_wrap(
+        MODULE,
+        Import::ThreadRangeSubmit.name(),
+        |_: u64, _: u32, _: i32, _: i32, _: i32, _: i32| 0i32,
+    )?;
+    linker.func_wrap(
+        MODULE,
+        Import::ThreadReduce.name(),
+        move |mut caller: Caller<'_, T>,
+              left: Rooted<ArrayRef>,
+              right: Option<Rooted<ArrayRef>>,
+              count: u32|
+              -> Result<u32> {
+            if !runtime(caller.data_mut()).compute_jobs.available() {
+                return Ok(0);
+            }
+            let job = compute::reduction::submit(&mut caller, left, right, count)?;
+            Ok(runtime(caller.data_mut()).compute_jobs.insert(job))
+        },
+    )?;
+    linker.func_wrap(
+        MODULE,
+        Import::ThreadComputeJoin.name(),
+        move |mut caller: Caller<'_, T>, id: u32, tick: i32| -> Result<(i32, i32)> {
+            let jobs = &mut runtime(caller.data_mut()).compute_jobs;
+            let job = jobs
+                .pending
+                .get(&id)
+                .ok_or_else(|| wasmtime::Error::msg("unknown computation ticket"))?;
+            // The queue may contain only sleeping peers. Bound the rate of
+            // retries in that case, and block directly for the last thread.
+            let result = if tick & 1 != 0 {
+                match job.recv_timeout(std::time::Duration::from_micros(50)) {
+                    Ok(value) => value,
+                    Err(std::sync::mpsc::RecvTimeoutError::Timeout) => return Ok((0, 0)),
+                    Err(_) => None,
+                }
+            } else {
+                job.recv().ok().flatten()
+            };
+            jobs.pending.remove(&id);
+            let value = result.ok_or_else(|| wasmtime::Error::msg("thread computation failed"))?;
+            if *compute::TRACE {
+                eprintln!("unjw thread join={id}");
+            }
+            Ok((value, 1))
+        },
+    )?;
+    Ok(())
+}
+
+impl Jobs {
+    fn available(&self) -> bool {
+        self.next < u32::MAX && compute::can_submit(self.pending.len())
+    }
+
+    fn insert(&mut self, job: Option<std::sync::mpsc::Receiver<Option<i32>>>) -> u32 {
+        let Some(job) = job else { return 0 };
+        self.next += 1;
+        self.pending.insert(self.next, job);
+        if *compute::TRACE {
+            eprintln!(
+                "unjw thread submit={} pending={}",
+                self.next,
+                self.pending.len()
+            );
+        }
+        self.next
+    }
+}

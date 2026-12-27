@@ -206,18 +206,42 @@ fn compose<R: Read + Seek>(
     const FD: u32 = 15;
     const A: u32 = 16;
     const RGB: u32 = 17;
-    for i in 1..=3 {
+    // Each raster has its own coordinate system. Cache origins outside the pixel loop.
+    const SX: u32 = 18;
+    const SY: u32 = 19;
+    const DX: u32 = 20;
+    const DY: u32 = 21;
+    const OX: u32 = 22;
+    const OY: u32 = 23;
+    for (i, x, y) in [(1, SX, SY), (2, DX, DY), (3, OX, OY)] {
         nonnull(i, l, c);
+        for (method, slot) in [("getMinX", x), ("getMinY", y)] {
+            c.extend([
+                LocalGet(i),
+                Call(virtual_call(RASTER, method, "()I", l)?),
+                LocalSet(slot),
+            ]);
+        }
     }
+    // Preserve destination pixels outside the source without overwriting an
+    // in-place source before the blend reads it.
     c.extend([
+        LocalGet(1),
+        LocalGet(3),
+        RefEq,
         LocalGet(2),
         LocalGet(3),
         RefEq,
+        I32Or,
         I32Eqz,
         If(BlockType::Empty),
         LocalGet(3),
-        I32Const(0),
-        I32Const(0),
+        LocalGet(OX),
+        LocalGet(DX),
+        I32Sub,
+        LocalGet(OY),
+        LocalGet(DY),
+        I32Sub,
         LocalGet(2),
         Call(virtual_call(
             WRITABLE,
@@ -283,12 +307,16 @@ fn compose<R: Read + Seek>(
         LocalSet(X),
         Loop(BlockType::Empty),
     ]);
-    for (i, pixel, alpha) in [(1, SRC, SA), (2, DST, DA)] {
+    for (i, pixel, alpha, x, y) in [(1, SRC, SA, SX, SY), (2, DST, DA, DX, DY)] {
         field(class, i, 0, c);
         c.extend([
             LocalGet(i),
             LocalGet(X),
+            LocalGet(x),
+            I32Add,
             LocalGet(Y),
+            LocalGet(y),
+            I32Add,
             NIL,
             Call(virtual_call(
                 RASTER,
@@ -308,7 +336,15 @@ fn compose<R: Read + Seek>(
         c.push(LocalSet(alpha));
     }
     blend([SRC, DST, SA, DA, RULE_ID, EXTRA, FS, FD, A, RGB], None, c);
-    c.extend([LocalGet(3), LocalGet(X), LocalGet(Y)]);
+    c.extend([
+        LocalGet(3),
+        LocalGet(X),
+        LocalGet(OX),
+        I32Add,
+        LocalGet(Y),
+        LocalGet(OY),
+        I32Add,
+    ]);
     field(class, 2, 0, c);
     c.extend([
         LocalGet(RGB),
@@ -338,7 +374,7 @@ fn compose<R: Read + Seek>(
             End,
         ]);
     }
-    Ok(vec![ValType::I32; 14])
+    Ok(vec![ValType::I32; 20])
 }
 
 // Graphics.setXORMode is a reversible bitwise operation, distinct from

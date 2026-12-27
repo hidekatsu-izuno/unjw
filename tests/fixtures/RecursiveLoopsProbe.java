@@ -40,6 +40,28 @@ public class RecursiveLoopsProbe {
         return missing;
     }
 
+    private static String mixed(int n, int step) {
+        boolean[] selected = new boolean[n];
+        for (int i = 0; i < n; i += step) selected[i] = true;
+        int count = Integer.MAX_VALUE, low = Integer.MAX_VALUE;
+        long positions = 0;
+        for (int i = 0; i < n; i++) {
+            if (selected[i]) {
+                count++;
+                low += i;
+                positions += i;
+            }
+        }
+        return count + "/" + low + "/" + positions;
+    }
+
+    private static int expanding(int n) {
+        byte[] flags = new byte[n + 2];
+        flags[0] = flags[n] = 1;
+        for (int i = 0; i < n; i++) if (flags[i] != 0) n++;
+        return n;
+    }
+
     private static int write(byte[] bytes, int first, int limit, int stride) {
         if (bytes == null) return -1;
         int j = first;
@@ -71,9 +93,18 @@ public class RecursiveLoopsProbe {
             for (int step : new int[]{1, 2, 3, 5, 18, 1000000000}) {
                 System.out.println(scan(n, 0, n, step, (byte) -9));
                 System.out.println(scan(n, 1, n, step, (byte) 0));
+                System.out.println(mixed(n, step));
                 System.out.println(holes(n, 0, n - 1, step));
             }
         }
+        for (int n : new int[]{4095, 4096, 4103, 65535, 65536, 65537, 131091}) {
+            for (byte b : new byte[]{0, 1, 127, -128, -1}) {
+                System.out.println(scan(n, 3, n, 5, b));
+            }
+            System.out.println(holes(n, 2, n - 1, 7));
+            System.out.println(mixed(n, 3));
+        }
+        System.out.println(expanding(32));
         partial(0, 24, 3);
         partial(1, 24, 2);
         partial(-1, 23, 3);

@@ -218,31 +218,8 @@ pub(super) fn preheader(s: &mut State, plan: byte_loop::Plan, entries: &mut Vec<
             }
         }
         Action::Filter { zero, sums } => {
-            let bits = wide(s.locals);
-            let count = wide(s.locals);
             code.extend([W::LocalGet(counter), W::I64Load(mem)]);
-            if zero {
-                code.extend([W::I64Const(0x0101010101010101), W::I64Xor]);
-            }
-            code.extend([W::LocalTee(bits), W::I64Popcnt, W::LocalSet(count)]);
-            for (acc, index) in sums {
-                code.extend([W::LocalGet(acc), W::LocalGet(count)]);
-                if index {
-                    // The high byte is sum(lane * flag[lane]); no byte exceeds 28.
-                    code.extend([
-                        W::LocalGet(counter),
-                        W::I64ExtendI32U,
-                        W::I64Mul,
-                        W::LocalGet(bits),
-                        W::I64Const(0x0001020304050607),
-                        W::I64Mul,
-                        W::I64Const(56),
-                        W::I64ShrU,
-                        W::I64Add,
-                    ]);
-                }
-                code.extend([W::I64Add, W::LocalSet(acc)]);
-            }
+            byte_loop::accumulate(s.locals, counter, zero, &sums, code);
             code.extend([
                 W::LocalGet(counter),
                 W::I32Const(8),

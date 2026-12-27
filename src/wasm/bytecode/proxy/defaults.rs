@@ -185,6 +185,23 @@ fn access_error<R: Read + Seek>(
     const MODULE: Builtin = Builtin::Language(super::super::language::Class::Module);
     let caller = linker.class_mirror(caller).1;
     let class_text = virtual_call(Builtin::Class, "toString", "()Ljava/lang/String;", linker)?;
+    // Internal proxy dispatch also uses this helper on Java 8, before modules.
+    if linker.classes.target_release() < 9 {
+        exceptions::throw_new_with_detail(
+            linker.exception(Builtin::IllegalAccessException),
+            [
+                W::Call(caller),
+                W::Call(class_text),
+                W::Call(word(" cannot access a member of ", linker)),
+                W::LocalGet(declaring),
+                W::Call(class_text),
+                W::Call(word(" with modifiers \"public\"", linker)),
+                W::Call(linker.concatenate_strings(4)),
+            ],
+            code,
+        );
+        return Ok(());
+    }
     let module = virtual_call(Builtin::Class, "getModule", "()Ljava/lang/Module;", linker)?;
     let package = virtual_call(
         Builtin::Class,

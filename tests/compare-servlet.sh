@@ -745,6 +745,8 @@ elif [[ ${1:-} == --default-redispatch ]]; then
 XML
 elif [[ ${1:-} == --reflection-adapters ]]; then
     javac --release 17 -cp "$tomcat" -d "$work/app/WEB-INF/classes" tests/fixtures/ServletReflectionAdapterProbe.java
+elif [[ ${1:-} == --http-methods ]]; then
+    javac --release 17 -cp "$tomcat" -d "$work/app/WEB-INF/classes" tests/fixtures/ServletHttpMethodsProbe.java
 elif [[ ${1:-} == --filter-bases ]]; then
     javac --release 17 -cp "$tomcat" -d "$work/app/WEB-INF/classes" tests/fixtures/ServletFilterBaseProbe.java
     cp tests/fixtures/ServletFilterBaseProbe.web.xml "$work/app/WEB-INF/web.xml"

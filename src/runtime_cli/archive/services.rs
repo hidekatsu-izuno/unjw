@@ -52,7 +52,7 @@ pub(in crate::runtime_cli) const fn select<T: 'static>(plan: &[u8], offset: usiz
 const fn shared<T: 'static>() -> &'static [Service<T>] {
     &[
         |l, r, _, e| request_context::link(l, r, e),
-        |l, _, _, _| array_order::link(l),
+        |l, r, _, _| array_order::link(l, r),
         |l, _, _, _| array_wire::link(l),
         |l, r, _, _| http::link(l, r),
         |l, _, _, _| servlet_cookie::link(l),

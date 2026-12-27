@@ -472,7 +472,23 @@ impl Method {
                 return super::static_output::service(class, linker, code);
             }
             Op::HttpService => {
+                // Only the container request has a host token. Wrappers may
+                // override getMethod(), and unknown verbs need their original text.
+                let native = linker.builtin_instance(Builtin::Servlet(Class::RequestImpl));
+                let tag = 4 + conditional::LOCALS.len() as u32;
                 code.extend([
+                    W::LocalGet(1),
+                    W::RefTestNonNull(HeapType::Concrete(native)),
+                    W::If(BlockType::Empty),
+                ]);
+                code.extend(get(native, 0, 1));
+                code.extend([
+                    W::Call(linker.import(Import::ServletDispatchMethod)),
+                    W::LocalSet(tag),
+                    W::End,
+                    W::LocalGet(tag),
+                    W::I32Eqz,
+                    W::If(BlockType::Empty),
                     W::LocalGet(1),
                     W::Call(virtual_method(
                         class,
@@ -482,24 +498,38 @@ impl Method {
                         linker,
                     )?),
                     W::LocalSet(3),
+                    W::End,
                 ]);
                 let equals = linker.string_equals();
-                for (verb, method) in [
-                    ("GET", "doGet"),
-                    ("HEAD", "doHead"),
-                    ("PATCH", "doPatch"),
-                    ("POST", "doPost"),
-                    ("PUT", "doPut"),
-                    ("DELETE", "doDelete"),
-                    ("OPTIONS", "doOptions"),
-                ] {
-                    let literal = word(verb, linker);
+                for (index, verb) in abi::SERVLET_VERBS.into_iter().enumerate() {
                     code.extend([
-                        W::Call(literal),
+                        W::LocalGet(tag),
+                        W::If(BlockType::Result(ValType::I32)),
+                        W::LocalGet(tag),
+                        W::I32Const(index as i32 + 1),
+                        W::I32Eq,
+                        W::Else,
+                        W::Call(word(verb, linker)),
                         W::LocalGet(3),
                         W::Call(equals),
+                        W::End,
                         W::If(BlockType::Empty),
                     ]);
+                    let method = match verb {
+                        "GET" => "doGet",
+                        "HEAD" => "doHead",
+                        "PATCH" => "doPatch",
+                        "POST" => "doPost",
+                        "PUT" => "doPut",
+                        "DELETE" => "doDelete",
+                        "OPTIONS" => "doOptions",
+                        "TRACE" => {
+                            reject_trace(class, linker, &mut code)?;
+                            code.extend([W::Return, W::End]);
+                            continue;
+                        }
+                        _ => unreachable!(),
+                    };
                     if matches!(verb, "GET" | "HEAD") {
                         conditional::emit(class, verb == "HEAD", linker, &mut code)?;
                     }
@@ -514,17 +544,10 @@ impl Method {
                     )?;
                     code.extend([W::Return, W::End]);
                 }
-                code.extend([
-                    W::Call(word("TRACE", linker)),
-                    W::LocalGet(3),
-                    W::Call(equals),
-                    W::If(BlockType::Empty),
-                ]);
-                reject_trace(class, linker, &mut code)?;
-                code.extend([W::Return, W::End]);
                 super::methods::unknown(class, linker, &mut code)?;
                 locals.push(PAYLOAD);
                 locals.extend(conditional::LOCALS);
+                locals.push(ValType::I32);
             }
             Op::LastModified => code.push(W::I64Const(-1)),
             // GenericServlet.init(config) stores the config before calling init().

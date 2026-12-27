@@ -12,6 +12,9 @@ def dispatch_phases(log, offset):
         stream.seek(offset)
         trace = stream.read().decode(errors="replace")
     phases = {}
+    isolated = trace.count("unjw isolated pending=")
+    if isolated:
+        phases["isolated_count"] = isolated
     for phase in ("prepare", "admission", "queue", "guest", "finish"):
         samples = sorted(map(int, re.findall(rf"\b{phase}_us=(\d+)", trace)))
         if samples:

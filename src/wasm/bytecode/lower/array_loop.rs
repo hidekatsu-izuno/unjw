@@ -623,9 +623,6 @@ impl IntLoop {
             W::I32Const((2 * GRAIN) as i32),
             W::I32LtS,
             W::BrIf(0),
-            W::Call(link.single_threaded_scan()),
-            W::I32Eqz,
-            W::BrIf(0),
         ]);
         let arrays = if matches!(self.kind, IntKind::Sum(_)) {
             1
@@ -643,6 +640,29 @@ impl IntLoop {
                 ]);
             }
         }
+        if let IntKind::Sum(seed) | IntKind::Dot(seed) = &self.kind
+            && let Some(guard) = link.thread_compute_guard()
+        {
+            let job = locals.fresh_i32();
+            code.extend(guard);
+            code.push(W::If(BlockType::Empty));
+            for param in 0..arrays {
+                code.extend([W::LocalGet(param),W::RefCastNonNull(heap)]);
+            }
+            if arrays == 1 {
+                code.push(W::RefNull(super::super::arrays::ARRAY_HEAP));
+            }
+            code.extend([
+                W::LocalGet(count), W::Call(link.import(Import::ThreadReduce)),
+                W::LocalTee(job), W::If(BlockType::Empty),
+            ]);
+            code.extend(link.thread_compute_wait(job));
+            code.extend_from_slice(&scale);
+            code.extend([W::I32Mul,W::LocalGet(count)]);
+            code.extend_from_slice(&bias);
+            code.extend([W::I32Mul,W::I32Add,seed.clone(),W::I32Add,W::Return,W::End,W::End]);
+        }
+        code.extend([W::Call(link.single_threaded_scan()),W::I32Eqz,W::BrIf(0)]);
         let operands = code.len();
         for param in 0..arrays {
             code.extend([W::LocalGet(param), W::RefCastNonNull(heap)]);

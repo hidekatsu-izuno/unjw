@@ -1,4 +1,4 @@
-//! One bounded synchronous handoff. Keep the exchange, continuation and
+//! Bounded synchronous handoffs. Keep the exchange, continuation and
 //! Java references on the deployment owner, even while a helper is busy.
 use super::*;
 use crate::runtime_cli::compute;
@@ -14,7 +14,14 @@ pub(super) struct Handoff {
     subtotal: Option<i32>,
 }
 
+pub(super) struct Parked {
+    exchange: Exchange,
+    job: std::sync::mpsc::Receiver<Option<i32>>,
+    slot: usize,
+}
+
 pub(super) struct Exports {
+    interleavable: bool,
     drive: TypedFunc<(i32, i64, i32), i32>,
     leave: TypedFunc<(), ()>,
 }
@@ -31,6 +38,7 @@ impl Exports {
             return Ok(None);
         }
         Ok(Some(Self {
+            interleavable: instance.get_func(&mut *store, abi::SERVLET_SLOTS).is_some(),
             drive: instance.get_typed_func(&mut *store, abi::SERVLET_COMPUTE)?,
             leave: instance.get_typed_func(&mut *store, abi::SERVLET_LEAVE)?,
         }))
@@ -62,22 +70,6 @@ pub(super) fn link(linker: &mut Linker<Host>) -> wasmtime::Result<()> {
     Ok(())
 }
 
-fn snapshot(
-    caller: &mut Caller<'_, Host>,
-    array: &Rooted<ArrayRef>,
-    count: usize,
-) -> wasmtime::Result<Option<Vec<i32>>> {
-    let mut values = Vec::new();
-    if values.try_reserve_exact(count).is_err() {
-        return Ok(None);
-    }
-    values.resize(count, 0);
-    compute::transfer("snapshot", count * 4, || {
-        array.copy_i32_range_to_slice(caller, 0, &mut values)
-    })?;
-    Ok(Some(values))
-}
-
 fn eligible(host: &mut Host) -> bool {
     let candidate = host.compute.job.is_none()
         && host.exchange.as_ref().is_some_and(|e| {
@@ -106,10 +98,7 @@ fn submit_range(
     {
         return Ok(0);
     }
-    let job = compute::submit(
-        || -> wasmtime::Result<_> { Ok(compute::range::Kernel::get(program)) },
-        move |kernel| kernel.sum(0, count, [a, b, c, d]),
-    )?;
+    let job = compute::range::submit(program, count, [a, b, c, d])?;
     let Some(job) = job else { return Ok(0) };
     caller.data_mut().compute.job = Some(job);
     Ok(1)
@@ -123,41 +112,10 @@ fn submit(
 ) -> wasmtime::Result<i32> {
     if !(2 * abi::parallel_int::GRAIN..=1 << 22).contains(&(count as usize))
         || !eligible(caller.data_mut())
-        || left.len(&caller)? < count
     {
         return Ok(0);
     }
-    if let Some(rhs) = &right
-        && rhs.len(&caller)? < count
-    {
-        return Ok(0);
-    }
-    let job = compute::submit(
-        || -> wasmtime::Result<_> {
-            let Some(a) = snapshot(&mut caller, &left, count as usize)? else {
-                return Ok(None);
-            };
-            let b = if let Some(rhs) = &right {
-                let Some(b) = snapshot(&mut caller, rhs, count as usize)? else {
-                    return Ok(None);
-                };
-                Some(b)
-            } else {
-                None
-            };
-            Ok(Some((a, b)))
-        },
-        |(a, b)| {
-            Some(match b {
-                Some(b) => a
-                    .into_iter()
-                    .zip(b)
-                    .map(|(x, y)| x.wrapping_mul(y))
-                    .fold(0i32, i32::wrapping_add),
-                None => a.into_iter().fold(0i32, i32::wrapping_add),
-            })
-        },
-    )?;
+    let job = compute::reduction::submit(&mut caller, left, right, count)?;
     let Some(job) = job else { return Ok(0) };
     caller.data_mut().compute.job = Some(job);
     Ok(1)
@@ -170,15 +128,42 @@ impl Deployment {
     }
 
     pub(in crate::runtime_cli) fn has_parked_compute(&self) -> bool {
-        self.parked.is_some()
+        !self.parked.is_empty()
+    }
+
+    pub(in crate::runtime_cli) fn interleavable(&self) -> bool {
+        self.isolated.enabled()
+            || self
+                .compute_exports
+                .as_ref()
+                .is_some_and(|e| e.interleavable)
+    }
+
+    pub(super) fn park_compute(&mut self) {
+        let host = self.store.data_mut();
+        self.parked.push(Parked {
+            slot: self.parked.len(),
+            exchange: host.exchange.take().expect("active request"),
+            job: host.compute.job.take().expect("submitted reduction"),
+        });
+        if *compute::TRACE {
+            eprintln!("unjw servlet suspended={}", self.parked.len());
+        }
     }
 
     pub(in crate::runtime_cli) fn can_pair(&self, first: &HeaderMap, second: &HeaderMap) -> bool {
-        if self.compute_exports.is_none()
+        if self.isolated.enabled() {
+            return true; // Compare offered work before checking the shared CPU budget.
+        }
+        if !self.isolated.pending.is_empty()
+            || self.compute_exports.is_none()
             || self.store.data().compute.recent_reduction == 0
-            || !compute::can_submit()
+            || !compute::can_submit(self.parked.len())
         {
             return false;
+        }
+        if self.interleavable() {
+            return self.parked.len() < abi::MAX_SERVLET_JOBS;
         }
         let sessions = &self.store.data().sessions;
         match (
@@ -194,15 +179,24 @@ impl Deployment {
         &mut self,
         selected: i32,
         token: i64,
-        resume: bool,
+        resume_slot: Option<usize>,
     ) -> wasmtime::Result<i32> {
         let exports = self.compute_exports.as_ref().unwrap();
+        let resume = resume_slot.is_some();
+        let slot = resume_slot.unwrap_or(self.parked.len());
+        let flags = (slot as i32 * 2) | i32::from(resume);
         self.store.data_mut().compute.armed = !resume;
         let result = exports
             .drive
-            .call(&mut self.store, (selected, token, i32::from(resume)));
+            .call(&mut self.store, (selected, token, flags));
         let handoff = &mut self.store.data_mut().compute;
         handoff.armed = false;
+        let result = match result {
+            Ok(1) if resume || handoff.job.is_none() => {
+                Err(wasmtime::Error::msg("unexpected servlet suspension"))
+            }
+            other => other,
+        };
         if !matches!(result, Ok(1)) {
             handoff.job = None;
             handoff.subtotal = None;
@@ -212,21 +206,31 @@ impl Deployment {
     }
 
     pub(in crate::runtime_cli) fn resume_compute(&mut self) -> Option<Work> {
-        let exchange = self.parked.take()?;
+        use std::sync::mpsc::TryRecvError;
+        // The batch is closed before draining. Scan all ready jobs after
+        // every wakeup, including coalesced and spurious notifications.
+        let (index, value) = loop {
+            let ready = self
+                .parked
+                .iter()
+                .enumerate()
+                .find_map(|(i, p)| match p.job.try_recv() {
+                    Err(TryRecvError::Empty) => None,
+                    other => Some((i, other)),
+                });
+            if let Some(done) = ready {
+                break done;
+            }
+            std::thread::park();
+        };
+        let Parked { exchange, slot, .. } = self.parked.swap_remove(index);
         let token = exchange.token;
         self.store.data_mut().exchange = Some(exchange);
         let _java = self.store.data().archive.enter_java();
-        let job = self
-            .store
-            .data_mut()
-            .compute
-            .job
-            .take()
-            .expect("parked reduction");
-        let result = match job.recv() {
+        let result = match value {
             Ok(Some(value)) => {
                 self.store.data_mut().compute.subtotal = Some(value);
-                self.drive_compute(0, token, true).map(|_| ())
+                self.drive_compute(0, token, Some(slot)).map(|_| ())
             }
             Ok(None) => Err(wasmtime::Error::msg("isolated reduction failed")),
             Err(_) => Err(wasmtime::Error::msg("reduction helper stopped")),

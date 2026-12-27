@@ -30,7 +30,15 @@ JAVA
             try { y.repeat("x", -1); } catch (IllegalArgumentException e) { System.out.println(e.getMessage()); }
 JAVA
         fi
-        echo '} }'
+        echo '}'
+        if (( release >= 25 )); then
+            echo 'static String capacity(int capacity) { return "/" + capacity; }'
+        else
+            # The reference VM is Java 25, whose floating append reserves
+            # the maximum width. Older releases grow at different points.
+            echo 'static String capacity(int capacity) { return ""; }'
+        fi
+        echo '}'
     } > "$work/BuilderModernProbe.java"
     javac --release "$release" -Xlint:-options -d "$work" tests/fixtures/BuilderExtraProbe.java "$work/BuilderModernProbe.java"
     jar cfe "$work/app.jar" BuilderExtraProbe -C "$work" BuilderExtraProbe.class -C "$work" BuilderModernProbe.class

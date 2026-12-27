@@ -133,7 +133,18 @@ impl Method {
                 Vec::new()
             }
             Self::Equals => equals(class, linker, &mut code)?,
-            Self::RemoveAll => remove_all(class, linker, &mut code)?,
+            Self::RemoveAll => {
+                // AbstractSet iterates sorted receivers and tests membership
+                // using the argument collection's comparison rules.
+                let base = MethodRef {
+                    class: AbstractSet.name().into(),
+                    name: "removeAll".into(),
+                    descriptor: COLLECTION.into(),
+                };
+                let (remove, _) = linker.special_call(class, &base, false)?;
+                code.extend([W::LocalGet(0), W::LocalGet(1), W::Call(remove)]);
+                Vec::new()
+            }
             Self::Range(name, descriptor, count, _) => {
                 let reverse = map::virtual_method(
                     class,
@@ -353,40 +364,6 @@ fn equals<R: Read + Seek>(
         W::Throw(TAG),
     ]);
     Ok(vec![PAYLOAD])
-}
-
-fn remove_all<R: Read + Seek>(
-    class: u32,
-    linker: &mut Linker<R>,
-    code: &mut Vec<W<'static>>,
-) -> Result<Vec<ValType>> {
-    let each = map::virtual_method(class, Collection, "iterator", ITERATOR, linker)?;
-    let has_next = map::virtual_method(class, Iterator, "hasNext", HAS_NEXT, linker)?;
-    let next = map::virtual_method(class, Iterator, "next", NEXT, linker)?;
-    let remove = map::virtual_method(class, Set, "remove", QUERY, linker)?;
-    code.extend([
-        W::LocalGet(1),
-        W::Call(each),
-        W::LocalSet(2),
-        W::Block(BlockType::Empty),
-        W::Loop(BlockType::Empty),
-        W::LocalGet(2),
-        W::Call(has_next),
-        W::I32Eqz,
-        W::BrIf(1),
-        W::LocalGet(0),
-        W::LocalGet(2),
-        W::Call(next),
-        W::Call(remove),
-        W::LocalGet(3),
-        W::I32Or,
-        W::LocalSet(3),
-        W::Br(0),
-        W::End,
-        W::End,
-        W::LocalGet(3),
-    ]);
-    Ok(vec![PAYLOAD, ValType::I32])
 }
 
 fn clone_set<R: Read + Seek>(

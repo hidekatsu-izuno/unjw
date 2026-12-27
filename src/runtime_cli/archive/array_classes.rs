@@ -204,7 +204,7 @@ pub(super) fn register_loader<T>(
 ) -> Result<()> {
     let image = classifier.to_raw(&mut *caller) as usize;
     let mut has_callbacks = runtime(caller.data_mut())
-        .class_mirrors
+        .class_mirrors.get_or_insert_default()
         .loader_callbacks
         .contains_key(&image);
     if !has_callbacks {
@@ -215,7 +215,7 @@ pub(super) fn register_loader<T>(
         has_callbacks = methods.iter().any(Option::is_some);
         if has_callbacks {
             runtime(caller.data_mut())
-                .class_mirrors
+                .class_mirrors.get_or_insert_default()
                 .loader_callbacks
                 .insert(
                     image,
@@ -512,7 +512,7 @@ fn classify_transfer<T>(
     // Func references and their identity keys are local to this store.
     let key = classify.to_raw(&mut *caller) as usize;
     runtime(caller.data_mut())
-        .class_mirrors
+        .class_mirrors.get_or_insert_default()
         .classifiers
         .entry(key)
         .or_insert(classify);
@@ -524,7 +524,7 @@ fn classify_transfer<T>(
     if hierarchy::matches_depth(caller, local, depth)? {
         return Ok(local);
     }
-    let classes = &runtime(caller.data_mut()).class_mirrors;
+    let classes = runtime(caller.data_mut()).class_mirrors.get_or_insert_default();
     if let Some((_, id)) = classes
         .recovered
         .iter()
@@ -546,7 +546,7 @@ fn classify_transfer<T>(
                 .unwrap_i32();
             if (SHARED_MIRROR_BASE..CLASS_ID_BASE).contains(&id) {
                 runtime(caller.data_mut())
-                    .class_mirrors
+                    .class_mirrors.get_or_insert_default()
                     .recovered
                     .push((ty, id));
             }
@@ -1220,7 +1220,9 @@ fn with_classes<T, R>(
     runtime: fn(&mut T) -> &mut super::Runtime,
     operation: impl FnOnce(&mut ClassMirrors, &mut Caller<'_, T>) -> Result<R>,
 ) -> Result<R> {
-    let mut classes = mem::take(&mut runtime(caller.data_mut()).class_mirrors);
+    // Callbacks can re-enter this helper. Leave an empty slot and build a
+    // fresh table only on re-entry, avoiding many empty maps per lookup.
+    let mut classes = runtime(caller.data_mut()).class_mirrors.take().unwrap_or_default();
     let result = classes
         .refresh(caller)
         .and_then(|()| operation(&mut classes, caller));
@@ -1228,7 +1230,7 @@ fn with_classes<T, R>(
     if activate {
         classes.registered_receivers_active = true;
     }
-    runtime(caller.data_mut()).class_mirrors = classes;
+    runtime(caller.data_mut()).class_mirrors = Some(classes);
     if activate {
         enable_registered_receivers(caller, runtime)?;
     }

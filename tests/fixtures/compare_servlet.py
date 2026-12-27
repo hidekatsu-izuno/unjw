@@ -280,6 +280,14 @@ def request(port, method, path):
                                headers={"Content-Type": "multipart/form-data; boundary=upload-boundary"})
         elif mounted:
             connection.request(method, path)
+        elif options == ["--http-methods"]:
+            headers = {"X-Rewrite-Method": "yes"} if "rewrite" in path else {}
+            connection.request(method, path, body=b"body" if method in ("POST", "PATCH") else b"",
+                               headers=headers)
+            reply = connection.getresponse()
+            body = reply.read()
+            return (reply.status, reply.getheader("X-Options"), reply.getheader("X-Head"),
+                    body if reply.status < 400 else None)
         elif options == ["--parameters"]:
             connection.request(method, path + "?first=1&item=query&item=%C3%A9",
                                body=b"item=form&third=3&item=%C3%A9",
@@ -950,6 +958,11 @@ if options == ["--context-lookup"]:
 if options == ["--reflection-adapters"]:
     cases = [("GET", "/adapters")] * 2
 
+if options == ["--http-methods"]:
+    cases = [(verb, "/endpoint") for verb in
+             ("GET", "HEAD", "PATCH", "POST", "PUT", "DELETE", "OPTIONS", "PROPFIND")]
+    cases.extend([("OPTIONS", "/options"), ("HEAD", "/head-only"), ("POST", "/endpoint?rewrite")])
+
 if options == ["--filter-bases"]:
     cases = [("GET", "/filters/run"), ("POST", "/filters/run"),
              ("GET", "/filters/stop"), ("GET", "/filters/invalid")]
@@ -1541,6 +1554,8 @@ with (contextlib.nullcontext() if options == ["--mime-types"] else reference) as
     if options == ["--reflection-adapters"]:
         if any(r[0] != 200 or r[6] != b"cd/4/NumberFormatException/null/argument/7/T/true/true/java.lang.Number" for r in expected):
             raise RuntimeError(f"Tomcat reflection probe failed: {expected}")
+    if options == ["--http-methods"] and expected[-1] != (200, None, None, b"PATCH:body"):
+        raise RuntimeError(f"Tomcat method override failed: {expected}")
     if options == ["--filter-bases"]:
         if ([item[0] for item in expected] != [200, 200, 202, 200]
                 or b"outer/mode/active/1" not in expected[0][6]
@@ -1593,7 +1608,7 @@ for artifact in ("app.wasm", "app.component.wasm"):
                 if reference[2] not in (jasper, named) or actual[2] != named:
                     raise RuntimeError(f"{artifact} dynamic attribute URI: {reference}, {actual}")
                 reference = (*reference[:2], named, reference[3])
-            if case[1].startswith("/scriptCatch.jsp"):
+            if pages_probe and case[1].startswith("/scriptCatch.jsp"):
                 indexed = b"indexed=true" if "?mode=" in case[1] else b"indexed=false"
                 if (b"skipped=true" not in actual[2] or actual[2].count(indexed) != 2
                         or any(b"missing=true:" + n not in actual[2] for n in (b"1", b"2"))):

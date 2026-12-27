@@ -174,6 +174,7 @@ impl Method {
         (Collectors, "groupingBy" | "groupingByConcurrent", GROUP_DEFAULT) => Self::Group(1,name=="groupingByConcurrent"),
         (Collectors, "groupingBy" | "groupingByConcurrent", GROUP_DOWNSTREAM) => Self::Group(2,name=="groupingByConcurrent"),
         (Collectors, "groupingBy" | "groupingByConcurrent", GROUP_FACTORY) => Self::Group(3,name=="groupingByConcurrent"),
+        (GroupResultSupplier, "get", OBJECT) => Self::GroupCallback(grouping::Callback::SupplyResult),
         (GroupMapSupplier, "get", OBJECT) => Self::GroupCallback(grouping::Callback::Supply),
         (GroupContainerFactory, "apply", APPLY) => Self::GroupCallback(grouping::Callback::Container),
         (GroupAccumulator | ConcurrentGroupAccumulator, "accept", ACCEPT_TWO) => Self::GroupCallback(grouping::Callback::Accumulate(class==ConcurrentGroupAccumulator)),

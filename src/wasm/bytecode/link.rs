@@ -61,6 +61,7 @@ use super::{
 
 mod batches;
 mod compute;
+mod isolation;
 mod builtin_entries;
 pub(in crate::wasm) use builtin_entries::{
     builtin_reflection_uses_caller, builtin_static_field, compile_builtin_dispatch,
@@ -695,6 +696,8 @@ pub(super) struct Linker<R> {
     thread_callback_flag: Option<u32>,
     scoped_slot_mask: Option<u32>,
     shutdown_globals: Option<shutdown::Globals>,
+    request_classes: Option<Vec<String>>,
+    interleavable_requests: bool,
     compute: Option<compute::State>,
     thread_scheduling: bool,
     pub(super) browser: Option<super::desktop::widgets::Display>,
@@ -938,6 +941,8 @@ impl<R: Read + Seek> Linker<R> {
             thread_callback_flag: None,
             scoped_slot_mask: None,
             shutdown_globals: None,
+            request_classes: None,
+            interleavable_requests: false,
             compute: None,
             thread_scheduling: false,
             browser: None,
@@ -1292,6 +1297,34 @@ impl<R: Read + Seek> Linker<R> {
             self.globals.push(Value::Int);
             index
         })
+    }
+
+    pub(super) fn thread_compute_guard(&mut self) -> Option<Vec<W<'static>>> {
+        if !self.thread_scheduling || !self.application_image || self.servlet.is_some()
+            || self.discovery_image || crate::wasm::split::enabled() { return None; }
+        let threads = self.thread_globals();
+        Some(vec![
+            W::GlobalGet(threads.current), W::RefIsNull, W::I32Eqz,
+            W::GlobalGet(threads.tick_active), W::I32And,
+            W::GlobalGet(self.thread_callback_flag()), W::I32Eqz, W::I32And,
+            W::GlobalGet(self.monitor_table()), W::RefIsNull, W::I32And,
+        ])
+    }
+
+    // Keep the ticket on this continuation until the result is ready.
+    // A retry discards the placeholder value on the back edge.
+    pub(super) fn thread_compute_wait(&mut self, job: u32) -> Vec<W<'static>> {
+        let threads = self.thread_globals();
+        vec![
+            W::Loop(BlockType::Result(ValType::I32)),
+            scheduler::pause(self),
+            W::LocalGet(job),
+            W::GlobalGet(threads.tick_active),
+            W::Call(self.import(Import::ThreadComputeJoin)),
+            W::I32Eqz,
+            W::BrIf(0),
+            W::End,
+        ]
     }
 
     pub fn thread_op(&mut self, operation: scheduler::Operation) -> u32 {
@@ -8181,9 +8214,6 @@ impl<R: Read + Seek> Linker<R> {
                 return Ok(method);
             }
         }
-        if reference.name == "getModule" && std::env::var_os("UNJW_TRACE_BEAN_MODULE").is_some() {
-            eprintln!("{}", std::backtrace::Backtrace::force_capture());
-        }
         let detail = format!(
             "missing method {}.{}{}",
             reference.class, reference.name, reference.descriptor
@@ -13011,7 +13041,24 @@ pub fn compile_binary_web_archive<R: Read + Seek>(
         .classes
         .bean_descriptors(|unit, bytes| linker.bean_discovery.descriptor(unit, bytes))?;
     let validation = pending.register(&mut linker)?;
+    let candidates = compute::candidates(&registrations);
     let (plan, mappings) = deployment::Plan::new(registrations, &mut linker)?;
+    linker.interleavable_requests = candidates.as_ref().is_some_and(|names| {
+        names.iter().all(|name| {
+            linker.classes.loaded(name)
+                .and_then(|id| linker.classes.file(id))
+                .is_some_and(|file| compute::interleavable(&file))
+        })
+    });
+    if std::env::var_os("UNJW_TRACE_OPTIMIZATIONS").is_some() {
+        let reason = match (&candidates, linker.interleavable_requests) {
+            (None, _) => "deployment",
+            (_, false) => "handler",
+            (_, true) => "eligible",
+        };
+        eprintln!("unjw optimize servlet-slots reason={reason}");
+    }
+    linker.request_classes = candidates;
     linker.servlet = Some(plan);
     let mut exports = [
         (SERVLET_START, Phase::Start),
@@ -17319,7 +17366,20 @@ fn emit_with_archive<R: Read + Seek>(
 
     // Reachable session methods register host callbacks while compiling servlet bytecode.
     let mut entry_points = entry_points.to_vec();
+    if !linker.thread_scheduling && !crate::wasm::split::enabled()
+        && let Some(names) = &linker.request_classes
+        && isolation::stateless(&linker.classes, names)
+        && let Some(&(_, handle)) = entry_points.iter().find(|(name, _)| *name == archive_runtime::SERVLET_HANDLE)
+    {
+        entry_points.push((archive_runtime::SERVLET_ISOLATED, handle));
+        if std::env::var_os("UNJW_TRACE_OPTIMIZATIONS").is_some() {
+            eprintln!("unjw optimize isolated-requests");
+        }
+    }
     if linker.compute.is_some() && !linker.thread_scheduling {
+        if linker.interleavable_requests {
+            entry_points.push((archive_runtime::SERVLET_SLOTS, linker.indices[&Task::Compute(compute::Phase::Drive)]));
+        }
         entry_points.push((archive_runtime::SERVLET_COMPUTE, linker.indices[&Task::Compute(compute::Phase::Drive)]));
         entry_points.push((archive_runtime::SERVLET_LEAVE, linker.indices[&Task::Compute(compute::Phase::Leave)]));
     }

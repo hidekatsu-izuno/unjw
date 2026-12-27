@@ -150,7 +150,9 @@ public class CoreLibraryBugsProbe {
         Inflater supplied = new Inflater();
         try (InflaterOutputStream out = new InflaterOutputStream(bytes, supplied)) {
             out.finish();
+            // Complete the empty zlib member after testing a single-byte write.
             out.write(0x78);
+            out.write(new byte[]{(byte) 0x9c, 3, 0, 0, 0, 0, 1});
         } finally {
             supplied.end();
         }

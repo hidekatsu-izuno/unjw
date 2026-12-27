@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 import hashlib
 import http.client
 import json
@@ -29,8 +30,8 @@ def stored_times(module, cookie):
     return struct.unpack(">qqqi", raw[-28:]) if len(raw) >= 28 else None
 
 
-def request(module, path, expected, cookie=None, *, access=None, status=200):
-    # Start a fresh process for each request to exclude in-memory hits.
+@contextmanager
+def serving(module, path="", access=None):
     with tempfile.TemporaryFile() as log:
         args = (["--session-store", "nosql:" + module, str(work / "app.war")]
                 if module in ("other", "direct") else [str(work / (module + ".wasm"))])
@@ -50,36 +51,69 @@ def request(module, path, expected, cookie=None, *, access=None, status=200):
                 time.sleep(.1)
             else:
                 raise TimeoutError()
-            conn = http.client.HTTPConnection("127.0.0.1", int(match[1]), timeout=30)
-            timestamps = stored_times(module, cookie)
-            start = time.time_ns()
-            elapsed = time.monotonic_ns()
-            conn.request("GET", path, headers={"Cookie": cookie} if cookie else {})
-            response = conn.getresponse()
-            body = response.read().decode().strip()
-            assert response.status == status, (module, path, response.status, body)
-            if expected is not None:
-                if body != expected:
-                    end = time.time_ns()
-                    drift = (end - start) - (time.monotonic_ns() - elapsed)
-                    raise AssertionError((module, path, body, "created/accessed/saved/interval",
-                                          timestamps, "request ms", start // 10**6, end // 10**6,
-                                          "wall clock drift ms", drift // 10**6))
-            if path == "/sync":
-                # Same process and cookie. A one-shot rejection must not be retried
-                # at request end and the next request must reload the old value.
-                conn.request("GET", "/", headers={"Cookie": cookie})
-                retry = conn.getresponse()
-                data = retry.read().decode().strip()
-                assert (retry.status, data) == (200, "false/42/x:y/true"), (retry.status, data)
-            conn.close()
-            return response.getheader("Set-Cookie", "").split(";")[0]
+            yield int(match[1])
         except Exception:
             print(os.pread(log.fileno(), 65536, 0).decode(errors="replace"), file=sys.stderr)
             raise
         finally:
             server.terminate()
             server.wait(timeout=15)
+
+
+def request(module, path, expected, cookie=None, *, access=None, status=200):
+    with serving(module, path, access) as server_port:
+        conn = http.client.HTTPConnection("127.0.0.1", server_port, timeout=30)
+        timestamps = stored_times(module, cookie)
+        start = time.time_ns()
+        elapsed = time.monotonic_ns()
+        conn.request("GET", path, headers={"Cookie": cookie} if cookie else {})
+        response = conn.getresponse()
+        body = response.read().decode().strip()
+        assert response.status == status, (module, path, response.status, body)
+        if expected is not None:
+            if body != expected:
+                end = time.time_ns()
+                drift = (end - start) - (time.monotonic_ns() - elapsed)
+                raise AssertionError((module, path, body, "created/accessed/saved/interval",
+                                      timestamps, "request ms", start // 10**6, end // 10**6,
+                                      "wall clock drift ms", drift // 10**6))
+        if path == "/sync":
+            # Same process and cookie. A one-shot rejection must not be retried
+            # at request end and the next request must reload the old value.
+            conn.request("GET", "/", headers={"Cookie": cookie})
+            retry = conn.getresponse()
+            data = retry.read().decode().strip()
+            assert (retry.status, data) == (200, "false/42/x:y/true"), (retry.status, data)
+        conn.close()
+        return response.getheader("Set-Cookie", "").split(";")[0]
+
+
+def sticky_sessions():
+    def send(server, path, cookie=None):
+        conn = http.client.HTTPConnection("127.0.0.1", server, timeout=30)
+        try:
+            conn.request("GET", path, headers={"Cookie": cookie} if cookie else {})
+            response = conn.getresponse()
+            body = response.read().decode().strip()
+            assert response.status == 200, (path, response.status, body)
+            return response.getheader("Set-Cookie", "").split(";")[0], body
+        finally:
+            conn.close()
+
+    with serving("shop") as first, serving("shop") as second:
+        a, _ = send(first, "/set")
+        b, _ = send(second, "/scalars")
+        assert a and b and a != b
+        assert redis("DBSIZE") == "2"
+        rotated, _ = send(first, "/rotate", a)
+        assert rotated and rotated not in (a, b)
+        assert redis("DBSIZE") == "2"
+        assert send(second, "/check-scalars", b)[1] == "scalars"
+        assert send(first, "/delete", rotated)[1] == "deleted"
+        check("shop", b)
+        assert send(second, "/delete", b)[1] == "deleted"
+        check()
+    print("PASS two servers, shared Redis namespace, fixed session routing")
 
 
 def redis(*args):
@@ -159,6 +193,11 @@ def file_recovery(cookie):
     key_end = 2 + struct.unpack_from(">H", raw)[0]
     created, accessed, saved, interval = struct.unpack_from(">qqqi", raw, len(raw) - 28)
     assert 0 <= created <= accessed <= saved and interval > 0
+    # Isolate malformed fields and interval arithmetic from clock corrections
+    # between processes. Keep the synthetic row well within its lifetime.
+    saved = time.time_ns() // 1_000_000 - 60_000
+    created, accessed, interval = saved - 2000, saved - 1000, 1800
+    raw = raw[:-28] + struct.pack(">qqqi", created, accessed, saved, interval)
     for times in [
         (-1, accessed, saved, interval),
         (created, created - 1, saved, interval),
@@ -270,6 +309,7 @@ else:
         else:
             raise TimeoutError("Redis startup")
         assert f"process_id:{store.pid}" in redis("INFO", "server").splitlines()
+        sticky_sessions()
         exercise()
     finally:
         store.terminate()

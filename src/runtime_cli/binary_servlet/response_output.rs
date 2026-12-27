@@ -452,7 +452,7 @@ impl Exchange {
                     std::mem::replace(&mut self.delivery, Delivery::Closed)
                 {
                     let body = empty_response(self.status).into_body();
-                    if reply.send(Ok(self.response_with_body(body))).is_err() {
+                    if reply.send(Ok(self.response_with_body(body, false))).is_err() {
                         self.delivery = Delivery::Disconnected;
                         return false;
                     }
@@ -474,7 +474,7 @@ impl Exchange {
                     end: StreamEnd::Open,
                     trailers: Some(receive_trailers),
                 };
-                let response = self.response_with_body(stream.boxed_unsync());
+                let response = self.response_with_body(stream.boxed_unsync(), false);
                 self.delivery = if reply.send(Ok(response)).is_ok() {
                     Delivery::Streaming(StreamSender {
                         frames: send,
@@ -557,20 +557,26 @@ impl Exchange {
     }
 
     pub(super) fn finish_response(&mut self, succeeded: bool) -> bool {
-        self.finish_response_with(Completion::Normal(succeeded))
+        self.finish_response_with(Completion::Normal(succeeded), false)
     }
 
     pub(super) fn finish_http2_application_error(&mut self) {
-        self.finish_response_with(Completion::Http2ApplicationError);
+        self.finish_response_with(Completion::Http2ApplicationError, false);
     }
 
-    fn finish_response_with(&mut self, completion: Completion) -> bool {
+    // Only the final owner can transfer headers. A writer close or a
+    // streaming commit can still be followed by getHeader calls.
+    pub(super) fn finish_terminal_response(&mut self) {
+        self.finish_response_with(Completion::Normal(true), true);
+    }
+
+    fn finish_response_with(&mut self, completion: Completion, terminal: bool) -> bool {
         match std::mem::replace(&mut self.delivery, Delivery::Closed) {
             Delivery::Pending(reply) => {
                 self.finish_error();
                 let response = if !matches!(completion, Completion::Normal(false)) || self.committed
                 {
-                    self.buffered_response()
+                    self.buffered_response(terminal)
                 } else {
                     let mut response = empty_response(StatusCode::INTERNAL_SERVER_ERROR);
                     self.headers.copy_session_cookies(response.headers_mut());

@@ -100,12 +100,24 @@ pub(super) fn resolve<R: Read + Seek>(
     code.extend([W::LocalTee(pairs), W::RefIsNull, W::If(BlockType::Empty)]);
     exceptions::throw_new_with_message(invalid, W::Call(concat::word("null array", linker)), code);
     code.push(W::End);
-    exceptions::open_catch(code);
     code.extend([
         W::LocalGet(pairs),
         cast(array),
         W::ArrayLen,
         W::LocalTee(size),
+        W::I32Const(1),
+        W::I32And,
+        W::If(BlockType::Empty),
+    ]);
+    exceptions::throw_new_with_message(
+        invalid,
+        W::Call(concat::word("odd map array length", linker)),
+        code,
+    );
+    code.push(W::End);
+    exceptions::open_catch(code);
+    code.extend([
+        W::LocalGet(size),
         W::I32Eqz,
         W::If(BlockType::Empty),
     ]);

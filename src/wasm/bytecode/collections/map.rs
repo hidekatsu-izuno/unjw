@@ -2,6 +2,7 @@
 
 mod abstract_map;
 pub(super) mod checked;
+pub(in crate::wasm::bytecode) use checked::BASE as CHECKED_BASE;
 mod concurrent;
 mod defaults;
 mod entry_comparator;

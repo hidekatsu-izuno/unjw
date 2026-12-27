@@ -11,6 +11,8 @@ use wasm_encoder::{
 };
 
 fn module(mut program: u64) -> Option<Vec<u8>> {
+    let fold = op::Fold::decode(program)?;
+    program &= (1 << op::TAG_SHIFT) - 1;
     let mut types = TypeSection::new();
     types.ty().function([I32; 6], [I32]);
     let mut funcs = FunctionSection::new();
@@ -18,6 +20,8 @@ fn module(mut program: u64) -> Option<Vec<u8>> {
     let mut exports = ExportSection::new();
     exports.export("sum", ExportKind::Func, 0);
     let mut f = Function::new([(1, I32)]);
+    f.instruction(&W::I32Const(fold.identity()));
+    f.instruction(&W::LocalSet(6));
     f.instruction(&W::Loop(BlockType::Empty));
     f.instruction(&W::LocalGet(6));
     let mut depth = 0usize;
@@ -58,7 +62,13 @@ fn module(mut program: u64) -> Option<Vec<u8>> {
         return None;
     }
     for instruction in [
-        W::I32Add,
+        match fold {
+            op::Fold::Add => W::I32Add,
+            op::Fold::Mul => W::I32Mul,
+            op::Fold::And => W::I32And,
+            op::Fold::Or => W::I32Or,
+            op::Fold::Xor => W::I32Xor,
+        },
         W::LocalSet(6),
         W::LocalGet(0),
         W::I32Const(1),
@@ -120,7 +130,7 @@ impl Kernel {
         [a, b, c, d]: [i32; 4],
     ) -> Option<i32> {
         if end <= start {
-            return Some(0);
+            return Some(op::Fold::decode(self.program)?.identity());
         }
         type Sum = wasmtime::TypedFunc<(u32, u32, i32, i32, i32, i32), i32>;
         thread_local! {
@@ -162,6 +172,7 @@ pub(in crate::runtime_cli) fn run(
         len / abi::GRAIN,
         Some(&mut ticket),
         |pool, n| {
+            let fold = op::Fold::decode(program)?;
             let kernel = Kernel::get(program)?;
             let step = count.div_ceil(n as u32);
             let mut sums = vec![None; n];
@@ -174,7 +185,7 @@ pub(in crate::runtime_cli) fn run(
                 *first = part(0);
             });
             sums.into_iter()
-                .try_fold(0i32, |s, x| Some(s.wrapping_add(x?)))
+                .try_fold(fold.identity(), |s, x| Some(fold.combine(s, x?)))
         },
     );
     match result {
@@ -189,8 +200,24 @@ mod tests {
     use super::*;
     #[test]
     fn reject_invalid_expression() {
-        for program in [0, op::ADD, 0x11, 0x101, 0xf11] {
+        for program in [0, op::ADD, 0x11, 0x101, 0xf11, 5 << op::TAG_SHIFT | op::INDEX] {
             assert!(module(program).is_none());
+        }
+    }
+
+    #[cfg(feature = "compiler")]
+    #[test]
+    fn fold_parts_include_empty_intervals() {
+        use op::Fold::*;
+        for fold in [Add, Mul, And, Or, Xor] {
+            let program = ((fold as u64) << op::TAG_SHIFT) | op::INDEX | op::FIRST << 4 | op::OR << 8;
+            let kernel = Kernel::get(program).unwrap();
+            let parts = [(0, 7), (7, 7), (7, 31)];
+            let actual = parts.into_iter().fold(123, |acc, (start, end)| {
+                fold.combine(acc, kernel.sum(start, end, [1, 0, 0, 0]).unwrap())
+            });
+            let expected = (0..31).fold(123, |acc, i| fold.combine(acc, i | 1));
+            assert_eq!(actual, expected);
         }
     }
 
@@ -206,4 +233,16 @@ mod tests {
             assert_eq!(kernel.sum(13, 10007, [factor, 0, 0, 0]), Some(expected));
         }
     }
+}
+
+/// Detached kernels are shared by Java continuations and HTTP exchanges.
+/// The generated kernel has no imports or guest references.
+#[cfg(feature = "compiler")]
+pub(in crate::runtime_cli) fn submit(
+    program: u64, count: u32, args: [i32; 4],
+) -> wasmtime::Result<Option<std::sync::mpsc::Receiver<Option<i32>>>> {
+    if !(2 * abi::GRAIN..=1 << 28).contains(&(count as usize)) {
+        return Ok(None);
+    }
+    super::submit(|| Ok(Kernel::get(program)), move |kernel| kernel.sum(0, count, args))
 }

@@ -294,7 +294,7 @@ fn display_name(
 
 // ZoneId has no instant, so its display text is the generic zone name.
 // ZoneId has six TextStyle columns. TimeZone has short and long names for both standard and daylight time.
-fn zone_name(
+pub(super) fn zone_name(
     release: i32,
     locale: &[String; 4],
     id: &str,

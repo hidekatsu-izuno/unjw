@@ -29,10 +29,12 @@ const SINGLE: u32 = output::BUFFER + 1;
 const OWNED: u32 = SINGLE + 1;
 const CLOSED: u32 = OWNED + 1;
 const INFLATER_CLOSED: u32 = CLOSED + 1;
+const STARTED: u32 = INFLATER_CLOSED + 1;
 pub(super) const OUTPUT_FIELDS: &[ValType] = &[
     PAYLOAD,
     PAYLOAD,
     PAYLOAD,
+    ValType::I32,
     ValType::I32,
     ValType::I32,
     ValType::I32,
@@ -222,6 +224,23 @@ impl Method {
                         W::LocalGet(0),
                         W::Call(virtual_call(OUTPUT, "flush", "()V", linker)?),
                     ]);
+                    // Empty streams may be finished without starting a member.
+                    // Once input was accepted, flush alone cannot prove that
+                    // the final block and checksum were received.
+                    field(class, STARTED, 0, code);
+                    code.push(W::If(BlockType::Empty));
+                    set(class, 0, STARTED, [W::I32Const(0)], code);
+                    inflater_test(class, "finished", linker, code)?;
+                    code.push(W::I32Eqz);
+                    code.push(W::If(BlockType::Empty));
+                    end_owned(class, false, linker, code)?;
+                    raise(
+                        Builtin::EOFException,
+                        "Unexpected end of ZLIB input stream",
+                        linker,
+                        code,
+                    );
+                    code.extend([W::End, W::End]);
                     end_owned(class, false, linker, code)?;
                 } else {
                     let flush = matches!(self, Self::Flush);
@@ -448,7 +467,11 @@ fn inflate<R: Read + Seek>(
             W::BrIf(0),
         ]);
     }
-    code.extend([W::End, W::Return]);
+    code.push(W::End);
+    if !flush {
+        set(class, 0, STARTED, [W::I32Const(1)], code);
+    }
+    code.push(W::Return);
     exceptions::close_catch(code);
     inflating::format_error(error, linker, code)?;
     Ok(vec![ValType::I32, PAYLOAD])

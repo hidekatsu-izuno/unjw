@@ -615,6 +615,9 @@ impl ServletMappings {
     }
 
     pub fn dispatch_filters(&self, servlet: i32, path: Option<&str>, dispatcher: i32) -> Vec<i32> {
+        if self.filters.is_empty() {
+            return Vec::new();
+        }
         let mut seen = HashSet::new();
         let mask = 1u8.checked_shl(dispatcher as u32).unwrap_or_default();
         let name = if servlet == web::DEFAULT_SERVLET {

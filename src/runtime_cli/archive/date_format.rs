@@ -1,6 +1,8 @@
 //! Locale-sensitive rendering of Java SimpleDateFormat patterns.
 
 mod date_symbols;
+mod formatter;
+pub(super) use formatter::FormatterDate;
 mod parse;
 
 use std::{collections::HashMap, sync::OnceLock};

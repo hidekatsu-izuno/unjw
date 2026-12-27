@@ -1,5 +1,6 @@
 //! Mutable UTF-16 storage for archive-compiled StringBuilder.
 
+mod decimal;
 mod extra;
 mod mutations;
 mod reads;
@@ -1189,7 +1190,7 @@ fn append_floating<R: Read + Seek>(
     is_double: bool,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
-) -> [ValType; 7] {
+) -> Vec<ValType> {
     let (receiver, buffer, grown, length, written, total, capacity) = (2, 3, 4, 5, 6, 7, 8);
     let oom = linker.exception(Builtin::OutOfMemoryError);
     let is_legacy = i32::from(linker.classes.target_release() <= 17);
@@ -1208,10 +1209,24 @@ fn append_floating<R: Read + Seek>(
         W::LocalTee(receiver),
         layout.get(LENGTH),
         W::LocalSet(length),
-        W::LocalGet(receiver),
-        layout.get(VALUE),
-        layout.cast_chars(),
-        W::LocalTee(buffer),
+    ]);
+    if linker.classes.target_release() >= 25 {
+        // Java 25 reserves the formatter's maximum width before writing.
+        // This is observable through capacity(), even for zeros and NaNs.
+        code.extend([W::LocalGet(length), W::I32Const(if is_double { 24 } else { 15 })]);
+        checked_add(total, oom, code);
+        prepare_append_typed(layout, [receiver, buffer, length, total, capacity, grown], code);
+    } else {
+        code.extend([
+            W::LocalGet(receiver),
+            layout.get(VALUE),
+            layout.cast_chars(),
+            W::LocalSet(buffer),
+        ]);
+    }
+    let decimal_locals = decimal::append(layout, is_double, [buffer, length, receiver], code);
+    code.extend([
+        W::LocalGet(buffer),
         W::RefAsNonNull,
         W::LocalGet(length),
     ]);
@@ -1253,7 +1268,7 @@ fn append_floating<R: Read + Seek>(
         layout.set(LENGTH),
         W::LocalGet(0),
     ]);
-    [
+    let mut locals = vec![
         concrete_ref(layout.class),
         concrete_ref(layout.chars),
         concrete_ref(layout.chars),
@@ -1261,7 +1276,9 @@ fn append_floating<R: Read + Seek>(
         ValType::I32,
         ValType::I32,
         ValType::I32,
-    ]
+    ];
+    locals.extend(decimal_locals);
+    locals
 }
 
 fn append(

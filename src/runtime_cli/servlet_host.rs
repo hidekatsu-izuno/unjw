@@ -395,15 +395,44 @@ struct RequestTiming {
     admitted: std::time::Instant,
 }
 
+// Requests are immutable while queued. Evaluate these properties once,
+// before handing the request to the deployment owner or looking ahead.
+#[derive(Clone, Copy)]
+struct Candidate {
+    socket: i64,
+    unbound: bool,
+}
+
+impl Candidate {
+    fn inspect(request: &Request<RequestBodyKind>) -> Option<Self> {
+        use hyper::header::{AUTHORIZATION, COOKIE, UPGRADE};
+        let headers = request.headers();
+        let path = request.uri().path();
+        if request.method() != hyper::Method::GET || !request.body().is_end_stream()
+            || headers.contains_key(UPGRADE) || path.contains(';')
+        {
+            return None;
+        }
+        Some(Self {
+            socket: request.extensions().get::<SocketConnection>()?.id(),
+            unbound: !headers.contains_key(COOKIE)
+                && !headers.contains_key(AUTHORIZATION) && !path.contains('%'),
+        })
+    }
+}
+
+// Move the request through both queues and any helper handoff in one box.
+// Keep the admission permit with the request until dispatch starts.
+struct QueuedRequest {
+    candidate: Option<Candidate>,
+    permit: OwnedSemaphorePermit,
+    timing: Option<RequestTiming>,
+    input: Box<binary_servlet::Incoming<RequestBodyKind>>,
+    upgrade: Option<mpsc::UnboundedSender<binary_servlet::Handshake>>,
+}
+
 enum WorkerCommand {
-    Handle {
-        permit: OwnedSemaphorePermit,
-        timing: Option<RequestTiming>,
-        request: Request<RequestBodyKind>,
-        prepared: binary_servlet::Prepared,
-        reply: oneshot::Sender<std::io::Result<Response<WasiBody>>>,
-        upgrade: Option<mpsc::UnboundedSender<binary_servlet::Handshake>>,
-    },
+    Handle(QueuedRequest),
     Run(Box<dyn FnOnce(&mut binary_servlet::Deployment) + Send>),
     ExpireSessions,
     Stop(oneshot::Sender<Result<()>>),
@@ -427,50 +456,48 @@ impl WorkerInbox {
         }
     }
 
-    fn can_pair(
+    fn pair_socket(
         &self,
         first: &Request<RequestBodyKind>,
+        candidate: Option<Candidate>,
         deployment: &binary_servlet::Deployment,
-    ) -> bool {
-        let Some(WorkerCommand::Handle {
-            request: second, ..
-        }) = self.waiting.front()
-        else {
-            return false;
+        active: &[i64],
+    ) -> Option<i64> {
+        let a = candidate?;
+        let WorkerCommand::Handle(second) = self.waiting.front()? else {
+            return None;
         };
-        use hyper::header::UPGRADE;
-        let socket = |req: &Request<RequestBodyKind>| {
-            req.extensions().get::<SocketConnection>().map(|s| s.id())
-        };
-        if !matches!((socket(first), socket(second)), (Some(a), Some(b)) if a != b) {
-            return false;
+        let b = second.candidate?;
+        if a.socket == b.socket || active.contains(&b.socket)
+            || (deployment.interleavable() && !(a.unbound && b.unbound))
+        {
+            return None;
         }
-        [first, second].into_iter().all(|req| {
-            req.method() == hyper::Method::GET
-                && req.body().is_end_stream()
-                && !req.headers().contains_key(UPGRADE)
-                && !req.uri().path().contains(';')
-        }) && deployment.can_pair(first.headers(), second.headers())
+        deployment.can_pair(first.headers(), second.input.request.headers()).then_some(a.socket)
     }
 
     fn recv(&mut self) -> Option<WorkerCommand> {
         if self.waiting.is_empty() {
-            let next = self.rx.blocking_recv()?;
-            if !matches!(next, WorkerCommand::Handle { .. }) || self.rx.is_empty() {
+            let next = match self.rx.try_recv() {
+                Ok(next) => next,
+                Err(mpsc::error::TryRecvError::Empty) => self.rx.blocking_recv()?,
+                Err(mpsc::error::TryRecvError::Disconnected) => return None,
+            };
+            if !matches!(next, WorkerCommand::Handle(_)) || self.rx.is_empty() {
                 return Some(next);
             }
             self.waiting.push_back(next);
         }
         // Every deferred Handle keeps its permit, bounding lookahead to
         // MAX_QUEUED_REQUESTS plus at most one ordering barrier.
-        if !self.promoted && matches!(self.waiting.back(), Some(WorkerCommand::Handle { .. })) {
+        if !self.promoted && matches!(self.waiting.back(), Some(WorkerCommand::Handle(_))) {
             while let Ok(command) = self.rx.try_recv() {
                 match command {
                     WorkerCommand::Run(_) => {
                         self.promoted = true;
                         return Some(command);
                     }
-                    WorkerCommand::Handle { .. } => self.waiting.push_back(command),
+                    WorkerCommand::Handle(_) => self.waiting.push_back(command),
                     WorkerCommand::ExpireSessions | WorkerCommand::Stop(_) => {
                         self.waiting.push_back(command);
                         break;
@@ -542,13 +569,13 @@ impl BinaryRunner {
                 {
                     Some(binary_servlet::Work::Upgrade(handshake)) => {
                         if let Some(upgrade) = upgrade {
-                            let _ = upgrade.send(handshake);
+                            let _ = upgrade.send(*handshake);
                         }
                     }
                     Some(binary_servlet::Work::Async(pending)) => {
                         let tx = worker_tx.clone();
                         tokio::spawn(async move {
-                            let mut pending = Some(pending);
+                            let mut pending = Some(*pending);
                             while let Some(mut exchange) = pending {
                                 let event = exchange.wait().await;
                                 let (done_tx, done_rx) = oneshot::channel();
@@ -564,21 +591,22 @@ impl BinaryRunner {
                     }
                     None => {}
                 };
-            let mut resume = false;
-            while let Some(command) = if resume {
+            let mut batch = Vec::new();
+            while let Some(command) = if !batch.is_empty() {
                 inbox.waiting.pop_front()
             } else {
                 inbox.recv()
             } {
+                let independent = match &command {
+                    WorkerCommand::Handle(job) => job.candidate.filter(|c| c.unbound).map(|c| c.socket),
+                    _ => None,
+                };
+                deployment.before_command(independent);
                 match command {
-                    WorkerCommand::Handle {
-                        permit,
-                        timing,
-                        request,
-                        prepared,
-                        reply,
-                        upgrade,
-                    } => {
+                    WorkerCommand::Handle(job) => {
+                        let QueuedRequest {
+                            candidate, permit, timing, input, upgrade,
+                        } = job;
                         drop(permit);
                         if let Some(t) = timing {
                             eprintln!(
@@ -588,16 +616,24 @@ impl BinaryRunner {
                                 (t.admitted - t.prepared).as_micros()
                             );
                         }
-                        // Only pair adjacent queued requests. Resumption precedes
-                        // maintenance, callbacks, shutdown and any further work.
-                        let pair = !resume && inbox.can_pair(&request, &deployment);
-                        let work = deployment.handle(request, prepared, pair, reply);
-                        deliver(work, upgrade);
-                        if resume {
-                            deliver(deployment.resume_compute(), None);
-                            resume = false;
+                        // Admit only adjacent, already queued requests on distinct
+                        // sockets. A callback or maintenance command ends the batch.
+                        let socket = if (batch.is_empty() || deployment.interleavable())
+                            && batch.len() < unjw::wasm::archive_runtime::MAX_SERVLET_JOBS
+                        {
+                            inbox.pair_socket(&input.request, candidate, &deployment, &batch)
                         } else {
-                            resume = deployment.has_parked_compute();
+                            None
+                        };
+                        let work = deployment.handle(input, socket);
+                        deliver(work, upgrade);
+                        if let Some(id) = socket && deployment.has_parked_compute() {
+                            batch.push(id);
+                        } else {
+                            while deployment.has_parked_compute() {
+                                deliver(deployment.resume_compute(), None);
+                            }
+                            batch.clear();
                         }
                     }
                     WorkerCommand::Run(task) => task(&mut deployment),
@@ -719,16 +755,15 @@ async fn enqueue_binary(
     let (send, receive) = oneshot::channel();
     if worker
         .tx
-        .send(WorkerCommand::Handle {
+        .send(WorkerCommand::Handle(QueuedRequest {
+            candidate: Candidate::inspect(&request),
             permit,
             timing: ready.map(|(start, prepared)| RequestTiming {
                 start, prepared, admitted: std::time::Instant::now(),
             }),
-            request,
-            prepared,
-            reply: send,
+            input: Box::new(binary_servlet::Incoming { request, prepared, reply: send }),
             upgrade,
-        })
+        }))
         .is_err()
     {
         return Ok(empty_response(StatusCode::INTERNAL_SERVER_ERROR));
@@ -969,16 +1004,19 @@ mod tests {
     use super::*;
 
     fn queued(admission: &Arc<Semaphore>) -> WorkerCommand {
-        WorkerCommand::Handle {
+        WorkerCommand::Handle(QueuedRequest {
+            candidate: None,
             permit: admission.clone().try_acquire_owned().unwrap(),
             timing: None,
-            request: Request::new(RequestBodyKind::Boxed(
-                empty_response(StatusCode::OK).into_body(),
-            )),
-            prepared: binary_servlet::Prepared::Redirect,
-            reply: oneshot::channel().0,
+            input: Box::new(binary_servlet::Incoming {
+                request: Request::new(RequestBodyKind::Boxed(
+                    empty_response(StatusCode::OK).into_body(),
+                )),
+                prepared: binary_servlet::Prepared::Redirect,
+                reply: oneshot::channel().0,
+            }),
             upgrade: None,
-        }
+        })
     }
 
     #[test]
@@ -994,7 +1032,7 @@ mod tests {
         }
         assert!(matches!(inbox.recv(), Some(WorkerCommand::Run(_))));
         assert_eq!(admission.available_permits(), 0);
-        assert!(matches!(inbox.recv(), Some(WorkerCommand::Handle { .. })));
+        assert!(matches!(inbox.recv(), Some(WorkerCommand::Handle(_))));
         assert_eq!(admission.available_permits(), 1);
         assert!(matches!(inbox.recv(), Some(WorkerCommand::Run(_))));
         drop(inbox);
@@ -1012,9 +1050,9 @@ mod tests {
         tx.send(WorkerCommand::Stop(oneshot::channel().0)).unwrap();
         tx.send(WorkerCommand::Run(Box::new(|_| {}))).unwrap();
         drop(tx);
-        assert!(matches!(inbox.recv(), Some(WorkerCommand::Handle { .. })));
+        assert!(matches!(inbox.recv(), Some(WorkerCommand::Handle(_))));
         assert!(matches!(inbox.recv(), Some(WorkerCommand::ExpireSessions)));
-        assert!(matches!(inbox.recv(), Some(WorkerCommand::Handle { .. })));
+        assert!(matches!(inbox.recv(), Some(WorkerCommand::Handle(_))));
         assert!(matches!(inbox.recv(), Some(WorkerCommand::Stop(_))));
     }
 

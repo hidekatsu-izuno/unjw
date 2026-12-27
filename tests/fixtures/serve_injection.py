@@ -1,6 +1,10 @@
 import http.client, os, re, subprocess, sys, tempfile, time
+args = sys.argv[3:]
+properties = []
+while args and args[0].startswith("-D"):
+    properties.append(args.pop(0))
 with tempfile.TemporaryFile() as log:
-    server = subprocess.Popen([sys.argv[1], "run", "--listen", "127.0.0.1:0", sys.argv[2]],
+    server = subprocess.Popen([sys.argv[1], "run", "--listen", "127.0.0.1:0", *properties, sys.argv[2]],
                               stdout=log, stderr=subprocess.STDOUT)
     try:
         deadline = time.monotonic() + float(os.environ.get("UNJW_STARTUP_TIMEOUT", "30"))
@@ -16,7 +20,7 @@ with tempfile.TemporaryFile() as log:
         else:
             raise RuntimeError(output.decode())
         cookies = {}
-        for target in sys.argv[3:] or ["/", "/"]:
+        for target in args or ["/", "/"]:
             # Only the optional client prefix is separated from the request URI.
             client, path = ("", target) if target.startswith("/") else target.split("=", 1)
             if path == "/expired":

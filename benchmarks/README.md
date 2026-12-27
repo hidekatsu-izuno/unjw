@@ -18,8 +18,19 @@ tools/low-load python3 -B benchmarks/repeat_cli_bench.py sha256
 tools/low-load python3 -B benchmarks/repeat_cli_bench.py unicode_utf8
 tools/low-load python3 benchmarks/run_servlet_bench.py
 tools/low-load python3 benchmarks/run_servlet_bench.py --dynamic
+tools/low-load python3 benchmarks/run_servlet_bench.py --dynamic --owner-control
 tools/low-load bash benchmarks/compare-kernels.sh
 tools/low-load python3 benchmarks/measure-auto-parallel.py
+```
+
+開発ビルドで CLI 本体の最適化の影響だけを調べる場合は、次の手順で通常の測定と別の JSON に保存する。依存ライブラリのビルド設定は変わらない。終了後は共有 CLI を通常の開発ビルドに戻す。
+
+```sh
+tools/low-load bash -ec '
+  trap "cargo build --offline --locked --bin unjw" EXIT
+  cargo rustc --offline --locked --bin unjw -- -C opt-level=1
+  python3 -B benchmarks/run_servlet_bench.py --dynamic --owner-control --result-name servlet_dynamic_cli_opt1.json
+'
 ```
 
 - `compare-general-optimizations.sh` は Java 17・25 向けの Wasm を生成する。配列の範囲外、連結リストの集計、反復中の変更、型検査、丸めとオーバーフロー、サロゲートと不正 UTF-8 の扱いを OpenJDK と照合し、主要な変換が適用されたことも確認する。
@@ -28,8 +39,10 @@ tools/low-load python3 benchmarks/measure-auto-parallel.py
 - `repeat_cli_bench.py` は指定した 1 種をプロセスの実行順を変えて 3 試行する。各 20 回のウォームアップ後に 100 回測定し、中央値と p95 を表示する。全測定値は `target/benchmarks/repeat_<処理名>.json` に保存する。同じ CliBench.java から以前に生成した互換性のある Wasm が手元にあれば、`--baseline-wasm ファイル名` で比較に加えられる。
 - `run_servlet_bench.py` は `BenchServlet` を同一の WAR から実行し、Tomcat と 4 経路の応答を照合する。`/compute` は素数の篩で、負荷生成には `http_bench.c` を使用する。
 - `run_servlet_bench.py --dynamic` は両サーバーに同数の要求を送る。ping、JSON、素数の篩を 4 接続で各 12,000 件ウォームアップした後、Keep-Alive で 1 条件につき合計 4,800 件を 3 回測る。接続数の順序は 1→4→16、4→16→1、16→1→4 と入れ替える。req/s と p99 はそれぞれ 3 試行の中央値を表示し、各試行の結果は `target/benchmarks/servlet_dynamic.json` に保存する。
+- `--dynamic --owner-control` は同じ CPU 上限で要求処理を所有者だけに限定した条件を加える。一時 Wasm の独立要求用エクスポート名だけを変更する。Linux では各試行の前後にサーバーの `/proc/<pid>/stat` を読み、全スレッドのユーザー・システム CPU 時間の合計を要求数で割った値（µs/件）と、負荷生成プロセスの起動から終了までの経過時間で割った値（平均使用 CPU 数）を記録する。負荷生成側の CPU 時間は含まない。
 - `compare-kernels.sh` はアリーナと正規表現の境界条件を比較し、`SimdP2Bench` の中央値とチェックサムを出力する。
 - `measure-auto-parallel.py` は補足試験。CLI と Servlet の計算を OpenJDK、unjw の上限 1、自動の順で比較する。こちらの `/compute` は整数範囲の集計で、HTTP の同時接続数は 1・4・16。各接続数で軽負荷、計算、計算と ping の交互実行、本文到着を 5 ms 遅らせた POST を含む混在負荷、500 件の JSON、軽負荷の順に測る。Python クライアントの全接続が準備できてから計時する。2 試行の RPS、両試行を合わせた経路別 p99、サーバープロセスの合計 CPU 秒（接続準備を含む）、各負荷直後の RSS とその内訳、ピーク RSS を標準出力に記録する。
+- Linux x86-64 でサーバーの CPU 使用箇所を調べるには `tools/low-load python3 -B benchmarks/profile_servlet.py` を実行する。専用の一時ライブラリを測定対象の unjw にだけ読み込み、`SIGPROF` で採取した命令位置をプロセス終了後に `addr2line` で集計する。16 接続で各経路 3,200 件のウォームアップ後、32,000 件を測る。Wasm と共有ライブラリはファイル単位、unjw は関数単位で表示する。スレッドへのシグナル配送には偏りがあるため、標本の割合は CPU 時間の厳密な内訳には使えない。
 - 時間の内訳を調べる場合は `tools/low-load env UNJW_TRACE_COMPUTE=1 python3 benchmarks/measure-auto-parallel.py` を使う。負荷前後の ping について、受付準備、受付枠待ち、待ち行列、ゲスト実行、応答の引き渡しまでの後処理を中央値と p99（µs）で示す。接続準備の ping も含む。標準試験の経路別内訳は `tools/low-load env UNJW_TRACE_COMPUTE=1 python3 benchmarks/run_servlet_bench.py` で取得する。unjw に 4 接続で各 2,000 件を送信し、標準試験の JSON ファイルは上書きしない。ワーカーを経由しない静的配信では内訳は空になる。ログ出力が計測に影響するため、サーバー間の性能比較にはトレースを無効にした結果を使う。
 
 CLI と Servlet の結果はそれぞれ `target/benchmarks/cli_results.json` と `target/benchmarks/servlet_results.json` に上書きする。作業ファイルは一時ディレクトリに作成する。現在の実行手順は開発用の共通バイナリ `target/debug/unjw` を使用する。

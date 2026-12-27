@@ -71,25 +71,33 @@ impl Method {
                     ]);
                 }
                 code.extend(get(request, 0, 0));
-                code.push(W::I32Const(if dispatch {
-                    mode | abi::DISPATCH_AWARE
-                } else {
-                    mode
-                }));
-                if named {
+                if mode == abi::FIRST {
+                    // Return just the backing array. Construct the String here
+                    // instead of allocating map/array templates on every read.
                     nullable_text(1, string, chars, &mut code);
+                    code.extend([
+                        empty_array(chars),
+                        W::Call(linker.import(Import::ServletParameterFirst)),
+                        W::LocalSet(result),
+                        W::LocalSet(status),
+                    ]);
                 } else {
-                    code.push(W::RefNull(ARRAY_HEAP));
+                    code.push(W::I32Const(if dispatch { mode | abi::DISPATCH_AWARE } else { mode }));
+                    if named {
+                        nullable_text(1, string, chars, &mut code);
+                    } else {
+                        code.push(W::RefNull(ARRAY_HEAP));
+                    }
+                    code.extend([
+                        empty_array(pairs),
+                        empty_array(values),
+                        W::StructNewDefault(string),
+                        empty_array(chars),
+                        W::Call(linker.import(Import::ServletParameters)),
+                        W::LocalSet(result),
+                        W::LocalSet(status),
+                    ]);
                 }
-                code.extend([
-                    empty_array(pairs),
-                    empty_array(values),
-                    W::StructNewDefault(string),
-                    empty_array(chars),
-                    W::Call(linker.import(Import::ServletParameters)),
-                    W::LocalSet(result),
-                    W::LocalSet(status),
-                ]);
                 if dispatch {
                     // Tomcat's dispatch wrapper reads the same arrays exposed
                     // by getParameterMap. The original request returns copies.
@@ -175,6 +183,17 @@ impl Method {
                         W::Call(linker.import(Import::ServletParameterMap)),
                     ]);
                     locals.extend([PAYLOAD, ValType::I32]);
+                } else if mode == abi::FIRST {
+                    code.extend([
+                        W::LocalGet(result),
+                        W::RefIsNull,
+                        W::If(BlockType::Result(PAYLOAD)),
+                        W::RefNull(NULL_REF),
+                        W::Else,
+                        W::LocalGet(result),
+                        W::StructNew(string),
+                        W::End,
+                    ]);
                 } else {
                     code.push(W::LocalGet(result));
                     if mode == abi::NAMES {

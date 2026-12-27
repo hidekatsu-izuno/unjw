@@ -253,7 +253,16 @@ def trace_dispatch(cmd, port):
             stop_server(proc)
 
 
-def compare_dynamic(servers):
+def server_cpu_seconds(pid):
+    # Process totals include all Java, I/O and compute threads, excluding
+    # the separate load generator. comm can contain spaces or parentheses.
+    if not sys.platform.startswith("linux"):
+        return None
+    fields = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+    return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+
+
+def compare_dynamic(servers, result_name):
     """Match work per trial and rotate concurrency to reduce ordering effects."""
     paths = ("/ping", "/json?n=20", "/compute?n=50000")
     total = 4800
@@ -276,7 +285,14 @@ def compare_dynamic(servers):
                 for order in ((1, 4, 16), (4, 16, 1), (16, 1, 4)):
                     for clients in order:
                         for path in paths:
+                            before = server_cpu_seconds(proc.pid)
+                            start = time.perf_counter()
                             trial = run_http_bench(port, path, clients, total // clients)
+                            wall = time.perf_counter() - start
+                            if before is not None:
+                                cpu = server_cpu_seconds(proc.pid) - before
+                                trial["server_cpu_us_per_request"] = cpu * 1e6 / total
+                                trial["server_cpus"] = cpu / wall
                             if trial["ok"] != total or trial["err"] or trial["bytes"] != len(expected[path]):
                                 raise RuntimeError(f"{name} trial failed: {trial}")
                             records.append(trial)
@@ -288,10 +304,10 @@ def compare_dynamic(servers):
                 rps = statistics.median(r["rps"] for r in rows)
                 p99 = statistics.median(r["p99_us"] for r in rows)
                 print(f"{name} {path} c={clients} rps={rps:.1f} p99_us={p99:.1f}")
-    (RESULTS / "servlet_dynamic.json").write_text(json.dumps(results, indent=2))
+    (RESULTS / result_name).write_text(json.dumps(results, indent=2))
 
 
-def main(dynamic=False):
+def main(dynamic=False, owner_control=False, diagnostic=None, result_name="servlet_dynamic.json"):
     assert UNJW.exists(), f"Missing {UNJW}"
     assert HTTP_BENCH.exists(), f"Missing {HTTP_BENCH}"
     assert TOMCAT_JAR.exists(), f"Missing {TOMCAT_JAR}"
@@ -355,13 +371,34 @@ def main(dynamic=False):
         p = free_port()
         return [str(UNJW), "run", "--aot-cache-dir", str(aot_dir), "--allow-dir", "", "--listen", f"127.0.0.1:{p}", str(wasm_path)], p
 
+    if diagnostic is not None:
+        diagnostic(*make_unjw_aot())
+        return
+
     if "UNJW_TRACE_COMPUTE" in os.environ:
         # Keep trace I/O out of benchmark scores and avoid filling a stderr pipe.
         trace_dispatch(*make_unjw_aot())
         return
 
     if dynamic:
-        compare_dynamic([("openjdk_tomcat", make_tomcat), ("unjw", make_unjw_aot)])
+        servers = [("openjdk_tomcat", make_tomcat), ("unjw", make_unjw_aot)]
+        if owner_control:
+            # Keep the same CPU budget, guest code and connection drivers.
+            marker = b"unjw-servlet-isolated-v1"
+            data = wasm_path.read_bytes()
+            if data.count(marker) != 1:
+                raise RuntimeError("Expected one isolated request export")
+            control = WORK / "owner.wasm"
+            control.write_bytes(data.replace(marker, b"unjw-servlet-isolated-xx"))
+            subprocess.run([str(UNJW), "aot", "--aot-cache-dir", str(aot_dir), str(control)], check=True)
+
+            def make_owner():
+                cmd, port = make_unjw_aot()
+                cmd[-1] = str(control)
+                return cmd, port
+
+            servers.append(("unjw_owner", make_owner))
+        compare_dynamic(servers, result_name)
         return
 
     startup = {
@@ -414,11 +451,17 @@ def main(dynamic=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dynamic", action="store_true", help="compare equal dynamic request counts")
+    parser.add_argument("--owner-control", action="store_true", help="also measure the same Wasm without request isolation")
+    parser.add_argument("--result-name", help="JSON filename in target/benchmarks for a separate dynamic experiment")
     args = parser.parse_args()
+    if args.result_name is not None and (not args.dynamic or not re.fullmatch(r"[a-zA-Z0-9_-]+[.]json", args.result_name)):
+        parser.error("--result-name requires --dynamic and a simple .json filename")
+    if args.owner_control and not args.dynamic:
+        parser.error("--owner-control requires --dynamic")
     if args.dynamic and "UNJW_TRACE_COMPUTE" in os.environ:
         parser.error("unset UNJW_TRACE_COMPUTE for --dynamic")
     with TemporaryDirectory() as directory:
         WORK = Path(directory)
         HTTP_BENCH = WORK / "http_bench"
         subprocess.run(["gcc", "-O2", "-pthread", BENCH_DIR / "http_bench.c", "-o", HTTP_BENCH], check=True)
-        main(args.dynamic)
+        main(args.dynamic, args.owner_control, result_name=args.result_name or "servlet_dynamic.json")

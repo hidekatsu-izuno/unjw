@@ -14,7 +14,7 @@ UNJW_TRACE_OPTIMIZATIONS=1 "$cli" wasm --java-version 17 "$work/app.jar" -o "$wo
 cat "$work/trace"
 "$cli" run "$work/app.wasm" > "$work/result"
 diff -u "$work/reference" "$work/result"
-for name in recursive-entry byte-stride byte-filter; do
+for name in recursive-entry byte-stride byte-filter byte-filter-int byte-filter-packed; do
     grep -qx "unjw optimize $name" "$work/trace" || { echo "Missing optimization $name" >&2; exit 1; }
 done
 echo "PASS recursive initialization, frames, strided fills and filtered scans"

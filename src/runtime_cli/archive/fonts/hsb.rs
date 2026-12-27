@@ -15,7 +15,8 @@ pub(super) fn link<T: 'static>(l: &mut Linker<T>) -> Result<()> {
                 [b; 3]
             } else {
                 match h as i32 {
-                    0 => [b, t, p],
+                    // A tiny negative hue can round to one full turn.
+                    0 | 6 => [b, t, p],
                     1 => [q, b, p],
                     2 => [p, b, t],
                     3 => [p, q, b],

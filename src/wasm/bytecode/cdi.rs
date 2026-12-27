@@ -2,6 +2,7 @@
 //! Only the leading group at the highest priority is visible to get and iteration.
 pub(in crate::wasm::bytecode) mod annotated;
 pub(in crate::wasm::bytecode) mod bindings;
+mod bean_config;
 pub(super) mod configuration;
 mod context;
 pub(super) mod control;
@@ -42,6 +43,7 @@ pub(super) enum Class {
     MemberFactory,
     MemberProducer,
     ProducerConfig,
+    BeanConfig,
     PointConfig,
     ConfiguredProducer,
     TargetFactory,
@@ -100,6 +102,7 @@ pub(super) enum Class {
     MethodSite,
     ConstructorSite,
     Instance,
+    Current,
     View,
     Cursor,
 }
@@ -128,6 +131,7 @@ impl Class {
         MemberFactory,
         MemberProducer,
         ProducerConfig,
+        BeanConfig,
         PointConfig,
         ConfiguredProducer,
         TargetFactory,
@@ -170,6 +174,7 @@ impl Class {
         Contextual,
         CreationalContext,
         Instance,
+        Current,
         View,
         Cursor,
         Handle,
@@ -217,6 +222,7 @@ impl Class {
             MemberFactory => "unjw/internal/CdiMemberFactory",
             MemberProducer => "unjw/internal/CdiMemberProducer",
             ProducerConfig => "unjw/internal/CdiProducerConfig",
+            BeanConfig => "unjw/internal/CdiBeanConfig",
             PointConfig => "unjw/internal/CdiPointConfig",
             ConfiguredProducer => "unjw/internal/CdiConfiguredProducer",
             TargetFactory => "unjw/internal/CdiTargetFactory",
@@ -276,6 +282,7 @@ impl Class {
             SerializedBean => "unjw/cdi/SerializedBean",
             SerializedManager => "unjw/cdi/SerializedManager",
             Instance => "jakarta/enterprise/inject/Instance",
+            Current => "unjw/internal/CdiCurrent",
             View => "unjw/internal/CdiInstance",
             Cursor => "unjw/internal/CdiIterator",
         }
@@ -308,6 +315,9 @@ impl Class {
         }
     }
     pub(super) fn parent(self) -> Builtin {
+        if self == Current {
+            return Builtin::CdiSpi(spi::Class::CDI);
+        }
         Builtin::Object
     }
     pub(super) fn interfaces(self) -> Vec<Builtin> {
@@ -320,6 +330,7 @@ impl Class {
             MemberFactory => vec![Builtin::CdiSpi(spi::Class::ProducerFactory)],
             MemberProducer | ConfiguredProducer => vec![Builtin::CdiSpi(spi::Class::Producer)],
             ProducerConfig => vec![Builtin::CdiSpi(spi::Class::ProducerConfigurator)],
+            BeanConfig => vec![Builtin::CdiSpi(spi::Class::BeanConfigurator)],
             PointConfig => vec![Builtin::CdiSpi(spi::Class::InjectionPointConfigurator)],
             TargetFactory => vec![Builtin::CdiSpi(spi::Class::InjectionTargetFactory)],
             TargetView => vec![Builtin::CdiSpi(spi::Class::InjectionTarget)],
@@ -411,6 +422,7 @@ impl Class {
                 Builtin::by_name("jakarta/enterprise/inject/spi/Bean").unwrap(),
                 Builtin::by_name(PROVIDER).unwrap(),
             ],
+            Current => vec![],
             View => vec![B(Instance)],
             Cursor => vec![Builtin::by_name("java/util/Iterator").unwrap()],
         }
@@ -438,6 +450,8 @@ impl Class {
             PhaseEvent(spi::Class::ProcessProducer) => &[PAYLOAD, I, PAYLOAD, PAYLOAD, PAYLOAD, I],
             ProducerConfig | ConfiguredProducer => &[PAYLOAD; 4],
             PhaseEvent(spi::Class::ProcessInjectionPoint) => &[PAYLOAD, I, PAYLOAD, PAYLOAD, I],
+            PhaseEvent(spi::Class::AfterBeanDiscovery) => &[PAYLOAD, I, PAYLOAD],
+            BeanConfig => &[PAYLOAD, PAYLOAD, I, I, PAYLOAD],
             PointConfig => &[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, I, I],
             PhaseEvent(spi::Class::ProcessSyntheticAnnotatedType) => &[PAYLOAD, I, PAYLOAD],
             PhaseEvent(_) => &[PAYLOAD, I],
@@ -524,6 +538,7 @@ impl Class {
             LazyHandle => &[PAYLOAD, PAYLOAD, I, PAYLOAD],
             HandleView => &[PAYLOAD, I, PAYLOAD],
             // Slot 6 retains the typed view before an implicit @Default.
+            Current => &[PAYLOAD, PAYLOAD],
             View => &[PAYLOAD, I, I, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD],
             HandleCursor | Cursor => &[PAYLOAD, I, I, PAYLOAD],
         }
@@ -535,7 +550,7 @@ impl Method {
     pub(super) fn signatures(class: Class) -> impl Iterator<Item = (&'static str, &'static str)> {
         let api: &[(&str, &str)] = match class {
             ScopeContext => manager::contexts::API,
-            ResolvedObserver | FactoryBinding | PointConfig => &[],
+            ResolvedObserver | FactoryBinding | BeanConfig | PointConfig => &[],
             CreatedBean => context::signatures(Contextual),
             PhaseEvent(_) | MemberFactory | MemberProducer | ProducerConfig
             | ConfiguredProducer | TargetFactory | Attributes => &[],
@@ -692,7 +707,7 @@ impl Method {
             Context | AlterableContext | Contextual | CreationalContext => {
                 context::signatures(class)
             }
-            Instance | View => &[
+            Instance | View | Current => &[
                 (
                     "select",
                     "([Ljava/lang/annotation/Annotation;)Ljakarta/enterprise/inject/Instance;",
@@ -731,6 +746,9 @@ impl Method {
         };
         api.iter()
             .copied()
+            .chain([("getBeanManager", "()Ljakarta/enterprise/inject/spi/BeanManager;")]
+                .into_iter().filter(move |_| class == Current))
+            .chain([("unjwActiveBeans", GET)].into_iter().filter(move |_| class == View))
             .chain(
                 [("writeReplace", GET)]
                     .into_iter()
@@ -744,7 +762,7 @@ impl Method {
             .chain(
                 [("get", GET), ("iterator", ITER)]
                     .into_iter()
-                    .filter(move |_| class == View),
+                    .filter(move |_| matches!(class, View | Current)),
             )
             .chain(
                 match class {
@@ -754,6 +772,7 @@ impl Method {
                     MemberFactory => Some(spi::Class::ProducerFactory),
                     MemberProducer | ConfiguredProducer => Some(spi::Class::Producer),
                     ProducerConfig => Some(spi::Class::ProducerConfigurator),
+                    BeanConfig => Some(spi::Class::BeanConfigurator),
                     PointConfig => Some(spi::Class::InjectionPointConfigurator),
                     TargetFactory => Some(spi::Class::InjectionTargetFactory),
                     TargetView => Some(spi::Class::InjectionTarget),
@@ -895,7 +914,8 @@ impl Method {
         }
         if matches!(
             (self.0, self.1),
-            (BeanMetadata | CdiManager, "writeReplace")
+            (View, "unjwActiveBeans")
+                | (BeanMetadata | CdiManager, "writeReplace")
                 | (SerializedBean | SerializedManager, "readResolve")
         ) {
             return crate::java::classfile::PRIVATE;
@@ -949,6 +969,22 @@ impl Method {
         let mut locals = vec![];
         let array = l.classes.load("[Ljava/lang/Object;")?;
         match (owner, n) {
+            (Current, "getBeanManager") => field(class, 0, 0, c),
+            (Current, _) => {
+                field(class, 1, 0, c);
+                // All Instance arguments are single-slot references.
+                let argc = match n {
+                    "select" if descriptor.starts_with("([") => 1,
+                    "select" => 2,
+                    "destroy" => 1,
+                    _ => 0,
+                };
+                for index in 1..=argc {
+                    c.push(W::LocalGet(index));
+                }
+                c.push(W::Call(virtual_call(B(Instance), n, descriptor, l)?));
+            }
+            (BeanConfig, _) => bean_config::verify(n, descriptor, class, l, c)?,
             (PointConfig, _) => configuration::point::emit(n, descriptor, class, l, c)?,
             (ProducerConfig | ConfiguredProducer, _) => configuration::emit(n, class, l, c)?,
             (PhaseEvent(_), _) => {
@@ -957,7 +993,11 @@ impl Method {
                 c.push(W::If(E));
                 throw(Builtin::IllegalStateException, l, c);
                 c.push(W::End);
-                if n == "addAnnotatedType"
+                if owner == PhaseEvent(spi::Class::AfterBeanDiscovery)
+                    && n == "addBean" && descriptor.starts_with("()")
+                {
+                    bean_config::begin(class, l, c);
+                } else if n == "addAnnotatedType"
                     && descriptor.starts_with("(Ljakarta/enterprise/inject/spi/AnnotatedType;")
                 {
                     locals = annotated::register(array, l, c)?;
@@ -1312,6 +1352,7 @@ impl Method {
             (BeanDescriptor | LazyHandle, _) | (View, "destroy" | "handles") => {
                 locals = handles::emit(owner, n, class, array, l, c)?;
             }
+            (View, "unjwActiveBeans") => locals = bean_config::compact(class, array, c),
             (View, "isUnsatisfied" | "isAmbiguous" | "isResolvable") => {
                 field(class, 1, 0, c);
                 match n {

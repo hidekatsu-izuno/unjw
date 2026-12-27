@@ -9,6 +9,7 @@ const ENTRY: &str = "java/util/Map$Entry";
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) enum Callback {
     Supply,
+    SupplyResult,
     Container,
     Accumulate(bool),
     Combine,
@@ -63,6 +64,31 @@ pub(super) fn factory<R: Read + Seek>(
     const COMBINER: u32 = 5;
     nonnull(DOWNSTREAM, linker, code);
     code.extend([
+        W::LocalGet(DOWNSTREAM),
+        W::Call(call(Collector.name(), "characteristics", CHAR_SET, linker)?),
+    ]);
+    characteristic(IDENTITY_FINISH, linker, code);
+    code.extend([
+        W::Call(call(
+            "java/util/Set",
+            "contains",
+            "(Ljava/lang/Object;)Z",
+            linker,
+        )?),
+        W::LocalSet(IDENTITY),
+    ]);
+    if !concurrent {
+        code.extend([
+            W::LocalGet(IDENTITY),
+            W::I32Eqz,
+            W::If(BlockType::Empty),
+            W::LocalGet(1),
+            W::StructNew(instance(GroupResultSupplier, linker)),
+            W::LocalSet(1),
+            W::End,
+        ]);
+    }
+    code.extend([
         W::LocalGet(1),
         W::LocalGet(0),
         W::LocalGet(DOWNSTREAM),
@@ -96,18 +122,9 @@ pub(super) fn factory<R: Read + Seek>(
     code.extend([
         W::LocalGet(COMBINER),
         W::StructNew(instance(GroupCombiner, linker)),
-        W::LocalGet(DOWNSTREAM),
-        W::Call(call(Collector.name(), "characteristics", CHAR_SET, linker)?),
     ]);
-    characteristic(IDENTITY_FINISH, linker, code);
     code.extend([
-        W::Call(call(
-            "java/util/Set",
-            "contains",
-            "(Ljava/lang/Object;)Z",
-            linker,
-        )?),
-        W::LocalTee(IDENTITY),
+        W::LocalGet(IDENTITY),
         W::If(BlockType::Result(PAYLOAD)),
         W::StructNewDefault(instance(IdentityFinisher, linker)),
         W::Else,
@@ -152,6 +169,7 @@ impl Callback {
         code: &mut Vec<W<'static>>,
     ) -> Result<Vec<ValType>> {
         match self {
+            Self::SupplyResult => supply_result(linker, code),
             Self::Supply => {
                 new_collection(collections::Class::HashMap, 1, linker, code)?;
                 code.push(W::LocalGet(1));
@@ -166,19 +184,32 @@ impl Callback {
             Self::Combine => combine(linker, code),
             Self::Finish => {
                 let map = linker.classes.load(MAP)?;
+                let state = instance(GroupState, linker);
+                code.extend([W::LocalGet(1), W::LocalSet(3)]);
+                use_buckets(1, state, code);
                 code.push(W::LocalGet(1));
                 linker.checked_cast(map, 2, code);
                 code.extend(field(instance(GroupFinisher, linker), 0, 0));
+                code.extend([W::Call(call(
+                    MAP,
+                    "replaceAll",
+                    "(Ljava/util/function/BiFunction;)V",
+                    linker,
+                )?)]);
                 code.extend([
-                    W::Call(call(
-                        MAP,
-                        "replaceAll",
-                        "(Ljava/util/function/BiFunction;)V",
-                        linker,
-                    )?),
-                    W::LocalGet(1),
+                    W::LocalGet(3),
+                    W::RefTestNonNull(HeapType::Concrete(state)),
+                    W::If(BlockType::Empty),
                 ]);
-                Ok(vec![PAYLOAD])
+                code.extend(field(state, 3, 0));
+                code.extend([
+                    W::LocalTee(3),
+                    W::LocalGet(1),
+                    W::Call(call(MAP, "putAll", "(Ljava/util/Map;)V", linker)?),
+                    W::End,
+                    W::LocalGet(3),
+                ]);
+                Ok(vec![PAYLOAD; 2])
             }
             Self::FinishValue => {
                 code.extend(field(instance(GroupValueFinisher, linker), 0, 0));
@@ -190,6 +221,54 @@ impl Callback {
             }
         }
     }
+}
+
+// A checked result map must never contain downstream accumulation objects.
+// Clone known empty backing maps to retain ordering, comparator and identity
+// semantics. Leave custom implementations on their normal callback path.
+fn supply_result<R: Read + Seek>(
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<Vec<ValType>> {
+    use collections::Class::{CheckedMap, HashMap, IdentityHashMap, LinkedHashMap, TreeMap};
+    let checked = linker.builtin_instance(Builtin::Collections(CheckedMap));
+    code.extend(field(instance(GroupResultSupplier, linker), 0, 0));
+    code.extend([
+        W::Call(call(SUPPLIER, "get", OBJECT, linker)?),
+        W::LocalTee(1),
+        W::RefTestNonNull(HeapType::Concrete(checked)),
+        W::If(BlockType::Empty),
+    ]);
+    code.extend(field(checked, 1, collections::map::CHECKED_BASE));
+    code.push(W::LocalSet(2));
+    for kind in [HashMap, LinkedHashMap, TreeMap, IdentityHashMap] {
+        let class = linker.classes.load_builtin(Builtin::Collections(kind));
+        code.extend([
+            W::LocalGet(2),
+            W::Call(linker.object_class_function()),
+            W::Call(linker.class_mirror(class).1),
+            W::RefEq,
+            W::If(BlockType::Empty),
+            W::LocalGet(1),
+            W::LocalGet(2),
+            W::Call(call(kind.name(), "clone", OBJECT, linker)?),
+            W::StructNew(instance(GroupState, linker)),
+            W::Return,
+            W::End,
+        ]);
+    }
+    code.extend([W::End, W::LocalGet(1)]);
+    Ok(vec![PAYLOAD; 2])
+}
+
+fn use_buckets(local: u32, state: u32, code: &mut Vec<W<'static>>) {
+    code.extend([
+        W::LocalGet(local),
+        W::RefTestNonNull(HeapType::Concrete(state)),
+        W::If(BlockType::Empty),
+    ]);
+    code.extend(field(state, local, 1));
+    code.extend([W::LocalSet(local), W::End]);
 }
 
 fn accumulate<R: Read + Seek>(
@@ -213,6 +292,9 @@ fn accumulate<R: Read + Seek>(
     } else {
         MAP
     })?;
+    if !concurrent {
+        use_buckets(1, instance(GroupState, linker), code);
+    }
     code.push(W::LocalGet(1));
     linker.checked_cast(map, KEY, code);
     code.push(W::LocalSet(1));
@@ -280,14 +362,21 @@ fn combine<R: Read + Seek>(
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
-    combine_entries(linker, code, |linker, code| {
+    let state = instance(GroupState, linker);
+    code.extend([W::LocalGet(1), W::LocalSet(5)]);
+    use_buckets(1, state, code);
+    use_buckets(2, state, code);
+    let mut locals = combine_entries(linker, code, |linker, code| {
         code.extend(field(instance(GroupCombiner, linker), 0, 0));
         code.extend([
             W::Call(call(MAP, "merge", super::to_map::MERGE, linker)?),
             W::Drop,
         ]);
         Ok(())
-    })
+    })?;
+    code.extend([W::Drop, W::LocalGet(5)]);
+    locals.push(PAYLOAD);
+    Ok(locals)
 }
 
 pub(super) fn combine_entries<R: Read + Seek>(

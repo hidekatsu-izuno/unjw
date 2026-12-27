@@ -5,7 +5,31 @@ public class BuilderExtraProbe {
         }
     }
 
+    static void decimals() {
+        double[] inputs = {0, -0.0, 0.001, -0.01, 0.000999, 0.1, -0.875, 1.25, -110,
+                100.001, 99.999999, -9999999.999999, 10000000, 1.0000000000000002,
+                Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        for (int capacity : new int[]{0, 15, 16, 64}) {
+            for (double x : inputs) {
+                StringBuilder builder = new StringBuilder(capacity);
+                builder.append('[').append(x).append(']');
+                StringBuffer buffer = new StringBuffer(capacity);
+                buffer.append('[').append((float)x).append(']');
+                System.out.println(builder.toString() + BuilderModernProbe.capacity(builder.capacity())
+                        + "/" + buffer.toString() + BuilderModernProbe.capacity(buffer.capacity()));
+            }
+        }
+        // Vary the number of leading zeros, decimal places and integer digits.
+        for (int scale = 1; scale <= 1000000; scale *= 10) {
+            StringBuilder line = new StringBuilder(1600);
+            for (int i = -620; i <= 620; i += 13)
+                line.append(i / (double)scale).append(',');
+            System.out.println(line.toString());
+        }
+    }
+
     public static void main(String[] args) {
+        decimals();
         StringBuffer b = new StringBuffer(0);
         b.ensureCapacity(-1);
         b.ensureCapacity(7);

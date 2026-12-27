@@ -4,12 +4,15 @@
 mod pressure;
 #[cfg(feature = "compiler")]
 pub(super) mod range;
+pub(super) mod reduction;
+mod throughput;
+pub(super) use throughput::Throughput;
 
 use rayon_core::{ThreadPool, ThreadPoolBuilder};
 use std::{
     sync::{
         LazyLock, Mutex,
-        atomic::{AtomicBool, AtomicUsize, Ordering},
+        atomic::{AtomicUsize, Ordering},
     },
     time::{Duration, Instant},
 };
@@ -17,7 +20,7 @@ use std::{
 pub(super) static TRACE: LazyLock<bool> =
     LazyLock::new(|| std::env::var_os("UNJW_TRACE_COMPUTE").is_some());
 static LIMIT: AtomicUsize = AtomicUsize::new(usize::MAX);
-static DETACHED: AtomicBool = AtomicBool::new(false);
+static DETACHED: AtomicUsize = AtomicUsize::new(0);
 static EXECUTOR: LazyLock<Mutex<Executor>> = LazyLock::new(Default::default);
 
 #[cfg(feature = "compiler")]
@@ -334,15 +337,16 @@ impl Executor {
     }
 }
 
-pub(super) fn can_submit() -> bool {
-    if LIMIT.load(Ordering::Relaxed) < 2 || DETACHED.load(Ordering::Acquire) {
+pub(super) fn can_submit(parked: usize) -> bool {
+    if LIMIT.load(Ordering::Relaxed) < 2 {
         return false;
     }
     let Ok(mut executor) = EXECUTOR.try_lock() else {
         return false;
     };
     executor.refresh(Instant::now());
-    executor.capacity >= 2
+    DETACHED.load(Ordering::Acquire).max(parked) + 1
+        < executor.capacity.min(LIMIT.load(Ordering::Relaxed))
 }
 
 /// Reserve one helper while the caller runs another unit of work. Snapshot
@@ -355,28 +359,34 @@ pub(super) fn submit<T: Send + 'static, R: Send + 'static, E>(
     let Ok(mut executor) = EXECUTOR.try_lock() else {
         return Ok(None);
     };
-    if cap < 2 || DETACHED.load(Ordering::Acquire) {
+    if cap < 2 {
         return Ok(None);
     }
     executor.refresh(Instant::now());
-    if executor.capacity < 2 {
+    let lanes = DETACHED.load(Ordering::Acquire) + 2;
+    if executor.capacity.min(cap) < lanes {
         return Ok(None);
     }
-    let Some(input) = snapshot()? else {
-        return Ok(None);
-    };
-    Ok(executor.run(2, cap, |pool, _| {
+    // Allocate enough helpers for the bounded batch on the first submission.
+    let width = executor.capacity.min(cap).min(1 + unjw::wasm::archive_runtime::MAX_SERVLET_JOBS);
+    // Defer taking ownership until the worker pool has been created. On
+    // failure the caller must still own the original input for serial use.
+    executor.run(width.max(lanes), cap, |pool, _| {
+        let Some(input) = snapshot()? else { return Ok(None) };
+        let owner = std::thread::current();
         let (tx, rx) = std::sync::mpsc::sync_channel(1);
-        DETACHED.store(true, Ordering::Release);
+        DETACHED.fetch_add(1, Ordering::AcqRel);
         pool.spawn(move || {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compute(input)));
-            DETACHED.store(false, Ordering::Release);
+            DETACHED.fetch_sub(1, Ordering::AcqRel);
             if let Ok(value) = result {
                 let _ = tx.send(value);
             }
+            drop(tx);
+            owner.unpark();
         });
-        rx
-    }))
+        Ok(Some(rx))
+    }).unwrap_or(Ok(None))
 }
 
 /// Never block a nested or competing caller waiting for extra lanes.
@@ -405,7 +415,7 @@ pub(super) fn dispatch<R>(
     let result = if requested.min(cap) < 2 {
         None
     } else if let Ok(mut executor) = EXECUTOR.try_lock()
-        && !DETACHED.load(Ordering::Acquire)
+        && DETACHED.load(Ordering::Acquire) == 0
     {
         reason = "capacity";
         executor.refresh(Instant::now());

@@ -2,6 +2,7 @@
 //! same receivers as BeanManager.getExtension, outside normal bean lookup.
 mod beans;
 mod scopes;
+mod registration;
 use super::*;
 use crate::java::classfile::SYNTHETIC;
 use cdi::{annotated, spi::Class as S};
@@ -17,6 +18,7 @@ const PHASES: [S; 7] = [
 ];
 
 struct Callback {
+    registration: Vec<registration::Plan>,
     extension: u32,
     synthetic_only: bool,
     bean: Option<beans::Filter>,
@@ -192,6 +194,13 @@ pub(in crate::wasm::bytecode) fn prepare<R: Read + Seek>(l: &mut Linker<R>) -> R
                 if PHASES[phase] == S::BeforeBeanDiscovery {
                     scopes::link(&file, m, index, &mut l.bean_discovery.portable_scopes)?;
                 }
+                let registration = if PHASES[phase] == S::AfterBeanDiscovery {
+                    registration::resolve(&file, m, l).with_context(|| {
+                        format!("CDI AfterBeanDiscovery.addBean in {}.{}", file.name, m.name)
+                    })?
+                } else {
+                    Vec::new()
+                };
                 let mut arguments = Vec::new();
                 for (i, ty) in sig.formals.iter().enumerate() {
                     if i == index {
@@ -234,6 +243,7 @@ pub(in crate::wasm::bytecode) fn prepare<R: Read + Seek>(l: &mut Linker<R>) -> R
                     None
                 };
                 phases[phase].push(Callback {
+                    registration,
                     extension: global,
                     synthetic_only: name == S::ProcessSyntheticAnnotatedType.name(),
                     bean,
@@ -332,6 +342,9 @@ pub(super) fn link<R: Read + Seek>(l: &mut Linker<R>, start: &mut Code) -> Resul
                     W::GlobalSet(annotated::slot(l, annotated::EXTENSION))]);
             }
             callback.emit(event, code);
+            if phase == S::AfterBeanDiscovery {
+                registration::finish(&callback.registration, ty, event, l, code);
+            }
         }
         if registering {
             code.extend([NIL, W::GlobalSet(annotated::slot(l, annotated::EXTENSION))]);

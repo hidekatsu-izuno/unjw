@@ -1,4 +1,4 @@
-//! One suspended synchronous exchange per deployment. The continuation and
+//! Bounded synchronous exchanges per deployment. The continuation and
 //! Java thread stay in the guest. The host only receives owned numeric data.
 use super::*;
 use scheduler::{CONT, ENTRY, PAUSE};
@@ -14,6 +14,7 @@ pub(super) enum Phase {
 
 #[derive(Clone, Copy)]
 pub(super) struct State {
+    slots: Option<[[u32; 3]; archive_runtime::MAX_SERVLET_JOBS]>,
     servlet: u32,
     token: u32,
     continuation: u32,
@@ -30,6 +31,15 @@ impl<R: Read + Seek> Linker<R> {
         }
         if self.compute.is_none() {
             self.compute = Some(State {
+                slots: self.interleavable_requests.then(|| {
+                    std::array::from_fn(|_| {
+                        [
+                            self.global(Value::Long),
+                            self.global(Value::Ref(OBJECT)),
+                            self.global(Value::Ref(OBJECT)),
+                        ]
+                    })
+                }),
                 servlet: self.global(Value::Int),
                 token: self.global(Value::Long),
                 continuation: self.global(Value::Ref(OBJECT)),
@@ -89,6 +99,9 @@ pub(super) fn emit<R: Read + Seek>(phase: Phase, link: &mut Linker<R>) -> Defini
         Phase::Drive => {
             params.extend([Value::Int, Value::Long, Value::Int]);
             result = Some(Value::Int);
+            // The low bit selects resume. Higher bits select a continuation.
+            // Only one request is executing in this Store at any instant.
+            state.transfer(&mut code, false);
             let ids = link.thread_globals().identifiers;
             let thread = link.builtin_instance(Builtin::Thread);
             let loader = link.loader(link.application_loader());
@@ -125,6 +138,8 @@ pub(super) fn emit<R: Read + Seek>(phase: Phase, link: &mut Linker<R>) -> Defini
                 W::GlobalGet(state.worker),
                 W::GlobalSet(current),
                 W::LocalGet(2),
+                W::I32Const(1),
+                W::I32And,
                 W::I32Eqz,
                 W::If(BlockType::Empty),
                 // Reuse only an idle suspension. A failed guest call or
@@ -182,8 +197,186 @@ pub(super) fn emit<R: Read + Seek>(phase: Phase, link: &mut Linker<R>) -> Defini
                 W::I64Const(0),
                 W::I64Ne,
             ]);
+            state.transfer(&mut code, true);
         }
     }
     code.push(W::End);
     Definition::Method(Signature { params, result }, Body::new([], code))
+}
+
+impl State {
+    fn transfer(self, code: &mut Vec<W<'static>>, save: bool) {
+        let Some(slots) = self.slots else { return };
+        for (index, slot) in slots.into_iter().enumerate() {
+            code.extend([
+                W::LocalGet(2),
+                W::I32Const(1),
+                W::I32ShrU,
+                W::I32Const(index as i32),
+                W::I32Eq,
+                W::If(BlockType::Empty),
+            ]);
+            for (active, saved) in [self.token, self.worker, self.continuation]
+                .into_iter()
+                .zip(slot)
+            {
+                let (src, dst) = if save {
+                    (active, saved)
+                } else {
+                    (saved, active)
+                };
+                code.extend([W::GlobalGet(src), W::GlobalSet(dst)]);
+                // Never restore a consumed continuation after a trap.
+                if !save && active == self.continuation {
+                    code.extend([W::RefNull(NULL_REF), W::GlobalSet(saved)]);
+                }
+            }
+            code.push(W::End);
+        }
+    }
+}
+
+// Require a closed deployment. Dynamic registrations, callbacks and error
+// dispatch can introduce effects outside the selected handler's call graph.
+pub(super) fn candidates(d: &crate::wasm::http::BinaryDeployment) -> Option<Vec<String>> {
+    let m = &d.mappings;
+    if !d.filters.is_empty()
+        || !d.initializers.is_empty()
+        || !d.listeners.is_empty()
+        || !d.exception_pages.is_empty()
+        || !m.error_pages.is_empty()
+        || !m.filters.is_empty()
+        || !m.async_servlets.is_empty()
+        || !m.security.is_empty()
+        || m.basic.is_some()
+        || !m.descriptor_security.is_empty()
+        || !m.protected_transport.is_empty()
+        || !d.lifecycle.post.is_empty()
+        || !d.lifecycle.pre.is_empty()
+        || d.session_store
+        || d.servlets.is_empty()
+    {
+        return None;
+    }
+    Some(
+        d.servlets
+            .iter()
+            .map(|s| s.class.replace('.', "/"))
+            .collect(),
+    )
+}
+
+// The owner executes all Java field accesses at their original program
+// points. A scalar read before a suspension can legally become stale. Never
+// copy the servlet or write a snapshot back over another request's changes.
+// Reject shared references until their escape and synchronization behavior
+// can be bounded, including calls from constructors and static helpers.
+pub(super) fn interleavable(file: &crate::java::classfile::ClassFile) -> bool {
+    use super::super::decode::{CallKind, Op::*};
+    if file.super_class.as_deref() != Some("jakarta/servlet/http/HttpServlet")
+        || !file.interfaces.is_empty()
+        || file.fields.iter().any(|field| {
+            !matches!(
+                field.descriptor.as_str(),
+                "B" | "S" | "I" | "J" | "Z" | "C" | "F" | "D"
+            )
+        })
+    {
+        return false;
+    }
+    file.methods.iter().all(|method| {
+        let Some(body) = &method.code else {
+            return false;
+        };
+        if method.access & SYNCHRONIZED != 0 || method.name == "<clinit>" {
+            return false;
+        }
+        let Ok(ops) = super::super::decode::instructions(file, &body.bytes) else {
+            return false;
+        };
+        ops.iter().all(|(_, op)| match op {
+            Nop
+            | Null
+            | Constant(_)
+            | String(_)
+            | Load(..)
+            | Store(..)
+            | Increment(..)
+            | Drop(_)
+            | Duplicate { .. }
+            | Swap
+            | Numeric { .. }
+            | Compare(..)
+            | Divide { .. }
+            | Jump(_)
+            | Branch { .. }
+            | Switch(_)
+            | Return(_)
+            | NewArray(_)
+            | ArrayLength
+            | ArrayAccess { .. } => true,
+            Field {
+                field, is_static, ..
+            } => {
+                field.class == file.name
+                    && file.fields.iter().any(|decl| {
+                        decl.name == field.name
+                            && decl.descriptor == field.descriptor
+                            && (decl.access & STATIC != 0) == *is_static
+                    })
+            }
+            Call {
+                kind, method: m, ..
+            } if m.class == file.name => {
+                matches!(kind, CallKind::Static)
+                    && file.methods.iter().any(|target| {
+                        target.name == m.name
+                            && target.descriptor == m.descriptor
+                            && target.access & STATIC != 0
+                    })
+            }
+            Call { method: m, .. } => request_call(m),
+            _ => false,
+        })
+    })
+}
+
+pub(super) fn request_call(m: &MethodRef) -> bool {
+    matches!(
+        (m.class.as_str(), m.name.as_str(), m.descriptor.as_str()),
+        ("jakarta/servlet/http/HttpServlet", "<init>", "()V")
+            | (
+                "jakarta/servlet/http/HttpServletRequest",
+                "getParameter",
+                "(Ljava/lang/String;)Ljava/lang/String;"
+            )
+            | (
+                "jakarta/servlet/http/HttpServletRequest",
+                "getServletPath" | "getMethod",
+                "()Ljava/lang/String;"
+            )
+            | (
+                "jakarta/servlet/http/HttpServletResponse",
+                "getWriter",
+                "()Ljava/io/PrintWriter;"
+            )
+            | (
+                "jakarta/servlet/http/HttpServletResponse",
+                "setContentType",
+                "(Ljava/lang/String;)V"
+            )
+            | (
+                "jakarta/servlet/http/HttpServletResponse",
+                "setStatus",
+                "(I)V"
+            )
+            | (
+                "java/io/PrintWriter",
+                "print" | "write" | "println",
+                "(Ljava/lang/String;)V" | "(I)V"
+            )
+            | ("java/lang/String", "equals", "(Ljava/lang/Object;)Z")
+            | ("java/lang/Integer", "parseInt", "(Ljava/lang/String;)I")
+            | ("java/lang/Integer", "toString", "(I)Ljava/lang/String;")
+    )
 }

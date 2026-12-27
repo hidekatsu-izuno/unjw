@@ -516,6 +516,24 @@ fn argument<R: Read + Seek>(
         }
         code.extend([W::LocalSet(bits), W::Br(1), W::End]);
     }
+    // Date.getTime is overridable. Only date/time directives should call it.
+    let date = linker.classes.load_builtin(Builtin::Date);
+    code.extend([
+        W::LocalGet(mode),
+        W::I32Const(abi::DATE_TIME),
+        W::I32Eq,
+        W::LocalGet(arg),
+        W::RefTestNonNull(HeapType::Concrete(date)),
+        W::I32And,
+        W::If(BlockType::Empty),
+        W::I32Const(abi::LONG),
+        W::LocalSet(kind),
+        W::LocalGet(arg),
+        W::Call(virtual_call(Builtin::Date, "getTime", "()J", linker)?),
+        W::LocalSet(bits),
+        W::Br(1),
+        W::End,
+    ]);
     let bigint = Builtin::Crypto(crypto::Class::BigInteger);
     let class = linker.classes.load_builtin(bigint);
     let decimal = virtual_call(bigint, "toString", "(I)Ljava/lang/String;", linker)?;

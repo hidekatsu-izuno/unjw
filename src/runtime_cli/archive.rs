@@ -135,6 +135,7 @@ use wasmtime::{
 pub(super) struct Runtime {
     #[cfg(feature = "compiler")]
     pub(super) display: Option<std::sync::Arc<super::browser::Display>>,
+    compute_jobs: array_order::Jobs,
     manual_requests: request_context::ManualRequests,
     regex_tables: regex::dfa::Tables,
     aot_cache: Option<super::aot_cache::Cache>,
@@ -175,7 +176,7 @@ pub(super) struct Runtime {
     high_surrogate: [Option<u16>; 2],
     console_encoders: Option<[Option<structured::StreamEncoder>; 2]>,
     hint_keys: fonts::HintKeys,
-    class_mirrors: array_classes::ClassMirrors,
+    class_mirrors: Option<Box<array_classes::ClassMirrors>>,
     defined_classes: dynamic_classes::DefinedClasses,
     pub(super) archive_class_resolver: Option<Func>,
     builtin_globals: HashMap<String, wasmtime::Global>,
@@ -305,6 +306,7 @@ impl Runtime {
             .and_then(|name| structured::Encoding::open(name));
         let startup_line_separator = properties.get("line.separator").cloned();
         Self {
+            compute_jobs: Default::default(),
             aot_cache: cache.cloned(),
             arguments: arguments
                 .iter()

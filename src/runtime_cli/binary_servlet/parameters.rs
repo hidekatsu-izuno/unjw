@@ -501,6 +501,7 @@ pub(super) fn link(linker: &mut Linker<Host>) -> Result<()> {
             Ok(view.map.get().map(|map| map.to_rooted(&mut caller)))
         },
     )?;
+    linker.func_wrap(MODULE, Import::ServletParameterFirst.name(), first)?;
     linker.func_wrap(MODULE, Import::ServletParameters.name(), parameters)?;
     Ok(())
 }
@@ -623,6 +624,38 @@ fn rest_values(exchange: &Exchange, mode: i32, name: &str) -> Vec<String> {
             .collect(),
         _ => unreachable!(),
     }
+}
+
+// A dispatch wrapper can expose a modified parameter map. Only the
+// original view can read the parsed values directly.
+fn first(
+    mut caller: Caller<'_, Host>,
+    token: i64,
+    name: Option<GuestArray>,
+    chars: GuestArray,
+) -> Result<(i32, Option<GuestArray>)> {
+    if let Some(exchange) = active(&mut caller, token)
+        && !Arc::ptr_eq(exchange.parameter_view(), &exchange.parameters_state.view)
+    {
+        return Ok((abi::USE_MAP, None));
+    }
+    let name = name.map(|name| string(&mut caller, &name)).transpose()?;
+    parse(&mut caller, token)?;
+    let Some(exchange) = active(&mut caller, token) else {
+        return Ok((abi::OK, None));
+    };
+    let parsed = match &exchange.parameters_state.state {
+        State::Complete(Ok(parsed)) => parsed,
+        State::Complete(Err(failure)) => return Ok((failure.status(), None)),
+        _ => return Ok((Failure::Reentrant.status(), None)),
+    };
+    let value = name.and_then(|key| parsed.values.get(&key))
+        .and_then(|values| values.first())
+        .map(|text| text.encode_utf16().collect::<Vec<_>>());
+    let result = value.map(|units| super::archive::http::char_array_from_slice(
+        &mut caller, &chars, &units
+    )).transpose()?;
+    Ok((abi::OK, result))
 }
 
 fn parameters(

@@ -142,12 +142,22 @@ fn discover<T: Read + Seek>(id: u32, g: Globals, l: &mut Linker<T>, c: &mut Code
         W::I32Eqz,
         W::If(E),
     ]);
-    error(
-        Builtin::IllegalStateException,
-        "Unable to locate CDIProvider",
-        l,
-        c,
-    );
+    // A deployed servlet container supplies its own CDI context when
+    // neither a configured nor a service-loaded provider is present.
+    if l.servlet_deployment().is_some() {
+        use crate::wasm::bytecode::{cdi, servlet::deployment::injection};
+        let current = l.builtin_instance(Builtin::Cdi(cdi::Class::Current));
+        c.extend(injection::manager_reference(0, l));
+        c.extend(injection::manager_reference(0, l));
+        c.extend([call(BeanContainer, "createInstance", l)?, W::StructNew(current), W::Return]);
+    } else {
+        error(
+            Builtin::IllegalStateException,
+            "Unable to locate CDIProvider",
+            l,
+            c,
+        );
+    }
     c.extend([W::End, W::Block(E)]);
     exceptions::open_catch(c);
     c.extend([

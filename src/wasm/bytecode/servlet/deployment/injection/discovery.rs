@@ -55,6 +55,7 @@ pub(in crate::wasm::bytecode) struct Discovery {
     pub(super) registered_scopes: Option<u32>,
     pub(super) lookup_invocation: Option<u32>,
     excluded: HashSet<usize>,
+    pub(in crate::wasm::bytecode) portable_enabled: std::collections::HashMap<u32, u32>,
     added: HashSet<u32>,
     metadata: std::collections::HashMap<String, Vec<RuntimeAnnotation>>,
     enhanced: std::collections::HashMap<u32, Vec<RuntimeAnnotation>>,
@@ -272,6 +273,18 @@ impl Discovery {
     pub(in crate::wasm::bytecode) fn enhance(&mut self, class: u32, descriptor: String) {
         self.active = true;
         Self::add_marker(self.enhanced.entry(class).or_default(), descriptor);
+    }
+
+    pub(super) fn portable_alternative(&mut self, class: u32, scope: &str, priority: i32) -> Result<()> {
+        ensure!(!self.added.contains(&class), "duplicate portable bean registration");
+        self.include(class);
+        self.enhance(class, format!("L{scope};"));
+        self.enhance(class, "Ljakarta/enterprise/inject/Alternative;".into());
+        self.enhanced.entry(class).or_default().push(RuntimeAnnotation {
+            descriptor: "Ljakarta/annotation/Priority;".into(),
+            elements: [("value".into(), AnnotationValue::Integer(priority))].into(),
+        });
+        Ok(())
     }
 
     // A parent declaration can have different annotations in each selected

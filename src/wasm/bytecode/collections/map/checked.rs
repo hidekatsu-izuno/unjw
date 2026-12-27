@@ -10,7 +10,7 @@ use crate::wasm::bytecode::{
     sam::{BI_FUNCTION, FUNCTION},
 };
 
-const BASE: u32 = 0;
+pub(in crate::wasm::bytecode) const BASE: u32 = 0;
 const KEY_TYPE: u32 = 1;
 const VALUE_TYPE: u32 = 2;
 const ENTRY_SET: u32 = 3;

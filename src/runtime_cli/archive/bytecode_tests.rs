@@ -654,6 +654,9 @@ fn shares_a_guest_reference_across_request_and_context_attribute_events() {
         )
         .unwrap();
     linker
+        .func_wrap(abi::MODULE, abi::Import::ServletDispatchMethod.name(), |_: i64| 0i32)
+        .unwrap();
+    linker
         .func_wrap(
             abi::MODULE,
             abi::Import::ServletText.name(),

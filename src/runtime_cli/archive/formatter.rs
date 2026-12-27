@@ -10,7 +10,7 @@ use wasmtime::{Caller, ExternRef, Linker, Result, Rooted, StructRef, error::Cont
 use super::{
     Runtime,
     http::{GuestArray, char_array, units},
-    locale, message_format,
+    date_format, locale, message_format,
     string_case::{self, CaseData},
 };
 use abi::pattern::{self, Failure, Flags, Part, Spec};
@@ -68,6 +68,18 @@ pub(super) fn link<T: 'static>(
             let symbols = location.as_ref().map_or(('0', '.', ',', 3), |location| {
                 message_format::formatter_symbols(release, location)
             });
+            let dates = parts.iter().any(|part| matches!(part, Part::Conversion(spec) if spec.date_time))
+                .then(|| {
+                    let root;
+                    let locale = match &location {
+                        Some(locale) => locale,
+                        None => {
+                            root = ["en".into(), String::new(), "US".into(), String::new()];
+                            &root
+                        }
+                    };
+                    Box::new(date_format::FormatterDate::new(runtime(caller.data_mut()), release, locale))
+                });
             let mut language_locale = location;
             if release == 8 || language_locale.is_none() {
                 language_locale = Some(locale::default_format_locale(
@@ -83,6 +95,7 @@ pub(super) fn link<T: 'static>(
                 ordinary: 0,
                 previous: -1,
                 style: Style {
+                    dates,
                     symbols,
                     language,
                     casing: CaseData::load(release)?,
@@ -233,6 +246,7 @@ impl State {
             };
             let mode = match (spec.date_time, spec.conversion) {
                 (false, b's') if !spec.flags.contains(Flags::ALTERNATE) => abi::TEXT,
+                (true, _) => abi::DATE_TIME,
                 (false, b'h') => abi::HASH,
                 (false, b'd' | b'o' | b'x') => abi::INTEGER,
                 _ => abi::RAW,
@@ -250,6 +264,7 @@ impl State {
 }
 
 struct Style {
+    dates: Option<Box<date_format::FormatterDate>>,
     symbols: (char, char, char, usize),
     language: String,
     casing: CaseData,
@@ -290,7 +305,14 @@ fn render(
         if kind != LONG {
             return Err(incompatible());
         }
-        return Err(Failure::status(abi::Error::UNSUPPORTED));
+        let date = style.dates.as_ref().expect("date specifier in parsed format");
+        let mut text = date.render(bits, spec.conversion);
+        if spec.conversion == b'p'
+            && let Some(lower) = string_case::change(&text, &style.language, false, &style.casing)
+        {
+            text = lower;
+        }
+        return general(spec, style, text);
     }
     match spec.conversion {
         b's' => {
@@ -413,6 +435,7 @@ mod tests {
             ordinary: 0,
             previous: -1,
             style: Style {
+                dates: None,
                 symbols: ('0', '.', ',', 3),
                 language: "en".into(),
                 casing: CaseData::load(25).unwrap(),

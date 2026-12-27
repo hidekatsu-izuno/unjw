@@ -15,13 +15,20 @@ fn invariant(op: &Op, idx: u16, local: &mut impl FnMut(u16, Value) -> u32) -> Op
     }
 }
 
+pub(super) struct Sum {
+    pub local: u32,
+    pub index: bool,
+    pub wide: bool,
+}
+
 pub(super) enum Action {
     Fill(W<'static>, W<'static>),
-    Filter { zero: bool, sums: Vec<(u32, bool)> },
+    Filter { zero: bool, sums: Vec<Sum> },
 }
 
 fn recognize(
     body: &Ops,
+    bound: &Op,
     idx: u16,
     local: &mut impl FnMut(u16, Value) -> u32,
 ) -> Option<(u16, Action)> {
@@ -96,6 +103,45 @@ fn recognize(
             let mut sums = Vec::new();
             let mut rest = ops;
             while !rest.is_empty() {
+                if sums.len() >= 4 {
+                    return None;
+                }
+                let valid = |slot: u16| slot != idx && !matches!(bound, Load(Int, n) if *n == slot);
+                if let [(_, Increment(dst, 1)), tail @ ..] = rest {
+                    if !valid(*dst) {
+                        return None;
+                    }
+                    sums.push(Sum {
+                        local: local(*dst, Int),
+                        index: false,
+                        wide: false,
+                    });
+                    rest = tail;
+                    continue;
+                }
+                if let [
+                    (_, Load(Int, dst)),
+                    (_, Load(Int, n)),
+                    (_, Numeric { instructions, .. }),
+                    (_, Store(Int, out)),
+                    tail @ ..,
+                ] = rest
+                {
+                    if dst != out
+                        || !valid(*dst)
+                        || *n != idx
+                        || !matches!(instructions.as_slice(), [W::I32Add])
+                    {
+                        return None;
+                    }
+                    sums.push(Sum {
+                        local: local(*dst, Int),
+                        index: true,
+                        wide: false,
+                    });
+                    rest = tail;
+                    continue;
+                }
                 let [(_, Load(Long, dst)), tail @ ..] = rest else {
                     return None;
                 };
@@ -118,11 +164,14 @@ fn recognize(
                 else {
                     return None;
                 };
-                if dst != out || !matches!(instructions.as_slice(), [W::I64Add]) || sums.len() >= 4
-                {
+                if dst != out || !matches!(instructions.as_slice(), [W::I64Add]) {
                     return None;
                 }
-                sums.push((local(*dst, Long), use_index));
+                sums.push(Sum {
+                    local: local(*dst, Long),
+                    index: use_index,
+                    wide: true,
+                });
                 rest = tail;
             }
             (!sums.is_empty()).then_some((*array, Action::Filter { zero, sums }))
@@ -172,7 +221,7 @@ pub(super) fn plan(
         W::I32GeS => false,
         _ => return None,
     };
-    let (slot, action) = recognize(body, *idx, local)?;
+    let (slot, action) = recognize(body, bound, *idx, local)?;
     let limit = invariant(bound, *idx, local)?;
     Some(Plan {
         slot,
@@ -188,7 +237,7 @@ pub(super) fn emit<R: Read + Seek>(
     exit: usize,
     arrays: &BTreeMap<u16, (structured::HoistedArray, usize)>,
     locals: &mut Locals,
-    link: &Linker<R>,
+    link: &mut Linker<R>,
     code: &mut Instructions,
     loops: &mut Vec<usize>,
 ) -> Option<()> {
@@ -241,6 +290,23 @@ pub(super) fn emit<R: Read + Seek>(
         W::I32Sub,
         W::I32GtU,
         W::BrIf(0),
+    ]);
+    if let Action::Filter { zero, sums } = &action
+        && link.request_scratch_memory()
+    {
+        packed_filter(
+            array.ref_local,
+            kind,
+            counter,
+            end,
+            *zero,
+            sums,
+            locals,
+            link,
+            code,
+        );
+    }
+    code.extend([
         W::LocalGet(end),
         W::LocalGet(stride),
         W::I32Const(WIDTH - 1),
@@ -257,6 +323,11 @@ pub(super) fn emit<R: Read + Seek>(
         code.push(W::LocalSet(temp));
     } else {
         trace_optimization("byte-filter");
+        if let Action::Filter { sums, .. } = &action
+            && sums.iter().any(|sum| !sum.wide)
+        {
+            trace_optimization("byte-filter-int");
+        }
     }
     code.push(W::Loop(BlockType::Empty));
     loops.push(code.len());
@@ -276,7 +347,12 @@ pub(super) fn emit<R: Read + Seek>(
                     code.push(W::I32Eqz);
                 }
                 code.push(W::LocalSet(temp));
-                for &(acc, use_index) in sums {
+                for &Sum {
+                    local: acc,
+                    index: use_index,
+                    wide,
+                } in sums
+                {
                     code.push(W::LocalGet(acc));
                     if use_index {
                         code.extend([
@@ -288,7 +364,12 @@ pub(super) fn emit<R: Read + Seek>(
                     } else {
                         code.push(W::LocalGet(temp));
                     }
-                    code.extend([W::I64ExtendI32U, W::I64Add, W::LocalSet(acc)]);
+                    if wide {
+                        code.extend([W::I64ExtendI32U, W::I64Add]);
+                    } else {
+                        code.push(W::I32Add);
+                    }
+                    code.push(W::LocalSet(acc));
                 }
             }
         }
@@ -301,4 +382,150 @@ pub(super) fn emit<R: Read + Seek>(
     }
     code.extend([W::Br(0), W::End, W::End]);
     Some(())
+}
+
+// The top operand has one flag per byte, in increasing array order.
+// Accumulate without changing the induction variable so mixed int/long
+// sums in the same source loop all see the same positions.
+pub(super) fn accumulate(
+    locals: &mut Locals,
+    counter: u32,
+    zero: bool,
+    sums: &[Sum],
+    code: &mut Instructions,
+) {
+    let bits = locals.params + locals.extra.len() as u32;
+    let count = bits + 1;
+    locals.extra.extend([ValType::I64, ValType::I64]);
+    if zero {
+        code.extend([W::I64Const(0x0101010101010101), W::I64Xor]);
+    }
+    code.extend([W::LocalTee(bits), W::I64Popcnt, W::LocalSet(count)]);
+    for &Sum {
+        local: acc,
+        index,
+        wide,
+    } in sums
+    {
+        code.extend([W::LocalGet(acc), W::LocalGet(count)]);
+        if index {
+            // The high byte is sum(lane * flag[lane]); no byte exceeds 28.
+            code.extend([
+                W::LocalGet(counter),
+                W::I64ExtendI32U,
+                W::I64Mul,
+                W::LocalGet(bits),
+                W::I64Const(0x0001020304050607),
+                W::I64Mul,
+                W::I64Const(56),
+                W::I64ShrU,
+                W::I64Add,
+            ]);
+        }
+        if wide {
+            code.push(W::I64Add);
+        } else {
+            code.extend([W::I32WrapI64, W::I32Add]);
+        }
+        code.push(W::LocalSet(acc));
+    }
+}
+
+// Stage complete groups from a read-only leaf loop, one scratch page at
+// a time. No calls into Java or yields inside a tile. If a peer could
+// access scratch, or the range is short, retain the GC-array loop.
+fn packed_filter<R: Read + Seek>(
+    array: u32,
+    kind: u8,
+    counter: u32,
+    end: u32,
+    zero: bool,
+    sums: &[Sum],
+    locals: &mut Locals,
+    link: &mut Linker<R>,
+    code: &mut Instructions,
+) {
+    use crate::wasm::archive_runtime::Import;
+    use wasm_encoder::{MemArg, MemArgTarget};
+    let remaining = locals.fresh_i32();
+    let size = locals.fresh_i32();
+    let offset = locals.fresh_i32();
+    let word = locals.params + locals.extra.len() as u32;
+    locals.extra.push(ValType::I64);
+    // The enclosing preheader proves nonnegative counter and end <= length.
+    code.extend([
+        W::Block(BlockType::Empty),
+        W::LocalGet(end),
+        W::LocalGet(counter),
+        W::I32Sub,
+        W::I32Const(-8),
+        W::I32And,
+        W::LocalTee(remaining),
+        W::I32Const(4096),
+        W::I32LtS,
+        W::BrIf(0),
+        W::Call(link.scratch_available()),
+        W::I32Eqz,
+        W::BrIf(0),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(array),
+        W::RefAsNonNull,
+        W::LocalGet(counter),
+        W::I32Const(65536),
+        W::LocalGet(remaining),
+        W::LocalGet(remaining),
+        W::I32Const(65536),
+        W::I32GtU,
+        W::Select,
+        W::LocalTee(size),
+        W::I32Const(0),
+        W::I32Const(i32::from(kind)),
+        W::Call(link.import(Import::StageArrayToMemory)),
+        W::I32Const(0),
+        W::LocalSet(offset),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(offset),
+        W::I64Load(MemArg {
+            offset: 0,
+            align: 3,
+            target: MemArgTarget::Memory(0),
+            ordering: None,
+        }),
+        // Set the high bit of each nonzero byte, including negative Java
+        // bytes. The per-lane sum is at most 254 and cannot carry.
+        W::LocalTee(word),
+        W::I64Const(0x7f7f7f7f7f7f7f7f),
+        W::I64And,
+        W::I64Const(0x7f7f7f7f7f7f7f7f),
+        W::I64Add,
+        W::LocalGet(word),
+        W::I64Or,
+        W::I64Const(7),
+        W::I64ShrU,
+        W::I64Const(0x0101010101010101),
+        W::I64And,
+    ]);
+    accumulate(locals, counter, zero, sums, code);
+    code.extend([
+        W::LocalGet(counter),
+        W::I32Const(8),
+        W::I32Add,
+        W::LocalSet(counter),
+        W::LocalGet(offset),
+        W::I32Const(8),
+        W::I32Add,
+        W::LocalTee(offset),
+        W::LocalGet(size),
+        W::I32LtU,
+        W::BrIf(0),
+        W::End,
+        W::LocalGet(remaining),
+        W::LocalGet(size),
+        W::I32Sub,
+        W::LocalTee(remaining),
+        W::BrIf(0),
+        W::End,
+        W::End,
+    ]);
+    trace_optimization("byte-filter-packed");
 }

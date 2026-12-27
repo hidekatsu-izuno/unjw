@@ -937,6 +937,24 @@ fn linked_value<R: Read + Seek>(
                         .iter()
                         .any(|a| a.descriptor == "Ljakarta/enterprise/inject/Produces;")
             });
+        let qualifier = if linker.bean_discovery.portable_enabled.keys().any(|&id| linker.classes.is_assignable(id, ty)) {
+            let key = Request { archive, ty, qualifiers: qualifier, arguments: arguments.to_vec() };
+            let candidates = selection::ranked(&key, linker)?;
+            if candidates.iter().any(|(_, (class, producer, synthetic))| producer.is_none()
+                && synthetic.is_none() && linker.bean_discovery.portable_enabled.contains_key(class)) {
+                let mut code = instance_for(key, candidates, annotations, generic.map(|t| (&location, t)), linker)?;
+                code.push(W::Call(crate::wasm::bytecode::documents::virtual_call(
+                    Builtin::Cdi(crate::wasm::bytecode::cdi::Class::Instance), "get", "()Ljava/lang/Object;", linker,
+                )?));
+                if let Some(primitive) = site.unbox {
+                    code.push(W::Call(linker.unbox_injection(primitive)));
+                }
+                return Ok(code);
+            }
+            key.qualifiers
+        } else {
+            qualifier
+        };
         let Some(mut class) = resolve(ty, arguments, qualifier, archive, deferred, linker)? else {
             // The final point is validated at deployment. An early invocation
             // before replacement must never choose an arbitrary candidate.
@@ -1355,6 +1373,7 @@ fn instance_for<R: Read + Seek>(
     let view = l.builtin_instance(Builtin::Cdi(C::View));
     let mut code = vec![W::Drop];
     let count = candidates.len();
+    let mut dynamic = false;
     let mut previous = None;
     let best = candidates.first().map(|(rank, _)| *rank);
     let mut group = 0;
@@ -1391,6 +1410,11 @@ fn instance_for<R: Read + Seek>(
             // A manager descriptor can be reused with unrelated caller sites.
             bean.origin = Some(Origin::Caller);
         }
+        let gate = linker_gate(&bean, l);
+        if let Some(global) = gate {
+            dynamic = true;
+            code.extend([W::GlobalGet(global), W::If(BlockType::Result(PAYLOAD))]);
+        }
         let predicate = bean_descriptor(&bean, Some(&key), rank, None, l, &mut code)?;
         code.extend([
             W::Call(l.class_mirror(class).1),
@@ -1406,6 +1430,9 @@ fn instance_for<R: Read + Seek>(
                 array_size: 4,
             },
         ]);
+        if gate.is_some() {
+            code.extend([W::Else, W::RefNull(NULL_REF), W::End]);
+        }
     }
     code.extend([
         W::ArrayNewFixed {
@@ -1424,7 +1451,22 @@ fn instance_for<R: Read + Seek>(
         W::RefNull(NULL_REF),
         W::StructNew(view),
     ]);
+    if dynamic {
+        let compact = MethodRef {
+            class: C::View.name().into(),
+            name: "unjwActiveBeans".into(),
+            descriptor: "()Ljava/lang/Object;".into(),
+        };
+        code.push(W::Call(l.special_call(view, &compact, false)?.0));
+    }
     Ok(code)
+}
+
+fn linker_gate<R: Read + Seek>(bean: &Bean, l: &Linker<R>) -> Option<u32> {
+    if bean.producer.is_some() || bean.synthetic.is_some() {
+        return None;
+    }
+    l.bean_discovery.portable_enabled.get(&bean.class).copied()
 }
 
 fn resolve<R: Read + Seek>(

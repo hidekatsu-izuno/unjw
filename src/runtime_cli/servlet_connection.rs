@@ -1,7 +1,10 @@
 use std::{
     cell::OnceCell,
     net::SocketAddr,
-    sync::atomic::{AtomicI64, Ordering},
+    sync::{
+        Arc,
+        atomic::{AtomicI64, AtomicU8, Ordering},
+    },
 };
 
 use hyper::{Version, http::uri::PathAndQuery};
@@ -46,47 +49,50 @@ impl SocketConnection {
     }
 }
 
-#[derive(Default)]
-pub(super) struct CloseState {
-    requested: bool,
-    awaiting_headers: bool,
+const REQUESTED: u8 = 1;
+const AWAITING_HEADERS: u8 = 2;
+
+struct CloseState {
+    flags: AtomicU8,
+    notify: watch::Sender<()>,
 }
 
 #[derive(Clone)]
-pub(super) struct CloseConnection(watch::Sender<CloseState>);
+pub(super) struct CloseConnection(Arc<CloseState>);
 
 impl CloseConnection {
-    pub(super) fn channel() -> (Self, watch::Receiver<CloseState>) {
-        let (sender, receiver) = watch::channel(CloseState::default());
-        (Self(sender), receiver)
+    pub(super) fn channel() -> (Self, watch::Receiver<()>) {
+        let (notify, receiver) = watch::channel(());
+        (
+            Self(Arc::new(CloseState {
+                flags: AtomicU8::new(0),
+                notify,
+            })),
+            receiver,
+        )
     }
 
-    // A late Servlet error can request closure before the committed
-    // response crosses the component boundary. Notify Hyper only after
-    // the service returns the headers, so shutdown cannot rewrite them.
+    // Only wake Hyper for a close. Atomic read-modify-write orders a late
+    // error with header delivery, so either request or headers_ready sends
+    // the notification without locking a watch channel on normal responses.
     pub(super) fn begin_response(&self) {
-        self.0.send_if_modified(|state| {
-            state.awaiting_headers = true;
-            false
-        });
+        self.0.flags.fetch_or(AWAITING_HEADERS, Ordering::AcqRel);
     }
 
     pub(super) fn headers_ready(&self) {
-        self.0.send_if_modified(|state| {
-            state.awaiting_headers = false;
-            state.requested
-        });
+        if self.0.flags.fetch_and(!AWAITING_HEADERS, Ordering::AcqRel) & REQUESTED != 0 {
+            let _ = self.0.notify.send(());
+        }
     }
 
     pub(super) fn request(&self) {
-        self.0.send_if_modified(|state| {
-            state.requested = true;
-            !state.awaiting_headers
-        });
+        if self.0.flags.fetch_or(REQUESTED, Ordering::AcqRel) == 0 {
+            let _ = self.0.notify.send(());
+        }
     }
 
     pub(super) fn requested(&self) -> bool {
-        self.0.borrow().requested
+        self.0.flags.load(Ordering::Acquire) & REQUESTED != 0
     }
 }
 
@@ -264,4 +270,31 @@ pub(super) fn link(linker: &mut Linker<HostState>) -> anyhow::Result<()> {
         Ok((word,))
     })?;
     Ok(())
+}
+
+#[cfg(test)]
+mod close_tests {
+    use super::*;
+
+    #[test]
+    fn late_close_waits_for_headers_and_remains_visible() {
+        let (close, receiver) = CloseConnection::channel();
+        close.begin_response();
+        close.request();
+        assert!(close.requested());
+        assert!(!receiver.has_changed().unwrap());
+        close.headers_ready();
+        assert!(receiver.has_changed().unwrap());
+        assert!(close.requested());
+    }
+
+    #[test]
+    fn normal_response_does_not_wake_the_driver() {
+        let (close, receiver) = CloseConnection::channel();
+        close.begin_response();
+        close.headers_ready();
+        assert!(!receiver.has_changed().unwrap());
+        close.request();
+        assert!(receiver.has_changed().unwrap());
+    }
 }

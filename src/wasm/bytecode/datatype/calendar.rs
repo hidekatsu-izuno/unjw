@@ -340,10 +340,13 @@ pub(super) fn apply(op: i32, a: &str, b: &str, arg: i64) -> Output {
         CAL_HASH => {
             normalize(&mut d)?;
             let mut h = 1i32;
-            for i in 0..7 {
+            for i in 0..6 {
                 h = h.wrapping_mul(31).wrapping_add(component(&d, i))
             }
-            return number(h);
+            // compare treats an absent fractional second as zero. Keep
+            // getMillisecond()'s undefined sentinel out of the hash.
+            let millis = if d[6].is_empty() { 0 } else { component(&d, 6) };
+            return number(h.wrapping_mul(31).wrapping_add(millis));
         }
         10..=17 => {
             let i = (op - CAL_GET) as usize;

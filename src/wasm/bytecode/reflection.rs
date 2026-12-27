@@ -655,6 +655,21 @@ pub(super) fn builtin_method_uses_caller(reference: &MethodRef, release: u16) ->
         || release >= 9 && super::resource::module::Access::method(reference).is_some()
 }
 
+// Boot layer and configuration singletons belong to the linked graph.
+// Resolving these queries in an empty adapter archive loses both the module
+// selection and the identity of Configuration and ResolvedModule objects.
+fn needs_module_graph(method: &MethodRef) -> bool {
+    matches!(
+        (method.class.as_str(), method.name.as_str()),
+        ("java/lang/Class", "getModule")
+            | ("java/lang/Module", "getLayer" | "getDescriptor")
+            | ("java/lang/ModuleLayer", "boot" | "empty" | "parents" | "modules"
+                | "configuration" | "findModule" | "findLoader")
+            | ("java/lang/module/Configuration", "empty" | "parents" | "modules" | "findModule")
+            | ("java/lang/module/ResolvedModule", "name" | "configuration" | "reads" | "reference")
+    )
+}
+
 fn method_uses_caller(reference: &MethodRef) -> bool {
     reference.class == Builtin::Class.name()
         && (reference.name == "newInstance" && reference.descriptor == "()Ljava/lang/Object;"
@@ -1732,6 +1747,7 @@ impl Registry {
                                 && member.reference.name == "getClass")
                             && (member.access & (STATIC | FINAL) != 0
                                 || linker.classes.access(member.owner) & FINAL != 0)
+                            && !needs_module_graph(&member.reference)
                             && !self.named_methods.contains(&member.reference.name)
                             && !self.method_owners.contains(&member.owner)
                             && !builtin_method_uses_caller(
