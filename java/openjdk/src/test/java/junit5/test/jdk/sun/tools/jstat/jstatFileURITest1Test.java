@@ -27,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class jstatFileURITest1Test extends openjdk.JstatCase {
     @org.junit.jupiter.api.Test
     void output() throws Exception {
-        var lines = jstat("-gcutil", java.nio.file.Path.of("openjdk/src/test/resources/test/jdk/sun/tools/jstat/hsperfdata_3433").toUri().toString());
+        var lines = jstat("-gcutil", java.nio.file.Path.of(System.getProperty("jdk.fixtures", "openjdk/src/test/resources/test/jdk"), "sun/tools/jstat/hsperfdata_3433").toUri().toString());
         assertEquals(1, lines.stream().filter(java.util.regex.Pattern.compile("^  S0     S1     E      O      M     CCS    YGC     YGCT     FGC    FGCT     CGC    CGCT       GCT   $").asPredicate()).count(), lines::toString);
         assertEquals(1, lines.stream().filter(java.util.regex.Pattern.compile("^[ ]*(?:[0-9]+\\.[0-9]+|-)[ ]+(?:[0-9]+\\.[0-9]+|-)[ ]+[0-9]+\\.[0-9]+[ ]+[0-9]+\\.[0-9]+[ ]+(?:[0-9]+\\.[0-9]+|-)[ ]+(?:[0-9]+\\.[0-9]+|-)[ ]+[0-9]+[ ]+[0-9]+\\.[0-9]+[ ]+[0-9]+[ ]+[0-9]+\\.[0-9]+[ ]+(?:[0-9]+|-)[ ]+(?:[0-9]+\\.[0-9]+|-)[ ]+[0-9]+\\.[0-9]+[ ]*$").asPredicate()).count(), lines::toString);
     }

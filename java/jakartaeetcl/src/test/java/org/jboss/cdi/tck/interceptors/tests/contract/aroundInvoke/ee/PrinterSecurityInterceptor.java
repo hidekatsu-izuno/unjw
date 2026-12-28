@@ -15,7 +15,7 @@
  */
 package org.jboss.cdi.tck.interceptors.tests.contract.aroundInvoke.ee;
 
-import static org.testng.AssertJUnit.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.annotation.Resource;
 import jakarta.annotation.security.DeclareRoles;

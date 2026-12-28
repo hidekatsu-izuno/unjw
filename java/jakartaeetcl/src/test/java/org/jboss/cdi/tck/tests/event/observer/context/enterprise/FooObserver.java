@@ -15,9 +15,9 @@
  */
 package org.jboss.cdi.tck.tests.event.observer.context.enterprise;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import jakarta.annotation.Resource;
 import jakarta.annotation.security.RolesAllowed;

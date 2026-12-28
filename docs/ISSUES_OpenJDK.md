@@ -394,6 +394,8 @@ AND component in (core-libs, client-libs, security-libs, xml, other-libs, core-s
 ブラウザの AWT では、以下も修正した。OpenJDK 25 と unjw の両方で再現した件数には含めていない。
 
 - [JDK-6206277](https://bugs.openjdk.org/browse/JDK-6206277) と [JDK-6289864](https://bugs.openjdk.org/browse/JDK-6289864) は OpenJDK 25.0.2 の Xvfb 上で再現しなかった。[既定のフォーカス移動方針](https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/java/awt/KeyboardFocusManager.html#setDefaultFocusTraversalPolicy(java.awt.FocusTraversalPolicy))を Frame、Window、Dialog の生成時に保存するよう unjw を修正した。異なる種類のウィンドウに続けて Frame を生成すると型変換で停止する問題も修正し、[生成前後の方針と移動先](../tests/fixtures/BrowserFocus.java)を確認した。
+- [JDK-8016266](https://bugs.openjdk.org/browse/JDK-8016266) の Ubuntu Unity 環境は未検証。[BrowserWindowState](../tests/fixtures/BrowserWindowState.java) で最大化した Frame を最小化し、復元後に直前のボタンにフォーカスが戻ることを Chromium で確認した。画面の中央位置や最大化領域の取得時に別パッケージの非公開メソッドを呼んでいた unjw 固有のアクセス違反も修正した。
+- [JDK-6565757](https://bugs.openjdk.org/browse/JDK-6565757) の旧ツールキット間の差は未検証。ブラウザで KeyListener のない TextField にも Enter の修飾キーを伝えるようにした。[BrowserInput](../tests/fixtures/BrowserInput.java) で IME 確定後の Shift+Enter と通常の Enter がそれぞれ 1 と 0 を通知することを確認した。
 - [JDK-8054325](https://bugs.openjdk.org/browse/JDK-8054325) の macOS 上の Swing 操作は未検証。ブラウザの AWT では、ドロップ先が選んだ操作を保持せず、要求された移動を送信元にそのまま返していた。[BrowserTransfer](../tests/fixtures/BrowserTransfer.java) で移動要求をコピーとして受け付けた場合と、取り消した場合の通知を検査した。WebSocket と Chromium の両方で転送を確認した。
 - [JDK-5101912](https://bugs.openjdk.org/browse/JDK-5101912) の Windows 固有の挙動は未検証。ブラウザではフォーカスを受け取らない部品もドラッグ中はポインターを捕捉し、領域外の移動を受け取れるようにした。
 - [JDK-6183805](https://bugs.openjdk.org/browse/JDK-6183805) と [JDK-8043771](https://bugs.openjdk.org/browse/JDK-8043771) の Windows・Motif と Linux の差は未検証。unjw ではボタンのクリック時に修飾キーが失われていた。ボタンとリストの操作を ActionEvent のマスクに変換し、[Chromium 試験](../tests/fixtures/browser_dom.cjs)で Shift クリック、直後の通常クリック、リストの Shift+Enter と領域外のドラッグを確認した。
@@ -403,18 +405,18 @@ AND component in (core-libs, client-libs, security-libs, xml, other-libs, core-s
 | 分野 | 収録 | 試験等 | 環境依存 | 画面操作 | API | その他 | 個別判定済み |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | - | 103 | 2 | 1 | 0 | 0 | 0 | 100 |
-| 2d | 1025 | 16 | 12 | 8 | 59 | 260 | 670 |
+| 2d | 1025 | 15 | 9 | 8 | 40 | 232 | 721 |
 | demo | 31 | 0 | 0 | 0 | 0 | 0 | 31 |
-| java.awt | 1531 | 101 | 60 | 124 | 0 | 165 | 1081 |
+| java.awt | 1531 | 72 | 46 | 81 | 0 | 148 | 1184 |
 | java.awt:i18n | 30 | 0 | 0 | 0 | 0 | 0 | 30 |
 | java.beans | 72 | 0 | 0 | 0 | 0 | 0 | 72 |
 | javax.accessibility | 88 | 0 | 0 | 0 | 0 | 0 | 88 |
-| javax.imageio | 126 | 0 | 1 | 0 | 13 | 0 | 112 |
+| javax.imageio | 126 | 0 | 0 | 0 | 1 | 0 | 125 |
 | javax.sound | 100 | 0 | 0 | 0 | 0 | 0 | 100 |
-| javax.swing | 1123 | 37 | 44 | 110 | 6 | 406 | 520 |
-| 合計 | 4229 | 156 | 118 | 242 | 78 | 831 | 2804 |
+| javax.swing | 1123 | 29 | 40 | 101 | 6 | 353 | 594 |
+| 合計 | 4229 | 118 | 96 | 190 | 47 | 733 | 3045 |
 
-個別判定 2804 件の内訳は修正済み 129 件、再現せず 150 件、対応不要 102 件、該当経路なし 1676 件、対象外 747 件。未確認の 1,425 件には依存クラスがなく実行できなかった報告も含む。判定には再現試験のほか、報告本文と実装、[BeanProperty の仕様](https://docs.oracle.com/en/java/javase/26/docs/api/java.desktop/java/beans/BeanProperty.html)などの照合を用いた。
+個別判定 3045 件の内訳は修正済み 134 件、再現せず 210 件、対応不要 170 件、該当経路なし 1760 件、対象外 771 件。未確認の 1,184 件には依存クラスがなく実行できなかった報告も含む。判定には再現試験のほか、報告本文と実装、[BeanProperty の仕様](https://docs.oracle.com/en/java/javase/26/docs/api/java.desktop/java/beans/BeanProperty.html)などの照合を用いた。
 
 [JDK-7021690](https://bugs.openjdk.org/browse/JDK-7021690) では、OpenJDK 25 の AccessibleRole.toDisplayString が日本語で 7 件のキーをそのまま返し、英語でも editbar などが単語に分かれなかった。unjw の変更前の挙動は辞書とフォールバック処理をソースで確認した。変更後は [8 種類の役割名](../tests/fixtures/AccessibleRoleNameProbe.java)を英語・日本語で確認し、Java 8・11・17・21・25 の各設定で成功した。
 
@@ -494,10 +496,13 @@ tools/low-load bash tests/check-core-library-bugs.sh
 
 ## 同梱の Swing ライブラリで修正した不具合
 
-OpenJDK 25.0.2 を基にした `unjw-swing.jar` で次の 113 件を再現した。[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の `java.desktop` にビルドした JAR を適用し、ヘッドレスで実行した。通知処理、HTML、キャレットの点滅、ディレクトリ更新の検証では、試験時のみ `--add-opens` で `javax.swing`、`javax.swing.text.html`、`javax.swing.text`、`javax.swing.plaf.basic` を開いた。[ダイアログ試験](../tests/fixtures/OptionalSwingDialogs.java)は Xvfb で別途実行した。修正後は 113 件すべてが成功した。
+OpenJDK 25.0.2 を基にした `unjw-swing.jar` で次の 116 件を再現した。[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の `java.desktop` にビルドした JAR を適用し、ヘッドレスで実行した。通知処理、HTML、キャレットの点滅、ディレクトリ更新の検証では、試験時のみ `--add-opens` で `javax.swing`、`javax.swing.text.html`、`javax.swing.text`、`javax.swing.plaf.basic` を開いた。[ダイアログ試験](../tests/fixtures/OptionalSwingDialogs.java)は Xvfb で別途実行した。修正後は 116 件すべてが成功した。
 
 | 報告 | 再現条件と修正前の現象 | 修正後の動作 |
 | --- | --- | --- |
+| [JDK-6893623](https://bugs.openjdk.org/browse/JDK-6893623) | UIDefaults のキーの反復中に遅延値を取得すると ConcurrentModificationException が発生した。 | 反復開始時のキーを順に返す。キー集合には元の表の変更を反映し、反復子による削除も確認。 |
+| [JDK-4725009](https://bugs.openjdk.org/browse/JDK-4725009) | 選択した最終列を移動すると選択リスナーから最終列を参照できなかった。 | 選択の削除通知まで移動前の列を保持し、移動先で選択が復元されることも確認。 |
+| [JDK-6298089](https://bugs.openjdk.org/browse/JDK-6298089) | 表見出しを一度に数列分ドラッグしても隣の列までしか動かなかった。 | 通過した列の幅から移動先を決め、一度の通知で移動する。左右両方向とドラッグ中の列削除を確認。 |
 | [JDK-6665817](https://bugs.openjdk.org/browse/JDK-6665817) | 表ヘッダーにドラッグ列が残ったまま表構造を変更すると再描画で例外になる。 | SynthTableUI で再構築前の列が現在の列モデルになければ描画を省略。Nimbus で fireTableStructureChanged 後の描画を確認。 |
 | [JDK-6586009](https://bugs.openjdk.org/browse/JDK-6586009) | 列ドラッグ中に列を削除すると SynthTableUI が列番号 −1 で描画して例外になる。 | 削除済みの列の再描画を省く。GTK と共通の処理を Nimbus のオフスクリーン描画で確認。 |
 | [JDK-6435962](https://bugs.openjdk.org/browse/JDK-6435962) | 通知中の再編集でロック取得が拒否されると、呼び出し元が持つロックまで解除される。 | 文書とビューの読み書きロックを取得してから try に入る。再編集を拒否した後の所有者と、編集完了時の解放を確認。 |

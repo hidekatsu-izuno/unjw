@@ -147,6 +147,73 @@ public class OptionalSwingRegressions {
             throw new AssertionError("moved column selection");
     }
 
+    // JDK-6754151
+    private static final Action customEnter = new AbstractAction(JTextField.notifyAction) {
+        public void actionPerformed(java.awt.event.ActionEvent event) {}
+    };
+
+    private static class CustomField extends JFormattedTextField {
+        public Action[] getActions() {
+            return TextAction.augmentList(super.getActions(), new Action[] {customEnter});
+        }
+    }
+
+    static void fieldActions() {
+        for (boolean custom : new boolean[] {true, false, true}) {
+            JTextField field = custom ? new CustomField() : new JFormattedTextField();
+            Action enter = field.getActionMap().get(JTextField.notifyAction);
+            if (enter == null || (enter == customEnter) != custom)
+                throw new AssertionError("shared Enter action " + custom);
+        }
+    }
+
+    // JDK-6386677
+    static void unrelatedMove() {
+        JTable table = new JTable(1, 5);
+        table.setColumnSelectionAllowed(true);
+        table.setColumnSelectionInterval(4, 4);
+        var selection = table.getColumnModel().getSelectionModel();
+        selection.addListSelectionListener(e -> { throw new AssertionError("unchanged selection"); });
+        table.moveColumn(0, 1);
+        table.moveColumn(1, 0);
+        if (selection.getLeadSelectionIndex() != 4 || selection.getAnchorSelectionIndex() != 4
+                || table.getSelectedColumn() != 4) throw new AssertionError("selection moved");
+    }
+
+    // JDK-6290972
+    static void headerCursor() {
+        var header = new JTable(1, 2).getTableHeader();
+        JPanel parent = new JPanel();
+        parent.add(header);
+        header.setSize(150, 24);
+        parent.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.CROSSHAIR_CURSOR));
+        header.dispatchEvent(new MouseEvent(header, MouseEvent.MOUSE_MOVED, 1, 0, 74, 8, 0, false));
+        if (header.getCursor().getType() != java.awt.Cursor.E_RESIZE_CURSOR)
+            throw new AssertionError("resize cursor");
+        parent.setCursor(java.awt.Cursor.getDefaultCursor());
+        header.dispatchEvent(new MouseEvent(header, MouseEvent.MOUSE_MOVED, 2, 0, 35, 8, 0, false));
+        if (header.isCursorSet() || header.getCursor() != parent.getCursor())
+            throw new AssertionError("stale inherited cursor");
+    }
+
+    // JDK-6660836
+    static void treeEditorOrientation() {
+        JTree tree = new JTree();
+        var editor = new javax.swing.tree.DefaultTreeCellEditor(tree,
+                new javax.swing.tree.DefaultTreeCellRenderer());
+        for (boolean rtl : new boolean[] {true, false}) {
+            tree.setComponentOrientation(rtl ? java.awt.ComponentOrientation.RIGHT_TO_LEFT
+                                             : java.awt.ComponentOrientation.LEFT_TO_RIGHT);
+            var box = (java.awt.Container) editor.getTreeCellEditorComponent(tree,
+                    tree.getModel().getRoot(), true, true, false, 0);
+            box.setSize(200, 24);
+            box.doLayout();
+            if ((box.getComponent(0).getX() == 0) != rtl)
+                throw new AssertionError("editor icon " + rtl);
+            editor.cancelCellEditing();
+        }
+    }
+
     // JDK-6298089
     static void fastColumnDrag(boolean rtl) {
         JTable table = new JTable(2, 5);
@@ -234,6 +301,207 @@ public class OptionalSwingRegressions {
         }
     }
 
+    // JDK-6519105
+    static void submitURLs(List<String> results) throws Exception {
+        var base = java.net.URI.create("https://example.invalid/form?old=value").toURL();
+        for (String attributes : new String[]{"", "action='next?q=old#part'",
+                "method='post' action='next?q=old#part'"}) {
+            var kit = new javax.swing.text.html.HTMLEditorKit();
+            kit.setAutoFormSubmission(false);
+            JEditorPane pane = new JEditorPane();
+            pane.setEditorKit(kit);
+            pane.setText("<html><body><form " + attributes
+                    + "><input id='submit' type='submit'></form></body></html>");
+            HTMLDocument doc = (HTMLDocument)pane.getDocument();
+            doc.setBase(base);
+            pane.addHyperlinkListener(event -> results.add(event.getURL().toExternalForm()));
+            class Submit extends javax.swing.text.html.FormView {
+                Submit() { super(doc.getElement("submit")); }
+                public java.awt.Container getContainer() { return pane; }
+                void send() { submitData("new=A%26B"); }
+            }
+            new Submit().send();
+        }
+    }
+
+    static void checkURLs(List<String> results) {
+        if (!results.equals(List.of("https://example.invalid/form?new=A%26B",
+                "https://example.invalid/next?new=A%26B#part",
+                "https://example.invalid/next?q=old#part")))
+            throw new AssertionError("form URLs " + results);
+    }
+
+    // JDK-6618068
+    static void htmlSizeUnits() {
+        for (String tag : new String[]{"font", "div"}) {
+            JEditorPane pane = new JEditorPane("text/html", "<html><body><" + tag
+                    + " style='font-size:11px'>sample</" + tag + "></body></html>");
+            String text = pane.getText();
+            if (text.contains("size=\"11px\"") || !text.contains("11px"))
+                throw new AssertionError(text);
+        }
+    }
+
+    // JDK-4626900
+    static void strikeRTF() throws Exception {
+        var kit = new javax.swing.text.rtf.RTFEditorKit();
+        var source = new DefaultStyledDocument();
+        var style = new SimpleAttributeSet();
+        StyleConstants.setStrikeThrough(style, true);
+        source.insertString(0, "A", style);
+        source.insertString(1, "B", SimpleAttributeSet.EMPTY);
+        var bytes = new java.io.ByteArrayOutputStream();
+        kit.write(bytes, source, 0, source.getLength());
+        var doc = new DefaultStyledDocument();
+        kit.read(new java.io.ByteArrayInputStream(bytes.toByteArray()), doc, 0);
+        if (!StyleConstants.isStrikeThrough(doc.getCharacterElement(0).getAttributes())
+                || StyleConstants.isStrikeThrough(doc.getCharacterElement(1).getAttributes()))
+            throw new AssertionError("RTF strike");
+    }
+
+    // JDK-8342302
+    static void cancelPress() {
+        JButton button = new JButton();
+        int[] actions = {0};
+        button.addActionListener(e -> actions[0]++);
+        button.getModel().setArmed(true);
+        button.getModel().setPressed(true);
+        var loss = new java.awt.event.FocusEvent(button, java.awt.event.FocusEvent.FOCUS_LOST);
+        for (var listener : button.getFocusListeners()) listener.focusLost(loss);
+        if (actions[0] != 0 || button.getModel().isArmed() || button.getModel().isPressed())
+            throw new AssertionError("action on focus loss");
+        button.doClick(0);
+        if (actions[0] != 1) throw new AssertionError("normal click");
+    }
+
+    // JDK-6724188
+    static void decodedHTML() throws Exception {
+        JEditorPane pane = new JEditorPane();
+        pane.setContentType("text/html");
+        var doc = pane.getDocument();
+        doc.putProperty("IgnoreCharsetDirective", Boolean.FALSE);
+        pane.setText("<html><head><meta http-equiv='Content-Type' "
+                + "content='text/html; charset=iso-8859-1'></head><body>日本語</body></html>");
+        if (!doc.getText(0, doc.getLength()).contains("日本語")
+                || doc.getProperty("IgnoreCharsetDirective") != Boolean.FALSE)
+            throw new AssertionError("charset directive in decoded HTML");
+    }
+
+    // JDK-6626034
+    static void groupedSelectors() {
+        StyleSheet sheet = new StyleSheet();
+        sheet.addRule("H1,H2, H3,SPAN.Blue { color: blue }");
+        for (String selector : new String[]{"h1", "h2", "h3", "span.Blue"}) {
+            if (!java.awt.Color.BLUE.equals(sheet.getForeground(sheet.getRule(selector))))
+                throw new AssertionError("grouped selector " + selector);
+        }
+        if (java.awt.Color.BLUE.equals(sheet.getForeground(sheet.getRule("span.blue"))))
+            throw new AssertionError("class case");
+    }
+
+    // JDK-6745693
+    static void htmlFontSize() {
+        JEditorPane pane = new JEditorPane("text/html",
+                "<html><body><span style='font-size:10pt'>small</span>"
+                + "<font size='4'>large</font></body></html>");
+        String text = pane.getText();
+        if (text.contains("size=\"10pt\"") || !text.contains("10pt") || !text.contains("size=\"4\""))
+            throw new AssertionError(text);
+    }
+
+    // JDK-6371670
+    static void filteredRead() throws Exception {
+        for (String replacement : new String[]{"", "  "}) {
+            PlainDocument doc = new PlainDocument();
+            doc.insertString(0, "AB", null);
+            doc.setDocumentFilter(new DocumentFilter() {
+                public void insertString(FilterBypass fb, int offset, String text, AttributeSet attr)
+                        throws BadLocationException {
+                    fb.insertString(offset, text.replace("\t", replacement), attr);
+                }
+            });
+            String body = "x".repeat(4094);
+            new DefaultEditorKit().read(new StringReader("\t" + body + "\r\nY\t\r\nZ"), doc, 1);
+            String expected = "A" + replacement + body + "\nY" + replacement + "\nZB";
+            if (!expected.equals(doc.getText(0, doc.getLength())))
+                throw new AssertionError("filtered insertion");
+        }
+    }
+
+    // JDK-6463898
+    static void internalFrameManager() {
+        class Manager extends java.awt.DefaultKeyboardFocusManager {
+            void focus(java.awt.Component target) {
+                firePropertyChange("permanentFocusOwner", null, target);
+            }
+        }
+        var saved = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        JInternalFrame frame = new JInternalFrame();
+        JButton a = new JButton();
+        JButton b = new JButton();
+        frame.add(a, "North");
+        frame.add(b, "South");
+        try {
+            for (JButton target : new JButton[] {b, a}) {
+                Manager next = new Manager();
+                java.awt.KeyboardFocusManager.setCurrentKeyboardFocusManager(next);
+                next.focus(target);
+                if (frame.getMostRecentFocusOwner() != target)
+                    throw new AssertionError("internal frame lost focus history");
+            }
+        } finally {
+            java.awt.KeyboardFocusManager.setCurrentKeyboardFocusManager(saved);
+        }
+    }
+
+    private static <T> void collectControls(java.awt.Container parent, Class<T> type, List<T> found) {
+        for (var child : parent.getComponents()) {
+            if (type.isInstance(child)) found.add(type.cast(child));
+            if (child instanceof java.awt.Container nested) collectControls(nested, type, found);
+        }
+    }
+
+    // JDK-6180929
+    static void virtualFolders() throws Exception {
+        File root = new File(".").getCanonicalFile();
+        File folder = new File(System.getProperty("java.home")).getCanonicalFile();
+        FileSystemView virtual = new FileSystemView() {
+            public File createNewFolder(File parent) { throw new UnsupportedOperationException(); }
+            public File[] getRoots() { return new File[] {root}; }
+            public File getDefaultDirectory() { return root; }
+            public File getParentDirectory(File file) { return folder.equals(file) ? root : null; }
+            public File[] getFiles(File dir, boolean hidden) { return new File[0]; }
+        };
+        JFileChooser chooser = new JFileChooser(root, virtual);
+        chooser.setCurrentDirectory(folder);
+        List<JComboBox> boxes = new ArrayList<>();
+        collectControls(chooser, JComboBox.class, boxes);
+        for (var box : boxes) {
+            if (box.getItemCount() == 2 && root.equals(box.getItemAt(0))
+                    && folder.equals(box.getItemAt(1)) && folder.equals(box.getSelectedItem())) return;
+        }
+        throw new AssertionError("missing virtual folder " + UIManager.getLookAndFeel());
+    }
+
+    // JDK-6369090
+    static void folderScroll() {
+        JFileChooser chooser = new JFileChooser();
+        List<JList> lists = new ArrayList<>();
+        collectControls(chooser, JList.class, lists);
+        if (lists.size() < 2) throw new AssertionError("missing lists");
+        for (var list : lists) {
+            var viewport = (JViewport)list.getParent();
+            viewport.setExtentSize(new java.awt.Dimension(100, 100));
+            viewport.setViewSize(new java.awt.Dimension(100, 500));
+            viewport.setViewPosition(new Point(0, 300));
+        }
+        chooser.setCurrentDirectory(new File(System.getProperty("java.home")));
+        for (var list : lists) {
+            if (((JViewport)list.getParent()).getViewPosition().y != 0)
+                throw new AssertionError("old directory scroll offset");
+        }
+    }
+
     // JDK-6573293
     static void directoryTooltip() throws Exception {
         LookAndFeel original = UIManager.getLookAndFeel();
@@ -242,6 +510,8 @@ public class OptionalSwingRegressions {
                     "javax.swing.plaf.nimbus.NimbusLookAndFeel",
                     "com.sun.java.swing.plaf.motif.MotifLookAndFeel"}) {
                 UIManager.setLookAndFeel(laf);
+                if (laf.contains("motif")) folderScroll();
+                else virtualFolders();
                 chooserSelection();
                 JFileChooser chooser = new JFileChooser();
                 JButton approve = chooser.getUI().getDefaultButton(chooser);
@@ -1860,6 +2130,7 @@ public class OptionalSwingRegressions {
     }
 
     public static void main(String[] args) throws Exception {
+        List<String> urls = new ArrayList<>();
         SwingUtilities.invokeAndWait(() -> {
             try {
                 emptyTree();
@@ -1909,11 +2180,24 @@ public class OptionalSwingRegressions {
                 documentLocks();
                 rowHeights();
                 columnMoveEvents();
+                fieldActions();
+                unrelatedMove();
+                headerCursor();
+                treeEditorOrientation();
                 fastColumnDrag(false);
                 fastColumnDrag(true);
                 lazyDefaults();
                 removedDraggedColumn(false);
                 removedDraggedColumn(true);
+                strikeRTF();
+                filteredRead();
+                cancelPress();
+                decodedHTML();
+                groupedSelectors();
+                htmlFontSize();
+                htmlSizeUnits();
+                submitURLs(urls);
+                internalFrameManager();
                 directoryTooltip();
                 listColors();
                 synthClasses();
@@ -1946,6 +2230,7 @@ public class OptionalSwingRegressions {
                 throw new RuntimeException(e);
             }
         });
+        SwingUtilities.invokeAndWait(() -> checkURLs(urls));
         System.out.println("PASS Swing regressions");
     }
 }

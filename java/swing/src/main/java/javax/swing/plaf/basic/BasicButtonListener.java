@@ -219,8 +219,9 @@ public class BasicButtonListener implements MouseListener, MouseMotionListener,
         }
 
         ButtonModel model = b.getModel();
-        model.setPressed(false);
+        // Losing focus cancels a press, it does not activate the button.
         model.setArmed(false);
+        model.setPressed(false);
         b.repaint();
     }
 

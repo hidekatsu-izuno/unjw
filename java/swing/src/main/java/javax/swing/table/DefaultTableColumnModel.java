@@ -193,18 +193,30 @@ public class DefaultTableColumnModel implements TableColumnModel,
         }
         aColumn = tableColumns.elementAt(columnIndex);
 
-        // Selection listeners can still query the column at the old index.
+        // A move only permutes the indices between its endpoints. Avoid
+        // transient selection changes outside that range.
+        int first = Math.min(columnIndex, newIndex);
+        int last = Math.max(columnIndex, newIndex);
+        int anchor = selectionModel.getAnchorSelectionIndex();
+        int lead = selectionModel.getLeadSelectionIndex();
+        boolean update = (first <= anchor && anchor <= last) || (first <= lead && lead <= last);
+        for (int i = first; i <= last && !update; i++) {
+            update = selectionModel.isSelectedIndex(i);
+        }
         boolean selected = selectionModel.isSelectedIndex(columnIndex);
-        selectionModel.removeIndexInterval(columnIndex,columnIndex);
-
+        if (update) {
+            // Listeners can still query the column at the old index.
+            selectionModel.removeIndexInterval(columnIndex, columnIndex);
+        }
         tableColumns.removeElementAt(columnIndex);
         tableColumns.insertElementAt(aColumn, newIndex);
-        selectionModel.insertIndexInterval(newIndex, 1, true);
-        if (selected) {
-            selectionModel.addSelectionInterval(newIndex, newIndex);
-        }
-        else {
-            selectionModel.removeSelectionInterval(newIndex, newIndex);
+        if (update) {
+            selectionModel.insertIndexInterval(newIndex, 1, true);
+            if (selected) {
+                selectionModel.addSelectionInterval(newIndex, newIndex);
+            } else {
+                selectionModel.removeSelectionInterval(newIndex, newIndex);
+            }
         }
 
         fireColumnMoved(new TableColumnModelEvent(this, columnIndex,

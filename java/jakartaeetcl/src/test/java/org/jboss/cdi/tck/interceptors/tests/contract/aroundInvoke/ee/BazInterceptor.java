@@ -15,7 +15,7 @@
  */
 package org.jboss.cdi.tck.interceptors.tests.contract.aroundInvoke.ee;
 
-import static org.testng.Assert.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import jakarta.interceptor.AroundInvoke;
 import jakarta.interceptor.InvocationContext;

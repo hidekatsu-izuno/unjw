@@ -272,6 +272,32 @@ impl<R: Read + Seek> Linker<R> {
         Ok((instance, attach, wrapper))
     }
 
+    // A default is a business method only if normal lookup would invoke
+    // this declaration. Account for class overrides and re-abstraction.
+    pub(in crate::wasm::bytecode) fn inherits_default(
+        &self,
+        class: u32,
+        owner: u32,
+        name: &str,
+        descriptor: &str,
+    ) -> bool {
+        let reference = MethodRef {
+            class: self.classes.name(class).into(),
+            name: name.into(),
+            descriptor: descriptor.into(),
+        };
+        if self
+            .classes
+            .ancestors(class)
+            .any(|id| self.declared_method(id, &reference).is_some())
+        {
+            return false;
+        }
+        let candidates = self.inherited_interface_methods(class, &reference, false);
+        self.default_method(&candidates)
+            .is_ok_and(|slot| slot.owner == owner)
+    }
+
     pub(super) fn intercept_method(
         &mut self,
         class: u32,

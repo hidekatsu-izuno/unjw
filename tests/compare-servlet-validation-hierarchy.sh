@@ -10,7 +10,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 javac --release 17 -cp "$weld:$api:$tomcat" -d "$work/app/WEB-INF/classes" tests/fixtures/ServletValidationHierarchyProbe.java
 jar cf "$work/app.war" -C "$work/app" .
-expected='null/null/violation/null/violation/violation/ValidationException/ValidationException/5'
+expected='null/null/violation/null/violation/violation/ValidationException/ValidationException/violation/violation/valid/6'
 printf '%s\n' "$expected" "$expected" >"$work/expected"
 cli=target/debug/unjw
 for mode in core component; do

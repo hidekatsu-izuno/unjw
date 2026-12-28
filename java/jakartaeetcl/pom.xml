@@ -37,6 +37,16 @@
         </executions>
         <configuration>
           <testIncludes>
+            <testInclude>com/sun/ts/lib/harness/RemoteStatus.java</testInclude>
+            <testInclude>com/sun/ts/lib/harness/Status.java</testInclude>
+            <testInclude>junit5/tools/common/**/RemoteStatusTest.java</testInclude>
+            <testInclude>com/sun/ts/tests/websocket/common/TCKExtension.java</testInclude>
+            <testInclude>junit5/tcks/apis/to-move/websocket-component-tck/**/websocket/api/jakarta/websocket/encodeexception/WSClientIT.java</testInclude>
+            <testInclude>junit5/tcks/apis/to-move/websocket-component-tck/**/websocket/api/jakarta/websocket/decodeexception/WSClientIT.java</testInclude>
+            <testInclude>junit5/tcks/apis/to-move/websocket-component-tck/**/websocket/api/jakarta/websocket/closereason/WSClientIT.java</testInclude>
+            <testInclude>junit5/tcks/apis/to-move/websocket-component-tck/**/websocket/api/jakarta/websocket/clientendpointconfig/WSClientIT.java</testInclude>
+            <testInclude>junit5/tcks/apis/to-move/websocket-component-tck/**/websocket/api/jakarta/websocket/websocketcontainer/WSClientIT.java</testInclude>
+            <testInclude>junit5/tcks/apis/to-move/websocket-component-tck/**/websocket/api/jakarta/websocket/deploymentException/WSClientIT.java</testInclude>
             <testInclude>junit5/tcks/apis/expression-language/**/ELClientTest.java</testInclude>
             <testInclude>junit5/tcks/apis/jsonp/**/PatchServletTest.java</testInclude>
             <testInclude>com/sun/ts/tests/jsonp/api/common/*.java</testInclude>

@@ -3344,26 +3344,23 @@ public class StyleSheet extends StyleContext {
          * A selector has been encountered.
          */
         public void handleSelector(String selector) {
-            // Only the HTML tag is case-insensitive, even in a selector
-            // such as SPAN.BLUE or DIV#Heading.
-            int end = 0;
-            while (end < selector.length() && selector.charAt(end) != '.'
-                    && selector.charAt(end) != '#') {
-                end++;
-            }
-            selector = selector.substring(0, end).toLowerCase(java.util.Locale.ROOT)
-                    + selector.substring(end);
-            int length = selector.length();
-
-            if (selector.endsWith(",")) {
-                if (length > 1) {
-                    selector = selector.substring(0, length - 1);
-                    selectorTokens.addElement(selector);
+            // A token can contain several comma-separated selectors.
+            int start = 0;
+            while (start < selector.length()) {
+                int comma = selector.indexOf(',', start);
+                String part = selector.substring(start, comma < 0 ? selector.length() : comma);
+                if (!part.isEmpty()) {
+                    // Only the tag name is case-insensitive.
+                    int end = 0;
+                    while (end < part.length() && part.charAt(end) != '.' && part.charAt(end) != '#') {
+                        end++;
+                    }
+                    selectorTokens.addElement(part.substring(0, end).toLowerCase(java.util.Locale.ROOT)
+                            + part.substring(end));
                 }
-                addSelector();
-            }
-            else if (length > 0) {
-                selectorTokens.addElement(selector);
+                if (comma < 0) break;
+                if (!selectorTokens.isEmpty()) addSelector();
+                start = comma + 1;
             }
         }
 

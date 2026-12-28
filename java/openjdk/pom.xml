@@ -44,6 +44,8 @@
         </executions>
         <configuration>
           <testIncludes>
+            <testInclude>junit5/test/jdk/java/time/tck/**/*.java</testInclude>
+            <testInclude>junit5/test/jdk/java/time/test/**/*.java</testInclude>
             <testInclude>openjdk/*.java</testInclude>
             <testInclude>junit5/test/jdk/java/util/concurrent/tck/*.java</testInclude>
             <testInclude>junit5/test/jdk/java/util/stream/test/org/openjdk/tests/java/util/stream/ConcatTest.java</testInclude>
@@ -74,12 +76,32 @@
           <execution>
             <phase>test</phase>
             <goals><goal>test</goal></goals>
+            <configuration>
+              <excludes><exclude>**/*ZoneRulesProvider.class</exclude><exclude>%regex[.*\$[0-9]+\.class]</exclude></excludes>
+            </configuration>
+          </execution>
+          <!-- ZoneRulesProvider registrations survive for the lifetime of the VM. -->
+          <execution>
+            <id>zone-providers</id>
+            <phase>test</phase>
+            <goals><goal>test</goal></goals>
+            <configuration>
+              <includes><include>**/*ZoneRulesProvider.class</include></includes>
+              <reuseForks>false</reuseForks>
+            </configuration>
           </execution>
         </executions>
         <configuration>
           <failIfNoTests>true</failIfNoTests>
-          <workingDirectory>${project.basedir}/..</workingDirectory>
-          <argLine>--add-exports java.base/jdk.internal.util=ALL-UNNAMED --add-modules jdk.incubator.vector -Xmx1g -Djava.io.tmpdir="${project.build.directory}"</argLine>
+          <workingDirectory>${project.build.directory}</workingDirectory>
+          <systemPropertyVariables>
+            <compiler.fixtures>${project.basedir}/src/test/resources/compiler</compiler.fixtures>
+            <jdk.fixtures>${project.basedir}/src/test/resources/test/jdk</jdk.fixtures>
+          </systemPropertyVariables>
+          <additionalClasspathElements>
+            <additionalClasspathElement>${project.basedir}/src/test/resources/time</additionalClasspathElement>
+          </additionalClasspathElements>
+          <argLine>--add-opens java.base/java.time=ALL-UNNAMED --add-exports java.base/jdk.internal.util=ALL-UNNAMED --add-modules jdk.incubator.vector -Xmx1g -Djava.io.tmpdir="${project.build.directory}"</argLine>
           <includes><include>%regex[([^$]+|.*\$RegressionTest)\.class]</include></includes>
           <!-- Some original classes need constructor arguments. Their Jupiter
                methods live in a separate static RegressionTest class. -->

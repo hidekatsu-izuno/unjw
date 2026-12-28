@@ -256,7 +256,7 @@ public class HTMLWriter extends AbstractWriter {
     protected void writeAttributes(AttributeSet attr) throws IOException {
         // translate css attributes to html
         convAttr.removeAttributes(convAttr);
-        convertToHTML32(attr, convAttr);
+        convertToHTML32(attr, convAttr, false);
 
         Enumeration<?> names = convAttr.getAttributeNames();
         while (names.hasMoreElements()) {
@@ -1028,7 +1028,7 @@ public class HTMLWriter extends AbstractWriter {
         if (writeCSS) {
             convertToHTML40(from, to);
         } else {
-            convertToHTML32(from, to);
+            convertToHTML32(from, to, true);
         }
         return to;
     }
@@ -1057,7 +1057,7 @@ public class HTMLWriter extends AbstractWriter {
      * mapping over to an HTML tag/attribute.  Other CSS attributes
      * will be placed in an HTML style attribute.
      */
-    private static void convertToHTML32(AttributeSet from, MutableAttributeSet to) {
+    private static void convertToHTML32(AttributeSet from, MutableAttributeSet to, boolean embedded) {
         if (from == null) {
             return;
         }
@@ -1067,7 +1067,7 @@ public class HTMLWriter extends AbstractWriter {
             Object key = keys.nextElement();
             if (key instanceof CSS.Attribute) {
                 if ((key == CSS.Attribute.FONT_FAMILY) ||
-                    (key == CSS.Attribute.FONT_SIZE) ||
+                    (embedded && key == CSS.Attribute.FONT_SIZE) ||
                     (key == CSS.Attribute.COLOR)) {
 
                     createFontAttribute((CSS.Attribute)key, from, to);
@@ -1156,7 +1156,12 @@ public class HTMLWriter extends AbstractWriter {
         if (a == CSS.Attribute.FONT_FAMILY) {
             fontAttr.addAttribute(HTML.Attribute.FACE, htmlValue);
         } else if (a == CSS.Attribute.FONT_SIZE) {
-            fontAttr.addAttribute(HTML.Attribute.SIZE, htmlValue);
+            if (htmlValue.matches("[+-]?[0-9]+")) {
+                fontAttr.addAttribute(HTML.Attribute.SIZE, htmlValue);
+            } else {
+                // HTML size accepts a scale index, not CSS units.
+                fontAttr.addAttribute(HTML.Attribute.STYLE, "font-size: " + htmlValue);
+            }
         } else if (a == CSS.Attribute.COLOR) {
             fontAttr.addAttribute(HTML.Attribute.COLOR, htmlValue);
         }

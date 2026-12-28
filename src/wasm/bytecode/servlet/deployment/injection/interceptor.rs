@@ -395,17 +395,30 @@ pub(in crate::wasm::bytecode) fn around_invoke<R: Read + Seek>(
     };
     let mut methods = Vec::new();
     let mut seen = HashSet::new();
-    let mut current = Some(class);
-    while let Some(owner) = current {
-        current = linker.classes.parent(owner);
+    let owners: Vec<_> = linker
+        .classes
+        .ancestors(class)
+        .chain(linker.classes.superinterfaces(class).iter().copied())
+        .collect();
+    for owner in owners {
         let Some(file) = linker.classes.file(owner) else {
-            break;
+            continue;
         };
+        let interface = linker.classes.is_interface(owner);
         for method in &file.methods {
             if method.access & (STATIC | PRIVATE | ABSTRACT | FINAL) != 0
                 || method.name == CONSTRUCTOR
-                || !seen.insert((method.name.clone(), method.descriptor.clone()))
             {
+                continue;
+            }
+            let key = (method.name.clone(), method.descriptor.clone());
+            if interface
+                && (seen.contains(&key)
+                    || !linker.inherits_default(class, owner, &method.name, &method.descriptor))
+            {
+                continue;
+            }
+            if !seen.insert(key) {
                 continue;
             }
             let annotations = linker.bean_discovery.member_annotations(

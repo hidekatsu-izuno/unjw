@@ -205,6 +205,12 @@ public class MotifFileChooserUI extends BasicFileChooserUI {
                         ((DefaultListSelectionModel)sm).moveLeadSelectionIndex(0);
                         sm.setAnchorSelectionIndex(0);
                     }
+                    if (directoryList.getParent() instanceof JViewport directories) {
+                        directories.setViewPosition(new Point());
+                    }
+                    if (fileList.getParent() instanceof JViewport files) {
+                        files.setViewPosition(new Point());
+                    }
                     File currentDirectory = getFileChooser().getCurrentDirectory();
                     if(currentDirectory != null) {
                         try {

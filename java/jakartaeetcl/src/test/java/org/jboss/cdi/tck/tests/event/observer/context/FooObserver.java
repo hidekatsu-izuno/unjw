@@ -15,8 +15,8 @@
  */
 package org.jboss.cdi.tck.tests.event.observer.context;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import jakarta.ejb.EJB;
 import jakarta.enterprise.context.Dependent;

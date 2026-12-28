@@ -257,7 +257,11 @@ public class JInternalFrame extends JComponent implements
     private static class FocusPropertyChangeListener implements
         PropertyChangeListener {
         public void propertyChange(PropertyChangeEvent e) {
-            if (e.getPropertyName() == "permanentFocusOwner") {
+            if ("managingFocus".equals(e.getPropertyName()) && Boolean.FALSE.equals(e.getNewValue())) {
+                KeyboardFocusManager old = (KeyboardFocusManager)e.getSource();
+                old.removePropertyChangeListener(this);
+                KeyboardFocusManager.getCurrentKeyboardFocusManager().addPropertyChangeListener(this);
+            } else if ("permanentFocusOwner".equals(e.getPropertyName())) {
                 updateLastFocusOwner((Component)e.getNewValue());
             }
         }

@@ -14,7 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JrunscriptTest {
-    private static final Path SRC = Path.of("openjdk/src/test/resources/test/jdk/sun/tools/jrunscript");
+    private static final Path SRC = Path.of(System.getProperty("jdk.fixtures", "openjdk/src/test/resources/test/jdk"), "sun/tools/jrunscript");
     @TempDir Path classes;
 
     private String run(String input, String... options) throws Exception {
@@ -25,7 +25,7 @@ class JrunscriptTest {
             boolean explicit = options.length >= 2 && (options[0].equals("-cp") || options[0].equals("-classpath"));
             String flag = explicit ? options[0] : "-classpath";
             if (explicit) cp = options[1] + File.pathSeparator + cp;
-            command.addAll(List.of("-J-Djava.awt.headless=true", flag, cp, "-l", "nashorn"));
+            command.addAll(List.of("-J-Djava.awt.headless=true", "-J-Duser.language=en", flag, cp, "-l", "nashorn"));
             command.addAll(List.of(options).subList(explicit ? 2 : 0, options.length));
         } else {
             command.addAll(List.of(options));
@@ -37,7 +37,9 @@ class JrunscriptTest {
         String out = new String(tool.getInputStream().readAllBytes(), StandardCharsets.UTF_8)
                 .replace("\r\n", "\n");
         if (input != null) assertEquals(0, tool.waitFor(), out);
-        return out;
+        // On JDK 25 the launcher writes this banner to the same stream as the REPL prompts.
+        String warning = "Warning: jrunscript is deprecated and will be removed in a future release.\n";
+        return out.startsWith(warning) ? out.substring(warning.length()) : out;
     }
 
     @ParameterizedTest
@@ -53,7 +55,7 @@ class JrunscriptTest {
 
     @Test
     void passesArgumentsToStandardInputScript() throws Exception {
-        assertEquals("2:hello:world", run("println(arguments.length+':'+arguments[0]+':'+arguments[1]);\n",
+        assertEquals("nashorn> 2:hello:world\nnashorn>", run("println(arguments.length+':'+arguments[0]+':'+arguments[1]);\n",
                 "-f", "-", "hello", "world").strip());
     }
 

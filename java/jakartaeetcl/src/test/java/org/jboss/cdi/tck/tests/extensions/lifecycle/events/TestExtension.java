@@ -15,7 +15,7 @@
  */
 package org.jboss.cdi.tck.tests.extensions.lifecycle.events;
 
-import static org.testng.Assert.fail;
+import static org.junit.jupiter.api.Assertions.fail;
 
 import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.spi.AfterBeanDiscovery;

@@ -15,7 +15,7 @@
  */
 package org.jboss.cdi.tck.interceptors.tests.contract.aroundTimeout;
 
-import static org.testng.Assert.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 import jakarta.annotation.Resource;
 import jakarta.ejb.SessionContext;

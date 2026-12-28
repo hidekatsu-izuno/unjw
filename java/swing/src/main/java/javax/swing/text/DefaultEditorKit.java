@@ -207,6 +207,8 @@ public class DefaultEditorKit extends EditorKit {
         boolean isCR = false;
         int last;
         boolean wasEmpty = (doc.getLength() == 0);
+        // A DocumentFilter can change the length of each inserted block.
+        int trailing = doc.getLength() - pos;
         AttributeSet attr = getInputAttributes();
 
         // Read in a block at a time, mapping \r\n to \n, as well as single
@@ -223,7 +225,7 @@ public class DefaultEditorKit extends EditorKit {
                         isCR = true;
                         if (counter == 0) {
                             doc.insertString(pos, "\n", attr);
-                            pos++;
+                            pos = doc.getLength() - trailing;
                         }
                         else {
                             buff[counter - 1] = '\n';
@@ -238,7 +240,7 @@ public class DefaultEditorKit extends EditorKit {
                         if (counter > (last + 1)) {
                             doc.insertString(pos, new String(buff, last,
                                             counter - last - 1), attr);
-                            pos += (counter - last - 1);
+                            pos = doc.getLength() - trailing;
                         }
                         // else nothing to do, can skip \r, next write will
                         // write \n
@@ -252,7 +254,7 @@ public class DefaultEditorKit extends EditorKit {
                         isCR = true;
                         if (counter == 0) {
                             doc.insertString(pos, "\n", attr);
-                            pos++;
+                            pos = doc.getLength() - trailing;
                         }
                         else {
                             buff[counter - 1] = '\n';
@@ -267,13 +269,13 @@ public class DefaultEditorKit extends EditorKit {
                     if (last < (nch - 1)) {
                         doc.insertString(pos, new String(buff, last,
                                          nch - last - 1), attr);
-                        pos += (nch - last - 1);
+                        pos = doc.getLength() - trailing;
                     }
                 }
                 else {
                     doc.insertString(pos, new String(buff, last,
                                      nch - last), attr);
-                    pos += (nch - last);
+                    pos = doc.getLength() - trailing;
                 }
             }
         }

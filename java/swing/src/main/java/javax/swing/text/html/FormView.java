@@ -526,9 +526,15 @@ public class FormView extends ComponentView implements ActionListener {
                                         base.getPort(), base.getFile())
                 : new URL(base, action);
             if (!isPostMethod) {
-                String query = data.toString();
+                // GET replaces the action's query, preserving its fragment.
+                String url = actionURL.toExternalForm();
+                int hash = url.indexOf('#');
+                String fragment = hash < 0 ? "" : url.substring(hash);
+                if (hash >= 0) url = url.substring(0, hash);
+                int query = url.indexOf('?');
+                if (query >= 0) url = url.substring(0, query);
                 @SuppressWarnings("deprecation")
-                var _unused2 = actionURL = new URL(actionURL + "?" + query);
+                var _unused2 = actionURL = new URL(actionURL, url + "?" + data + fragment);
             }
         } catch (MalformedURLException e) {
             actionURL = null;

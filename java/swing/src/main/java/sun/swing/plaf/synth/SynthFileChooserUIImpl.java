@@ -798,7 +798,9 @@ public class SynthFileChooserUIImpl extends SynthFileChooserUI {
                 ArrayList<File> path = new ArrayList<File>(10);
                 do {
                     path.add(f);
-                } while ((f = f.getParentFile()) != null);
+                    if (directories.contains(f)) break;
+                    f = useShellFolder ? f.getParentFile() : fsv.getParentDirectory(f);
+                } while (f != null && !path.contains(f));
 
                 int pathCount = path.size();
                 // Insert chain at appropriate place in vector
@@ -812,18 +814,18 @@ public class SynthFileChooserUIImpl extends SynthFileChooserUI {
                         break;
                     }
                 }
-                calculateDepths();
+                calculateDepths(useShellFolder);
                 setSelectedItem(sf);
             } catch (FileNotFoundException ex) {
-                calculateDepths();
+                calculateDepths(useShellFolder);
             }
         }
 
-        private void calculateDepths() {
+        private void calculateDepths(boolean useShellFolder) {
             depths = new int[directories.size()];
             for (int i = 0; i < depths.length; i++) {
                 File dir = directories.get(i);
-                File parent = dir.getParentFile();
+                File parent = useShellFolder ? dir.getParentFile() : fsv.getParentDirectory(dir);
                 depths[i] = 0;
                 if (parent != null) {
                     for (int j = i-1; j >= 0; j--) {

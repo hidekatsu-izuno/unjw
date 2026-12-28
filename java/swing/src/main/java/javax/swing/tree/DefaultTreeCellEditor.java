@@ -228,6 +228,7 @@ public class DefaultTreeCellEditor implements ActionListener, TreeCellEditor,
             if(font == null)
                 font = tree.getFont();
         }
+        editingContainer.setComponentOrientation(tree.getComponentOrientation());
         editingContainer.setFont(font);
         prepareForEditing();
         return editingContainer;

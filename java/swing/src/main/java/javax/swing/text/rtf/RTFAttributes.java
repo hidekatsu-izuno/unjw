@@ -48,6 +48,7 @@ class RTFAttributes
         a.add(new BooleanAttribute(CHR, StyleConstants.Italic, "i"));
         a.add(new BooleanAttribute(CHR, StyleConstants.Bold, "b"));
         a.add(new BooleanAttribute(CHR, StyleConstants.Underline, "ul"));
+        a.add(new BooleanAttribute(CHR, StyleConstants.StrikeThrough, "strike"));
         a.add(NumericAttribute.NewTwips(PGF, StyleConstants.LeftIndent, "li",
                                         0f, 0));
         a.add(NumericAttribute.NewTwips(PGF, StyleConstants.RightIndent, "ri",
@@ -93,8 +94,6 @@ class RTFAttributes
         a.add(new BooleanAttribute(CHR, Constants.SmallCaps, "scaps"));
         a.add(new BooleanAttribute(CHR, Constants.Shadow,    "shad"));
         a.add(new BooleanAttribute(CHR, Constants.Hidden,    "v"));
-        a.add(new BooleanAttribute(CHR, Constants.Strikethrough,
-                                               "strike"));
         a.add(new BooleanAttribute(CHR, Constants.Deleted,
                                                "deleted"));
 

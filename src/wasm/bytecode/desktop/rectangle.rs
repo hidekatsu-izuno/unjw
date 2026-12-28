@@ -496,6 +496,18 @@ impl Method {
                 return Ok(vec![ValType::F64; 2]);
             }
             Self::AddPoint => {
+                negative_extent(0, linker, code)?;
+                code.extend([
+                    W::If(BlockType::Empty),
+                    W::LocalGet(0),
+                    W::LocalGet(1),
+                    W::LocalGet(2),
+                    W::F64Const(0.0.into()),
+                    W::F64Const(0.0.into()),
+                    W::Call(virtual_call(RECT2, "setRect", "(DDDD)V", linker)?),
+                    W::Return,
+                    W::End,
+                ]);
                 code.push(W::LocalGet(0));
                 for axis in 0..2 {
                     frame_value(0, axis, linker, code)?;
@@ -560,6 +572,17 @@ impl Method {
                 // Read all input coordinates before mutating a possibly aliased destination.
                 for slot in 0..3 {
                     crate::wasm::bytecode::documents::nonnull(slot, linker, code);
+                }
+                if union {
+                    for slot in 0..2 {
+                        negative_extent(slot, linker, code)?;
+                        code.extend([W::If(BlockType::Empty), W::LocalGet(2)]);
+                        for i in 0..4 {
+                            frame_value(1 - slot, i, linker, code)?;
+                        }
+                        set_frame(linker, code)?;
+                        code.extend([W::Return, W::End]);
+                    }
                 }
                 code.push(W::LocalGet(2));
                 for i in 0..4 {
@@ -964,6 +987,21 @@ fn text<R: Read + Seek>(
         literal("]", linker),
         W::Call(linker.concatenate_strings(10)),
     ]);
+    Ok(())
+}
+
+// Like Rectangle, a negative extent contributes no location to a union.
+// Zero extents still represent points or lines during accumulation.
+fn negative_extent<R: Read + Seek>(
+    slot: u32,
+    linker: &mut Linker<R>,
+    code: &mut Vec<W<'static>>,
+) -> Result<()> {
+    for axis in 2..4 {
+        frame_value(slot, axis, linker, code)?;
+        code.extend([W::F64Const(0.0.into()), W::F64Lt]);
+    }
+    code.push(W::I32Or);
     Ok(())
 }
 

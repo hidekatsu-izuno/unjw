@@ -28,7 +28,7 @@ import org.jboss.cdi.tck.tests.full.extensions.lifecycle.processInjectionPoint.C
 import org.jboss.cdi.tck.tests.full.extensions.lifecycle.processInjectionPoint.Delta;
 import org.jboss.cdi.tck.tests.full.extensions.lifecycle.processInjectionPoint.InjectingBean;
 
-import static org.testng.Assert.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 public class VerifyingExtension implements Extension {
 

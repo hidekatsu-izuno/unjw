@@ -16,7 +16,7 @@
 
 package org.jboss.cdi.tck.tests.deployment.packaging.ear.modules;
 
-import static org.testng.Assert.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;

@@ -9,12 +9,23 @@ import org.junit.jupiter.api.Assertions;
 public final class ValueAssertions {
     private ValueAssertions() {}
 
+    private static boolean integral(Object n) {
+        return n instanceof Byte || n instanceof Short || n instanceof Integer || n instanceof Long;
+    }
+
+    private static boolean equalValues(Object actual, Object expected) {
+        if (integral(actual) && integral(expected)) {
+            return ((Number) actual).longValue() == ((Number) expected).longValue();
+        }
+        return Objects.deepEquals(expected, actual);
+    }
+
     public static void assertValueEquals(Object actual, Object expected) {
         assertValueEquals(actual, expected, null);
     }
 
     public static void assertValueEquals(Object actual, Object expected, String message) {
-        if (Objects.deepEquals(expected, actual)) return;
+        if (equalValues(actual, expected)) return;
         Assertions.assertEquals(expected, actual, message);
     }
 
@@ -23,7 +34,7 @@ public final class ValueAssertions {
     }
 
     public static void assertValueNotEquals(Object actual, Object expected, String message) {
-        Assertions.assertFalse(Objects.deepEquals(expected, actual), message);
+        Assertions.assertFalse(equalValues(actual, expected), message);
     }
 
     public static void assertUnorderedEquals(Object[] actual, Object[] expected) {

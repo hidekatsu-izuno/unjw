@@ -25,6 +25,13 @@ public class ServletValidationHierarchyProbe extends HttpServlet {
     public interface Generic<T> {
         String generic(@NotNull T input);
     }
+    public interface Original {
+        @NotNull default String inheritedReturn() { throw new AssertionError("parent default"); }
+        default String replaced(@NotNull String value) { throw new AssertionError("class override"); }
+    }
+    public interface Refined extends Original {
+        @Override default String inheritedReturn() { return null; }
+    }
     public static class Middle implements On {
         public String checked() { return null; }
         @ValidateOnExecution(type=ExecutableType.NONE)
@@ -32,8 +39,9 @@ public class ServletValidationHierarchyProbe extends HttpServlet {
     }
     @Dependent
     @ValidateOnExecution(type=ExecutableType.ALL)
-    public static class Service extends Middle implements Off, Generic<String> {
+    public static class Service extends Middle implements Off, Generic<String>, Refined {
         int calls;
+        @Override public String replaced(String value) { calls++; return value; }
         @NotNull public String ignored() { calls++; return null; }
         @NotNull public String overloaded(String input) { calls++; return null; }
         @NotNull public String overloaded(int input) { calls++; return null; }
@@ -60,7 +68,10 @@ public class ServletValidationHierarchyProbe extends HttpServlet {
                 case 4: return service.checked();
                 case 5: return disabled.checked();
                 case 6: return service.invalid(null);
-                default: return disabled.invalid(null);
+                case 7: return disabled.invalid(null);
+                case 8: return ((Original)service).inheritedReturn();
+                case 9: return ((Refined)service).replaced(null);
+                default: return service.replaced("valid");
             }
         } catch (ConstraintViolationException ex) {
             return "violation";
@@ -72,7 +83,7 @@ public class ServletValidationHierarchyProbe extends HttpServlet {
     @Override protected void doGet(HttpServletRequest req, HttpServletResponse res) throws IOException {
         int before = service.calls;
         String result = "";
-        for (int i = 0; i < 8; i++) result += call(i) + "/";
+        for (int i = 0; i < 11; i++) result += call(i) + "/";
         res.getWriter().println(result + (service.calls - before));
     }
 }

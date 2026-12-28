@@ -10,6 +10,9 @@ cargo build --offline --locked --bin unjw
 for release in 8 11 17 21 25; do
     bash tests/compare-project-model.sh "$release"
     bash tests/compare-project-deferred.sh "$release"
+    if (( release >= 17 )); then
+        bash tests/compare-project-record-annotations.sh "$release"
+    fi
 done
 for test in types visitors modules records filer-inputs class-round errors diagnostics processors rounds; do
     bash "tests/compare-project-$test.sh"

@@ -1442,6 +1442,7 @@ abstract class AttributeTrackingDestination implements Destination
         StyleConstants.setItalic(set, false);
         StyleConstants.setBold(set, false);
         StyleConstants.setUnderline(set, false);
+        StyleConstants.setStrikeThrough(set, false);
         StyleConstants.setForeground(set, defaultColor());
 
         return set;

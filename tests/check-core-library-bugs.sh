@@ -12,7 +12,7 @@ probes=(LocalTimePrintfProbe CoreLibraryBugsProbe PropertiesXmlWhitespaceProbe
         ModuleVersionHashProbe CoreLibraryNamesProbe CoreLibrarySetProbe MemoryUsageNullProbe CatalogNullSystemProbe
         RegionalOrderProbe StylesheetPrefixProbe StylesheetSpaceProbe
         XmlDeclarationProbe SaxSubsetProbe MonitorReentryProbe ProviderAliasProbe
-        SignedObjectFilterProbe KeyStoreChainProbe UnsignedConvolutionProbe ImageColorWriteProbe PngGrayKeyProbe PngAlphaMetadataProbe BmpPaletteSizeProbe JpegCompressionModeProbe GraphicsThinStrokeProbe ForcedBreakProbe CubicRepeatedProbe LargeArcProbe BorderConstraintProbe HangulLayoutProbe BeanInfoVariantProbe BeanPropertyOverrideProbe AccessibleRoleNameProbe
+        SignedObjectFilterProbe KeyStoreChainProbe UnsignedConvolutionProbe ImageColorWriteProbe PngGrayKeyProbe PngAlphaMetadataProbe BmpPaletteSizeProbe JpegCompressionModeProbe GraphicsThinStrokeProbe ForcedBreakProbe CubicRepeatedProbe LargeArcProbe NegativeExtentProbe BorderConstraintProbe HangulLayoutProbe BeanInfoVariantProbe BeanPropertyOverrideProbe AccessibleRoleNameProbe
         AiffChunkProbe BeanContextParentProbe AccessibleBundleProbe CardRemovalProbe
         CoreLibraryArchiveProbe CoreLibraryPreferencesProbe CoreLibraryIoProbe CoreLibraryTextProbe
         CoreLibraryZipFsProbe CoreLibraryPckProbe CoreLibraryCycleProbe CoreLibraryDateProbe CoreLibraryHandlerProbe CoreLibraryRowSetProbe)

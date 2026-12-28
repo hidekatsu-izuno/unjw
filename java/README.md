@@ -19,7 +19,7 @@ Use `clean` between selections to clear previously compiled tests.
 
 ```sh
 tools/low-load mvn -f java/pom.xml -pl openjdk clean test \
-    '-Dextra.tests=junit5/test/langtools/tools/javac/**/*.compile.java'
+    '-Dextra.tests=junit5/test/jdk/java/math/BigInteger/ByteArrayConstructorTest.java'
 ```
 
 ## Licenses
@@ -70,15 +70,22 @@ expansion. It cannot be summed to count successful tests.
 | linked, support | A descriptor referring to another output, or a helper without standalone tests |
 
 **The port is incomplete.** Check `needs-review` before selecting cases.
-The standalone JDK 25 compiler run passed 2,173 of 2,331 cases. The remaining
-158 rows carry `compiler-test-failed`. Some require further setup for annotation
-processors, additional inputs or matching diagnostics.
+The JDK 25 compiler group passed all 2,331 cases. The concurrency TCK passed
+4,141 invocations. The default selection also includes the java.time TCK and
+API tests. Tests registering global time zone providers run in separate JVMs.
+
+The Jakarta module uses GlassFish Embedded 8.0.0. The JSON Patch servlet
+test deploys a temporary web application and checks its HTTP response over
+loopback. Most Jakarta tests require additional infrastructure. The two
+Persistence trees contain different implementations of the same classes.
+Compile each tree with its own `support` directory and the shared classes
+under `src/test/java/ee` in a separate output directory.
+
 A source mapping does not mean the test has been compiled or its behavior
 verified. VM options, OS restrictions, extra builds, test data, agents,
 module patches, HotSpot compiler settings, auxiliary processes and manual
 interactions require separate configuration. For example, a VM option in a
-display name does not set that option. Some tests still need TestNG or JUnit 4
-assertion libraries. Container injection and external data providers need
+display name does not set that option. Container injection and external data providers need
 additional adaptation. Some original tests call `System.exit`, change global
 state or need substantial resources. Run compatible groups in isolated JVMs.
 

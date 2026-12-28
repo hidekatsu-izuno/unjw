@@ -596,10 +596,8 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
         ActionMap map = (ActionMap)UIManager.get(mapName);
 
         if (map == null) {
+            // getActions() may depend on the editor instance.
             map = createActionMap();
-            if (map != null) {
-                UIManager.getLookAndFeelDefaults().put(mapName, map);
-            }
         }
         ActionMap componentMap = new ActionMapUIResource();
         componentMap.put("requestFocus", new FocusAction());

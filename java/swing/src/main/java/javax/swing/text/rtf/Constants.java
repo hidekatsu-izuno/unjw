@@ -61,7 +61,6 @@ class Constants
     static final String Outline       = "outl";
     static final String SmallCaps     = "scaps";
     static final String Shadow        = "shad";
-    static final String Strikethrough = "strike";
     static final String Hidden        = "v";
 
     /* Miscellaneous document attributes */

@@ -1492,7 +1492,19 @@ public class JEditorPane extends JTextComponent {
             }
             Reader r = new StringReader(t);
             EditorKit kit = getEditorKit();
-            kit.read(r, doc, 0);
+            if (doc instanceof HTMLDocument) {
+                // setText receives decoded characters. A meta tag cannot
+                // change the source encoding as it can for a byte stream.
+                Object old = doc.getProperty("IgnoreCharsetDirective");
+                doc.putProperty("IgnoreCharsetDirective", Boolean.TRUE);
+                try {
+                    kit.read(r, doc, 0);
+                } finally {
+                    doc.putProperty("IgnoreCharsetDirective", old);
+                }
+            } else {
+                kit.read(r, doc, 0);
+            }
         } catch (IOException | BadLocationException e) {
             UIManager.getLookAndFeel().provideErrorFeedback(JEditorPane.this);
         }

@@ -200,7 +200,7 @@ public class BasicTableHeaderUI extends TableHeaderUI {
         }
 
         private void swapCursor() {
-            Cursor tmp = header.getCursor();
+            Cursor tmp = header.isCursorSet() ? header.getCursor() : null;
             header.setCursor(otherCursor);
             otherCursor = tmp;
         }

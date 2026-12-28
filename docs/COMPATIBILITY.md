@@ -872,7 +872,8 @@ defaults to loopback without authentication or TLS.
   [lists](../tests/fixtures/BrowserControls.java) receiving key events, Enter
   triggers an action only after the key reaches the control and remains
   unconsumed through post-processing. The action uses the key's timestamp
-  and modifiers. A dispatcher can stop the action by returning true.
+  and modifiers. [Text fields with only an action listener](../tests/fixtures/BrowserInput.java)
+  also preserve Enter modifiers. A dispatcher can stop the action by returning true.
   Asynchronous server callbacks cannot cancel native browser text edits
   or browser shortcuts that have already taken effect.
 - [Accessible text](../tests/fixtures/BrowserText.java) provides caret and selection offsets, character counts, and character, word and sentence navigation. Edits fire `ACCESSIBLE_TEXT_PROPERTY`. As in OpenJDK 25's `TextComponent`, character bounds and character attributes return null, and point lookup returns -1.
