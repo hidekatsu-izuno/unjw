@@ -126,8 +126,21 @@ public class BasicInternalFrameUI extends InternalFrameUI
         installListeners();
         installComponents();
         installKeyboardActions();
+        // Changing look and feel does not send another activation event.
+        if (frame.isSelected()) {
+            activateKeyboardActions();
+        }
 
         LookAndFeel.installProperty(frame, "opaque", Boolean.TRUE);
+    }
+
+    private void activateKeyboardActions() {
+        if (!isKeyBindingRegistered()) {
+            setKeyBindingRegistered(true);
+            setupMenuOpenKey();
+            setupMenuCloseKey();
+        }
+        setKeyBindingActive(isKeyBindingRegistered());
     }
 
     /**
@@ -1549,19 +1562,18 @@ public class BasicInternalFrameUI extends InternalFrameUI
                 }
             }
 
-            // Relocate the icon base on the new parent bounds.
-            if (icon != null) {
+            // Keep the bottom offset when possible. A desktop icon moved
+            // near the top must remain reachable when the desktop shrinks.
+            if (icon != null && parentBounds != null) {
                 Rectangle iconBounds = icon.getBounds();
-                int y = iconBounds.y +
-                        (parentNewBounds.height - parentBounds.height);
-                icon.setBounds(iconBounds.x, y,
-                        iconBounds.width, iconBounds.height);
+                int y = iconBounds.y + parentNewBounds.height - parentBounds.height;
+                if (icon.getParent() == e.getSource()) {
+                    y = Math.max(0, Math.min(y, parentNewBounds.height - iconBounds.height));
+                }
+                icon.setLocation(iconBounds.x, y);
             }
 
-            // Update the new parent bounds for next resize.
-            if (!parentBounds.equals(parentNewBounds)) {
-                parentBounds = parentNewBounds;
-            }
+            parentBounds = parentNewBounds;
 
             // Validate the component tree for this container.
             if (frame != null) frame.validate();
@@ -1578,13 +1590,7 @@ public class BasicInternalFrameUI extends InternalFrameUI
         }
 
         public void internalFrameActivated(InternalFrameEvent e) {
-            if (!isKeyBindingRegistered()){
-                setKeyBindingRegistered(true);
-                setupMenuOpenKey();
-                setupMenuCloseKey();
-            }
-            if (isKeyBindingRegistered())
-                setKeyBindingActive(true);
+            activateKeyboardActions();
         }
 
         public void internalFrameDeactivated(InternalFrameEvent e) {

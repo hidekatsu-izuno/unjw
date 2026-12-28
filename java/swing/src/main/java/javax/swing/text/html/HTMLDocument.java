@@ -301,6 +301,17 @@ import static sun.swing.SwingUtilities2.IMPLIED_CR;
  */
 @SuppressWarnings("serial") // Same-version serialization only
 public class HTMLDocument extends DefaultStyledDocument {
+    Element tableCellAt(int offset) {
+        for (Element e = getCharacterElement(offset).getParentElement();
+                e != null; e = e.getParentElement()) {
+            Object tag = e.getAttributes().getAttribute(StyleConstants.NameAttribute);
+            if (tag == HTML.Tag.TD || tag == HTML.Tag.TH) {
+                return e;
+            }
+        }
+        return null;
+    }
+
     /**
      * Constructs an HTML document using the default buffer size
      * and a default <code>StyleSheet</code>.  This is a convenience
@@ -2580,15 +2591,31 @@ public class HTMLDocument extends DefaultStyledDocument {
         private void generateEndsSpecsForMidInsert() {
             int           count = heightToElementWithName(HTML.Tag.BODY,
                                                    Math.max(0, offset - 1));
-            boolean       joinNext = false;
+            int joinNext = 0;
 
-            if (count == -1 && offset > 0) {
+            // A pasted HTML fragment belongs to the innermost table cell
+            // under the caret. At the start of a cell the insertion path
+            // still points into the preceding paragraph, cell or row.
+            Element cell = tableCellAt(offset);
+            if (cell != null && offset > 0) {
+                Element from = getCharacterElement(offset - 1).getParentElement();
+                Element common = cell;
+                while (common.getStartOffset() == offset) {
+                    joinNext++;
+                    common = common.getParentElement();
+                }
+                count = 0;
+                while (from != common) {
+                    count++;
+                    from = from.getParentElement();
+                }
+            } else if (count == -1 && offset > 0) {
                 count = heightToElementWithName(HTML.Tag.BODY, offset);
                 if (count != -1) {
                     // Previous isn't in body, but current is. Have to
                     // do some end specs, followed by join next.
                     count = depthTo(offset - 1) - 1;
-                    joinNext = true;
+                    joinNext = 1;
                 }
             }
             if (count == -1) {
@@ -2597,7 +2624,7 @@ public class HTMLDocument extends DefaultStyledDocument {
             if (count != -1) {
                 // Insert a newline, if necessary.
                 try {
-                    if (!joinNext && offset > 0 &&
+                    if (joinNext == 0 && offset > 0 &&
                         !getText(offset - 1, 1).equals("\n")) {
                         SimpleAttributeSet newAttrs = new SimpleAttributeSet();
                         newAttrs.addAttribute(StyleConstants.NameAttribute,
@@ -2618,7 +2645,7 @@ public class HTMLDocument extends DefaultStyledDocument {
                     parseBuffer.addElement(new ElementSpec
                                            (null, ElementSpec.EndTagType));
                 }
-                if (joinNext) {
+                while (joinNext-- > 0) {
                     ElementSpec spec = new ElementSpec(null, ElementSpec.
                                                        StartTagType);
 

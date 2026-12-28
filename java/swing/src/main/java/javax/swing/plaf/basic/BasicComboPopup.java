@@ -233,6 +233,12 @@ public class BasicComboPopup extends JPopupMenu implements ComboPopup {
         setListSelection(comboBox.getSelectedIndex());
         Point location = getPopupLocation();
         show( comboBox, location.x, location.y );
+        // Selection changes before the first layout can scroll a zero-sized
+        // viewport. Recheck once the popup has its actual extent.
+        int index = list.getSelectedIndex();
+        if (index >= 0) {
+            list.ensureIndexIsVisible(index);
+        }
     }
 
 
@@ -530,6 +536,14 @@ public class BasicComboPopup extends JPopupMenu implements ComboPopup {
      */
     protected JList<Object> createList() {
         return new JList<Object>( comboBox.getModel() ) {
+            @Override
+            public boolean getScrollableTracksViewportWidth() {
+                // The popup has no horizontal scroll bar. Constrain the
+                // renderer so short RTL entries stay at the visible edge.
+                return !getComponentOrientation().isLeftToRight()
+                        || super.getScrollableTracksViewportWidth();
+            }
+
             public void processMouseEvent(MouseEvent e)  {
                 if (BasicGraphicsUtils.isMenuShortcutKeyDown(e))  {
                     // Fix for 4234053. Filter out the Control Key from the list.

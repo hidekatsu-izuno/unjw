@@ -184,8 +184,14 @@ public class FieldView extends PlainView {
      */
     public void paint(Graphics g, Shape a) {
         Rectangle r = (Rectangle) a;
-        g.clipRect(r.x, r.y, r.width, r.height);
-        super.paint(g, a);
+        // The caret is painted afterwards in the reserved right margin.
+        Shape clip = g.getClip();
+        try {
+            g.clipRect(r.x, r.y, r.width, r.height);
+            super.paint(g, a);
+        } finally {
+            g.setClip(clip);
+        }
     }
 
     /**

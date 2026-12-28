@@ -51,6 +51,24 @@ public class BlockView extends BoxView  {
         super(elem, axis);
     }
 
+    @Override
+    public Shape modelToView(int pos, Shape a, Position.Bias bias) throws BadLocationException {
+        // Removing a paragraph terminator need not merge dissimilar blocks
+        // (for example a paragraph and a list). Their shared offset then
+        // denotes the insertion point after the last character on the left.
+        if (bias == Position.Bias.Forward && getAxis() == Y_AXIS
+                && pos > getStartOffset() && pos < getEndOffset()) {
+            int index = getViewIndexAtPosition(pos);
+            if (index > 0 && index < getViewCount()
+                    && getView(index).getStartOffset() == pos
+                    && getView(index - 1) instanceof ParagraphView
+                    && !"\n".equals(getDocument().getText(pos - 1, 1))) {
+                bias = Position.Bias.Backward;
+            }
+        }
+        return super.modelToView(pos, a, bias);
+    }
+
     /**
      * Establishes the parent view for this view.  This is
      * guaranteed to be called before any other methods if the

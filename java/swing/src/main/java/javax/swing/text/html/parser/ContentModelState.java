@@ -155,7 +155,10 @@ class ContentModelState {
             return null;
 
           case '+':
-            return model.first();
+            // Once the required occurrence has been consumed, another
+            // one is optional. Reporting a required child here can make
+            // error recovery insert and close the same tag indefinitely.
+            return value == 0 ? model.first() : null;
 
           case ',': {
               ContentModel m = (ContentModel)model.content;

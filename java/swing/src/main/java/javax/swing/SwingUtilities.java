@@ -1120,8 +1120,14 @@ public class SwingUtilities implements SwingConstants
             }
             v = (c != null) ? (View) c.getClientProperty("html") : null;
             if (v != null) {
-                textR.width = Math.min(availTextWidth,
-                                       (int) v.getPreferredSpan(View.X_AXIS));
+                int preferredWidth = (int) v.getPreferredSpan(View.X_AXIS);
+                textR.width = Math.min(availTextWidth, preferredWidth);
+                if (textR.width > 0 && textR.width < preferredWidth && v.getViewCount() == 1) {
+                    // Measure wrapped HTML before vertical alignment. Size the
+                    // content as BasicHTML.Renderer.paint does, preserving the
+                    // renderer's preferred width for subsequent layouts.
+                    v.getView(0).setSize(textR.width, Math.max(0, viewR.height));
+                }
                 textR.height = (int) v.getPreferredSpan(View.Y_AXIS);
             } else {
                 textR.width = SwingUtilities2.stringWidth(c, fm, text);

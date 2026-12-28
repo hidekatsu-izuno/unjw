@@ -117,6 +117,28 @@ document.addEventListener("pointerdown", e => {
   }
 });
 
+// Chromium does not reveal programmatic selections in an unfocused
+// textarea. Measure the caret after layout without moving keyboard focus.
+function revealTextPosition(node, caret) {
+  if (!node.clientHeight || node.scrollHeight <= node.clientHeight) return;
+  const style = getComputedStyle(node);
+  const mirror = document.createElement("div");
+  Object.assign(mirror.style, {
+    position: "fixed", visibility: "hidden", top: "0", left: "0",
+    font: style.font, lineHeight: style.lineHeight, letterSpacing: style.letterSpacing,
+    whiteSpace: style.whiteSpace, overflowWrap: style.overflowWrap, tabSize: style.tabSize,
+    boxSizing: "border-box", width: node.clientWidth + "px", padding: style.padding
+  });
+  const marker = document.createElement("span");
+  marker.textContent = "\u200b";
+  mirror.append(node.value.slice(0, caret), marker, node.value.slice(caret));
+  document.body.append(mirror);
+  const top = marker.offsetTop, bottom = top + marker.offsetHeight;
+  mirror.remove();
+  if (top < node.scrollTop) node.scrollTop = top;
+  else if (bottom > node.scrollTop + node.clientHeight) node.scrollTop = bottom - node.clientHeight;
+}
+
 function textState(node) {
   return {text: node.value, start: node.selectionStart, end: node.selectionEnd,
     backward: node.selectionDirection === "backward"};
@@ -448,10 +470,11 @@ function create(kind, id) {
       node.maximize.onclick = () => send(id, 8, node.frameState & 6 ? "restore" : "maximize");
       node.menuBox = document.createElement("div");
       node.append(header, node.menuBox, node.contentBox);
-      node.onpointerdown = () => {
+      node.onpointerdown = e => {
         if (!node.focusBlocked && !(node.frameState & 1) && !node.classList.contains("active")) {
           node.classList.add("active");
-          send(id, 8);
+          const title = header.contains(e.target) && !e.target.closest("button");
+          send(id, 8, title ? "title" : "");
         }
       };
       node.addEventListener("focusin", node.onpointerdown);
@@ -1374,8 +1397,10 @@ function configure(data) {
         const [start, end, caret] = rest.map(Number);
         const reverse = start !== end && caret === start;
         if (node.selectionStart !== start || node.selectionEnd !== end ||
-            (start !== end && (node.selectionDirection === "backward") !== reverse))
+            (start !== end && (node.selectionDirection === "backward") !== reverse)) {
           node.setSelectionRange(start, end, reverse ? "backward" : "forward");
+          if (node.tagName === "TEXTAREA") node.pendingCaret = caret;
+        }
         node.editState = textState(node);
       }
       if (node.tagName === "TEXTAREA") {
@@ -1687,6 +1712,10 @@ async function render(data) {
     }
     for (const node of nodes.values()) {
       if (!sync) node.scheduleResize?.();
+      if (node.pendingCaret != null) {
+        revealTextPosition(node, node.pendingCaret);
+        node.pendingCaret = null;
+      }
       if (node.viewportId) reportViewport(node, sync);
       if (node.pendingScroll) {
         node.lastPosition = node.pendingScroll.join(",");

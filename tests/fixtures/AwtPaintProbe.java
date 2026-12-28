@@ -164,7 +164,7 @@ public class AwtPaintProbe {
         g.dispose();
     }
 
-    static void offscreen() throws AWTException, InterruptedException {
+    static void offscreen(boolean reference) throws AWTException, InterruptedException {
         Canvas canvas = new Canvas();
         check(canvas.getColorModel() == ColorModel.getRGBdefault());
         check(canvas.createImage(3, 2) == null && canvas.createVolatileImage(3, 2) == null);
@@ -191,16 +191,23 @@ public class AwtPaintProbe {
         check(child.createImage(2, 3) == null);
         parent.addNotify();
         check(child.createImage(2, 3).getHeight(null) == 3);
-        check(child.createVolatileImage(4, 6, new ImageCapabilities(true)).getWidth() == 4);
+        check(child.createVolatileImage(4, 6, new ImageCapabilities(false)).getWidth() == 4);
+        // JDK-8137047. OpenJDK ignores the requested acceleration.
+        try {
+            VolatileImage image = child.createVolatileImage(4, 6, new ImageCapabilities(true));
+            check(image.getWidth() == 4 && (reference || image.getCapabilities().isAccelerated()));
+        } catch (AWTException unavailable) {
+            check(!reference);
+        }
         parent.removeNotify();
         check(child.createVolatileImage(4, 6) == null);
     }
 
     public static void main(String[] args) throws AWTException, InterruptedException {
         notifications();
-        if (args.length > 0) return;
+        if (args.length > 0 && "notifications".equals(args[0])) return;
         directDrawing();
-        offscreen();
+        offscreen(args.length > 0 && "reference".equals(args[0]));
         components();
         Point2D a = new Point2D.Double(0, 0);
         Point2D b = new Point2D.Double(4, 0);

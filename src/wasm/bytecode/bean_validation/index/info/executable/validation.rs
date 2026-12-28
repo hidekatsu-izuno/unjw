@@ -120,13 +120,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn check<R: Read + Seek>(
         let owner = l.classes.load(&method.owner)?;
         let name = concat::word(&method.name, l);
         c.push(W::Block(EMPTY));
-        if let Some(mapped) = method.mapped {
-            mapping_flag(&method.owner, B(Engine), l, c)?;
-            if mapped {
-                c.push(W::I32Eqz);
-            }
-            c.push(W::BrIf(0));
-        }
+        method.skip_inactive(B(Engine), l, c)?;
         field(invocation, CTOR, CONTEXT, c);
         if method.ctor {
             c.push(W::I32Eqz);

@@ -64,6 +64,14 @@ public class SynthInternalFrameUI extends BasicInternalFrameUI
         super(b);
     }
 
+    @Override
+    public void installUI(JComponent c) {
+        super.installUI(c);
+        // BasicInternalFrameUI installs an opaque background after installing
+        // the style. Respect rounded corners before the first activation too.
+        LookAndFeel.installProperty(c, "opaque", style.isOpaque(getContext(c, ENABLED)));
+    }
+
     /**
      * {@inheritDoc}
      */

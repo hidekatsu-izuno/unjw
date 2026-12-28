@@ -377,15 +377,7 @@ public class SwingUtilities2 {
         if (string == null || string.isEmpty()) {
             return 0;
         }
-        boolean needsTextLayout = ((c != null) &&
-                (c.getClientProperty(TextAttribute.NUMERIC_SHAPING) != null));
-        if (needsTextLayout) {
-            synchronized(charsBufferLock) {
-                int length = syncCharsBuffer(string);
-                needsTextLayout = isComplexLayout(charsBuffer, 0, length);
-            }
-        }
-        if (needsTextLayout) {
+        if (needsComponentLayout(c, string)) {
             TextLayout layout = createTextLayout(c, string,
                                     fm.getFont(), fm.getFontRenderContext());
             return layout.getAdvance();
@@ -544,15 +536,7 @@ public class SwingUtilities2 {
         if (g instanceof Graphics2D) {
             Graphics2D g2 = (Graphics2D)g;
 
-            boolean needsTextLayout = ((c != null) &&
-                (c.getClientProperty(TextAttribute.NUMERIC_SHAPING) != null));
-
-            if (needsTextLayout) {
-                synchronized(charsBufferLock) {
-                    int length = syncCharsBuffer(text);
-                    needsTextLayout = isComplexLayout(charsBuffer, 0, length);
-                }
-            }
+            boolean needsTextLayout = needsComponentLayout(c, text);
 
             Object aaHint = (c == null)
                                 ? null
@@ -1119,16 +1103,37 @@ public class SwingUtilities2 {
         }
     }
 
+    private static boolean hasLabelDirection(JComponent c) {
+        return c instanceof javax.swing.JLabel || c instanceof javax.swing.AbstractButton;
+    }
+
+    private static boolean needsComponentLayout(JComponent c, String text) {
+        if (c == null) return false;
+        boolean shape = c.getClientProperty(TextAttribute.NUMERIC_SHAPING) != null;
+        boolean directional = hasLabelDirection(c);
+        if (!shape && !directional) return false;
+        if (directional && !c.getComponentOrientation().isLeftToRight()) return true;
+        synchronized (charsBufferLock) {
+            int length = syncCharsBuffer(text);
+            return (shape && isComplexLayout(charsBuffer, 0, length))
+                    || (directional && java.text.Bidi.requiresBidi(charsBuffer, 0, length));
+        }
+    }
+
     private static TextLayout createTextLayout(JComponent c, String s,
                                             Font f, FontRenderContext frc) {
         Object shaper = (c == null ?
                     null : c.getClientProperty(TextAttribute.NUMERIC_SHAPING));
-        if (shaper == null) {
+        if (shaper == null && !hasLabelDirection(c)) {
             return new TextLayout(s, f, frc);
         } else {
             Map<TextAttribute, Object> a = new HashMap<TextAttribute, Object>();
             a.put(TextAttribute.FONT, f);
-            a.put(TextAttribute.NUMERIC_SHAPING, shaper);
+            if (shaper != null) a.put(TextAttribute.NUMERIC_SHAPING, shaper);
+            if (hasLabelDirection(c)) {
+                a.put(TextAttribute.RUN_DIRECTION, c.getComponentOrientation().isLeftToRight()
+                        ? TextAttribute.RUN_DIRECTION_LTR : TextAttribute.RUN_DIRECTION_RTL);
+            }
             return new TextLayout(s, a, frc);
         }
     }

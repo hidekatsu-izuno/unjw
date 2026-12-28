@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cli=$PWD/target/debug/unjw
+release=${1:-25}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -151,9 +152,9 @@ echo 'package probe; public enum Mode { BASIC, CUSTOM { public int id() { return
 javac --release 25 -proc:none -d tools Check.java Mode.java
 jar cf "$base.jar" -C tools .
 echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
-javac --release 25 -cp "$base.jar" -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/demo/App.java >expected
-cat >unjw.config.json <<'JSON'
-{"project":{"name":"app"},"compile":["--release","25"],
+javac --release "$release" -cp "$base.jar" -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/demo/App.java >expected
+cat >unjw.config.json <<JSON
+{"project":{"name":"app"},"compile":["--release","$release"],
  "processors":["probe.Check"],
   "buildDependencies":{"probe:tools":{"version":"1","scope":"provided"}},
  "build":{"repositories":["repo"]}}
@@ -161,4 +162,4 @@ JSON
 PATH="$work/empty" JAVA_HOME="$work/empty" "$cli" jar --offline >actual || { cat actual; exit 1; }
 grep '^API ' actual >log
 diff -u expected log
-echo 'PASS records, element origins, source files, documentation and type annotation removal'
+echo "PASS records, element origins, source files, documentation and type annotation removal --release $release"

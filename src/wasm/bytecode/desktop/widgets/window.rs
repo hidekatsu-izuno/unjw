@@ -16,6 +16,7 @@ pub(super) const PLATFORM: u32 = OWNER + 16;
 pub(super) const FOCUSABLE: u32 = icons::PIXELS + 1;
 pub(super) const AUTO_REQUEST: u32 = FOCUSABLE + 1;
 pub(super) const RECENT: u32 = AUTO_REQUEST + 1;
+pub(super) const LAST_CHILD: u32 = RECENT + 1;
 
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) enum Filter {

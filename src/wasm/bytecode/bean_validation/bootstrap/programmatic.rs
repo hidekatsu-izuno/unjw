@@ -85,29 +85,38 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
     {
         let paths = spec.mappings.iter().chain(&catalog.additional.mappings);
         let count = spec.mappings.len() + catalog.additional.mappings.len();
-        for &(_, default) in catalog.positions.values() {
-            if default {
-                field(factory, 9, 1, c);
-            } else {
-                c.push(W::I32Const(0));
-            }
-        }
-        let mut size = catalog.positions.len();
-        for fields in catalog.fields.values() {
-            for &(_, default) in fields.values() {
-                if default {
-                    field(factory, 9, 1, c);
-                } else {
-                    c.push(W::I32Const(0));
-                }
-                size += 1;
-            }
+        // Seed the factory mask in bulk. Emitting a struct.get per member
+        // would grow the code and operand stack with the XML document.
+        let defaults: Vec<u8> = catalog
+            .positions
+            .values()
+            .map(|&(_, active)| active)
+            .chain(catalog.member_defaults.iter().copied())
+            .map(u8::from)
+            .collect();
+        let size = defaults.len() as i32;
+        if defaults.iter().all(|&value| value == 1) {
+            field(factory, 9, 1, c);
+            c.extend([W::I32Const(size), W::ArrayNew(bytes)]);
+        } else if defaults.iter().all(|&value| value == 0) {
+            c.extend([W::I32Const(size), W::ArrayNewDefault(bytes)]);
+        } else {
+            field(factory, 9, 1, c);
+            c.extend([
+                W::If(BlockType::Result(PAYLOAD)),
+                W::I32Const(0),
+                W::I32Const(size),
+                W::ArrayNewData {
+                    array_type_index: bytes,
+                    array_data_index: l.passive_data(defaults),
+                },
+                W::Else,
+                W::I32Const(size),
+                W::ArrayNewDefault(bytes),
+                W::End,
+            ]);
         }
         c.extend([
-            W::ArrayNewFixed {
-                array_type_index: bytes,
-                array_size: size as u32,
-            },
             W::LocalSet(9),
             W::I32Const((count + catalog.literals.len()) as i32),
             W::ArrayNewDefault(array),

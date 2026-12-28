@@ -171,6 +171,38 @@ impl Op {
         Ok(vec![])
     }
 }
+const HOVER: u32 = 90;
+
+// Native mouseleave events outside the new modal subtree cannot be
+// delivered by its event loop. Finish outstanding enters locally.
+pub(super) fn modal_exit<R: Read + Seek>(
+    node: u32,
+    event: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let class = l.classes.load_builtin(COMPONENT);
+    let mouse = l.builtin_instance(Builtin::Desktop(MouseEvent));
+    field(class, HOVER, node, c);
+    c.extend([LocalTee(event), RefIsNull, I32Eqz, If(E)]);
+    put(class, node, HOVER, NIL, c);
+    c.extend([LocalGet(node), LocalGet(node), I32Const(505)]);
+    field(mouse, 2, event, c);
+    c.extend([
+        Call(static_call(class, Builtin::System, "currentTimeMillis", "()J", l)?),
+        I32Const(0),
+    ]);
+    for i in 5..=8 {
+        field(mouse, i, event, c);
+    }
+    c.extend([
+        I32Const(0), I32Const(0), I32Const(0), StructNew(mouse),
+        Call(virtual_call(COMPONENT, "dispatchEvent", "(Ljava/awt/AWTEvent;)V", l)?),
+        End,
+    ]);
+    Ok(())
+}
+
 pub(super) fn receive<R: Read + Seek>(
     node: u32,
     op: u32,
@@ -257,7 +289,17 @@ pub(super) fn receive<R: Read + Seek>(
             c.extend([Else, I32Const(0), End, NIL]);
         }
         let ty = l.builtin_instance(Builtin::Desktop(kind));
-        c.extend([StructNew(ty), LocalTee(event), Call(send)]);
+        c.extend([StructNew(ty), LocalSet(event)]);
+        if kind == MouseEvent {
+            c.extend([LocalGet(code), I32Const(505), I32Eq, If(E)]);
+            put(class, node, HOVER, NIL, c);
+            c.extend([Else, LocalGet(code), I32Const(504), I32Eq]);
+            field(class, HOVER, node, c);
+            c.extend([RefIsNull, I32Eqz, I32Or, If(E)]);
+            put(class, node, HOVER, LocalGet(event), c);
+            c.extend([End, End]);
+        }
+        c.extend([LocalGet(event), Call(send)]);
         if kind == KeyEvent {
             // The optional sixth word requests an Enter action. Older
             // displays send that action separately, so never infer it.

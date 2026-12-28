@@ -906,7 +906,9 @@ import javax.swing.text.*;
             if (c != null) {
                 Rectangle alloc = (a instanceof Rectangle) ? (Rectangle)a :
                                    a.getBounds();
-                c.repaint(alloc.x, alloc.y, alloc.width, alloc.height);
+                // The allocation predates column layout. A longer value can
+                // extend either edge of the table, including its border.
+                c.repaint(0, alloc.y, c.getWidth(), alloc.height);
             }
         }
     }

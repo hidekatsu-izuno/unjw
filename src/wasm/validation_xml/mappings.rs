@@ -470,7 +470,9 @@ impl MappingSet {
         }
         let mut field = self.beans.len();
         for (index, (name, linked)) in self.beans.iter().enumerate() {
-            let end = field + linked.selectable_fields().count();
+            let getters = field + linked.fields.len();
+            let methods = getters + linked.getters.len();
+            let end = methods + linked.methods.len();
             if end > mask.len() {
                 return false;
             }
@@ -485,7 +487,13 @@ impl MappingSet {
                     return false;
                 }
                 mask[index] = 1;
-                for (flag, member) in mask[field..end].iter_mut().zip(linked.selectable_fields()) {
+                for (flag, key) in mask[getters..methods].iter_mut().zip(linked.getters.keys()) {
+                    *flag = u8::from(bean.getters.contains_key(key));
+                }
+                for (flag, key) in mask[methods..end].iter_mut().zip(linked.methods.keys()) {
+                    *flag = u8::from(bean.methods.contains_key(key));
+                }
+                for (flag, member) in mask[field..getters].iter_mut().zip(linked.fields.keys()) {
                     *flag = match bean.fields.get(member) {
                         None => 0,
                         Some(site) if linked.fields.get(member) == Some(site) => 1,
@@ -514,17 +522,19 @@ impl MappingSet {
 }
 
 impl Mapping {
-    pub(in crate::wasm) fn selectable_fields(&self) -> impl Iterator<Item = &String> {
-        self.fields.keys()
-    }
-
     pub(in crate::wasm) fn compatible(&self, input: &Self) -> bool {
         self.ignore == input.ignore
             && self.package == input.package
             && self.class == input.class
             && self.sequence == input.sequence
-            && self.getters == input.getters
-            && self.methods == input.methods
+            && input
+                .getters
+                .iter()
+                .all(|(key, value)| self.getters.get(key) == Some(value))
+            && input
+                .methods
+                .iter()
+                .all(|(key, value)| self.methods.get(key) == Some(value))
     }
 
     pub(in crate::wasm) fn extend_fields(&mut self, input: Self) {

@@ -82,25 +82,40 @@ pub(super) fn mapping_flag<R: Read + Seek>(
     Ok(())
 }
 
-// A null mask denotes the full default mapping. Only the mapped branch
-// consults these field flags, so ordinary annotated beans pay no cost.
-fn guard_field<R: Read + Seek>(
+// A null mask selects the deployment defaults. A property can have both a
+// field and a getter declaration, so use the source when resolving the slot.
+fn guard_member<R: Read + Seek>(
     mapped: Option<bool>,
     name: &str,
     member: &Member,
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<bool> {
-    if mapped != Some(true) || !matches!(member.source, Source::Field(_)) {
+    if mapped != Some(true) {
         return Ok(false);
     }
     let catalog = mappings::catalog(l)?;
-    let Some(&(position, default)) = catalog.fields.get(name).and_then(|f| f.get(&member.name))
-    else {
+    let entries = match member.source {
+        Source::Field(_) => &catalog.fields,
+        Source::Getter(..) => &catalog.getters,
+        Source::Supplied => return Ok(false),
+    };
+    let Some(&slot) = entries.get(name).and_then(|f| f.get(&member.name)) else {
         return Ok(false);
     };
+    member_choice(slot, B(Engine), l, c)?;
+    c.extend([W::I32Const(member.selection), W::I32Eq, W::If(EMPTY)]);
+    Ok(true)
+}
+
+pub(super) fn member_choice<R: Read + Seek>(
+    (position, default): (i32, bool),
+    source: Builtin,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
     let bytes = l.classes.load("[B")?;
-    let engine = l.builtin_instance(B(Engine));
+    let engine = l.builtin_instance(source);
     let factory = l.builtin_instance(B(BuiltinFactory));
     let mask = |c: &mut Code| {
         field(engine, 6, 0, c);
@@ -126,8 +141,7 @@ fn guard_field<R: Read + Seek>(
         W::ArrayGetU(bytes),
         W::End,
     ]);
-    c.extend([W::I32Const(member.selection), W::I32Eq, W::If(EMPTY)]);
-    Ok(true)
+    Ok(())
 }
 
 // Group membership is contextual. Keep the original annotation intact for
@@ -557,7 +571,7 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
                 W::I32Const(0),
                 W::LocalSet(READ),
             ]);
-            let guarded = guard_field(mapped, &name, &member, l, c)?;
+            let guarded = guard_member(mapped, &name, &member, l, c)?;
             validate_member(
                 owner,
                 &member,
@@ -677,7 +691,7 @@ fn check_conversions<R: Read + Seek>(
     c: &mut Code,
 ) -> Result<()> {
     for &i in invalid {
-        let guarded = guard_field(mapped, name, &properties[i], l, c)?;
+        let guarded = guard_member(mapped, name, &properties[i], l, c)?;
         throw(B(DeclarationException), l, c);
         if !guarded {
             break;
@@ -794,9 +808,13 @@ pub(super) fn plan<R: Read + Seek>(
                 // even if its own XML entry had suppressed annotations.
                 let mut variants = Vec::with_capacity(properties.len());
                 for mut member in properties {
+                    let selectable = match member.source {
+                        Source::Field(_) => spec.fields.contains_key(&member.name),
+                        Source::Getter(..) => spec.getters.contains_key(&member.name),
+                        Source::Supplied => false,
+                    };
                     let original = (!spec.ignore
-                        && matches!(member.source, Source::Field(_))
-                        && spec.fields.contains_key(&member.name)
+                        && selectable
                         && (!member.constraints.is_empty() || !member.targets.is_empty()))
                     .then(|| member.clone());
                     if matches!(member.source, Source::Field(_))

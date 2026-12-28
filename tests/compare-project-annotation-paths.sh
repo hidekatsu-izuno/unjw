@@ -17,6 +17,10 @@ class Plain {
     class Inner { class Leaf {} }
     static class Static {}
 }
+class Bounds<X extends @A Runnable & java.io.@B Serializable,
+             Y extends @B Number & @A Runnable, Z extends Comparable<@B Z>> {
+    <U extends @B Runnable & @A Comparable<@B U>, V extends @A Number & @B Runnable> void inspect() {}
+}
 class Box<T> { class Entry<U> {} }
 public class Main<T> {
     app.@A Plain.@B Inner nested;
@@ -79,7 +83,17 @@ public class Check extends AbstractProcessor {
                     +" same="+types.isSameType(original,adapted));
             }
         }
+        for (String name : Arrays.asList("app.Bounds","dep.Bounds")) {
+            TypeElement decl=processingEnv.getElementUtils().getTypeElement(name);
+            bounds(name,decl);
+            for (Element e : decl.getEnclosedElements())
+                if (e.getKind()==ElementKind.METHOD) bounds(name+"."+e.getSimpleName(),(ExecutableElement)e);
+        }
         return true;
+    }
+    private void bounds(String name,Parameterizable decl) {
+        for (TypeParameterElement param : decl.getTypeParameters())
+            for (TypeMirror bound : param.getBounds()) trace(name+"."+param.getSimpleName(),bound);
     }
 }
 JAVA

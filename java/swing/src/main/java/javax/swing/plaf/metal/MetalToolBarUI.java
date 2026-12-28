@@ -416,9 +416,18 @@ public class MetalToolBarUI extends BasicToolBarUI
             if (bumpRect.contains(e.getPoint())) {
                 pressedInBumps = true;
                 Point dragOffset = e.getPoint();
-                if (!MetalUtils.isLeftToRight(toolBar)) {
-                    dragOffset.x -= (toolBar.getSize().width
-                                     - toolBar.getPreferredSize().width);
+                // The indicator uses the preferred size even if the parent
+                // stretches the toolbar across the available space.
+                Dimension indicator = toolBar.getPreferredSize();
+                if (toolBar.getOrientation() == JToolBar.HORIZONTAL) {
+                    if (!MetalUtils.isLeftToRight(toolBar)) {
+                        dragOffset.x -= toolBar.getWidth() - indicator.width;
+                    }
+                    if (toolBar.getHeight() > indicator.height) {
+                        dragOffset.y = (int) ((long) dragOffset.y * indicator.height / toolBar.getHeight());
+                    }
+                } else if (toolBar.getWidth() > indicator.width) {
+                    dragOffset.x = (int) ((long) dragOffset.x * indicator.width / toolBar.getWidth());
                 }
                 setDragOffset(dragOffset);
             }

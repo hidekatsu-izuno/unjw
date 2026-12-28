@@ -260,6 +260,6 @@ public class MetalRadioButtonUI extends BasicRadioButtonUI {
 
     protected void paintFocus(Graphics g, Rectangle t, Dimension d){
         g.setColor(getFocusColor());
-        g.drawRect(t.x-1, t.y-1, t.width+1, t.height+1);
+        MetalUtils.drawFocusRect(g, t, d);
     }
 }

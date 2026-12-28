@@ -32,6 +32,7 @@ import java.awt.font.LineBreakMeasurer;
 import java.awt.font.TextAttribute;
 import java.awt.font.TextLayout;
 import java.text.AttributedCharacterIterator;
+import java.text.AttributedString;
 import java.text.BreakIterator;
 import java.util.HashSet;
 import java.util.Hashtable;
@@ -116,6 +117,13 @@ class TextLayoutStrategy extends FlowView.FlowStrategy {
      * @param fv the view to reflow
      */
     public void layout(FlowView fv) {
+        // A DocumentListener may ask for the preferred size before the
+        // view gets its insert notification. A stale LineBreakMeasurer
+        // would stop advancing at the old end of the paragraph.
+        View logical = getLogicalView(fv);
+        if (text.count != logical.getEndOffset() - logical.getStartOffset()) {
+            sync(fv);
+        }
         super.layout(fv);
     }
 
@@ -139,6 +147,19 @@ class TextLayoutStrategy extends FlowView.FlowStrategy {
         Object i18nFlag = doc.getProperty(AbstractDocument.I18NProperty);
         if ((i18nFlag != null) && i18nFlag.equals(Boolean.TRUE)) {
             int n = row.getViewCount();
+            // FlowStrategy may break the last run again when a trailing
+            // space exceeds the available span. A GlyphPainter2 cannot
+            // reuse its TextLayout for the resulting shorter fragment.
+            if (n > 0 && measurer != null &&
+                    row.getView(n - 1) instanceof GlyphView last &&
+                    last.getGlyphPainter() == null && last.getEndOffset() > last.getStartOffset()) {
+                measurer.setPosition(text.toIteratorIndex(last.getStartOffset()));
+                TextLayout layout = measurer.nextLayout(Float.MAX_VALUE,
+                        text.toIteratorIndex(last.getEndOffset()), false);
+                if (layout != null) {
+                    last.setGlyphPainter(new GlyphPainter2(layout));
+                }
+            }
             if (n > 1) {
                 AbstractDocument d = (AbstractDocument)fv.getDocument();
                 Element bidiRoot = d.getBidiRootElement();
@@ -225,6 +246,22 @@ class TextLayoutStrategy extends FlowView.FlowStrategy {
                 measurer.nextLayout(spanLeft, text.toIteratorIndex(endOffset),
                                     requireNextWord);
             if (tl != null) {
+                // A run boundary before embedded numbers is not a line
+                // break. LineBreakMeasurer can reset the trailing space
+                // to the paragraph level, leaving two directions inside a
+                // GlyphPainter2 that expects a single directional run.
+                if (p1 < frag.getDocument().getLength() &&
+                        Character.isSpaceChar(text.array[text.toIteratorIndex(p1) - 1])) {
+                    boolean ltr = AbstractDocument.isLeftToRight(frag.getDocument(), p0, p1);
+                    if (ltr != ((tl.getCharacterLevel(tl.getCharacterCount() - 1) & 1) == 0)) {
+                        AttributedString run = new AttributedString(text,
+                                text.toIteratorIndex(p0), text.toIteratorIndex(p1));
+                        run.addAttribute(TextAttribute.RUN_DIRECTION,
+                                ltr ? TextAttribute.RUN_DIRECTION_LTR : TextAttribute.RUN_DIRECTION_RTL);
+                        tl = new TextLayout(run.getIterator(),
+                                sun.swing.SwingUtilities2.getFontRenderContext(fv.getContainer()));
+                    }
+                }
                 ((GlyphView)frag).setGlyphPainter(new GlyphPainter2(tl));
             }
         }
@@ -532,8 +569,10 @@ class TextLayoutStrategy extends FlowView.FlowStrategy {
             if (attribute == TextAttribute.FONT) {
                 return getFont(childIndex);
             } else if( attribute == TextAttribute.RUN_DIRECTION ) {
-                return
-                    v.getDocument().getProperty(TextAttribute.RUN_DIRECTION);
+                // Match AbstractDocument's paragraph-level bidi analysis.
+                Object direction = v.getElement().getAttributes().getAttribute(attribute);
+                return direction instanceof Boolean ? direction
+                        : v.getDocument().getProperty(TextAttribute.RUN_DIRECTION);
             } else if (attribute == TextAttribute.NUMERIC_SHAPING) {
                 return shaper;
             }

@@ -1631,6 +1631,15 @@ fn publish<R: Read + Seek>(linker: &mut Linker<R>, code: &mut Vec<W<'static>>) -
             W::Call(assignable),
             W::I32And,
             W::I32Or,
+            // Applet's own accessors expose lifecycle state without firing
+            // property changes. Keep inherited Component setters and user
+            // overrides eligible for the usual listener-based inference.
+            W::LocalGet(SCRATCH),
+            W::Call(virtual_call(Builtin::Class, "getName", GET_STRING, linker)?),
+            W::Call(word("java.applet.Applet", linker)),
+            W::Call(virtual_call(Builtin::String, "equals", EQUALS, linker)?),
+            W::I32Eqz,
+            W::I32And,
             W::If(BlockType::Empty),
             W::I32Const(1),
             W::Br(3),

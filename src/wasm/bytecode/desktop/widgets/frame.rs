@@ -8,7 +8,7 @@ pub(super) const STATE: u32 = BASE + 5;
 pub(super) const LISTENERS: u32 = STATE + 1;
 pub(super) const RELATIVE: u32 = STATE + 2;
 const ANCHOR: u32 = STATE + 3;
-pub(super) const MAXIMIZED_BOUNDS: u32 = window::RECENT + 1;
+pub(super) const MAXIMIZED_BOUNDS: u32 = window::LAST_CHILD + 1;
 
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) enum Op {

@@ -194,6 +194,7 @@ implements ItemSelectable,ListDataListener,ActionListener, Accessible {
 
     // Flag to ensure that infinite loops do not occur with ActionEvents.
     private boolean firingActionEvent = false;
+    transient boolean preparingPopup;
 
     // Flag to ensure the we don't get multiple ActionEvents on item selection.
     private boolean selectingItem = false;
@@ -994,14 +995,19 @@ implements ItemSelectable,ListDataListener,ActionListener, Accessible {
      * @since 1.4
      */
     public void firePopupMenuWillBecomeVisible() {
-        Object[] listeners = listenerList.getListenerList();
-        PopupMenuEvent e=null;
-        for (int i = listeners.length-2; i>=0; i-=2) {
-            if (listeners[i]==PopupMenuListener.class) {
-                if (e == null)
-                    e = new PopupMenuEvent(this);
-                ((PopupMenuListener)listeners[i+1]).popupMenuWillBecomeVisible(e);
+        boolean previous = preparingPopup;
+        preparingPopup = true;
+        try {
+            Object[] listeners = listenerList.getListenerList();
+            PopupMenuEvent e = null;
+            for (int i = listeners.length - 2; i >= 0; i -= 2) {
+                if (listeners[i] == PopupMenuListener.class) {
+                    if (e == null) e = new PopupMenuEvent(this);
+                    ((PopupMenuListener)listeners[i+1]).popupMenuWillBecomeVisible(e);
+                }
             }
+        } finally {
+            preparingPopup = previous;
         }
     }
 

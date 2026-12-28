@@ -551,6 +551,7 @@ fn browser_event(text: &str) -> Result<Vec<u16>> {
                 "minimize" => 26,
                 "maximize" => 27,
                 "restore" => 28,
+                "title" => 35,
                 _ => 8,
             };
         }

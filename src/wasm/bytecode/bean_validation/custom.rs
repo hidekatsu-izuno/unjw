@@ -44,6 +44,9 @@ pub(super) struct Registry {
     pub(super) cross: bool,
     pub(super) xml_invalid: Option<std::collections::BTreeSet<String>>,
     pub(super) invalid: std::collections::BTreeSet<String>,
+    // Declaration errors belonging to selectable executables must follow
+    // the factory's choice, even when reported by a bean metadata query.
+    pub(super) invalid_members: std::collections::BTreeSet<(String, bool, (i32, bool))>,
 }
 
 #[derive(Clone, Copy)]
@@ -95,6 +98,28 @@ impl Registry {
         l: &mut Linker<R>,
         c: &mut Code,
     ) -> Result<()> {
+        for (name, mapped, choice) in &self.invalid_members {
+            let ty = l.classes.load(name)?;
+            c.extend([
+                W::Call(l.class_mirror(ty).1),
+                W::LocalGet(slot),
+                W::Call(virtual_call(
+                    Builtin::Class,
+                    "isAssignableFrom",
+                    "(Ljava/lang/Class;)Z",
+                    l,
+                )?),
+            ]);
+            index::mapping_flag(name, B(Engine), l, c)?;
+            index::member_choice(*choice, B(Engine), l, c)?;
+            c.push(W::I32And);
+            if !mapped {
+                c.push(W::I32Eqz);
+            }
+            c.extend([W::I32And, W::If(EMPTY)]);
+            throw(B(DeclarationException), l, c);
+            c.push(W::End);
+        }
         let sets = std::iter::once((self.xml_invalid.as_ref().map(|_| false), &self.invalid))
             .chain(self.xml_invalid.as_ref().map(|set| (Some(true), set)));
         for (mapped, invalid) in sets {

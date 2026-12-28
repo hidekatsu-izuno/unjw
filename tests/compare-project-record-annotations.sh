@@ -20,7 +20,7 @@ import javax.lang.model.type.*;
 public class Check extends AbstractProcessor {
     public javax.lang.model.SourceVersion getSupportedSourceVersion() { return javax.lang.model.SourceVersion.latestSupported(); }
     public boolean process(Set<? extends TypeElement> annotations,RoundEnvironment env) {
-        if (env.processingOver()) return false;
+        System.out.println("API final "+env.processingOver());
         var el=processingEnv.getElementUtils();
         for (String name : List.of("Implicit","Compact","Explicit")) {
             var t=el.getTypeElement("demo."+name);
@@ -39,6 +39,15 @@ public class Check extends AbstractProcessor {
         for (String name : List.of("Any","Part","Field","Read","Input","Label","Both")) {
             var t=el.getTypeElement("demo."+name);
             System.out.println("API round "+name+" "+annotations.contains(t)+" "+env.getElementsAnnotatedWith(t).size());
+        }
+        TypeElement later=el.getTypeElement("demo.Later");
+        if (later==null && !env.processingOver()) {
+            try (var w=processingEnv.getFiler().createSourceFile("demo.Later").openWriter()) {
+                w.write("package demo; import java.lang.annotation.*; "
+                    +"@Target({ElementType.PARAMETER,ElementType.METHOD,ElementType.TYPE_USE}) public @interface Later {}");
+            } catch (java.io.IOException e) { throw new RuntimeException(e); }
+        } else if (later!=null) {
+            System.out.println("API late "+env.getElementsAnnotatedWith(later).size());
         }
         return true;
     }
@@ -62,11 +71,11 @@ import java.lang.annotation.*;
 @Target(ElementType.PARAMETER) @interface Input {}
 @Target(ElementType.TYPE_USE) @interface Label {}
 @Target({ElementType.TYPE_USE,ElementType.METHOD,ElementType.FIELD}) @interface Both {}
-record Implicit(@Any @Part @Field @Read @Input @Label @Both String key) {}
-record Compact(@Any @Part @Field @Read @Input @Label @Both String key) {
+record Implicit(@Any @Part @Field @Read @Input @Later @Label @Both String key) {}
+record Compact(@Any @Part @Field @Read @Input @Later @Label @Both String key) {
     Compact {}
 }
-record Explicit(@Any @Part @Field @Read @Input @Label @Both String key) {
+record Explicit(@Any @Part @Field @Read @Input @Later @Label @Both String key) {
     Explicit(String key) { this.key=key; }
     public String key() { return key; }
 }

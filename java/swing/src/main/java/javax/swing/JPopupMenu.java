@@ -203,6 +203,8 @@ public class JPopupMenu extends JComponent implements Accessible,MenuElement {
         lightWeightPopup = getDefaultLightWeightPopupEnabled();
         setSelectionModel(new DefaultSingleSelectionModel());
         enableEvents(AWTEvent.MOUSE_EVENT_MASK);
+        // Traversal from an embedded editor must stay inside the open menu.
+        setFocusCycleRoot(true);
         setFocusTraversalKeysEnabled(false);
         updateUI();
     }

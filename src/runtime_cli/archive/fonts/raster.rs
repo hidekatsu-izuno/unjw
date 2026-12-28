@@ -191,15 +191,28 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             // Integer outlines use the same endpoint and tie rules as
             // drawLine. Composite the union once, even at shared vertices.
             let integer_outline = kind != 2 && transform.is_none() && flags & 1 == 0;
-            let mut vertices = Vec::new();
+            let mut coverage = if integer_outline {
+                let Some(len) = width.checked_mul(height)
+                    .filter(|&n| width > 0 && height > 0 && n <= 64 * 1024 * 1024)
+                else { return Ok(None) };
+                Some(vec![0; len as usize])
+            } else {
+                None
+            };
+            let mut first = None;
+            let mut previous = None;
             let mut offset = 0;
             while offset < n {
                 let count = (n - offset).min(x.len() as i32) as usize;
                 xs.copy_i32_range_to_slice(&mut c, offset as u32, &mut x[..count])?;
                 ys.copy_i32_range_to_slice(&mut c, offset as u32, &mut y[..count])?;
                 for i in 0..count {
-                    if integer_outline {
-                        vertices.push((x[i].wrapping_add(dx), y[i].wrapping_add(dy)));
+                    if let Some(pixels) = coverage.as_mut() {
+                        let point = (x[i].wrapping_add(dx), y[i].wrapping_add(dy));
+                        first.get_or_insert(point);
+                        if let Some(start) = previous.replace(point) {
+                            drawing::polygon_edge(pixels, width, height, start, point);
+                        }
                         continue;
                     }
                     let shift = if kind == 2 { 0. } else { 0.5 };
@@ -216,8 +229,11 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             if kind != 0 {
                 path.close();
             }
-            if integer_outline && kind == 1 && !vertices.is_empty() {
-                vertices.push(vertices[0]);
+            if let Some(mut pixels) = coverage {
+                if let (1, Some(start), Some(end)) = (kind, previous, first) {
+                    drawing::polygon_edge(&mut pixels, width, height, start, end);
+                }
+                return mask(&mut c, width, height, Some(pixels));
             }
             let pixels = drawing::mask(
                 width,
@@ -225,17 +241,10 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 affine::load(&c, transform)?,
                 flags & 1 != 0,
                 |canvas, paint| {
-                    if integer_outline {
-                        for pair in vertices.windows(2) {
-                            let [(x, y), (u, v)] = [pair[0], pair[1]];
-                            drawing::line(canvas, paint, x, y, u, v);
-                        }
-                    } else {
-                        if kind != 2 {
-                            paint.set_style(Style::Stroke);
-                        }
-                        canvas.draw_path(&path.build(), paint);
+                    if kind != 2 {
+                        paint.set_style(Style::Stroke);
                     }
+                    canvas.draw_path(&path.build(), paint);
                 },
             );
             mask(&mut c, width, height, pixels)

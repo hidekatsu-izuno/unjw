@@ -199,6 +199,49 @@ impl Sources {
     }
 }
 
+// A shared edge with different lengths (e.g. radii of two pie slices)
+// can become a very thin wedge when each endpoint is rounded to the
+// overlay grid. Split at the shorter endpoint before quantization so
+// both operands use exactly the same segment.
+fn split_shared_edges(ring: &mut Ring, other: &Ring) {
+    let key = |p: Point| p.map(f64::to_bits);
+    let mut adjacent = HashMap::new();
+    for (i, &point) in other.iter().enumerate() {
+        adjacent.insert(key(point), [
+            other[(i + other.len() - 1) % other.len()],
+            other[(i + 1) % other.len()],
+        ]);
+    }
+    let mut result = Vec::with_capacity(ring.len());
+    for (i, &a) in ring.iter().enumerate() {
+        let b = ring[(i + 1) % ring.len()];
+        result.push(a);
+        let dx = b[0] - a[0];
+        let dy = b[1] - a[1];
+        let len = dx.hypot(dy);
+        if len == 0. || !len.is_finite() { continue; }
+        let tolerance = 32. * f64::EPSILON * len;
+        let mut cuts = Vec::new();
+        for end in [a, b] {
+            let Some(neighbors) = adjacent.get(&key(end)) else { continue };
+            for &p in neighbors {
+                let x = p[0] - a[0];
+                let y = p[1] - a[1];
+                let distance = x * (dx / len) + y * (dy / len);
+                if distance > tolerance && distance < len - tolerance
+                    && (x * (dy / len) - y * (dx / len)).abs() <= tolerance
+                {
+                    cuts.push((distance, p));
+                }
+            }
+        }
+        cuts.sort_by(|a, b| a.0.total_cmp(&b.0));
+        cuts.dedup();
+        result.extend(cuts.into_iter().map(|(_, p)| p));
+    }
+    *ring = result;
+}
+
 pub(super) fn apply(lhs: &mut Path, rhs: Option<&Path>, op: i32) -> bool {
     match op {
         6 => return lhs.commands.is_empty(),
@@ -222,8 +265,12 @@ pub(super) fn apply(lhs: &mut Path, rhs: Option<&Path>, op: i32) -> bool {
         }
         _ => return false,
     }
-    let left = Outlines::new(lhs);
-    let right = rhs.map(Outlines::new).unwrap_or_default();
+    let mut left = Outlines::new(lhs);
+    let mut right = rhs.map(Outlines::new).unwrap_or_default();
+    if op == 2 && let ([a], [b]) = (left.rings.as_mut_slice(), right.rings.as_mut_slice()) {
+        split_shared_edges(a, b);
+        split_shared_edges(b, a);
+    }
     let fill = if lhs.rule == 0 {
         FillRule::EvenOdd
     } else {

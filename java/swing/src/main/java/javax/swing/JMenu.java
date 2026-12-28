@@ -1216,6 +1216,11 @@ public class JMenu extends JMenuItem implements Accessible,MenuElement
         if (DEBUG) {
             System.out.println("In JMenu.menuSelectionChanged to " + isIncluded);
         }
+        // A popup previously used as a context menu may still name another invoker.
+        if (isIncluded && popupMenu != null && !popupMenu.isVisible()
+                && popupMenu.getInvoker() != this) {
+            popupMenu.setInvoker(this);
+        }
         setSelected(isIncluded);
     }
 

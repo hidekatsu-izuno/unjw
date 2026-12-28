@@ -1051,7 +1051,9 @@ public class BasicScrollBarUI
         int maxY = Math.max(y + height, thumbRect.y + thumbRect.height);
 
         thumbRect.setBounds(x, y, width, height);
-        scrollbar.repaint(minX, minY, maxX - minX, maxY - minY);
+        // A fractional device scale can round a painted edge outside the
+        // repaint clip. Cover both edges, including the old leading edge.
+        scrollbar.repaint(minX - 1, minY - 1, maxX - minX + 2, maxY - minY + 2);
 
         // Once there is API to determine the mouse location this will need
         // to be changed.
@@ -1551,13 +1553,20 @@ public class BasicScrollBarUI
 
             int direction = (e.getSource() == incrButton) ? 1 : -1;
 
-            scrollByUnit(direction);
+            // An adjustment listener can open a modal dialog. Its nested
+            // event loop may release the button or replace the UI before
+            // the first increment returns.
             scrollTimer.stop();
+            handledEvent = true;
+            scrollByUnit(direction);
+            if (!handledEvent || buttonListener != this || scrollbar == null
+                    || !scrollbar.isEnabled()) {
+                return;
+            }
             scrollListener.setDirection(direction);
             scrollListener.setScrollByBlock(false);
             scrollTimer.start();
 
-            handledEvent = true;
             if (!scrollbar.hasFocus() && scrollbar.isRequestFocusEnabled()) {
                 scrollbar.requestFocus(FocusEvent.Cause.MOUSE_EVENT);
             }

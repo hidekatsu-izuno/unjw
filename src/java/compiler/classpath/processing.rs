@@ -200,15 +200,23 @@ fn params(
             Target::MethodTypeParameter(i as u8)
         };
         let ann = Uses::new(extra, owner, target).at(&[]);
+        let first = extra
+            .and_then(|m| m.first_bounds.get(&owner))
+            .and_then(|indices| indices.get(i))
+            .copied()
+            .unwrap_or(0);
         let bounds = p
             .bounds
             .iter()
             .enumerate()
             .map(|(j, t)| {
+                let Ok(index) = u8::try_from(j + usize::from(first)) else {
+                    return display(t);
+                };
                 let target = if class {
-                    Target::ClassBound(i as u8, j as u8)
+                    Target::ClassBound(i as u8, index)
                 } else {
-                    Target::MethodBound(i as u8, j as u8)
+                    Target::MethodBound(i as u8, index)
                 };
                 Uses::new(extra, owner, target).render(t)
             })
@@ -239,6 +247,7 @@ fn annotations(list: &[RuntimeAnnotation]) -> String {
 #[derive(Default)]
 pub(super) struct Metadata {
     enclosing: HashMap<String, String>,
+    first_bounds: HashMap<ModelOwner, Vec<u8>>,
     annotations: HashMap<ModelOwner, Vec<RuntimeAnnotation>>,
     types: HashMap<ModelOwner, Vec<TypeAnnotation>>,
     parameters: Vec<Vec<Vec<RuntimeAnnotation>>>,
@@ -262,6 +271,18 @@ impl Metadata {
                     data.annotations.entry(owner).or_default().extend(list)
                 }
                 ModelAnnotation::Types(_, list) => {
+                    if !data.first_bounds.contains_key(&owner)
+                        && list.iter().any(|a| matches!(a.target, Target::ClassBound(..) | Target::MethodBound(..)))
+                    {
+                        let signature = match owner {
+                            ModelOwner::Class => file.signature.as_deref(),
+                            ModelOwner::Method(i) => file.methods[i].signature.as_deref(),
+                            _ => None,
+                        };
+                        if let Some(indices) = signature.and_then(crate::java::classfile::signatures::first_bound_indices) {
+                            data.first_bounds.insert(owner, indices);
+                        }
+                    }
                     data.types.entry(owner).or_default().extend(list)
                 }
                 ModelAnnotation::Parameters(_, list) => {

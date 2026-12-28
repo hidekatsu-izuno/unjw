@@ -433,7 +433,9 @@ public class MetalScrollBarUI extends BasicScrollBarUI
         int maxY = Math.max(y + height, thumbRect.y + thumbRect.height);
 
         thumbRect.setBounds(x, y, width, height);
-        scrollbar.repaint(minX, minY, (maxX - minX)+1, (maxY - minY)+1);
+        // A fractional device scale can round a painted edge outside the
+        // repaint clip. Cover both edges, including the old leading edge.
+        scrollbar.repaint(minX - 1, minY - 1, maxX - minX + 2, maxY - minY + 2);
     }
 
 

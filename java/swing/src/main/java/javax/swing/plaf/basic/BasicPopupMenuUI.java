@@ -153,6 +153,19 @@ public class BasicPopupMenuUI extends PopupMenuUI {
      * Registers keyboard actions.
      */
     protected void installKeyboardActions() {
+        // An embedded editor can live outside the invoker's root pane
+        // (for example, in a popup posted by a JInternalFrame).
+        InputMap keys = getInputMap(popupMenu, popupMenu);
+        KeyStroke escape = KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0);
+        if (keys != null && Actions.CANCEL.equals(keys.get(escape))) {
+            InputMap local = new InputMapUIResource();
+            local.put(escape, Actions.CANCEL);
+            ActionMap actions = new ActionMapUIResource();
+            actions.put(Actions.CANCEL, new Actions(Actions.CANCEL));
+            SwingUtilities.replaceUIInputMap(popupMenu,
+                    JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, local);
+            SwingUtilities.replaceUIActionMap(popupMenu, actions);
+        }
     }
 
     static InputMap getInputMap(JPopupMenu popup, JComponent c) {
@@ -219,6 +232,8 @@ public class BasicPopupMenuUI extends PopupMenuUI {
      */
     protected void uninstallKeyboardActions() {
         SwingUtilities.replaceUIActionMap(popupMenu, null);
+        SwingUtilities.replaceUIInputMap(popupMenu,
+                JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT, null);
         SwingUtilities.replaceUIInputMap(popupMenu,
                                   JComponent.WHEN_IN_FOCUSED_WINDOW, null);
     }
@@ -858,12 +873,13 @@ public class BasicPopupMenuUI extends PopupMenuUI {
                     (src instanceof JMenu && ((JMenu)src).isSelected())) {
                     return;
                 }
-                if (!(src instanceof JComponent) ||
-                   ! (((JComponent)src).getClientProperty("doNotCancelPopup")
-                         == BasicComboBoxUI.HIDE_POPUP_KEY)) {
-                    // Cancel popup only if this property was not set.
-                    // If this property is set to TRUE component wants
-                    // to deal with this event by himself.
+                // A combo box handles dismissal of its own popup only.
+                JPopupMenu popup = getLastPopup();
+                if (!(src instanceof JComponent component
+                        && component.getClientProperty("doNotCancelPopup") == BasicComboBoxUI.HIDE_POPUP_KEY
+                        && popup instanceof ComboPopup
+                        && popup.getInvoker() instanceof JComboBox<?>
+                        && SwingUtilities.isDescendingFrom(src, popup.getInvoker()))) {
                     cancelPopupMenu();
                     // Ask UIManager about should we consume event that closes
                     // popup. This made to match native apps behaviour.

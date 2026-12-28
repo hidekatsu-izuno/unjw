@@ -4,18 +4,18 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [[ $(uname -s) == Linux && ${UNJW_LOW_LOAD_ROOT:-} != "$PWD" ]]; then
-    exec tools/low-load bash tests/compare-project-jsr269.sh
+    exec tools/low-load bash tests/compare-project-jsr269.sh "$@"
 fi
 cargo build --offline --locked --bin unjw
-for release in 8 11 17 21 25; do
-    bash tests/compare-project-model.sh "$release"
-    bash tests/compare-project-deferred.sh "$release"
-    bash tests/compare-project-annotation-paths.sh "$release"
-    if (( release >= 17 )); then
-        bash tests/compare-project-record-annotations.sh "$release"
-    fi
+if (( $# == 0 )); then set -- 8 11 17 21 25; fi
+for release in "$@"; do
+    tests=(model deferred annotation-paths types visitors class-round errors diagnostics rounds)
+    if (( release >= 11 )); then tests+=(modules filer-inputs); fi
+    if (( release >= 17 )); then tests+=(record-annotations records); fi
+    for test in "${tests[@]}"; do
+        bash "tests/compare-project-$test.sh" "$release"
+    done
 done
-for test in types visitors modules records filer-inputs class-round errors diagnostics processors rounds; do
-    bash "tests/compare-project-$test.sh"
-done
+# Project-level checks exercise packaging, isolation and the embedded compiler.
+bash tests/compare-project-processors.sh
 bash tests/check-project-no-jdk.sh

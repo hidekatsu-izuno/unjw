@@ -451,6 +451,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
     private SizeSequence rowModel;
     private boolean dragEnabled;
     private boolean surrendersFocusOnKeystroke;
+    private transient boolean layingOutColumns;
     private PropertyChangeListener editorRemover = null;
     /**
      * The last value of getValueIsAdjusting from the column selection models
@@ -3228,8 +3229,27 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
      */
     public void doLayout() {
         TableColumn resizingColumn = getResizingColumn();
+        if (resizingColumn == null && autoResizeMode == AUTO_RESIZE_OFF
+                && tableHeader != null && tableHeader.getDraggedColumn() != null
+                && getParent() instanceof JViewport) {
+            // The viewport provides temporary painting space past the last
+            // column. Do not distribute that space among the columns.
+            super.doLayout();
+            return;
+        }
         if (resizingColumn == null) {
-            setWidthsFromPreferredWidths(false);
+            // An enclosing viewport may have changed size. Keep the live
+            // editor and its caret while distributing the new column widths.
+            boolean previous = layingOutColumns;
+            layingOutColumns = true;
+            try {
+                setWidthsFromPreferredWidths(false);
+            } finally {
+                layingOutColumns = previous;
+            }
+            if (editorComp != null && isEditing()) {
+                editorComp.setBounds(getCellRect(editingRow, editingColumn, false));
+            }
         }
         else {
             // JTable behaves like a layout manager - but one in which the
@@ -4789,8 +4809,8 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
 
     /**
      * Invoked when a column is moved due to a margin change.
-     * If a cell is being edited, then editing is stopped and the cell
-     * is redrawn.
+     * Editing stops for explicit changes. Automatic layout keeps the
+     * editor in its cell as column widths are redistributed.
      * <p>
      * Application code will not use these methods explicitly, they
      * are used internally by JTable.
@@ -4799,7 +4819,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
      * @see TableColumnModelListener
      */
     public void columnMarginChanged(ChangeEvent e) {
-        if (isEditing() && !getCellEditor().stopCellEditing()) {
+        if (!layingOutColumns && isEditing() && !getCellEditor().stopCellEditing()) {
             getCellEditor().cancelCellEditing();
         }
         TableColumn resizingColumn = getResizingColumn();
@@ -5509,8 +5529,10 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
                 // pressing a key and the surrendersFocusOnKeystroke property
                 // is true, give the focus to the new editor.
                 Object prop = getClientProperty("JTable.forceAutoStartsEdit");
-                if (getSurrendersFocusOnKeystroke()
-                        || Boolean.TRUE.equals(prop)) {
+                // Releasing a traversal key or modifier after focus has
+                // left the editor must not request it back.
+                if (pressed && (getSurrendersFocusOnKeystroke()
+                        || Boolean.TRUE.equals(prop))) {
                     editorComponent.requestFocus();
                 }
             }

@@ -1759,6 +1759,17 @@ public class JInternalFrame extends JComponent implements
 
     @SuppressWarnings("deprecation")
     public void hide() {
+        if (isVisible()) {
+            MenuSelectionManager manager = MenuSelectionManager.defaultManager();
+            MenuElement[] path = manager.getSelectedPath();
+            if (path.length > 0) {
+                Component origin = path[0].getComponent();
+                if (origin instanceof JPopupMenu popup) origin = popup.getInvoker();
+                if (origin != null && SwingUtilities.isDescendingFrom(origin, this)) {
+                    manager.clearSelectedPath();
+                }
+            }
+        }
         if (isIcon()) {
             getDesktopIcon().setVisible(false);
         }

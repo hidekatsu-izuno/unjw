@@ -113,12 +113,41 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
                 .and_then(|beans| beans.get(name))
                 .or(default)
             {
-                for member in bean.selectable_fields() {
-                    result.fields.entry(name.clone()).or_default().insert(
-                        member.clone(),
-                        (next, default.is_some_and(|b| b.fields.contains_key(member))),
-                    );
+                if bean.ignore {
+                    result.annotation_suppressed.insert(name.clone());
+                }
+                // Match MappingSet::select's order within each bean. A field and
+                // a getter with the same property name have independent entries.
+                let mut add = |entries: &mut BTreeMap<String, BTreeMap<String, (i32, bool)>>,
+                               key: &String,
+                               active| {
+                    entries
+                        .entry(name.clone())
+                        .or_default()
+                        .insert(key.clone(), (next, active));
+                    result.member_defaults.push(active);
                     next += 1;
+                };
+                for key in bean.fields.keys() {
+                    add(
+                        &mut result.fields,
+                        key,
+                        default.is_some_and(|b| b.fields.contains_key(key)),
+                    );
+                }
+                for key in bean.getters.keys() {
+                    add(
+                        &mut result.getters,
+                        key,
+                        default.is_some_and(|b| b.getters.contains_key(key)),
+                    );
+                }
+                for key in bean.methods.keys() {
+                    add(
+                        &mut result.methods,
+                        key,
+                        default.is_some_and(|b| b.methods.contains_key(key)),
+                    );
                 }
             }
         }

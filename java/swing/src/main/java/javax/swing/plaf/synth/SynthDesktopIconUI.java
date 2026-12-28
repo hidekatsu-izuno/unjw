@@ -105,9 +105,11 @@ public class SynthDesktopIconUI extends BasicDesktopIconUI
         if (iconPane instanceof JToggleButton) {
             ((JToggleButton) iconPane).removeActionListener(handler);
             frame.removePropertyChangeListener(this);
-        } else if (iconPane instanceof SynthInternalFrameTitlePane) {
-            // Uninstall the listeners added by the  SynthInternalFrameTitlePane
-            ((SynthInternalFrameTitlePane) iconPane).uninstallListeners();
+        } else if (iconPane instanceof SynthInternalFrameTitlePane titlePane) {
+            titlePane.uninstallListeners();
+            // Detach the Synth system popup, whose menu item styles are
+            // no longer usable after a look and feel change.
+            titlePane.uninstallDefaults();
         }
         super.uninstallComponents();
     }

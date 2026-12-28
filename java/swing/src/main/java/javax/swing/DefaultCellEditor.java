@@ -145,6 +145,12 @@ public class DefaultCellEditor extends AbstractCellEditor
                 }
             }
 
+            public void actionPerformed(ActionEvent e) {
+                // A popup listener may populate an empty model. Its initial
+                // selection is not a user choice and must not end editing.
+                if (!comboBox.preparingPopup) super.actionPerformed(e);
+            }
+
             public Object getCellEditorValue() {
                 return comboBox.getSelectedItem();
             }

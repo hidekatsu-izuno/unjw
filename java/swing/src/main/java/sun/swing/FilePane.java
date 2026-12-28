@@ -951,6 +951,14 @@ public class FilePane extends JPanel implements PropertyChangeListener {
             }
 
             fireTableRowsInserted(e.getIndex0(), e.getIndex1());
+            // setSelectedFile can precede the asynchronous directory load.
+            File selection = getFileChooser().getSelectedFile();
+            if (selection != null && !getFileChooser().isMultiSelectionEnabled()) {
+                int index = directoryModel.indexOf(selection);
+                if (index >= i0 && index <= i1) {
+                    new DelayedSelectionUpdater();
+                }
+            }
         }
         public void intervalRemoved(ListDataEvent e) {
             fireTableRowsDeleted(e.getIndex0(), e.getIndex1());
@@ -1522,11 +1530,15 @@ public class FilePane extends JPanel implements PropertyChangeListener {
             // PENDING - grab padding (4) below from defaults table.
             int editX = icon == null ? 20 : icon.getIconWidth() + 4;
 
-            if (orientation.isLeftToRight()) {
-                editCell.setBounds(editX + r.x, r.y, r.width - editX, r.height);
-            } else {
-                editCell.setBounds(r.x, r.y, r.width - editX, r.height);
+            // Keep horizontal scrolling inside the editor for very long names.
+            Rectangle bounds = new Rectangle(orientation.isLeftToRight() ? r.x + editX : r.x,
+                    r.y, Math.max(0, r.width - editX), r.height);
+            Rectangle visible = bounds.intersection(list.getVisibleRect());
+            if (!visible.isEmpty()) {
+                bounds.x = visible.x;
+                bounds.width = visible.width;
             }
+            editCell.setBounds(bounds);
             editCell.requestFocus();
             editCell.selectAll();
             break;
@@ -1837,7 +1849,10 @@ public class FilePane extends JPanel implements PropertyChangeListener {
             }
 
         String s = e.getPropertyName();
-        if (s.equals(JFileChooser.SELECTED_FILE_CHANGED_PROPERTY)) {
+        if ("ancestor".equals(s) && e.getNewValue() != null
+                && getFileChooser().getSelectedFile() != null && listSelectionModel.isSelectionEmpty()) {
+            new DelayedSelectionUpdater();
+        } else if (s.equals(JFileChooser.SELECTED_FILE_CHANGED_PROPERTY)) {
             doSelectedFileChanged(e);
         } else if (s.equals(JFileChooser.SELECTED_FILES_CHANGED_PROPERTY)) {
             doSelectedFilesChanged(e);

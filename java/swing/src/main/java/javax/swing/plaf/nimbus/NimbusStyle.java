@@ -30,6 +30,8 @@ import javax.swing.JComponent;
 import javax.swing.UIDefaults;
 import javax.swing.UIManager;
 import javax.swing.plaf.ColorUIResource;
+import javax.swing.plaf.UIResource;
+import javax.swing.plaf.synth.Region;
 import javax.swing.plaf.synth.ColorType;
 import static javax.swing.plaf.synth.SynthConstants.*;
 import javax.swing.plaf.synth.SynthContext;
@@ -568,6 +570,16 @@ public final class NimbusStyle extends SynthStyle {
         return c;
     }
 
+    @Override public Font getFont(SynthContext ctx) {
+        // Synth normally uses the component font in the enabled state.
+        // The tab subregion must apply the same variant in every state.
+        if (ctx.getRegion() == Region.TABBED_PANE_TAB &&
+                ctx.getComponent().getFont() instanceof UIResource) {
+            return getFontForState(ctx);
+        }
+        return super.getFont(ctx);
+    }
+
     /**
      * {@inheritDoc}
      *
@@ -578,6 +590,9 @@ public final class NimbusStyle extends SynthStyle {
      */
     @Override protected Font getFontForState(SynthContext ctx) {
         Font f = (Font)get(ctx, "font");
+        if (f == null && ctx.getRegion() == Region.TABBED_PANE_TAB) {
+            f = UIManager.getFont("TabbedPane.font");
+        }
         if (f == null) f = UIManager.getFont("defaultFont");
 
         // Account for scale

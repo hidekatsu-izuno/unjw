@@ -153,6 +153,10 @@ public class ViewportLayout implements LayoutManager, Serializable
         if (scrollableView != null) {
             if (scrollableView.getScrollableTracksViewportWidth()) {
                 viewSize.width = vpSize.width;
+            } else if (view instanceof JTable table && table.getAutoResizeMode() == JTable.AUTO_RESIZE_OFF
+                    && table.getTableHeader() != null && table.getTableHeader().getDraggedColumn() != null) {
+                // A column may be dragged into the empty part of the viewport.
+                viewSize.width = Math.max(viewSize.width, vpSize.width);
             }
             if (scrollableView.getScrollableTracksViewportHeight()) {
                 viewSize.height = vpSize.height;

@@ -63,6 +63,7 @@ public class MetalFileChooserUI extends BasicFileChooserUI {
     private FilterComboBoxModel filterComboBoxModel;
 
     private JTextField fileNameTextField;
+    private boolean updatingFileName;
 
     private FilePane filePane;
     private JToggleButton listViewButton;
@@ -388,15 +389,18 @@ public class MetalFileChooserUI extends BasicFileChooserUI {
         fileNameTextField = tmp2;
         fileNamePanel.add(fileNameTextField);
         fileNameLabel.setLabelFor(fileNameTextField);
-        fileNameTextField.addFocusListener(
-            new FocusAdapter() {
-                public void focusGained(FocusEvent e) {
-                    if (!getFileChooser().isMultiSelectionEnabled()) {
-                        filePane.clearSelection();
-                    }
+        // Traversing the field or focusing it on dialog open must not
+        // discard a selection. Only an actual edit supersedes it.
+        fileNameTextField.getDocument().addDocumentListener(new DocumentListener() {
+            private void edited() {
+                if (!updatingFileName && tmp2.isFocusOwner() && !fc.isMultiSelectionEnabled()) {
+                    filePane.clearSelection();
                 }
             }
-        );
+            public void insertUpdate(DocumentEvent e) { edited(); }
+            public void removeUpdate(DocumentEvent e) { edited(); }
+            public void changedUpdate(DocumentEvent e) {}
+        });
         if (fc.isMultiSelectionEnabled()) {
             setFileName(fileNameString(fc.getSelectedFiles()));
         } else {
@@ -884,7 +888,13 @@ public class MetalFileChooserUI extends BasicFileChooserUI {
 
     public void setFileName(String filename) {
         if (fileNameTextField != null) {
-            fileNameTextField.setText(filename);
+            boolean previous = updatingFileName;
+            updatingFileName = true;
+            try {
+                fileNameTextField.setText(filename);
+            } finally {
+                updatingFileName = previous;
+            }
         }
     }
 

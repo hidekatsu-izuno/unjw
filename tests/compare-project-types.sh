@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cli=$PWD/target/debug/unjw
+release=${1:-17}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -73,9 +74,9 @@ base=repo/probe/tools/1/tools-1
 javac -proc:none --release 17 -d tools Check.java
 jar cf "$base.jar" -C tools .
 echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
-javac --release 17 -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/app/Types.java >expected
-cat >unjw.config.json <<'JSON'
-{"project":{"name":"app"},"compile":["--release","17"],
+javac --release "$release" -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/app/Types.java >expected
+cat >unjw.config.json <<JSON
+{"project":{"name":"app"},"compile":["--release","$release"],
  "processors":["probe.Check"],
   "buildDependencies":{"probe:tools":{"version":"1"}},
  "build":{"repositories":["repo"]}}
@@ -83,4 +84,4 @@ JSON
 PATH="$work/empty" JAVA_HOME="$work/empty" "$cli" jar --offline >actual || { cat actual; exit 1; }
 grep '^TYPE ' actual >log
 diff -u expected log
-echo 'PASS method subsignatures, functional interfaces and array supertypes'
+echo "PASS method subsignatures, functional interfaces and array supertypes --release $release"

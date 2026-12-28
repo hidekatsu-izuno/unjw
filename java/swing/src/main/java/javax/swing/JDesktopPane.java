@@ -29,10 +29,12 @@ import java.awt.Component;
 import java.awt.Container;
 import java.beans.BeanProperty;
 import java.beans.JavaBean;
+import java.beans.PropertyChangeListener;
 import java.beans.PropertyVetoException;
 import java.io.IOException;
 import java.io.ObjectOutputStream;
 import java.io.Serial;
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -102,6 +104,53 @@ public class JDesktopPane extends JLayeredPane implements Accessible
     transient DesktopManager desktopManager;
 
     private transient JInternalFrame selectedFrame = null;
+    private transient JInternalFrame enclosingFrame;
+    private transient PropertyChangeListener enclosingSelection;
+    private transient WeakReference<JInternalFrame> suspendedSelection;
+
+    @Override
+    public void addNotify() {
+        super.addNotify();
+        enclosingFrame = (JInternalFrame) SwingUtilities.getAncestorOfClass(JInternalFrame.class, this);
+        if (enclosingFrame != null) {
+            enclosingSelection = e -> updateNestedSelection(Boolean.TRUE.equals(e.getNewValue()));
+            enclosingFrame.addPropertyChangeListener(JInternalFrame.IS_SELECTED_PROPERTY, enclosingSelection);
+        }
+    }
+
+    @Override
+    public void removeNotify() {
+        if (enclosingFrame != null) {
+            enclosingFrame.removePropertyChangeListener(JInternalFrame.IS_SELECTED_PROPERTY, enclosingSelection);
+            enclosingFrame = null;
+            enclosingSelection = null;
+            suspendedSelection = null;
+        }
+        super.removeNotify();
+    }
+
+    // A nested desktop suspends its active child while its enclosing frame is inactive.
+    private void updateNestedSelection(boolean active) {
+        try {
+            if (!active) {
+                JInternalFrame current = getSelectedFrame();
+                if (current != null && current.isSelected()) {
+                    current.setSelected(false);
+                    suspendedSelection = new WeakReference<>(current);
+                }
+            } else if (suspendedSelection != null) {
+                JInternalFrame previous = suspendedSelection.get();
+                suspendedSelection = null;
+                if (getSelectedFrame() == null && previous != null
+                        && previous.getDesktopPane() == this && previous.isShowing()) {
+                    previous.setSelected(true);
+                }
+            }
+        } catch (PropertyVetoException ignored) {
+            // Child frame vetoes still take precedence.
+        }
+    }
+
 
     /**
       * Indicates that the entire contents of the item being dragged

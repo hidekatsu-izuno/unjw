@@ -1391,7 +1391,8 @@ impl Class {
                 ValType::I32, PAYLOAD, ValType::I32, PAYLOAD, PAYLOAD,
                 ValType::I32, ValType::I32, ValType::F32, ValType::I32, ValType::I32, PAYLOAD,
                 ValType::I32, PAYLOAD, PAYLOAD, // locationByPlatform, icons and title bar pixels
-                ValType::I32, ValType::I32, PAYLOAD], // focusableWindowState, autoRequestFocus, last focus owner
+                ValType::I32, ValType::I32, PAYLOAD, // focusableWindowState, autoRequestFocus, last focus owner
+                ValType::I32], // last focused owned window ID
             Self::Frame => &[PAYLOAD], // maximizedBounds
             Self::ContainerEvent => &[PAYLOAD],
             Self::FocusEvent => &[ValType::I32, PAYLOAD],

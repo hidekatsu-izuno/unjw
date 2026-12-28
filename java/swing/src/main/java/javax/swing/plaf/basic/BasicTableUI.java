@@ -393,9 +393,39 @@ public class BasicTableUI extends TableUI
             }
         }
 
+        // Tab and Shift+Tab traverse a compound editor until the next
+        // focusable component is outside it. Then use normal cell navigation.
+        private static boolean traverseEditor(JTable table, boolean forward) {
+            Component editor = table.getEditorComponent();
+            Component focus = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+            if (editor == null || focus == null || editor == focus
+                    || !SwingUtilities.isDescendingFrom(focus, editor)) {
+                return false;
+            }
+            Container root = focus.getFocusCycleRootAncestor();
+            if (root == null) {
+                return false;
+            }
+            FocusTraversalPolicy policy = root.getFocusTraversalPolicy();
+            Component target = forward ? policy.getComponentAfter(root, focus)
+                                       : policy.getComponentBefore(root, focus);
+            if (target == null || target == focus || target == editor
+                    || !SwingUtilities.isDescendingFrom(target, editor)) {
+                return false;
+            }
+            target.requestFocusInWindow(forward ? FocusEvent.Cause.TRAVERSAL_FORWARD
+                                                : FocusEvent.Cause.TRAVERSAL_BACKWARD);
+            return true;
+        }
+
         public void actionPerformed(ActionEvent e) {
             String key = getName();
             JTable table = (JTable)e.getSource();
+
+            if ((key == NEXT_COLUMN_CELL || key == PREVIOUS_COLUMN_CELL)
+                    && table.isEditing() && traverseEditor(table, key == NEXT_COLUMN_CELL)) {
+                return;
+            }
 
             ListSelectionModel rsm = table.getSelectionModel();
             leadRow = getAdjustedLead(table, true, rsm);
@@ -445,7 +475,10 @@ public class BasicTableUI extends TableUI
                             // scroll by at least one cell
                             r.y += Math.max(delta.height, r.height);
                         } else {
-                            r.y -= delta.height;
+                            // Page down samples the first pixel of a row.
+                            // Use its last pixel going up so partial rows
+                            // are counted in the same direction.
+                            r.y += r.height - 1 - Math.max(delta.height, r.height);
                         }
 
                         this.dx = 0;
@@ -868,8 +901,19 @@ public class BasicTableUI extends TableUI
             table.repaint(dirtyRect);
         }
 
+        @SuppressWarnings("deprecation")
         public void focusGained(FocusEvent e) {
             repaintLeadCell();
+            // An explicit successor is registered on the table, not on its
+            // transient editor. Continue a traversal that landed on the table.
+            Component from = e.getOppositeComponent();
+            Component editor = table.getEditorComponent();
+            if (e.getCause() == FocusEvent.Cause.TRAVERSAL_FORWARD
+                    && table.getNextFocusableComponent() != null
+                    && editor != null && from != null
+                    && SwingUtilities.isDescendingFrom(from, editor)) {
+                table.transferFocus();
+            }
         }
 
         public void focusLost(FocusEvent e) {
@@ -1135,9 +1179,17 @@ public class BasicTableUI extends TableUI
 
             boolean dragEnabled = table.getDragEnabled();
 
+            boolean deferPopup = false;
             if (!dragEnabled && !isFileList && table.editCellAt(pressedRow, pressedCol, e)) {
                 setDispatchComponent(e);
-                repostEvent(e);
+                // A combo box opens its popup on press. Let changeSelection
+                // scroll the partial row into place before positioning it.
+                deferPopup = table.getEditorComponent() instanceof JComboBox<?>
+                        && table.getAutoscrolls() && !table.getVisibleRect().contains(
+                                table.getCellRect(pressedRow, pressedCol, false));
+                if (!deferPopup) {
+                    repostEvent(e);
+                }
             }
 
             CellEditor editor = table.getCellEditor();
@@ -1145,6 +1197,9 @@ public class BasicTableUI extends TableUI
                 table.changeSelection(pressedRow, pressedCol,
                         BasicGraphicsUtils.isMenuShortcutKeyDown(e),
                         e.isShiftDown());
+            }
+            if (deferPopup && table.getCellEditor() == editor) {
+                repostEvent(e);
             }
         }
 
@@ -2131,8 +2186,11 @@ public class BasicTableUI extends TableUI
 
         // Paint a gray well in place of the moving column.
         g.setColor(table.getParent().getBackground());
+        // The final pixel belongs to the grid line shared with the
+        // column on the right. Keep it visible when dragging to the left.
+        int grid = table.getShowVerticalLines() ? 1 : 0;
         g.fillRect(vacatedColumnRect.x, vacatedColumnRect.y,
-                   vacatedColumnRect.width, vacatedColumnRect.height);
+                   vacatedColumnRect.width - grid, vacatedColumnRect.height);
 
         // Move to the where the cell has been dragged.
         vacatedColumnRect.x += distance;

@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cli=$PWD/target/debug/unjw
+release=${1:-17}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -115,9 +116,9 @@ javac --release 17 -proc:none -d tools Mark.java Extra.java Inspect.java Later.j
 base=repo/sample/tools/1/tools-1
 jar cf "$base.jar" -C tools .
 echo '<project><groupId>sample</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
-javac --release 17 -cp "$base.jar" -processor sample.Inspect,sample.Later -d reference src/main/java/app/Main.java >expected
-cat >unjw.config.json <<'JSON'
-{"project":{"name":"app"},"compile":["--release","17"],
+javac --release "$release" -cp "$base.jar" -processor sample.Inspect,sample.Later -d reference src/main/java/app/Main.java >expected
+cat >unjw.config.json <<JSON
+{"project":{"name":"app"},"compile":["--release","$release"],
  "processors":["sample.Inspect","sample.Later"],
   "buildDependencies":{"sample:tools":{"version":"1","scope":"provided"}},
  "build":{"repositories":["repo"]}}
@@ -126,4 +127,4 @@ PATH="$work/empty" JAVA_HOME="$work/empty" "$cli" jar --offline >actual
 grep -E '^(ROUND|ITEM|TYPE|FIELD|WILDCARD) ' actual >log
 diff -u expected log
 jar tf build/app.jar | grep -qx 'app/Generated.class'
-echo 'PASS annotation selection, claiming, generated rounds, elements and types'
+echo "PASS annotation selection, claiming, generated rounds, elements and types --release $release"

@@ -200,6 +200,7 @@ pub(in crate::wasm::bytecode) const FIELDS: &[ValType] = &[
     ValType::I32, // suppress child painting for print and HTML layers
     PAYLOAD, // live ARGB pixels shared by Component.getGraphics contexts
     ValType::I32, // focus traversal keys disabled
+    PAYLOAD, // most recent pointer event while inside this component
 ];
 
 #[derive(Clone, Copy)]

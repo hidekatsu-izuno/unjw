@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cli=$PWD/target/debug/unjw
+release=${1:-25}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -52,7 +53,7 @@ public class Check extends AbstractProcessor {
 JAVA
 echo 'module library { exports lib.api; }' >libsrc/module-info.java
 echo 'package lib.api; public class Service {}' >libsrc/lib/api/Service.java
-javac --release 25 -proc:none -d library libsrc/module-info.java libsrc/lib/api/Service.java
+javac --release "$release" -proc:none -d library libsrc/module-info.java libsrc/lib/api/Service.java
 echo 'library' >library/lib/api/data.txt
 jar cf libs/other-name.jar -C library .
 echo 'module sample { requires library; }' >src/main/java/module-info.java
@@ -71,9 +72,9 @@ jar cf patch.jar -C patch .
 for path in libs library; do
     overlay=patch
     if [[ $path == library ]]; then overlay=patch.jar; fi
-    javac --release 25 -cp "$base.jar" --module-path "$path" --patch-module library=$overlay -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/module-info.java src/main/java/app/App.java >expected
+    javac --release "$release" -cp "$base.jar" --module-path "$path" --patch-module library=$overlay -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/module-info.java src/main/java/app/App.java >expected
     cat >unjw.config.json <<JSON
-{"project":{"name":"app"},"compile":["--release","25","--module-path","$path","--patch-module","library=$overlay"],
+{"project":{"name":"app"},"compile":["--release","$release","--module-path","$path","--patch-module","library=$overlay"],
  "processors":["probe.Check"],
   "buildDependencies":{"probe:tools":{"version":"1","scope":"provided"}},
  "build":{"repositories":["repo"]}}
@@ -82,4 +83,4 @@ JSON
     grep '^INPUT ' actual >log
     diff -u expected log
 done
-echo 'PASS modular and multi-release processor inputs'
+echo "PASS modular and multi-release processor inputs --release $release"

@@ -223,8 +223,14 @@ impl Display {
         let style_tmp = focus_tmp + 6;
         locals.extend([PAYLOAD; 6]);
         locals.extend([ValType::I32; 2]);
+        let entering_modal = locals.len() as u32 + 2;
+        locals.push(ValType::I32);
 
         c.extend([
+            W::LocalGet(0),
+            W::RefIsNull,
+            W::I32Eqz,
+            W::LocalSet(entering_modal),
             W::LocalGet(1),
             W::I32Eqz,
             W::If(BlockType::Empty),
@@ -300,6 +306,9 @@ impl Display {
             W::I32Or,
             W::LocalSet(tracking),
         ]);
+        c.extend([W::LocalGet(entering_modal), W::If(BlockType::Empty)]);
+        input::modal_exit(node, event, l, c)?;
+        c.push(W::End);
         custom::render(node, listener, tracking, l, c)?;
         assign_id(class, node, next_id, l, c);
         render(class, node, event, number, l, c)?;
@@ -552,12 +561,27 @@ impl Display {
             W::If(BlockType::Empty),
         ]);
         window::dispatch(node, 201, l, c)?;
-        c.extend([W::Else,W::LocalGet(op),W::I32Const(8),W::I32Eq,W::LocalGet(node),
+        c.extend([W::Else,W::LocalGet(op),W::I32Const(8),W::I32Eq,
+            W::LocalGet(op), W::I32Const(35), W::I32Eq, W::I32Or, W::LocalGet(node),
             W::RefTestNonNull(HeapType::Concrete(window)),W::I32And,W::If(BlockType::Empty),
             // The DOM already chose the pointer or keyboard target.
             W::LocalGet(node), W::GlobalSet(self.browser_activation),
             W::LocalGet(node), W::Call(virtual_call(Builtin::Desktop(Window),"toFront","()V",l)?),
-            NIL, W::GlobalSet(self.browser_activation), W::End]);
+            NIL, W::GlobalSet(self.browser_activation)]);
+        // A title click has no native control to receive focus. Restore the
+        // most recent owned Window if still visible, otherwise the frame.
+        c.extend([W::LocalGet(op), W::I32Const(35), W::I32Eq, W::If(BlockType::Empty),
+            W::LocalGet(node), cast(class), W::GlobalSet(self.auto_focus_window)]);
+        field(window, window::LAST_CHILD, node, c);
+        c.extend([W::LocalTee(focus_tmp), W::If(BlockType::Empty),
+            W::GlobalGet(self.roots), W::LocalSet(event),
+            W::Block(BlockType::Empty), W::Loop(BlockType::Empty),
+            W::LocalGet(event), W::RefIsNull, W::BrIf(1)]);
+        field(class, ID, event, c);
+        c.extend([W::LocalGet(focus_tmp), W::I32Eq, W::If(BlockType::Empty),
+            W::LocalGet(event), cast(class), W::GlobalSet(self.auto_focus_window), W::Br(2), W::End]);
+        field(class, NEXT, event, c);
+        c.extend([W::LocalSet(event), W::Br(0), W::End, W::End, W::End, W::End, W::End]);
         c.push(W::End);
         if self.applet {
             c.extend([
@@ -644,6 +668,8 @@ impl Display {
             W::End,
             W::End,
             W::End,
+            W::I32Const(0),
+            W::LocalSet(entering_modal),
             W::LocalGet(op),
             W::I32Const(12),
             W::I32Eq,

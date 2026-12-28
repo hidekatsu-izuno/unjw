@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cli=$PWD/target/debug/unjw
+release=${1:-17}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -112,9 +113,9 @@ base=repo/probe/tools/1/tools-1
 javac -proc:none --release 17 -d tools Check.java
 jar cf "$base.jar" -C tools .
 echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
-javac --release 17 --module-source-path src/main/java -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/*/module-info.java src/main/java/*/*/*.java >expected
-cat >unjw.config.json <<'JSON'
-{"project":{"name":"app"},"compile":["--release","17","--module-source-path","src/main/java"],
+javac --release "$release" --module-source-path src/main/java -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/*/module-info.java src/main/java/*/*/*.java >expected
+cat >unjw.config.json <<JSON
+{"project":{"name":"app"},"compile":["--release","$release","--module-source-path","src/main/java"],
  "processors":["probe.Check"],
   "buildDependencies":{"probe:tools":{"version":"1"}},
  "build":{"repositories":["repo"]}}
@@ -132,7 +133,7 @@ done
 # Initial source names are reserved globally, even when the other
 # module is unreadable and cannot supply the unresolved annotation.
 echo 'package shared; public @interface Late {}' >src/main/java/right/shared/Late.java
-if javac -J-Duser.language=en --release 17 --module-source-path src/main/java -processorpath "$base.jar" \
+if javac -J-Duser.language=en --release "$release" --module-source-path src/main/java -processorpath "$base.jar" \
     -processor probe.Check -d conflict src/main/java/*/module-info.java src/main/java/*/*/*.java >expected 2>ref.err; then
     exit 1
 fi
@@ -144,4 +145,4 @@ fi
 grep '^MOD ' actual >log || { cat actual.err; exit 1; }
 diff -u expected log || { cat actual.err; exit 1; }
 grep -q 'cannot find symbol' actual.err
-echo 'PASS module-scoped lookup, processor selection, generation and resources'
+echo "PASS module-scoped lookup, processor selection, generation and resources --release $release"

@@ -42,6 +42,55 @@ pub(in crate::wasm::bytecode::bean_validation) struct Executable {
     defaults: Option<Vec<String>>,
 }
 
+impl Executable {
+    fn xml_slot(
+        &self,
+        catalog: &crate::wasm::validation_xml::MappingCatalog,
+    ) -> Option<(i32, bool)> {
+        if self.getter
+            && let Some(getters) = catalog.getters.get(&self.owner)
+            && let Some(key) = property(&self.name, &format!("(){}", self.result.ty))
+            && let Some(slot) = getters.get(&key)
+        {
+            return Some(*slot);
+        }
+        let methods = catalog.methods.get(&self.owner)?;
+        let mut key = String::from(if self.ctor { "<init>" } else { &self.name });
+        key.push('(');
+        for parameter in &self.params {
+            key.push_str(&parameter.ty);
+        }
+        key.push(')');
+        methods.get(&key).copied()
+    }
+
+    // A missing entry restores annotations only when the bean permits them.
+    // The same choice applies to executable descriptors and invocation checks.
+    fn skip_inactive<R: Read + Seek>(
+        &self,
+        source: Builtin,
+        l: &mut Linker<R>,
+        c: &mut Code,
+    ) -> Result<()> {
+        let Some(mapped) = self.mapped else {
+            return Ok(());
+        };
+        mapping_flag(&self.owner, source, l, c)?;
+        let catalog = mappings::catalog(l)?;
+        if (mapped || !catalog.annotation_suppressed.contains(&self.owner))
+            && let Some(slot) = self.xml_slot(&catalog)
+        {
+            member_choice(slot, source, l, c)?;
+            c.push(W::I32And);
+        }
+        if mapped {
+            c.push(W::I32Eqz);
+        }
+        c.push(W::BrIf(0));
+        Ok(())
+    }
+}
+
 pub(in crate::wasm::bytecode::bean_validation) fn plan<R: Read + Seek>(
     l: &mut Linker<R>,
 ) -> Result<(custom::Registry, Vec<Executable>, sequence::Sequences)> {
@@ -114,7 +163,15 @@ pub(in crate::wasm::bytecode::bean_validation) fn collect<R: Read + Seek>(
                 .push(i);
         }
         let mut shared = vec![false; plain.len()];
+        let catalog = mappings::catalog(l)?;
         configured.retain(|method| {
+            // An identical declaration can still disappear when an XML bean
+            // suppresses annotations and this member is left out.
+            if catalog.annotation_suppressed.contains(&method.owner)
+                && method.xml_slot(&catalog).is_some()
+            {
+                return true;
+            }
             if registry.has_overrides()
                 && method
                     .params
@@ -316,7 +373,24 @@ fn collect_variant<R: Read + Seek>(
                 .chain([&result])
                 .any(|part| sequences.invalid_conversions(&part.rules, &part.targets))
             {
-                registry.invalid.insert(owner.clone());
+                let catalog = mappings::catalog(l)?;
+                let choice = getter
+                    .as_ref()
+                    .and_then(|key| catalog.getters.get(owner)?.get(key))
+                    .or_else(|| {
+                        let entries = catalog.methods.get(owner)?;
+                        let args = m.descriptor.split_once(')')?.0;
+                        entries.get(&format!("{}{args})", m.name))
+                    });
+                if let Some(&choice) = choice
+                    && (registry.mapped || !catalog.annotation_suppressed.contains(owner))
+                {
+                    registry
+                        .invalid_members
+                        .insert((owner.clone(), registry.mapped, choice));
+                } else {
+                    registry.invalid.insert(owner.clone());
+                }
             }
             if !metadata && ctor {
                 continue;
@@ -477,13 +551,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
             )?));
         }
         c.extend([W::I32Eqz, W::BrIf(0)]);
-        if let Some(mapped) = method.mapped {
-            mapping_flag(&method.owner, B(BeanInfoImpl), l, c)?;
-            if mapped {
-                c.push(W::I32Eqz);
-            }
-            c.push(W::BrIf(0));
-        }
+        method.skip_inactive(B(BeanInfoImpl), l, c)?;
         method.skip_overrides(l, c, |c| field(class, 0, 0, c))?;
         if matches!(query, Query::Methods) {
             c.extend([

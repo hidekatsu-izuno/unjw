@@ -2750,6 +2750,10 @@ public abstract class JComponent extends Container implements Serializable,
                 }
                 revalidate();
             }
+            // A validate root (e.g. JTextField) cannot lay out its own bounds.
+            if (isValidateRoot() && getParent() instanceof JComponent parent) {
+                parent.revalidate();
+            }
         }
     }
 

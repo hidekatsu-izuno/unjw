@@ -493,7 +493,42 @@ public class HTMLEditorKit extends StyledEditorKit implements Accessible {
      * @return the command list
      */
     public Action[] getActions() {
-        return TextAction.augmentList(super.getActions(), defaultActions);
+        Action[] actions = super.getActions();
+        for (int i = 0; i < actions.length; i++) {
+            if (deletePrevCharAction.equals(actions[i].getValue(Action.NAME))) {
+                actions[i] = new DeletePreviousAction(actions[i]);
+                break;
+            }
+        }
+        return TextAction.augmentList(actions, defaultActions);
+    }
+
+    @SuppressWarnings("serial")
+    private static class DeletePreviousAction extends TextAction {
+        private final Action delegate;
+
+        DeletePreviousAction(Action delegate) {
+            super(deletePrevCharAction);
+            this.delegate = delegate;
+        }
+
+        public void actionPerformed(ActionEvent event) {
+            JTextComponent c = getTextComponent(event);
+            if (c != null && c.isEditable() && c.getDocument() instanceof HTMLDocument doc
+                    && c.getSelectionStart() == c.getSelectionEnd()) {
+                int dot = c.getCaretPosition();
+                // The newline ending a cell belongs to its structure. Cross
+                // that boundary before deleting any text in the previous cell.
+                if (dot > 0 && doc.getParagraphElement(dot).getStartOffset() == dot) {
+                    Element previous = doc.tableCellAt(dot - 1);
+                    if (previous != null && previous.getEndOffset() == dot) {
+                        c.setCaretPosition(dot - 1);
+                        return;
+                    }
+                }
+            }
+            delegate.actionPerformed(event);
+        }
     }
 
     /**

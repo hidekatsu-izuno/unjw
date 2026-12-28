@@ -30,6 +30,7 @@ import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dialog;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Frame;
 import java.awt.Insets;
 import java.awt.LayoutManager;
@@ -523,7 +524,21 @@ public class MetalRootPaneUI extends BasicRootPaneUI
             JRootPane root = (JRootPane) parent;
 
             if(root.getContentPane() != null) {
-                cpd = root.getContentPane().getMinimumSize();
+                Container content = root.getContentPane();
+                cpd = content.getMinimumSize();
+                // FlowLayout's single-row minimum prevents wrapping during a resize.
+                if (!content.isMinimumSizeSet() && content.getLayout() instanceof FlowLayout flow
+                        && flow.getClass() == FlowLayout.class) {
+                    int widest = 0;
+                    for (Component child : content.getComponents()) {
+                        if (child.isVisible()) {
+                            widest = Math.max(widest, child.getMinimumSize().width);
+                        }
+                    }
+                    Insets insets = content.getInsets();
+                    cpd = new Dimension(Math.min(cpd.width,
+                            widest + insets.left + insets.right + 2 * flow.getHgap()), cpd.height);
+                }
             } else {
                 cpd = root.getSize();
             }

@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cli=$PWD/target/debug/unjw
+release=${1:-17}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -48,10 +49,10 @@ base=repo/probe/tools/1/tools-1
 javac -proc:none --release 17 -d tools Check.java
 jar cf "$base.jar" -C tools .
 echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
-if javac --release 17 -Aflag -Akey=a=b -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/app/Main.java >expected 2>diagnostics; then exit 1; fi
+if javac --release "$release" -Aflag -Akey=a=b -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/app/Main.java >expected 2>diagnostics; then exit 1; fi
 grep -q 'expected failure' diagnostics
-cat >unjw.config.json <<'JSON'
-{"project":{"name":"app"},"compile":["--release","17","-Aflag","-Akey=a=b"],
+cat >unjw.config.json <<JSON
+{"project":{"name":"app"},"compile":["--release","$release","-Aflag","-Akey=a=b"],
  "processors":["probe.Check"],
   "buildDependencies":{"probe:tools":{"version":"1"}},
  "build":{"repositories":["repo"]}}
@@ -61,4 +62,4 @@ grep -q 'expected failure' actual || { cat actual; exit 1; }
 grep '^ERR ' actual >log
 diff -u expected log
 test ! -e build/app.jar
-echo 'PASS processor options, Filer collisions and failed final round'
+echo "PASS processor options, Filer collisions and failed final round --release $release"

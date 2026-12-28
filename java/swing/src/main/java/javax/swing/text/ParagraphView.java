@@ -327,6 +327,15 @@ public class ParagraphView extends FlowView implements TabExpander {
     protected boolean flipEastAndWestAtEnds(int position,
                                             Position.Bias bias) {
         Document doc = getDocument();
+        // Wrapped rows follow the paragraph's base direction, even when
+        // its first run (for example Hebrew in an LTR pane) is reversed.
+        Object direction = getElement().getAttributes().getAttribute(TextAttribute.RUN_DIRECTION);
+        if (!(direction instanceof Boolean)) {
+            direction = doc.getProperty(TextAttribute.RUN_DIRECTION);
+        }
+        if (direction instanceof Boolean rtl) {
+            return rtl;
+        }
         position = getStartOffset();
         return !AbstractDocument.isLeftToRight(doc, position, position + 1);
     }
@@ -726,6 +735,12 @@ public class ParagraphView extends FlowView implements TabExpander {
             }
         }
         r.minimum = Math.max(r.minimum, (int) min);
+        // The logical view measures the text without the extra inset
+        // that Row applies to the first line during layout.
+        if (axis == X_AXIS && firstLineIndent > 0) {
+            r.preferred = (int) Math.min(Integer.MAX_VALUE,
+                    (long) r.preferred + firstLineIndent);
+        }
         r.preferred = Math.max(r.minimum, r.preferred);
         r.maximum = Math.max(r.preferred, r.maximum);
 

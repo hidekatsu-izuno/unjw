@@ -1,0 +1,16 @@
+<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+  <bean class="example.ValidationMappingExecutableSelectionProbe$Service">
+    <field name="name"><constraint annotation="jakarta.validation.constraints.NotNull"/></field>
+    <getter name="name"><constraint annotation="jakarta.validation.constraints.NotBlank"/></getter>
+    <constructor><parameter type="int"><constraint annotation="jakarta.validation.constraints.Positive"/></parameter></constructor>
+    <method name="use"><parameter type="int"><constraint annotation="jakarta.validation.constraints.Positive"/></parameter></method>
+    <method name="use"><parameter type="java.lang.String"><constraint annotation="jakarta.validation.constraints.NotBlank"/></parameter></method>
+  </bean>
+  <bean class="example.ValidationMappingExecutableSelectionProbe$Annotated" ignore-annotations="false">
+    <getter name="code" ignore-annotations="true"><constraint annotation="jakarta.validation.constraints.NotBlank"/></getter>
+    <method name="echo" ignore-annotations="true"><return-value><constraint annotation="jakarta.validation.constraints.NotBlank"/></return-value></method>
+  </bean>
+  <bean class="example.ValidationMappingExecutableSelectionProbe$Invalid">
+    <method name="submit"><parameter type="java.lang.String"><convert-group to="example.ValidationMappingExecutableSelectionProbe$Later"/></parameter></method>
+  </bean>
+</constraint-mappings>

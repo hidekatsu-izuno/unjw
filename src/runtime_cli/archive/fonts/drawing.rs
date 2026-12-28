@@ -51,6 +51,35 @@ pub(super) fn mask(
     Some(pixels)
 }
 
+// Match the integer stepping in desktop/image/line.rs. Clip the major axis
+// before iterating and round ties toward the endpoint even for negative slopes.
+pub(super) fn polygon_edge(
+    pixels: &mut [u8],
+    width: i32,
+    height: i32,
+    (x, y): (i32, i32),
+    (u, v): (i32, i32),
+) {
+    let steep = y.abs_diff(v) > x.abs_diff(u);
+    let (a, b, end, other, limit) = if steep {
+        (y, x, v, u, height)
+    } else {
+        (x, y, u, v, width)
+    };
+    let major = u64::from(a.abs_diff(end));
+    let minor = u64::from(b.abs_diff(other));
+    let sign = if other < b { -1 } else { 1 };
+    for pos in a.min(end).max(0)..=a.max(end).min(limit - 1) {
+        let step = u64::from(pos.abs_diff(a));
+        let offset = (step * minor + major / 2) / major.max(1);
+        let across = (i64::from(b) + sign * offset as i64) as i32;
+        let (col, row) = if steep { (across, pos) } else { (pos, across) };
+        if (0..width).contains(&col) && (0..height).contains(&row) {
+            pixels[(row * width + col) as usize] = 255;
+        }
+    }
+}
+
 pub(super) fn line(canvas: &mut Canvas<'_>, paint: &Paint, x: i32, y: i32, w: i32, h: i32) {
     // Skia's hairline spans are half-open, while Java includes both
     // endpoints. Place samples at pixel centers and fill both caps.

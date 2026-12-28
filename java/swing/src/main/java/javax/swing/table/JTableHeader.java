@@ -719,7 +719,14 @@ public class JTableHeader extends JComponent implements TableColumnModelListener
       *                 no column is being dragged
       */
     public void setDraggedColumn(TableColumn aColumn) {
+        boolean dragChanged = (draggedColumn == null) != (aColumn == null);
         draggedColumn = aColumn;
+        if (dragChanged && table != null && table.getAutoResizeMode() == JTable.AUTO_RESIZE_OFF
+                && table.getParent() instanceof javax.swing.JViewport viewport
+                && table.getPreferredSize().width < viewport.getWidth()) {
+            viewport.doLayout();
+            viewport.repaint();
+        }
     }
 
     /**

@@ -428,6 +428,12 @@ public class BasicHTML {
          * a custom font or color.
          */
         private void setFontAndColor(Font font, Color fg) {
+            // The CSS family name alone cannot recreate a font loaded
+            // with Font.createFont and not registered with the system.
+            if (font != null) {
+                getStyleSheet().getStyle(StyleContext.DEFAULT_STYLE)
+                        .addAttribute("FONT_ATTRIBUTE_KEY", font);
+            }
             getStyleSheet().addRule(sun.swing.SwingUtilities2.
                                     displayPropertiesToCSS(font,fg));
         }

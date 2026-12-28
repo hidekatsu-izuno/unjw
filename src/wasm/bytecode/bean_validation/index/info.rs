@@ -139,7 +139,7 @@ fn describe<R: Read + Seek>(caller: u32, l: &mut Linker<R>, c: &mut Code) -> Res
             if m.constraints.is_empty() && m.targets.is_empty() {
                 continue;
             }
-            let guarded = guard_field(bean.mapped, &bean.name, &m, l, c)?;
+            let guarded = guard_member(bean.mapped, &bean.name, &m, l, c)?;
             let name = concat::word(&m.name, l);
             c.extend([
                 W::LocalGet(BY_NAME),

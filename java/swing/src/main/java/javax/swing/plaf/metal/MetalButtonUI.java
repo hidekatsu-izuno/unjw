@@ -220,8 +220,7 @@ public class MetalButtonUI extends BasicButtonUI {
         }
 
         g.setColor(getFocusColor());
-        g.drawRect((focusRect.x-1), (focusRect.y-1),
-                  focusRect.width+1, focusRect.height+1);
+        MetalUtils.drawFocusRect(g, focusRect, b.getSize());
 
     }
 

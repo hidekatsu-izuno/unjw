@@ -50,6 +50,8 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
+import javax.swing.CellRendererPane;
+import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JMenu;
 import javax.swing.LookAndFeel;
@@ -59,6 +61,7 @@ import javax.swing.UIManager;
 import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.InsetsUIResource;
 import javax.swing.plaf.basic.BasicLookAndFeel;
+import javax.swing.table.TableCellRenderer;
 
 import sun.awt.AppContext;
 import sun.awt.SunToolkit;
@@ -401,8 +404,9 @@ public class SynthLookAndFeel extends BasicLookAndFeel {
                           (!subregion && c.isOpaque())) {
             // The check mark represents the cell value. Its SELECTED
             // state is independent of the table's selection background.
-            g.setColor(!subregion && c instanceof SynthTableUI.SynthBooleanTableCellRenderer
-                    ? c.getBackground() : style.getColor(state, ColorType.BACKGROUND));
+            boolean checkCell = !subregion && c instanceof JCheckBox
+                    && c instanceof TableCellRenderer && c.getParent() instanceof CellRendererPane;
+            g.setColor(checkCell ? c.getBackground() : style.getColor(state, ColorType.BACKGROUND));
             g.fillRect(x, y, width, height);
         }
     }

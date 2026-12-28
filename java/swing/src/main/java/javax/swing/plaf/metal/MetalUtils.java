@@ -42,6 +42,16 @@ import sun.swing.ImageIconUIResource;
 
 class MetalUtils {
 
+    // Tight empty borders can leave no room outside the label. Clip the
+    // coordinates, not the painted outline, so all four sides stay visible.
+    static void drawFocusRect(Graphics g, Rectangle label, Dimension size) {
+        int x = Math.max(0, label.x - 1);
+        int y = Math.max(0, label.y - 1);
+        int right = Math.min(size.width - 1, label.x + label.width);
+        int bottom = Math.min(size.height - 1, label.y + label.height);
+        g.drawRect(x, y, right - x, bottom - y);
+    }
+
     static void drawFlush3DBorder(Graphics g, Rectangle r) {
         drawFlush3DBorder(g, r.x, r.y, r.width, r.height);
     }

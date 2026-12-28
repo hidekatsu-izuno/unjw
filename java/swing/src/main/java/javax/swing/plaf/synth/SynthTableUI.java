@@ -211,19 +211,28 @@ public class SynthTableUI extends BasicTableUI
         table.addPropertyChangeListener(this);
     }
 
+    private void restoreRenderer(Class<?> type, TableCellRenderer renderer) {
+        // JTable.updateUI updated the current Synth renderers, not the ones
+        // kept here. Refresh the restored UI defaults, including text hints.
+        if (renderer instanceof UIResource && renderer instanceof JComponent component) {
+            component.updateUI();
+        }
+        table.setDefaultRenderer(type, renderer);
+    }
+
     /**
      * {@inheritDoc}
      */
     @Override
     protected void uninstallDefaults() {
-        table.setDefaultRenderer(Date.class, dateRenderer);
-        table.setDefaultRenderer(Number.class, numberRenderer);
-        table.setDefaultRenderer(Double.class, doubleRender);
-        table.setDefaultRenderer(Float.class, floatRenderer);
-        table.setDefaultRenderer(Icon.class, iconRenderer);
-        table.setDefaultRenderer(ImageIcon.class, imageIconRenderer);
-        table.setDefaultRenderer(Boolean.class, booleanRenderer);
-        table.setDefaultRenderer(Object.class, objectRenderer);
+        restoreRenderer(Date.class, dateRenderer);
+        restoreRenderer(Number.class, numberRenderer);
+        restoreRenderer(Double.class, doubleRender);
+        restoreRenderer(Float.class, floatRenderer);
+        restoreRenderer(Icon.class, iconRenderer);
+        restoreRenderer(ImageIcon.class, imageIconRenderer);
+        restoreRenderer(Boolean.class, booleanRenderer);
+        restoreRenderer(Object.class, objectRenderer);
 
         if (table.getTransferHandler() instanceof UIResource) {
             table.setTransferHandler(null);

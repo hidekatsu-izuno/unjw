@@ -41,7 +41,7 @@ pub(crate) struct TypeParameter {
 
 pub(crate) fn class(signature: &str) -> Option<ClassSignature> {
     let mut input = Parser(signature);
-    let parameters = input.parameters()?;
+    let parameters = input.parameters(|_| {})?;
     let mut parents = vec![input.ty(0)?];
     while !input.0.is_empty() {
         parents.push(input.ty(0)?);
@@ -60,7 +60,7 @@ pub(crate) fn field(signature: &str) -> Option<Type> {
 
 pub(crate) fn method(signature: &str) -> Option<MethodSignature> {
     let mut input = Parser(signature);
-    let parameters = input.parameters()?;
+    let parameters = input.parameters(|_| {})?;
     input.take('(').then_some(())?;
     let mut formals = Vec::new();
     while !input.take(')') {
@@ -84,6 +84,14 @@ pub(crate) fn method(signature: &str) -> Option<MethodSignature> {
     })
 }
 
+/// Index of each parameter's first declared bound in a type annotation.
+/// The JVM reserves index zero even for an empty class bound (T::LI;).
+pub(crate) fn first_bound_indices(signature: &str) -> Option<Vec<u8>> {
+    let mut indices = Vec::new();
+    Parser(signature).parameters(|class_bound| indices.push(u8::from(!class_bound)))?;
+    Some(indices)
+}
+
 struct Parser<'a>(&'a str);
 
 impl<'a> Parser<'a> {
@@ -103,14 +111,16 @@ impl<'a> Parser<'a> {
         (!name.is_empty()).then_some(name)
     }
 
-    fn parameters(&mut self) -> Option<Vec<TypeParameter>> {
+    fn parameters(&mut self, mut note_bound: impl FnMut(bool)) -> Option<Vec<TypeParameter>> {
         let mut parameters = Vec::new();
         if self.take('<') {
             while !self.take('>') {
                 let name = self.name()?.into();
                 self.take(':').then_some(())?;
                 let mut bounds = Vec::new();
-                if self.0.starts_with(['L', 'T', '[']) {
+                let has_class_bound = self.0.starts_with(['L', 'T', '[']);
+                note_bound(has_class_bound);
+                if has_class_bound {
                     bounds.push(self.ty(0)?);
                 }
                 while self.take(':') {

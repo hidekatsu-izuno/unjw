@@ -591,6 +591,13 @@ public class GlyphView extends View implements TabableView, Cloneable {
             }
             return painter.getSpan(this, p0, p1, expander, this.x);
         case View.Y_AXIS:
+            // Applying a font through the last visible character can leave
+            // the document terminator alone in a run with the default font.
+            // Only an otherwise empty row needs that run's line height.
+            if (p0 == getDocument().getLength() && getDocument() instanceof StyledDocument &&
+                    getParent() instanceof ParagraphView.Row row && row.getViewCount() > 1) {
+                return 0;
+            }
             float h = painter.getHeight(this);
             if (isSuperscript()) {
                 h += h/3;

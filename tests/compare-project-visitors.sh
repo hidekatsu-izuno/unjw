@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 cli=$PWD/target/debug/unjw
+release=${1:-17}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
@@ -120,9 +121,9 @@ jar cf "$base.jar" -C tools .
 echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
 jar cf supplied.jar -C supplied .
 for source in supplied supplied.jar; do
-javac --release 17 --source-path "$source" -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/app/Main.java >expected
+javac --release "$release" --source-path "$source" -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/app/Main.java >expected
 cat >unjw.config.json <<JSON
-{"project":{"name":"app"},"compile":["--release","17","--source-path","$source"],
+{"project":{"name":"app"},"compile":["--release","$release","--source-path","$source"],
  "processors":["probe.Check"],
   "buildDependencies":{"probe:tools":{"version":"1"}},
  "build":{"repositories":["repo"]}}
@@ -134,4 +135,4 @@ jar tf build/app.jar >entries
 grep -qx 'helper/Support.class' entries
 if grep -qx 'helper/Unused.class' entries; then exit 1; fi
 done
-echo 'PASS element, type and annotation value visitors and generated type recovery'
+echo "PASS element, type and annotation value visitors and generated type recovery --release $release"

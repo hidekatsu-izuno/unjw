@@ -826,6 +826,12 @@ final class ProcessorModel implements Elements, Types {
         String target=node.kind.name();
         for (int i=node.annotations.size()-1;i>=0;i--) {
             Use use=(Use)node.annotations.get(i);
+            // Record annotations are not visible until the declaration's
+            // @Target is known. Keep their original position for re-entry.
+            if (use.type.unresolved && (node instanceof Component || node.componentMember)) {
+                node.annotations.remove(i);
+                continue;
+            }
             for (AnnotationMirror meta : use.type.annotations) {
                 if (!meta.getAnnotationType().toString().equals("java.lang.annotation.Target")) continue;
                 for (AnnotationValue v : meta.getElementValues().values()) {
@@ -849,6 +855,10 @@ final class ProcessorModel implements Elements, Types {
         Deferred(Node n,Annotated t,String[] p,Use u) { node=n; target=t; parts=p; use=u; }
     }
     final List<Deferred> deferred=new ArrayList<>();
+    // Until all annotation types exist, keep the source order before
+    // @Target separates declarations from type uses. Record members share
+    // the same source use but need independent target filtering.
+    final Map<Node,List<AnnotationMirror>> pendingAnnotations=new LinkedHashMap<>();
     final Map<Mod,Map<String,Decl>> errors=new HashMap<>();
     Use annotation(Node node,Annotated target,String[] parts,int position) {
         Mod site=context(node);
@@ -884,22 +894,41 @@ final class ProcessorModel implements Elements, Types {
         return new Use(external(site,name,ElementKind.ANNOTATION_TYPE),parts);
     }
     void resolveDeferred() {
-        Set<Node> changed=new LinkedHashSet<>();
+        Map<Use,Use> resolvedUses=new HashMap<>();
         for (int i=deferred.size()-1;i>=0;i--) {
             Deferred d=deferred.get(i);
             Decl resolved=(Decl)getTypeElement(context(d.node),d.parts[0]);
             if (resolved==null) continue;
-            int pos=d.target.annotations.indexOf(d.use);
-            if (pos>=0) {
-                d.target.annotations.set(pos,new Use(resolved,d.parts));
-                if (d.target==d.node) changed.add(d.node);
+            Use replacement=new Use(resolved,d.parts);
+            if (d.target==d.node) resolvedUses.put(d.use,replacement);
+            else {
+                int pos=d.target.annotations.indexOf(d.use);
+                if (pos>=0) d.target.annotations.set(pos,replacement);
             }
             deferred.remove(i);
         }
-        for (Node node : changed) {
+        if (resolvedUses.isEmpty()) return;
+        List<Node> completed=new ArrayList<>();
+        for (Node node : pendingAnnotations.keySet()) {
+            List<AnnotationMirror> original=pendingAnnotations.get(node);
+            boolean changed=false, unresolved=false;
+            for (int i=0;i<original.size();i++) {
+                Use use=(Use)original.get(i);
+                Use replacement=resolvedUses.get(use);
+                if (replacement!=null) {
+                    original.set(i,replacement);
+                    changed=true;
+                } else if (use.type.unresolved) unresolved=true;
+            }
+            if (!changed) continue;
+            node.annotations.clear();
+            node.annotations.addAll(original);
+            node.typeUses.clear();
             groupRepeated(node);
             separateTypeUses(node);
+            if (!unresolved) completed.add(node);
         }
+        for (Node node : completed) pendingAnnotations.remove(node);
     }
 
     void clearRound() { roots.clear(); annotated.clear(); }
@@ -1082,6 +1111,12 @@ final class ProcessorModel implements Elements, Types {
         }
         nodes.addAll(generatedMembers);
         for (Node node : nodes) {
+            for (AnnotationMirror a : node.annotations) {
+                if (((Use)a).type.unresolved) {
+                    pendingAnnotations.put(node,new ArrayList<>(node.annotations));
+                    break;
+                }
+            }
             groupRepeated(node);
             separateTypeUses(node);
         }

@@ -1707,7 +1707,8 @@ public class CSS implements Serializable {
          */
         CSS.Attribute[] cssAttrList = getCssAttribute(key);
 
-        if (cssAttrList == null || htmlAttrValue == null) {
+        if (cssAttrList == null || htmlAttrValue == null ||
+                (key == HTML.Attribute.BACKGROUND && htmlAttrValue.isBlank())) {
             return;
         }
         for (Attribute cssAttr : cssAttrList) {

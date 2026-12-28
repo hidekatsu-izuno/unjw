@@ -334,6 +334,16 @@ pub(in crate::wasm::bytecode::desktop::widgets) fn receive<R: Read + Seek>(
         If(E),
     ]);
     put(win, current, window::RECENT, LocalGet(node), c);
+    // Retain the ID, not a reference to a potentially disposed owned window.
+    put(win, current, window::LAST_CHILD, I32Const(0), c);
+    field(win, window::BARE, current, c);
+    c.push(If(E));
+    field(win, window::OWNER, current, c);
+    c.extend([RefIsNull, I32Eqz, If(E)]);
+    field(win, window::OWNER, current, c);
+    c.push(cast(win));
+    field(win, ID, current, c);
+    c.extend([store(win, window::LAST_CHILD), End, End]);
     c.extend([
         End,
         LocalGet(current),
