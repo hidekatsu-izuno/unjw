@@ -21,6 +21,15 @@ public class ValidationMappingSelectionProbe {
     static ByteArrayInputStream stream(String xml) {
         return new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8));
     }
+    static class Documents {
+        static InputStream inline() {
+            return stream("""
+<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+  <bean class="example.ValidationMappingSelectionProbe$Inline"><field name="value"><constraint annotation="jakarta.validation.constraints.NotNull"/></field></bean>
+</constraint-mappings>
+""");
+        }
+    }
     static void show(Validator v) {
         for (Object bean : new Object[]{new First(), new Second(), new Extra(), new Inline(), new Mixed()}) {
             var descriptor = v.getConstraintsForClass(bean.getClass());
@@ -54,11 +63,7 @@ public class ValidationMappingSelectionProbe {
   </bean>
 </constraint-mappings>
 """);
-        var addition = stream("""
-<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
-  <bean class="example.ValidationMappingSelectionProbe$Inline"><field name="value"><constraint annotation="jakarta.validation.constraints.NotNull"/></field></bean>
-</constraint-mappings>
-""");
+        var addition = Documents.inline();
         try (var xml = ValidationMappingSelectionProbe.class.getResourceAsStream("/META-INF/optional.xml");
              var defaults = Validation.byDefaultProvider().configure().buildValidatorFactory();
              var partial = Validation.byDefaultProvider().configure().ignoreXmlConfiguration()

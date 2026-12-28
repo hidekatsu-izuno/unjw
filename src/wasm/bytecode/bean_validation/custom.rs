@@ -28,10 +28,11 @@ struct Definition {
 #[derive(Default)]
 pub(super) struct Registry {
     definitions: BTreeMap<String, Definition>,
-    overridden: std::collections::BTreeSet<String>,
+    direct_slots: BTreeMap<String, usize>,
+    overridden: BTreeMap<String, std::collections::BTreeSet<usize>>,
     replacements: BTreeMap<String, Vec<String>>,
     extended: std::collections::BTreeSet<String>,
-    pub(super) mapped: bool,
+    pub(super) mapped: std::cell::Cell<bool>,
     catalog: metadata::Catalog,
     pub(super) messages: messages::Messages,
     pub(super) extractors: extractor::Extractors,
@@ -46,7 +47,7 @@ pub(super) struct Registry {
     pub(super) invalid: std::collections::BTreeSet<String>,
     // Declaration errors belonging to selectable executables must follow
     // the factory's choice, even when reported by a bean metadata query.
-    pub(super) invalid_members: std::collections::BTreeSet<(String, bool, (i32, bool))>,
+    pub(super) invalid_members: std::collections::BTreeSet<(String, i32, (i32, bool))>,
 }
 
 #[derive(Clone, Copy)]
@@ -98,7 +99,7 @@ impl Registry {
         l: &mut Linker<R>,
         c: &mut Code,
     ) -> Result<()> {
-        for (name, mapped, choice) in &self.invalid_members {
+        for (name, variant, choice) in &self.invalid_members {
             let ty = l.classes.load(name)?;
             c.extend([
                 W::Call(l.class_mirror(ty).1),
@@ -111,9 +112,9 @@ impl Registry {
                 )?),
             ]);
             index::mapping_flag(name, B(Engine), l, c)?;
-            index::member_choice(*choice, B(Engine), l, c)?;
+            index::executable_choice(*choice, *variant, B(Engine), l, c)?;
             c.push(W::I32And);
-            if !mapped {
+            if *variant == 0 {
                 c.push(W::I32Eqz);
             }
             c.extend([W::I32And, W::If(EMPTY)]);
@@ -183,7 +184,7 @@ impl Registry {
         Ok(())
     }
     pub(super) fn apply_definitions(&mut self, spec: &crate::wasm::validation_xml::Settings) {
-        for (name, settings) in &spec.definitions {
+        for (position, (name, settings)) in spec.definitions.iter().enumerate() {
             let key = format!("L{name};");
             if key.starts_with(index::PREFIX) {
                 if settings.include {
@@ -194,7 +195,7 @@ impl Registry {
                 }
                 self.replacements
                     .insert(key.clone(), settings.validators.clone());
-                self.overridden.insert(key);
+                self.overridden.entry(key).or_default().insert(position);
                 continue;
             }
             let Some(def) = self.definitions.get_mut(&key) else {
@@ -208,9 +209,14 @@ impl Registry {
             names.extend(settings.validators.iter().cloned());
             if def.validators != names {
                 def.mapped_validators = Some(names);
-                self.overridden.insert(key);
+                self.overridden.entry(key).or_default().insert(position);
             }
         }
+        self.direct_slots = self
+            .overridden
+            .iter()
+            .map(|(name, slots)| (name.clone(), *slots.first().unwrap()))
+            .collect();
         self.include_compositions();
     }
 
@@ -218,16 +224,41 @@ impl Registry {
         !self.overridden.is_empty()
     }
 
-    pub(super) fn affected(
+    // An annotation with its own replacement follows that definition.
+    // A purely composed annotation uses a representative slot for its ID.
+    fn definition_slot(&self, rule: &index::Rule) -> Option<usize> {
+        self.direct_slots
+            .get(&rule.descriptor)
+            .copied()
+            .or_else(|| self.overridden.get(&rule.descriptor)?.first().copied())
+    }
+
+    // Emit the two validator paths only for a constraint whose validator
+    // list changes. Metadata uses the same slot as the validation call.
+    pub(super) fn selected<R: Read + Seek>(
         &self,
-        rules: &[index::Rule],
-        targets: &[container::TargetRules],
-    ) -> bool {
-        self.has_overrides()
-            && rules
-                .iter()
-                .chain(targets.iter().flat_map(|t| t.constraints.iter()))
-                .any(|a| self.overridden.contains(&a.descriptor))
+        rule: &index::Rule,
+        source: Builtin,
+        result: BlockType,
+        l: &mut Linker<R>,
+        c: &mut Code,
+        emit: impl Fn(&mut Linker<R>, &mut Code) -> Result<()>,
+    ) -> Result<()> {
+        let Some(slot) = self.definition_slot(rule) else {
+            return emit(l, c);
+        };
+        let catalog = index::mappings::catalog(l)?;
+        let offset = catalog.positions.len() + catalog.member_defaults.len();
+        index::factory_flag(Some(((offset + slot) as i32, true)), source, l, c)?;
+        c.push(W::If(result));
+        let saved = self.mapped.replace(true);
+        emit(l, c)?;
+        c.push(W::Else);
+        self.mapped.set(false);
+        emit(l, c)?;
+        self.mapped.set(saved);
+        c.push(W::End);
+        Ok(())
     }
 
     pub(super) fn descriptor_id<'a>(&self, a: &'a index::Rule) -> RuleId<'a> {
@@ -266,14 +297,14 @@ impl Registry {
     }
 
     fn validators(&self, a: &RuntimeAnnotation) -> Option<&[String]> {
-        if self.mapped
+        if self.mapped.get()
             && let Some(values) = self.replacements.get(&a.descriptor)
         {
             return Some(values);
         }
         self.definitions
             .get(&a.descriptor)
-            .map(|d| d.validators(self.mapped))
+            .map(|d| d.validators(self.mapped.get()))
     }
     fn validator<R: Read + Seek>(
         &self,
@@ -294,13 +325,8 @@ impl Registry {
         };
         let validator = Builtin::by_name("jakarta/validation/ConstraintValidator").unwrap();
         let engine = l.builtin_instance(B(Engine));
-        let cached = virtual_call_from(
-            engine,
-            B(Engine),
-            "unjwCachedValidator",
-            CACHE_VALIDATOR,
-            l,
-        )?;
+        let cached =
+            virtual_call_from(engine, B(Engine), "unjwCachedValidator", CACHE_VALIDATOR, l)?;
         let rule = self.violation_id(a);
         let declared = concat::word(declared_type, l);
         let cache_key = |c: &mut Code| {
@@ -418,7 +444,7 @@ impl Registry {
         close_callback(None, l, c);
         c.push(W::I32Eqz);
         if suppressed {
-            c.push(W::BrIf(0));
+            c.push(W::BrIf(u32::from(self.definition_slot(a).is_some())));
             return Ok(());
         }
         c.push(W::If(EMPTY));
@@ -653,7 +679,7 @@ pub(super) fn message(
     let template = String::from_utf16_lossy(units);
     let attributes: Vec<_> = parameters(a, release).collect();
     let message = bundle.resolve(&template, |message| {
-        messages::Template::compile(&message, &attributes, ty, a)
+        messages::Template::compile(&message, &attributes, ty, a, None)
     });
     Some((template, message))
 }
@@ -715,8 +741,8 @@ impl Registry {
         let Some(validators) = self.validators(rule) else {
             return Ok(false);
         };
-        let mut element =
-            validators.is_empty() || (self.mapped && self.extended.contains(&rule.descriptor));
+        let mut element = validators.is_empty()
+            || (self.mapped.get() && self.extended.contains(&rule.descriptor));
         let mut parameters = false;
         for validator in validators {
             if let Some(file) = l.classes.bean_file(validator) {

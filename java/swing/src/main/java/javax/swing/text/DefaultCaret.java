@@ -1256,9 +1256,11 @@ public class DefaultCaret extends Rectangle implements Caret, FocusListener, Mou
         }
         dot = Math.max(dot, 0);
 
-        // The position (0,Backward) is out of range so disallow it.
-        if( dot == 0 )
+        // At the start of a reversed run, the backward hit represents
+        // the paragraph side of the boundary, before the first character.
+        if (dot == 0 && dotBias == Position.Bias.Backward && !reversedStart(doc)) {
             dotBias = Position.Bias.Forward;
+        }
 
         mark = dot;
         if (this.dot != dot || this.dotBias != dotBias ||
@@ -1302,10 +1304,20 @@ public class DefaultCaret extends Rectangle implements Caret, FocusListener, Mou
         return markLTR;
     }
 
+    private boolean reversedStart(Document doc) {
+        if (!(doc instanceof AbstractDocument ad) || doc.getLength() == 0) return false;
+        var key = java.awt.font.TextAttribute.RUN_DIRECTION;
+        Object direction = ad.getParagraphElement(0).getAttributes().getAttribute(key);
+        if (!(direction instanceof Boolean)) direction = doc.getProperty(key);
+        return direction instanceof Boolean rtl && AbstractDocument.isLeftToRight(doc, 0, 1) == rtl;
+    }
+
     boolean isPositionLTR(int position, Position.Bias bias) {
         Document doc = component.getDocument();
-        if(bias == Position.Bias.Backward && --position < 0)
+        if (bias == Position.Bias.Backward && --position < 0) {
+            if (reversedStart(doc)) return !AbstractDocument.isLeftToRight(doc, 0, 1);
             position = 0;
+        }
         return AbstractDocument.isLeftToRight(doc, position, position);
     }
 

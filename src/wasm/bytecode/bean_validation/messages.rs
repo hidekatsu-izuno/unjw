@@ -12,6 +12,57 @@ pub(super) const BUNDLE: &str = "(Ljava/util/Locale;)I";
 mod candidates;
 mod formatter;
 
+// Keep factory-dependent attributes out of EL constant folding.
+struct TemplateAnnotation<'a> {
+    annotation: &'a crate::java::classfile::RuntimeAnnotation,
+    size: Option<(i32, bool)>,
+}
+
+impl std::ops::Deref for TemplateAnnotation<'_> {
+    type Target = crate::java::classfile::RuntimeAnnotation;
+    fn deref(&self) -> &Self::Target {
+        self.annotation
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Bound(i32, i32, bool);
+
+impl TemplateAnnotation<'_> {
+    fn bound(&self, key: &str, value: &str) -> Option<Bound> {
+        let (base, delegated) = self.size?;
+        let offset = match key {
+            "min" => base,
+            "max" => base + 4,
+            _ => return None,
+        };
+        Some(Bound(offset, value.parse().ok()?, delegated))
+    }
+}
+
+impl Bound {
+    fn text<R: Read + Seek>(self, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+        self.emit(l, c)?;
+        c.push(W::Call(static_call(
+            0,
+            Builtin::String,
+            "valueOf",
+            "(I)Ljava/lang/String;",
+            l,
+        )?));
+        Ok(())
+    }
+
+    fn emit<R: Read + Seek>(self, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+        if self.2 {
+            field(l.builtin_instance(B(MessageContext)), 2, 2, c);
+        } else {
+            index::descriptor_context(B(Engine), l, c)?;
+        }
+        index::integer_value(self.0, self.1, l, c)
+    }
+}
+
 // Keep the JVM type and raw bits for EL and formatter arguments. The
 // interpolated text alone loses negative zero, signed widths and char.
 #[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]

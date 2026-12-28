@@ -877,6 +877,11 @@ fn load_class_path(
     patch_paths: &[String],
     mut processing: Option<&mut ProcessorModel>,
 ) -> anyhow::Result<ClassPath> {
+    // The compiler's reader accepts dependencies up to its own release.
+    // --release still selects the platform API, multi-release archive
+    // entries and output class version, including during processing.
+    let reader = JavaVersion::from_release_i32(release)
+        .ok_or_else(|| anyhow::anyhow!("unsupported compiler release {release}"))?;
     let mut class_path = ClassPath::with_platform(arguments.platform);
     if processing.is_some() {
         class_path.retain_processor_metadata();
@@ -908,7 +913,7 @@ fn load_class_path(
                     model.input("", &path, &[]);
                 }
                 class_path
-                    .add_class_directory(&files, arguments.target, false)
+                    .add_class_directory(&files, reader, false)
                     .map_err(|error| anyhow::anyhow!("cannot read {path}: {error:#}"))?;
                 continue;
             }
@@ -923,7 +928,7 @@ fn load_class_path(
             model.input("", &path, &archive.units()[0].entries);
         }
         class_path
-            .add_archive(archive, Location::ClassPath, arguments.target, false)
+            .add_archive(archive, Location::ClassPath, reader, false)
             .map_err(|error| anyhow::anyhow!("cannot read {path}: {error:#}"))?;
     }
     let module_paths: Vec<_> = match arguments.module_path {

@@ -10,6 +10,7 @@ pub(in crate::wasm::bytecode::bean_validation) struct Template(Vec<Term>);
 #[derive(PartialEq)]
 enum Term {
     Literal(String),
+    Bound(Bound),
     Concat(Template),
     Value,
     Format(formatter::Format),
@@ -40,7 +41,9 @@ impl Template {
         attributes: &[(&str, String)],
         ty: &str,
         annotation: &crate::java::classfile::RuntimeAnnotation,
+        size: Option<(i32, bool)>,
     ) -> Self {
+        let annotation = &TemplateAnnotation { annotation, size };
         let mut out = Self::default();
         let mut literal = String::new();
         while let Some(ch) = text.chars().next() {
@@ -65,7 +68,14 @@ impl Template {
                     if el {
                         literal.push('$');
                     }
-                    literal.push_str(s);
+                    if let Some(bound) = annotation.bound(key, s) {
+                        if !literal.is_empty() {
+                            out.push(Term::Literal(std::mem::take(&mut literal)));
+                        }
+                        out.push(Term::Bound(bound));
+                    } else {
+                        literal.push_str(s);
+                    }
                     text = &text[end + 1..];
                     continue;
                 }
@@ -132,6 +142,7 @@ impl Term {
     fn emit<R: Read + Seek>(&self, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
         match self {
             Term::Literal(text) => c.push(W::Call(concat::word(text, l))),
+            Term::Bound(bound) => bound.text(l, c)?,
             Term::Concat(parts) => parts.emit(l, c)?,
             Term::Property(property) => property.emit(l, c)?,
             Term::Format(format) => format.emit(l, c)?,

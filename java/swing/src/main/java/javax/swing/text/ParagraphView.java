@@ -853,6 +853,26 @@ public class ParagraphView extends FlowView implements TabExpander {
             return (p != null) ? p.getAttributes() : null;
         }
 
+        @Override
+        public int viewToModel(float x, float y, Shape a, Position.Bias[] bias) {
+            // The visual edge of a reversed first run is its logical end.
+            // In the leading margin the target is the paragraph boundary.
+            Rectangle bounds = a.getBounds();
+            if ((x < bounds.x || x > bounds.x + bounds.width) && getViewCount() > 0) {
+                int start = ParagraphView.this.getStartOffset();
+                if (start == getStartOffset() && start < getDocument().getLength()) {
+                    boolean rtl = ParagraphView.this.flipEastAndWestAtEnds(start, Position.Bias.Forward);
+                    if ((rtl ? x > bounds.x + bounds.width : x < bounds.x)
+                            && AbstractDocument.isLeftToRight(getDocument(), start, start + 1) == rtl) {
+                        // Backward bias elsewhere would enter the preceding paragraph.
+                        bias[0] = start == 0 ? Position.Bias.Backward : Position.Bias.Forward;
+                        return start;
+                    }
+                }
+            }
+            return super.viewToModel(x, y, a, bias);
+        }
+
         public float getAlignment(int axis) {
             if (axis == View.X_AXIS) {
                 switch (justification) {

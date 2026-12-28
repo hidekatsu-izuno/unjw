@@ -10,6 +10,9 @@ public class ValidationMappingExecutableSelectionProbe {
         String name;
         int reads;
         public Service(int i) {}
+        public Service(String name) { this.name = name; }
+        public String getExtra() { return ""; }
+        public String request() { throw new AssertionError(); }
         public String getName() { reads++; return ""; }
         public void use(int x) {}
         public void use(String x) {}
@@ -31,6 +34,12 @@ public class ValidationMappingExecutableSelectionProbe {
         System.out.println(validator.validate(service).size() + "/" + service.reads);
         System.out.println(info.getConstraintsForProperty("name").getConstraintDescriptors().size());
         System.out.println(info.getConstraintsForMethod("getName") != null);
+        System.out.println(info.getConstraintsForMethod("getExtra") != null);
+        System.out.println(info.getConstraintsForProperty("extra") != null);
+        System.out.println(info.getConstraintsForConstructor(String.class) != null);
+        System.out.println(info.getConstraintsForMethod("request") != null);
+        System.out.println(v.validateConstructorParameters(type.getConstructor(String.class), new Object[]{""}).size());
+        System.out.println(v.validateReturnValue(service, type.getMethod("request"), null).size());
         System.out.println(info.getConstraintsForConstructor(int.class) != null);
         System.out.println(info.getConstraintsForMethod("use", int.class) != null);
         System.out.println(info.getConstraintsForMethod("use", String.class) != null);
@@ -68,6 +77,9 @@ public class ValidationMappingExecutableSelectionProbe {
 <constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
   <bean class="example.ValidationMappingExecutableSelectionProbe$Service">
     <field name="name"><constraint annotation="jakarta.validation.constraints.NotNull"/></field>
+    <getter name="extra"><constraint annotation="jakarta.validation.constraints.NotBlank"/></getter>
+    <constructor><parameter type="java.lang.String"><constraint annotation="jakarta.validation.constraints.NotBlank"/></parameter></constructor>
+    <method name="request"><return-value><constraint annotation="jakarta.validation.constraints.NotNull"/></return-value></method>
     <method name="use"><parameter type="java.lang.String"><constraint annotation="jakarta.validation.constraints.NotBlank"/></parameter></method>
   </bean>
   <bean class="example.ValidationMappingExecutableSelectionProbe$Annotated" ignore-annotations="false">
@@ -87,6 +99,16 @@ public class ValidationMappingExecutableSelectionProbe {
             }
             check(base.getValidator());
             check(selected.usingContext().getValidator());
+            for (String member : new String[]{"extra", "request"}) {
+                String invalid = xml.replace(member, "missing");
+                try (var unexpected = Validation.byDefaultProvider().configure().ignoreXmlConfiguration()
+                        .addMapping(new ByteArrayInputStream(invalid.getBytes(StandardCharsets.UTF_8)))
+                        .buildValidatorFactory()) {
+                    throw new AssertionError("accepted missing member: " + member);
+                } catch (ValidationException expected) {
+                    System.out.println("rejected missing " + member);
+                }
+            }
             check(base.getValidator());
         }
     }

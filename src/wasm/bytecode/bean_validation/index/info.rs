@@ -82,7 +82,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
 
 fn describe<R: Read + Seek>(caller: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
     nonnull_with(1, ILLEGAL, l, c);
-    let (mut registry, _, beans) = plan(l)?;
+    let (registry, _, beans) = plan(l)?;
     registry.check_declarations(1, l, c)?;
     let assigned = virtual_call(
         Builtin::Class,
@@ -104,7 +104,6 @@ fn describe<R: Read + Seek>(caller: u32, l: &mut Linker<R>, c: &mut Code) -> Res
     collection(J(C::LinkedHashMap), BY_NAME, l, c)?;
     collection(J(C::LinkedHashSet), PROPERTIES, l, c)?;
     for bean in beans {
-        registry.mapped = bean.mapped == Some(true);
         let owner = l.classes.load(&bean.name)?;
         c.extend([
             W::Call(l.class_mirror(owner).1),
@@ -113,7 +112,14 @@ fn describe<R: Read + Seek>(caller: u32, l: &mut Linker<R>, c: &mut Code) -> Res
         ]);
         select_mapping(bean.mapped, &bean.name, l, c)?;
         c.push(W::If(EMPTY));
-        check_conversions(&bean.invalid_conversions, bean.mapped, &bean.name, &bean.properties, l, c)?;
+        check_conversions(
+            &bean.invalid_conversions,
+            bean.mapped,
+            &bean.name,
+            &bean.properties,
+            l,
+            c,
+        )?;
         if bean.defaults.as_ref().is_some_and(|steps| steps.is_empty()) {
             throw(B(GroupException), l, c);
             c.push(W::End);
@@ -231,13 +237,28 @@ fn descriptor_id<R: Read + Seek>(
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
-    registry.descriptor_id(rule).emit(l, c, |l, c| {
-        if registry.executable {
-            field(l.builtin_instance(B(BeanInfoImpl)), 0, 0, c);
-        } else {
-            c.push(W::LocalGet(1));
-        }
-    })
+    let source = if registry.executable {
+        B(BeanInfoImpl)
+    } else {
+        B(Engine)
+    };
+    registry.selected(
+        rule,
+        source,
+        BlockType::Result(ValType::I32),
+        l,
+        c,
+        |l, c| {
+            registry.descriptor_id(rule).emit(l, c, |l, c| {
+                if registry.executable {
+                    field(l.builtin_instance(B(BeanInfoImpl)), 0, 0, c);
+                } else {
+                    c.push(W::LocalGet(1));
+                }
+            })
+        },
+    )?;
+    descriptor_context(source, l, c)
 }
 
 fn site<R: Read + Seek>(

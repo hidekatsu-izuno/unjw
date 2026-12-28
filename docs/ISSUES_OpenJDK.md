@@ -413,6 +413,8 @@ OpenJDK 25 で再現せず unjw だけで確認した描画のずれも修正し
 
 [JDK-4253189](https://bugs.openjdk.org/browse/JDK-4253189) の調査では、同心の扇形の差を描くと unjw で内側に線が残った。重なる直線部分を分割してから差を取り、[二つの開始角での試験](../tests/fixtures/LargeArcProbe.java)で内側の余分な画素が 37・45 からともに 0 に減った。開始角 18 度では輪郭の総画素数に 1 画素の差がある。
 
+[JDK-8393011](https://bugs.openjdk.org/browse/JDK-8393011)、[JDK-8266283](https://bugs.openjdk.org/browse/JDK-8266283) の調査では、フォントと描画先のどちらを回転するかで unjw の画素が異なった。回転前の文字位置に描画先の変換とフォントの回転をまとめて適用した。[文字の回転試験](../tests/fixtures/RotatedGlyphProbe.java)と、元の試験のうち 45 度と 90 度について、アンチエイリアスの有無を変えた比較と境界の検査に合格した。
+
 ブラウザの AWT では、以下も修正した。OpenJDK 25 と unjw の両方で再現した件数には含めていない。
 
 - [JDK-6206277](https://bugs.openjdk.org/browse/JDK-6206277) と [JDK-6289864](https://bugs.openjdk.org/browse/JDK-6289864) は OpenJDK 25.0.2 の Xvfb 上で再現しなかった。[既定のフォーカス移動方針](https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/java/awt/KeyboardFocusManager.html#setDefaultFocusTraversalPolicy(java.awt.FocusTraversalPolicy))を Frame、Window、Dialog の生成時に保存するよう unjw を修正した。異なる種類のウィンドウに続けて Frame を生成すると型変換で停止する問題も修正し、[生成前後の方針と移動先](../tests/fixtures/BrowserFocus.java)を確認した。
@@ -428,29 +430,33 @@ OpenJDK 25 で再現せず unjw だけで確認した描画のずれも修正し
 - [JDK-8348248](https://bugs.openjdk.org/browse/JDK-8348248)、[JDK-6354784](https://bugs.openjdk.org/browse/JDK-6354784) では、別のボタンにフォーカスを残したまま選択した行を表示し、フォーカス不可の欄でもマウスで選択できるようにした。[BrowserWindowInput](../tests/fixtures/BrowserWindowInput.java) で Java に伝わる選択範囲も検査する。
 - [JDK-8301738](https://bugs.openjdk.org/browse/JDK-8301738)、[JDK-8202885](https://bugs.openjdk.org/browse/JDK-8202885) では所有元のタイトルを押したとき、最後に使った装飾なしの子ウィンドウへフォーカスを戻した。
 - [JDK-6435408](https://bugs.openjdk.org/browse/JDK-6435408) では、親を再表示したときに二つのモーダル子のうち先に復元した子が後の子を待たせていた。すべての子を復元してから入力待ちを開始する。
+- [JDK-4320689](https://bugs.openjdk.org/browse/JDK-4320689)、[JDK-8067780](https://bugs.openjdk.org/browse/JDK-8067780)、[JDK-8376044](https://bugs.openjdk.org/browse/JDK-8376044) では、モーダル表示時に背後の部品へのマウス離脱通知が抜けていた。[BrowserWindowInput](../tests/fixtures/BrowserWindowInput.java) で、表示前に押したボタンからの離脱と、閉じた後の所有元への再入場を確認した。
+- [JDK-8193551](https://bugs.openjdk.org/browse/JDK-8193551)、[JDK-8372640](https://bugs.openjdk.org/browse/JDK-8372640) では、子ダイアログが所有元より手前になるようにし、ボタンを横切る際に親への入退場も通知した。[BrowserWindowStack](../tests/fixtures/BrowserWindowStack.java) は二つのモーダル子の復元も検査する。
 - [JDK-8054325](https://bugs.openjdk.org/browse/JDK-8054325) の macOS 上の Swing 操作は未検証。ブラウザの AWT では、ドロップ先が選んだ操作を保持せず、要求された移動を送信元にそのまま返していた。[BrowserTransfer](../tests/fixtures/BrowserTransfer.java) で移動要求をコピーとして受け付けた場合と、取り消した場合の通知を検査した。WebSocket と Chromium の両方で転送を確認した。
 - [JDK-5101912](https://bugs.openjdk.org/browse/JDK-5101912) の Windows 固有の挙動は未検証。ブラウザではフォーカスを受け取らない部品もドラッグ中はポインターを捕捉し、領域外の移動を受け取れるようにした。
 - [JDK-6183805](https://bugs.openjdk.org/browse/JDK-6183805) と [JDK-8043771](https://bugs.openjdk.org/browse/JDK-8043771) の Windows・Motif と Linux の差は未検証。unjw ではボタンのクリック時に修飾キーが失われていた。ボタンとリストの操作を ActionEvent のマスクに変換し、[Chromium 試験](../tests/fixtures/browser_dom.cjs)で Shift クリック、直後の通常クリック、リストの Shift+Enter と領域外のドラッグを確認した。
 
-[AWT・Swing・2D などの調査記録](ISSUES_OpenJDK_client-libs.tsv)には、2026-12-28 に JBS から取得した client-libs の未解決 Bug 4,284 件から、既存の記録と重複する 55 件を除いた 4,229 件を収録した。「未確認」は再現条件や対応の要否が未確定の報告で、確認事項を各行に記録した。2026-12-29 に未確認だった 393 件は JBS で未解決のままであることを再確認した。試験等、環境依存、画面操作、API、その他の順に振り分けた。API は画面を開かず確認できそうな報告を指す。
+[AWT・Swing・2D などの調査記録](ISSUES_OpenJDK_client-libs.tsv)には、2026-12-28 に JBS から取得した client-libs の未解決 Bug 4,284 件から、既存の記録と重複する 55 件を除いた 4,229 件を収録した。2026-12-29 に残っていた 393 件を JBS で再照合し、いずれも未解決であることを確認した。同日、収録した全件の判定を終えた。
 
-| 分野 | 収録 | 試験等 | 環境依存 | 画面操作 | API | その他 | 個別判定済み |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| - | 103 | 0 | 1 | 0 | 0 | 0 | 102 |
-| 2d | 1025 | 1 | 1 | 0 | 0 | 0 | 1023 |
-| demo | 31 | 0 | 0 | 0 | 0 | 0 | 31 |
-| java.awt | 1531 | 4 | 0 | 2 | 0 | 0 | 1525 |
-| java.awt:i18n | 30 | 0 | 0 | 0 | 0 | 0 | 30 |
-| java.beans | 72 | 0 | 0 | 0 | 0 | 0 | 72 |
-| javax.accessibility | 88 | 0 | 0 | 0 | 0 | 0 | 88 |
-| javax.imageio | 126 | 0 | 0 | 0 | 0 | 0 | 126 |
-| javax.sound | 100 | 0 | 0 | 0 | 0 | 0 | 100 |
-| javax.swing | 1123 | 0 | 4 | 6 | 0 | 13 | 1100 |
-| 合計 | 4229 | 5 | 6 | 8 | 0 | 13 | 4197 |
+| 分野 | 収録 | 修正済み | 再現せず | 対応不要 | 該当経路なし | 対象外 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| - | 103 | 2 | 3 | 2 | 50 | 46 |
+| 2d | 1025 | 21 | 161 | 84 | 558 | 201 |
+| demo | 31 | 0 | 0 | 0 | 9 | 22 |
+| java.awt | 1531 | 44 | 169 | 66 | 925 | 327 |
+| java.awt:i18n | 30 | 0 | 0 | 0 | 27 | 3 |
+| java.beans | 72 | 4 | 13 | 16 | 23 | 16 |
+| javax.accessibility | 88 | 15 | 0 | 2 | 49 | 22 |
+| javax.imageio | 126 | 9 | 42 | 9 | 45 | 21 |
+| javax.sound | 100 | 1 | 5 | 3 | 72 | 19 |
+| javax.swing | 1123 | 273 | 130 | 150 | 323 | 247 |
+| 合計 | 4229 | 369 | 523 | 332 | 2081 | 924 |
 
-個別判定 4197 件の内訳は修正済み 340 件、再現せず 520 件、対応不要 332 件、該当経路なし 2081 件、対象外 924 件。未確認の 32 件には依存クラスがなく実行できなかった報告も含む。判定には再現試験のほか、報告本文と実装、[BeanProperty の仕様](https://docs.oracle.com/en/java/javase/26/docs/api/java.desktop/java/beans/BeanProperty.html)などの照合を用いた。
+「再現せず」は試した条件で報告の現象を確認できなかったものを指す。元の OS・機材・添付ファイルが揃わず代替条件で確認した場合は、その範囲を各行に記載した。unjw 固有の問題を別途修正した場合も、OpenJDK 側で再現しなかったものは「再現せず」に含めた。判定には再現試験のほか、報告本文と実装、[BeanProperty の仕様](https://docs.oracle.com/en/java/javase/26/docs/api/java.desktop/java/beans/BeanProperty.html)などの照合を用いた。
 
 [JDK-7021690](https://bugs.openjdk.org/browse/JDK-7021690) では、OpenJDK 25 の AccessibleRole.toDisplayString が日本語で 7 件のキーをそのまま返し、英語でも editbar などが単語に分かれなかった。unjw の変更前の挙動は辞書とフォールバック処理をソースで確認した。変更後は [8 種類の役割名](../tests/fixtures/AccessibleRoleNameProbe.java)を英語・日本語で確認し、Java 8・11・17・21・25 の各設定で成功した。
+
+JDK-8047708 と JDK-8401068 は、参照 JDK 25 と同じ結果を期待する `compare-component-sample-model.sh` と `compare-image-readers.sh` のグレー透過キーの比較で差が出る。画素間隔を 4 に保つことと、透過キーに一致した画素が透明になることは、[画像モデル](../tests/fixtures/OpenJdkImageModelProbe.java)と [PNG の透過キー](../tests/fixtures/PngGrayKeyProbe.java)の専用試験で確認した。
 
 PNG の[透過色](../tests/fixtures/PngGrayKeyProbe.java)・[標準メタデータ](../tests/fixtures/PngAlphaMetadataProbe.java)と [BMP の色数](../tests/fixtures/BmpPaletteSizeProbe.java)は unjw で検証した。同梱 Swing の[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の java.desktop に同梱 JAR を適用して実行した。
 
@@ -526,12 +532,38 @@ tools/low-load bash tests/check-core-library-bugs.sh
 
 上記の 5 設定で、修正した不具合の検査 72 件と `available()` の確認 5 件がすべて成功した。既存の JVM 比較では `-Dunjw.reference=true` を参照 JVM だけに渡し、上記の既知の差をカレンダー、時計、ロケール、Cookie の該当箇所で補正する。回帰試験は unjw の戻り値、例外、保存前後の同一性を直接検査する。
 
+[JDK-8308391](https://bugs.openjdk.org/browse/JDK-8308391) の調査では、横スクロール後にキャレットが描かれなくなる unjw 固有の現象を確認した。描画範囲を復元し、Xvfb 上で 14 回の観測中、点滅が表示状態の 7 回すべてでキャレットの画素を確認した。
+
 ## 同梱の Swing ライブラリで修正した不具合
 
-OpenJDK 25.0.2 を基にした `unjw-swing.jar` で次の 286 件を再現した。[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の `java.desktop` にビルドした JAR を適用し、ヘッドレスで実行した。通知処理、HTML、キャレットの点滅、ディレクトリ更新の検証では、試験時のみ `--add-opens` で `javax.swing`、`javax.swing.text.html`、`javax.swing.text`、`javax.swing.plaf.basic` を開いた。[ダイアログ試験](../tests/fixtures/OptionalSwingDialogs.java)は Xvfb で別途実行した。[キー操作試験](../tests/fixtures/OptionalSwingKeys.java)も Xvfb で実行する。個別の再現試験とは別に、変更をまとめた回帰試験を進めている。
+OpenJDK 25.0.2 を基にした `unjw-swing.jar` で次の 310 件を再現した。[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の `java.desktop` にビルドした JAR を適用し、ヘッドレスで実行した。通知処理、HTML、キャレットの点滅、ディレクトリ更新の検証では、試験時のみ `--add-opens` で `javax.swing`、`javax.swing.text.html`、`javax.swing.text`、`javax.swing.plaf.basic` を開いた。[ダイアログ試験](../tests/fixtures/OptionalSwingDialogs.java)は Xvfb で別途実行した。[キー操作試験](../tests/fixtures/OptionalSwingKeys.java)も Xvfb で実行した。2026-12-29 に `tools/low-load bash tests/compare-optional-java.sh swing` でこれらの試験と Swing モデルの比較がすべて成功した。
 
 | 報告 | 再現条件と修正前の現象 | 修正後の動作 |
 | --- | --- | --- |
+| [JDK-6724193](https://bugs.openjdk.org/browse/JDK-6724193) | HTML の非同期読み込み中にルートビューからサイズを変更すると、レイアウト用配列と子の数がずれて例外が発生する。 | 非同期文書のルートビューでサイズ設定と所要寸法の取得中に読み取りロックを保持した。読み込みを遅らせた試験で両環境とも 3 回中 3 回失敗し、修正後は 5 回とも完了した。 |
+| [JDK-6523423](https://bugs.openjdk.org/browse/JDK-6523423) | 既定の文字コードが UTF-16 のとき、ASCII で記述した外部 CSS の規則が読み込まれない。 | ASCII の CSS を読めない既定文字コードのときは UTF-8 を使用する。既定が UTF-16 と UTF-8 の両方で規則を取得できた。 |
+| [JDK-4803953](https://bugs.openjdk.org/browse/JDK-4803953) | Motif の最小化した内部フレームでアイコンの文字部分をクリックしてもメニューが開かない。 | 文字部分の左クリックでもシステムメニューを開く。メニュー表示でクリック数が途切れた場合にも同じ場所でのダブルクリックで復元でき、画像部分の操作も維持した。 |
+| [JDK-6594760](https://bugs.openjdk.org/browse/JDK-6594760) | Nimbus のメニュー項目でニーモニックの下線が J の下端と重なり、I と区別しにくくなる。 | Nimbus のメニュー項目でグリフの下端を測り、文字と重ならない位置まで下線を下げる。 |
+| [JDK-6458091](https://bugs.openjdk.org/browse/JDK-6458091) | HTML フォームのチェック印が JEditorPane の印刷から消える。 | ComponentView のラッパーを JComponent に変更し、表示用のピアがない印刷用の階層でも描画する。Xvfb で選択前後の差が画面・印刷とも 20 画素になった。 |
+| [JDK-4368107](https://bugs.openjdk.org/browse/JDK-4368107) | 表の標準セル編集欄でヘブライ語とアラビア語の混在した文字の下端が欠ける。 | JDK-4478121 と同じ編集欄の描画調整で、Metal の報告例の文字の画素数が高さに余裕のある欄と一致した。 |
+| [JDK-4761612](https://bugs.openjdk.org/browse/JDK-4761612) | 段落と先頭文字の方向が逆のとき、左右キーで折り返しを越えると前後の行が逆になる。行頭の余白を押すと先頭の逆向きの文字列の後に挿入される。 | 折り返しでは段落・文書の書字方向を優先し、行頭の余白は段落の先頭に対応させた。左右両方向で先頭と次段落への挿入を確認。単語単位の移動は次・前の単語を文書順にたどる既存動作を維持した。 |
+| [JDK-8235173](https://bugs.openjdk.org/browse/JDK-8235173) | Nimbus から Motif に切り替えると JTable の一部のセルに切り替え前の文字アンチエイリアス設定が残る。 | Synth で一時的に置き換えた標準レンダラを戻す際に UI を更新し、新しい描画設定を反映させる。 |
+| [JDK-6434613](https://bugs.openjdk.org/browse/JDK-6434613) | Metal で最小化した内部フレームのボタン間を Tab 移動しても古い選択が残り Ctrl+F5 で別のフレームを復元する。 | ボタンのフォーカス取得時に対応する内部フレームを選択し、取っ手の背景に選択状態を反映する。 |
+| [JDK-6532380](https://bugs.openjdk.org/browse/JDK-6532380) | 表の列幅変更中にマウスが見出しから行へ移動すると矢印カーソルに戻る。 | 列幅変更中は表本体にもリサイズカーソルを指定し、ボタン解放時または UI 交換時に元に戻す。 |
+| [JDK-4478121](https://bugs.openjdk.org/browse/JDK-4478121) | 表の標準セル編集欄で g、j などの下に伸びる部分が枠に隠れる。 | 文字の高さと上下の枠を収容できない行では、左右の枠を残し文字の縦方向の描画領域を確保する。 |
+| [JDK-8348041](https://bugs.openjdk.org/browse/JDK-8348041) | Linux でサブメニューを選択後に再び右クリックすると、開いたメニューが直ちに閉じる。 | 新しいサブメニュー内に届いた未消費の右ボタン解放では選択経路を解除しない。 |
+| [JDK-8075084](https://bugs.openjdk.org/browse/JDK-8075084) | スクロールバーの矢印ボタンの調整通知中にモーダル画面を表示すると、マウスを離した後も反復スクロールが続く。 | 通知中のボタン解放と所有ウィンドウのフォーカス喪失を検出し、押下状態と反復開始を取り消す。 |
+| [JDK-5097047](https://bugs.openjdk.org/browse/JDK-5097047) | JEditorPane の双方向レイアウトを1.5倍に拡大すると画面用の丸め誤差も拡大し、Tahoma の Shellbook で隣接した文字が接触する。 | 描画先の変換が計測時と異なる場合はその描画先に合わせて文字を再配置し、画面座標用のレイアウトは保持する。 |
+| [JDK-6501651](https://bugs.openjdk.org/browse/JDK-6501651) | 双方向テキストの印刷時に画面用の文字幅が使われ、印刷先の字幅と行の折返しが一致しない。 | TextLayoutStrategy はレイアウト時にフォント描画コンテキストが変わっていれば改行と文字の計測をやり直す。 |
+| [JDK-8013765](https://bugs.openjdk.org/browse/JDK-8013765) | 画像付き HTML のアンカーへ移動した後に画像の寸法が確定すると、指定位置が画面上端からずれる。 | 閲覧中のアンカーが上端に揃っている場合は画像の再配置後に位置を合わせ直し、利用者がスクロールした場合は移動させない。 |
+| [JDK-8172336](https://bugs.openjdk.org/browse/JDK-8172336) | JEditorPane.setText で長い段落を読み込むと、国際化表示で4096文字の追加ごとに段落全体を再計測し、文字数のほぼ二乗の時間がかかる。空白の有無による差は再現せず。 | 標準の PlainEditorKit と PlainDocument でフィルターも CR もない場合は一括挿入し、従来と同じ改行属性を設定する。 |
+| [JDK-5070399](https://bugs.openjdk.org/browse/JDK-5070399) | 非表示の親ウィンドウに JOptionPane の内部入力ダイアログを開くと、表示後も選択されない。 | 内部ダイアログの表示と選択に先立って非表示の親を表示する。 |
+| [JDK-6474775](https://bugs.openjdk.org/browse/JDK-6474775) | 内部フレーム間でポインターをタイトルバーから別のタイトルバーへ直接移動すると、フレームに登録した mouseEntered が呼ばれず選択が追従しない。 | タイトルバーの進入・退出イベントの座標をフレーム基準に変換し、内部フレームに転送する。 |
+| [JDK-5107627](https://bugs.openjdk.org/browse/JDK-5107627) | JTable の下端で一部しか見えていない行のコンボボックスを開くと、自動スクロール後の編集欄と候補一覧の間に隙間ができる。 | 自動スクロールする表の一部だけ見えるコンボボックスでは選択時のスクロール後に押下イベントをエディターに転送する。 |
+| [JDK-6477798](https://bugs.openjdk.org/browse/JDK-6477798) | Metal のツールバーを親の高さまで広げて下端からドラッグすると、移動先を示す枠がマウスから離れる。 | ドラッグ開始位置をツールバーの実寸から表示枠の推奨寸法へ縦横の向きに応じて比例換算する。 |
+| [JDK-4192122](https://bugs.openjdk.org/browse/JDK-4192122) | Metal のボタンに余白のない EmptyBorder を指定して推奨サイズで表示するとフォーカス枠の下辺などが欠ける。 | フォーカス枠の端が部品の外に出る場合、描画可能な最外周までに収める。 |
+| [JDK-6529277](https://bugs.openjdk.org/browse/JDK-6529277) | Metal のチェックボックスで余白をなくすと、フォーカス枠の上下と左側が欠け、ラベルの右側に青い縦線だけが残る。 | 部品内に収まるようフォーカス枠の各辺の座標を調整する。 |
+| [JDK-6660840](https://bugs.openjdk.org/browse/JDK-6660840) | Nimbus の右から左に表示する内部フレームでタイトルバーのアイコンを押すと、システムメニューが右にずれてフレームの外に出る。 | 右から左の表示ではアイコンの右端をフレーム座標に変換し、そこからメニューの推奨幅を引いた位置に開く。 |
 | [JDK-7158975](https://bugs.openjdk.org/browse/JDK-7158975) | 右から左の文字列を置き換えた際、挿入通知の中からウィンドウの pack を呼ぶと古い文字列の末尾で行の配置が止まる。 | 段落の現在の長さと計測対象が異なる場合は行の配置に先立ち改行位置の計測器を作り直す。 |
 | [JDK-4403550](https://bugs.openjdk.org/browse/JDK-4403550) | 非表示だったテキスト欄を表示しても寸法がゼロのままで表示されない。 | 独立して検証される部品の表示変更時は親にも再レイアウトを要求する。 |
 | [JDK-5107371](https://bugs.openjdk.org/browse/JDK-5107371) | 選択中の内部フレームで外観切替後に Ctrl+Space が効かない。 | UI 取付時に選択済みならアクティブ化時と同様にキー操作を登録して有効化する。 |

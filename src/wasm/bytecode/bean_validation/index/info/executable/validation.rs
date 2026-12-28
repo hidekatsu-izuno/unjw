@@ -116,11 +116,9 @@ pub(in crate::wasm::bytecode::bean_validation) fn check<R: Read + Seek>(
     let frame = l.builtin_instance(B(Frame));
     let mut depth = 0;
     for method in methods {
-        registry.mapped = method.mapped == Some(true);
         let owner = l.classes.load(&method.owner)?;
         let name = concat::word(&method.name, l);
         c.push(W::Block(EMPTY));
-        method.skip_inactive(B(Engine), l, c)?;
         field(invocation, CTOR, CONTEXT, c);
         if method.ctor {
             c.push(W::I32Eqz);
@@ -158,6 +156,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn check<R: Read + Seek>(
             W::BrIf(0),
         ]);
         method.match_parameters(VALUE_SLOT, types, l, c)?;
+        method.skip_inactive(B(Engine), l, c)?;
         method.skip_overrides(l, c, |c| c.push(W::LocalGet(ROOT_TYPE)))?;
 
         // Preserve the declared signature for Path.MethodNode and ConstructorNode.
@@ -378,6 +377,29 @@ fn validate<R: Read + Seek>(
             field_index: 7,
         },
     ]);
+    for case in part.cases {
+        case.active(B(Engine), l, c)?;
+        c.push(W::If(EMPTY));
+        let member = Member {
+            selection: 1,
+            name: name.to_owned(),
+            ty: part.ty.clone(),
+            arguments: part.arguments.clone(),
+            source: Source::Supplied,
+            constraints: case.rules,
+            targets: case.targets,
+        };
+        let key = if registry.custom_names && tag >= PARAMETER_TAG {
+            PathName::Parameter(tag - PARAMETER_TAG)
+        } else {
+            PathName::Literal(concat::word(name, l))
+        };
+        validate_member(owner, &member, key, default_sequence, registry, depth, l, c)?;
+        c.push(W::End);
+    }
+    if part.rules.is_empty() && part.targets.is_empty() {
+        return Ok(());
+    }
     let member = Member {
         selection: 1,
         name: name.to_owned(),

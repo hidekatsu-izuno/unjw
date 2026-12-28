@@ -45,6 +45,24 @@ public class Check extends AbstractProcessor {
             System.out.println("TYPE array "+field.getSimpleName()+" "+parents.size());
             for (TypeMirror parent : parents) System.out.println("TYPE parent "+parent.getKind()+" "+parent);
         }
+        List<TypeMirror> conversions=new ArrayList<>();
+        for (Element field : type("Conversions").getEnclosedElements())
+            if (field.getKind()==ElementKind.FIELD) conversions.add(field.asType());
+        conversions.add(types.getNullType());
+        for (TypeMirror from : conversions) {
+            String unboxed;
+            try { unboxed=types.unboxedType(from).toString(); }
+            catch (IllegalArgumentException ex) { unboxed="-"; }
+            System.out.println("TYPE unbox "+from+" "+unboxed+" parents "+types.directSupertypes(from));
+            StringBuilder relations=new StringBuilder();
+            for (TypeMirror to : conversions) {
+                relations.append(types.isSubtype(from,to) ? "S" : "-");
+                relations.append(types.isAssignable(from,to) ? "A" : "-");
+                relations.append(types.contains(from,to) ? "C" : "-");
+                relations.append(" ");
+            }
+            System.out.println("TYPE conversions "+from+" "+relations.toString().trim());
+        }
         return false;
     }
 }
@@ -63,6 +81,16 @@ interface Bound { <U extends Number> U call(java.util.List<U> t); }
 interface Erased { Object call(java.util.List t); }
 interface Result { <T> String call(java.util.List<T> t); }
 interface Replacement extends First { <R> R call(java.util.List<R> t); }
+class Conversions<T extends Integer, U extends T, V extends Number> {
+    boolean bool; byte b; short s; char c; int i; long l; float f; double d;
+    Integer boxed; Number number; Object obj;
+    T t; U u; V v;
+    java.util.List raw;
+    java.util.List<Integer> ints;
+    java.util.List<? extends Number> upper;
+    java.util.List<? super Integer> lower;
+    java.util.List<?> any;
+}
 class Arrays {
     int[] ints;
     Object[] objects;
@@ -84,4 +112,4 @@ JSON
 PATH="$work/empty" JAVA_HOME="$work/empty" "$cli" jar --offline >actual || { cat actual; exit 1; }
 grep '^TYPE ' actual >log
 diff -u expected log
-echo "PASS method subsignatures, functional interfaces and array supertypes --release $release"
+echo "PASS method subsignatures, functional interfaces array supertypes and type conversions --release $release"

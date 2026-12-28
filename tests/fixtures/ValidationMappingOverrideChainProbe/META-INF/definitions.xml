@@ -1,0 +1,7 @@
+<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+  <constraint-definition annotation="jakarta.validation.constraints.Size">
+    <validated-by include-existing-validators="false">
+      <value>example.ValidationMappingOverrideChainProbe$Exact</value>
+    </validated-by>
+  </constraint-definition>
+</constraint-mappings>

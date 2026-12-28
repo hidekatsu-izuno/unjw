@@ -39,6 +39,8 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.io.Reader;
 import java.io.Serializable;
 import java.io.StringReader;
@@ -522,8 +524,15 @@ public class StyleSheet extends StyleContext {
      * @since 1.3
      */
     public void importStyleSheet(URL url) {
+        // Preserve ASCII-compatible local encodings. An EBCDIC or UTF-16
+        // default cannot even read the punctuation of an ASCII style sheet.
+        Charset charset = Charset.defaultCharset();
+        String sample = "a{color:#012;}";
+        if (!sample.equals(new String(sample.getBytes(StandardCharsets.US_ASCII), charset))) {
+            charset = StandardCharsets.UTF_8;
+        }
         try (InputStream is = url.openStream();
-             InputStreamReader isr = new InputStreamReader(is);
+             InputStreamReader isr = new InputStreamReader(is, charset);
              Reader r = new BufferedReader(isr))
         {
             CssParser parser = new CssParser();

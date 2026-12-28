@@ -1491,10 +1491,29 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
          *         The parent may choose to resize or break the view.
          */
         public float getPreferredSpan(int axis) {
-            if (view != null) {
-                return view.getPreferredSpan(axis);
+            return span(axis, false);
+        }
+
+        // The root is also exposed through TextUI.getRootView. A caller
+        // can measure it while the page loader replaces child views.
+        private AbstractDocument lockForLayout() {
+            if (getDocument() instanceof AbstractDocument doc && doc.getAsynchronousLoadPriority() >= 0) {
+                doc.readLock();
+                return doc;
             }
-            return 10;
+            return null;
+        }
+
+        private float span(int axis, boolean minimum) {
+            if (view == null) return 10;
+            AbstractDocument doc = lockForLayout();
+            try {
+                View child = view;
+                if (child == null) return 10;
+                return minimum ? child.getMinimumSpan(axis) : child.getPreferredSpan(axis);
+            } finally {
+                if (doc != null) doc.readUnlock();
+            }
         }
 
         /**
@@ -1507,10 +1526,7 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
          *         The parent may choose to resize or break the view.
          */
         public float getMinimumSpan(int axis) {
-            if (view != null) {
-                return view.getMinimumSpan(axis);
-            }
-            return 10;
+            return span(axis, true);
         }
 
         /**
@@ -1860,8 +1876,14 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
          * @param height the height
          */
         public void setSize(float width, float height) {
-            if (view != null) {
-                view.setSize(width, height);
+            if (view == null) return;
+            // Keep the child count and its allocation arrays in sync
+            // throughout the recursive layout of an asynchronous page.
+            AbstractDocument doc = lockForLayout();
+            try {
+                if (view != null) view.setSize(width, height);
+            } finally {
+                if (doc != null) doc.readUnlock();
             }
         }
 

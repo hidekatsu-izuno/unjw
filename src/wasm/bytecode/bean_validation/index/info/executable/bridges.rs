@@ -90,6 +90,7 @@ impl Hierarchy {
                     continue;
                 };
                 let empty = |ty: String, name: String| Part {
+                    cases: vec![],
                     ty,
                     arguments: Vec::new(),
                     name,
@@ -105,6 +106,7 @@ impl Hierarchy {
                 let i = methods.len();
                 methods.push(Executable {
                     mapped: None,
+                    xml_choice: 1,
                     owner: b.owner.clone(),
                     name: b.name.clone(),
                     access: b.access,

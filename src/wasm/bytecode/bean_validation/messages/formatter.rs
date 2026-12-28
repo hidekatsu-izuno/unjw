@@ -2,7 +2,6 @@
 //! value and the factory locale need to be read at validation time.
 use super::interpolation::arithmetic;
 use super::*;
-use crate::java::classfile::RuntimeAnnotation;
 use crate::wasm::bytecode::{bean_validation::index::CURRENT, exceptions};
 
 #[derive(PartialEq)]
@@ -36,7 +35,7 @@ impl Format {
     pub(super) fn parse(
         expr: &str,
         attributes: &[(&str, String)],
-        annotation: &RuntimeAnnotation,
+        annotation: &TemplateAnnotation<'_>,
         ty: &str,
     ) -> Option<Self> {
         let call = expr
@@ -74,7 +73,9 @@ impl Format {
                         )?));
                         continue;
                     };
-                    if let Some(attribute) = Attribute::read(annotation, key, value) {
+                    if let Some(bound) = annotation.bound(key, value) {
+                        Arg::Number(arithmetic::NumberExpr::Bound(bound))
+                    } else if let Some(attribute) = Attribute::read(annotation, key, value) {
                         Arg::Attribute(attribute)
                     } else {
                         Arg::Text(value.clone())

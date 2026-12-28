@@ -110,7 +110,7 @@ impl Property {
         expr: &str,
         ty: &str,
         attrs: &[(&str, String)],
-        annotation: &crate::java::classfile::RuntimeAnnotation,
+        annotation: &TemplateAnnotation<'_>,
     ) -> Option<Self> {
         Self::parse_at(expr, ty, attrs, annotation, 0)
     }
@@ -119,7 +119,7 @@ impl Property {
         expr: &str,
         ty: &str,
         attrs: &[(&str, String)],
-        annotation: &crate::java::classfile::RuntimeAnnotation,
+        annotation: &TemplateAnnotation<'_>,
         depth: u8,
     ) -> Option<Self> {
         let path = indexed::parse(
@@ -268,7 +268,12 @@ pub(super) fn read<R: Read + Seek>(path: Path, l: &mut Linker<R>, c: &mut Code) 
                     }
                 }
                 let get = if map {
-                    virtual_call(J(C::Map), "get", "(Ljava/lang/Object;)Ljava/lang/Object;", l)?
+                    virtual_call(
+                        J(C::Map),
+                        "get",
+                        "(Ljava/lang/Object;)Ljava/lang/Object;",
+                        l,
+                    )?
                 } else {
                     let engine = l.builtin_instance(B(Engine));
                     static_call(engine, B(Engine), "unjwSubscript", SUBSCRIPT, l)?

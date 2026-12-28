@@ -14,6 +14,7 @@ struct Text {
     chars: Vec<u16>,
     parts: Vec<W<'static>>,
     count: u32,
+    concat: Option<u32>,
 }
 
 impl Text {
@@ -25,6 +26,11 @@ impl Text {
         if !self.chars.is_empty() {
             self.parts
                 .push(W::Call(linker.string_literal(&self.chars).1));
+            if let Some(concat) = self.concat
+                && self.count != 0
+            {
+                self.parts.push(W::Call(concat));
+            }
             self.chars.clear();
             self.count += 1;
         }
@@ -40,6 +46,9 @@ impl Text {
         } else {
             self.flush(linker);
             code.extend(self.parts);
+            if self.concat.is_some() {
+                return Ok(());
+            }
             code.push(W::ArrayNewFixed {
                 array_type_index: linker.classes.load("[Ljava/lang/Object;")?,
                 array_size: self.count,
@@ -57,9 +66,18 @@ impl Instances {
         linker: &mut Linker<R>,
         code: &mut Vec<W<'static>>,
         depth: usize,
+        integers: &[(&str, u32)],
     ) -> Result<()> {
         let mut text = Text::default();
-        self.annotation_text(owner, annotation, linker, &mut text, depth)?;
+        if !integers.is_empty() && linker.classes.target_release() >= 21 {
+            text.concat = Some(virtual_call(
+                Builtin::String,
+                "concat",
+                "(Ljava/lang/String;)Ljava/lang/String;",
+                linker,
+            )?);
+        }
+        self.annotation_text(owner, annotation, linker, &mut text, depth, integers)?;
         text.emit(linker, code)
     }
 
@@ -70,6 +88,7 @@ impl Instances {
         linker: &mut Linker<R>,
         text: &mut Text,
         depth: usize,
+        integers: &[(&str, u32)],
     ) -> Result<()> {
         ensure!(depth < 128, "recursive annotation element defaults");
         let release = linker.classes.target_release();
@@ -84,6 +103,24 @@ impl Instances {
             if release < 17 || proxy.elements.len() != 1 || element.name != "value" {
                 text.push(&element.name);
                 text.push("=");
+            }
+            if let Some((_, slot)) = integers.iter().find(|(name, _)| *name == element.name) {
+                text.flush(linker);
+                text.parts.extend([
+                    W::LocalGet(*slot),
+                    W::Call(crate::wasm::bytecode::instant::static_call(
+                        0,
+                        Builtin::String,
+                        "valueOf",
+                        "(I)Ljava/lang/String;",
+                        linker,
+                    )?),
+                ]);
+                if let Some(concat) = text.concat {
+                    text.parts.push(W::Call(concat));
+                }
+                text.count += 1;
+                continue;
             }
             let value = annotation
                 .elements
@@ -144,7 +181,7 @@ impl Instances {
             }
             Annotation(annotation) => {
                 let owner = linker.classes.load(class_name(&annotation.descriptor)?)?;
-                self.annotation_text(owner, annotation, linker, text, depth + 1)?;
+                self.annotation_text(owner, annotation, linker, text, depth + 1, &[])?;
             }
             Array(values) => {
                 let (open, close) = if release == 8 { ("[", "]") } else { ("{", "}") };

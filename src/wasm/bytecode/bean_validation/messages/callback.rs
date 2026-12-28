@@ -40,10 +40,9 @@ pub(in crate::wasm::bytecode::bean_validation) fn invoke<R: Read + Seek>(
     exceptions::open_catch(c);
     let engine = l.builtin_instance(B(Engine));
     field(engine, 7, 0, c);
+    c.extend([W::LocalGet(1), W::LocalGet(2), W::LocalGet(3)]);
+    index::descriptor_context(B(Engine), l, c)?;
     c.extend([
-        W::LocalGet(1),
-        W::LocalGet(2),
-        W::LocalGet(3),
         W::StructNew(l.builtin_instance(B(MessageContext))),
         W::Call(virtual_call_from(
             engine,
@@ -146,8 +145,13 @@ pub(in crate::wasm::bytecode::bean_validation) fn delegate<R: Read + Seek>(
             };
             for (key, value) in params {
                 let kind = Attribute::read(a, key, &value);
+                let bound = TemplateAnnotation {
+                    annotation: a,
+                    size: a.size_offset.map(|offset| (offset, true)),
+                }
+                .bound(key, &value);
                 attributes
-                    .entry((key.to_owned(), value, kind))
+                    .entry((key.to_owned(), value, kind, bound))
                     .or_insert_with(Vec::new)
                     .push(id);
             }

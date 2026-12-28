@@ -24,6 +24,10 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
     private SourceVersion version = SourceVersion.latestSupported();
     private final ProcessorModel model = new ProcessorModel();
     private final List<String> generated = new ArrayList<>();
+    private final List<String> sources = new ArrayList<>();
+    // javac reserves paths per module, but tracks open types by qualified
+    // name alone. Closing either module's file clears the shared warning.
+    private final Set<String> unclosed = new LinkedHashSet<>();
     private final Set<String> created = new HashSet<>();
     private final Map<String,String> options = new LinkedHashMap<>();
     public static void main(String[] args) throws IOException {
@@ -100,7 +104,17 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
                             +"' from annotation processor '"+p.getClass().getName()
                             +"' less than -source '"+version.name().substring(8)+"'");
                     patterns.set(i,new LinkedHashSet<>(p.getSupportedAnnotationTypes()));
-                    for (Object option : p.getSupportedOptions()) unused.remove(option);
+                    for (Object value : p.getSupportedOptions()) {
+                        String option=value.toString();
+                        for (String part : option.split("[.]",-1)) {
+                            if (!SourceVersion.isIdentifier(part)) {
+                                printMessage(Diagnostic.Kind.ERROR,"Bad option name '"+option
+                                    +"' provided by processor '"+p.getClass().getName()+"'");
+                                break;
+                            }
+                        }
+                        unused.remove(option);
+                    }
                 }
                 Set<TypeElement> selected = new LinkedHashSet<>();
                 for (TypeElement name : remaining) {
@@ -140,11 +154,17 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
                 : "  symbol:   class "+d.use.type.getSimpleName()+"\n  location: "+where;
             System.err.println(d.use.symbolLocation+": ERROR: cannot find symbol\n"+detail);
         }
+        if (!unclosed.isEmpty())
+            printMessage(Diagnostic.Kind.WARNING,"Unclosed files for the types '"+String.join(",",unclosed)
+                +"'; these types will not undergo annotation processing");
         if (!unused.isEmpty())
             printMessage(Diagnostic.Kind.WARNING,"The following options were not recognized by any processor: '"+unused+"'");
         if (!failed && warned && warningsAsErrors)
             printMessage(Diagnostic.Kind.ERROR,"warnings found and -Werror specified");
         if (failed) throw new IllegalStateException("annotation processing failed");
+        // Only a closed createSourceFile output is a compilation unit. A
+        // SOURCE_OUTPUT resource may have the same extension.
+        java.nio.file.Files.writeString(new File("/generated/.unjw-sources").toPath(),String.join("\n",sources));
     }
     public Filer getFiler() { return this; }
     public Map<String,String> getOptions() { return Collections.unmodifiableMap(options); }
@@ -168,10 +188,25 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
         if (kind==Diagnostic.Kind.WARNING || kind==Diagnostic.Kind.MANDATORY_WARNING) warned=true;
         if (kind==Diagnostic.Kind.ERROR) failed=true;
         String location=null;
-        if (v instanceof ProcessorModel.Value) location=((ProcessorModel.Value)v).location;
-        if (location==null && a instanceof ProcessorModel.Use) location=((ProcessorModel.Use)a).location;
+        // Only descend through an annotation written on this declaration.
+        // A default, unrelated value or synthetic container has no more
+        // precise syntax node than the enclosing annotation or element.
+        if (e!=null && a instanceof ProcessorModel.Use) {
+            ProcessorModel.Use use=(ProcessorModel.Use)a;
+            if (e.getAnnotationMirrors().contains(use.root)) {
+                location=use.location;
+                if (v instanceof ProcessorModel.Value) {
+                    ProcessorModel.Value value=(ProcessorModel.Value)v;
+                    if (value.location!=null && value.owner.root==use.root && value.path.startsWith(use.prefix))
+                        location=value.location;
+                }
+            }
+        }
         while (e instanceof ProcessorModel.Node && location==null) {
             location=((ProcessorModel.Node)e).location;
+            // Implicit record and enum methods have no declaration tree.
+            // Default constructors, in contrast, point to the class.
+            if (e.getKind()==ElementKind.METHOD) break;
             e=e.getEnclosingElement();
         }
         String prefix=location==null ? "" : location+": ";
@@ -206,12 +241,18 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
             if (closed) return;
             stream.close();
             closed=true;
-            if (output.pending!=null) output.pending.add(output.path);
+            if (output.host!=null) {
+                if (output.getKind()==JavaFileObject.Kind.SOURCE)
+                    output.host.sources.add(output.path.substring("/generated/".length()));
+                output.host.unclosed.remove(output.typeName);
+                output.host.generated.add(output.path);
+            }
         }
     }
     static class Output extends SimpleJavaFileObject {
         final String path;
-        final List<String> pending;
+        final ProcessorHost host;
+        final String typeName;
         final boolean writable;
         boolean opened;
         byte[] data;
@@ -219,10 +260,14 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
         public String getName() {
             return archive==null ? path : archive+"("+path.substring("/classpath".length())+")";
         }
-        Output(String path, JavaFileObject.Kind kind, boolean writable,List<String> pending) {
+        Output(String path, JavaFileObject.Kind kind, boolean writable) {
+            this(path,kind,writable,null,null);
+        }
+        Output(String path, JavaFileObject.Kind kind, boolean writable,ProcessorHost host,String typeName) {
             super(URI.create("file:" + path.replace("%","%25").replace(" ","%20")), kind);
             this.path = path;
-            this.pending=pending;
+            this.host=host;
+            this.typeName=typeName;
             this.writable=writable;
         }
         public OutputStream openOutputStream() throws IOException {
@@ -277,7 +322,17 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
         if (typeNames.contains(name) || typeNames.contains(prefix+name) || !created.add(path))
             throw new FilerException("Attempt to recreate a file for type "+name);
         typeNames.add(prefix+name);
-        return new Output(path,kind,true,generated);
+        unclosed.add(name);
+        if (over) {
+            List<String> diagnostics=model.unresolvedSignatures.get(prefix+name);
+            if (diagnostics!=null) {
+                failed=true;
+                for (String diagnostic : diagnostics) System.err.println(diagnostic);
+            }
+            printMessage(Diagnostic.Kind.WARNING,"File for type '"+name
+                +"' created in the last round will not be subject to annotation processing.");
+        }
+        return new Output(path,kind,true,this,name);
     }
     public JavaFileObject createSourceFile(CharSequence name, Element... origin) throws IOException {
         return createType(name.toString(),JavaFileObject.Kind.SOURCE);
@@ -307,7 +362,7 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
             base="/classpath/";
         }
         else throw new FileNotFoundException(loc.getName()+"/"+relative);
-        if (pkg.length()==0 && (relative.startsWith(".unjw-input") || relative.equals(".unjw-round")))
+        if (pkg.length()==0 && (relative.startsWith(".unjw-input") || relative.equals(".unjw-round") || relative.equals(".unjw-sources")))
             throw new FilerException(relative);
         if (loc.isOutputLocation()) base+=outputPrefix(requested,pkg.toString());
         else if (requested!=null && !moduleInput(loc)) throw new FilerException(requested);
@@ -318,7 +373,7 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
         if (!loc.isOutputLocation()) throw new IllegalArgumentException();
         String path=resource(loc,pkg,name);
         if (!created.add(path)) throw new FilerException(path);
-        return new Output(path,JavaFileObject.Kind.OTHER,true,null);
+        return new Output(path,JavaFileObject.Kind.OTHER,true);
     }
     public FileObject getResource(JavaFileManager.Location loc, CharSequence pkg, CharSequence name) throws IOException {
         String path=resource(loc,pkg,name);
@@ -350,7 +405,7 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
         }
         if (created.contains(path)) throw new FilerException(path);
         if (!new File(path).isFile()) throw new FileNotFoundException(path);
-        return new Output(path,JavaFileObject.Kind.OTHER,false,null);
+        return new Output(path,JavaFileObject.Kind.OTHER,false);
     }
     static final class Inputs {
         final List<String> modules=new ArrayList<>();
@@ -381,7 +436,7 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
                 try (ZipFile zip=new ZipFile(jar)) {
                     ZipEntry entry=zip.getEntry(selected==null ? entryName : selected);
                     if (entry==null || entry.isDirectory()) continue;
-                    Output resource=new Output(path,kind,false,null);
+                    Output resource=new Output(path,kind,false);
                     resource.archive=jar.getPath();
                     try (InputStream in=zip.getInputStream(entry)) { resource.data=in.readAllBytes(); }
                     return resource;

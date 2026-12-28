@@ -92,6 +92,8 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
             .values()
             .map(|&(_, active)| active)
             .chain(catalog.member_defaults.iter().copied())
+            .chain(std::iter::repeat_n(true, spec.definitions.len()))
+            .chain(std::iter::repeat_n(false, catalog.size_bytes))
             .map(u8::from)
             .collect();
         let size = defaults.len() as i32;
@@ -178,9 +180,18 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
         W::LocalGet(1),
         cast(factory),
         W::LocalGet(9),
-        set(factory, 11),
-        W::End,
     ]);
+    if index::uses_descriptor_context(l)? {
+        c.extend([
+            W::RefNull(NULL_REF),
+            W::RefNull(NULL_REF),
+            W::ArrayNewFixed {
+                array_type_index: array,
+                array_size: 3,
+            },
+        ]);
+    }
+    c.extend([set(factory, 11), W::End]);
     for (code, message) in [
         (
             -1,

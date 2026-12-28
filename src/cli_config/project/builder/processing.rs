@@ -1,6 +1,21 @@
 //! Run explicitly configured tools in a separate build-only Wasm instance.
 use super::*;
 
+/// Match the processor's closed source list against regular files discovered
+/// inside the output tree. Never open a host path supplied by the guest.
+pub(super) fn sources_for_compilation(dir: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
+    let list = fs::read_to_string(dir.join(".unjw-sources"))?;
+    let published: std::collections::HashSet<_> = list.lines().map(Path::new).collect();
+    let mut candidates = Vec::new();
+    sources(dir, &mut candidates)?;
+    for file in candidates {
+        if published.contains(file.strip_prefix(dir)?) {
+            files.push(file);
+        }
+    }
+    Ok(())
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn run(
     work: &Path,

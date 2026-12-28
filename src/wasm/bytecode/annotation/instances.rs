@@ -285,7 +285,20 @@ impl Instances {
         linker: &mut Linker<R>,
         code: &mut Vec<W<'static>>,
     ) -> Result<()> {
-        self.instance(owner, annotation, linker, code, 0)
+        self.instance(owner, annotation, linker, code, 0, &[])
+    }
+
+    // Some runtime-created annotations carry values supplied by the application.
+    // Their accessors and the captured printable form must use the same locals.
+    pub(in crate::wasm::bytecode) fn emit_with_integers<R: Read + Seek>(
+        &mut self,
+        owner: u32,
+        annotation: &RuntimeAnnotation,
+        integers: &[(&str, u32)],
+        linker: &mut Linker<R>,
+        code: &mut Vec<W<'static>>,
+    ) -> Result<()> {
+        self.instance(owner, annotation, linker, code, 0, integers)
     }
 
     fn instance<R: Read + Seek>(
@@ -295,6 +308,7 @@ impl Instances {
         linker: &mut Linker<R>,
         code: &mut Vec<W<'static>>,
         depth: usize,
+        integers: &[(&str, u32)],
     ) -> Result<()> {
         ensure!(depth < 128, "recursive annotation element defaults");
         let proxy = self.ensure_proxy(owner, linker)?;
@@ -303,6 +317,14 @@ impl Instances {
         // free of per-access tests and exception constructors.
         let mut missing = Vec::new();
         for (index, element) in proxy.elements.iter().enumerate() {
+            if let Some((_, slot)) = integers.iter().find(|(name, _)| *name == element.name) {
+                ensure!(
+                    element.descriptor == "I",
+                    "expected integer annotation member"
+                );
+                code.push(W::LocalGet(*slot));
+                continue;
+            }
             let Some(value) = annotation
                 .elements
                 .get(&element.name)
@@ -320,7 +342,7 @@ impl Instances {
                 depth,
             )?;
         }
-        self.render_text(owner, annotation, linker, code, depth)?;
+        self.render_text(owner, annotation, linker, code, depth, integers)?;
         let class = if missing.is_empty() {
             proxy.class
         } else {
@@ -403,7 +425,7 @@ impl Instances {
                     linker.classes.access(nested) & ANNOTATION != 0,
                     "nested annotation has an invalid type"
                 );
-                return self.instance(nested, annotation, linker, code, depth + 1);
+                return self.instance(nested, annotation, linker, code, depth + 1, &[]);
             }
             (Array(values), descriptor) if descriptor.starts_with('[') => {
                 let Value::Ref(array) = ty else {

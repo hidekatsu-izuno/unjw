@@ -360,8 +360,11 @@ public class SynthGraphicsUtils {
             JComponent c = ss.getComponent();
             FontMetrics fm = SwingUtilities2.getFontMetrics(c, g);
             y += fm.getAscent();
+            // Nimbus menu mnemonics can obscure the hook of a descending J.
+            boolean avoidDescender = c instanceof JMenuItem
+                    && ss.getStyle() instanceof javax.swing.plaf.nimbus.NimbusStyle;
             SwingUtilities2.drawStringUnderlineCharAt(c, g, text,
-                                                      mnemonicIndex, x, y);
+                                                      mnemonicIndex, x, y, false, avoidDescender);
         }
     }
 

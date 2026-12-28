@@ -11,6 +11,8 @@ pub(crate) struct Mapping {
     pub fields: BTreeMap<String, Site>,
     pub alternatives: BTreeMap<String, Vec<Site>>,
     pub getters: BTreeMap<String, Site>,
+    pub getter_alternatives: BTreeMap<String, Vec<Site>>,
+    pub method_alternatives: BTreeMap<String, Vec<Executable>>,
     pub methods: BTreeMap<String, Executable>,
 }
 
@@ -418,6 +420,45 @@ pub struct MappingSet {
     definitions: BTreeMap<String, Definition>,
 }
 
+impl Site {
+    // Only substitute integer bounds. All other rules, groups, annotation
+    // policy and nested declarations must keep their linked meaning.
+    pub(in crate::wasm) fn size_bounds(&self) -> Option<[i32; 2]> {
+        let mut rules = self
+            .rules
+            .iter()
+            .filter(|r| r.name == "jakarta/validation/constraints/Size");
+        let size = rules.next()?;
+        if rules.next().is_some() {
+            return None;
+        }
+        let number = |key: &str, default| match size.attributes.get(key).map(Vec::as_slice) {
+            None => Some(default),
+            Some([Input::Text(text)]) => text.trim().parse::<i32>().ok(),
+            _ => None,
+        };
+        let min = number("min", 0)?;
+        let max = number("max", i32::MAX)?;
+        (0 <= min && min <= max).then_some([min, max])
+    }
+
+    fn with_other_bounds(&self, other: &Self) -> bool {
+        let fixed = |k: &str| !matches!(k, "min" | "max");
+        self.ignore == other.ignore
+            && self.containers == other.containers
+            && self.rules.len() == other.rules.len()
+            && self.rules.iter().zip(&other.rules).all(|(a, b)| {
+                a == b
+                    || (a.name == "jakarta/validation/constraints/Size"
+                        && b.name == a.name
+                        && a.attributes
+                            .iter()
+                            .filter(|(k, _)| fixed(k))
+                            .eq(b.attributes.iter().filter(|(k, _)| fixed(k))))
+            })
+    }
+}
+
 impl MappingSet {
     pub fn append(&mut self, bytes: &[u8]) -> bool {
         std::str::from_utf8(bytes)
@@ -443,7 +484,7 @@ impl MappingSet {
                 if !base.compatible(&bean) {
                     return false;
                 }
-                base.extend_fields(bean);
+                base.extend_members(bean);
             } else {
                 self.beans.insert(name, bean);
             }
@@ -454,12 +495,36 @@ impl MappingSet {
     // Byte positions follow the same sorted binary names as the linker.
     // The mask is local to a factory under construction.
     pub fn select(&self, input: &Self, mask: &mut [u8], active: bool) -> bool {
-        let valid_definitions = if active {
-            input.definitions.is_empty()
-        } else {
-            input.definitions == self.definitions
+        // A definition applies across beans. Its flag follows the member
+        // choices and is keyed by the annotation's binary name.
+        let fixed = self.beans.len()
+            + self.definitions.len()
+            + self
+                .beans
+                .values()
+                .map(|b| b.fields.len() + b.getters.len() + b.methods.len())
+                .sum::<usize>();
+        if mask.len() < fixed {
+            return false;
+        }
+        let (mask, values) = mask.split_at_mut(fixed);
+        let sizes = !values.is_empty()
+            && !self
+                .definitions
+                .contains_key("jakarta/validation/constraints/Size");
+        if values.len() % 8 != 0 {
+            return false;
+        }
+        let mut values = values.chunks_exact_mut(8);
+        let Some(split) = mask.len().checked_sub(self.definitions.len()) else {
+            return false;
         };
-        if !valid_definitions
+        let (mask, definitions) = mask.split_at_mut(split);
+        if (active && !input.definitions.is_empty())
+            || input
+                .definitions
+                .iter()
+                .any(|(name, def)| self.definitions.get(name) != Some(def))
             || mask.len() < self.beans.len()
             || input
                 .beans
@@ -467,6 +532,11 @@ impl MappingSet {
                 .any(|name| !self.beans.contains_key(name))
         {
             return false;
+        }
+        if !active {
+            for (flag, name) in definitions.iter_mut().zip(self.definitions.keys()) {
+                *flag = u8::from(input.definitions.contains_key(name));
+            }
         }
         let mut field = self.beans.len();
         for (index, (name, linked)) in self.beans.iter().enumerate() {
@@ -476,48 +546,115 @@ impl MappingSet {
             if end > mask.len() {
                 return false;
             }
+            if sizes {
+                for (key, site) in &linked.fields {
+                    if let Some(default) = site.size_bounds() {
+                        let Some(bytes) = values.next() else {
+                            return false;
+                        };
+                        let [min, max] = input
+                            .beans
+                            .get(name)
+                            .and_then(|b| b.fields.get(key))
+                            .and_then(Site::size_bounds)
+                            .unwrap_or(default);
+                        bytes[..4].copy_from_slice(&min.to_le_bytes());
+                        bytes[4..].copy_from_slice(&max.to_le_bytes());
+                    }
+                }
+            }
             if let Some(bean) = input.beans.get(name) {
                 if mask[index] != 0
                     || !linked.compatible(bean)
-                    || bean
-                        .fields
-                        .keys()
-                        .any(|key| !linked.fields.contains_key(key))
+                    || !select_members(
+                        &mut mask[field..getters],
+                        &linked.fields,
+                        &linked.alternatives,
+                        &bean.fields,
+                        |a, b| {
+                            sizes
+                                && a.size_bounds().is_some()
+                                && b.size_bounds().is_some()
+                                && a.with_other_bounds(b)
+                        },
+                    )
+                    || !select_members(
+                        &mut mask[getters..methods],
+                        &linked.getters,
+                        &linked.getter_alternatives,
+                        &bean.getters,
+                        |_, _| false,
+                    )
+                    || !select_members(
+                        &mut mask[methods..end],
+                        &linked.methods,
+                        &linked.method_alternatives,
+                        &bean.methods,
+                        |_, _| false,
+                    )
                 {
                     return false;
                 }
                 mask[index] = 1;
-                for (flag, key) in mask[getters..methods].iter_mut().zip(linked.getters.keys()) {
-                    *flag = u8::from(bean.getters.contains_key(key));
-                }
-                for (flag, key) in mask[methods..end].iter_mut().zip(linked.methods.keys()) {
-                    *flag = u8::from(bean.methods.contains_key(key));
-                }
-                for (flag, member) in mask[field..getters].iter_mut().zip(linked.fields.keys()) {
-                    *flag = match bean.fields.get(member) {
-                        None => 0,
-                        Some(site) if linked.fields.get(member) == Some(site) => 1,
-                        Some(site) => {
-                            let Some(id) = linked
-                                .alternatives
-                                .get(member)
-                                .and_then(|variants| variants.iter().position(|v| v == site))
-                                .and_then(|i| u8::try_from(i + 2).ok())
-                            else {
-                                return false;
-                            };
-                            id
-                        }
-                    };
-                }
             }
             field = end;
         }
-        field == mask.len()
+        field == mask.len() && values.next().is_none()
     }
 
     pub fn is_empty(&self) -> bool {
         self.beans.is_empty() && self.definitions.is_empty()
+    }
+}
+
+// Each member has its own byte. Zero omits the XML declaration, one
+// selects the first declaration, and subsequent values select alternatives.
+fn select_members<T: PartialEq>(
+    mask: &mut [u8],
+    primary: &BTreeMap<String, T>,
+    alternatives: &BTreeMap<String, Vec<T>>,
+    input: &BTreeMap<String, T>,
+    dynamic: impl Fn(&T, &T) -> bool,
+) -> bool {
+    if input.keys().any(|key| !primary.contains_key(key)) {
+        return false;
+    }
+    for (flag, (key, first)) in mask.iter_mut().zip(primary) {
+        *flag = match input.get(key) {
+            None => 0,
+            Some(site) if site == first => 1,
+            Some(site) => {
+                let Some(id) = alternatives
+                    .get(key)
+                    .and_then(|variants| variants.iter().position(|v| v == site))
+                    .and_then(|i| u8::try_from(i + 2).ok())
+                    .or_else(|| dynamic(first, site).then_some(1))
+                else {
+                    return false;
+                };
+                id
+            }
+        };
+    }
+    true
+}
+
+fn extend<T: PartialEq>(
+    primary: &mut BTreeMap<String, T>,
+    alternatives: &mut BTreeMap<String, Vec<T>>,
+    input: BTreeMap<String, T>,
+) {
+    for (key, site) in input {
+        if let Some(first) = primary.get(&key) {
+            if *first != site {
+                let variants = alternatives.entry(key).or_default();
+                if !variants.contains(&site) {
+                    variants.push(site);
+                }
+            }
+        } else {
+            primary.insert(key, site);
+        }
     }
 }
 
@@ -527,28 +664,19 @@ impl Mapping {
             && self.package == input.package
             && self.class == input.class
             && self.sequence == input.sequence
-            && input
-                .getters
-                .iter()
-                .all(|(key, value)| self.getters.get(key) == Some(value))
-            && input
-                .methods
-                .iter()
-                .all(|(key, value)| self.methods.get(key) == Some(value))
     }
 
-    pub(in crate::wasm) fn extend_fields(&mut self, input: Self) {
-        for (key, site) in input.fields {
-            if let Some(existing) = self.fields.get(&key) {
-                if *existing != site {
-                    let variants = self.alternatives.entry(key).or_default();
-                    if !variants.contains(&site) {
-                        variants.push(site);
-                    }
-                }
-            } else {
-                self.fields.insert(key, site);
-            }
-        }
+    pub(in crate::wasm) fn extend_members(&mut self, input: Self) {
+        extend(&mut self.fields, &mut self.alternatives, input.fields);
+        extend(
+            &mut self.getters,
+            &mut self.getter_alternatives,
+            input.getters,
+        );
+        extend(
+            &mut self.methods,
+            &mut self.method_alternatives,
+            input.methods,
+        );
     }
 }

@@ -1567,17 +1567,42 @@ impl ClassFile {
         self.pool.unlinked_class(index)
     }
 
-    // Only inspect literal values in code that registers constraint streams.
-    pub(crate) fn validation_mapping_literals(&self) -> Vec<String> {
-        if !self.pool.entries.iter().any(|entry| matches!(entry, Constant::AsciiText(s) if &**s == "addMapping")) {
-            return Vec::new();
-        }
+    pub(crate) fn registers_validation_mapping(&self) -> bool {
+        self.pool.entries.iter().any(|entry| {
+            matches!(entry, Constant::AsciiText(s) if &**s == "addMapping")
+        })
+    }
+
+    // Follow only direct stream suppliers. Scanning every referenced class
+    // would pull unrelated validation documents into the generated module.
+    pub(crate) fn validation_stream_suppliers(&self) -> impl Iterator<Item = String> + '_ {
+        self.pool.entries.iter().filter_map(|entry| {
+            let (Constant::MethodRef(owner, member) | Constant::InterfaceMethodRef(owner, member)) =
+                *entry
+            else {
+                return None;
+            };
+            let Constant::NameAndType(_, descriptor) = self.pool.entry(member).ok()? else {
+                return None;
+            };
+            let descriptor = self.pool.text_ref(*descriptor).ok()?;
+            if !descriptor.ends_with(")Ljava/io/InputStream;")
+                && !descriptor.ends_with(")Ljava/io/ByteArrayInputStream;")
+            {
+                return None;
+            }
+            let owner = self.pool.class(owner).ok()?;
+            (owner != self.name && !owner.starts_with("java/")).then_some(owner)
+        })
+    }
+
+    pub(crate) fn validation_mapping_literals(&self) -> impl Iterator<Item = String> + '_ {
         self.pool.entries.iter().filter_map(|entry| {
             let Constant::String(index) = entry else { return None };
             let units = self.pool.entry(*index).ok()?.text_units()?;
             let value = String::from_utf16(&units).ok()?;
             (value.ends_with(".xml") || value.contains("<constraint-mappings")).then_some(value)
-        }).collect()
+        })
     }
 
     pub(crate) fn references_entity_parts(&self) -> bool {

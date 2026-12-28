@@ -41,7 +41,6 @@ fn quoted(text: &str) -> Option<&str> {
     (!content.contains(q) && !content.contains('\\')).then_some(content)
 }
 
-use crate::java::classfile::RuntimeAnnotation;
 use crate::wasm::bytecode::{
     bean_validation::index::{EL_LEFT, EL_RIGHT, TEMP},
     exceptions,
@@ -156,7 +155,7 @@ fn source(
     key: &str,
     ty: &str,
     attrs: &[(&str, String)],
-    annotation: &RuntimeAnnotation,
+    annotation: &TemplateAnnotation<'_>,
 ) -> Option<Source> {
     if key == "validatedValue" {
         Some(Source::Current(ty.into()))
@@ -168,7 +167,7 @@ fn source(
 fn test(
     text: &str,
     attrs: &[(&str, String)],
-    annotation: &RuntimeAnnotation,
+    annotation: &TemplateAnnotation<'_>,
     ty: &str,
     depth: u8,
 ) -> Option<Test> {
@@ -315,7 +314,7 @@ fn test(
 pub(super) fn parse(
     expr: &str,
     attrs: &[(&str, String)],
-    annotation: &RuntimeAnnotation,
+    annotation: &TemplateAnnotation<'_>,
     ty: &str,
     depth: u8,
 ) -> Option<Term> {
@@ -327,7 +326,12 @@ pub(super) fn parse(
         return Some(Term::Value);
     }
     if let Some((_, s)) = attrs.iter().find(|(name, _)| *name == text) {
-        return Some(Term::Literal(s.clone()));
+        return Some(
+            annotation
+                .bound(text, s)
+                .map(Term::Bound)
+                .unwrap_or_else(|| Term::Literal(s.clone())),
+        );
     }
     if let Some(s) = quoted(text) {
         return Some(Term::Literal(s.into()));

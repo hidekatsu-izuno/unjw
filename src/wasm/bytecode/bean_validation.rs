@@ -26,6 +26,7 @@ mod interception;
 pub(super) use executable::MethodChecks;
 pub(super) use interception::DESCRIPTOR as INTERCEPT_DESCRIPTOR;
 mod custom;
+use custom::metadata::LOOKUP as DESCRIPTOR_LOOKUP;
 mod extractor;
 mod finder;
 use executable::validation as invocation;
@@ -58,6 +59,7 @@ enum PathName {
 }
 
 const EMPTY: BlockType = BlockType::Empty;
+const XML_INTEGER: &str = "(Ljava/lang/Object;II)I";
 const STRING: &str = "()Ljava/lang/String;";
 const OBJECT: &str = "()Ljava/lang/Object;";
 const CLASS: &str = "()Ljava/lang/Class;";
@@ -360,7 +362,7 @@ impl Class {
                 PAYLOAD,
             ],
             DefaultInterpolator => &[PAYLOAD],
-            MessageContext => &[PAYLOAD, ValType::I32],
+            MessageContext => &[PAYLOAD, ValType::I32, PAYLOAD],
             BootstrapInfoImpl => &[ValType::I32],
             ConfigurationImpl => &[PAYLOAD; 14],
             GenericBootstrapImpl | SpecificBootstrapImpl => &[PAYLOAD; 2],
@@ -439,7 +441,8 @@ impl Class {
                 PAYLOAD,
                 ValType::I32,
                 PAYLOAD,
-            ], // root, root type, value, path, template, message, leaf, rule id, invocation
+                PAYLOAD,
+            ], // root, root type, value, path, template, message, leaf, rule id, invocation, descriptor context
             Frame => &[
                 PAYLOAD,
                 PAYLOAD,
@@ -511,6 +514,7 @@ pub(super) enum Method {
     Equality(bool),
     GetDescriptor,
     LookupDescriptor(bool),
+    XmlInteger,
     Executable(executable::Query),
     Info(index::info::Query),
     Find(finder::Query),
@@ -618,8 +622,9 @@ impl Method {
         (Factory|BuiltinFactory,"getMessageInterpolator","()Ljakarta/validation/MessageInterpolator;")=>Self::FactoryInterpolator,
         (InterpolationContext|MessageContext,"getValidatedValue","()Ljava/lang/Object;")=>Self::Get(MessageContext,0),
         (InterpolationContext|MessageContext|Violation|Failure,"getConstraintDescriptor","()Ljakarta/validation/metadata/ConstraintDescriptor;")=>Self::GetDescriptor,
-        (DescriptorImpl,"unjwDescriptor","(I)Ljakarta/validation/metadata/ConstraintDescriptor;")=>Self::LookupDescriptor(false),
-        (DescriptorImpl,"unjwExecutableDescriptor","(I)Ljakarta/validation/metadata/ConstraintDescriptor;")=>Self::LookupDescriptor(true),
+        (DescriptorImpl,"unjwXmlInteger",XML_INTEGER)=>Self::XmlInteger,
+        (DescriptorImpl,"unjwDescriptor",DESCRIPTOR_LOOKUP)=>Self::LookupDescriptor(false),
+        (DescriptorImpl,"unjwExecutableDescriptor",DESCRIPTOR_LOOKUP)=>Self::LookupDescriptor(true),
         (Descriptor|DescriptorImpl,"getAnnotation","()Ljava/lang/annotation/Annotation;")=>Self::Get(DescriptorImpl,0),
         (Descriptor|DescriptorImpl,"getMessageTemplate",STRING)=>Self::Get(DescriptorImpl,1),
         (Descriptor|DescriptorImpl,"getGroups","()Ljava/util/Set;")=>Self::Get(DescriptorImpl,2),
@@ -778,6 +783,7 @@ impl Method {
             | Self::ByDefault
             | Self::Bootstrap
             | Self::BaseBootstrap
+            | Self::XmlInteger
             | Self::LookupDescriptor(_)
             | Self::EmailAddress => PUBLIC | STATIC,
             Self::Validate(_)
@@ -973,6 +979,9 @@ impl Method {
                 c.extend([
                     W::I32Const(-1),
                     W::I32Xor,
+                ]);
+                field(class, if slot == 1 { 2 } else { 9 }, 0, &mut c);
+                c.extend([
                     W::Call(static_call(
                         class,
                         B(DescriptorImpl),
@@ -983,6 +992,7 @@ impl Method {
                     W::Else,
                 ]);
                 field(class, slot, 0, &mut c);
+                field(class, if slot == 1 { 2 } else { 9 }, 0, &mut c);
                 c.extend([
                     W::Call(static_call(
                         class,
@@ -996,6 +1006,7 @@ impl Method {
             }
             Self::Find(query) => locals = finder::emit(query, class, l, &mut c)?,
             Self::Info(query) => locals = index::info::emit(query, class, l, &mut c)?,
+            Self::XmlInteger => locals = index::xml_integer(l, &mut c)?,
             Self::LookupDescriptor(exec) => {
                 locals = custom::metadata::emit(class, exec, l, &mut c)?
             }

@@ -61,6 +61,8 @@ if [[ ${1:-all} != remote-rmi ]]; then
         --add-opens java.desktop/javax.swing=ALL-UNNAMED --add-opens java.desktop/javax.swing.text=ALL-UNNAMED \
         --add-opens java.desktop/javax.swing.text.html=ALL-UNNAMED --add-opens java.desktop/javax.swing.plaf.basic=ALL-UNNAMED \
         -cp "$work/laf" OptionalSwingRegressions
+    java -Djava.awt.headless=true -Dfile.encoding=UTF-16 --patch-module java.desktop=target/java/unjw-swing.jar \
+        -cp "$work/laf" OptionalSwingRegressions ascii-css
     if command -v xvfb-run >/dev/null && command -v xauth >/dev/null; then
         xvfb-run -a java -Djava.awt.headless=false --patch-module java.desktop=target/java/unjw-swing.jar \
             -cp "$work/laf" OptionalSwingDialogs

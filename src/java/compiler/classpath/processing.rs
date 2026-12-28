@@ -94,7 +94,7 @@ fn literal(c: &Constant, release: JavaVersion) -> String {
         Constant::String(v) => quoted(v),
         Constant::Char(v) => format!("'\\u{v:04x}'"),
         Constant::Long(v) => format!("{v}L"),
-        Constant::Float(v) => format!("{}f", f32::from_bits(*v)),
+        Constant::Float(_) => format!("{}f", String::from_utf16_lossy(&c.text(release))),
         _ => String::from_utf16_lossy(&c.text(release)),
     }
 }
@@ -134,8 +134,8 @@ fn value(v: &Value) -> String {
         Value::Narrow(b'C', i) => format!("'\\u{i:04x}'"),
         Value::Narrow(_, i) => i.to_string(),
         Value::Long(i) => format!("{i}L"),
-        Value::Float(i) => format!("{}f", f32::from_bits(*i)),
-        Value::Double(i) => f64::from_bits(*i).to_string(),
+        Value::Float(i) => literal(&Constant::Float(*i), JavaVersion::Java25),
+        Value::Double(i) => literal(&Constant::Double(*i), JavaVersion::Java25),
         Value::Boolean(b) => b.to_string(),
         Value::String(s) => quoted(s),
         Value::Enum {

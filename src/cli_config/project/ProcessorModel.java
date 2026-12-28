@@ -363,7 +363,7 @@ final class ProcessorModel implements Elements, Types {
         Value defaultValue;
         public boolean isVarArgs() { return varargs; }
         public boolean isDefault() { return flags.contains(Modifier.DEFAULT); }
-        public List<? extends TypeMirror> getThrownTypes() { return Collections.unmodifiableList(thrown); }
+        public List<? extends TypeMirror> getThrownTypes() { return new MirrorList(thrown); }
         public AnnotationValue getDefaultValue() { return defaultValue; }
         public <R,P> R accept(ElementVisitor<R,P> v,P p) { return v.visitExecutable(this,p); }
     }
@@ -411,9 +411,11 @@ final class ProcessorModel implements Elements, Types {
     }
     static final class Generic extends Mirror implements TypeVariable {
         final Param param;
-        Generic(Param p) { super(TypeKind.TYPEVAR,p.name); param=p; }
+        final List<TypeMirror> bounds;
+        Generic(Param p) { this(p,p.bounds); }
+        Generic(Param p,List<TypeMirror> upper) { super(TypeKind.TYPEVAR,p.name); param=p; bounds=upper; }
         public Element asElement() { return param; }
-        public TypeMirror getUpperBound() { return param.bounds.size()==1 ? param.bounds.get(0) : new Intersection(param.bounds); }
+        public TypeMirror getUpperBound() { return bounds.size()==1 ? bounds.get(0) : new Intersection(bounds); }
         public TypeMirror getLowerBound() { return param.lower; }
         public <R,P> R accept(TypeVisitor<R,P> v,P p) { return v.visitTypeVariable(this,p); }
     }
@@ -481,12 +483,20 @@ final class ProcessorModel implements Elements, Types {
         }
         return s.toString();
     }
+    static final class MirrorList extends AbstractList<TypeMirror> {
+        final List<TypeMirror> values;
+        MirrorList(List<TypeMirror> list) { values=list; }
+        public int size() { return values.size(); }
+        public TypeMirror get(int i) { return values.get(i); }
+        public String toString() { return join(values); }
+    }
     static final class Function extends Mirror implements ExecutableType {
         final Method method;
         final List<TypeMirror> args, thrown;
         final TypeMirror result;
         final List<TypeVariable> vars=new ArrayList<>();
-        Function(Method m) { this(m,parameters(m),m.getReturnType(),m.thrown,false); }
+        boolean original;
+        Function(Method m) { this(m,parameters(m),m.getReturnType(),m.thrown,false); original=true; }
         Function(Method m,List<TypeMirror> a,TypeMirror r,List<TypeMirror> exceptions,boolean erased) {
             super(TypeKind.EXECUTABLE,(erased ? "" : typeParameters(m,false))+"("+join(a)+")"+r);
             method=m; args=a; result=r; thrown=exceptions;
@@ -500,8 +510,8 @@ final class ProcessorModel implements Elements, Types {
         public List<? extends TypeMirror> getParameterTypes() { return Collections.unmodifiableList(args); }
         public TypeMirror getReturnType() { return result; }
         public List<? extends TypeVariable> getTypeVariables() { return Collections.unmodifiableList(vars); }
-        public TypeMirror getReceiverType() { return method.getReceiverType(); }
-        public List<? extends TypeMirror> getThrownTypes() { return Collections.unmodifiableList(thrown); }
+        public TypeMirror getReceiverType() { return original ? method.getReceiverType() : method.model.getNoType(TypeKind.NONE); }
+        public List<? extends TypeMirror> getThrownTypes() { return new MirrorList(thrown); }
         public <R,P> R accept(TypeVisitor<R,P> v,P p) { return v.visitExecutable(this,p); }
     }
 
@@ -555,9 +565,20 @@ final class ProcessorModel implements Elements, Types {
         final Node member;
         final String signature, raw;
         String location;
+        Use owner;
+        String path;
+        Value at(Use annotation,String key) {
+            owner=annotation;
+            path=key;
+            if (owner!=null && owner.positions!=null) location=owner.positions.get(key);
+            return this;
+        }
+        final Object literal;
+        Value(Node m,Object value) { member=m; signature=m.signature; raw=null; literal=value; }
         Value(Node m,String s) { this(m,m.signature,s); }
-        Value(Node m,String t,String s) { member=m; signature=t; raw=s; }
+        Value(Node m,String t,String s) { member=m; signature=t; raw=s; literal=null; }
         public Object getValue() {
+            if (literal!=null) return literal;
             ProcessorModel model=member.model;
             String t=signature;
             // The source model wraps array components in brackets to
@@ -567,11 +588,15 @@ final class ProcessorModel implements Elements, Types {
                 String component=array ? t.substring(1,t.length()-1) : t.substring(0,t.length()-2);
                 List<AnnotationValue> values=new ArrayList<>();
                 String list=raw.startsWith("{") ? raw.substring(1,raw.length()-1) : raw;
-                for (String s : parts(list)) values.add(new Value(member,component,s));
+                for (String s : parts(list)) {
+                    // A single element written without braces uses the same
+                    // syntax node as its implicit one-element array.
+                    String key=raw.startsWith("{") ? path+"."+values.size() : path;
+                    values.add(new Value(member,component,s).at(owner,key));
+                }
                 return Collections.unmodifiableList(values);
             }
             if (raw.startsWith("\"")) return unquote(raw);
-            if (raw.startsWith("'")) return unquote(raw).charAt(0);
             if (raw.endsWith(".class")) return model.mirror(raw.substring(0,raw.length()-6));
             if (raw.startsWith("@")) {
                 int left=raw.indexOf('(');
@@ -581,16 +606,28 @@ final class ProcessorModel implements Elements, Types {
                     int split=s.indexOf('=');
                     pairs.add(split<0 ? "value="+s : s.substring(0,split).trim()+"="+s.substring(split+1).trim());
                 }
-                return new Use(model.external(t,ElementKind.ANNOTATION_TYPE),pairs.toArray(new String[0]));
+                return new Use(model.external(t,ElementKind.ANNOTATION_TYPE),pairs.toArray(new String[0]),this);
             }
             if (t.equals("boolean")) return Boolean.valueOf(raw);
-            if (t.equals("byte")) return Byte.decode(raw);
-            if (t.equals("short")) return Short.decode(raw);
-            if (t.equals("char")) return (char)Integer.decode(raw).intValue();
-            if (t.equals("int")) return Integer.decode(raw);
-            if (t.equals("long")) return Long.decode(raw.endsWith("L") || raw.endsWith("l") ? raw.substring(0,raw.length()-1) : raw);
-            if (t.equals("float")) return Float.valueOf(raw);
-            if (t.equals("double")) return Double.valueOf(raw);
+            // Source constants retain the type of the expression. Apply
+            // assignment conversion to the declared annotation member type.
+            String number=raw;
+            if (raw.startsWith("'")) number=Integer.toString(unquote(raw).charAt(0));
+            if (t.equals("byte")) return Byte.decode(number);
+            if (t.equals("short")) return Short.decode(number);
+            if (t.equals("char")) return (char)Integer.decode(number).intValue();
+            if (t.equals("int")) return Integer.decode(number);
+            if (t.equals("long") || t.equals("float") || t.equals("double")) {
+                if (number.endsWith("L") || number.endsWith("l")) number=number.substring(0,number.length()-1);
+                if (t.equals("long")) return Long.decode(number);
+                if (number.endsWith("f") || number.endsWith("F")) {
+                    float f=Float.parseFloat(number.substring(0,number.length()-1));
+                    if (t.equals("double")) return Double.valueOf((double)f);
+                    return Float.valueOf(f);
+                }
+                if (t.equals("float")) return Float.valueOf(number);
+                return Double.valueOf(number);
+            }
             TypeElement e=model.getTypeElement(t);
             if (e!=null && e.getKind()==ElementKind.ENUM) {
                 String simple=raw.substring(raw.lastIndexOf('.')+1);
@@ -619,7 +656,22 @@ final class ProcessorModel implements Elements, Types {
             }
             return v;
         }
-        public String toString() { return raw; }
+        public String toString() {
+            Object value=getValue();
+            if (value instanceof List) {
+                StringBuilder result=new StringBuilder("{");
+                for (Object item : (List<?>)value) {
+                    if (result.length()>1) result.append(", ");
+                    result.append(item);
+                }
+                return result.append('}').toString();
+            }
+            if (value instanceof TypeMirror) return value+".class";
+            if (value instanceof VariableElement) return ((VariableElement)value).getSimpleName().toString();
+            if (value instanceof AnnotationMirror || value instanceof Short) return value.toString();
+            if (value instanceof String && !raw.startsWith("\"")) return raw;
+            return member.model.getConstantExpression(value);
+        }
         public <R,P> R accept(AnnotationValueVisitor<R,P> v, P p) {
             Object o = getValue();
             if (o instanceof String) return v.visitString((String)o,p);
@@ -643,28 +695,40 @@ final class ProcessorModel implements Elements, Types {
         final Decl type;
         final Map<ExecutableElement,AnnotationValue> values = new LinkedHashMap<>();
         String location, symbolLocation;
+        Use root;
+        Map<String,String> positions;
+        String prefix="";
         boolean mandated;
-        Use(Decl t, String[] pairs) {
+        Use(Decl t, String[] pairs) { this(t,pairs,null); }
+        Use(Decl t, String[] pairs,Value parent) {
             type=t;
-            String position=null;
+            root=this;
+            if (parent!=null && parent.owner!=null) {
+                root=parent.owner.root;
+                location=parent.location;
+                positions=parent.owner.positions;
+                prefix=parent.path+".";
+            }
             for (int i=1; i<pairs.length; i++) {
                 String pair=pairs[i];
                 int split=pair.indexOf('=');
                 String key=pair.substring(0,split);
-                String raw=decode(pair.substring(split+1));
+                String raw=pair.substring(split+1);
+                if (parent==null) raw=decode(raw);
                 if (key.equals("@written")) continue;
                 if (key.equals("@symbol")) { symbolLocation=raw; continue; }
                 if (key.equals("@")) { location=raw; continue; }
-                if (key.equals("@value")) { position=raw; continue; }
+                if (key.startsWith("@value.")) {
+                    if (positions==null) positions=new HashMap<>();
+                    positions.put(key.substring(7),raw);
+                    continue;
+                }
                 ExecutableElement method=null;
                 for (Element member : t.members)
                     if (member instanceof ExecutableElement && member.getSimpleName().contentEquals(key))
                         method=(ExecutableElement)member;
                 if (method==null) method=new Method(t,ElementKind.METHOD,key,"java.lang.Object");
-                Value value=new Value((Node)method,raw);
-                value.location=position;
-                position=null;
-                values.put(method,value);
+                values.put(method,new Value((Node)method,raw).at(this,prefix+key));
             }
         }
         public DeclaredType getAnnotationType() { return (DeclaredType)type.asType(); }
@@ -752,18 +816,26 @@ final class ProcessorModel implements Elements, Types {
             Use first=(Use)node.annotations.get(i);
             String name=container(first.type);
             if (name==null) continue;
-            StringBuilder list=new StringBuilder("{").append(first);
-            boolean repeated=false;
+            List<Use> repeated=new ArrayList<>();
+            repeated.add(first);
             for (int j=i+1;j<node.annotations.size();) {
                 Use next=(Use)node.annotations.get(j);
                 if (next.type!=first.type) { j++; continue; }
-                list.append(", ").append(next);
+                repeated.add(next);
                 node.annotations.remove(j);
-                repeated=true;
             }
-            if (repeated) {
+            if (repeated.size()>1) {
+                // Preserve the original mirrors, including each diagnostic
+                // location. Their display strings are not a wire format.
                 Decl type=external(name,ElementKind.ANNOTATION_TYPE);
-                Use group=new Use(type,new String[]{name,"value="+list.append('}')});
+                Use group=new Use(type,new String[]{name});
+                for (Element e : type.members) {
+                    if (!(e instanceof Method) || !e.getSimpleName().contentEquals("value")) continue;
+                    Method method=(Method)e;
+                    List<AnnotationValue> entries=new ArrayList<>();
+                    for (Use use : repeated) entries.add(new Value(method,use));
+                    group.values.put(method,new Value(method,Collections.unmodifiableList(entries)));
+                }
                 group.mandated=true;
                 node.annotations.set(i,group);
             }
@@ -931,6 +1003,7 @@ final class ProcessorModel implements Elements, Types {
         for (Node node : completed) pendingAnnotations.remove(node);
     }
 
+    final Map<String,List<String>> unresolvedSignatures=new LinkedHashMap<>();
     void clearRound() { roots.clear(); annotated.clear(); }
 
     // Register all types before resolving forward references in annotations,
@@ -992,6 +1065,17 @@ final class ProcessorModel implements Elements, Types {
             if (line.equals("MULTI")) continue;
             if (line.startsWith("M\t")) { active=module(line.substring(2)); continue; }
             String[] f=line.split("\t",-1);
+            if (f[0].equals("U")) {
+                String key=(multiModule ? active.getQualifiedName()+"/" : "")+f[1];
+                List<String> diagnostics=unresolvedSignatures.get(key);
+                if (diagnostics==null) {
+                    diagnostics=new ArrayList<>();
+                    unresolvedSignatures.put(key,diagnostics);
+                }
+                diagnostics.add(decode(f[3])+": ERROR: cannot find symbol\n  symbol:   class "
+                    +f[1].substring(f[1].lastIndexOf('.')+1)+"\n  location: class "+f[2]);
+                continue;
+            }
             int depth=f[0].equals("B") ? 0 : Integer.parseInt(f[0]);
             ElementKind kind=ElementKind.valueOf(f[1]);
             String n=f[2];
@@ -1042,7 +1126,7 @@ final class ProcessorModel implements Elements, Types {
             if (!binary && file==null && depth==0 && node instanceof Decl) {
                 String prefix=multiModule ? active.getQualifiedName()+"/" : "";
                 String entry=getBinaryName((Decl)node).toString().replace('.','/')+".class";
-                node.source=new ProcessorHost.Output("/classes/"+prefix+entry,JavaFileObject.Kind.CLASS,false,null);
+                node.source=new ProcessorHost.Output("/classes/"+prefix+entry,JavaFileObject.Kind.CLASS,false);
             }
             if (!binary && depth==0 && (file==null || !file.implicit)) roots.add(node);
             if (owner.kind!=ElementKind.ENUM_CONSTANT && kind!=ElementKind.PARAMETER && kind!=ElementKind.TYPE_PARAMETER && kind!=ElementKind.PACKAGE && kind!=ElementKind.MODULE)
@@ -1075,7 +1159,7 @@ final class ProcessorModel implements Elements, Types {
         Map<Node,String> memberAnnotations=new LinkedHashMap<>();
         int i=0;
         for (String line : lines) {
-            if (line.equals("MULTI") || line.startsWith("M\t") || line.startsWith("S\t")) continue;
+            if (line.equals("MULTI") || line.startsWith("M\t") || line.startsWith("S\t") || line.startsWith("U\t")) continue;
             String[] f=line.split("\t",-1);
             Node node=nodes.get(i++);
             if (!f[6].isEmpty()) for (String t : f[6].split(";")) {
@@ -1299,6 +1383,7 @@ final class ProcessorModel implements Elements, Types {
             field.flags.add(Modifier.PRIVATE);
             field.flags.add(Modifier.FINAL);
             fromComponent(component,field);
+            field.location=component.location;
             generated.add(field);
             record.members.add(fieldIndex++,field);
         }
@@ -1336,7 +1421,7 @@ final class ProcessorModel implements Elements, Types {
             if (ref instanceof Missing) return new Missing(ref.decl,args);
             return new Ref(ref.decl,args,ref.outer==null ? null : (Ref)stripAnnotations(ref.outer));
         }
-        if (t instanceof Generic) return ((Generic)t).param.asType();
+        if (t instanceof Generic) return new Generic(((Generic)t).param,((Generic)t).bounds);
         if (t instanceof Primitive) return new Primitive(t.getKind());
         if (t instanceof Wild) {
             Wild w=(Wild)t;
@@ -1736,7 +1821,7 @@ final class ProcessorModel implements Elements, Types {
             ExecutableType x=(ExecutableType)a,y=(ExecutableType)b;
             return sameSignature(x,y) && sameInMethod(x,x.getReturnType(),y,y.getReturnType());
         }
-        if (a instanceof Generic) return asElement(a)==asElement(b);
+        if (a instanceof Generic) return asElement(a)==asElement(b) && ((Generic)a).bounds==((Generic)b).bounds;
         if (a instanceof Array) return isSameType(((Array)a).component,((Array)b).component);
         if (a instanceof Ref) {
             Ref x=(Ref)a,y=(Ref)b;
@@ -1816,6 +1901,9 @@ final class ProcessorModel implements Elements, Types {
         }
         if (a instanceof PrimitiveType && b instanceof DeclaredType)
             return isSubtype(boxedClass((PrimitiveType)a).asType(),b);
+        // Assignment may unbox through a type-variable bound even though
+        // Types.unboxedType itself only accepts the wrapper declaration.
+        if (b instanceof PrimitiveType && a instanceof TypeVariable) a=erasure(a);
         if (b instanceof PrimitiveType && a instanceof DeclaredType) {
             try { return isSubtype(unboxedType(a),b); } catch (IllegalArgumentException e) { return false; }
         }
@@ -1886,8 +1974,8 @@ final class ProcessorModel implements Elements, Types {
             TypeMirror parent=d.getSuperclass();
             Ref ref=(Ref)t;
             if (parent.getKind()!=TypeKind.NONE) result.add(adapt(parent,ref));
+            else if (d.getKind().isInterface()) result.add(mirror("java.lang.Object"));
             for (TypeMirror iface : d.getInterfaces()) result.add(adapt(iface,ref));
-            if (result.isEmpty() && d.getKind().isInterface()) result.add(mirror("java.lang.Object"));
         } else if (t instanceof TypeVariable) {
             TypeMirror bound=((TypeVariable)t).getUpperBound();
             if (bound instanceof IntersectionType) result.addAll(((IntersectionType)bound).getBounds());
@@ -2001,7 +2089,7 @@ final class ProcessorModel implements Elements, Types {
         return new Wild(a,b);
     }
     static List<TypeMirror> typeArguments(TypeElement t,TypeMirror[] args) {
-        if (args.length!=0 && args.length!=t.getTypeParameters().size())
+        if (args.length!=t.getTypeParameters().size())
             throw new IllegalArgumentException(t.toString());
         List<TypeMirror> result=new ArrayList<>();
         for (TypeMirror arg : args) {
@@ -2010,50 +2098,95 @@ final class ProcessorModel implements Elements, Types {
         }
         return result;
     }
+    // An intermediate member without parameters can still carry arguments
+    // from an enclosing type, as in Outer<Integer>.Plain.Deep<String>.
+    static boolean parameterized(Ref ref) {
+        for (Ref site=ref;site!=null;site=site.outer)
+            if (!site.args.isEmpty()) return true;
+        return false;
+    }
     public DeclaredType getDeclaredType(TypeElement t, TypeMirror... args) {
-        if (args.length==0) return (DeclaredType)erasure(t.asType());
-        return new Ref((Decl)t,typeArguments(t,args));
+        Ref declaration=(Ref)t.asType();
+        if (args.length==0) return (DeclaredType)erasure(declaration);
+        if (parameterized(declaration.outer)) throw new IllegalArgumentException(t.toString());
+        return new Ref((Decl)t,typeArguments(t,args),declaration.outer);
     }
     public DeclaredType getDeclaredType(DeclaredType owner,TypeElement t,TypeMirror... args) {
         if (owner==null) return getDeclaredType(t,args);
-        if (t.getEnclosingElement()!=owner.asElement() || t.getModifiers().contains(Modifier.STATIC))
-            throw new IllegalArgumentException(t.toString());
+        if (t.getEnclosingElement()!=owner.asElement()) throw new IllegalArgumentException(t.toString());
+        if (!parameterized((Ref)owner)) return getDeclaredType(t,args);
         return new Ref((Decl)t,typeArguments(t,args),(Ref)owner);
     }
     TypeMirror adapt(TypeMirror t,Ref ref) {
-        if (ref.args.isEmpty() && !ref.decl.params.isEmpty()) return erasure(t);
+        for (Ref site=ref;site!=null;site=site.outer)
+            if (site.args.isEmpty() && !site.decl.params.isEmpty()) return erasure(t);
         return transform(t,ref);
     }
-    List<TypeMirror> transformList(List<TypeMirror> types,Ref ref) {
+    List<TypeMirror> transformList(List<TypeMirror> types,Ref ref,Map<Param,Generic> vars) {
         List<TypeMirror> result=new ArrayList<>();
-        for (TypeMirror t : types) result.add(transform(t,ref));
+        for (TypeMirror t : types) result.add(transform(t,ref,vars));
         return result;
     }
-    // A null substitution means erasure of an executable signature.
-    TypeMirror transform(TypeMirror t,Ref ref) {
-        if (t instanceof Function) {
-            Function f=(Function)t;
-            return new Function(f.method,transformList(f.args,ref),transform(f.result,ref),transformList(f.thrown,ref),ref==null);
+    // If an owner argument changes a method bound, allocate all method
+    // variables first. Their bounds may refer to each other or themselves.
+    Function transformMethod(Function f,Ref ref) {
+        Map<Param,Generic> vars=new LinkedHashMap<>();
+        if (ref!=null) {
+            for (TypeVariable v : f.vars) {
+                Generic g=(Generic)v;
+                List<TypeMirror> bounds=transformList(g.bounds,ref,vars);
+                if (sameList(f,g.bounds,f,bounds)) continue;
+                for (TypeVariable variable : f.vars) {
+                    Param p=((Generic)variable).param;
+                    vars.put(p,new Generic(p,new ArrayList<>()));
+                }
+                for (TypeVariable variable : f.vars) {
+                    Generic old=(Generic)variable;
+                    vars.get(old.param).bounds.addAll(transformList(old.bounds,ref,vars));
+                }
+                break;
+            }
         }
+        Function result=new Function(f.method,transformList(f.args,ref,vars),transform(f.result,ref,vars),
+            transformList(f.thrown,ref,vars),ref==null);
+        if (!vars.isEmpty()) {
+            result.vars.clear();
+            result.vars.addAll(vars.values());
+        }
+        // javac keeps the explicit receiver only when no replacement
+        // executable signature was necessary.
+        if (vars.isEmpty() && f.vars.size()==result.vars.size()
+            && sameList(f,f.args,result,result.args)
+            && sameInMethod(f,f.result,result,result.result)
+            && sameList(f,f.thrown,result,result.thrown)) return f;
+        return result;
+    }
+    TypeMirror transform(TypeMirror t,Ref ref) {
+        if (t instanceof Function) return transformMethod((Function)t,ref);
+        return transform(t,ref,null);
+    }
+    TypeMirror transform(TypeMirror t,Ref ref,Map<Param,Generic> vars) {
         if (ref==null) return erasure(t);
         if (t instanceof Generic) {
+            Param p=((Generic)t).param;
+            if (vars!=null && vars.containsKey(p)) return vars.get(p);
             for (Ref site=ref;site!=null;site=site.outer) {
-                int i=site.decl.params.indexOf(((Generic)t).param);
+                int i=site.decl.params.indexOf(p);
                 if (i>=0 && i<site.args.size()) return site.args.get(i);
             }
         }
         // Preserve annotations on the surrounding type, but use the
         // actual argument's own annotations for a substituted variable.
         Mirror result;
-        if (t instanceof Array) result=new Array(transform(((Array)t).component,ref));
+        if (t instanceof Array) result=new Array(transform(((Array)t).component,ref,vars));
         else if (t instanceof Ref) {
             Ref r=(Ref)t;
-            Ref outer=r.outer==null ? null : (Ref)transform(r.outer,ref);
-            List<TypeMirror> args=transformList(r.args,ref);
+            Ref outer=r.outer==null ? null : (Ref)transform(r.outer,ref,vars);
+            List<TypeMirror> args=transformList(r.args,ref,vars);
             result=r instanceof Missing ? new Missing(r.decl,args) : new Ref(r.decl,args,outer);
         } else if (t instanceof Wild) {
             Wild w=(Wild)t;
-            result=new Wild(w.upper==null ? null : transform(w.upper,ref),w.lower==null ? null : transform(w.lower,ref));
+            result=new Wild(w.upper==null ? null : transform(w.upper,ref,vars),w.lower==null ? null : transform(w.lower,ref,vars));
         } else return t;
         result.annotations.addAll(((Mirror)t).annotations);
         return result;

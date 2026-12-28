@@ -189,7 +189,7 @@ pub(super) fn default_targets<R: Read + Seek>(
 }
 
 pub(super) fn emit<R: Read + Seek>(
-    a: &RuntimeAnnotation,
+    a: &index::Rule,
     ty: &str,
     bundle: &messages::Messages,
     l: &mut Linker<R>,
@@ -404,15 +404,22 @@ pub(super) fn emit<R: Read + Seek>(
             if kind == "NotEmpty" {
                 c.extend([W::I32Const(0), W::I32GtS]);
             } else {
-                c.extend([
-                    W::LocalTee(INDEX),
-                    W::I32Const(min),
-                    W::I32GeS,
-                    W::LocalGet(INDEX),
-                    W::I32Const(max),
-                    W::I32LeS,
-                    W::I32And,
-                ]);
+                c.push(W::LocalTee(INDEX));
+                if let Some(offset) = a.size_offset {
+                    index::descriptor_context(B(Engine), l, c)?;
+                    index::integer_value(offset, min, l, c)?;
+                    c.extend([W::I32GeS, W::LocalGet(INDEX)]);
+                    index::descriptor_context(B(Engine), l, c)?;
+                    index::integer_value(offset + 4, max, l, c)?;
+                } else {
+                    c.extend([
+                        W::I32Const(min),
+                        W::I32GeS,
+                        W::LocalGet(INDEX),
+                        W::I32Const(max),
+                    ]);
+                }
+                c.extend([W::I32LeS, W::I32And]);
             }
         }
         "Email" => {
@@ -508,6 +515,7 @@ pub(super) fn emit<R: Read + Seek>(
         a,
         ty,
         bundle,
+        false,
         Parameters {
             kind,
             template,
@@ -562,18 +570,21 @@ fn parameters(a: &RuntimeAnnotation) -> Parameters<'_> {
 }
 
 pub(super) fn message(
-    a: &RuntimeAnnotation,
+    a: &index::Rule,
     ty: &str,
     bundle: &messages::Messages,
 ) -> (String, messages::Text) {
-    render(a, ty, bundle, parameters(a))
+    render(a, ty, bundle, true, parameters(a))
 }
 
 pub(super) fn message_attributes(a: &RuntimeAnnotation) -> Vec<(&'static str, String)> {
     attributes(a, parameters(a)).1
 }
 
-fn attributes(a: &RuntimeAnnotation, params: Parameters<'_>) -> (String, Vec<(&'static str, String)>) {
+fn attributes(
+    a: &RuntimeAnnotation,
+    params: Parameters<'_>,
+) -> (String, Vec<(&'static str, String)>) {
     let Parameters {
         kind,
         min,
@@ -598,9 +609,10 @@ fn attributes(a: &RuntimeAnnotation, params: Parameters<'_>) -> (String, Vec<(&'
 }
 
 fn render(
-    a: &RuntimeAnnotation,
+    a: &index::Rule,
     ty: &str,
     bundle: &messages::Messages,
+    delegated: bool,
     params: Parameters<'_>,
 ) -> (String, messages::Text) {
     let kind = params.kind;
@@ -633,7 +645,13 @@ fn render(
     };
     let message = bundle.resolve(&template, |resolved| {
         let text = if resolved == key { default } else { &resolved };
-        messages::Template::compile(text, &attributes, ty, a)
+        messages::Template::compile(
+            text,
+            &attributes,
+            ty,
+            a,
+            a.size_offset.map(|offset| (offset, delegated)),
+        )
     });
     (template, message)
 }

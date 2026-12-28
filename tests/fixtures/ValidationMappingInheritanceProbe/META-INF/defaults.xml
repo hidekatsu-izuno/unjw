@@ -1,0 +1,22 @@
+<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+  <bean class="example.ValidationMappingInheritanceProbe$Base" ignore-annotations="true">
+    <method name="read" ignore-annotations="true">
+      <return-value><constraint annotation="jakarta.validation.constraints.Size"><element name="min">3</element></constraint></return-value>
+    </method>
+  </bean>
+  <bean class="example.ValidationMappingInheritanceProbe$Derived" ignore-annotations="false">
+    <method name="write" ignore-annotations="true">
+      <return-value><constraint annotation="jakarta.validation.constraints.Size"><element name="min">3</element></constraint></return-value>
+    </method>
+  </bean>
+  <bean class="example.ValidationMappingInheritanceProbe$Contract" ignore-annotations="false">
+    <method name="get" ignore-annotations="true">
+      <return-value><constraint annotation="jakarta.validation.constraints.Size"><element name="min">3</element></constraint></return-value>
+    </method>
+  </bean>
+  <bean class="example.ValidationMappingInheritanceProbe$Implementation" ignore-annotations="false">
+    <method name="get" ignore-annotations="true">
+      <return-value><constraint annotation="jakarta.validation.constraints.NotBlank"/></return-value>
+    </method>
+  </bean>
+</constraint-mappings>

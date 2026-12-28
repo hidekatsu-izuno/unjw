@@ -21,13 +21,29 @@ impl MethodChecks {
         // application code must not replace that factory's annotation rules.
         let catalog = mappings::catalog(l)?;
         for m in plan(l)?.1 {
-            let optional = catalog.positions.get(&m.owner).is_some_and(|&(_, active)| !active);
-            if (!m.ctor && m.access & PRIVATE != 0) || m.mapped == Some(optional) {
+            if !m.ctor && m.access & PRIVATE != 0 {
+                continue;
+            }
+            if let Some(mapped) = m.mapped {
+                let mut active = catalog
+                    .positions
+                    .get(&m.owner)
+                    .is_none_or(|&(_, default)| default);
+                if (mapped || !catalog.annotation_suppressed.contains(&m.owner))
+                    && let Some((_, default)) = m.xml_slot(&catalog)
+                {
+                    active &= default && m.xml_choice == 1;
+                }
+                if active != mapped {
+                    continue;
+                }
+            }
+            let params = m.cross.deployed() || m.params.iter().any(Part::deployed);
+            let mask = u8::from(params) | (u8::from(m.result.deployed()) << 1);
+            if mask == 0 {
                 continue;
             }
             let owner = l.classes.load(&m.owner)?;
-            let params = m.cross.constrained() || m.params.iter().any(Part::constrained);
-            let mask = u8::from(params) | (u8::from(m.result.constrained()) << 1);
             for args in m.signatures() {
                 let mut key = format!("{}(", if m.ctor { "<init>" } else { &m.name });
                 for arg in args {
@@ -97,7 +113,8 @@ impl MethodChecks {
             for bridge in &file.methods {
                 if bridge.name == method.name
                     && let Some(reference) = file.bridge_reference(bridge)
-                    && let Some(target) = file.bridge_declaration(&reference)
+                    && let Some(target) = file
+                        .bridge_declaration(&reference)
                         .or_else(|| parent.as_ref()?.bridge_declaration(&reference))
                     && target.name == method.name
                     && signatures.iter().any(|s| s == arguments(target))
@@ -123,9 +140,10 @@ impl MethodChecks {
         }
         let mut enabled = false;
         for (owner, attrs) in &declarations {
-            if declarations.iter().any(|(other, _)| {
-                owner != other && l.classes.is_assignable(*owner, *other)
-            }) {
+            if declarations
+                .iter()
+                .any(|(other, _)| owner != other && l.classes.is_assignable(*owner, *other))
+            {
                 if attrs.iter().any(|a| a.descriptor == SELECT) {
                     // The fourth method interceptor rejects an invalid
                     // override before invoking application code.

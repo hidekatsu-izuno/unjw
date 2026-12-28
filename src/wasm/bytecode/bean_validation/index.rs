@@ -47,6 +47,107 @@ pub(super) fn mapping_flag<R: Read + Seek>(
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
+    let slot = mappings::catalog(l)?.positions.get(name).copied();
+    factory_flag(slot, source, l, c)
+}
+
+// Retain only the mask and lazy descriptor caches, not the factory.
+pub(super) fn uses_descriptor_context<R: Read + Seek>(l: &mut Linker<R>) -> Result<bool> {
+    Ok(l.classes
+        .validation_xml()?
+        .is_some_and(|s| s.definitions.len() > 1)
+        || mappings::catalog(l)?.size_bytes > 0)
+}
+
+pub(super) fn descriptor_context<R: Read + Seek>(
+    source: Builtin,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    if uses_descriptor_context(l)? {
+        let factory = l.builtin_instance(B(BuiltinFactory));
+        field(l.builtin_instance(source), 6, 0, c);
+        c.extend([
+            cast(factory),
+            W::StructGet {
+                struct_type_index: factory,
+                field_index: 11,
+            },
+        ]);
+    } else {
+        c.push(W::RefNull(NULL_REF));
+    }
+    Ok(())
+}
+
+// The context is null for an unmodified factory. The native XML parser
+// appends little-endian bounds to the selection array only for addMapping.
+pub(super) fn xml_integer<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Vec<ValType>> {
+    let array = l.classes.load("[Ljava/lang/Object;")?;
+    let bytes = l.classes.load("[B")?;
+    c.extend([
+        W::LocalGet(0),
+        W::RefIsNull,
+        W::If(EMPTY),
+        W::LocalGet(2),
+        W::Return,
+        W::End,
+        W::LocalGet(0),
+        cast(array),
+        W::I32Const(0),
+        W::ArrayGet(array),
+        W::LocalSet(3),
+    ]);
+    for i in 0..4 {
+        c.extend([
+            W::LocalGet(3),
+            cast(bytes),
+            W::LocalGet(1),
+            W::I32Const(i),
+            W::I32Add,
+            W::ArrayGetU(bytes),
+        ]);
+        if i != 0 {
+            c.extend([W::I32Const(i * 8), W::I32Shl, W::I32Or]);
+        }
+    }
+    Ok(vec![PAYLOAD])
+}
+
+pub(super) fn integer_value<R: Read + Seek>(
+    offset: i32,
+    default: i32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    c.extend([
+        W::I32Const(offset),
+        W::I32Const(default),
+        W::Call(static_call(
+            l.builtin_instance(B(Engine)),
+            B(DescriptorImpl),
+            "unjwXmlInteger",
+            XML_INTEGER,
+            l,
+        )?),
+    ]);
+    Ok(())
+}
+
+fn unwrap_mask<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    if uses_descriptor_context(l)? {
+        let array = l.classes.load("[Ljava/lang/Object;")?;
+        c.extend([cast(array), W::I32Const(0), W::ArrayGet(array)]);
+    }
+    Ok(())
+}
+
+pub(super) fn factory_flag<R: Read + Seek>(
+    slot: Option<(i32, bool)>,
+    source: Builtin,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
     let factory = l.builtin_instance(B(BuiltinFactory));
     let source = l.builtin_instance(source);
     let load = |index, c: &mut Code| {
@@ -59,7 +160,7 @@ pub(super) fn mapping_flag<R: Read + Seek>(
             },
         ]);
     };
-    if let Some(&(position, default)) = mappings::catalog(l)?.positions.get(name) {
+    if let Some((position, default)) = slot {
         let bytes = l.classes.load("[B")?;
         load(11, c);
         c.extend([W::RefIsNull, W::If(BlockType::Result(ValType::I32))]);
@@ -70,6 +171,7 @@ pub(super) fn mapping_flag<R: Read + Seek>(
         }
         c.push(W::Else);
         load(11, c);
+        unwrap_mask(l, c)?;
         c.extend([
             cast(bytes),
             W::I32Const(position),
@@ -108,6 +210,21 @@ fn guard_member<R: Read + Seek>(
     Ok(true)
 }
 
+// For annotation fallback, any nonzero XML choice suppresses the
+// original declaration. For XML, only the exact declaration is active.
+pub(super) fn executable_choice<R: Read + Seek>(
+    slot: (i32, bool),
+    choice: i32,
+    source: Builtin,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    member_choice(slot, source, l, c)?;
+    c.push(W::I32Const(choice));
+    c.push(if choice == 0 { W::I32Ne } else { W::I32Eq });
+    Ok(())
+}
+
 pub(super) fn member_choice<R: Read + Seek>(
     (position, default): (i32, bool),
     source: Builtin,
@@ -135,6 +252,7 @@ pub(super) fn member_choice<R: Read + Seek>(
         W::Else,
     ]);
     mask(c);
+    unwrap_mask(l, c)?;
     c.extend([
         cast(bytes),
         W::I32Const(position),
@@ -149,6 +267,7 @@ pub(super) fn member_choice<R: Read + Seek>(
 #[derive(Clone, Eq, PartialEq)]
 pub(super) struct Rule {
     pub(super) annotation: RuntimeAnnotation,
+    pub(super) size_offset: Option<i32>,
     pub(super) implicit: Option<std::rc::Rc<str>>,
 }
 
@@ -163,6 +282,7 @@ impl Rule {
     pub(super) fn declared(&self) -> Self {
         Self {
             annotation: self.annotation.clone(),
+            size_offset: self.size_offset,
             implicit: None,
         }
     }
@@ -195,7 +315,7 @@ enum Source {
 }
 #[derive(Clone)]
 struct Member {
-    // 0 inherits annotations, 1 selects the primary XML field, 2+ its alternatives.
+    // 0 inherits annotations, 1 selects the primary XML declaration, 2+ its alternatives.
     selection: i32,
     name: String,
     ty: String,
@@ -264,6 +384,7 @@ pub(super) fn flatten(custom: &custom::Registry, items: Vec<RuntimeAnnotation>) 
         .into_iter()
         .map(|annotation| Rule {
             annotation,
+            size_offset: None,
             implicit: None,
         })
         .collect()
@@ -517,7 +638,6 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
         invalid_conversions,
     } in beans
     {
-        custom.mapped = mapped == Some(true);
         let owner = l.classes.load(&name)?;
         c.extend([
             W::Call(l.class_mirror(owner).1),
@@ -663,6 +783,7 @@ pub(super) fn record<R: Read + Seek>(
     c.extend([template, message, W::LocalGet(1)]);
     id.emit(l, c, |_, c| c.push(W::LocalGet(2)))?;
     cascade::invocation(l, c);
+    descriptor_context(B(Engine), l, c)?;
     c.extend([
         W::StructNew(l.builtin_instance(B(Failure))),
         W::Call(virtual_call(J(C::Set), "add", "(Ljava/lang/Object;)Z", l)?),
@@ -774,13 +895,14 @@ pub(super) fn plan<R: Read + Seek>(
         candidates.dedup();
     }
     let mut beans = Vec::new();
+    let catalog = mappings::catalog(l)?;
     for name in candidates {
         let Some(file) = l.classes.bean_file(&name) else {
             continue;
         };
         let scope = container::Scope::new(&file, l);
         let mapping = mappings.get(&name);
-        let mut split = mapping.is_some();
+        let split = mapping.is_some();
         for mapped in [false, true] {
             if mapped && !split {
                 break;
@@ -792,12 +914,6 @@ pub(super) fn plan<R: Read + Seek>(
             } else {
                 Vec::new()
             };
-            if !mapped && !split && custom.has_overrides() {
-                split = custom.affected(&class_rules, &[])
-                    || properties
-                        .iter()
-                        .any(|m| custom.affected(&m.constraints, &m.targets));
-            }
             let defaults = sequences.mapped_defaults(&name, variant);
             if let Some(spec) = variant {
                 if spec.ignore_class {
@@ -808,26 +924,37 @@ pub(super) fn plan<R: Read + Seek>(
                 // even if its own XML entry had suppressed annotations.
                 let mut variants = Vec::with_capacity(properties.len());
                 for mut member in properties {
-                    let selectable = match member.source {
-                        Source::Field(_) => spec.fields.contains_key(&member.name),
-                        Source::Getter(..) => spec.getters.contains_key(&member.name),
-                        Source::Supplied => false,
-                    };
+                    let count = spec.choices(&member).len();
                     let original = (!spec.ignore
-                        && selectable
+                        && count > 0
                         && (!member.constraints.is_empty() || !member.targets.is_empty()))
                     .then(|| member.clone());
-                    if matches!(member.source, Source::Field(_))
-                        && let Some(choices) = spec.alternatives.get(&member.name)
-                    {
-                        for index in 0..choices.len() {
-                            let mut alternative = member.clone();
-                            alternative.selection = index as i32 + 2;
-                            spec.merge(&custom, &mut alternative);
-                            variants.push(alternative);
-                        }
+                    for choice in 2..=count {
+                        let mut alternative = member.clone();
+                        alternative.selection = choice as i32;
+                        spec.merge(&custom, &mut alternative);
+                        variants.push(alternative);
                     }
+                    let offset = if matches!(member.source, Source::Field(_)) {
+                        catalog
+                            .size_offsets
+                            .get(&name)
+                            .and_then(|fields| fields.get(&member.name))
+                    } else {
+                        None
+                    };
                     spec.merge(&custom, &mut member);
+                    // The XML constraints follow the annotations. Attach the slot
+                    // only to the linked XML Size declaration, never the annotation.
+                    if let Some(&offset) = offset
+                        && let Some(rule) = member
+                            .constraints
+                            .iter_mut()
+                            .rev()
+                            .find(|r| r.descriptor == "Ljakarta/validation/constraints/Size;")
+                    {
+                        rule.size_offset = Some(offset);
+                    }
                     variants.push(member);
                     if let Some(mut original) = original {
                         original.selection = 0;

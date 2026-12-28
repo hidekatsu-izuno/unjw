@@ -214,7 +214,7 @@ pub(super) fn compile_java(
                     arg.push_str(&text(&extra)?);
                 }
             }
-            sources(&generated_dir, &mut inputs)?;
+            processing::sources_for_compilation(&generated_dir, &mut inputs)?;
             inputs.sort();
         }
         let cp = env::join_paths(std::iter::once(&classes).chain(classpath))?;
@@ -436,7 +436,7 @@ fn execute(
     if extras.sources || extras.javadoc {
         let generated = work.path().join("generated");
         if generated.is_dir() {
-            sources(&generated, &mut files)?;
+            processing::sources_for_compilation(&generated, &mut files)?;
         }
         let src = root.join("src/main/java");
         if extras.sources {

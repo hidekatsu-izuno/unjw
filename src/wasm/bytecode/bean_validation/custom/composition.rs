@@ -36,11 +36,15 @@ impl Registry {
                     .push(name.clone());
             }
         }
-        let mut todo = self.overridden.iter().cloned().collect::<Vec<_>>();
+        let mut todo = self.overridden.keys().cloned().collect::<Vec<_>>();
         while let Some(child) = todo.pop() {
-            for name in parents.remove(&child).unwrap_or_default() {
-                if self.overridden.insert(name.clone()) {
-                    todo.push(name);
+            let slots = self.overridden[&child].clone();
+            for name in parents.get(&child).into_iter().flatten() {
+                let inherited = self.overridden.entry(name.clone()).or_default();
+                let before = inherited.len();
+                inherited.extend(&slots);
+                if inherited.len() != before {
+                    todo.push(name.clone());
                 }
             }
         }
@@ -207,7 +211,8 @@ impl Site<'_> {
         c: &mut Code,
     ) -> Result<()> {
         if let Some(names) = self.registry.validators(a) {
-            let include = self.registry.mapped && self.registry.extended.contains(&a.descriptor);
+            let include =
+                self.registry.mapped.get() && self.registry.extended.contains(&a.descriptor);
             match select(
                 include.then_some(&a.annotation),
                 names,
@@ -237,7 +242,9 @@ impl Site<'_> {
         let (template, message) = rules::emit(a, self.ty, &self.registry.messages, l, c)?;
         c.push(W::I32Eqz);
         if suppressed {
-            c.push(W::BrIf(0));
+            c.push(W::BrIf(u32::from(
+                self.registry.definition_slot(a).is_some(),
+            )));
         } else {
             c.push(W::If(EMPTY));
             self.report(a, &template, &message, l, c)?;
@@ -257,7 +264,9 @@ impl Site<'_> {
         c: &mut Code,
     ) -> Result<()> {
         let Some(def) = self.registry.definitions.get(&a.descriptor) else {
-            return self.validate_leaf(a, suppressed, l, c);
+            return self.registry.selected(a, B(Engine), EMPTY, l, c, |l, c| {
+                self.validate_leaf(a, suppressed, l, c)
+            });
         };
         if stack.contains(&a.descriptor) {
             throw(B(DefinitionException), l, c);
@@ -276,15 +285,30 @@ impl Site<'_> {
             self.emit(child, suppressed || single, stack, l, c)?;
         }
         stack.pop();
-        if !def.validators(self.registry.mapped).is_empty() || children.is_empty() {
-            self.validate_leaf(a, suppressed, l, c)?;
+        // The single-violation branch must include the selection block
+        // when returning from a replaced validator.
+        if children.is_empty()
+            || !def.validators(false).is_empty()
+            || !def.validators(true).is_empty()
+        {
+            self.registry.selected(a, B(Engine), EMPTY, l, c, |l, c| {
+                if !def.validators(self.registry.mapped.get()).is_empty() || children.is_empty() {
+                    self.validate_leaf(a, suppressed || single, l, c)?;
+                }
+                Ok(())
+            })?;
         }
         if single {
             c.extend([W::Br(1), W::End]);
-            if let Some((template, message)) =
-                message(a, &self.registry.messages, self.ty, l.classes.target_release())
-            {
-                self.report(a, &template, &message, l, c)?;
+            if let Some((template, message)) = message(
+                a,
+                &self.registry.messages,
+                self.ty,
+                l.classes.target_release(),
+            ) {
+                self.registry.selected(a, B(Engine), EMPTY, l, c, |l, c| {
+                    self.report(a, &template, &message, l, c)
+                })?;
             } else {
                 throw(B(DefinitionException), l, c);
             }

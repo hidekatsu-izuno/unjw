@@ -372,9 +372,28 @@ public class MotifDesktopIconUI extends BasicDesktopIconUI
             }
         }
 
-        // if we drag or move we should deengage the popup
-        public void mousePressed(MouseEvent e){
-            if (e.getClickCount() > 1) {
+        private Component previousSource;
+        private Point previousPoint;
+        private long previousPress;
+
+        @Override
+        public void mousePressed(MouseEvent e) {
+            if (!SwingUtilities.isLeftMouseButton(e)) return;
+            // A heavyweight system menu can reset the platform click count
+            // between presses on the same icon. Use the desktop's interval
+            // for that case, without delaying a single click's menu.
+            Object interval = Toolkit.getDefaultToolkit().getDesktopProperty("awt.multiClickInterval");
+            long elapsed = e.getWhen() - previousPress;
+            boolean repeated = previousSource == e.getComponent()
+                    && previousPoint.equals(e.getPoint()) && interval instanceof Integer limit
+                    && elapsed > 0 && elapsed <= limit;
+            previousSource = e.getComponent();
+            previousPoint = e.getPoint();
+            previousPress = e.getWhen();
+            if (e.getClickCount() > 1 || repeated) {
+                previousSource = null;
+                iconButton.getModel().setArmed(false);
+                iconButton.getModel().setPressed(false);
                 try {
                     getFrame().setIcon(false);
                 } catch (PropertyVetoException e2){ }

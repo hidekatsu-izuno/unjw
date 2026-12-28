@@ -67,6 +67,9 @@ fn accessible(access: u16, parent: &str, child: &str) -> bool {
 
 impl Part {
     fn inherit(&mut self, other: &Self) {
+        for case in &other.cases {
+            self.add_case(case.clone());
+        }
         if self.arguments.is_empty() {
             self.arguments.clone_from(&other.arguments);
         }
@@ -252,6 +255,7 @@ impl Hierarchy {
                     }
                 }
                 let empty = |part: &Part| Part {
+                    cases: vec![],
                     ty: part.ty.clone(),
                     arguments: part.arguments.clone(),
                     name: part.name.clone(),
@@ -264,6 +268,7 @@ impl Hierarchy {
                 }
                 joins.push(Executable {
                     mapped: None,
+                    xml_choice: 1,
                     owner: owner.to_owned(),
                     name: name.clone(),
                     access: PUBLIC,

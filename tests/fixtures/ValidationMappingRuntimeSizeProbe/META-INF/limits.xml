@@ -1,0 +1,20 @@
+<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+  <bean class="example.ValidationMappingRuntimeSizeProbe$Input">
+    <field name="first">
+      <constraint annotation="jakarta.validation.constraints.Size">
+        <element name="min">2</element><element name="max">4</element>
+      </constraint>
+    </field>
+    <field name="second">
+      <constraint annotation="jakarta.validation.constraints.Size">
+        <element name="min">2</element><element name="max">4</element>
+      </constraint>
+    </field>
+    <field name="tags">
+      <constraint annotation="jakarta.validation.constraints.Size">
+        <message>limits {min}..{max} ${min + max} ${min gt 3 ? max : min} ${formatter.format('%d', max)}</message>
+        <element name="min">2</element><element name="max">4</element>
+      </constraint>
+    </field>
+  </bean>
+</constraint-mappings>

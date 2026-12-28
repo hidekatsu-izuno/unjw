@@ -1,7 +1,7 @@
 //! Compile EL keys and indexes at link time. Read one element
 //! directly from Java array storage or dispatch through List/Map on demand.
 use super::*;
-use crate::java::classfile::{AnnotationValue as A, RuntimeAnnotation};
+use crate::java::classfile::AnnotationValue as A;
 use crate::wasm::bytecode::arrays::Component;
 
 #[derive(Clone, PartialEq)]
@@ -15,7 +15,7 @@ pub(super) enum Key {
 pub(super) fn parse(
     mut rest: &str,
     attrs: &[(&str, String)],
-    annotation: &RuntimeAnnotation,
+    annotation: &TemplateAnnotation<'_>,
     ty: &str,
     depth: u8,
 ) -> Option<Vec<Key>> {
@@ -47,7 +47,9 @@ pub(super) fn parse(
                 Key::Name(name.into())
             } else {
                 // Ignore closing brackets inside nested subscripts and quotes.
-                let end = interpolation::condition::top(tail).find(|&(_, ch)| ch == ']')?.0;
+                let end = interpolation::condition::top(tail)
+                    .find(|&(_, ch)| ch == ']')?
+                    .0;
                 let number = &tail[..end];
                 rest = &tail[end + 1..];
                 // EL integer literals are Long. An int annotation member
@@ -57,6 +59,15 @@ pub(super) fn parse(
                     Key::Number(n)
                 } else if let Some((_, text)) = attrs.iter().find(|(name, _)| *name == key) {
                     match annotation.elements.get(key) {
+                        _ if annotation.bound(key, text).is_some() => {
+                            Key::Computed(Rc::new(interpolation::arithmetic::number(
+                                key,
+                                attrs,
+                                annotation,
+                                ty,
+                                depth + 1,
+                            )?))
+                        }
                         Some(A::Integer(n)) => Key::Int(*n),
                         Some(A::Long(n)) => Key::Number(*n),
                         Some(A::String(_)) if text != "class" => Key::Name(text.clone()),
@@ -66,7 +77,8 @@ pub(super) fn parse(
                         _ => return None,
                     }
                 } else {
-                    match interpolation::arithmetic::number(key, attrs, annotation, ty, depth + 1)? {
+                    match interpolation::arithmetic::number(key, attrs, annotation, ty, depth + 1)?
+                    {
                         NumberExpr::Constant(n) => Key::Number(n),
                         expr => Key::Computed(Rc::new(expr)),
                     }

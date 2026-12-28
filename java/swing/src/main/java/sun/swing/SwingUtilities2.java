@@ -623,6 +623,13 @@ public class SwingUtilities2 {
                                                  String text, int underlinedIndex,
                                                  float x, float y,
                                                  boolean useFPAPI) {
+        drawStringUnderlineCharAt(c, g, text, underlinedIndex, x, y, useFPAPI, false);
+    }
+
+    public static void drawStringUnderlineCharAt(JComponent c, Graphics g,
+                                                 String text, int underlinedIndex,
+                                                 float x, float y, boolean useFPAPI,
+                                                 boolean avoidDescender) {
         if (text == null || text.length() <= 0) {
             return;
         }
@@ -647,8 +654,15 @@ public class SwingUtilities2 {
                 underlineRectX = x +
                     SwingUtilities2.stringWidth(c,fm,
                                         text.substring(0,underlinedIndex));
-                underlineRectWidth = fm.charWidth(text.
-                                                  charAt(underlinedIndex));
+                char mnemonic = text.charAt(underlinedIndex);
+                underlineRectWidth = fm.charWidth(mnemonic);
+                if (avoidDescender && c != null) {
+                    GlyphVector glyph = fm.getFont().createGlyphVector(
+                            fm.getFontRenderContext(), new char[]{mnemonic});
+                    int descent = (int) Math.ceil(glyph.getVisualBounds().getMaxY());
+                    // Leave a pixel between the glyph and its underline if possible.
+                    underlineRectY += Math.max(0, Math.min(descent, c.getHeight() - 2 - (int) y));
+                }
             } else {
                 Graphics2D g2d = getGraphics2D(g);
                 if (g2d != null) {

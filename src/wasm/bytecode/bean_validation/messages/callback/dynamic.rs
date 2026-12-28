@@ -25,7 +25,7 @@ pub(super) const LOCALS: [ValType; 8] = [
     PAYLOAD,
     PAYLOAD,
 ];
-type Attributes = BTreeMap<(String, String, Option<Attribute>), Vec<i32>>;
+type Attributes = BTreeMap<(String, String, Option<Attribute>, Option<Bound>), Vec<i32>>;
 
 // Run before bundle substitution and evaluation. No property access or
 // conversion of the validated value may occur for unbalanced input.
@@ -229,7 +229,7 @@ pub(super) fn emit<R: Read + Seek>(
         W::LocalGet(OUT),
         W::Block(BlockType::Result(PAYLOAD)),
     ]);
-    for ((name, value, _), ids) in &attributes {
+    for ((name, value, _, bound), ids) in &attributes {
         for (i, id) in ids.iter().copied().enumerate() {
             c.extend([W::LocalGet(ID), W::I32Const(id), W::I32Eq]);
             if i > 0 {
@@ -246,9 +246,26 @@ pub(super) fn emit<R: Read + Seek>(
             W::If(EMPTY),
             W::LocalGet(EL),
             W::If(BlockType::Result(PAYLOAD)),
-            W::Call(concat::word(&format!("${value}"), l)),
-            W::Else,
-            W::Call(concat::word(value, l)),
+        ]);
+        if let Some(bound) = bound {
+            c.push(W::Call(concat::word("$", l)));
+            bound.text(l, c)?;
+            c.push(W::Call(virtual_call(
+                Builtin::String,
+                "concat",
+                "(Ljava/lang/String;)Ljava/lang/String;",
+                l,
+            )?));
+            c.push(W::Else);
+            bound.text(l, c)?;
+        } else {
+            c.extend([
+                W::Call(concat::word(&format!("${value}"), l)),
+                W::Else,
+                W::Call(concat::word(value, l)),
+            ]);
+        }
+        c.extend([
             W::End,
             W::Br(2),
             W::End,
@@ -258,11 +275,13 @@ pub(super) fn emit<R: Read + Seek>(
             W::Call(l.string_equals()),
             W::I32And,
             W::If(EMPTY),
-            W::Call(concat::word(value, l)),
-            W::Br(2),
-            W::End,
-            W::End,
         ]);
+        if let Some(bound) = bound {
+            bound.text(l, c)?;
+        } else {
+            c.push(W::Call(concat::word(value, l)));
+        }
+        c.extend([W::Br(2), W::End, W::End]);
     }
     c.extend([
         W::LocalGet(EL),
@@ -336,7 +355,7 @@ fn expression<R: Read + Seek>(
     )?;
     c.extend([W::LocalGet(CTX), W::RefIsNull, W::If(EMPTY)]);
     message_context(class, CTX, TMP, 3, l, c)?;
-    for ((name, value, kind), ids) in attributes {
+    for ((name, value, kind, bound), ids) in attributes {
         for (i, id) in ids.into_iter().enumerate() {
             c.extend([W::LocalGet(ID), W::I32Const(id), W::I32Eq]);
             if i > 0 {
@@ -348,7 +367,10 @@ fn expression<R: Read + Seek>(
             W::LocalGet(TMP),
             W::Call(concat::word(&name, l)),
         ]);
-        if let Some(attribute) = kind {
+        if let Some(bound) = bound {
+            bound.emit(l, c)?;
+            c.push(W::Call(l.wrapper_factory(Primitive::Int)));
+        } else if let Some(attribute) = kind {
             let (constant, ty) = attribute.constant();
             c.extend([
                 constant,

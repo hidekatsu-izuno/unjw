@@ -14,12 +14,11 @@ use std::collections::BTreeMap;
 pub(in crate::wasm::bytecode::bean_validation) struct Bound {
     pub ignore: bool,
     pub class_rules: Vec<RuntimeAnnotation>,
-    pub fields: BTreeMap<String, Declared>,
-    pub alternatives: BTreeMap<String, Vec<Declared>>,
-    pub getters: BTreeMap<String, Declared>,
+    pub fields: BTreeMap<String, Vec<Declared>>,
+    pub getters: BTreeMap<String, Vec<Declared>>,
     pub ignore_class: bool,
     pub sequence: Option<Vec<String>>,
-    pub methods: BTreeMap<String, Executable>,
+    pub methods: BTreeMap<String, Vec<Executable>>,
 }
 
 pub(in crate::wasm::bytecode::bean_validation) struct Declared {
@@ -337,7 +336,6 @@ pub(in crate::wasm::bytecode::bean_validation) fn resolve<R: Read + Seek>(
                 vec![]
             },
             fields: BTreeMap::new(),
-            alternatives: BTreeMap::new(),
             getters: BTreeMap::new(),
             methods: BTreeMap::new(),
         };
@@ -347,17 +345,11 @@ pub(in crate::wasm::bytecode::bean_validation) fn resolve<R: Read + Seek>(
                 .iter()
                 .find(|f| f.access & (STATIC | SYNTHETIC) == 0 && f.name == *key)?;
             let ty = f.signature.as_deref().and_then(signatures::field);
-            bound.fields.insert(
-                key.clone(),
-                declared(&scope, None, site, ty.as_ref(), &mut rules)?,
-            );
-            if let Some(variants) = bean.alternatives.get(key) {
-                let mut choices = Vec::new();
-                for variant in variants {
-                    choices.push(declared(&scope, None, variant, ty.as_ref(), &mut rules)?);
-                }
-                bound.alternatives.insert(key.clone(), choices);
-            }
+            let choices = std::iter::once(site)
+                .chain(bean.alternatives.get(key).into_iter().flatten())
+                .map(|site| declared(&scope, None, site, ty.as_ref(), &mut rules))
+                .collect::<Option<Vec<_>>>()?;
+            bound.fields.insert(key.clone(), choices);
         }
         for (key, site) in &bean.getters {
             let m = file.methods.iter().find(|m| {
@@ -365,16 +357,19 @@ pub(in crate::wasm::bytecode::bean_validation) fn resolve<R: Read + Seek>(
                     && property(&m.name, &m.descriptor).as_ref() == Some(key)
             })?;
             let signature = m.signature.as_deref().and_then(signatures::method);
-            bound.getters.insert(
-                key.clone(),
-                declared(
-                    &scope,
-                    signature.as_ref(),
-                    site,
-                    signature.as_ref().map(|s| &s.result),
-                    &mut rules,
-                )?,
-            );
+            let choices = std::iter::once(site)
+                .chain(bean.getter_alternatives.get(key).into_iter().flatten())
+                .map(|site| {
+                    declared(
+                        &scope,
+                        signature.as_ref(),
+                        site,
+                        signature.as_ref().map(|s| &s.result),
+                        &mut rules,
+                    )
+                })
+                .collect::<Option<Vec<_>>>()?;
+            bound.getters.insert(key.clone(), choices);
         }
         for (key, method) in &bean.methods {
             let (method_name, params) = key.split_once('(')?;
@@ -389,45 +384,48 @@ pub(in crate::wasm::bytecode::bean_validation) fn resolve<R: Read + Seek>(
                 return None;
             }
             let signature = m.signature.as_deref().and_then(signatures::method);
-            let parameters = method
-                .parameters
-                .iter()
-                .enumerate()
-                .map(|(i, site)| {
-                    declared(
+            let mut choices = Vec::new();
+            for method in std::iter::once(method)
+                .chain(bean.method_alternatives.get(key).into_iter().flatten())
+            {
+                let parameters = method
+                    .parameters
+                    .iter()
+                    .enumerate()
+                    .map(|(i, site)| {
+                        declared(
+                            &scope,
+                            signature.as_ref(),
+                            site,
+                            signature.as_ref().and_then(|s| s.formals.get(i)),
+                            &mut rules,
+                        )
+                    })
+                    .collect::<Option<Vec<_>>>()?;
+                let cross = if let Some(site) = &method.cross {
+                    Some(declared(&scope, None, site, None, &mut rules)?)
+                } else {
+                    None
+                };
+                let result = if let Some(site) = &method.result {
+                    Some(declared(
                         &scope,
                         signature.as_ref(),
                         site,
-                        signature.as_ref().and_then(|s| s.formals.get(i)),
+                        signature.as_ref().map(|s| &s.result),
                         &mut rules,
-                    )
-                })
-                .collect::<Option<Vec<_>>>()?;
-            let cross = if let Some(site) = &method.cross {
-                Some(declared(&scope, None, site, None, &mut rules)?)
-            } else {
-                None
-            };
-            let result = if let Some(site) = &method.result {
-                Some(declared(
-                    &scope,
-                    signature.as_ref(),
-                    site,
-                    signature.as_ref().map(|s| &s.result),
-                    &mut rules,
-                )?)
-            } else {
-                None
-            };
-            bound.methods.insert(
-                key.clone(),
-                Executable {
+                    )?)
+                } else {
+                    None
+                };
+                choices.push(Executable {
                     ignore: method.ignore,
                     parameters,
                     cross,
                     result,
-                },
-            );
+                });
+            }
+            bound.methods.insert(key.clone(), choices);
         }
         result.insert(name.clone(), bound);
     }
@@ -435,16 +433,21 @@ pub(in crate::wasm::bytecode::bean_validation) fn resolve<R: Read + Seek>(
 }
 
 impl Bound {
-    pub(super) fn merge(&self, custom: &custom::Registry, member: &mut Member) {
-        let site = match member.source {
-            Source::Field(_) if member.selection > 1 => self
-                .alternatives
-                .get(&member.name)
-                .and_then(|v| v.get((member.selection - 2) as usize)),
+    pub(super) fn choices(&self, member: &Member) -> &[Declared] {
+        match member.source {
             Source::Field(_) => self.fields.get(&member.name),
             Source::Getter(..) => self.getters.get(&member.name),
-            Source::Supplied => return,
-        };
+            Source::Supplied => None,
+        }
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+    }
+
+    pub(super) fn merge(&self, custom: &custom::Registry, member: &mut Member) {
+        if matches!(member.source, Source::Supplied) {
+            return;
+        }
+        let site = self.choices(member).get((member.selection - 1) as usize);
         if site.map_or(self.ignore, |s| s.ignore) {
             member.constraints.clear();
             member.targets.clear();

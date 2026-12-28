@@ -2,7 +2,7 @@
 //! (long + long) / 2 must wrap the sum before converting it to double.
 use super::*;
 mod numeric;
-use crate::java::classfile::{AnnotationValue as A, RuntimeAnnotation};
+use crate::java::classfile::AnnotationValue as A;
 use crate::wasm::bytecode::Value;
 use crate::wasm::bytecode::servlet::{Class::ElEval, arithmetic_opcode};
 use crate::wasm::bytecode::{bean_validation::index::TEMP, exceptions};
@@ -19,6 +19,7 @@ pub(super) struct Expression {
 #[derive(PartialEq)]
 pub(in crate::wasm::bytecode::bean_validation::messages) enum NumberExpr {
     Constant(i64),
+    Bound(Bound),
     Double(u64),
     Negate(Box<NumberExpr>),
     Current(String),
@@ -30,7 +31,7 @@ pub(in crate::wasm::bytecode::bean_validation::messages) enum NumberExpr {
 pub(super) fn parse(
     expr: &str,
     attrs: &[(&str, String)],
-    annotation: &RuntimeAnnotation,
+    annotation: &TemplateAnnotation<'_>,
     ty: &str,
     depth: u8,
 ) -> Option<Term> {
@@ -50,7 +51,7 @@ pub(super) fn parse(
 pub(in crate::wasm::bytecode::bean_validation::messages) fn number(
     text: &str,
     attrs: &[(&str, String)],
-    annotation: &RuntimeAnnotation,
+    annotation: &TemplateAnnotation<'_>,
     ty: &str,
     depth: u8,
 ) -> Option<NumberExpr> {
@@ -71,6 +72,9 @@ pub(in crate::wasm::bytecode::bean_validation::messages) fn number(
         return Some(NumberExpr::Current(ty.into()));
     }
     if let Some((_, value)) = attrs.iter().find(|(name, _)| *name == text) {
+        if let Some(bound) = annotation.bound(text, value) {
+            return Some(NumberExpr::Bound(bound));
+        }
         return match annotation.elements.get(text) {
             Some(A::Long(n)) => Some(NumberExpr::Constant(*n)),
             Some(A::Float(bits)) => Some(NumberExpr::Double(
@@ -238,6 +242,11 @@ impl NumberExpr {
         l: &mut Linker<R>,
         c: &mut Code,
     ) -> Result<bool> {
+        if let Self::Bound(bound) = self {
+            bound.emit(l, c)?;
+            c.push(W::Call(l.wrapper_factory(Primitive::Int)));
+            return Ok(true);
+        }
         let Some(kind) = self.emit(l, c)? else {
             return Ok(false);
         };
@@ -267,6 +276,11 @@ impl NumberExpr {
 
     fn emit<R: Read + Seek>(&self, l: &mut Linker<R>, c: &mut Code) -> Result<Option<Kind>> {
         let ty = match self {
+            Self::Bound(bound) => {
+                bound.emit(l, c)?;
+                c.push(W::I64ExtendI32S);
+                return Ok(Some(Kind::Long));
+            }
             Self::Constant(n) => {
                 c.push(W::I64Const(*n));
                 return Ok(Some(Kind::Long));

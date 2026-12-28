@@ -3,14 +3,19 @@
 use super::*;
 
 use crate::wasm::bytecode::Value;
-const ANN: u32 = 1;
-const GROUPS: u32 = 2;
-const PAYLOADS: u32 = 3;
-const VALIDATORS: u32 = 4;
-const ATTRS: u32 = 5;
-const CHILDREN: u32 = 6;
+const CONTEXT: u32 = 1;
+const ANN: u32 = 2;
+const GROUPS: u32 = 3;
+const PAYLOADS: u32 = 4;
+const VALIDATORS: u32 = 5;
+const ATTRS: u32 = 6;
+const CHILDREN: u32 = 7;
+const CACHE: u32 = 8;
+const ITEM: u32 = 9;
+const MIN: u32 = 10;
+const MAX: u32 = 11;
 pub(in crate::wasm::bytecode::bean_validation) const LOOKUP: &str =
-    "(I)Ljakarta/validation/metadata/ConstraintDescriptor;";
+    "(ILjava/lang/Object;)Ljakarta/validation/metadata/ConstraintDescriptor;";
 
 #[derive(Default)]
 pub(super) struct Catalog {
@@ -83,7 +88,7 @@ impl Registry {
         }
         let catalog = &mut self.catalog;
         for id in 0..catalog.rules.len() {
-            if self.overridden.contains(&catalog.rules[id].descriptor) {
+            if self.overridden.contains_key(&catalog.rules[id].descriptor) {
                 catalog
                     .mapped_ids
                     .insert(id as u32, catalog.rules.len() as u32);
@@ -102,7 +107,7 @@ impl Registry {
     }
     pub(in crate::wasm::bytecode::bean_validation) fn id(&self, a: &index::Rule) -> u32 {
         let id = self.lookup(a).expect("registered constraint");
-        if self.mapped {
+        if self.mapped.get() {
             self.catalog.mapped_ids.get(&id).copied().unwrap_or(id)
         } else {
             id
@@ -173,7 +178,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
     c: &mut Code,
 ) -> Result<Vec<ValType>> {
     l.builtin_instance(B(DescriptorImpl));
-    let (mut registry, name) = if executable {
+    let (registry, name) = if executable {
         (
             index::info::executable::plan(l)?.0,
             "unjwExecutableDescriptor",
@@ -190,22 +195,87 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
     )?;
     let wrap = Builtin::by_name("jakarta/validation/metadata/ValidateUnwrappedValue").unwrap();
     let mapped_start = registry.catalog.rules.len() - registry.catalog.mapped_ids.len();
+    // Only descriptors with multiple independently chosen definitions need
+    // local storage. The two catalogs have separate ID spaces.
+    let mixed = |a: &index::Rule| {
+        a.size_offset.is_some()
+            || registry
+                .overridden
+                .get(&a.descriptor)
+                .is_some_and(|slots| slots.len() > 1)
+    };
+    let count = registry.catalog.rules.iter().filter(|a| mixed(a)).count();
+    let mut next = 0;
+    let cache_slot = if executable { 2 } else { 1 };
+    let arrays = if count > 0 {
+        Some((
+            l.classes.load("[Ljava/lang/Object;")?,
+            l.classes.load("[B")?,
+        ))
+    } else {
+        None
+    };
     for (id, a) in registry.catalog.rules.iter().enumerate() {
-        registry.mapped = id >= mapped_start;
+        registry.mapped.set(id >= mapped_start);
         let cache = l.global(Value::Ref(class));
         c.extend([
             W::LocalGet(0),
             W::I32Const(id as i32),
             W::I32Eq,
             W::If(EMPTY),
-            W::GlobalGet(cache),
-            W::RefIsNull,
-            W::If(EMPTY),
         ]);
+        let local = arrays.filter(|_| mixed(a));
+        if let Some((array, _)) = local {
+            c.extend([
+                W::LocalGet(CONTEXT),
+                W::RefIsNull,
+                W::If(BlockType::Result(PAYLOAD)),
+                W::GlobalGet(cache),
+                W::Else,
+                W::LocalGet(CONTEXT),
+                cast(array),
+                W::I32Const(cache_slot),
+                W::ArrayGet(array),
+                W::LocalTee(CACHE),
+                W::RefIsNull,
+                W::If(EMPTY),
+                W::LocalGet(CONTEXT),
+                cast(array),
+                W::I32Const(cache_slot),
+                W::I32Const(count as i32),
+                W::ArrayNewDefault(array),
+                W::LocalTee(CACHE),
+                W::ArraySet(array),
+                W::End,
+                W::LocalGet(CACHE),
+                cast(array),
+                W::I32Const(next),
+                W::ArrayGet(array),
+                W::End,
+                W::LocalTee(ITEM),
+            ]);
+        } else {
+            c.push(W::GlobalGet(cache));
+        }
+        c.extend([W::RefIsNull, W::If(EMPTY)]);
         let name = internal(&a.descriptor).unwrap();
         let ty = l.classes.load(name)?;
+        let integers: &[(&str, u32)] = if let Some(offset) = a.size_offset {
+            for (key, slot, delta, default) in [("min", MIN, 0, 0), ("max", MAX, 4, i32::MAX)] {
+                let default = match a.elements.get(key) {
+                    Some(A::Integer(n)) => *n,
+                    _ => default,
+                };
+                c.push(W::LocalGet(CONTEXT));
+                index::integer_value(offset + delta, default, l, c)?;
+                c.push(W::LocalSet(slot));
+            }
+            &[("min", MIN), ("max", MAX)]
+        } else {
+            &[]
+        };
         let mut instances = std::mem::take(&mut l.annotation_instances);
-        let result = instances.emit_instance(ty, a, l, c);
+        let result = instances.emit_with_integers(ty, a, integers, l, c);
         l.annotation_instances = instances;
         result?;
         c.push(W::LocalSet(ANN));
@@ -229,9 +299,39 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
         let attrs: Vec<_> = if let Some(def) = def {
             if let Some(children) = def.composition.children(&registry, a) {
                 for child in children {
+                    c.push(W::LocalGet(CHILDREN));
+                    let default = registry.id(&child) as i32;
+                    if let Some((array, bytes)) = local
+                        && let Some(slot) = registry.definition_slot(&child)
+                    {
+                        let catalog = index::mappings::catalog(l)?;
+                        let position =
+                            catalog.positions.len() + catalog.member_defaults.len() + slot;
+                        let plain = registry.lookup(&child).expect("registered child");
+                        let mapped = registry.catalog.mapped_ids[&plain];
+                        c.extend([
+                            W::LocalGet(CONTEXT),
+                            W::RefIsNull,
+                            W::If(BlockType::Result(ValType::I32)),
+                            W::I32Const(default),
+                            W::Else,
+                            W::I32Const(mapped as i32),
+                            W::I32Const(plain as i32),
+                            W::LocalGet(CONTEXT),
+                            cast(array),
+                            W::I32Const(0),
+                            W::ArrayGet(array),
+                            cast(bytes),
+                            W::I32Const(position as i32),
+                            W::ArrayGetU(bytes),
+                            W::Select,
+                            W::End,
+                        ]);
+                    } else {
+                        c.push(W::I32Const(default));
+                    }
                     c.extend([
-                        W::LocalGet(CHILDREN),
-                        W::I32Const(registry.id(&child) as i32),
+                        W::LocalGet(CONTEXT),
                         W::Call(lookup),
                         W::Call(virtual_call(J(C::Set), "add", "(Ljava/lang/Object;)Z", l)?),
                         W::Drop,
@@ -311,13 +411,41 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
             W::GlobalGet(slot.index),
             W::I32Const(i32::from(def.is_some_and(|d| d.composition.single))),
             W::StructNew(class),
-            W::GlobalSet(cache),
-            W::End,
-            W::GlobalGet(cache),
-            W::Return,
-            W::End,
         ]);
+        if let Some((array, _)) = local {
+            c.extend([
+                W::LocalSet(ITEM),
+                W::LocalGet(CONTEXT),
+                W::RefIsNull,
+                W::If(EMPTY),
+                W::LocalGet(ITEM),
+                cast(class),
+                W::GlobalSet(cache),
+                W::Else,
+                W::LocalGet(CACHE),
+                cast(array),
+                W::I32Const(next),
+                W::LocalGet(ITEM),
+                W::ArraySet(array),
+                W::End,
+                W::End,
+                W::LocalGet(ITEM),
+            ]);
+            next += 1;
+        } else {
+            c.extend([W::GlobalSet(cache), W::End, W::GlobalGet(cache)]);
+        }
+        c.extend([W::Return, W::End]);
     }
     throw(ERROR, l, c);
-    Ok(vec![PAYLOAD; 6])
+    let mut locals = vec![PAYLOAD; if count == 0 { 6 } else { 8 }];
+    if registry
+        .catalog
+        .rules
+        .iter()
+        .any(|a| a.size_offset.is_some())
+    {
+        locals.extend([ValType::I32; 2]);
+    }
+    Ok(locals)
 }

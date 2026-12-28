@@ -16,8 +16,19 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
                 .positions
                 .extend(beans.keys().cloned().map(|k| (k, (0, true))));
         }
+        let mut programmatic = false;
         let mut references = BTreeSet::new();
+        let mut suppliers = BTreeSet::new();
         for name in l.classes.classpath_class_names() {
+            if let Some(file) = l.classes.bean_file(&name)
+                && file.registers_validation_mapping()
+            {
+                programmatic = true;
+                references.extend(file.validation_mapping_literals());
+                suppliers.extend(file.validation_stream_suppliers());
+            }
+        }
+        for name in suppliers {
             if let Some(file) = l.classes.bean_file(&name) {
                 references.extend(file.validation_mapping_literals());
             }
@@ -70,31 +81,34 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
             if parse(&xml, beans, &mut candidate.definitions).is_none()
                 || beans.is_empty()
                 || !candidate.definitions.is_empty()
-                || beans.iter().any(|(name, bean)| {
-                    result
-                        .additional
-                        .beans
-                        .as_ref()
-                        .and_then(|b| b.get(name))
-                        .or_else(|| spec.beans.as_ref().and_then(|b| b.get(name)))
-                        .is_some_and(|base| !base.compatible(bean))
-                })
-                || resolve(&candidate, l).is_none()
             {
                 continue;
             }
-            for (name, bean) in candidate.beans.unwrap() {
-                let additional = result.additional.beans.as_mut().unwrap();
-                if let Some(base) = additional.get_mut(&name) {
-                    base.extend_fields(bean);
-                } else if let Some(base) = spec.beans.as_ref().and_then(|b| b.get(&name)) {
-                    let mut copy = base.clone();
-                    copy.extend_fields(bean);
-                    additional.insert(name, copy);
-                } else {
-                    result.positions.insert(name.clone(), (0, false));
-                    additional.insert(name, bean);
+            // Resolve the full union before committing a document. Two valid
+            // documents can refer to the same getter as a method and property.
+            let mut conflict = false;
+            for (name, bean) in beans {
+                if let Some(base) = result
+                    .additional
+                    .beans
+                    .as_ref()
+                    .and_then(|b| b.get(name))
+                    .or_else(|| spec.beans.as_ref().and_then(|b| b.get(name)))
+                {
+                    if !base.compatible(bean) {
+                        conflict = true;
+                        break;
+                    }
+                    let extra = std::mem::replace(bean, base.clone());
+                    bean.extend_members(extra);
                 }
+            }
+            if conflict || resolve(&candidate, l).is_none() {
+                continue;
+            }
+            for (name, bean) in candidate.beans.unwrap() {
+                result.positions.entry(name.clone()).or_insert((0, false));
+                result.additional.beans.as_mut().unwrap().insert(name, bean);
             }
             if literal {
                 result.literals.push(value);
@@ -128,7 +142,20 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
                     result.member_defaults.push(active);
                     next += 1;
                 };
-                for key in bean.fields.keys() {
+                for (key, site) in &bean.fields {
+                    if programmatic
+                        && !spec
+                            .definitions
+                            .contains_key("jakarta/validation/constraints/Size")
+                        && site.size_bounds().is_some()
+                    {
+                        result
+                            .size_offsets
+                            .entry(name.clone())
+                            .or_default()
+                            .insert(key.clone(), result.size_bytes as i32);
+                        result.size_bytes += 8;
+                    }
                     add(
                         &mut result.fields,
                         key,
@@ -150,6 +177,14 @@ pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
                     );
                 }
             }
+        }
+        let base = next + spec.definitions.len() as i32;
+        for offset in result
+            .size_offsets
+            .values_mut()
+            .flat_map(|fields| fields.values_mut())
+        {
+            *offset += base;
         }
     }
     let catalog = Rc::new(result);

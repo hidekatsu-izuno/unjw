@@ -2547,6 +2547,31 @@ public class OptionalSwingRegressions {
     // to the next row should follow the paragraph, not the first run.
     static void bidiRowBoundary() throws Exception {
         for (boolean ltr : new boolean[]{true, false}) {
+            JTextPane pane = new JTextPane();
+            pane.setComponentOrientation(ltr ? java.awt.ComponentOrientation.LEFT_TO_RIGHT
+                    : java.awt.ComponentOrientation.RIGHT_TO_LEFT);
+            for (String prefix : new String[]{"", "first\n"}) {
+                String content = prefix + (ltr ? "אבג end" : "abc סוף");
+                pane.setText(content);
+                pane.setSize(230, 110);
+                var ui = pane.getUI();
+                int start = prefix.length();
+                var line = ui.modelToView2D(pane, start, Position.Bias.Forward);
+                var point = new Point(ltr ? 0 : 229, (int)line.getCenterY());
+                Position.Bias[] bias = {Position.Bias.Forward};
+                int pos = ui.viewToModel2D(pane, point, bias);
+                if (pos != start) throw new AssertionError("leading margin " + ltr + "/" + pos);
+                var caret = (javax.swing.text.DefaultCaret)pane.getCaret();
+                caret.setDot(pos, bias[0]);
+                if (start == 0 && caret.getDotBias() != Position.Bias.Backward)
+                    throw new AssertionError("lost margin bias");
+                pane.replaceSelection(ltr ? "X" : "א");
+                if (!pane.getText().startsWith(prefix + (ltr ? "Xאבג" : "אabc")))
+                    throw new AssertionError("insertion at paragraph start");
+            }
+        }
+
+        for (boolean ltr : new boolean[]{true, false}) {
             var pane = new JTextPane();
             pane.setComponentOrientation(ltr ? java.awt.ComponentOrientation.LEFT_TO_RIGHT
                     : java.awt.ComponentOrientation.RIGHT_TO_LEFT);
@@ -3217,10 +3242,16 @@ public class OptionalSwingRegressions {
         dialog.dispose();
     }
 
-    // JDK-4478121
+    // JDK-4478121, JDK-4368107
     static void tableEditorDescenders() {
-        var table = new JTable(new String[][]{{"gjpqy ggjpy"}}, new String[]{"Text"});
-        table.setSize(160, table.getRowHeight());
+        checkEditorInk("gjpqy ggjpy", 160);
+        checkEditorInk("هذا يوم لطيف זה יום נעים", 320);
+        checkEditorInk("تفاح أحمر كبير BIG RED APPLES", 320);
+    }
+
+    static void checkEditorInk(String text, int width) {
+        var table = new JTable(new String[][]{{text}}, new String[]{"Text"});
+        table.setSize(width, table.getRowHeight());
         table.doLayout();
         if (!table.editCellAt(0, 0)) throw new AssertionError("editor unavailable");
         var field = (JTextField)table.getEditorComponent();
@@ -3235,7 +3266,7 @@ public class OptionalSwingRegressions {
             var g = image.createGraphics();
             try { field.paint(g); } finally { g.dispose(); }
             for (int y = 0; y < image.getHeight(); y++) {
-                for (int x = 3; x < 95; x++) {
+                for (int x = 3; x < image.getWidth() - 2; x++) {
                     java.awt.Color color = new java.awt.Color(image.getRGB(x, y));
                     if (color.getRed() > color.getGreen() + 32) ink[n]++;
                 }
@@ -3485,6 +3516,44 @@ public class OptionalSwingRegressions {
         }
     }
 
+
+    // JDK-6594760
+    static void nimbusMenuDescender() throws Exception {
+        var old = UIManager.getLookAndFeel();
+        try {
+            UIManager.setLookAndFeel(new javax.swing.plaf.nimbus.NimbusLookAndFeel());
+            JMenuItem item = new JMenuItem("J");
+            item.setFont(new java.awt.Font("DejaVu Sans", java.awt.Font.PLAIN, 12));
+            item.setSize(100, item.getPreferredSize().height);
+            int h = item.getHeight();
+            BufferedImage[] images = new BufferedImage[3];
+            for (int i = 0; i < images.length; i++) {
+                item.setText(i == 0 ? " " : "J");
+                if (i == 2) item.setMnemonic('J');
+                images[i] = new BufferedImage(100, h, BufferedImage.TYPE_INT_ARGB);
+                var g = images[i].createGraphics();
+                try {
+                    g.setClip(0, 0, 100, h);
+                    item.paint(g);
+                } finally {
+                    g.dispose();
+                }
+            }
+            int bottom = -1, underline = h;
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < 100; x++) {
+                    int glyph = images[1].getRGB(x, y);
+                    if (images[0].getRGB(x, y) != glyph) bottom = y;
+                    if (images[2].getRGB(x, y) != glyph) underline = Math.min(underline, y);
+                }
+            }
+            if (bottom < 0 || underline == h || underline <= bottom) {
+                throw new AssertionError("JDK-6594760 glyph bottom " + bottom + ", underline " + underline);
+            }
+        } finally {
+            UIManager.setLookAndFeel(old);
+        }
+    }
 
     // JDK-8327785
     static void layerBorder() {
@@ -5746,7 +5815,62 @@ public class OptionalSwingRegressions {
         }
     }
 
+    // JDK-6724193. The public root view may be laid out directly while a
+    // background parser is appending to the same HTML document.
+    static void asyncHtmlLayout() throws Exception {
+        var doc = new HTMLDocument();
+        doc.setAsynchronousLoadPriority(Thread.NORM_PRIORITY);
+        var root = new javax.swing.text.View[1];
+        SwingUtilities.invokeAndWait(() -> {
+            JEditorPane pane = new JEditorPane();
+            pane.setContentType("text/html");
+            pane.setDocument(doc);
+            root[0] = pane.getUI().getRootView(pane);
+        });
+        var kit = new javax.swing.text.html.HTMLEditorKit();
+        var started = new java.util.concurrent.CountDownLatch(1);
+        var loader = new java.util.concurrent.FutureTask<Void>(() -> {
+            String html = "<html><body>" + "<p>Item <a href='#a'>longer label</a></p>".repeat(120)
+                    + "</body></html>";
+            started.countDown();
+            kit.read(new StringReader(html), doc, 0);
+            return null;
+        });
+        Thread thread = new Thread(loader, "HTML test loader");
+        thread.setDaemon(true);
+        thread.start();
+        started.await();
+        for (int i = 0; i < 50; i++) {
+            int width = 120 + 35 * (i % 5);
+            SwingUtilities.invokeAndWait(() -> {
+                root[0].setSize(width, Short.MAX_VALUE);
+                root[0].getPreferredSpan(javax.swing.text.View.Y_AXIS);
+            });
+            if (loader.isDone()) break;
+        }
+        loader.get(10, java.util.concurrent.TimeUnit.SECONDS);
+        if (doc.getLength() < 120) throw new AssertionError("incomplete page");
+    }
+
+    // JDK-6523423. The runner starts this case with a UTF-16 default.
+    static void importAsciiStyleSheet() throws Exception {
+        var css = Files.createTempFile("sheet", ".css");
+        try {
+            Files.writeString(css, "body { color: #334455; }", java.nio.charset.StandardCharsets.US_ASCII);
+            var sheet = new javax.swing.text.html.StyleSheet();
+            sheet.importStyleSheet(css.toUri().toURL());
+            if (sheet.getStyle("body") == null) throw new AssertionError("missing ASCII CSS rule");
+        } finally {
+            Files.deleteIfExists(css);
+        }
+    }
+
     public static void main(String[] args) throws Exception {
+        if (args.length == 1 && args[0].equals("ascii-css")) {
+            importAsciiStyleSheet();
+            return;
+        }
+        asyncHtmlLayout();
         fileNameCase();
         CaseRename.check(false);
         CaseRename.check(true);
@@ -5917,6 +6041,7 @@ public class OptionalSwingRegressions {
                 longPlainParagraph();
                 scaledGlyphPositions();
                 printHtmlCheckbox();
+                nimbusMenuDescender();
                 layerBorder();
                 splitOrientation();
                 tabBase();

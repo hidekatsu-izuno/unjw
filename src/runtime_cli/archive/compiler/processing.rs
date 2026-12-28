@@ -179,6 +179,7 @@ pub(super) fn model(
             package: package_name,
             release: opts.source,
             file: path,
+            unresolved: Default::default(),
             breaks: text
                 .iter()
                 .enumerate()
@@ -254,6 +255,11 @@ pub(super) fn model(
             let name = qualify(package_name, &ty.name.text);
             unit.declaration(&mut out, 0, &name, ty);
         }
+        // A last-round file can be compiled, but cannot repair a signature
+        // that was still unresolved when the last ordinary round ended.
+        for (pos, (name, owner)) in unit.unresolved.into_inner() {
+            writeln!(out, "U\t{name}\t{owner}\t{pos}").unwrap();
+        }
     }
     Ok(out)
 }
@@ -303,6 +309,7 @@ struct Unit<'a, 't> {
     release: JavaVersion,
     file: &'a str,
     breaks: Vec<usize>,
+    unresolved: std::cell::RefCell<std::collections::BTreeMap<String, (String, String)>>,
 }
 
 impl Unit<'_, '_> {
@@ -310,12 +317,12 @@ impl Unit<'_, '_> {
         let raw = String::from_utf16_lossy(&self.text[v.span.start..v.span.end]);
         match &v.kind {
             AnnotationValueKind::Expression(tree) => {
-                if let Some(class) = raw.strip_suffix(".class") {
-                    let base = class.trim_end_matches("[]");
-                    if base.contains('.') || base.starts_with(char::is_uppercase) {
-                        return self.resolve(owner, &base.split('.').collect::<Vec<_>>())
-                            + &raw[base.len()..];
-                    }
+                use syntax::expression::{ClassLiteralType, ExprKind};
+                if let ExprKind::ClassLiteral(class) = &tree.get(tree.root).kind {
+                    return match class {
+                        ClassLiteralType::Void(_) => "void.class".into(),
+                        ClassLiteralType::Type(ty) => self.ty(owner, ty) + ".class",
+                    };
                 }
                 constant(self.resolver, self.source, owner, tree, self.release).unwrap_or(raw)
             }
@@ -327,7 +334,25 @@ impl Unit<'_, '_> {
                     .collect::<Vec<_>>()
                     .join(",")
             ),
-            _ => raw,
+            AnnotationValueKind::Annotation(annotation) => {
+                // Retain the member name even for shorthand syntax: a string
+                // literal or a nested annotation may itself contain '='.
+                let mut result = format!("@{}", qualified(&annotation.name));
+                if let Some(args) = &annotation.arguments {
+                    let pairs = match &args.kind {
+                        AnnotationArgumentsKind::Empty => Vec::new(),
+                        AnnotationArgumentsKind::Single(value) => {
+                            vec![format!("value={}", self.value(owner, value))]
+                        }
+                        AnnotationArgumentsKind::Pairs(pairs) => pairs
+                            .iter()
+                            .map(|p| format!("{}={}", p.name.text, self.value(owner, &p.value)))
+                            .collect(),
+                    };
+                    write!(result, "({})", pairs.join(",")).unwrap();
+                }
+                result
+            }
         }
     }
 
@@ -338,7 +363,18 @@ impl Unit<'_, '_> {
         } else {
             self.breaks[line - 1] + 1
         };
-        format!("{}:{}:{}", escape(self.file), line + 1, pos - start + 1)
+        // javac measures columns in UTF-16 units with eight-column tab stops.
+        let column = self.text[start..pos].iter().fold(0usize, |col, &ch| {
+            if ch == 9 { col + 8 - col % 8 } else { col + 1 }
+        });
+        format!("{}:{}:{}", escape(self.file), line + 1, column + 1)
+    }
+
+    // Complete a seven-field declaration row with the source location
+    // in column 13, leaving the optional metadata columns empty.
+    fn row_location(&self, out: &mut String, pos: usize) {
+        out.pop();
+        writeln!(out, "\t\t\t\t\t\t\t{}", self.location(pos)).unwrap();
     }
 
     fn doc(&self, pos: usize) -> String {
@@ -347,32 +383,32 @@ impl Unit<'_, '_> {
             end -= 1;
         }
         let text = &self.text[..end];
-        if self.release.release() >= 23 {
-            let mut lines = Vec::new();
-            let mut n = self.breaks.partition_point(|&i| i < end);
-            let mut limit = end;
-            loop {
-                let start = if n == 0 { 0 } else { self.breaks[n - 1] + 1 };
-                let line = String::from_utf16_lossy(&text[start..limit]);
-                let Some(doc) = line.trim_start().strip_prefix("///") else {
-                    break;
-                };
-                lines.push(
-                    doc.strip_prefix(' ')
-                        .unwrap_or(doc)
-                        .trim_end_matches('\r')
-                        .to_owned(),
-                );
-                if n == 0 {
-                    break;
-                }
-                n -= 1;
-                limit = self.breaks[n];
+        // The processing host implements the Java 25 documentation API.
+        // Like javac it recognizes line documentation even for older targets.
+        let mut lines = Vec::new();
+        let mut n = self.breaks.partition_point(|&i| i < end);
+        let mut limit = end;
+        loop {
+            let start = if n == 0 { 0 } else { self.breaks[n - 1] + 1 };
+            let line = String::from_utf16_lossy(&text[start..limit]);
+            let Some(doc) = line.trim_start().strip_prefix("///") else {
+                break;
+            };
+            lines.push(
+                doc.strip_prefix(' ')
+                    .unwrap_or(doc)
+                    .trim_end_matches('\r')
+                    .to_owned(),
+            );
+            if n == 0 {
+                break;
             }
-            if !lines.is_empty() {
-                lines.reverse();
-                return format!("!{}", escape(&lines.join("\n")));
-            }
+            n -= 1;
+            limit = self.breaks[n];
+        }
+        if !lines.is_empty() {
+            lines.reverse();
+            return format!("!{}", escape(&lines.join("\n")));
         }
         if !text.ends_with(&[42, 47]) {
             return String::new();
@@ -460,6 +496,12 @@ impl Unit<'_, '_> {
                         Ok(_) => parts.join("."),
                         Err(_) => {
                             let resolved = self.resolve(owner, &parts);
+                            if let Some(id) = owner {
+                                self.unresolved.borrow_mut().insert(
+                                    self.location(names[0].name.span.start),
+                                    (resolved.clone(), self.declarations.ty(id).simple_name.clone()),
+                                );
+                            }
                             // Keep the written simple name for ErrorType, but
                             // retry the qualified lookup after generation.
                             if parts.len() == 1 && resolved == qualify(self.package, parts[0]) {
@@ -530,7 +572,7 @@ impl Unit<'_, '_> {
     // javac places the caret on the outer expression's operator. Lex
     // the gap so whitespace and comments before the operator are skipped.
     fn value_position(&self, v: &AnnotationValue) -> usize {
-        use syntax::expression::ExprKind;
+        use syntax::expression::{ClassLiteralType, ExprKind};
         let AnnotationValueKind::Expression(tree) = &v.kind else {
             return v.span.start;
         };
@@ -542,6 +584,16 @@ impl Unit<'_, '_> {
                 ..
             } => (*condition, tree.get(*then_value).span.start),
             ExprKind::Select { receiver, field } => (*receiver, field.span.start),
+            ExprKind::ClassLiteral(class) => {
+                let start = match class {
+                    ClassLiteralType::Type(ty) => ty.span.end,
+                    ClassLiteralType::Void(span) => span.end,
+                };
+                return start
+                    + tokenize(&self.text[start..v.span.end], self.release).tokens[0]
+                        .span
+                        .start;
+            }
             _ => return v.span.start,
         };
         let start = tree.get(left).span.end;
@@ -549,6 +601,43 @@ impl Unit<'_, '_> {
             + tokenize(&self.text[start..end], self.release).tokens[0]
                 .span
                 .start
+    }
+
+    // Values can be queried lazily through either the outer or the nested
+    // mirror. Index their source locations independently of the folded text.
+    fn value_locations(&self, out: &mut String, path: &str, value: &AnnotationValue) {
+        write!(
+            out,
+            "|@value.{path}={}",
+            self.location(self.value_position(value))
+        )
+        .unwrap();
+        match &value.kind {
+            AnnotationValueKind::Array(items) => {
+                for (index, item) in items.iter().enumerate() {
+                    self.value_locations(out, &format!("{path}.{index}"), item);
+                }
+            }
+            AnnotationValueKind::Annotation(annotation) => {
+                let Some(args) = &annotation.arguments else { return };
+                match &args.kind {
+                    AnnotationArgumentsKind::Empty => (),
+                    AnnotationArgumentsKind::Single(v) => {
+                        self.value_locations(out, &format!("{path}.value"), v);
+                    }
+                    AnnotationArgumentsKind::Pairs(pairs) => {
+                        for pair in pairs {
+                            self.value_locations(
+                                out,
+                                &format!("{path}.{}", pair.name.text),
+                                &pair.value,
+                            );
+                        }
+                    }
+                }
+            }
+            AnnotationValueKind::Expression(_) => (),
+        }
     }
 
     fn annotations<'b>(
@@ -585,13 +674,8 @@ impl Unit<'_, '_> {
                 }
                 if let Some(args) = &a.arguments {
                     let mut value = |key: &str, v: &AnnotationValue| {
-                        let escaped = escape(&self.value(owner, v));
-                        write!(
-                            name,
-                            "|@value={}|{key}={escaped}",
-                            self.location(self.value_position(v))
-                        )
-                        .unwrap();
+                        self.value_locations(&mut name, key, v);
+                        write!(name, "|{key}={}", escape(&self.value(owner, v))).unwrap();
                     };
                     match &args.kind {
                         AnnotationArgumentsKind::Empty => (),
@@ -747,6 +831,7 @@ impl Unit<'_, '_> {
                     .collect::<Vec<_>>()
                     .join(";"),
             );
+            self.row_location(out, p.span.start);
         }
         if let Record { components, .. } = &ty.kind {
             for c in components {
@@ -760,6 +845,7 @@ impl Unit<'_, '_> {
                     &self.annotations(owner, c.annotations.iter()),
                     "",
                 );
+                self.row_location(out, c.name.span.start);
             }
         }
         let Some(body) = ty.body.members.as_ref() else {
@@ -803,6 +889,7 @@ impl Unit<'_, '_> {
                 &self.annotations(owner, c.annotations.iter()),
                 "",
             );
+            self.row_location(out, c.name.span.start);
             if let Some(class) = c.body.as_deref()
                 && let Some(entered) = self.declarations.types().iter().find(|t| {
                     t.enclosing_type == owner
@@ -929,6 +1016,7 @@ impl Unit<'_, '_> {
                                     "",
                                     "",
                                 );
+                                self.row_location(out, comp.ty.span.start);
                             }
                         }
                         continue;
@@ -962,6 +1050,7 @@ impl Unit<'_, '_> {
                         .collect::<Vec<_>>()
                         .join(";"),
                 );
+                self.row_location(out, p.span.start);
             }
             for p in &params.formals {
                 let a = self.annotations(
@@ -974,8 +1063,7 @@ impl Unit<'_, '_> {
                 let t = self.scoped_ty(owner, &p.ty, variables)
                     + &"[]".repeat(p.dimensions.len() + usize::from(p.varargs.is_some()));
                 row(out, depth + 1, "PARAMETER", &p.name.text, &t, "", &a, "");
-                out.pop();
-                writeln!(out, "\t\t\t\t\t\t\t{}", self.location(p.name.span.start)).unwrap();
+                self.row_location(out, p.name.span.start);
             }
         }
     }
