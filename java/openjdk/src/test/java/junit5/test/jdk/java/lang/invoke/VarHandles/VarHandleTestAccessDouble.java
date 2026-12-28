@@ -37,13 +37,14 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class VarHandleTestAccessDouble extends VarHandleBaseTest {
@@ -145,55 +146,55 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
         for (int i = 0; i < vhs1.length; i++) {
             for (int j = 0; j < vhs1.length; j++) {
                 if (i != j) {
-                    assertNotEquals(vhs1[i], vhs1[j]);
-                    assertNotEquals(vhs1[i], vhs2[j]);
+                    ValueAssertions.assertValueNotEquals(vhs1[i], vhs1[j]);
+                    ValueAssertions.assertValueNotEquals(vhs1[i], vhs2[j]);
                 }
             }
         }
 
         VarHandle[] vhs3 = allocate(false);
         for (int i = 0; i < vhs1.length; i++) {
-            assertNotEquals(vhs1[i], vhs3[i]);
+            ValueAssertions.assertValueNotEquals(vhs1[i], vhs3[i]);
         }
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("varHandlesProvider")
     public void testIsAccessModeSupported(VarHandle vh) {
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_VOLATILE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_VOLATILE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_ACQUIRE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_RELEASE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_OPAQUE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_OPAQUE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_VOLATILE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_VOLATILE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_ACQUIRE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_RELEASE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_OPAQUE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_OPAQUE));
 
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_SET));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE_ACQUIRE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE_RELEASE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_PLAIN));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_ACQUIRE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_RELEASE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET_ACQUIRE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET_RELEASE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_SET));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE_ACQUIRE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE_RELEASE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_PLAIN));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_ACQUIRE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_RELEASE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET_ACQUIRE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET_RELEASE));
 
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD_ACQUIRE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD_RELEASE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD_ACQUIRE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD_RELEASE));
 
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR_ACQUIRE));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR_RELEASE));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND_ACQUIRE));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND_RELEASE));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR_ACQUIRE));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR_RELEASE));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR_ACQUIRE));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR_RELEASE));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND_ACQUIRE));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND_RELEASE));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR_ACQUIRE));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR_RELEASE));
     }
 
 
@@ -210,9 +211,9 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("typesProvider")
     public void testTypes(VarHandle vh, List<Class<?>> pts) {
-        assertEquals(vh.varType(), double.class);
+        ValueAssertions.assertValueEquals(vh.varType(), double.class);
 
-        assertEquals(vh.coordinateTypes(), pts);
+        ValueAssertions.assertValueEquals(vh.coordinateTypes(), pts);
 
         testTypes(vh);
     }
@@ -301,26 +302,26 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
         // Plain
         {
             double x = (double) vh.get(recv);
-            assertEquals(x, 1.0d, "get double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "get double value");
         }
 
 
         // Volatile
         {
             double x = (double) vh.getVolatile(recv);
-            assertEquals(x, 1.0d, "getVolatile double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "getVolatile double value");
         }
 
         // Lazy
         {
             double x = (double) vh.getAcquire(recv);
-            assertEquals(x, 1.0d, "getRelease double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "getRelease double value");
         }
 
         // Opaque
         {
             double x = (double) vh.getOpaque(recv);
-            assertEquals(x, 1.0d, "getOpaque double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "getOpaque double value");
         }
     }
 
@@ -385,26 +386,26 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
         // Plain
         {
             double x = (double) vh.get();
-            assertEquals(x, 1.0d, "get double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "get double value");
         }
 
 
         // Volatile
         {
             double x = (double) vh.getVolatile();
-            assertEquals(x, 1.0d, "getVolatile double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "getVolatile double value");
         }
 
         // Lazy
         {
             double x = (double) vh.getAcquire();
-            assertEquals(x, 1.0d, "getRelease double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "getRelease double value");
         }
 
         // Opaque
         {
             double x = (double) vh.getOpaque();
-            assertEquals(x, 1.0d, "getOpaque double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "getOpaque double value");
         }
     }
 
@@ -470,7 +471,7 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
         {
             vh.set(recv, 1.0d);
             double x = (double) vh.get(recv);
-            assertEquals(x, 1.0d, "set double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "set double value");
         }
 
 
@@ -478,21 +479,21 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
         {
             vh.setVolatile(recv, 2.0d);
             double x = (double) vh.getVolatile(recv);
-            assertEquals(x, 2.0d, "setVolatile double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "setVolatile double value");
         }
 
         // Lazy
         {
             vh.setRelease(recv, 1.0d);
             double x = (double) vh.getAcquire(recv);
-            assertEquals(x, 1.0d, "setRelease double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "setRelease double value");
         }
 
         // Opaque
         {
             vh.setOpaque(recv, 2.0d);
             double x = (double) vh.getOpaque(recv);
-            assertEquals(x, 2.0d, "setOpaque double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "setOpaque double value");
         }
 
         vh.set(recv, 1.0d);
@@ -500,58 +501,58 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
         // Compare
         {
             boolean r = vh.compareAndSet(recv, 1.0d, 2.0d);
-            assertEquals(r, true, "success compareAndSet double");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSet double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 2.0d, "success compareAndSet double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success compareAndSet double value");
         }
 
         {
             boolean r = vh.compareAndSet(recv, 1.0d, 3.0d);
-            assertEquals(r, false, "failing compareAndSet double");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSet double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 2.0d, "failing compareAndSet double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing compareAndSet double value");
         }
 
         {
             double r = (double) vh.compareAndExchange(recv, 2.0d, 1.0d);
-            assertEquals(r, 2.0d, "success compareAndExchange double");
+            ValueAssertions.assertValueEquals(r, 2.0d, "success compareAndExchange double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 1.0d, "success compareAndExchange double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success compareAndExchange double value");
         }
 
         {
             double r = (double) vh.compareAndExchange(recv, 2.0d, 3.0d);
-            assertEquals(r, 1.0d, "failing compareAndExchange double");
+            ValueAssertions.assertValueEquals(r, 1.0d, "failing compareAndExchange double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 1.0d, "failing compareAndExchange double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing compareAndExchange double value");
         }
 
         {
             double r = (double) vh.compareAndExchangeAcquire(recv, 1.0d, 2.0d);
-            assertEquals(r, 1.0d, "success compareAndExchangeAcquire double");
+            ValueAssertions.assertValueEquals(r, 1.0d, "success compareAndExchangeAcquire double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 2.0d, "success compareAndExchangeAcquire double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success compareAndExchangeAcquire double value");
         }
 
         {
             double r = (double) vh.compareAndExchangeAcquire(recv, 1.0d, 3.0d);
-            assertEquals(r, 2.0d, "failing compareAndExchangeAcquire double");
+            ValueAssertions.assertValueEquals(r, 2.0d, "failing compareAndExchangeAcquire double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 2.0d, "failing compareAndExchangeAcquire double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing compareAndExchangeAcquire double value");
         }
 
         {
             double r = (double) vh.compareAndExchangeRelease(recv, 2.0d, 1.0d);
-            assertEquals(r, 2.0d, "success compareAndExchangeRelease double");
+            ValueAssertions.assertValueEquals(r, 2.0d, "success compareAndExchangeRelease double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 1.0d, "success compareAndExchangeRelease double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success compareAndExchangeRelease double value");
         }
 
         {
             double r = (double) vh.compareAndExchangeRelease(recv, 2.0d, 3.0d);
-            assertEquals(r, 1.0d, "failing compareAndExchangeRelease double");
+            ValueAssertions.assertValueEquals(r, 1.0d, "failing compareAndExchangeRelease double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 1.0d, "failing compareAndExchangeRelease double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing compareAndExchangeRelease double value");
         }
 
         {
@@ -560,16 +561,16 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
                 success = vh.weakCompareAndSetPlain(recv, 1.0d, 2.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetPlain double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 2.0d, "success weakCompareAndSetPlain double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success weakCompareAndSetPlain double value");
         }
 
         {
             boolean success = vh.weakCompareAndSetPlain(recv, 1.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSetPlain double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 2.0d, "failing weakCompareAndSetPlain double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing weakCompareAndSetPlain double value");
         }
 
         {
@@ -578,16 +579,16 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
                 success = vh.weakCompareAndSetAcquire(recv, 2.0d, 1.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetAcquire double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 1.0d, "success weakCompareAndSetAcquire double");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success weakCompareAndSetAcquire double");
         }
 
         {
             boolean success = vh.weakCompareAndSetAcquire(recv, 2.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSetAcquire double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 1.0d, "failing weakCompareAndSetAcquire double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing weakCompareAndSetAcquire double value");
         }
 
         {
@@ -596,16 +597,16 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
                 success = vh.weakCompareAndSetRelease(recv, 1.0d, 2.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetRelease double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 2.0d, "success weakCompareAndSetRelease double");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success weakCompareAndSetRelease double");
         }
 
         {
             boolean success = vh.weakCompareAndSetRelease(recv, 1.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSetRelease double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 2.0d, "failing weakCompareAndSetRelease double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing weakCompareAndSetRelease double value");
         }
 
         {
@@ -614,16 +615,16 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
                 success = vh.weakCompareAndSet(recv, 2.0d, 1.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSet double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 1.0d, "success weakCompareAndSet double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success weakCompareAndSet double value");
         }
 
         {
             boolean success = vh.weakCompareAndSet(recv, 2.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSet double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 1.0d, "failing weakCompareAndSet double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing weakCompareAndSet double value");
         }
 
         // Compare set and get
@@ -631,27 +632,27 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
             vh.set(recv, 1.0d);
 
             double o = (double) vh.getAndSet(recv, 2.0d);
-            assertEquals(o, 1.0d, "getAndSet double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndSet double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 2.0d, "getAndSet double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "getAndSet double value");
         }
 
         {
             vh.set(recv, 1.0d);
 
             double o = (double) vh.getAndSetAcquire(recv, 2.0d);
-            assertEquals(o, 1.0d, "getAndSetAcquire double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndSetAcquire double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 2.0d, "getAndSetAcquire double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "getAndSetAcquire double value");
         }
 
         {
             vh.set(recv, 1.0d);
 
             double o = (double) vh.getAndSetRelease(recv, 2.0d);
-            assertEquals(o, 1.0d, "getAndSetRelease double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndSetRelease double");
             double x = (double) vh.get(recv);
-            assertEquals(x, 2.0d, "getAndSetRelease double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "getAndSetRelease double value");
         }
 
         // get and add, add and get
@@ -659,27 +660,27 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
             vh.set(recv, 1.0d);
 
             double o = (double) vh.getAndAdd(recv, 2.0d);
-            assertEquals(o, 1.0d, "getAndAdd double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndAdd double");
             double x = (double) vh.get(recv);
-            assertEquals(x, (double)(1.0d + 2.0d), "getAndAdd double value");
+            ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAdd double value");
         }
 
         {
             vh.set(recv, 1.0d);
 
             double o = (double) vh.getAndAddAcquire(recv, 2.0d);
-            assertEquals(o, 1.0d, "getAndAddAcquire double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndAddAcquire double");
             double x = (double) vh.get(recv);
-            assertEquals(x, (double)(1.0d + 2.0d), "getAndAddAcquire double value");
+            ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAddAcquire double value");
         }
 
         {
             vh.set(recv, 1.0d);
 
             double o = (double) vh.getAndAddRelease(recv, 2.0d);
-            assertEquals(o, 1.0d, "getAndAddReleasedouble");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndAddReleasedouble");
             double x = (double) vh.get(recv);
-            assertEquals(x, (double)(1.0d + 2.0d), "getAndAddRelease double value");
+            ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAddRelease double value");
         }
 
     }
@@ -730,7 +731,7 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
         {
             vh.set(1.0d);
             double x = (double) vh.get();
-            assertEquals(x, 1.0d, "set double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "set double value");
         }
 
 
@@ -738,21 +739,21 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
         {
             vh.setVolatile(2.0d);
             double x = (double) vh.getVolatile();
-            assertEquals(x, 2.0d, "setVolatile double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "setVolatile double value");
         }
 
         // Lazy
         {
             vh.setRelease(1.0d);
             double x = (double) vh.getAcquire();
-            assertEquals(x, 1.0d, "setRelease double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "setRelease double value");
         }
 
         // Opaque
         {
             vh.setOpaque(2.0d);
             double x = (double) vh.getOpaque();
-            assertEquals(x, 2.0d, "setOpaque double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "setOpaque double value");
         }
 
         vh.set(1.0d);
@@ -760,58 +761,58 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
         // Compare
         {
             boolean r = vh.compareAndSet(1.0d, 2.0d);
-            assertEquals(r, true, "success compareAndSet double");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSet double");
             double x = (double) vh.get();
-            assertEquals(x, 2.0d, "success compareAndSet double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success compareAndSet double value");
         }
 
         {
             boolean r = vh.compareAndSet(1.0d, 3.0d);
-            assertEquals(r, false, "failing compareAndSet double");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSet double");
             double x = (double) vh.get();
-            assertEquals(x, 2.0d, "failing compareAndSet double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing compareAndSet double value");
         }
 
         {
             double r = (double) vh.compareAndExchange(2.0d, 1.0d);
-            assertEquals(r, 2.0d, "success compareAndExchange double");
+            ValueAssertions.assertValueEquals(r, 2.0d, "success compareAndExchange double");
             double x = (double) vh.get();
-            assertEquals(x, 1.0d, "success compareAndExchange double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success compareAndExchange double value");
         }
 
         {
             double r = (double) vh.compareAndExchange(2.0d, 3.0d);
-            assertEquals(r, 1.0d, "failing compareAndExchange double");
+            ValueAssertions.assertValueEquals(r, 1.0d, "failing compareAndExchange double");
             double x = (double) vh.get();
-            assertEquals(x, 1.0d, "failing compareAndExchange double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing compareAndExchange double value");
         }
 
         {
             double r = (double) vh.compareAndExchangeAcquire(1.0d, 2.0d);
-            assertEquals(r, 1.0d, "success compareAndExchangeAcquire double");
+            ValueAssertions.assertValueEquals(r, 1.0d, "success compareAndExchangeAcquire double");
             double x = (double) vh.get();
-            assertEquals(x, 2.0d, "success compareAndExchangeAcquire double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success compareAndExchangeAcquire double value");
         }
 
         {
             double r = (double) vh.compareAndExchangeAcquire(1.0d, 3.0d);
-            assertEquals(r, 2.0d, "failing compareAndExchangeAcquire double");
+            ValueAssertions.assertValueEquals(r, 2.0d, "failing compareAndExchangeAcquire double");
             double x = (double) vh.get();
-            assertEquals(x, 2.0d, "failing compareAndExchangeAcquire double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing compareAndExchangeAcquire double value");
         }
 
         {
             double r = (double) vh.compareAndExchangeRelease(2.0d, 1.0d);
-            assertEquals(r, 2.0d, "success compareAndExchangeRelease double");
+            ValueAssertions.assertValueEquals(r, 2.0d, "success compareAndExchangeRelease double");
             double x = (double) vh.get();
-            assertEquals(x, 1.0d, "success compareAndExchangeRelease double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success compareAndExchangeRelease double value");
         }
 
         {
             double r = (double) vh.compareAndExchangeRelease(2.0d, 3.0d);
-            assertEquals(r, 1.0d, "failing compareAndExchangeRelease double");
+            ValueAssertions.assertValueEquals(r, 1.0d, "failing compareAndExchangeRelease double");
             double x = (double) vh.get();
-            assertEquals(x, 1.0d, "failing compareAndExchangeRelease double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing compareAndExchangeRelease double value");
         }
 
         {
@@ -820,16 +821,16 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
                 success = vh.weakCompareAndSetPlain(1.0d, 2.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetPlain double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain double");
             double x = (double) vh.get();
-            assertEquals(x, 2.0d, "success weakCompareAndSetPlain double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success weakCompareAndSetPlain double value");
         }
 
         {
             boolean success = vh.weakCompareAndSetPlain(1.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSetPlain double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain double");
             double x = (double) vh.get();
-            assertEquals(x, 2.0d, "failing weakCompareAndSetPlain double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing weakCompareAndSetPlain double value");
         }
 
         {
@@ -838,16 +839,16 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
                 success = vh.weakCompareAndSetAcquire(2.0d, 1.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetAcquire double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire double");
             double x = (double) vh.get();
-            assertEquals(x, 1.0d, "success weakCompareAndSetAcquire double");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success weakCompareAndSetAcquire double");
         }
 
         {
             boolean success = vh.weakCompareAndSetAcquire(2.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSetAcquire double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire double");
             double x = (double) vh.get();
-            assertEquals(x, 1.0d, "failing weakCompareAndSetAcquire double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing weakCompareAndSetAcquire double value");
         }
 
         {
@@ -856,16 +857,16 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
                 success = vh.weakCompareAndSetRelease(1.0d, 2.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetRelease double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease double");
             double x = (double) vh.get();
-            assertEquals(x, 2.0d, "success weakCompareAndSetRelease double");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success weakCompareAndSetRelease double");
         }
 
         {
             boolean success = vh.weakCompareAndSetRelease(1.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSetRelease double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease double");
             double x = (double) vh.get();
-            assertEquals(x, 2.0d, "failing weakCompareAndSetRelease double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing weakCompareAndSetRelease double value");
         }
 
         {
@@ -874,16 +875,16 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
                 success = vh.weakCompareAndSet(2.0d, 1.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSet double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet double");
             double x = (double) vh.get();
-            assertEquals(x, 1.0d, "success weakCompareAndSet double");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success weakCompareAndSet double");
         }
 
         {
             boolean success = vh.weakCompareAndSet(2.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSet double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet double");
             double x = (double) vh.get();
-            assertEquals(x, 1.0d, "failing weakCompareAndSet double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing weakCompareAndSet double value");
         }
 
         // Compare set and get
@@ -891,27 +892,27 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
             vh.set(1.0d);
 
             double o = (double) vh.getAndSet(2.0d);
-            assertEquals(o, 1.0d, "getAndSet double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndSet double");
             double x = (double) vh.get();
-            assertEquals(x, 2.0d, "getAndSet double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "getAndSet double value");
         }
 
         {
             vh.set(1.0d);
 
             double o = (double) vh.getAndSetAcquire(2.0d);
-            assertEquals(o, 1.0d, "getAndSetAcquire double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndSetAcquire double");
             double x = (double) vh.get();
-            assertEquals(x, 2.0d, "getAndSetAcquire double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "getAndSetAcquire double value");
         }
 
         {
             vh.set(1.0d);
 
             double o = (double) vh.getAndSetRelease(2.0d);
-            assertEquals(o, 1.0d, "getAndSetRelease double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndSetRelease double");
             double x = (double) vh.get();
-            assertEquals(x, 2.0d, "getAndSetRelease double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "getAndSetRelease double value");
         }
 
         // get and add, add and get
@@ -919,27 +920,27 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
             vh.set(1.0d);
 
             double o = (double) vh.getAndAdd(2.0d);
-            assertEquals(o, 1.0d, "getAndAdd double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndAdd double");
             double x = (double) vh.get();
-            assertEquals(x, (double)(1.0d + 2.0d), "getAndAdd double value");
+            ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAdd double value");
         }
 
         {
             vh.set(1.0d);
 
             double o = (double) vh.getAndAddAcquire(2.0d);
-            assertEquals(o, 1.0d, "getAndAddAcquire double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndAddAcquire double");
             double x = (double) vh.get();
-            assertEquals(x, (double)(1.0d + 2.0d), "getAndAddAcquire double value");
+            ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAddAcquire double value");
         }
 
         {
             vh.set(1.0d);
 
             double o = (double) vh.getAndAddRelease(2.0d);
-            assertEquals(o, 1.0d, "getAndAddReleasedouble");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndAddReleasedouble");
             double x = (double) vh.get();
-            assertEquals(x, (double)(1.0d + 2.0d), "getAndAddRelease double value");
+            ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAddRelease double value");
         }
 
     }
@@ -993,7 +994,7 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
             {
                 vh.set(array, i, 1.0d);
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 1.0d, "get double value");
+                ValueAssertions.assertValueEquals(x, 1.0d, "get double value");
             }
 
 
@@ -1001,21 +1002,21 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
             {
                 vh.setVolatile(array, i, 2.0d);
                 double x = (double) vh.getVolatile(array, i);
-                assertEquals(x, 2.0d, "setVolatile double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "setVolatile double value");
             }
 
             // Lazy
             {
                 vh.setRelease(array, i, 1.0d);
                 double x = (double) vh.getAcquire(array, i);
-                assertEquals(x, 1.0d, "setRelease double value");
+                ValueAssertions.assertValueEquals(x, 1.0d, "setRelease double value");
             }
 
             // Opaque
             {
                 vh.setOpaque(array, i, 2.0d);
                 double x = (double) vh.getOpaque(array, i);
-                assertEquals(x, 2.0d, "setOpaque double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "setOpaque double value");
             }
 
             vh.set(array, i, 1.0d);
@@ -1023,58 +1024,58 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
             // Compare
             {
                 boolean r = vh.compareAndSet(array, i, 1.0d, 2.0d);
-                assertEquals(r, true, "success compareAndSet double");
+                ValueAssertions.assertValueEquals(r, true, "success compareAndSet double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 2.0d, "success compareAndSet double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "success compareAndSet double value");
             }
 
             {
                 boolean r = vh.compareAndSet(array, i, 1.0d, 3.0d);
-                assertEquals(r, false, "failing compareAndSet double");
+                ValueAssertions.assertValueEquals(r, false, "failing compareAndSet double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 2.0d, "failing compareAndSet double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "failing compareAndSet double value");
             }
 
             {
                 double r = (double) vh.compareAndExchange(array, i, 2.0d, 1.0d);
-                assertEquals(r, 2.0d, "success compareAndExchange double");
+                ValueAssertions.assertValueEquals(r, 2.0d, "success compareAndExchange double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 1.0d, "success compareAndExchange double value");
+                ValueAssertions.assertValueEquals(x, 1.0d, "success compareAndExchange double value");
             }
 
             {
                 double r = (double) vh.compareAndExchange(array, i, 2.0d, 3.0d);
-                assertEquals(r, 1.0d, "failing compareAndExchange double");
+                ValueAssertions.assertValueEquals(r, 1.0d, "failing compareAndExchange double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 1.0d, "failing compareAndExchange double value");
+                ValueAssertions.assertValueEquals(x, 1.0d, "failing compareAndExchange double value");
             }
 
             {
                 double r = (double) vh.compareAndExchangeAcquire(array, i, 1.0d, 2.0d);
-                assertEquals(r, 1.0d, "success compareAndExchangeAcquire double");
+                ValueAssertions.assertValueEquals(r, 1.0d, "success compareAndExchangeAcquire double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 2.0d, "success compareAndExchangeAcquire double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "success compareAndExchangeAcquire double value");
             }
 
             {
                 double r = (double) vh.compareAndExchangeAcquire(array, i, 1.0d, 3.0d);
-                assertEquals(r, 2.0d, "failing compareAndExchangeAcquire double");
+                ValueAssertions.assertValueEquals(r, 2.0d, "failing compareAndExchangeAcquire double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 2.0d, "failing compareAndExchangeAcquire double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "failing compareAndExchangeAcquire double value");
             }
 
             {
                 double r = (double) vh.compareAndExchangeRelease(array, i, 2.0d, 1.0d);
-                assertEquals(r, 2.0d, "success compareAndExchangeRelease double");
+                ValueAssertions.assertValueEquals(r, 2.0d, "success compareAndExchangeRelease double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 1.0d, "success compareAndExchangeRelease double value");
+                ValueAssertions.assertValueEquals(x, 1.0d, "success compareAndExchangeRelease double value");
             }
 
             {
                 double r = (double) vh.compareAndExchangeRelease(array, i, 2.0d, 3.0d);
-                assertEquals(r, 1.0d, "failing compareAndExchangeRelease double");
+                ValueAssertions.assertValueEquals(r, 1.0d, "failing compareAndExchangeRelease double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 1.0d, "failing compareAndExchangeRelease double value");
+                ValueAssertions.assertValueEquals(x, 1.0d, "failing compareAndExchangeRelease double value");
             }
 
             {
@@ -1083,16 +1084,16 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
                     success = vh.weakCompareAndSetPlain(array, i, 1.0d, 2.0d);
                     if (!success) weakDelay();
                 }
-                assertEquals(success, true, "success weakCompareAndSetPlain double");
+                ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 2.0d, "success weakCompareAndSetPlain double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "success weakCompareAndSetPlain double value");
             }
 
             {
                 boolean success = vh.weakCompareAndSetPlain(array, i, 1.0d, 3.0d);
-                assertEquals(success, false, "failing weakCompareAndSetPlain double");
+                ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 2.0d, "failing weakCompareAndSetPlain double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "failing weakCompareAndSetPlain double value");
             }
 
             {
@@ -1101,16 +1102,16 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
                     success = vh.weakCompareAndSetAcquire(array, i, 2.0d, 1.0d);
                     if (!success) weakDelay();
                 }
-                assertEquals(success, true, "success weakCompareAndSetAcquire double");
+                ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 1.0d, "success weakCompareAndSetAcquire double");
+                ValueAssertions.assertValueEquals(x, 1.0d, "success weakCompareAndSetAcquire double");
             }
 
             {
                 boolean success = vh.weakCompareAndSetAcquire(array, i, 2.0d, 3.0d);
-                assertEquals(success, false, "failing weakCompareAndSetAcquire double");
+                ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 1.0d, "failing weakCompareAndSetAcquire double value");
+                ValueAssertions.assertValueEquals(x, 1.0d, "failing weakCompareAndSetAcquire double value");
             }
 
             {
@@ -1119,16 +1120,16 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
                     success = vh.weakCompareAndSetRelease(array, i, 1.0d, 2.0d);
                     if (!success) weakDelay();
                 }
-                assertEquals(success, true, "success weakCompareAndSetRelease double");
+                ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 2.0d, "success weakCompareAndSetRelease double");
+                ValueAssertions.assertValueEquals(x, 2.0d, "success weakCompareAndSetRelease double");
             }
 
             {
                 boolean success = vh.weakCompareAndSetRelease(array, i, 1.0d, 3.0d);
-                assertEquals(success, false, "failing weakCompareAndSetRelease double");
+                ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 2.0d, "failing weakCompareAndSetRelease double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "failing weakCompareAndSetRelease double value");
             }
 
             {
@@ -1137,16 +1138,16 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
                     success = vh.weakCompareAndSet(array, i, 2.0d, 1.0d);
                     if (!success) weakDelay();
                 }
-                assertEquals(success, true, "success weakCompareAndSet double");
+                ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 1.0d, "success weakCompareAndSet double");
+                ValueAssertions.assertValueEquals(x, 1.0d, "success weakCompareAndSet double");
             }
 
             {
                 boolean success = vh.weakCompareAndSet(array, i, 2.0d, 3.0d);
-                assertEquals(success, false, "failing weakCompareAndSet double");
+                ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 1.0d, "failing weakCompareAndSet double value");
+                ValueAssertions.assertValueEquals(x, 1.0d, "failing weakCompareAndSet double value");
             }
 
             // Compare set and get
@@ -1154,27 +1155,27 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
                 vh.set(array, i, 1.0d);
 
                 double o = (double) vh.getAndSet(array, i, 2.0d);
-                assertEquals(o, 1.0d, "getAndSet double");
+                ValueAssertions.assertValueEquals(o, 1.0d, "getAndSet double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 2.0d, "getAndSet double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "getAndSet double value");
             }
 
             {
                 vh.set(array, i, 1.0d);
 
                 double o = (double) vh.getAndSetAcquire(array, i, 2.0d);
-                assertEquals(o, 1.0d, "getAndSetAcquire double");
+                ValueAssertions.assertValueEquals(o, 1.0d, "getAndSetAcquire double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 2.0d, "getAndSetAcquire double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "getAndSetAcquire double value");
             }
 
             {
                 vh.set(array, i, 1.0d);
 
                 double o = (double) vh.getAndSetRelease(array, i, 2.0d);
-                assertEquals(o, 1.0d, "getAndSetRelease double");
+                ValueAssertions.assertValueEquals(o, 1.0d, "getAndSetRelease double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, 2.0d, "getAndSetRelease double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "getAndSetRelease double value");
             }
 
             // get and add, add and get
@@ -1182,27 +1183,27 @@ public class VarHandleTestAccessDouble extends VarHandleBaseTest {
                 vh.set(array, i, 1.0d);
 
                 double o = (double) vh.getAndAdd(array, i, 2.0d);
-                assertEquals(o, 1.0d, "getAndAdd double");
+                ValueAssertions.assertValueEquals(o, 1.0d, "getAndAdd double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, (double)(1.0d + 2.0d), "getAndAdd double value");
+                ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAdd double value");
             }
 
             {
                 vh.set(array, i, 1.0d);
 
                 double o = (double) vh.getAndAddAcquire(array, i, 2.0d);
-                assertEquals(o, 1.0d, "getAndAddAcquire double");
+                ValueAssertions.assertValueEquals(o, 1.0d, "getAndAddAcquire double");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, (double)(1.0d + 2.0d), "getAndAddAcquire double value");
+                ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAddAcquire double value");
             }
 
             {
                 vh.set(array, i, 1.0d);
 
                 double o = (double) vh.getAndAddRelease(array, i, 2.0d);
-                assertEquals(o, 1.0d, "getAndAddReleasedouble");
+                ValueAssertions.assertValueEquals(o, 1.0d, "getAndAddReleasedouble");
                 double x = (double) vh.get(array, i);
-                assertEquals(x, (double)(1.0d + 2.0d), "getAndAddRelease double value");
+                ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAddRelease double value");
             }
 
         }

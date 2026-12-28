@@ -28,6 +28,8 @@
  * @run testng TestDefaultBehavior
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocketImpl;
@@ -39,8 +41,6 @@ import java.util.Set;
 
 import static java.lang.Boolean.*;
 import static java.net.StandardSocketOptions.*;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.expectThrows;
 
 public class TestDefaultBehavior {
 
@@ -51,21 +51,21 @@ public class TestDefaultBehavior {
     public void datagramSocketImpl() {
         CustomDatagramSocketImpl dsi = new CustomDatagramSocketImpl();
 
-        assertEquals(dsi.supportedOptions().size(), 0);
+        ValueAssertions.assertValueEquals(dsi.supportedOptions().size(), 0);
 
-        expectThrows(NPE, () -> dsi.setOption(null, null));
-        expectThrows(NPE, () -> dsi.setOption(null, 1));
-        expectThrows(UOE, () -> dsi.setOption(SO_RCVBUF, 100));
-        expectThrows(UOE, () -> dsi.setOption(SO_KEEPALIVE, TRUE));
-        expectThrows(UOE, () -> dsi.setOption(SO_KEEPALIVE, FALSE));
-        expectThrows(UOE, () -> dsi.setOption(FAKE_SOCK_OPT, TRUE));
-        expectThrows(UOE, () -> dsi.setOption(FAKE_SOCK_OPT, FALSE));
-        expectThrows(UOE, () -> dsi.setOption(SO_KEEPALIVE, TRUE));
+        Assertions.assertThrows(NPE, () -> dsi.setOption(null, null));
+        Assertions.assertThrows(NPE, () -> dsi.setOption(null, 1));
+        Assertions.assertThrows(UOE, () -> dsi.setOption(SO_RCVBUF, 100));
+        Assertions.assertThrows(UOE, () -> dsi.setOption(SO_KEEPALIVE, TRUE));
+        Assertions.assertThrows(UOE, () -> dsi.setOption(SO_KEEPALIVE, FALSE));
+        Assertions.assertThrows(UOE, () -> dsi.setOption(FAKE_SOCK_OPT, TRUE));
+        Assertions.assertThrows(UOE, () -> dsi.setOption(FAKE_SOCK_OPT, FALSE));
+        Assertions.assertThrows(UOE, () -> dsi.setOption(SO_KEEPALIVE, TRUE));
 
-        expectThrows(NPE, () -> dsi.getOption(null));
-        expectThrows(UOE, () -> dsi.getOption(SO_RCVBUF));
-        expectThrows(UOE, () -> dsi.getOption(SO_KEEPALIVE));
-        expectThrows(UOE, () -> dsi.getOption(FAKE_SOCK_OPT));
+        Assertions.assertThrows(NPE, () -> dsi.getOption(null));
+        Assertions.assertThrows(UOE, () -> dsi.getOption(SO_RCVBUF));
+        Assertions.assertThrows(UOE, () -> dsi.getOption(SO_KEEPALIVE));
+        Assertions.assertThrows(UOE, () -> dsi.getOption(FAKE_SOCK_OPT));
     }
 
     static final SocketOption<Boolean> FAKE_SOCK_OPT = new SocketOption<>() {

@@ -25,19 +25,18 @@ package jdk.internal.net.http.common;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 public class DemandTest {
 
     @org.junit.jupiter.api.Test
     public void test01() {
-        assertTrue(new Demand().isFulfilled());
+        Assertions.assertTrue(new Demand().isFulfilled());
     }
 
     @org.junit.jupiter.api.Test
@@ -45,46 +44,46 @@ public class DemandTest {
         Demand d = new Demand();
         d.increase(3);
         d.decreaseAndGet(3);
-        assertTrue(d.isFulfilled());
+        Assertions.assertTrue(d.isFulfilled());
     }
 
     @org.junit.jupiter.api.Test
     public void test02() {
         Demand d = new Demand();
         d.increase(1);
-        assertFalse(d.isFulfilled());
+        Assertions.assertFalse(d.isFulfilled());
     }
 
     @org.junit.jupiter.api.Test
     public void test03() {
         Demand d = new Demand();
         d.increase(3);
-        assertEquals(d.decreaseAndGet(3), 3);
+        ValueAssertions.assertValueEquals(d.decreaseAndGet(3), 3);
     }
 
     @org.junit.jupiter.api.Test
     public void test04() {
         Demand d = new Demand();
         d.increase(3);
-        assertEquals(d.decreaseAndGet(5), 3);
+        ValueAssertions.assertValueEquals(d.decreaseAndGet(5), 3);
     }
 
     @org.junit.jupiter.api.Test
     public void test05() {
         Demand d = new Demand();
         d.increase(7);
-        assertEquals(d.decreaseAndGet(4), 4);
+        ValueAssertions.assertValueEquals(d.decreaseAndGet(4), 4);
     }
 
     @org.junit.jupiter.api.Test
     public void test06() {
         Demand d = new Demand();
-        assertEquals(d.decreaseAndGet(3), 0);
+        ValueAssertions.assertValueEquals(d.decreaseAndGet(3), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void test07() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Demand d = new Demand();
             d.increase(0);
         });
@@ -92,7 +91,7 @@ public class DemandTest {
 
     @org.junit.jupiter.api.Test
     public void test08() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Demand d = new Demand();
             d.increase(-1);
         });
@@ -100,7 +99,7 @@ public class DemandTest {
 
     @org.junit.jupiter.api.Test
     public void test09() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Demand d = new Demand();
             d.increase(10);
             d.decreaseAndGet(0);
@@ -109,7 +108,7 @@ public class DemandTest {
 
     @org.junit.jupiter.api.Test
     public void test10() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Demand d = new Demand();
             d.increase(13);
             d.decreaseAndGet(-3);
@@ -120,27 +119,27 @@ public class DemandTest {
     public void test11() {
         Demand d = new Demand();
         d.increase(1);
-        assertTrue(d.tryDecrement());
+        Assertions.assertTrue(d.tryDecrement());
     }
 
     @org.junit.jupiter.api.Test
     public void test12() {
         Demand d = new Demand();
         d.increase(2);
-        assertTrue(d.tryDecrement());
+        Assertions.assertTrue(d.tryDecrement());
     }
 
     @org.junit.jupiter.api.Test
     public void test14() {
         Demand d = new Demand();
-        assertFalse(d.tryDecrement());
+        Assertions.assertFalse(d.tryDecrement());
     }
 
     @org.junit.jupiter.api.Test
     public void test141() {
         Demand d = new Demand();
         d.increase(Long.MAX_VALUE);
-        assertFalse(d.isFulfilled());
+        Assertions.assertFalse(d.isFulfilled());
     }
 
     @org.junit.jupiter.api.Test
@@ -148,7 +147,7 @@ public class DemandTest {
         Demand d = new Demand();
         d.increase(Long.MAX_VALUE);
         d.increase(1);
-        assertFalse(d.isFulfilled());
+        Assertions.assertFalse(d.isFulfilled());
     }
 
     @org.junit.jupiter.api.Test
@@ -156,7 +155,7 @@ public class DemandTest {
         Demand d = new Demand();
         d.increase(Long.MAX_VALUE);
         d.increase(1);
-        assertFalse(d.isFulfilled());
+        Assertions.assertFalse(d.isFulfilled());
     }
 
     @org.junit.jupiter.api.Test
@@ -166,7 +165,7 @@ public class DemandTest {
         d.increase(Long.MAX_VALUE);
         d.decreaseAndGet(3);
         d.decreaseAndGet(5);
-        assertFalse(d.isFulfilled());
+        Assertions.assertFalse(d.isFulfilled());
     }
 
     @org.junit.jupiter.api.Test
@@ -174,7 +173,7 @@ public class DemandTest {
         Demand d = new Demand();
         d.increase(Long.MAX_VALUE);
         d.decreaseAndGet(Long.MAX_VALUE);
-        assertTrue(d.isFulfilled());
+        Assertions.assertTrue(d.isFulfilled());
     }
 
     @org.junit.jupiter.api.Test
@@ -195,7 +194,7 @@ public class DemandTest {
                     error.compareAndSet(null, e);
                 }
                 try {
-                    assertEquals(d.decreaseAndGet(j), j);
+                    ValueAssertions.assertValueEquals(d.decreaseAndGet(j), j);
                 } catch (Throwable t) {
                     error.compareAndSet(null, t);
                 } finally {
@@ -204,7 +203,7 @@ public class DemandTest {
             }).start();
         }
         stop.await();
-        assertTrue(d.isFulfilled());
-        assertEquals(error.get(), null);
+        Assertions.assertTrue(d.isFulfilled());
+        ValueAssertions.assertValueEquals(error.get(), null);
     }
 }

@@ -59,8 +59,8 @@
  */
 package tck.java.time.format;
 
-import static org.testng.Assert.assertEquals;
 
+import openjdk.ValueAssertions;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
@@ -101,7 +101,7 @@ public class TCKLocalizedFieldPrinter extends AbstractTestPrinterParser {
         LocalDate date = LocalDate.of(2012, 7, 20);
 
         String result = b.toFormatter(locale).format(date);
-        assertEquals(result, expected, "Wrong output for pattern '" + pattern + "'.");
+        ValueAssertions.assertValueEquals(result, expected, "Wrong output for pattern '" + pattern + "'.");
     }
 
     //-----------------------------------------------------------------------
@@ -127,6 +127,6 @@ public class TCKLocalizedFieldPrinter extends AbstractTestPrinterParser {
         DateTimeFormatter dtf = DateTimeFormatter.ofPattern(pattern, locale);
         String result = dtf.format(date);
         WeekFields weekDef = WeekFields.of(locale);
-        assertEquals(result, expectedText, "Incorrect formatting for " + pattern + ", weekDef: " + weekDef);
+        ValueAssertions.assertValueEquals(result, expectedText, "Incorrect formatting for " + pattern + ", weekDef: " + weekDef);
     }
 }

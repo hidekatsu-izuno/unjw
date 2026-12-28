@@ -29,6 +29,99 @@ import javax.swing.text.html.HTMLDocument;
 import javax.swing.text.html.StyleSheet;
 
 public class OptionalSwingRegressions {
+    // JDK-6616210
+    static void parentEntry() {
+        File root = File.listRoots()[0];
+        JFileChooser chooser = new JFileChooser(root);
+        var model = ((javax.swing.plaf.basic.BasicFileChooserUI) chooser.getUI()).getModel();
+        if (model.getDirectories().stream().anyMatch(f -> f.getName().equals("..")))
+            throw new AssertionError("parent of root");
+        chooser = new JFileChooser(new File(".").getAbsoluteFile());
+        model = ((javax.swing.plaf.basic.BasicFileChooserUI) chooser.getUI()).getModel();
+        if (!chooser.getFileSystemView().isRoot(chooser.getCurrentDirectory())
+                && model.getDirectories().stream().noneMatch(f -> f.getName().equals("..")))
+            throw new AssertionError("missing parent");
+    }
+
+    // JDK-7110156 and JDK-4893572
+    static void chooserSelection() throws Exception {
+        File dir = Files.createTempDirectory("reselect").toFile();
+        try {
+            JFileChooser chooser = new JFileChooser(dir.getParentFile());
+            var ui = (javax.swing.plaf.basic.BasicFileChooserUI)chooser.getUI();
+            chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+            chooser.setSelectedFile(dir);
+            chooser.setCurrentDirectory(dir);
+            chooser.setSelectedFile(dir);
+            File shown = new File(ui.getFileName());
+            if (!shown.isAbsolute()) shown = new File(chooser.getCurrentDirectory(), ui.getFileName());
+            if (!dir.equals(shown)) throw new AssertionError("reselected " + shown);
+            ui.getApproveSelectionAction().actionPerformed(null);
+            if (!dir.equals(chooser.getSelectedFile())) throw new AssertionError("approved parent");
+
+            chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+            File child = new File(dir, "old.txt");
+            chooser.setSelectedFile(child);
+            chooser.setSelectedFile(null);
+            if (!ui.getFileName().isEmpty()) throw new AssertionError("stale file " + ui.getFileName());
+            chooser.setSelectedFile(child);
+            ui.setFileName("new.txt");
+            chooser.setSelectedFile(null);
+            if (!"new.txt".equals(ui.getFileName())) throw new AssertionError("lost typed name");
+        } finally {
+            Files.delete(dir.toPath());
+        }
+    }
+
+    // JDK-6573293
+    static void directoryTooltip() throws Exception {
+        LookAndFeel original = UIManager.getLookAndFeel();
+        try {
+            for (String laf : new String[]{"javax.swing.plaf.metal.MetalLookAndFeel",
+                    "javax.swing.plaf.nimbus.NimbusLookAndFeel",
+                    "com.sun.java.swing.plaf.motif.MotifLookAndFeel"}) {
+                UIManager.setLookAndFeel(laf);
+                chooserSelection();
+                JFileChooser chooser = new JFileChooser();
+                JButton approve = chooser.getUI().getDefaultButton(chooser);
+                String fileTip = approve.getToolTipText();
+                chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+                String folderTip = UIManager.getString("FileChooser.directoryOpenButtonToolTipText");
+                if (folderTip == null || !folderTip.equals(approve.getToolTipText()))
+                    throw new AssertionError(laf + " directory tooltip " + approve.getToolTipText());
+                chooser.setFileSelectionMode(JFileChooser.FILES_ONLY);
+                if (!fileTip.equals(approve.getToolTipText())) throw new AssertionError(laf);
+                chooser.setApproveButtonToolTipText("custom");
+                chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+                if (!"custom".equals(approve.getToolTipText())) throw new AssertionError(laf);
+            }
+        } finally {
+            UIManager.setLookAndFeel(original);
+        }
+    }
+
+    // JDK-6522565
+    static void largeList() {
+        JList<String> list = new JList<>(new AbstractListModel<>() {
+            public int getSize() { return 128_000_000; }
+            public String getElementAt(int i) { return "Index " + i; }
+        });
+        list.setFixedCellHeight(20);
+        list.setFixedCellWidth(100);
+        JScrollPane pane = new JScrollPane(list);
+        pane.setSize(300, 300);
+        pane.doLayout();
+        if (!pane.getVerticalScrollBar().isVisible()
+                || list.getPreferredSize().height != Integer.MAX_VALUE
+                || list.getCellBounds(127_999_999, 127_999_999).y < 0)
+            throw new AssertionError("vertical list " + list.getPreferredSize());
+        list.setLayoutOrientation(JList.VERTICAL_WRAP);
+        list.setVisibleRowCount(2);
+        if (list.getPreferredSize().width != Integer.MAX_VALUE
+                || list.getCellBounds(127_999_999, 127_999_999).x < 0)
+            throw new AssertionError("wrapped list " + list.getPreferredSize());
+    }
+
     // JDK-8224098
     static void listColors() throws Exception {
         LookAndFeel original = UIManager.getLookAndFeel();
@@ -1649,6 +1742,9 @@ public class OptionalSwingRegressions {
                 htmlRuleNames();
                 stylesheetImages();
                 textAttributes();
+                largeList();
+                parentEntry();
+                directoryTooltip();
                 listColors();
                 synthClasses();
                 toolbarSizes();

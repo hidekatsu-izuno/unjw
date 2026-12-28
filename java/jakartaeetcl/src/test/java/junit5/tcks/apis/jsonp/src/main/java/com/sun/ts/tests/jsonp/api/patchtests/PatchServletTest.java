@@ -16,138 +16,66 @@
 
 package com.sun.ts.tests.jsonp.api.patchtests;
 
-import java.io.IOException;
-import java.util.Properties;
-
-import com.sun.ts.tests.common.base.EETest;
-import com.sun.ts.tests.jsonp.api.common.TestResult;
-import com.sun.ts.tests.common.base.ServiceEETest;
-import jakarta.json.JsonPatch;
-import java.net.URL;
-
-import org.jboss.arquillian.container.test.api.Deployment;
-import org.jboss.arquillian.junit5.ArquillianExtension;
-import org.jboss.shrinkwrap.api.ShrinkWrap;
-import org.jboss.shrinkwrap.api.spec.WebArchive;
-
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import org.glassfish.embeddable.GlassFishProperties;
+import org.glassfish.embeddable.GlassFishRuntime;
 import org.junit.jupiter.api.Tag;
-import org.junit.jupiter.api.TestInfo;
-import org.junit.jupiter.api.extension.ExtendWith;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
-import tck.arquillian.protocol.common.TargetVehicle;
-import org.jboss.arquillian.container.test.api.OverProtocol;
-import org.jboss.arquillian.container.test.api.TargetsContainer;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import java.lang.System.Logger;
-
-// $Id$
-/*
- * RFC 6902: JavaScript Object Notation (JSON) Patch compatibility tests.<br>
- * {@see <a href="https://tools.ietf.org/html/rfc6902">RFC 6902</a>}.
- */
-@Tag("tck-javatest")
 @Tag("platform")
-@Tag("web")
 @Tag("jsonp")
-@ExtendWith(ArquillianExtension.class)
-public class PatchServletTest extends ServiceEETest {
-
-  private static final Logger logger = System.getLogger(PatchServletTest.class.getName());
-
-  private static String packagePath = PatchServletTest.class.getPackageName().replace(".", "/");
-
-  @BeforeEach
-  void logStartTest(TestInfo testInfo) {
-      logger.log(Logger.Level.INFO, "STARTING TEST : " + testInfo.getDisplayName());
-  }
-
-  @AfterEach
-  void logFinishTest(TestInfo testInfo) {
-      logger.log(Logger.Level.INFO, "FINISHED TEST : " + testInfo.getDisplayName());
-  }
-
-  @AfterEach
-  public void cleanup() throws Exception {
-    logger.log(Logger.Level.INFO, "cleanup ok");
-  }
-
-
-  static final String VEHICLE_ARCHIVE = "patchtests_servlet_vehicle";
-  
-  @TargetsContainer("tck-javatest")
-  @OverProtocol("javatest")
-  @Deployment(name = VEHICLE_ARCHIVE, testable = true)
-  public static WebArchive createServletDeployment() throws IOException {
-  
-    WebArchive patchtests_servlet_vehicle_web = ShrinkWrap.create(WebArchive.class, "patchtests_servlet_vehicle_web.war");
-    patchtests_servlet_vehicle_web.addClass(PatchServletTest.class)
-    .addClass(CommonOperation.class)
-    .addClass(PatchCreate.class)
-    .addClass(com.sun.ts.tests.common.vehicle.servlet.ServletVehicle.class)
-    .addClass(com.sun.ts.tests.common.vehicle.VehicleRunnerFactory.class)
-    .addClass(com.sun.ts.tests.common.vehicle.VehicleRunnable.class)
-    .addClass(com.sun.ts.tests.common.vehicle.VehicleClient.class)
-    .addClass(EETest.class)
-    .addClass(com.sun.ts.lib.harness.RemoteStatus.class)
-    .addClass(com.sun.ts.lib.harness.Status.class)
-    .addClass(ServiceEETest.class)
-    .addClass(com.sun.ts.tests.jsonp.api.common.ArrayBuilder.class)
-    .addClass(com.sun.ts.tests.jsonp.api.common.JsonAssert.class)
-    .addClass(com.sun.ts.tests.jsonp.api.common.JsonIO.class)
-    .addClass(com.sun.ts.tests.jsonp.api.common.JsonPTest.class)
-    .addClass(com.sun.ts.tests.jsonp.api.common.JsonValueType.class)
-    .addClass(com.sun.ts.tests.jsonp.api.common.MergeRFCObject.class)
-    .addClass(com.sun.ts.tests.jsonp.api.common.ObjectBuilder.class)
-    .addClass(com.sun.ts.tests.jsonp.api.common.PointerRFCObject.class)
-    .addClass(com.sun.ts.tests.jsonp.api.common.SimpleValues.class)
-    .addClass(com.sun.ts.tests.jsonp.api.common.TestFail.class)
-    .addClass(com.sun.ts.tests.jsonp.api.common.TestResult.class)
-    .addClass(com.sun.ts.tests.jsonp.common.JSONP_Util.class);
-
-    URL webXML = PatchServletTest.class.getClassLoader().getResource(packagePath+"/servlet_vehicle_web.xml");
-    patchtests_servlet_vehicle_web.setWebXML(webXML);
-
-    return patchtests_servlet_vehicle_web;
-    // EnterpriseArchive ear = ShrinkWrap.create(EnterpriseArchive.class, "patchtests_servlet_vehicle.ear");
-    // ear.addAsModule(patchtests_servlet_vehicle_web);
-
-    // return ear;
-
-  }
-
-    /*
-     * @class.setup_props:
-     * This is needed by the vehicle base classes
-     */
-  public void setup(String[] args, Properties p) throws Exception {
-
-  }
-
-
-  /**
-   * Test {@link JsonPatch} factory methods added in JSON-P 1.1.
-   *
-   * @throws Exception
-   *           when this test failed.
-   *
-   * @testName: jsonCreatePatch11Test
-   *
-   * @assertion_ids: JSONP:JAVADOC:574; JSONP:JAVADOC:579; JSONP:JAVADOC:581;
-   *                 JSONP:JAVADOC:653; JSONP:JAVADOC:658; JSONP:JAVADOC:660;
-   *                 JSONP:JAVADOC:620; JSONP:JAVADOC:621;
-   *
-   * @test_Strategy: Tests JsonPatch API factory methods added in JSON-P 1.1.
-   */
-  @Test
-  @TargetVehicle("servlet")
-  public void jsonCreatePatch11Test() throws Exception {
-    PatchCreate createTest = new PatchCreate();
-    final TestResult result = createTest.test();
-    result.eval();
-  }
-
+public class PatchServletTest {
+    @Test
+    void jsonCreatePatch11Test(@TempDir Path directory) throws Exception {
+        Path war = directory.resolve("patch");
+        Path classes = war.resolve("WEB-INF/classes");
+        Path api = Path.of(getClass().getProtectionDomain().getCodeSource().getLocation().toURI())
+                .resolve("com/sun/ts/tests/jsonp/api");
+        try (var files = Files.walk(api)) {
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                if (!file.getParent().endsWith("common")
+                        && !file.getFileName().toString().matches("Patch(Endpoint|Create)[.]class")) continue;
+                Path target = classes.resolve("com/sun/ts/tests/jsonp/api").resolve(api.relativize(file));
+                Files.createDirectories(target.getParent());
+                Files.copy(file, target);
+            }
+        }
+        int port;
+        try (var socket = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            port = socket.getLocalPort();
+        }
+        var properties = new GlassFishProperties();
+        properties.setPort("http-listener", port);
+        properties.setProperty("embedded.tmpdir", directory.toString());
+        var runtime = GlassFishRuntime.bootstrap();
+        try {
+            var server = runtime.newGlassFish(properties);
+            server.start();
+            try {
+                server.getDeployer().deploy(war.toFile(), "--contextroot=patch");
+                var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/patch/check"))
+                        .timeout(Duration.ofSeconds(30)).build();
+                try (var client = HttpClient.newHttpClient()) {
+                    var result = client.send(request, HttpResponse.BodyHandlers.ofString());
+                    assertEquals(200, result.statusCode(), result.body());
+                    assertEquals("patch verified", result.body());
+                }
+            } finally {
+                server.stop();
+            }
+        } finally {
+            runtime.shutdown();
+        }
+    }
 }

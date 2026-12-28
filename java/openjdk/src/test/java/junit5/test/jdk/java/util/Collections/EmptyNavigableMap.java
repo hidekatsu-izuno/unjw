@@ -28,11 +28,10 @@
  * @run testng EmptyNavigableMap
  */
 
-import org.testng.Assert;
-import org.testng.Assert.ThrowingRunnable;
 
 
 
+import org.junit.jupiter.api.Assertions;
 import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.Collection;
@@ -43,8 +42,6 @@ import java.util.NavigableMap;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class EmptyNavigableMap {
@@ -54,41 +51,41 @@ public class EmptyNavigableMap {
     }
 
     public static <T> void assertInstance(T actual, Class<? extends T> expected, String message) {
-        assertTrue(expected.isInstance(actual), ((null != message) ? message : "")
+        Assertions.assertTrue(expected.isInstance(actual), ((null != message) ? message : "")
             + " " + (actual == null ? "<null>" : actual.getClass().getSimpleName()) + " != " + expected.getSimpleName() + ". ");
     }
 
     public static <T extends Throwable> void assertEmptyNavigableMap(Object obj) {
         assertInstance(obj, NavigableMap.class);
-        assertTrue(((NavigableMap)obj).isEmpty() && (((NavigableMap)obj).size() == 0));
+        Assertions.assertTrue(((NavigableMap)obj).isEmpty() && (((NavigableMap)obj).size() == 0));
     }
 
     public static <T extends Throwable> void assertEmptyNavigableMap(Object obj, String message) {
         assertInstance(obj, NavigableMap.class, message);
-        assertTrue(((NavigableMap)obj).isEmpty() && (((NavigableMap)obj).size() == 0),
+        Assertions.assertTrue(((NavigableMap)obj).isEmpty() && (((NavigableMap)obj).size() == 0),
             ((null != message) ? message : "") + " Not empty. ");
     }
 
     private <T extends Throwable> void assertThrows(Class<T> throwableClass,
-                                                    ThrowingRunnable runnable,
+                                                    org.junit.jupiter.api.function.Executable runnable,
                                                     String message) {
         try {
-            Assert.assertThrows(throwableClass, runnable);
+            Assertions.assertThrows(throwableClass, runnable);
         } catch (AssertionError e) {
             throw new AssertionError(String.format("%s%n%s",
                     ((null != message) ? message : ""), e.getMessage()), e);
         }
     }
 
-    private void assertThrowsCCE(ThrowingRunnable r, String s) {
+    private void assertThrowsCCE(org.junit.jupiter.api.function.Executable r, String s) {
         assertThrows(ClassCastException.class, r, s);
     }
 
-    private void assertThrowsNPE(ThrowingRunnable r, String s) {
+    private void assertThrowsNPE(org.junit.jupiter.api.function.Executable r, String s) {
         assertThrows(NullPointerException.class, r, s);
     }
 
-    private void assertThrowsIAE(ThrowingRunnable r, String s) {
+    private void assertThrowsIAE(org.junit.jupiter.api.function.Executable r, String s) {
         assertThrows(IllegalArgumentException.class, r, s);
     }
 
@@ -119,7 +116,7 @@ public class EmptyNavigableMap {
     public void testComparatorIsNull(String description, NavigableMap<?,?> navigableMap) {
         Comparator comparator = navigableMap.comparator();
 
-        assertTrue(comparator == null || comparator == Collections.reverseOrder(), description + ": Comparator (" + comparator + ") is not null.");
+        Assertions.assertTrue(comparator == null || comparator == Collections.reverseOrder(), description + ": Comparator (" + comparator + ") is not null.");
     }
 
     /**
@@ -139,9 +136,9 @@ public class EmptyNavigableMap {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("navigableMapsProvider")
     public void testContains(String description, NavigableMap<?,?> navigableMap) {
-        assertFalse(navigableMap.containsKey(new Integer(1)),
+        Assertions.assertFalse(navigableMap.containsKey(new Integer(1)),
             description + ": Should not contain any elements.");
-        assertFalse(navigableMap.containsValue(new Integer(1)),
+        Assertions.assertFalse(navigableMap.containsValue(new Integer(1)),
             description + ": Should not contain any elements.");
     }
 
@@ -156,7 +153,7 @@ public class EmptyNavigableMap {
         treeMap.put("2", 2);
         treeMap.put("3", 3);
 
-        assertFalse(navigableMap.equals(treeMap), "Should not contain any elements.");
+        Assertions.assertFalse(navigableMap.equals(treeMap), "Should not contain any elements.");
     }
 
     /**
@@ -165,9 +162,9 @@ public class EmptyNavigableMap {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("navigableMapsProvider")
     public void testEmptyIterator(String description, NavigableMap<?,?> navigableMap) {
-        assertFalse(navigableMap.keySet().iterator().hasNext(), "The iterator is not empty.");
-        assertFalse(navigableMap.values().iterator().hasNext(), "The iterator is not empty.");
-        assertFalse(navigableMap.entrySet().iterator().hasNext(), "The iterator is not empty.");
+        Assertions.assertFalse(navigableMap.keySet().iterator().hasNext(), "The iterator is not empty.");
+        Assertions.assertFalse(navigableMap.values().iterator().hasNext(), "The iterator is not empty.");
+        Assertions.assertFalse(navigableMap.entrySet().iterator().hasNext(), "The iterator is not empty.");
     }
 
     /**
@@ -176,7 +173,7 @@ public class EmptyNavigableMap {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("navigableMapsProvider")
     public void testIsEmpty(String description, NavigableMap<?,?> navigableMap) {
-        assertTrue(navigableMap.isEmpty(), "The set is not empty.");
+        Assertions.assertTrue(navigableMap.isEmpty(), "The set is not empty.");
     }
 
     /**
@@ -204,7 +201,7 @@ public class EmptyNavigableMap {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("navigableMapsProvider")
     public void testSizeIsZero(String description, NavigableMap<?,?> navigableMap) {
-        assertTrue(0 == navigableMap.size(), "The size of the set is not 0.");
+        Assertions.assertTrue(0 == navigableMap.size(), "The size of the set is not 0.");
     }
 
     /**

@@ -23,7 +23,6 @@ package com.sun.ts.tests.el.spec.binaryoperator;
 import com.sun.ts.lib.harness.Fault;
 import com.sun.ts.tests.common.base.ServiceEETest;
 import com.sun.ts.lib.harness.SetupException;
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.lib.util.TestUtil;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.el.common.util.ExprEval;
@@ -149,11 +148,6 @@ public class ELClientServletTest extends ServiceEETest {
 
   Properties testProps;
 
-  public static void main(String[] args) {
-    ELClientServletTest theTests = new ELClientServletTest();
-    Status s = theTests.run(args, System.out, System.err);
-    s.exit();
-  }
 
   public void setup(String[] args, Properties p) throws Exception {
     TestUtil.logTrace("Setup method called");

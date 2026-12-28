@@ -23,6 +23,8 @@
 package jdk.internal.net.http.hpack;
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.internal.net.http.hpack.SimpleHeaderTable.CircularBuffer;
 
 import java.util.Arrays;
@@ -31,10 +33,8 @@ import java.util.Random;
 import java.util.concurrent.ArrayBlockingQueue;
 
 import static jdk.internal.net.http.common.Utils.pow2Size;
-import static org.testng.Assert.assertEquals;
 import static jdk.internal.net.http.hpack.TestHelper.assertVoidThrows;
 import static jdk.internal.net.http.hpack.TestHelper.newRandom;
-import static org.testng.Assert.assertTrue;
 
 public final class CircularBufferTest {
 
@@ -111,7 +111,7 @@ public final class CircularBufferTest {
 
         boolean equals = Arrays.equals(buffer.elements, 0, buffer.size,
                                        expected, 0, expected.length);
-        assertTrue(equals);
+        Assertions.assertTrue(equals);
     }
 
     private void queueOnce(int capacity, int numWraps) {
@@ -143,7 +143,7 @@ public final class CircularBufferTest {
             for (int i = 0; i < gets; i++) {
                 Integer expected = referenceQueue.poll();
                 Integer actual = buffer.remove();
-                assertEquals(actual, expected);
+                ValueAssertions.assertValueEquals(actual, expected);
             }
         }
     }

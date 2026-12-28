@@ -25,7 +25,6 @@ import com.sun.ts.lib.harness.SetupException;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.jsonp.api.common.TestResult;
 import com.sun.ts.tests.common.base.ServiceEETest;
-import com.sun.ts.lib.harness.Status;
 
 import jakarta.json.JsonPatch;
 
@@ -138,11 +137,6 @@ public class PatchAppclientTest extends ServiceEETest {
 
   }
 
-  public static void main(String[] args) {
-    PatchAppclientTest theTests = new PatchAppclientTest();
-    Status s = theTests.run(args, System.out, System.err);
-    s.exit();
-  }
 
 
 

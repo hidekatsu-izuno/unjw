@@ -31,6 +31,8 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collection;
@@ -43,24 +45,20 @@ import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
 
-import junit.framework.Test;
 
 public class TreeMapTest extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
+    static class Implementation implements MapImplementation {
+        public Class<?> klazz() { return TreeMap.class; }
+        public Map emptyMap() { return new TreeMap(); }
+        public boolean isConcurrent() { return false; }
+        public boolean permitsNullKeys() { return false; }
+        public boolean permitsNullValues() { return true; }
+        public boolean supportsSetValue() { return true; }
     }
-    public static Test suite() {
-        class Implementation implements MapImplementation {
-            public Class<?> klazz() { return TreeMap.class; }
-            public Map emptyMap() { return new TreeMap(); }
-            public boolean isConcurrent() { return false; }
-            public boolean permitsNullKeys() { return false; }
-            public boolean permitsNullValues() { return true; }
-            public boolean supportsSetValue() { return true; }
-        }
-        return newTestSuite(
-            TreeMapTest.class,
-            MapTest.testSuite(new Implementation()));
+
+    @org.junit.jupiter.api.Nested
+    class ImplementationContract extends MapTest {
+        ImplementationContract() { super(new Implementation()); }
     }
 
     /**

@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.Charset;
@@ -45,9 +47,6 @@ import static java.nio.file.StandardOpenOption.CREATE;
 import java.util.Arrays;
 import java.util.Random;
 import java.util.concurrent.Callable;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 
 
@@ -239,7 +238,7 @@ public class ReadWriteString {
         }
         byte[] bytes = Files.readAllBytes(path);
         byte[] bytes2 = Files.readAllBytes(path2);
-        assertTrue((Arrays.compare(bytes, bytes2) == 0), "The bytes should be the same");
+        Assertions.assertTrue((Arrays.compare(bytes, bytes2) == 0), "The bytes should be the same");
     }
 
     /**
@@ -255,7 +254,7 @@ public class ReadWriteString {
         // readString @since 11
         String str2 = (cs2 == null) ? Files.readString(path) :
                                       Files.readString(path, cs2);
-        assertTrue((str.equals(str2)), "The strings should be the same");
+        Assertions.assertTrue((str.equals(str2)), "The strings should be the same");
     }
 
     /**
@@ -270,7 +269,7 @@ public class ReadWriteString {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getMalformedWrite")
     public void testMalformedWrite(Path path, String s, Charset cs) throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(UnmappableCharacterException.class, () -> {
+        Assertions.assertThrows(UnmappableCharacterException.class, () -> {
             if (cs == null) {
                 Files.writeString(path, s);
             } else {
@@ -292,7 +291,7 @@ public class ReadWriteString {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getIllegalInput")
     public void testMalformedRead(Path path, byte[] data, Charset csWrite, Charset csRead) throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(MalformedInputException.class, () -> {
+        Assertions.assertThrows(MalformedInputException.class, () -> {
             String temp = new String(data, csWrite);
             Files.writeString(path, temp, csWrite);
             if (csRead == null) {
@@ -341,16 +340,16 @@ public class ReadWriteString {
             System.out.printf("expected UTF_16 bytes: %s\n", Arrays.toString(original.getBytes(UTF_16)));
             System.out.printf("actual UTF_16 bytes: %s\n", Arrays.toString(actual.getBytes(UTF_16)));
         }
-        assertEquals(actual, original, "Round trip string mismatch with multi-byte encoding");
+        ValueAssertions.assertValueEquals(actual, original, "Round trip string mismatch with multi-byte encoding");
     }
 
     private void checkNullPointerException(Callable<?> c) {
         try {
             c.call();
-            fail("NullPointerException expected");
+            Assertions.fail("NullPointerException expected");
         } catch (NullPointerException ignore) {
         } catch (Exception e) {
-            fail(e + " not expected");
+            Assertions.fail(e + " not expected");
         }
     }
 
@@ -365,14 +364,14 @@ public class ReadWriteString {
         }
 
         //System.out.println(result.toUri().toASCIIString());
-        assertTrue(result == testFiles[0]);
+        Assertions.assertTrue(result == testFiles[0]);
         if (append) {
             if (cs == null) {
                 Files.writeString(testFiles[0], str, APPEND);
             } else {
                 Files.writeString(testFiles[0], str, cs, APPEND);
             }
-            assertTrue(Files.size(testFiles[0]) == size * 2);
+            Assertions.assertTrue(Files.size(testFiles[0]) == size * 2);
         }
 
 
@@ -389,7 +388,7 @@ public class ReadWriteString {
             read = Files.readString(result, cs);
         }
 
-        assertTrue(read.equals(expected), "String read not the same as written");
+        Assertions.assertTrue(read.equals(expected), "String read not the same as written");
     }
 
     static final char[] CHARS = "abcdefghijklmnopqrstuvwxyz \r\n".toCharArray();

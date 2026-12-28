@@ -24,7 +24,6 @@
 
 
 
-import static org.testng.Assert.assertEquals;
 
 
 /*
@@ -60,7 +59,7 @@ public class ToLowerCase extends CompactString {
     public void testToLowerCase(String str, String expected) {
         map.get(str).forEach(
                 (source, data) -> {
-                    assertEquals(data.toLowerCase(), expected, String.format(
+                    openjdk.ValueAssertions.assertValueEquals(data.toLowerCase(), expected, String.format(
                             "testing String(%s).toLowerCase(), source : %s, ",
                             escapeNonASCIIs(data), source));
                 });

@@ -10,7 +10,7 @@
   <artifactId>jakartaeetcl</artifactId>
   <packaging>pom</packaging>
   <properties>
-    <maven.compiler.release>17</maven.compiler.release>
+    <maven.compiler.release>25</maven.compiler.release>
   </properties>
   <dependencies>
     <dependency>
@@ -19,15 +19,9 @@
       <scope>test</scope>
     </dependency>
     <dependency>
-      <groupId>jakarta.servlet</groupId>
-      <artifactId>jakarta.servlet-api</artifactId>
-      <version>6.1.0</version>
-      <scope>test</scope>
-    </dependency>
-    <dependency>
-      <groupId>jakarta.jms</groupId>
-      <artifactId>jakarta.jms-api</artifactId>
-      <version>3.1.0</version>
+      <groupId>org.glassfish.main.extras</groupId>
+      <artifactId>glassfish-embedded-all</artifactId>
+      <version>8.0.0</version>
       <scope>test</scope>
     </dependency>
   </dependencies>
@@ -43,6 +37,11 @@
         </executions>
         <configuration>
           <testIncludes>
+            <testInclude>junit5/tcks/apis/expression-language/**/ELClientTest.java</testInclude>
+            <testInclude>junit5/tcks/apis/jsonp/**/PatchServletTest.java</testInclude>
+            <testInclude>com/sun/ts/tests/jsonp/api/common/*.java</testInclude>
+            <testInclude>com/sun/ts/tests/jsonp/api/patchtests/PatchCreate.java</testInclude>
+            <testInclude>com/sun/ts/tests/jsonp/api/patchtests/PatchEndpoint.java</testInclude>
             <testInclude>jetck/*.java</testInclude>
             <testInclude>junit5/tcks/profiles/core-profile-tck/tck/src/test/java/keys/KeysTest.java</testInclude>
             <testInclude>junit5/tcks/apis/messaging/messaging-outside-container/src/main/java/com/sun/ts/tests/jms/core20/runtimeexceptiontests/ClientIT.java</testInclude>
@@ -60,8 +59,8 @@
         </executions>
         <configuration>
           <failIfNoTests>true</failIfNoTests>
-          <workingDirectory>${project.basedir}/..</workingDirectory>
-          <argLine>-Djava.io.tmpdir="${project.build.directory}"</argLine>
+          <workingDirectory>${project.build.directory}</workingDirectory>
+          <argLine>--add-opens java.naming/javax.naming.spi=ALL-UNNAMED -Djava.io.tmpdir="${project.build.directory}"</argLine>
           <includes><include>**/*.java</include></includes>
         </configuration>
       </plugin>

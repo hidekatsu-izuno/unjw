@@ -23,14 +23,12 @@
 
 package test.java.time.chrono;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.DAY_OF_MONTH;
 import static java.time.temporal.ChronoField.DAY_OF_YEAR;
 import static java.time.temporal.ChronoField.MONTH_OF_YEAR;
 import static java.time.temporal.ChronoField.YEAR;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.time.DateTimeException;
 import java.time.DayOfWeek;
@@ -83,15 +81,15 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.api.Test
     public void test_aliases() {
         HijrahChronology hc = (HijrahChronology) Chronology.of("Hijrah");
-        assertEquals(hc, HijrahChronology.INSTANCE, "Alias for Hijrah-umalqura");
+        ValueAssertions.assertValueEquals(hc, HijrahChronology.INSTANCE, "Alias for Hijrah-umalqura");
         hc = (HijrahChronology) Chronology.of("islamic");
-        assertEquals(hc, HijrahChronology.INSTANCE, "Alias for Hijrah-umalqura");
+        ValueAssertions.assertValueEquals(hc, HijrahChronology.INSTANCE, "Alias for Hijrah-umalqura");
     }
 
     // Test to check if the exception is thrown for an incorrect chronology id
     @org.junit.jupiter.api.Test
     public void test_badChronology() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Chronology test = Chronology.of("Hijrah-ummalqura");
         });
     }
@@ -116,7 +114,7 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_UmmAlQuraVsISODates")
         public void Test_UmmAlQuraVsISODates(HijrahDate hd, LocalDate ld) {
-        assertEquals(hd.toEpochDay(), ld.toEpochDay(), "Umm alQura date and ISO date should have same epochDay");
+        ValueAssertions.assertValueEquals(hd.toEpochDay(), ld.toEpochDay(), "Umm alQura date and ISO date should have same epochDay");
     }
 
     // UmmAlQura chronology ranges for year, month and days for the HijrahChronology
@@ -124,22 +122,22 @@ public class TestUmmAlQuraChronology {
     public void Test_UmmAlQuraChronoRange() {
         HijrahChronology chrono = HijrahChronology.INSTANCE;
         ValueRange year = chrono.range(YEAR);
-        assertEquals(year.getMinimum(), 1300, "Minimum year");
-        assertEquals(year.getLargestMinimum(), 1300, "Largest minimum year");
-        assertEquals(year.getMaximum(), 1600, "Largest year");
-        assertEquals(year.getSmallestMaximum(), 1600, "Smallest Maximum year");
+        ValueAssertions.assertValueEquals(year.getMinimum(), 1300, "Minimum year");
+        ValueAssertions.assertValueEquals(year.getLargestMinimum(), 1300, "Largest minimum year");
+        ValueAssertions.assertValueEquals(year.getMaximum(), 1600, "Largest year");
+        ValueAssertions.assertValueEquals(year.getSmallestMaximum(), 1600, "Smallest Maximum year");
 
         ValueRange month = chrono.range(MONTH_OF_YEAR);
-        assertEquals(month.getMinimum(), 1, "Minimum month");
-        assertEquals(month.getLargestMinimum(), 1, "Largest minimum month");
-        assertEquals(month.getMaximum(), 12, "Largest month");
-        assertEquals(month.getSmallestMaximum(), 12, "Smallest Maximum month");
+        ValueAssertions.assertValueEquals(month.getMinimum(), 1, "Minimum month");
+        ValueAssertions.assertValueEquals(month.getLargestMinimum(), 1, "Largest minimum month");
+        ValueAssertions.assertValueEquals(month.getMaximum(), 12, "Largest month");
+        ValueAssertions.assertValueEquals(month.getSmallestMaximum(), 12, "Smallest Maximum month");
 
         ValueRange day = chrono.range(DAY_OF_MONTH);
-        assertEquals(day.getMinimum(), 1, "Minimum day");
-        assertEquals(day.getLargestMinimum(), 1, "Largest minimum day");
-        assertEquals(day.getMaximum(), 30, "Largest day");
-        assertEquals(day.getSmallestMaximum(), 29, "Smallest Maximum day");
+        ValueAssertions.assertValueEquals(day.getMinimum(), 1, "Minimum day");
+        ValueAssertions.assertValueEquals(day.getLargestMinimum(), 1, "Largest minimum day");
+        ValueAssertions.assertValueEquals(day.getMaximum(), 30, "Largest day");
+        ValueAssertions.assertValueEquals(day.getSmallestMaximum(), 29, "Smallest Maximum day");
     }
 
     //-----------------------------------------------------------------------
@@ -166,33 +164,33 @@ public class TestUmmAlQuraChronology {
         // Check the chronology ranges
         HijrahChronology chrono = date.getChronology();
         ValueRange yearRange = chrono.range(YEAR);
-        assertEquals(yearRange.getMinimum(), minYear, "Minimum year for Hijrah chronology");
-        assertEquals(yearRange.getLargestMinimum(), minYear, "Largest minimum year for Hijrah chronology");
-        assertEquals(yearRange.getMaximum(), maxYear, "Maximum year for Hijrah chronology");
-        assertEquals(yearRange.getSmallestMaximum(), maxYear, "Smallest Maximum year for Hijrah chronology");
+        ValueAssertions.assertValueEquals(yearRange.getMinimum(), minYear, "Minimum year for Hijrah chronology");
+        ValueAssertions.assertValueEquals(yearRange.getLargestMinimum(), minYear, "Largest minimum year for Hijrah chronology");
+        ValueAssertions.assertValueEquals(yearRange.getMaximum(), maxYear, "Maximum year for Hijrah chronology");
+        ValueAssertions.assertValueEquals(yearRange.getSmallestMaximum(), maxYear, "Smallest Maximum year for Hijrah chronology");
 
         ValueRange monthRange = chrono.range(MONTH_OF_YEAR);
-        assertEquals(monthRange.getMinimum(), minMonth, "Minimum month for Hijrah chronology");
-        assertEquals(monthRange.getMaximum(), maxMonth, "Maximum month for Hijrah chronology");
+        ValueAssertions.assertValueEquals(monthRange.getMinimum(), minMonth, "Minimum month for Hijrah chronology");
+        ValueAssertions.assertValueEquals(monthRange.getMaximum(), maxMonth, "Maximum month for Hijrah chronology");
 
         ValueRange daysRange = chrono.range(DAY_OF_MONTH);
-        assertEquals(daysRange.getMinimum(), minDay, "Minimum day for chronology");
-        assertEquals(daysRange.getMaximum(), maxChronoDay, "Maximum day for Hijrah chronology");
+        ValueAssertions.assertValueEquals(daysRange.getMinimum(), minDay, "Minimum day for chronology");
+        ValueAssertions.assertValueEquals(daysRange.getMaximum(), maxChronoDay, "Maximum day for Hijrah chronology");
 
         // Check the date ranges
         yearRange = date.range(YEAR);
-        assertEquals(yearRange.getMinimum(), minYear, "Minimum year for Hijrah date");
-        assertEquals(yearRange.getLargestMinimum(), minYear, "Largest minimum  year for Hijrah date");
-        assertEquals(yearRange.getMaximum(), maxYear, "Maximum year for Hijrah date");
-        assertEquals(yearRange.getSmallestMaximum(), maxYear, "Smallest maximum year for Hijrah date");
+        ValueAssertions.assertValueEquals(yearRange.getMinimum(), minYear, "Minimum year for Hijrah date");
+        ValueAssertions.assertValueEquals(yearRange.getLargestMinimum(), minYear, "Largest minimum  year for Hijrah date");
+        ValueAssertions.assertValueEquals(yearRange.getMaximum(), maxYear, "Maximum year for Hijrah date");
+        ValueAssertions.assertValueEquals(yearRange.getSmallestMaximum(), maxYear, "Smallest maximum year for Hijrah date");
 
         monthRange = date.range(MONTH_OF_YEAR);
-        assertEquals(monthRange.getMinimum(), minMonth, "Minimum month for HijrahDate");
-        assertEquals(monthRange.getMaximum(), maxMonth, "Maximum month for HijrahDate");
+        ValueAssertions.assertValueEquals(monthRange.getMinimum(), minMonth, "Minimum month for HijrahDate");
+        ValueAssertions.assertValueEquals(monthRange.getMaximum(), maxMonth, "Maximum month for HijrahDate");
 
         daysRange = date.range(DAY_OF_MONTH);
-        assertEquals(daysRange.getMinimum(), minDay, "Minimum day for HijrahDate");
-        assertEquals(daysRange.getMaximum(), maxDay, "Maximum day for HijrahDate");
+        ValueAssertions.assertValueEquals(daysRange.getMinimum(), minDay, "Minimum day for HijrahDate");
+        ValueAssertions.assertValueEquals(daysRange.getMaximum(), maxDay, "Maximum day for HijrahDate");
 
     }
 
@@ -209,7 +207,7 @@ public class TestUmmAlQuraChronology {
                 (int)monthRange.getMinimum(), (int)dayRange.getMinimum());
         try {
             HijrahDate before = minDate.minus(1, ChronoUnit.DAYS);
-            fail("Exception did not occur, minDate: " + minDate + ".minus(1, DAYS) = " + before);
+            Assertions.fail("Exception did not occur, minDate: " + minDate + ".minus(1, DAYS) = " + before);
 
         } catch (DateTimeException ex) {
             // ignore, this exception was expected
@@ -221,7 +219,7 @@ public class TestUmmAlQuraChronology {
         maxDate = maxDate.with(DAY_OF_MONTH, monthLen);
         try {
             HijrahDate after = maxDate.plus(1, ChronoUnit.DAYS);
-            fail("Exception did not occur, maxDate: " + maxDate + ".plus(1, DAYS) = " + after);
+            Assertions.fail("Exception did not occur, maxDate: " + maxDate + ".plus(1, DAYS) = " + after);
         } catch (DateTimeException ex) {
             // ignore, this exception was expected
         }
@@ -244,7 +242,7 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_dateYearDay")
     public void test_DateYearDay(ChronoLocalDate date1,   ChronoLocalDate date2) {
-       assertEquals(date1, date2);
+       ValueAssertions.assertValueEquals(date1, date2);
     }
 
     //-----------------------------------------------------------------------
@@ -256,7 +254,7 @@ public class TestUmmAlQuraChronology {
         for (int i = 1; i <= hd1.lengthOfYear(); i++) {
             HijrahDate hd = HijrahChronology.INSTANCE.dateYearDay(1434, i);
             int doy = hd.get(DAY_OF_YEAR);
-            assertEquals(doy, i, "get(DAY_OF_YEAR) incorrect for " + i);
+            ValueAssertions.assertValueEquals(doy, i, "get(DAY_OF_YEAR) incorrect for " + i);
         }
     }
 
@@ -266,13 +264,13 @@ public class TestUmmAlQuraChronology {
         for (int i = 1; i <= hd.lengthOfYear(); i++) {
             HijrahDate hd2 = hd.with(DAY_OF_YEAR, i);
             int doy = hd2.get(DAY_OF_YEAR);
-            assertEquals(doy, i, "with(DAY_OF_YEAR) incorrect for " + i + " " + hd2);
+            ValueAssertions.assertValueEquals(doy, i, "with(DAY_OF_YEAR) incorrect for " + i + " " + hd2);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void test_withDayOfYearTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(java.time.DateTimeException.class, () -> {
+        Assertions.assertThrows(java.time.DateTimeException.class, () -> {
             HijrahDate hd = HijrahChronology.INSTANCE.dateYearDay(1435, 1);
             HijrahDate hd2 = hd.with(DAY_OF_YEAR, 0);
         });
@@ -280,7 +278,7 @@ public class TestUmmAlQuraChronology {
 
     @org.junit.jupiter.api.Test
     public void test_withDayOfYearTooLarge() {
-        org.junit.jupiter.api.Assertions.assertThrows(java.time.DateTimeException.class, () -> {
+        Assertions.assertThrows(java.time.DateTimeException.class, () -> {
             HijrahDate hd = HijrahChronology.INSTANCE.dateYearDay(1435, 1);
             HijrahDate hd2 = hd.with(DAY_OF_YEAR, hd.lengthOfYear() + 1);
         });
@@ -289,31 +287,31 @@ public class TestUmmAlQuraChronology {
     // Test to verify the with() method with ChronoField is set to DAY_OF_WEEK
     @org.junit.jupiter.api.Test
     public void test_adjustWithDayOfWeek() {
-        assertEquals(HijrahChronology.INSTANCE.date(1320, 1, 15).with(ChronoField.DAY_OF_WEEK, 4), HijrahDate.of(1320, 1, 15));
-        assertEquals(HijrahChronology.INSTANCE.date(1421, 11, 15).with(ChronoField.DAY_OF_WEEK, 1), HijrahDate.of(1421, 11, 11));
-        assertEquals(HijrahChronology.INSTANCE.date(1529, 7, 18).with(ChronoField.DAY_OF_WEEK, 6), HijrahDate.of(1529, 7, 20));
-        assertEquals(HijrahChronology.INSTANCE.date(1534, 2, 10).with(ChronoField.DAY_OF_WEEK, 5), HijrahDate.of(1534, 2, 12));
-        assertEquals(HijrahChronology.INSTANCE.date(1552, 4, 1).with(ChronoField.DAY_OF_WEEK, 2), HijrahDate.of(1552, 3, 26));
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.date(1320, 1, 15).with(ChronoField.DAY_OF_WEEK, 4), HijrahDate.of(1320, 1, 15));
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.date(1421, 11, 15).with(ChronoField.DAY_OF_WEEK, 1), HijrahDate.of(1421, 11, 11));
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.date(1529, 7, 18).with(ChronoField.DAY_OF_WEEK, 6), HijrahDate.of(1529, 7, 20));
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.date(1534, 2, 10).with(ChronoField.DAY_OF_WEEK, 5), HijrahDate.of(1534, 2, 12));
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.date(1552, 4, 1).with(ChronoField.DAY_OF_WEEK, 2), HijrahDate.of(1552, 3, 26));
     }
 
     // Test to verify the with() method with ChronoField is set to DAY_OF_MONTH
     @org.junit.jupiter.api.Test
     public void test_adjustWithDayOfMonth() {
-        assertEquals(HijrahChronology.INSTANCE.date(1320, 1, 15).with(ChronoField.DAY_OF_MONTH, 2), HijrahDate.of(1320, 1, 2));
-        assertEquals(HijrahChronology.INSTANCE.date(1421, 11, 15).with(ChronoField.DAY_OF_MONTH, 9), HijrahDate.of(1421, 11, 9));
-        assertEquals(HijrahChronology.INSTANCE.date(1529, 7, 18).with(ChronoField.DAY_OF_MONTH, 13), HijrahDate.of(1529, 7, 13));
-        assertEquals(HijrahChronology.INSTANCE.date(1534, 12, 10).with(ChronoField.DAY_OF_MONTH, 29), HijrahDate.of(1534, 12, 29));
-        assertEquals(HijrahChronology.INSTANCE.date(1552, 4, 1).with(ChronoField.DAY_OF_MONTH, 6), HijrahDate.of(1552, 4, 6));
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.date(1320, 1, 15).with(ChronoField.DAY_OF_MONTH, 2), HijrahDate.of(1320, 1, 2));
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.date(1421, 11, 15).with(ChronoField.DAY_OF_MONTH, 9), HijrahDate.of(1421, 11, 9));
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.date(1529, 7, 18).with(ChronoField.DAY_OF_MONTH, 13), HijrahDate.of(1529, 7, 13));
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.date(1534, 12, 10).with(ChronoField.DAY_OF_MONTH, 29), HijrahDate.of(1534, 12, 29));
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.date(1552, 4, 1).with(ChronoField.DAY_OF_MONTH, 6), HijrahDate.of(1552, 4, 6));
     }
 
     // Test to verify the with() method with ChronoField is set to DAY_OF_YEAR
     @org.junit.jupiter.api.Test
     public void test_adjustWithDayOfYear() {
-        assertEquals(HijrahChronology.INSTANCE.date(1320, 1, 15).with(ChronoField.DAY_OF_YEAR, 24), HijrahDate.of(1320, 1, 24));
-        assertEquals(HijrahChronology.INSTANCE.date(1421, 11, 15).with(ChronoField.DAY_OF_YEAR, 135), HijrahDate.of(1421, 5, 18));
-        assertEquals(HijrahChronology.INSTANCE.date(1529, 7, 18).with(ChronoField.DAY_OF_YEAR, 64), HijrahDate.of(1529, 3, 5));
-        assertEquals(HijrahChronology.INSTANCE.date(1534, 2, 10).with(ChronoField.DAY_OF_YEAR, 354), HijrahDate.of(1534, 12, 29));
-        assertEquals(HijrahChronology.INSTANCE.date(1552, 4, 1).with(ChronoField.DAY_OF_YEAR, 291), HijrahDate.of(1552, 10, 26));
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.date(1320, 1, 15).with(ChronoField.DAY_OF_YEAR, 24), HijrahDate.of(1320, 1, 24));
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.date(1421, 11, 15).with(ChronoField.DAY_OF_YEAR, 135), HijrahDate.of(1421, 5, 18));
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.date(1529, 7, 18).with(ChronoField.DAY_OF_YEAR, 64), HijrahDate.of(1529, 3, 5));
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.date(1534, 2, 10).with(ChronoField.DAY_OF_YEAR, 354), HijrahDate.of(1534, 12, 29));
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.date(1552, 4, 1).with(ChronoField.DAY_OF_YEAR, 291), HijrahDate.of(1552, 10, 26));
     }
 
     // Data provider to get the difference between two dates in terms of days, months and years
@@ -332,9 +330,9 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_datesForDiffs")
     public void test_diffBetweenDates(ChronoLocalDate from, ChronoLocalDate to, long days, long months, long years) {
-          assertEquals(from.until(to, ChronoUnit.DAYS), days);
-          assertEquals(from.until(to, ChronoUnit.MONTHS), months);
-          assertEquals(from.until(to, ChronoUnit.YEARS), years);
+          ValueAssertions.assertValueEquals(from.until(to, ChronoUnit.DAYS), days);
+          ValueAssertions.assertValueEquals(from.until(to, ChronoUnit.MONTHS), months);
+          ValueAssertions.assertValueEquals(from.until(to, ChronoUnit.YEARS), years);
     }
 
     // Data provider to get the difference between two dates as a period
@@ -354,7 +352,7 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.provider.MethodSource("data_Period")
     public void test_until(HijrahDate h1, HijrahDate h2, ChronoPeriod p) {
         ChronoPeriod period = h1.until(h2);
-        assertEquals(period, p);
+        ValueAssertions.assertValueEquals(period, p);
     }
 
     // Test to get the Period between dates in different chronologies
@@ -363,19 +361,19 @@ public class TestUmmAlQuraChronology {
     public void test_periodUntilDiffChrono(HijrahDate h1, HijrahDate h2, ChronoPeriod p) {
         MinguoDate m = MinguoChronology.INSTANCE.date(h2);
         ChronoPeriod period = h1.until(m);
-        assertEquals(period, p);
+        ValueAssertions.assertValueEquals(period, p);
     }
 
     // Test to get the adjusted date from a given date using TemporalAdjuster methods
     @org.junit.jupiter.api.Test
     public void test_temporalDayAdjustments() {
         HijrahDate date = HijrahDate.of(1554, 7, 21);
-        assertEquals(date.with(TemporalAdjusters.firstDayOfMonth()), HijrahDate.of(1554, 7, 1));
-        assertEquals(date.with(TemporalAdjusters.lastDayOfMonth()), HijrahDate.of(1554, 7, 29));
-        assertEquals(date.with(TemporalAdjusters.firstDayOfNextMonth()), HijrahDate.of(1554, 8, 1));
-        assertEquals(date.with(TemporalAdjusters.firstDayOfNextYear()), HijrahDate.of(1555, 1, 1));
-        assertEquals(date.with(TemporalAdjusters.firstDayOfYear()), HijrahDate.of(1554, 1, 1));
-        assertEquals(date.with(TemporalAdjusters.lastDayOfYear()), HijrahDate.of(1554, 12, 30));
+        ValueAssertions.assertValueEquals(date.with(TemporalAdjusters.firstDayOfMonth()), HijrahDate.of(1554, 7, 1));
+        ValueAssertions.assertValueEquals(date.with(TemporalAdjusters.lastDayOfMonth()), HijrahDate.of(1554, 7, 29));
+        ValueAssertions.assertValueEquals(date.with(TemporalAdjusters.firstDayOfNextMonth()), HijrahDate.of(1554, 8, 1));
+        ValueAssertions.assertValueEquals(date.with(TemporalAdjusters.firstDayOfNextYear()), HijrahDate.of(1555, 1, 1));
+        ValueAssertions.assertValueEquals(date.with(TemporalAdjusters.firstDayOfYear()), HijrahDate.of(1554, 1, 1));
+        ValueAssertions.assertValueEquals(date.with(TemporalAdjusters.lastDayOfYear()), HijrahDate.of(1554, 12, 30));
     }
 
     // Data provider for string representation of the date instances
@@ -394,7 +392,7 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_toString")
     public void test_toString(ChronoLocalDate hijrahDate, String expected) {
-        assertEquals(hijrahDate.toString(), expected);
+        ValueAssertions.assertValueEquals(hijrahDate.toString(), expected);
     }
 
     // Data provider for maximum number of days
@@ -419,7 +417,7 @@ public class TestUmmAlQuraChronology {
         for (int i=1; i<=12; i++) {
             range = date.range(ChronoField.DAY_OF_MONTH);
             date = date.plus(1, ChronoUnit.MONTHS);
-            assertEquals(range.getMaximum(), month, maxlength);
+            ValueAssertions.assertValueEquals(range.getMaximum(), month, maxlength);
         }
     }
 
@@ -429,7 +427,7 @@ public class TestUmmAlQuraChronology {
     public void test_lastDayOfMonth(int year, int month, int numDays) {
         HijrahDate hDate = HijrahChronology.INSTANCE.date(year, month, 1);
         hDate = hDate.with(TemporalAdjusters.lastDayOfMonth());
-        assertEquals(hDate.get(ChronoField.DAY_OF_MONTH), numDays);
+        ValueAssertions.assertValueEquals(hDate.get(ChronoField.DAY_OF_MONTH), numDays);
     }
 
     // Data provider for the 12 islamic month names in a formatted date
@@ -456,7 +454,7 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.provider.MethodSource("data_patternMonthNames")
     public void test_ofPattern(int year, int month, int day, String expected) {
         DateTimeFormatter test = DateTimeFormatter.ofPattern("dd G E MMMM yyyy", Locale.US);
-        assertEquals(test.format(HijrahDate.of(year, month, day)), expected);
+        ValueAssertions.assertValueEquals(test.format(HijrahDate.of(year, month, day)), expected);
     }
 
     // Data provider for localized dates
@@ -482,7 +480,7 @@ public class TestUmmAlQuraChronology {
         hdt = hdt.plus(1, ChronoUnit.MINUTES);
         hdt = hdt.plus(1, ChronoUnit.SECONDS);
         DateTimeFormatter df = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withChronology(Chronology.of("Hijrah-umalqura")).withLocale(Locale.US);
-        assertEquals(df.format(hdt), expected);
+        ValueAssertions.assertValueEquals(df.format(hdt), expected);
     }
 
     // Data provider to get the day of the week in a given date
@@ -502,8 +500,8 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_dayOfweek")
     public void test_dayOfWeek(HijrahDate date, int satStart, int sunStart) {
-        assertEquals(date.get(WeekFields.of(DayOfWeek.SATURDAY, 7).dayOfWeek()), satStart);
-        assertEquals(date.get(WeekFields.of(DayOfWeek.SUNDAY, 7).dayOfWeek()), sunStart);
+        ValueAssertions.assertValueEquals(date.get(WeekFields.of(DayOfWeek.SATURDAY, 7).dayOfWeek()), satStart);
+        ValueAssertions.assertValueEquals(date.get(WeekFields.of(DayOfWeek.SUNDAY, 7).dayOfWeek()), sunStart);
     }
 
     // Data sample to get the epoch days of a date instance
@@ -525,7 +523,7 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.provider.MethodSource("data_epochdays")
     public void test_epochDays(int y, long epoch) {
         HijrahDate date = HijrahDate.of(y, 1, 1);
-        assertEquals(date.toEpochDay(), epoch);
+        ValueAssertions.assertValueEquals(date.toEpochDay(), epoch);
     }
 
     // Data provider to verify whether a given hijrah year is a leap year or not
@@ -548,7 +546,7 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.provider.MethodSource("data_leapyears")
     public void test_leapYears(int y, boolean leapyear) {
         HijrahDate date = HijrahDate.of(y, 1, 1);
-        assertEquals(date.isLeapYear(), leapyear);
+        ValueAssertions.assertValueEquals(date.isLeapYear(), leapyear);
     }
 
     // Data provider to verify that a given hijrah year is outside the range of supported years
@@ -566,7 +564,7 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_invalid_leapyears")
     public void test_notLeapYears(int y) {
-        assertFalse(HijrahChronology.INSTANCE.isLeapYear(y), "Out of range leap year");
+        Assertions.assertFalse(HijrahChronology.INSTANCE.isLeapYear(y), "Out of range leap year");
     }
 
 
@@ -587,28 +585,28 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_samples")
     public void test_toLocalDate(ChronoLocalDate hijrahDate, LocalDate iso) {
-        assertEquals(LocalDate.from(hijrahDate), iso);
+        ValueAssertions.assertValueEquals(LocalDate.from(hijrahDate), iso);
     }
 
     // Test to adjust HijrahDate with a given LocalDate
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_samples")
     public void test_adjust_toLocalDate(ChronoLocalDate hijrahDate, LocalDate iso) {
-        assertEquals(hijrahDate.with(iso), hijrahDate);
+        ValueAssertions.assertValueEquals(hijrahDate.with(iso), hijrahDate);
     }
 
     // Test to get a HijrahDate from a calendrical
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_samples")
     public void test_fromCalendrical(ChronoLocalDate hijrahDate, LocalDate iso) {
-        assertEquals(HijrahChronology.INSTANCE.date(iso), hijrahDate);
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.date(iso), hijrahDate);
     }
 
     // Test to verify the day of week of a given HijrahDate and LocalDate
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_samples")
     public void test_dayOfWeekEqualIsoDayOfWeek(ChronoLocalDate hijrahDate, LocalDate iso) {
-        assertEquals(hijrahDate.get(ChronoField.DAY_OF_WEEK), iso.get(ChronoField.DAY_OF_WEEK), "Hijrah day of week should be same as ISO day of week");
+        ValueAssertions.assertValueEquals(hijrahDate.get(ChronoField.DAY_OF_WEEK), iso.get(ChronoField.DAY_OF_WEEK), "Hijrah day of week should be same as ISO day of week");
     }
 
     // Test to get the local date by applying the MIN adjustment with hijrah date
@@ -616,7 +614,7 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.provider.MethodSource("data_samples")
     public void test_LocalDate_adjustToHijrahDate(ChronoLocalDate hijrahDate, LocalDate localDate) {
         LocalDate test = LocalDate.MIN.with(hijrahDate);
-        assertEquals(test, localDate);
+        ValueAssertions.assertValueEquals(test, localDate);
     }
 
     // Test to get the local date time by applying the MIN adjustment with hijrah date
@@ -624,7 +622,7 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.provider.MethodSource("data_samples")
     public void test_LocalDateTime_adjustToHijrahDate(ChronoLocalDate hijrahDate, LocalDate localDate) {
         LocalDateTime test = LocalDateTime.MIN.with(hijrahDate);
-        assertEquals(test, LocalDateTime.of(localDate, LocalTime.MIDNIGHT));
+        ValueAssertions.assertValueEquals(test, LocalDateTime.of(localDate, LocalTime.MIDNIGHT));
     }
 
     // Sample dates for comparison
@@ -643,34 +641,34 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_datesForComparison")
     public void test_compareDates(HijrahDate hdate, LocalDate ldate, int result1, int result2) {
-        assertEquals(ldate.compareTo(hdate), result1);
-        assertEquals(hdate.compareTo(ldate), result2);
+        ValueAssertions.assertValueEquals(ldate.compareTo(hdate), result1);
+        ValueAssertions.assertValueEquals(hdate.compareTo(ldate), result2);
     }
 
     // Test to verify the values of various chrono fields for a given hijrah date instance
     @org.junit.jupiter.api.Test
     public void test_chronoFields() {
         ChronoLocalDate hdate = HijrahChronology.INSTANCE.date(1434, 6, 28);
-        assertEquals(hdate.get(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH), 7);
-        assertEquals(hdate.get(ChronoField.ALIGNED_DAY_OF_WEEK_IN_YEAR), 7);
-        assertEquals(hdate.get(ChronoField.ALIGNED_WEEK_OF_MONTH), 4);
-        assertEquals(hdate.get(ChronoField.ALIGNED_WEEK_OF_YEAR), 25);
-        assertEquals(hdate.get(ChronoField.ERA), 1);
-        assertEquals(hdate.get(ChronoField.YEAR_OF_ERA), 1434);
-        assertEquals(hdate.get(ChronoField.MONTH_OF_YEAR), 6);
-        assertEquals(hdate.get(ChronoField.DAY_OF_MONTH), 28);
-        assertEquals(hdate.get(ChronoField.DAY_OF_WEEK), 3);
-        assertEquals(hdate.get(ChronoField.DAY_OF_YEAR), 175);
+        ValueAssertions.assertValueEquals(hdate.get(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH), 7);
+        ValueAssertions.assertValueEquals(hdate.get(ChronoField.ALIGNED_DAY_OF_WEEK_IN_YEAR), 7);
+        ValueAssertions.assertValueEquals(hdate.get(ChronoField.ALIGNED_WEEK_OF_MONTH), 4);
+        ValueAssertions.assertValueEquals(hdate.get(ChronoField.ALIGNED_WEEK_OF_YEAR), 25);
+        ValueAssertions.assertValueEquals(hdate.get(ChronoField.ERA), 1);
+        ValueAssertions.assertValueEquals(hdate.get(ChronoField.YEAR_OF_ERA), 1434);
+        ValueAssertions.assertValueEquals(hdate.get(ChronoField.MONTH_OF_YEAR), 6);
+        ValueAssertions.assertValueEquals(hdate.get(ChronoField.DAY_OF_MONTH), 28);
+        ValueAssertions.assertValueEquals(hdate.get(ChronoField.DAY_OF_WEEK), 3);
+        ValueAssertions.assertValueEquals(hdate.get(ChronoField.DAY_OF_YEAR), 175);
     }
 
     // Test to verify the returned hijrah date after adjusting the day of week as Saturday
     @org.junit.jupiter.api.Test
     public void test_adjustInto() {
-        assertEquals(DayOfWeek.SATURDAY.adjustInto(HijrahDate.of(1434, 6, 28)), HijrahDate.of(1434, 7, 1));
-        assertEquals(DayOfWeek.SATURDAY.adjustInto(HijrahDate.of(1432, 4, 13)), HijrahDate.of(1432, 4, 14));
-        assertEquals(DayOfWeek.SATURDAY.adjustInto(HijrahDate.of(1433, 11, 29)), HijrahDate.of(1433, 12, 4));
-        assertEquals(DayOfWeek.SATURDAY.adjustInto(HijrahDate.of(1434, 5, 10)), HijrahDate.of(1434, 5, 11));
-        assertEquals(DayOfWeek.SATURDAY.adjustInto(HijrahDate.of(1434, 9, 11)), HijrahDate.of(1434, 9, 12));
+        ValueAssertions.assertValueEquals(DayOfWeek.SATURDAY.adjustInto(HijrahDate.of(1434, 6, 28)), HijrahDate.of(1434, 7, 1));
+        ValueAssertions.assertValueEquals(DayOfWeek.SATURDAY.adjustInto(HijrahDate.of(1432, 4, 13)), HijrahDate.of(1432, 4, 14));
+        ValueAssertions.assertValueEquals(DayOfWeek.SATURDAY.adjustInto(HijrahDate.of(1433, 11, 29)), HijrahDate.of(1433, 12, 4));
+        ValueAssertions.assertValueEquals(DayOfWeek.SATURDAY.adjustInto(HijrahDate.of(1434, 5, 10)), HijrahDate.of(1434, 5, 11));
+        ValueAssertions.assertValueEquals(DayOfWeek.SATURDAY.adjustInto(HijrahDate.of(1434, 9, 11)), HijrahDate.of(1434, 9, 12));
     }
 
     //-----------------------------------------------------------------------
@@ -695,16 +693,16 @@ public class TestUmmAlQuraChronology {
     public void test_zonedDateTime(TemporalAccessor accessor,  HijrahDate expectedDate, LocalTime expectedTime, Class<?> expectedEx) {
         if (expectedEx == null) {
             ChronoZonedDateTime<HijrahDate> result = HijrahChronology.INSTANCE.zonedDateTime(accessor);
-            assertEquals(result.toLocalDate(), expectedDate);
-            assertEquals(HijrahDate.from(accessor), expectedDate);
-            assertEquals(result.toLocalTime(), expectedTime);
+            ValueAssertions.assertValueEquals(result.toLocalDate(), expectedDate);
+            ValueAssertions.assertValueEquals(HijrahDate.from(accessor), expectedDate);
+            ValueAssertions.assertValueEquals(result.toLocalTime(), expectedTime);
 
         } else {
             try {
                 ChronoZonedDateTime<HijrahDate> result = HijrahChronology.INSTANCE.zonedDateTime(accessor);
-                fail();
+                Assertions.fail();
             } catch (Exception ex) {
-                assertTrue(expectedEx.isInstance(ex));
+                Assertions.assertTrue(expectedEx.isInstance(ex));
             }
         }
     }
@@ -718,12 +716,12 @@ public class TestUmmAlQuraChronology {
         ZonedDateTime zonedDateTime = ZonedDateTime.of(2012, 2, 29, 2, 7, 1, 1, ZONE_RIYADH);
 
         ChronoZonedDateTime<HijrahDate> result = HijrahChronology.INSTANCE.zonedDateTime(offsetDateTime.toInstant(), offsetDateTime.getOffset());
-        assertEquals(result.toLocalDate(), HijrahChronology.INSTANCE.date(1433, 4, 7));
-        assertEquals(result.toLocalTime(), LocalTime.of(2, 7, 1, 1));
+        ValueAssertions.assertValueEquals(result.toLocalDate(), HijrahChronology.INSTANCE.date(1433, 4, 7));
+        ValueAssertions.assertValueEquals(result.toLocalTime(), LocalTime.of(2, 7, 1, 1));
 
         result = HijrahChronology.INSTANCE.zonedDateTime(zonedDateTime.toInstant(), zonedDateTime.getOffset());
-        assertEquals(result.toLocalDate(), HijrahChronology.INSTANCE.date(1433, 4, 7));
-        assertEquals(result.toLocalTime(), LocalTime.of(2, 7, 1, 1));
+        ValueAssertions.assertValueEquals(result.toLocalDate(), HijrahChronology.INSTANCE.date(1433, 4, 7));
+        ValueAssertions.assertValueEquals(result.toLocalTime(), LocalTime.of(2, 7, 1, 1));
     }
 
     //-----------------------------------------------------------------------
@@ -748,15 +746,15 @@ public class TestUmmAlQuraChronology {
     public void test_localDateTime(TemporalAccessor accessor,  HijrahDate expectedDate, LocalTime expectedTime, Class<?> expectedEx) {
         if (expectedEx == null) {
             ChronoLocalDateTime<HijrahDate> result = HijrahChronology.INSTANCE.localDateTime(accessor);
-            assertEquals(result.toLocalDate(), expectedDate);
-            assertEquals(HijrahDate.from(accessor), expectedDate);
-            assertEquals(result.toLocalTime(), expectedTime);
+            ValueAssertions.assertValueEquals(result.toLocalDate(), expectedDate);
+            ValueAssertions.assertValueEquals(HijrahDate.from(accessor), expectedDate);
+            ValueAssertions.assertValueEquals(result.toLocalTime(), expectedTime);
         } else {
             try {
                 ChronoLocalDateTime<HijrahDate> result = HijrahChronology.INSTANCE.localDateTime(accessor);
-                fail();
+                Assertions.fail();
             } catch (Exception ex) {
-                assertTrue(expectedEx.isInstance(ex));
+                Assertions.assertTrue(expectedEx.isInstance(ex));
             }
         }
     }
@@ -777,7 +775,7 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_hijrahToMinguo")
     public void test_hijrahToMinguo(HijrahDate hijrah, MinguoDate minguo) {
-        assertEquals(MinguoChronology.INSTANCE.date(hijrah), minguo);
+        ValueAssertions.assertValueEquals(MinguoChronology.INSTANCE.date(hijrah), minguo);
     }
 
     // Sample Hijrah & Thai Dates
@@ -796,7 +794,7 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_hijrahToThai")
     public void test_hijrahToThai(HijrahDate hijrah, ThaiBuddhistDate thai) {
-        assertEquals(ThaiBuddhistChronology.INSTANCE.date(hijrah), thai);
+        ValueAssertions.assertValueEquals(ThaiBuddhistChronology.INSTANCE.date(hijrah), thai);
     }
 
     // Sample Hijrah & Japanese Dates
@@ -817,7 +815,7 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_hijrahToJapanese")
       public void test_hijrahToJapanese(HijrahDate hijrah, String japanese) {
-          assertEquals(JapaneseChronology.INSTANCE.date(hijrah).toString(), japanese);
+          ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.date(hijrah).toString(), japanese);
     }
 
     
@@ -837,7 +835,7 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.provider.MethodSource("data_alignedDayOfWeekInMonth")
     public void test_alignedWeekOfMonth(int year, int month, int dom, int wom, int dowm) {
         HijrahDate date = HijrahChronology.INSTANCE.date(year, month, dom);
-        assertEquals(date.getLong(ChronoField.ALIGNED_WEEK_OF_MONTH), wom);
+        ValueAssertions.assertValueEquals(date.getLong(ChronoField.ALIGNED_WEEK_OF_MONTH), wom);
     }
 
     //-----------------------------------------------------------------------
@@ -847,6 +845,6 @@ public class TestUmmAlQuraChronology {
     @org.junit.jupiter.params.provider.MethodSource("data_alignedDayOfWeekInMonth")
     public void test_alignedDayOfWeekInMonth(int year, int month, int dom, int wom, int dowm) {
         HijrahDate date = HijrahChronology.INSTANCE.date(year, month, dom);
-        assertEquals(date.getLong(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH), dowm);
+        ValueAssertions.assertValueEquals(date.getLong(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH), dowm);
     }
 }

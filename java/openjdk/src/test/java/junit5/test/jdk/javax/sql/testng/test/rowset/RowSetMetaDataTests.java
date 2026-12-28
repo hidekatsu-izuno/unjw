@@ -22,12 +22,12 @@
  */
 package test.rowset;
 
+import org.junit.jupiter.api.Assertions;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Types;
 import javax.sql.RowSetMetaData;
 import javax.sql.rowset.RowSetMetaDataImpl;
-import static org.testng.Assert.*;
 
 
 
@@ -53,7 +53,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.getCatalogName(col);
         });
     }
@@ -64,7 +64,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test01(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.getColumnClassName(col);
         });
     }
@@ -75,7 +75,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test02(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.getColumnDisplaySize(col);
         });
     }
@@ -86,7 +86,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test03(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.getColumnLabel(col);
         });
     }
@@ -97,7 +97,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test04(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.getColumnName(col);
         });
     }
@@ -108,7 +108,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test05(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.getColumnType(col);
         });
     }
@@ -119,7 +119,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test06(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.getColumnTypeName(col);
         });
     }
@@ -130,7 +130,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test07(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.getPrecision(col);
         });
     }
@@ -141,7 +141,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test08(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.getScale(col);
         });
     }
@@ -152,7 +152,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test09(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.getSchemaName(col);
         });
     }
@@ -163,7 +163,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test10(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.getTableName(col);
         });
     }
@@ -174,7 +174,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test11(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.isAutoIncrement(col);
         });
     }
@@ -185,7 +185,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test12(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.isCaseSensitive(col);
         });
     }
@@ -196,7 +196,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test13(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.isCurrency(col);
         });
     }
@@ -207,7 +207,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test14(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.isDefinitelyWritable(col);
         });
     }
@@ -218,7 +218,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test15(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.isNullable(col);
         });
     }
@@ -229,7 +229,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test16(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.isReadOnly(col);
         });
     }
@@ -240,7 +240,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test17(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.isSearchable(col);
         });
     }
@@ -251,7 +251,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test18(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.isSigned(col);
         });
     }
@@ -262,7 +262,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test19(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.isWritable(col);
         });
     }
@@ -273,7 +273,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test20(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.setAutoIncrement(col, true);
         });
     }
@@ -284,7 +284,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test21(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.setCaseSensitive(col, true);
         });
     }
@@ -295,7 +295,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test22(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.setCatalogName(col, null);
         });
     }
@@ -306,7 +306,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test23(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.setColumnDisplaySize(col, 5);
         });
     }
@@ -317,7 +317,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test24(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.setColumnLabel(col, "label");
         });
     }
@@ -328,7 +328,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test25(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.setColumnName(col, "F1");
         });
     }
@@ -339,7 +339,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test26(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.setColumnType(col, Types.CHAR);
         });
     }
@@ -350,7 +350,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test27(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.setColumnTypeName(col, "F1");
         });
     }
@@ -361,7 +361,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test28(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.setCurrency(col, true);
         });
     }
@@ -372,7 +372,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test29(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.setNullable(col, ResultSetMetaData.columnNoNulls);
         });
     }
@@ -383,7 +383,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test30(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.setPrecision(col, 2);
         });
     }
@@ -394,7 +394,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test31(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.setScale(col, 2);
         });
     }
@@ -405,7 +405,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test32(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.setSchemaName(col, "Gotham");
         });
     }
@@ -416,7 +416,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test33(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.setSearchable(col, false);
         });
     }
@@ -427,7 +427,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test34(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.setSigned(col, false);
         });
     }
@@ -438,7 +438,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidColumnRanges")
     public void test35(Integer col) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rsmd.setTableName(col, "SUPERHEROS");
         });
     }
@@ -452,7 +452,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.provider.MethodSource("columnClassNames")
     public void test36(Integer type, String name) throws Exception {
         rsmd.setColumnType(1, type);
-        assertTrue(rsmd.getColumnClassName(1).equals(name));
+        Assertions.assertTrue(rsmd.getColumnClassName(1).equals(name));
     }
 
     /*
@@ -463,38 +463,38 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.provider.MethodSource("columnRanges")
     public void test37(Integer col) throws Exception {
         rsmd.setAutoIncrement(col, true);
-        assertTrue(rsmd.isAutoIncrement(col));
+        Assertions.assertTrue(rsmd.isAutoIncrement(col));
         rsmd.setCaseSensitive(col, true);
-        assertTrue(rsmd.isCaseSensitive(col));
+        Assertions.assertTrue(rsmd.isCaseSensitive(col));
         rsmd.setCatalogName(col, "Gotham");
-        assertTrue(rsmd.getCatalogName(col).equals("Gotham"));
+        Assertions.assertTrue(rsmd.getCatalogName(col).equals("Gotham"));
         rsmd.setColumnDisplaySize(col, 20);
-        assertTrue(rsmd.getColumnDisplaySize(col) == 20);
+        Assertions.assertTrue(rsmd.getColumnDisplaySize(col) == 20);
         rsmd.setColumnLabel(col, "F1");
-        assertTrue(rsmd.getColumnLabel(col).equals("F1"));
+        Assertions.assertTrue(rsmd.getColumnLabel(col).equals("F1"));
         rsmd.setColumnName(col, "F1");
-        assertTrue(rsmd.getColumnName(col).equals("F1"));
+        Assertions.assertTrue(rsmd.getColumnName(col).equals("F1"));
         rsmd.setColumnType(col, Types.INTEGER);
-        assertTrue(rsmd.getColumnType(col) == Types.INTEGER);
-        assertTrue(rsmd.getColumnClassName(col).equals(Integer.class.getName()));
+        Assertions.assertTrue(rsmd.getColumnType(col) == Types.INTEGER);
+        Assertions.assertTrue(rsmd.getColumnClassName(col).equals(Integer.class.getName()));
         rsmd.setColumnTypeName(col, "INTEGER");
-        assertTrue(rsmd.getColumnTypeName(col).equals("INTEGER"));
+        Assertions.assertTrue(rsmd.getColumnTypeName(col).equals("INTEGER"));
         rsmd.setCurrency(col, true);
-        assertTrue(rsmd.isCurrency(col));
+        Assertions.assertTrue(rsmd.isCurrency(col));
         rsmd.setNullable(col, ResultSetMetaData.columnNoNulls);
-        assertTrue(rsmd.isNullable(col) == ResultSetMetaData.columnNoNulls);
+        Assertions.assertTrue(rsmd.isNullable(col) == ResultSetMetaData.columnNoNulls);
         rsmd.setPrecision(col, 2);
-        assertTrue(rsmd.getPrecision(col) == 2);
+        Assertions.assertTrue(rsmd.getPrecision(col) == 2);
         rsmd.setScale(col, 2);
-        assertTrue(rsmd.getScale(col) == 2);
+        Assertions.assertTrue(rsmd.getScale(col) == 2);
         rsmd.setSchemaName(col, "GOTHAM");
-        assertTrue(rsmd.getSchemaName(col).equals("GOTHAM"));
+        Assertions.assertTrue(rsmd.getSchemaName(col).equals("GOTHAM"));
         rsmd.setSearchable(col, false);
-        assertFalse(rsmd.isSearchable(col));
+        Assertions.assertFalse(rsmd.isSearchable(col));
         rsmd.setSigned(col, false);
-        assertFalse(rsmd.isSigned(col));
+        Assertions.assertFalse(rsmd.isSigned(col));
         rsmd.setTableName(col, "SUPERHEROS");
-        assertTrue(rsmd.getTableName(col).equals("SUPERHEROS"));
+        Assertions.assertTrue(rsmd.getTableName(col).equals("SUPERHEROS"));
         rsmd.isReadOnly(col);
         rsmd.isDefinitelyWritable(col);
         rsmd.isWritable(col);
@@ -517,7 +517,7 @@ public class RowSetMetaDataTests extends BaseTest {
     @org.junit.jupiter.params.provider.MethodSource("jdbcTypes")
     public void test39(Integer type) throws Exception {
         rsmd.setColumnType(1, type);
-        assertTrue(type == rsmd.getColumnType(1));
+        Assertions.assertTrue(type == rsmd.getColumnType(1));
     }
 
     /*
@@ -531,11 +531,11 @@ public class RowSetMetaDataTests extends BaseTest {
         rsmd.setCurrency(1, b);
         rsmd.setSearchable(1, b);
         rsmd.setSigned(1, b);
-        assertTrue(rsmd.isAutoIncrement(1) == b);
-        assertTrue(rsmd.isCaseSensitive(1) == b);
-        assertTrue(rsmd.isCurrency(1) == b);
-        assertTrue(rsmd.isSearchable(1) == b);
-        assertTrue(rsmd.isSigned(1) == b);
+        Assertions.assertTrue(rsmd.isAutoIncrement(1) == b);
+        Assertions.assertTrue(rsmd.isCaseSensitive(1) == b);
+        Assertions.assertTrue(rsmd.isCurrency(1) == b);
+        Assertions.assertTrue(rsmd.isSearchable(1) == b);
+        Assertions.assertTrue(rsmd.isSigned(1) == b);
     }
 
     /*
@@ -547,13 +547,13 @@ public class RowSetMetaDataTests extends BaseTest {
         RowSetMetaData rsmd1 = rsmd;
         ResultSetMetaData rsmd2 = rsmd;
         Class clzz = rsmd.getClass();
-        assertTrue(rsmd1.isWrapperFor(clzz));
-        assertTrue(rsmd2.isWrapperFor(clzz));
+        Assertions.assertTrue(rsmd1.isWrapperFor(clzz));
+        Assertions.assertTrue(rsmd2.isWrapperFor(clzz));
         RowSetMetaDataImpl rsmdi = (RowSetMetaDataImpl) rsmd2.unwrap(clzz);
 
         // False should be returned
-        assertFalse(rsmd1.isWrapperFor(this.getClass()));
-        assertFalse(rsmd2.isWrapperFor(this.getClass()));
+        Assertions.assertFalse(rsmd1.isWrapperFor(this.getClass()));
+        Assertions.assertFalse(rsmd2.isWrapperFor(this.getClass()));
     }
 
     /*

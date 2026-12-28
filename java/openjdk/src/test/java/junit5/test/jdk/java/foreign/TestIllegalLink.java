@@ -27,6 +27,7 @@
  * @run testng/othervm --enable-native-access=ALL-UNNAMED TestIllegalLink
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.lang.foreign.Arena;
 import java.lang.foreign.Linker;
 import java.lang.foreign.FunctionDescriptor;
@@ -47,8 +48,6 @@ import jdk.internal.foreign.CABI;
 
 import static java.lang.foreign.ValueLayout.*;
 
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestIllegalLink extends NativeTestHelper {
@@ -65,9 +64,9 @@ public class TestIllegalLink extends NativeTestHelper {
     public void testIllegalLayouts(FunctionDescriptor desc, Linker.Option[] options, String expectedExceptionMessage) {
         try {
             ABI.downcallHandle(DUMMY_TARGET, desc, options);
-            fail("Expected IllegalArgumentException was not thrown");
+            Assertions.fail("Expected IllegalArgumentException was not thrown");
         } catch (IllegalArgumentException e) {
-            assertTrue(e.getMessage().contains(expectedExceptionMessage),
+            Assertions.assertTrue(e.getMessage().contains(expectedExceptionMessage),
                     e.getMessage() + " does not contain " + expectedExceptionMessage);
         }
     }
@@ -75,7 +74,7 @@ public class TestIllegalLink extends NativeTestHelper {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("downcallOnlyOptions")
     public void testIllegalUpcallOptions(Linker.Option downcallOnlyOption) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ABI.upcallStub(DUMMY_TARGET_MH, FunctionDescriptor.ofVoid(), Arena.ofAuto(), downcallOnlyOption);
         });
     }
@@ -83,7 +82,7 @@ public class TestIllegalLink extends NativeTestHelper {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("illegalCaptureState")
     public void testIllegalCaptureState(String name) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Linker.Option.captureCallState(name);
         });
     }

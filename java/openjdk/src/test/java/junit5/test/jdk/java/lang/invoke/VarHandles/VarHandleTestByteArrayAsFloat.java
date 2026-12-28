@@ -34,6 +34,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteBuffer;
@@ -43,7 +45,6 @@ import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class VarHandleTestByteArrayAsFloat extends VarHandleBaseByteArrayTest {
@@ -95,8 +96,8 @@ public class VarHandleTestByteArrayAsFloat extends VarHandleBaseByteArrayTest {
         for (int i = 0; i < vhs1.length; i++) {
             for (int j = 0; j < vhs1.length; j++) {
                 if (i != j) {
-                    assertNotEquals(vhs1[i], vhs1[j]);
-                    assertNotEquals(vhs1[i], vhs2[j]);
+                    ValueAssertions.assertValueNotEquals(vhs1[i], vhs1[j]);
+                    ValueAssertions.assertValueNotEquals(vhs1[i], vhs2[j]);
                 }
             }
         }
@@ -104,7 +105,7 @@ public class VarHandleTestByteArrayAsFloat extends VarHandleBaseByteArrayTest {
         VarHandle[] vhs3 = setupVarHandleSources(false).stream().
             map(vhs -> vhs.s).toArray(VarHandle[]::new);
         for (int i = 0; i < vhs1.length; i++) {
-            assertNotEquals(vhs1[i], vhs3[i]);
+            ValueAssertions.assertValueNotEquals(vhs1[i], vhs3[i]);
         }
     }
 
@@ -113,73 +114,73 @@ public class VarHandleTestByteArrayAsFloat extends VarHandleBaseByteArrayTest {
     public void testIsAccessModeSupported(VarHandleSource vhs) {
         VarHandle vh = vhs.s;
 
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET));
 
         if (vhs.supportsAtomicAccess) {
-            assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_VOLATILE));
-            assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_VOLATILE));
-            assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_ACQUIRE));
-            assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_RELEASE));
-            assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_OPAQUE));
-            assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_OPAQUE));
+            Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_VOLATILE));
+            Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_VOLATILE));
+            Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_ACQUIRE));
+            Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_RELEASE));
+            Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_OPAQUE));
+            Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_OPAQUE));
         } else {
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_VOLATILE));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.SET_VOLATILE));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_ACQUIRE));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.SET_RELEASE));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_OPAQUE));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.SET_OPAQUE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_VOLATILE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.SET_VOLATILE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_ACQUIRE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.SET_RELEASE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_OPAQUE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.SET_OPAQUE));
         }
 
         if (vhs.supportsAtomicAccess) {
-            assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_SET));
-            assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE));
-            assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE_ACQUIRE));
-            assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE_RELEASE));
-            assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_PLAIN));
-            assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET));
-            assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_ACQUIRE));
-            assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_RELEASE));
-            assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET));
-            assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET_ACQUIRE));
-            assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET_RELEASE));
+            Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_SET));
+            Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE));
+            Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE_ACQUIRE));
+            Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE_RELEASE));
+            Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_PLAIN));
+            Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET));
+            Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_ACQUIRE));
+            Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_RELEASE));
+            Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET));
+            Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET_ACQUIRE));
+            Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET_RELEASE));
         } else {
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_SET));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE_ACQUIRE));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE_RELEASE));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_PLAIN));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_ACQUIRE));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_RELEASE));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET_ACQUIRE));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET_RELEASE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_SET));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE_ACQUIRE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE_RELEASE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_PLAIN));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_ACQUIRE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_RELEASE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET_ACQUIRE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET_RELEASE));
         }
 
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD_ACQUIRE));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD_RELEASE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD_ACQUIRE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD_RELEASE));
 
 
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR_ACQUIRE));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR_RELEASE));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND_ACQUIRE));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND_RELEASE));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR_ACQUIRE));
-            assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR_RELEASE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR_ACQUIRE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR_RELEASE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND_ACQUIRE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND_RELEASE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR_ACQUIRE));
+            Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR_RELEASE));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("typesProvider")
     public void testTypes(VarHandle vh, List<java.lang.Class<?>> pts) {
-        assertEquals(vh.varType(), float.class);
+        ValueAssertions.assertValueEquals(vh.varType(), float.class);
 
-        assertEquals(vh.coordinateTypes(), pts);
+        ValueAssertions.assertValueEquals(vh.coordinateTypes(), pts);
 
         testTypes(vh);
     }
@@ -887,7 +888,7 @@ public class VarHandleTestByteArrayAsFloat extends VarHandleBaseByteArrayTest {
             {
                 vh.set(array, i, VALUE_1);
                 float x = (float) vh.get(array, i);
-                assertEquals(x, VALUE_1, "get float value");
+                ValueAssertions.assertValueEquals(x, VALUE_1, "get float value");
             }
         }
     }
@@ -906,7 +907,7 @@ public class VarHandleTestByteArrayAsFloat extends VarHandleBaseByteArrayTest {
             {
                 vh.set(array, i, VALUE_1);
                 float x = (float) vh.get(array, i);
-                assertEquals(x, VALUE_1, "get float value");
+                ValueAssertions.assertValueEquals(x, VALUE_1, "get float value");
             }
 
             if (iAligned) {
@@ -914,21 +915,21 @@ public class VarHandleTestByteArrayAsFloat extends VarHandleBaseByteArrayTest {
                 {
                     vh.setVolatile(array, i, VALUE_2);
                     float x = (float) vh.getVolatile(array, i);
-                    assertEquals(x, VALUE_2, "setVolatile float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_2, "setVolatile float value");
                 }
 
                 // Lazy
                 {
                     vh.setRelease(array, i, VALUE_1);
                     float x = (float) vh.getAcquire(array, i);
-                    assertEquals(x, VALUE_1, "setRelease float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_1, "setRelease float value");
                 }
 
                 // Opaque
                 {
                     vh.setOpaque(array, i, VALUE_2);
                     float x = (float) vh.getOpaque(array, i);
-                    assertEquals(x, VALUE_2, "setOpaque float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_2, "setOpaque float value");
                 }
 
                 vh.set(array, i, VALUE_1);
@@ -936,58 +937,58 @@ public class VarHandleTestByteArrayAsFloat extends VarHandleBaseByteArrayTest {
                 // Compare
                 {
                     boolean r = vh.compareAndSet(array, i, VALUE_1, VALUE_2);
-                    assertEquals(r, true, "success compareAndSet float");
+                    ValueAssertions.assertValueEquals(r, true, "success compareAndSet float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_2, "success compareAndSet float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_2, "success compareAndSet float value");
                 }
 
                 {
                     boolean r = vh.compareAndSet(array, i, VALUE_1, VALUE_3);
-                    assertEquals(r, false, "failing compareAndSet float");
+                    ValueAssertions.assertValueEquals(r, false, "failing compareAndSet float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_2, "failing compareAndSet float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_2, "failing compareAndSet float value");
                 }
 
                 {
                     float r = (float) vh.compareAndExchange(array, i, VALUE_2, VALUE_1);
-                    assertEquals(r, VALUE_2, "success compareAndExchange float");
+                    ValueAssertions.assertValueEquals(r, VALUE_2, "success compareAndExchange float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_1, "success compareAndExchange float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_1, "success compareAndExchange float value");
                 }
 
                 {
                     float r = (float) vh.compareAndExchange(array, i, VALUE_2, VALUE_3);
-                    assertEquals(r, VALUE_1, "failing compareAndExchange float");
+                    ValueAssertions.assertValueEquals(r, VALUE_1, "failing compareAndExchange float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_1, "failing compareAndExchange float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_1, "failing compareAndExchange float value");
                 }
 
                 {
                     float r = (float) vh.compareAndExchangeAcquire(array, i, VALUE_1, VALUE_2);
-                    assertEquals(r, VALUE_1, "success compareAndExchangeAcquire float");
+                    ValueAssertions.assertValueEquals(r, VALUE_1, "success compareAndExchangeAcquire float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_2, "success compareAndExchangeAcquire float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_2, "success compareAndExchangeAcquire float value");
                 }
 
                 {
                     float r = (float) vh.compareAndExchangeAcquire(array, i, VALUE_1, VALUE_3);
-                    assertEquals(r, VALUE_2, "failing compareAndExchangeAcquire float");
+                    ValueAssertions.assertValueEquals(r, VALUE_2, "failing compareAndExchangeAcquire float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_2, "failing compareAndExchangeAcquire float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_2, "failing compareAndExchangeAcquire float value");
                 }
 
                 {
                     float r = (float) vh.compareAndExchangeRelease(array, i, VALUE_2, VALUE_1);
-                    assertEquals(r, VALUE_2, "success compareAndExchangeRelease float");
+                    ValueAssertions.assertValueEquals(r, VALUE_2, "success compareAndExchangeRelease float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_1, "success compareAndExchangeRelease float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_1, "success compareAndExchangeRelease float value");
                 }
 
                 {
                     float r = (float) vh.compareAndExchangeRelease(array, i, VALUE_2, VALUE_3);
-                    assertEquals(r, VALUE_1, "failing compareAndExchangeRelease float");
+                    ValueAssertions.assertValueEquals(r, VALUE_1, "failing compareAndExchangeRelease float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_1, "failing compareAndExchangeRelease float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_1, "failing compareAndExchangeRelease float value");
                 }
 
                 {
@@ -996,16 +997,16 @@ public class VarHandleTestByteArrayAsFloat extends VarHandleBaseByteArrayTest {
                         success = vh.weakCompareAndSetPlain(array, i, VALUE_1, VALUE_2);
                         if (!success) weakDelay();
                     }
-                    assertEquals(success, true, "success weakCompareAndSetPlain float");
+                    ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_2, "success weakCompareAndSetPlain float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_2, "success weakCompareAndSetPlain float value");
                 }
 
                 {
                     boolean success = vh.weakCompareAndSetPlain(array, i, VALUE_1, VALUE_3);
-                    assertEquals(success, false, "failing weakCompareAndSetPlain float");
+                    ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_2, "failing weakCompareAndSetPlain float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_2, "failing weakCompareAndSetPlain float value");
                 }
 
                 {
@@ -1014,16 +1015,16 @@ public class VarHandleTestByteArrayAsFloat extends VarHandleBaseByteArrayTest {
                         success = vh.weakCompareAndSetAcquire(array, i, VALUE_2, VALUE_1);
                         if (!success) weakDelay();
                     }
-                    assertEquals(success, true, "success weakCompareAndSetAcquire float");
+                    ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_1, "success weakCompareAndSetAcquire float");
+                    ValueAssertions.assertValueEquals(x, VALUE_1, "success weakCompareAndSetAcquire float");
                 }
 
                 {
                     boolean success = vh.weakCompareAndSetAcquire(array, i, VALUE_2, VALUE_3);
-                    assertEquals(success, false, "failing weakCompareAndSetAcquire float");
+                    ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_1, "failing weakCompareAndSetAcquire float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_1, "failing weakCompareAndSetAcquire float value");
                 }
 
                 {
@@ -1032,16 +1033,16 @@ public class VarHandleTestByteArrayAsFloat extends VarHandleBaseByteArrayTest {
                         success = vh.weakCompareAndSetRelease(array, i, VALUE_1, VALUE_2);
                         if (!success) weakDelay();
                     }
-                    assertEquals(success, true, "success weakCompareAndSetRelease float");
+                    ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_2, "success weakCompareAndSetRelease float");
+                    ValueAssertions.assertValueEquals(x, VALUE_2, "success weakCompareAndSetRelease float");
                 }
 
                 {
                     boolean success = vh.weakCompareAndSetRelease(array, i, VALUE_1, VALUE_3);
-                    assertEquals(success, false, "failing weakCompareAndSetRelease float");
+                    ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_2, "failing weakCompareAndSetRelease float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_2, "failing weakCompareAndSetRelease float value");
                 }
 
                 {
@@ -1050,16 +1051,16 @@ public class VarHandleTestByteArrayAsFloat extends VarHandleBaseByteArrayTest {
                         success = vh.weakCompareAndSet(array, i, VALUE_2, VALUE_1);
                         if (!success) weakDelay();
                     }
-                    assertEquals(success, true, "success weakCompareAndSet float");
+                    ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_1, "success weakCompareAndSet float");
+                    ValueAssertions.assertValueEquals(x, VALUE_1, "success weakCompareAndSet float");
                 }
 
                 {
                     boolean success = vh.weakCompareAndSet(array, i, VALUE_2, VALUE_3);
-                    assertEquals(success, false, "failing weakCompareAndSet float");
+                    ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_1, "failing weakCompareAndSet float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_1, "failing weakCompareAndSet float value");
                 }
 
                 // Compare set and get
@@ -1067,27 +1068,27 @@ public class VarHandleTestByteArrayAsFloat extends VarHandleBaseByteArrayTest {
                     vh.set(array, i, VALUE_1);
 
                     float o = (float) vh.getAndSet(array, i, VALUE_2);
-                    assertEquals(o, VALUE_1, "getAndSet float");
+                    ValueAssertions.assertValueEquals(o, VALUE_1, "getAndSet float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_2, "getAndSet float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_2, "getAndSet float value");
                 }
 
                 {
                     vh.set(array, i, VALUE_1);
 
                     float o = (float) vh.getAndSetAcquire(array, i, VALUE_2);
-                    assertEquals(o, VALUE_1, "getAndSetAcquire float");
+                    ValueAssertions.assertValueEquals(o, VALUE_1, "getAndSetAcquire float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_2, "getAndSetAcquire float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_2, "getAndSetAcquire float value");
                 }
 
                 {
                     vh.set(array, i, VALUE_1);
 
                     float o = (float) vh.getAndSetRelease(array, i, VALUE_2);
-                    assertEquals(o, VALUE_1, "getAndSetRelease float");
+                    ValueAssertions.assertValueEquals(o, VALUE_1, "getAndSetRelease float");
                     float x = (float) vh.get(array, i);
-                    assertEquals(x, VALUE_2, "getAndSetRelease float value");
+                    ValueAssertions.assertValueEquals(x, VALUE_2, "getAndSetRelease float value");
                 }
 
 
@@ -1113,26 +1114,26 @@ public class VarHandleTestByteArrayAsFloat extends VarHandleBaseByteArrayTest {
             // Plain
             {
                 float x = (float) vh.get(array, i);
-                assertEquals(x, v, "get float value");
+                ValueAssertions.assertValueEquals(x, v, "get float value");
             }
 
             if (iAligned) {
                 // Volatile
                 {
                     float x = (float) vh.getVolatile(array, i);
-                    assertEquals(x, v, "getVolatile float value");
+                    ValueAssertions.assertValueEquals(x, v, "getVolatile float value");
                 }
 
                 // Lazy
                 {
                     float x = (float) vh.getAcquire(array, i);
-                    assertEquals(x, v, "getRelease float value");
+                    ValueAssertions.assertValueEquals(x, v, "getRelease float value");
                 }
 
                 // Opaque
                 {
                     float x = (float) vh.getOpaque(array, i);
-                    assertEquals(x, v, "getOpaque float value");
+                    ValueAssertions.assertValueEquals(x, v, "getOpaque float value");
                 }
             }
         }

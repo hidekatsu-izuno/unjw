@@ -12,7 +12,7 @@ if (( $# == 0 )); then set -- "${UNJW_REFERENCE_JAVA:-java}"; fi
 for java in "$@"; do
     release=$("$java" -XshowSettings:properties -version 2>&1 |
         awk '/java.specification.version =/ { sub(/^1\./, "", $3); print $3 }')
-    "$java" -XX:-UsePerfData -Djava.awt.headless=true -jar "$work/probe.jar" >"$work/expected"
+    "$java" -XX:-UsePerfData -Djava.awt.headless=true -jar "$work/probe.jar" reference >"$work/expected"
     test "$(wc -c <"$work/expected")" -eq 739600
     "$cli" compile --java-version "$release" "$work/probe.jar" -o "$work/probe.wasm"
     "$cli" run "$work/probe.wasm" >"$work/actual"

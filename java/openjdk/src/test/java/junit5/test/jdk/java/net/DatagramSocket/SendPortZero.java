@@ -26,6 +26,7 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -35,7 +36,6 @@ import java.net.MulticastSocket;
 import java.net.SocketException;
 import java.nio.channels.DatagramChannel;
 
-import static org.testng.Assert.assertThrows;
 
 /*
  * @test
@@ -100,7 +100,7 @@ public class SendPortZero {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("variants")
     public void testSend(DatagramSocket ds, DatagramPacket pkt) {
-        assertThrows(SE, () -> ds.send(pkt));
+        Assertions.assertThrows(SE, () -> ds.send(pkt));
     }
 
     @org.junit.jupiter.api.AfterAll

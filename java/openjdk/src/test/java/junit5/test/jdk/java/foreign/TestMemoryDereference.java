@@ -26,16 +26,15 @@
  * @run testng TestMemoryDereference
  */
 
+import openjdk.ValueAssertions;
 import java.lang.foreign.MemorySegment;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 import java.lang.foreign.ValueLayout;
-import org.testng.annotations.*;
 
 import static java.lang.foreign.ValueLayout.*;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestMemoryDereference {
@@ -78,9 +77,9 @@ public class TestMemoryDereference {
             MemorySegment segment = MemorySegment.ofArray(new byte[32]);
             ByteBuffer buffer = segment.asByteBuffer();
             segmentSetter.set(segment, value);
-            assertEquals(bufferGetter.get(buffer), value);
+            ValueAssertions.assertValueEquals(bufferGetter.get(buffer), value);
             bufferSetter.set(buffer, value);
-            assertEquals(value, segmentGetter.get(segment));
+            ValueAssertions.assertValueEquals(value, segmentGetter.get(segment));
         }
 
         <Z> Accessor<Z> of(Z value,

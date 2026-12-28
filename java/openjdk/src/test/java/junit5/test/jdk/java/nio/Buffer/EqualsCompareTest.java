@@ -21,10 +21,11 @@
  * questions.
  */
 
-import org.testng.Assert;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -599,9 +600,9 @@ public class EqualsCompareTest {
 
         // Sanity check
         int size = arraySizeFor(bufferType.elementType);
-        Assert.assertTrue(bufferType.pairWiseEquals(allAs.apply(bufferType, size),
+        Assertions.assertTrue(bufferType.pairWiseEquals(allAs.apply(bufferType, size),
                                                     allBs.apply(bufferType, size)));
-        Assert.assertTrue(bufferType.equals(allAs.apply(bufferType, size),
+        Assertions.assertTrue(bufferType.equals(allAs.apply(bufferType, size),
                                             allBs.apply(bufferType, size)));
 
         testBufferType(bufferType, allAs, allBs);
@@ -656,26 +657,26 @@ public class EqualsCompareTest {
                                        : b;
 
                                 boolean eq = bt.pairWiseEquals(as, bs);
-                                Assert.assertEquals(bt.equals(as, bs), eq);
-                                Assert.assertEquals(bt.equals(bs, as), eq);
+                                ValueAssertions.assertValueEquals(bt.equals(as, bs), eq);
+                                ValueAssertions.assertValueEquals(bt.equals(bs, as), eq);
                                 if (eq) {
-                                    Assert.assertEquals(bt.compare(as, bs), 0);
-                                    Assert.assertEquals(bt.compare(bs, as), 0);
+                                    ValueAssertions.assertValueEquals(bt.compare(as, bs), 0);
+                                    ValueAssertions.assertValueEquals(bt.compare(bs, as), 0);
 
                                     // If buffers are equal, there shall be no mismatch
-                                    Assert.assertEquals(bt.mismatch(as, bs), -1);
-                                    Assert.assertEquals(bt.mismatch(bs, as), -1);
+                                    ValueAssertions.assertValueEquals(bt.mismatch(as, bs), -1);
+                                    ValueAssertions.assertValueEquals(bt.mismatch(bs, as), -1);
                                 }
                                 else {
                                     int aCb = bt.compare(as, bs);
                                     int bCa = bt.compare(bs, as);
                                     int v = Integer.signum(aCb) * Integer.signum(bCa);
-                                    Assert.assertTrue(v == -1);
+                                    Assertions.assertTrue(v == -1);
 
                                     int aMs = bt.mismatch(as, bs);
                                     int bMs = bt.mismatch(bs, as);
-                                    Assert.assertNotEquals(aMs, -1);
-                                    Assert.assertEquals(aMs, bMs);
+                                    ValueAssertions.assertValueNotEquals(aMs, -1);
+                                    ValueAssertions.assertValueEquals(aMs, bMs);
                                 }
                             }
                         }
@@ -690,17 +691,17 @@ public class EqualsCompareTest {
                                 // Create common prefix with a length of i - aFrom
                                 bt.set(c, i, -1);
 
-                                Assert.assertFalse(bt.equals(c, a));
+                                Assertions.assertFalse(bt.equals(c, a));
 
                                 int cCa = bt.compare(cs, as);
                                 int aCc = bt.compare(as, cs);
                                 int v = Integer.signum(cCa) * Integer.signum(aCc);
-                                Assert.assertTrue(v == -1);
+                                Assertions.assertTrue(v == -1);
 
                                 int cMa = bt.mismatch(cs, as);
                                 int aMc = bt.mismatch(as, cs);
-                                Assert.assertEquals(cMa, aMc);
-                                Assert.assertEquals(cMa, i - aFrom);
+                                ValueAssertions.assertValueEquals(cMa, aMc);
+                                ValueAssertions.assertValueEquals(cMa, i - aFrom);
                             }
                         }
                     }
@@ -735,8 +736,8 @@ public class EqualsCompareTest {
         try (FileChannel fc = FileChannel.open(path, READ, DELETE_ON_CLOSE)) {
             MappedByteBuffer one = fc.map(FileChannel.MapMode.READ_ONLY, 0, bytes.length);
             ByteBuffer two = ByteBuffer.wrap(bytes);
-            Assert.assertEquals(one, two);
-            Assert.assertEquals(one.hashCode(), two.hashCode());
+            ValueAssertions.assertValueEquals(one, two);
+            ValueAssertions.assertValueEquals(one.hashCode(), two.hashCode());
         }
     }
 }

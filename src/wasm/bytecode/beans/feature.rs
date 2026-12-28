@@ -21,6 +21,8 @@ const GET: &str = "(Ljava/lang/Object;)Ljava/lang/Object;";
 const EXPERT: i32 = 1;
 const HIDDEN: i32 = 2;
 const PREFERRED: i32 = 4;
+// An accessor annotation supplies all three flags, including false values.
+pub(super) const ANNOTATED_PROPERTY: i32 = 8;
 
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) enum Method {

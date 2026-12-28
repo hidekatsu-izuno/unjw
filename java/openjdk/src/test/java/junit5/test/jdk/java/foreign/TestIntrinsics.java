@@ -30,6 +30,7 @@
  *   TestIntrinsics
  */
 
+import openjdk.ValueAssertions;
 import java.lang.foreign.Linker;
 import java.lang.foreign.FunctionDescriptor;
 
@@ -39,12 +40,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import java.lang.foreign.MemoryLayout;
-import org.testng.annotations.*;
 
 import static java.lang.foreign.Linker.Option.firstVariadicArg;
 import static java.lang.invoke.MethodType.methodType;
 import static java.lang.foreign.ValueLayout.JAVA_CHAR;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestIntrinsics extends NativeTestHelper {
@@ -76,7 +75,7 @@ public class TestIntrinsics extends NativeTestHelper {
 
         AddTest tests = (mh, expectedResult, args) -> testsList.add(() -> {
             Object actual = mh.invokeWithArguments(args);
-            assertEquals(actual, expectedResult);
+            ValueAssertions.assertValueEquals(actual, expectedResult);
         });
 
         interface AddIdentity {

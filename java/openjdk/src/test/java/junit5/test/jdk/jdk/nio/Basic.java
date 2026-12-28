@@ -29,6 +29,7 @@
  * @summary Basic tests for jdk.nio.Channels
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.Closeable;
 import java.io.FileDescriptor;
 import java.io.IOException;
@@ -49,7 +50,6 @@ import jdk.nio.Channels.SelectableChannelCloser;
 import sun.nio.ch.IOUtil;
 
 
-import static org.testng.Assert.*;
 
 
 public class Basic {
@@ -132,44 +132,44 @@ public class Basic {
             ch.configureBlocking(false);
             SelectionKey key = ch.register(sel, SelectionKey.OP_READ);
             int n = sel.selectNow();
-            assertTrue(n == 0);
+            Assertions.assertTrue(n == 0);
 
             // write bytes to other end of connection
             SocketChannel peer = connection.channel2();
             ByteBuffer msg = ByteBuffer.wrap("hello".getBytes("UTF-8"));
             int nwrote = peer.write(msg);
-            assertTrue(nwrote >= 0);
+            Assertions.assertTrue(nwrote >= 0);
 
             // channel should be selected
             n = sel.select();
-            assertTrue(n == 1);
-            assertTrue(sel.selectedKeys().contains(key));
-            assertTrue(key.isReadable());
-            assertFalse(key.isWritable());
+            Assertions.assertTrue(n == 1);
+            Assertions.assertTrue(sel.selectedKeys().contains(key));
+            Assertions.assertTrue(key.isReadable());
+            Assertions.assertFalse(key.isWritable());
             sel.selectedKeys().clear();
 
             // change interest set for writing, channel should be selected
             key.interestOps(SelectionKey.OP_WRITE);
             n = sel.select();
-            assertTrue(n == 1);
-            assertTrue(sel.selectedKeys().contains(key));
-            assertTrue(key.isWritable());
-            assertFalse(key.isReadable());
+            Assertions.assertTrue(n == 1);
+            Assertions.assertTrue(sel.selectedKeys().contains(key));
+            Assertions.assertTrue(key.isWritable());
+            Assertions.assertFalse(key.isReadable());
             sel.selectedKeys().clear();
 
             // change interest set for reading + writing, channel should be selected
             key.interestOps(SelectionKey.OP_READ | SelectionKey.OP_WRITE);
             n = sel.select();
-            assertTrue(n == 1);
-            assertTrue(sel.selectedKeys().contains(key));
-            assertTrue(key.isWritable());
-            assertTrue(key.isReadable());
+            Assertions.assertTrue(n == 1);
+            Assertions.assertTrue(sel.selectedKeys().contains(key));
+            Assertions.assertTrue(key.isWritable());
+            Assertions.assertTrue(key.isReadable());
             sel.selectedKeys().clear();
 
             // change interest set to 0 to deregister, channel should not be selected
             key.interestOps(0);
             n = sel.selectNow();
-            assertTrue(n == 0);
+            Assertions.assertTrue(n == 0);
 
         } finally {
             sel.close();
@@ -191,11 +191,11 @@ public class Basic {
                 ch.close();
 
                 // implCloseChannel should been invoked once
-                assertTrue(closer.closeCount == 1);
-                assertTrue(closer.invokedToClose == ch);
+                Assertions.assertTrue(closer.closeCount == 1);
+                Assertions.assertTrue(closer.invokedToClose == ch);
 
                 // implReleaseChannel should not have been invoked
-                assertTrue(closer.releaseCount == 0);
+                Assertions.assertTrue(closer.releaseCount == 0);
             }
         }
     }
@@ -220,18 +220,18 @@ public class Basic {
             ch.close();
 
             // implCloseChannel should have been invoked
-            assertTrue(closer.closeCount == 1);
-            assertTrue(closer.invokedToClose == ch);
+            Assertions.assertTrue(closer.closeCount == 1);
+            Assertions.assertTrue(closer.invokedToClose == ch);
 
             // implReleaseChannel should not have been invoked
-            assertTrue(closer.releaseCount == 0);
+            Assertions.assertTrue(closer.releaseCount == 0);
 
             // flush the selector
             sel.selectNow();
 
             // implReleaseChannel should have been invoked
-            assertTrue(closer.releaseCount == 1);
-            assertTrue(closer.invokedToRelease == ch);
+            Assertions.assertTrue(closer.releaseCount == 1);
+            Assertions.assertTrue(closer.invokedToRelease == ch);
 
         } finally {
             sel.close();
@@ -240,7 +240,7 @@ public class Basic {
 
     @org.junit.jupiter.api.Test
     public void testInvalidFileDescriptor() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             FileDescriptor fd = IOUtil.newFD(-1);
             Channels.readWriteSelectableChannel(fd, new SelectableChannelCloser() {
                 @Override
@@ -253,7 +253,7 @@ public class Basic {
 
     @org.junit.jupiter.api.Test
     public void testNullFileDescriptor() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Channels.readWriteSelectableChannel(null, new SelectableChannelCloser() {
                 @Override
                 public void implCloseChannel(SelectableChannel sc) { }
@@ -265,7 +265,7 @@ public class Basic {
 
     @org.junit.jupiter.api.Test
     public void testNullCloser() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             try (Connection connection = Connection.open()) {
                 FileDescriptor fd = getFD(connection.channel1());
                 Channels.readWriteSelectableChannel(fd, null);

@@ -22,9 +22,9 @@
  */
 package stream.XMLInputFactoryTest;
 
+import openjdk.ValueAssertions;
 import javax.xml.XMLConstants;
 import javax.xml.stream.XMLInputFactory;
-import org.testng.Assert;
 
 
 
@@ -55,6 +55,6 @@ public class InputFactoryTest {
     public void testProperty(String name, String value, String expected) {
         XMLInputFactory xif = XMLInputFactory.newInstance();
         xif.setProperty(name, value);
-        Assert.assertEquals(expected, (String)xif.getProperty(name));
+        ValueAssertions.assertValueEquals(expected, (String)xif.getProperty(name));
     }
 }

@@ -38,10 +38,11 @@
  * @summary White box tests of implementation details
  */
 
-import static org.testng.Assert.*;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
@@ -92,7 +93,7 @@ public class WhiteBox {
      */
 
     static void checkCount(int val, int expect) {
-        assertTrue(val == expect || val == expect - 1);
+        Assertions.assertTrue(val == expect || val == expect - 1);
     }
 
     int nodeCount(LinkedTransferQueue q) {
@@ -130,11 +131,11 @@ public class WhiteBox {
     }
 
     void assertIsSelfLinked(Object node) {
-        assertSame(next(node), node);
-        assertNull(item(node));
+        Assertions.assertSame(next(node), node);
+        Assertions.assertNull(item(node));
     }
     void assertIsNotSelfLinked(Object node) {
-        assertNotSame(node, next(node));
+        Assertions.assertNotSame(node, next(node));
     }
 
     @org.junit.jupiter.api.Test
@@ -142,8 +143,8 @@ public class WhiteBox {
         LinkedTransferQueue q = new LinkedTransferQueue();
         assertInvariants(q);
         if (head(q) != null) {
-            assertNull(next(head(q)));
-            assertNull(item(head(q)));
+            Assertions.assertNull(next(head(q)));
+            Assertions.assertNull(item(head(q)));
         }
         q.add(1);
         checkCount(nodeCount(q), 2);
@@ -161,12 +162,12 @@ public class WhiteBox {
     public Object[][] traversalActions() {
         return List.<Consumer<LinkedTransferQueue>>of(
             q -> q.forEach(e -> {}),
-            q -> assertFalse(q.contains(new Object())),
-            q -> assertFalse(q.remove(new Object())),
+            q -> Assertions.assertFalse(q.contains(new Object())),
+            q -> Assertions.assertFalse(q.remove(new Object())),
             q -> q.spliterator().forEachRemaining(e -> {}),
             q -> q.stream().collect(toList()),
-            q -> assertFalse(q.removeIf(e -> false)),
-            q -> assertFalse(q.removeAll(List.of())))
+            q -> Assertions.assertFalse(q.removeIf(e -> false)),
+            q -> Assertions.assertFalse(q.removeAll(List.of())))
             .stream().map(x -> new Object[]{ x }).toArray(Object[][]::new);
     }
 
@@ -206,38 +207,38 @@ public class WhiteBox {
         Iterator it2 = iteratorAt(q, 2);
 
         it2.remove(); // causes it2's ancestor to advance to 1
-        assertSame(next(p1), p3);
-        assertSame(next(p2), p3);
-        assertNull(item(p2));
+        Assertions.assertSame(next(p1), p3);
+        Assertions.assertSame(next(p2), p3);
+        Assertions.assertNull(item(p2));
         it1.remove(); // removes it2's ancestor
-        assertSame(next(p0), p3);
-        assertSame(next(p1), p3);
-        assertSame(next(p2), p3);
-        assertNull(item(p1));
-        assertEquals(it2.next(), 3);
+        Assertions.assertSame(next(p0), p3);
+        Assertions.assertSame(next(p1), p3);
+        Assertions.assertSame(next(p2), p3);
+        Assertions.assertNull(item(p1));
+        ValueAssertions.assertValueEquals(it2.next(), 3);
         it2.remove(); // it2's ancestor can't unlink
 
-        assertSame(next(p0), p3); // p3 is now interior dead node
-        assertSame(next(p1), p4); // it2 uselessly CASed p1.next
-        assertSame(next(p2), p3);
-        assertSame(next(p3), p4);
+        Assertions.assertSame(next(p0), p3); // p3 is now interior dead node
+        Assertions.assertSame(next(p1), p4); // it2 uselessly CASed p1.next
+        Assertions.assertSame(next(p2), p3);
+        Assertions.assertSame(next(p3), p4);
         assertInvariants(q);
 
         int c = nodeCount(q);
         traversalAction.accept(q);
         checkCount(nodeCount(q), c - 1);
 
-        assertSame(next(p0), p4);
-        assertSame(next(p1), p4);
-        assertSame(next(p2), p3);
-        assertSame(next(p3), p4);
+        Assertions.assertSame(next(p0), p4);
+        Assertions.assertSame(next(p1), p4);
+        Assertions.assertSame(next(p2), p3);
+        Assertions.assertSame(next(p3), p4);
         assertInvariants(q);
 
         // trailing nodes are not unlinked
         Iterator it5 = iteratorAt(q, 5); it5.remove();
         traversalAction.accept(q);
-        assertSame(next(p4), p5);
-        assertNull(next(p5));
+        Assertions.assertSame(next(p4), p5);
+        Assertions.assertNull(next(p5));
         checkCount(nodeCount(q), c - 1);
     }
 
@@ -262,7 +263,7 @@ public class WhiteBox {
         int c = nodeCount(q);
         checkCount(c - (q.contains(n - 1) ? 0 : 1), q.size() + 1);
         for (int i = 0; i < n; i++)
-            assertTrue(nulledOut.contains(i) ^ q.contains(i));
+            Assertions.assertTrue(nulledOut.contains(i) ^ q.contains(i));
     }
 
     /**
@@ -273,8 +274,8 @@ public class WhiteBox {
     public Object[][] bulkRemovalActions() {
         return List.<Consumer<LinkedTransferQueue>>of(
             q -> q.clear(),
-            q -> assertTrue(q.removeIf(e -> true)),
-            q -> assertTrue(q.retainAll(List.of())))
+            q -> Assertions.assertTrue(q.removeIf(e -> true)),
+            q -> Assertions.assertTrue(q.retainAll(List.of())))
             .stream().map(x -> new Object[]{ x }).toArray(Object[][]::new);
     }
 
@@ -297,12 +298,12 @@ public class WhiteBox {
     
     public Object[][] pollActions() {
         return List.<Consumer<LinkedTransferQueue>>of(
-            q -> assertNotNull(q.poll()),
-            q -> { try { assertNotNull(q.poll(1L, TimeUnit.DAYS)); }
+            q -> Assertions.assertNotNull(q.poll()),
+            q -> { try { Assertions.assertNotNull(q.poll(1L, TimeUnit.DAYS)); }
                 catch (Throwable x) { throw new AssertionError(x); }},
-            q -> { try { assertNotNull(q.take()); }
+            q -> { try { Assertions.assertNotNull(q.take()); }
                 catch (Throwable x) { throw new AssertionError(x); }},
-            q -> assertNotNull(q.remove()))
+            q -> Assertions.assertNotNull(q.remove()))
             .stream().map(x -> new Object[]{ x }).toArray(Object[][]::new);
     }
 
@@ -317,7 +318,7 @@ public class WhiteBox {
         for (int i = 0; i < n; i++) {
             int c = nodeCount(q);
             boolean slack = item(head(q)) == null;
-            if (slack) assertNotNull(item(next(head(q))));
+            if (slack) Assertions.assertNotNull(item(next(head(q))));
             pollAction.accept(q);
             checkCount(nodeCount(q), q.isEmpty() ? 1 : c - (slack ? 2 : 0));
         }
@@ -347,10 +348,10 @@ public class WhiteBox {
             boolean slack = !empty && (next(tail(q)) != null);
             addAction.accept(q);
             if (slack)
-                assertNull(next(tail(q)));
+                Assertions.assertNull(next(tail(q)));
             else if (!empty) {
-                assertNotNull(next(tail(q)));
-                assertNull(next(next(tail(q))));
+                Assertions.assertNotNull(next(tail(q)));
+                Assertions.assertNull(next(next(tail(q))));
             }
             assertInvariants(q);
         }
@@ -375,8 +376,8 @@ public class WhiteBox {
             ObjectInputStream ois = new ObjectInputStream
                 (new ByteArrayInputStream(serialBytes(o)));
             T clone = (T) ois.readObject();
-            assertNotSame(o, clone);
-            assertSame(o.getClass(), clone.getClass());
+            Assertions.assertNotSame(o, clone);
+            Assertions.assertSame(o.getClass(), clone.getClass());
             return clone;
         } catch (Exception fail) {
             throw new AssertionError(fail);
@@ -394,6 +395,6 @@ public class WhiteBox {
         // head is never self-linked (but tail may!)
         Object h;
         if ((h = head(q)) != null)
-            assertNotSame(h, next(h));
+            Assertions.assertNotSame(h, next(h));
     }
 }

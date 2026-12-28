@@ -23,8 +23,8 @@
 
 
 
-import static org.testng.Assert.assertEquals;
 
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
@@ -67,13 +67,13 @@ public class InheritEncodingTest {
 
         // tests OutputStreamWriter's encoding explicitly
         var osw = new OutputStreamWriter(ps);
-        assertEquals(Charset.forName(osw.getEncoding()), stdCharset);
+        ValueAssertions.assertValueEquals(Charset.forName(osw.getEncoding()), stdCharset);
 
         // tests roundtrip result
         osw.write(testString);
         osw.flush();
         var result = ba.toString(stdCharset);
-        assertEquals(result, expected);
+        ValueAssertions.assertValueEquals(result, expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -88,7 +88,7 @@ public class InheritEncodingTest {
         pw.write(testString);
         pw.flush();
         var result = ba.toString(stdCharset);
-        assertEquals(result, expected);
+        ValueAssertions.assertValueEquals(result, expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -100,12 +100,12 @@ public class InheritEncodingTest {
 
         // tests PrintStream's charset explicitly
         var psWrapper = new PrintStream(ps);
-        assertEquals(psWrapper.charset(), stdCharset);
+        ValueAssertions.assertValueEquals(psWrapper.charset(), stdCharset);
 
         // tests roundtrip result
         psWrapper.print(testString);
         psWrapper.flush();
         var result = ba.toString(stdCharset);
-        assertEquals(result, expected);
+        ValueAssertions.assertValueEquals(result, expected);
     }
 }

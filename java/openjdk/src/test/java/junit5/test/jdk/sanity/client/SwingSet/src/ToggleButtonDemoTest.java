@@ -33,7 +33,6 @@ import org.jemmy2ext.JemmyExt.ByClassChooser;
 import static org.jemmy2ext.JemmyExt.EXACT_STRING_COMPARATOR;
 import static org.jemmy2ext.JemmyExt.getBorderTitledJPanelOperator;
 import static org.jemmy2ext.JemmyExt.getLabeledContainerOperator;
-import static org.testng.AssertJUnit.*;
 
 import org.netbeans.jemmy.ClassReference;
 import org.netbeans.jemmy.ComponentChooser;
@@ -123,9 +122,9 @@ public class ToggleButtonDemoTest {
         for (int i = 0; i < radioButtonCount; i++) {
             jrbo[i] = new JRadioButtonOperator(parent, i);
             if (selectedRadioButton != null && selectedRadioButton.apply(jrbo[i].getText(), i)) {
-                assertTrue("Radio Button " + i + " is initially selected", jrbo[i].isSelected());
+                org.junit.jupiter.api.Assertions.assertTrue(jrbo[i].isSelected(), "Radio Button " + i + " is initially selected");
             } else {
-                assertFalse("Radio Button " + i + " is initially not selected", jrbo[i].isSelected());
+                org.junit.jupiter.api.Assertions.assertFalse(jrbo[i].isSelected(), "Radio Button " + i + " is initially not selected");
             }
         }
 

@@ -24,7 +24,6 @@
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -55,7 +54,7 @@ public class Length extends CompactString {
     public void testLength(String str, int expected) {
         map.get(str).forEach(
                 (source, data) -> {
-                    assertEquals(data.length(), expected, String.format(
+                    openjdk.ValueAssertions.assertValueEquals(data.length(), expected, String.format(
                             "testing String(%s).length(), source : %s, ",
                             escapeNonASCIIs(data), source));
                 });

@@ -32,6 +32,8 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
@@ -40,8 +42,6 @@ import java.util.concurrent.Flow;
 import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.SubmissionPublisher;
 import java.util.concurrent.atomic.AtomicInteger;
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 import static java.util.concurrent.Flow.Subscriber;
 import static java.util.concurrent.Flow.Subscription;
@@ -49,12 +49,6 @@ import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 public class SubmissionPublisherTest extends JSR166TestCase {
 
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-    public static Test suite() {
-        return new TestSuite(SubmissionPublisherTest.class);
-    }
 
     final Executor basicExecutor = basicPublisher().getExecutor();
 

@@ -27,15 +27,15 @@
  * @run testng/othervm -Djava.lang.invoke.VarHandle.VAR_HANDLE_SEGMENT_FORCE_EXACT=true --enable-native-access=ALL-UNNAMED TestMemoryAccessInstance
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.Arena;
 import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
-import org.testng.annotations.*;
 import org.opentest4j.TestAbortedException;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestMemoryAccessInstance {
@@ -81,9 +81,9 @@ public class TestMemoryAccessInstance {
                 MemorySegment segment = arena.allocate(128, 1);
                 ByteBuffer buffer = segment.asByteBuffer();
                 segmentSetter.set(segment, layout, 8, value);
-                assertEquals(bufferGetter.get(buffer, 8), value);
+                ValueAssertions.assertValueEquals(bufferGetter.get(buffer, 8), value);
                 bufferSetter.set(buffer, 8, value);
-                assertEquals(value, segmentGetter.get(segment, layout, 8));
+                ValueAssertions.assertValueEquals(value, segmentGetter.get(segment, layout, 8));
             }
         }
 
@@ -94,15 +94,15 @@ public class TestMemoryAccessInstance {
                 L alignedLayout = (L)layout.withByteAlignment(layout.byteSize() * 2);
                 try {
                     segmentSetter.set(segment, alignedLayout, 0, value);
-                    fail();
+                    Assertions.fail();
                 } catch (IllegalArgumentException exception) {
-                    assertTrue(exception.getMessage().contains("greater"));
+                    Assertions.assertTrue(exception.getMessage().contains("greater"));
                 }
                 try {
                     segmentGetter.get(segment, alignedLayout, 0);
-                    fail();
+                    Assertions.fail();
                 } catch (IllegalArgumentException exception) {
-                    assertTrue(exception.getMessage().contains("greater"));
+                    Assertions.assertTrue(exception.getMessage().contains("greater"));
                 }
             }
         }
@@ -140,7 +140,7 @@ public class TestMemoryAccessInstance {
 
     @org.junit.jupiter.api.Test
     public void badHeapSegmentSet() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             long byteSize = ValueLayout.ADDRESS.byteSize();
             Arena scope = Arena.ofAuto();
             MemorySegment targetSegment = scope.allocate(byteSize, 1);
@@ -151,7 +151,7 @@ public class TestMemoryAccessInstance {
 
     @org.junit.jupiter.api.Test
     public void badHeapSegmentSetAtIndex() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             long byteSize = ValueLayout.ADDRESS.byteSize();
             Arena scope = Arena.ofAuto();
             MemorySegment targetSegment = scope.allocate(byteSize, 1);
@@ -165,8 +165,8 @@ public class TestMemoryAccessInstance {
     public <X, L extends ValueLayout> void badAccessOverflowInIndexedAccess(String testName, Accessor<X, L> accessor) {
         MemorySegment segment = MemorySegment.ofArray(new byte[100]);
         if (testName.contains("/index") && accessor.layout.byteSize() > 1) {
-            assertThrows(IndexOutOfBoundsException.class, () -> accessor.get(segment, Long.MAX_VALUE));
-            assertThrows(IndexOutOfBoundsException.class, () -> accessor.set(segment, Long.MAX_VALUE, accessor.value));
+            Assertions.assertThrows(IndexOutOfBoundsException.class, () -> accessor.get(segment, Long.MAX_VALUE));
+            Assertions.assertThrows(IndexOutOfBoundsException.class, () -> accessor.set(segment, Long.MAX_VALUE, accessor.value));
         }
     }
 
@@ -174,8 +174,8 @@ public class TestMemoryAccessInstance {
     @org.junit.jupiter.params.provider.MethodSource("segmentAccessors")
     public <X, L extends ValueLayout> void negativeOffset(String testName, Accessor<X, L> accessor) {
         MemorySegment segment = MemorySegment.ofArray(new byte[100]);
-        assertThrows(IndexOutOfBoundsException.class, () -> accessor.get(segment, -ValueLayout.JAVA_LONG.byteSize()));
-        assertThrows(IndexOutOfBoundsException.class, () -> accessor.set(segment, -ValueLayout.JAVA_LONG.byteSize(), accessor.value));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> accessor.get(segment, -ValueLayout.JAVA_LONG.byteSize()));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> accessor.set(segment, -ValueLayout.JAVA_LONG.byteSize(), accessor.value));
     }
 
     static final ByteOrder NE = ByteOrder.nativeOrder();

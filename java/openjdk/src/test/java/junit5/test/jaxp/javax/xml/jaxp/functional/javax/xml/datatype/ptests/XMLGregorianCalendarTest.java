@@ -23,11 +23,11 @@
 
 package javax.xml.datatype.ptests;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.util.Calendar.HOUR;
 import static java.util.Calendar.MINUTE;
 import static java.util.Calendar.YEAR;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 import java.util.GregorianCalendar;
 import java.util.Locale;
@@ -39,7 +39,6 @@ import javax.xml.datatype.DatatypeFactory;
 import javax.xml.datatype.Duration;
 import javax.xml.datatype.XMLGregorianCalendar;
 
-import org.testng.Assert;
 
 
 
@@ -87,7 +86,7 @@ public class XMLGregorianCalendarTest {
                 );
         // expected success
 
-        assertEquals(calendar.getMillisecond(), ms);
+        ValueAssertions.assertValueEquals(calendar.getMillisecond(), ms);
     }
 
     /*
@@ -107,7 +106,7 @@ public class XMLGregorianCalendarTest {
                 );
         // expected success
 
-        assertEquals(calendar2.getMillisecond(), ms);
+        ValueAssertions.assertValueEquals(calendar2.getMillisecond(), ms);
     }
 
     
@@ -125,7 +124,7 @@ public class XMLGregorianCalendarTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getInvalidMilliSeconds")
     public void checkNewCalendarNeg(int milliseconds) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             // invalid milliseconds
             datatypeFactory.newXMLGregorianCalendar(2004, // year
                     6, // month
@@ -149,7 +148,7 @@ public class XMLGregorianCalendarTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getInvalidMilliSeconds")
     public void checkNewTimeNeg(int milliseconds) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             // invalid milliseconds
             datatypeFactory.newXMLGregorianCalendarTime(19, // hour
                     20, // minute
@@ -194,10 +193,10 @@ public class XMLGregorianCalendarTest {
         XMLGregorianCalendar calendar1Clone = (XMLGregorianCalendar)calendar1.clone();
 
         calendar1Clone.add(duration);
-        assertEquals(calendar1Clone, calendar2);
+        ValueAssertions.assertValueEquals(calendar1Clone, calendar2);
 
         calendar2.add(duration.negate());
-        assertEquals(calendar2, calendar1);
+        ValueAssertions.assertValueEquals(calendar2, calendar1);
 
     }
 
@@ -220,7 +219,7 @@ public class XMLGregorianCalendarTest {
 
         XMLGregorianCalendar gMonth = datatypeFactory.newXMLGregorianCalendar(month);
         gMonth.setYear(null);
-        Assert.assertTrue(gMonth.isValid(), gMonth.toString() + " should isValid");
+        Assertions.assertTrue(gMonth.isValid(), gMonth.toString() + " should isValid");
 
     }
 
@@ -259,8 +258,8 @@ public class XMLGregorianCalendarTest {
         XMLGregorianCalendar orig = datatypeFactory.newXMLGregorianCalendar(lexical);
         XMLGregorianCalendar normalized = datatypeFactory.newXMLGregorianCalendar(lexical).normalize();
 
-        assertEquals(normalized.getTimezone(), orig.getTimezone());
-        assertEquals(normalized.getMillisecond(), orig.getMillisecond());
+        ValueAssertions.assertValueEquals(normalized.getTimezone(), orig.getTimezone());
+        ValueAssertions.assertValueEquals(normalized.getMillisecond(), orig.getMillisecond());
     }
 
     /*
@@ -281,7 +280,7 @@ public class XMLGregorianCalendarTest {
         int year = calendar.get(YEAR);
         int minute = calendar.get(MINUTE);
 
-        assertTrue((year == 2001 && minute == 17), " expecting year == 2001, minute == 17" + ", result is year == " + year + ", minute == " + minute);
+        Assertions.assertTrue((year == 2001 && minute == 17), " expecting year == 2001, minute == 17" + ", result is year == " + year + ", minute == " + minute);
 
 
         calendar = time_16_17_18.toGregorianCalendar(null, null, date_2001_02_03);
@@ -289,7 +288,7 @@ public class XMLGregorianCalendarTest {
         year = calendar.get(YEAR);
         minute = calendar.get(MINUTE);
 
-        assertTrue((year == 2001 && minute == 17), " expecting year == 2001, minute == 17" + ", result is year == " + year + ", minute == " + minute);
+        Assertions.assertTrue((year == 2001 && minute == 17), " expecting year == 2001, minute == 17" + ", result is year == " + year + ", minute == " + minute);
 
 
         date_2001_02_03.setMinute(3);
@@ -303,7 +302,7 @@ public class XMLGregorianCalendarTest {
         minute = calendar.get(MINUTE);
         int hour = calendar.get(HOUR);
 
-        assertTrue((year == 2003 && hour == 2 && minute == 3), " expecting year == 2003, hour == 2, minute == 3" + ", result is year == " + year + ", hour == " + hour + ", minute == " + minute);
+        Assertions.assertTrue((year == 2003 && hour == 2 && minute == 3), " expecting year == 2003, hour == 2, minute == 3" + ", result is year == " + year + ", hour == " + hour + ", minute == " + minute);
 
 
     }
@@ -361,7 +360,7 @@ public class XMLGregorianCalendarTest {
      */
     @org.junit.jupiter.api.Test
     public void checkToStringNeg() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             XMLGregorianCalendar calendar = datatypeFactory.newXMLGregorianCalendar(undef, undef, undef, undef, undef, undef, undef, undef);
             // expected to fail
             calendar.toString();

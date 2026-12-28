@@ -26,6 +26,8 @@
  * @run testng TestArrayCopy
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandles;
@@ -38,8 +40,6 @@ import java.util.List;
 
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 /**
  * These tests exercise the MemoryCopy copyFromArray(...) and copyToArray(...).
@@ -75,7 +75,7 @@ public class TestArrayCopy {
         MemorySegment dstSeg = helper.fromArray(srcArr);
         long dstOffsetBytes = mode.direction ? SEG_OFFSET_BYTES : 0;
         helper.copyFromArray(srcArr, srcIndex, srcCopyLen, dstSeg, dstOffsetBytes, bo);
-        assertEquals(truth.mismatch(dstSeg), -1);
+        ValueAssertions.assertValueEquals(truth.mismatch(dstSeg), -1);
         //CopyTo
         long srcOffsetBytes = mode.direction ? 0 : SEG_OFFSET_BYTES;
         Object dstArr = helper.toArray(base);
@@ -84,7 +84,7 @@ public class TestArrayCopy {
         int dstCopyLen = helper.length(dstArr) - indexShifts;
         helper.copyToArray(srcSeg, srcOffsetBytes, dstArr, dstIndex, dstCopyLen, bo);
         MemorySegment result = helper.fromArray(dstArr);
-        assertEquals(truth.mismatch(result), -1);
+        ValueAssertions.assertValueEquals(truth.mismatch(result), -1);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -120,7 +120,7 @@ public class TestArrayCopy {
         MemorySegment dstSeg = helper.fromArray(srcArr);
         try {
             helper.copyFromArray(srcArr, 0, (SEG_LENGTH_BYTES / bytesPerElement) * 2, dstSeg, 0, ByteOrder.nativeOrder());
-            fail();
+            Assertions.fail();
         } catch (IndexOutOfBoundsException ex) {
             //ok
         }
@@ -129,7 +129,7 @@ public class TestArrayCopy {
         MemorySegment srcSeg = helper.fromArray(dstArr).asReadOnly();
         try {
             helper.copyToArray(srcSeg, 0, dstArr, 0, (SEG_LENGTH_BYTES / bytesPerElement) * 2, ByteOrder.nativeOrder());
-            fail();
+            Assertions.fail();
         } catch (IndexOutOfBoundsException ex) {
             //ok
         }
@@ -145,7 +145,7 @@ public class TestArrayCopy {
         MemorySegment dstSeg = helper.fromArray(srcArr);
         try {
             helper.copyFromArray(srcArr, -1, SEG_LENGTH_BYTES / bytesPerElement, dstSeg, 0, ByteOrder.nativeOrder());
-            fail();
+            Assertions.fail();
         } catch (IndexOutOfBoundsException ex) {
             //ok
         }
@@ -154,7 +154,7 @@ public class TestArrayCopy {
         MemorySegment srcSeg = helper.fromArray(dstArr).asReadOnly();
         try {
             helper.copyToArray(srcSeg, 0, dstArr, -1, SEG_LENGTH_BYTES / bytesPerElement, ByteOrder.nativeOrder());
-            fail();
+            Assertions.fail();
         } catch (IndexOutOfBoundsException ex) {
             //ok
         }
@@ -170,7 +170,7 @@ public class TestArrayCopy {
         MemorySegment dstSeg = helper.fromArray(srcArr);
         try {
             helper.copyFromArray(srcArr, 0, SEG_LENGTH_BYTES / bytesPerElement, dstSeg, -1, ByteOrder.nativeOrder());
-            fail();
+            Assertions.fail();
         } catch (IndexOutOfBoundsException ex) {
             //ok
         }
@@ -179,7 +179,7 @@ public class TestArrayCopy {
         MemorySegment srcSeg = helper.fromArray(dstArr).asReadOnly();
         try {
             helper.copyToArray(srcSeg, -1, dstArr, 0, SEG_LENGTH_BYTES / bytesPerElement, ByteOrder.nativeOrder());
-            fail();
+            Assertions.fail();
         } catch (IndexOutOfBoundsException ex) {
             //ok
         }
@@ -195,7 +195,7 @@ public class TestArrayCopy {
         MemorySegment dstSeg = helper.fromArray(srcArr);
         try {
             helper.copyFromArray(srcArr, helper.length(srcArr) + 1, SEG_LENGTH_BYTES / bytesPerElement, dstSeg, 0, ByteOrder.nativeOrder());
-            fail();
+            Assertions.fail();
         } catch (IndexOutOfBoundsException ex) {
             //ok
         }
@@ -204,7 +204,7 @@ public class TestArrayCopy {
         MemorySegment srcSeg = helper.fromArray(dstArr).asReadOnly();
         try {
             helper.copyToArray(srcSeg, 0, dstArr, helper.length(dstArr) + 1, SEG_LENGTH_BYTES / bytesPerElement, ByteOrder.nativeOrder());
-            fail();
+            Assertions.fail();
         } catch (IndexOutOfBoundsException ex) {
             //ok
         }
@@ -220,7 +220,7 @@ public class TestArrayCopy {
         MemorySegment dstSeg = helper.fromArray(srcArr);
         try {
             helper.copyFromArray(srcArr, 0, SEG_LENGTH_BYTES / bytesPerElement, dstSeg, SEG_LENGTH_BYTES + 1, ByteOrder.nativeOrder());
-            fail();
+            Assertions.fail();
         } catch (IndexOutOfBoundsException ex) {
             //ok
         }
@@ -229,7 +229,7 @@ public class TestArrayCopy {
         MemorySegment srcSeg = helper.fromArray(dstArr).asReadOnly();
         try {
             helper.copyToArray(srcSeg, SEG_OFFSET_BYTES + 1, dstArr, 0, SEG_LENGTH_BYTES / bytesPerElement, ByteOrder.nativeOrder());
-            fail();
+            Assertions.fail();
         } catch (IndexOutOfBoundsException ex) {
             //ok
         }
@@ -245,7 +245,7 @@ public class TestArrayCopy {
         MemorySegment dstSeg = helper.fromArray(srcArr).asReadOnly();
         try {
             helper.copyFromArray(srcArr, 0, SEG_LENGTH_BYTES / bytesPerElement, dstSeg, 0, ByteOrder.nativeOrder());
-            fail();
+            Assertions.fail();
         } catch (IllegalArgumentException ex) {
             //ok
         }
@@ -253,7 +253,7 @@ public class TestArrayCopy {
 
     @org.junit.jupiter.api.Test
     public void testNotAnArraySrc() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MemorySegment segment = MemorySegment.ofArray(new int[] {1, 2, 3, 4});
             MemorySegment.copy(segment, JAVA_BYTE, 0, new String[] { "hello" }, 0, 4);
         });
@@ -261,7 +261,7 @@ public class TestArrayCopy {
 
     @org.junit.jupiter.api.Test
     public void testNotAnArrayDst() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MemorySegment segment = MemorySegment.ofArray(new int[] {1, 2, 3, 4});
             MemorySegment.copy(new String[] { "hello" }, 0, segment, JAVA_BYTE, 0, 4);
         });
@@ -269,7 +269,7 @@ public class TestArrayCopy {
 
     @org.junit.jupiter.api.Test
     public void testCarrierMismatchSrc() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MemorySegment segment = MemorySegment.ofArray(new int[] {1, 2, 3, 4});
             MemorySegment.copy(segment, JAVA_INT, 0, new byte[] { 1, 2, 3, 4 }, 0, 4);
         });
@@ -277,7 +277,7 @@ public class TestArrayCopy {
 
     @org.junit.jupiter.api.Test
     public void testCarrierMismatchDst() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MemorySegment segment = MemorySegment.ofArray(new int[] {1, 2, 3, 4});
             MemorySegment.copy(new byte[] { 1, 2, 3, 4 }, 0, segment, JAVA_INT, 0, 4);
         });
@@ -285,7 +285,7 @@ public class TestArrayCopy {
 
     @org.junit.jupiter.api.Test
     public void testHyperAlignedSrc() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MemorySegment segment = MemorySegment.ofArray(new byte[] {1, 2, 3, 4});
             MemorySegment.copy(new byte[] { 1, 2, 3, 4 }, 0, segment, JAVA_BYTE.withByteAlignment(2), 0, 4);
         });
@@ -293,7 +293,7 @@ public class TestArrayCopy {
 
     @org.junit.jupiter.api.Test
     public void testHyperAlignedDst() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MemorySegment segment = MemorySegment.ofArray(new byte[] {1, 2, 3, 4});
             MemorySegment.copy(segment, JAVA_BYTE.withByteAlignment(2), 0, new byte[] { 1, 2, 3, 4 }, 0, 4);
         });

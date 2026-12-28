@@ -35,6 +35,8 @@
  * @run testng ListModuleDeps
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -46,8 +48,6 @@ import java.util.stream.Collectors;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ListModuleDeps {
@@ -73,14 +73,14 @@ public class ListModuleDeps {
     @org.junit.jupiter.api.BeforeAll
     public void compileAll() throws Exception {
         // compile library
-        assertTrue(CompilerUtils.compile(Paths.get(TEST_SRC, "src", "lib2"), LIB2_DIR));
-        assertTrue(CompilerUtils.compile(Paths.get(TEST_SRC, "src", "lib"), LIB_DIR, "-cp", LIB2_DIR.toString()));
+        Assertions.assertTrue(CompilerUtils.compile(Paths.get(TEST_SRC, "src", "lib2"), LIB2_DIR));
+        Assertions.assertTrue(CompilerUtils.compile(Paths.get(TEST_SRC, "src", "lib"), LIB_DIR, "-cp", LIB2_DIR.toString()));
 
         // simple program depends only on java.base
-        assertTrue(CompilerUtils.compile(Paths.get(TEST_SRC, "src", "hi"), CLASSES_DIR));
+        Assertions.assertTrue(CompilerUtils.compile(Paths.get(TEST_SRC, "src", "hi"), CLASSES_DIR));
 
         // compile classes in unnamed module
-        assertTrue(CompilerUtils.compile(Paths.get(TEST_SRC, "src", "z"),
+        Assertions.assertTrue(CompilerUtils.compile(Paths.get(TEST_SRC, "src", "z"),
             CLASSES_DIR,
             "-cp", LIB_DIR.toString(),
             "--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED",
@@ -113,7 +113,7 @@ public class ListModuleDeps {
         String[] output = Arrays.stream(jdeps.output())
                                 .map(s -> s.trim())
                                 .toArray(String[]::new);
-        assertEquals(output, expected);
+        ValueAssertions.assertValueEquals(output, expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -126,7 +126,7 @@ public class ListModuleDeps {
         String[] output = Arrays.stream(jdeps.output())
                                 .map(s -> s.trim())
                                 .toArray(String[]::new);
-        assertEquals(output, expected);
+        ValueAssertions.assertValueEquals(output, expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -139,7 +139,7 @@ public class ListModuleDeps {
         String[] output = Arrays.stream(jdeps.output())
                                 .map(s -> s.trim())
                                 .toArray(String[]::new);
-        assertEquals(output, expected);
+        ValueAssertions.assertValueEquals(output, expected);
     }
 
 
@@ -236,7 +236,7 @@ public class ListModuleDeps {
         String output = Arrays.stream(jdeps.output())
             .map(s -> s.trim())
             .collect(Collectors.joining(","));
-        assertEquals(output, expected);
+        ValueAssertions.assertValueEquals(output, expected);
     }
 
 
@@ -264,7 +264,7 @@ public class ListModuleDeps {
         String output = Arrays.stream(jdeps.output())
             .map(s -> s.trim())
             .collect(Collectors.joining(","));
-        assertEquals(output, expected);
+        ValueAssertions.assertValueEquals(output, expected);
     }
 
     
@@ -322,6 +322,6 @@ public class ListModuleDeps {
         String[] output = Arrays.stream(jdeps.output())
                                 .map(s -> s.trim())
                                 .toArray(String[]::new);
-        assertEquals(output, expected);
+        ValueAssertions.assertValueEquals(output, expected);
     }
 }

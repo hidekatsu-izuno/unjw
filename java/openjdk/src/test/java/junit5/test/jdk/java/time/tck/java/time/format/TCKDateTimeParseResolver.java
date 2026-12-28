@@ -59,6 +59,8 @@
  */
 package tck.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.format.ResolverStyle.LENIENT;
 import static java.time.format.ResolverStyle.SMART;
 import static java.time.format.ResolverStyle.STRICT;
@@ -91,8 +93,6 @@ import static java.time.temporal.ChronoField.SECOND_OF_DAY;
 import static java.time.temporal.ChronoField.SECOND_OF_MINUTE;
 import static java.time.temporal.ChronoField.YEAR;
 import static java.time.temporal.ChronoField.YEAR_OF_ERA;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -156,10 +156,10 @@ public class TCKDateTimeParseResolver {
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(field1).toFormatter();
 
         TemporalAccessor accessor = f.parse(str);
-        assertEquals(accessor.query(TemporalQueries.localDate()), null);
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
-        assertEquals(accessor.isSupported(field1), true);
-        assertEquals(accessor.getLong(field1), value1);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.isSupported(field1), true);
+        ValueAssertions.assertValueEquals(accessor.getLong(field1), value1);
     }
 
     //-----------------------------------------------------------------------
@@ -196,12 +196,12 @@ public class TCKDateTimeParseResolver {
                 .appendValue(field2).toFormatter();
         TemporalAccessor accessor = f.parse(str);
 
-        assertEquals(accessor.query(TemporalQueries.localDate()), null);
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
-        assertEquals(accessor.isSupported(field1), true);
-        assertEquals(accessor.isSupported(field2), true);
-        assertEquals(accessor.getLong(field1), value1);
-        assertEquals(accessor.getLong(field2), value2);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.isSupported(field1), true);
+        ValueAssertions.assertValueEquals(accessor.isSupported(field2), true);
+        ValueAssertions.assertValueEquals(accessor.getLong(field1), value1);
+        ValueAssertions.assertValueEquals(accessor.getLong(field2), value2);
     }
 
     //-----------------------------------------------------------------------
@@ -229,14 +229,14 @@ public class TCKDateTimeParseResolver {
                 .appendValue(field3).toFormatter();
         TemporalAccessor accessor = f.parse(str);
 
-        assertEquals(accessor.query(TemporalQueries.localDate()), null);
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
-        assertEquals(accessor.isSupported(field1), true);
-        assertEquals(accessor.isSupported(field2), true);
-        assertEquals(accessor.isSupported(field3), true);
-        assertEquals(accessor.getLong(field1), value1);
-        assertEquals(accessor.getLong(field2), value2);
-        assertEquals(accessor.getLong(field3), value3);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.isSupported(field1), true);
+        ValueAssertions.assertValueEquals(accessor.isSupported(field2), true);
+        ValueAssertions.assertValueEquals(accessor.isSupported(field3), true);
+        ValueAssertions.assertValueEquals(accessor.getLong(field1), value1);
+        ValueAssertions.assertValueEquals(accessor.getLong(field2), value2);
+        ValueAssertions.assertValueEquals(accessor.getLong(field3), value3);
     }
 
     //-----------------------------------------------------------------------
@@ -264,15 +264,15 @@ public class TCKDateTimeParseResolver {
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(field1).toFormatter();
 
         TemporalAccessor accessor = f.parse(str);
-        assertEquals(accessor.query(TemporalQueries.localDate()), null);
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
         if (expectedField1 != null) {
-            assertEquals(accessor.isSupported(expectedField1), true);
-            assertEquals(accessor.getLong(expectedField1), expectedValue1.longValue());
+            ValueAssertions.assertValueEquals(accessor.isSupported(expectedField1), true);
+            ValueAssertions.assertValueEquals(accessor.getLong(expectedField1), expectedValue1.longValue());
         }
         if (expectedField2 != null) {
-            assertEquals(accessor.isSupported(expectedField2), true);
-            assertEquals(accessor.getLong(expectedField2), expectedValue2.longValue());
+            ValueAssertions.assertValueEquals(accessor.isSupported(expectedField2), true);
+            ValueAssertions.assertValueEquals(accessor.getLong(expectedField2), expectedValue2.longValue());
         }
     }
 
@@ -291,8 +291,8 @@ public class TCKDateTimeParseResolver {
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(field1).toFormatter();
 
         TemporalAccessor accessor = f.parse(str);
-        assertEquals(accessor.query(TemporalQueries.localDate()), expectedDate);
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), expectedDate);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
     }
 
     //-----------------------------------------------------------------------
@@ -317,8 +317,8 @@ public class TCKDateTimeParseResolver {
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(field1).toFormatter();
 
         TemporalAccessor accessor = f.parse(str);
-        assertEquals(accessor.query(TemporalQueries.localDate()), null);
-        assertEquals(accessor.query(TemporalQueries.localTime()), expectedTime);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), expectedTime);
     }
 
     //-----------------------------------------------------------------------
@@ -349,15 +349,15 @@ public class TCKDateTimeParseResolver {
                 .appendValue(field2).toFormatter();
 
         TemporalAccessor accessor = f.parse(str);
-        assertEquals(accessor.query(TemporalQueries.localDate()), null);
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
         if (expectedField1 != null) {
-            assertEquals(accessor.isSupported(expectedField1), true);
-            assertEquals(accessor.getLong(expectedField1), expectedValue1.longValue());
+            ValueAssertions.assertValueEquals(accessor.isSupported(expectedField1), true);
+            ValueAssertions.assertValueEquals(accessor.getLong(expectedField1), expectedValue1.longValue());
         }
         if (expectedField2 != null) {
-            assertEquals(accessor.isSupported(expectedField2), true);
-            assertEquals(accessor.getLong(expectedField2), expectedValue2.longValue());
+            ValueAssertions.assertValueEquals(accessor.isSupported(expectedField2), true);
+            ValueAssertions.assertValueEquals(accessor.getLong(expectedField2), expectedValue2.longValue());
         }
     }
 
@@ -398,8 +398,8 @@ public class TCKDateTimeParseResolver {
                 .appendValue(field2).toFormatter();
 
         TemporalAccessor accessor = f.parse(str);
-        assertEquals(accessor.query(TemporalQueries.localDate()), expectedDate);
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), expectedDate);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
     }
 
     //-----------------------------------------------------------------------
@@ -486,8 +486,8 @@ public class TCKDateTimeParseResolver {
                 .appendValue(field2).toFormatter();
 
         TemporalAccessor accessor = f.parse(str);
-        assertEquals(accessor.query(TemporalQueries.localDate()), null);
-        assertEquals(accessor.query(TemporalQueries.localTime()), expectedTime);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), expectedTime);
     }
 
     //-----------------------------------------------------------------------
@@ -520,8 +520,8 @@ public class TCKDateTimeParseResolver {
                 .appendValue(field3).toFormatter();
 
         TemporalAccessor accessor = f.parse(str);
-        assertEquals(accessor.query(TemporalQueries.localDate()), expectedDate);
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), expectedDate);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
     }
 
     //-----------------------------------------------------------------------
@@ -554,8 +554,8 @@ public class TCKDateTimeParseResolver {
                 .appendValue(field4).toFormatter();
 
         TemporalAccessor accessor = f.parse(str);
-        assertEquals(accessor.query(TemporalQueries.localDate()), expectedDate);
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), expectedDate);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
     }
 
     //-----------------------------------------------------------------------
@@ -623,13 +623,13 @@ public class TCKDateTimeParseResolver {
         for (ResolverStyle s : styles) {
             if (expectedTime != null) {
                 TemporalAccessor accessor = f.withResolverStyle(s).parse("");
-                assertEquals(accessor.query(TemporalQueries.localDate()), null, "ResolverStyle: " + s);
-                assertEquals(accessor.query(TemporalQueries.localTime()), expectedTime, "ResolverStyle: " + s);
-                assertEquals(accessor.query(DateTimeFormatter.parsedExcessDays()), excessPeriod, "ResolverStyle: " + s);
+                ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), null, "ResolverStyle: " + s);
+                ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), expectedTime, "ResolverStyle: " + s);
+                ValueAssertions.assertValueEquals(accessor.query(DateTimeFormatter.parsedExcessDays()), excessPeriod, "ResolverStyle: " + s);
             } else {
                 try {
                     f.withResolverStyle(style).parse("");
-                    fail();
+                    Assertions.fail();
                 } catch (DateTimeParseException ex) {
                     // expected
                 }
@@ -650,13 +650,13 @@ public class TCKDateTimeParseResolver {
         for (ResolverStyle s : styles) {
             if (expectedTime != null) {
                 TemporalAccessor accessor = f.withResolverStyle(s).parse("");
-                assertEquals(accessor.query(TemporalQueries.localDate()), null, "ResolverStyle: " + s);
-                assertEquals(accessor.query(TemporalQueries.localTime()), expectedTime.minusNanos(nano), "ResolverStyle: " + s);
-                assertEquals(accessor.query(DateTimeFormatter.parsedExcessDays()), excessPeriod, "ResolverStyle: " + s);
+                ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), null, "ResolverStyle: " + s);
+                ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), expectedTime.minusNanos(nano), "ResolverStyle: " + s);
+                ValueAssertions.assertValueEquals(accessor.query(DateTimeFormatter.parsedExcessDays()), excessPeriod, "ResolverStyle: " + s);
             } else {
                 try {
                     f.withResolverStyle(style).parse("");
-                    fail();
+                    Assertions.fail();
                 } catch (DateTimeParseException ex) {
                     // expected
                 }
@@ -680,9 +680,9 @@ public class TCKDateTimeParseResolver {
             LocalDate expectedDate = LocalDate.of(2012, 6, 30).plus(excessPeriod);
             for (ResolverStyle s : styles) {
                 TemporalAccessor accessor = f.withResolverStyle(s).parse("");
-                assertEquals(accessor.query(TemporalQueries.localDate()), expectedDate, "ResolverStyle: " + s);
-                assertEquals(accessor.query(TemporalQueries.localTime()), expectedTime, "ResolverStyle: " + s);
-                assertEquals(accessor.query(DateTimeFormatter.parsedExcessDays()), Period.ZERO, "ResolverStyle: " + s);
+                ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), expectedDate, "ResolverStyle: " + s);
+                ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), expectedTime, "ResolverStyle: " + s);
+                ValueAssertions.assertValueEquals(accessor.query(DateTimeFormatter.parsedExcessDays()), Period.ZERO, "ResolverStyle: " + s);
             }
         }
     }
@@ -719,13 +719,13 @@ public class TCKDateTimeParseResolver {
 
         if (expectedSecond != null) {
             TemporalAccessor accessor = f.withResolverStyle(style).parse(str);
-            assertEquals(accessor.query(TemporalQueries.localDate()), null);
-            assertEquals(accessor.query(TemporalQueries.localTime()), LocalTime.ofSecondOfDay(expectedSecond));
-            assertEquals(accessor.query(DateTimeFormatter.parsedExcessDays()), Period.ofDays(expectedDays));
+            ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), null);
+            ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), LocalTime.ofSecondOfDay(expectedSecond));
+            ValueAssertions.assertValueEquals(accessor.query(DateTimeFormatter.parsedExcessDays()), Period.ofDays(expectedDays));
         } else {
             try {
                 f.withResolverStyle(style).parse(str);
-                fail();
+                Assertions.fail();
             } catch (DateTimeParseException ex) {
                 // expected
             }
@@ -764,13 +764,13 @@ public class TCKDateTimeParseResolver {
 
         if (expectedMinute != null) {
             TemporalAccessor accessor = f.withResolverStyle(style).parse(str);
-            assertEquals(accessor.query(TemporalQueries.localDate()), null);
-            assertEquals(accessor.query(TemporalQueries.localTime()), LocalTime.ofSecondOfDay(expectedMinute * 60));
-            assertEquals(accessor.query(DateTimeFormatter.parsedExcessDays()), Period.ofDays(expectedDays));
+            ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), null);
+            ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), LocalTime.ofSecondOfDay(expectedMinute * 60));
+            ValueAssertions.assertValueEquals(accessor.query(DateTimeFormatter.parsedExcessDays()), Period.ofDays(expectedDays));
         } else {
             try {
                 f.withResolverStyle(style).parse(str);
-                fail();
+                Assertions.fail();
             } catch (DateTimeParseException ex) {
                 // expected
             }
@@ -809,13 +809,13 @@ public class TCKDateTimeParseResolver {
 
         if (expectedHour != null) {
             TemporalAccessor accessor = f.withResolverStyle(style).parse(str);
-            assertEquals(accessor.query(TemporalQueries.localDate()), null);
-            assertEquals(accessor.query(TemporalQueries.localTime()), LocalTime.of(expectedHour, 0));
-            assertEquals(accessor.query(DateTimeFormatter.parsedExcessDays()), Period.ofDays(expectedDays));
+            ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), null);
+            ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), LocalTime.of(expectedHour, 0));
+            ValueAssertions.assertValueEquals(accessor.query(DateTimeFormatter.parsedExcessDays()), Period.ofDays(expectedDays));
         } else {
             try {
                 f.withResolverStyle(style).parse(str);
-                fail();
+                Assertions.fail();
             } catch (DateTimeParseException ex) {
                 // expected
             }
@@ -854,15 +854,15 @@ public class TCKDateTimeParseResolver {
 
         if (expectedValue != null) {
             TemporalAccessor accessor = f.withResolverStyle(style).parse(str);
-            assertEquals(accessor.query(TemporalQueries.localDate()), null);
-            assertEquals(accessor.query(TemporalQueries.localTime()), null);
-            assertEquals(accessor.isSupported(CLOCK_HOUR_OF_AMPM), false);
-            assertEquals(accessor.isSupported(HOUR_OF_AMPM), true);
-            assertEquals(accessor.getLong(HOUR_OF_AMPM), expectedValue.longValue());
+            ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), null);
+            ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
+            ValueAssertions.assertValueEquals(accessor.isSupported(CLOCK_HOUR_OF_AMPM), false);
+            ValueAssertions.assertValueEquals(accessor.isSupported(HOUR_OF_AMPM), true);
+            ValueAssertions.assertValueEquals(accessor.getLong(HOUR_OF_AMPM), expectedValue.longValue());
         } else {
             try {
                 f.withResolverStyle(style).parse(str);
-                fail();
+                Assertions.fail();
             } catch (DateTimeParseException ex) {
                 // expected
             }
@@ -898,14 +898,14 @@ public class TCKDateTimeParseResolver {
 
         if (expectedValue != null) {
             TemporalAccessor accessor = f.withResolverStyle(style).parse(str);
-            assertEquals(accessor.query(TemporalQueries.localDate()), null);
-            assertEquals(accessor.query(TemporalQueries.localTime()), expectedTime);
-            assertEquals(accessor.isSupported(AMPM_OF_DAY), true);
-            assertEquals(accessor.getLong(AMPM_OF_DAY), expectedValue.longValue());
+            ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), null);
+            ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), expectedTime);
+            ValueAssertions.assertValueEquals(accessor.isSupported(AMPM_OF_DAY), true);
+            ValueAssertions.assertValueEquals(accessor.getLong(AMPM_OF_DAY), expectedValue.longValue());
         } else {
             try {
                 f.withResolverStyle(style).parse(str);
-                fail();
+                Assertions.fail();
             } catch (DateTimeParseException ex) {
                 // expected
             }
@@ -918,9 +918,9 @@ public class TCKDateTimeParseResolver {
     public void test_withChronology_noOverride() {
         DateTimeFormatter f = new DateTimeFormatterBuilder().parseDefaulting(EPOCH_DAY, 2).toFormatter();
         TemporalAccessor accessor = f.parse("");
-        assertEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(1970, 1, 3));
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
-        assertEquals(accessor.query(TemporalQueries.chronology()), IsoChronology.INSTANCE);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(1970, 1, 3));
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.chronology()), IsoChronology.INSTANCE);
     }
 
     @org.junit.jupiter.api.Test
@@ -928,18 +928,18 @@ public class TCKDateTimeParseResolver {
         DateTimeFormatter f = new DateTimeFormatterBuilder().parseDefaulting(EPOCH_DAY, 2).toFormatter();
         f = f.withChronology(MinguoChronology.INSTANCE);
         TemporalAccessor accessor = f.parse("");
-        assertEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(1970, 1, 3));
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
-        assertEquals(accessor.query(TemporalQueries.chronology()), MinguoChronology.INSTANCE);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(1970, 1, 3));
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.chronology()), MinguoChronology.INSTANCE);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withChronology_parsedChronology_noOverride() {
         DateTimeFormatter f = new DateTimeFormatterBuilder().parseDefaulting(EPOCH_DAY, 2).appendChronologyId().toFormatter();
         TemporalAccessor accessor = f.parse("ThaiBuddhist");
-        assertEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(1970, 1, 3));
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
-        assertEquals(accessor.query(TemporalQueries.chronology()), ThaiBuddhistChronology.INSTANCE);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(1970, 1, 3));
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.chronology()), ThaiBuddhistChronology.INSTANCE);
     }
 
     @org.junit.jupiter.api.Test
@@ -947,9 +947,9 @@ public class TCKDateTimeParseResolver {
         DateTimeFormatter f = new DateTimeFormatterBuilder().parseDefaulting(EPOCH_DAY, 2).appendChronologyId().toFormatter();
         f = f.withChronology(MinguoChronology.INSTANCE);
         TemporalAccessor accessor = f.parse("ThaiBuddhist");
-        assertEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(1970, 1, 3));
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
-        assertEquals(accessor.query(TemporalQueries.chronology()), ThaiBuddhistChronology.INSTANCE);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(1970, 1, 3));
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.chronology()), ThaiBuddhistChronology.INSTANCE);
     }
 
     //-----------------------------------------------------------------------
@@ -958,9 +958,9 @@ public class TCKDateTimeParseResolver {
     public void test_withZone_noOverride() {
         DateTimeFormatter f = new DateTimeFormatterBuilder().parseDefaulting(EPOCH_DAY, 2).toFormatter();
         TemporalAccessor accessor = f.parse("");
-        assertEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(1970, 1, 3));
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
-        assertEquals(accessor.query(TemporalQueries.zoneId()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(1970, 1, 3));
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.zoneId()), null);
     }
 
     @org.junit.jupiter.api.Test
@@ -968,18 +968,18 @@ public class TCKDateTimeParseResolver {
         DateTimeFormatter f = new DateTimeFormatterBuilder().parseDefaulting(EPOCH_DAY, 2).toFormatter();
         f = f.withZone(EUROPE_ATHENS);
         TemporalAccessor accessor = f.parse("");
-        assertEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(1970, 1, 3));
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
-        assertEquals(accessor.query(TemporalQueries.zoneId()), EUROPE_ATHENS);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(1970, 1, 3));
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.zoneId()), EUROPE_ATHENS);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withZone_parsedZone_noOverride() {
         DateTimeFormatter f = new DateTimeFormatterBuilder().parseDefaulting(EPOCH_DAY, 2).appendZoneId().toFormatter();
         TemporalAccessor accessor = f.parse("Europe/Paris");
-        assertEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(1970, 1, 3));
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
-        assertEquals(accessor.query(TemporalQueries.zoneId()), EUROPE_PARIS);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(1970, 1, 3));
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.zoneId()), EUROPE_PARIS);
     }
 
     @org.junit.jupiter.api.Test
@@ -987,9 +987,9 @@ public class TCKDateTimeParseResolver {
         DateTimeFormatter f = new DateTimeFormatterBuilder().parseDefaulting(EPOCH_DAY, 2).appendZoneId().toFormatter();
         f = f.withZone(EUROPE_ATHENS);
         TemporalAccessor accessor = f.parse("Europe/Paris");
-        assertEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(1970, 1, 3));
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
-        assertEquals(accessor.query(TemporalQueries.zoneId()), EUROPE_PARIS);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(1970, 1, 3));
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.zoneId()), EUROPE_PARIS);
     }
 
     //-----------------------------------------------------------------------
@@ -998,8 +998,8 @@ public class TCKDateTimeParseResolver {
         LocalTime lt = LocalTime.of(12, 30, 40);
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(new ResolvingField(lt)).toFormatter();
         TemporalAccessor accessor = f.parse("1234567890");
-        assertEquals(accessor.query(TemporalQueries.localDate()), null);
-        assertEquals(accessor.query(TemporalQueries.localTime()), lt);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), lt);
     }
 
     //-------------------------------------------------------------------------
@@ -1008,9 +1008,9 @@ public class TCKDateTimeParseResolver {
         LocalDate ldt = LocalDate.of(2010, 6, 30);
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(new ResolvingField(ldt)).toFormatter();
         TemporalAccessor accessor = f.parse("1234567890");
-        assertEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(2010, 6, 30));
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
-        assertEquals(accessor.query(TemporalQueries.chronology()), IsoChronology.INSTANCE);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(2010, 6, 30));
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.chronology()), IsoChronology.INSTANCE);
     }
 
     @org.junit.jupiter.api.Test
@@ -1019,14 +1019,14 @@ public class TCKDateTimeParseResolver {
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(new ResolvingField(mdt)).toFormatter();
         f = f.withChronology(MinguoChronology.INSTANCE);
         TemporalAccessor accessor = f.parse("1234567890");
-        assertEquals(accessor.query(TemporalQueries.localDate()), LocalDate.from(mdt));
-        assertEquals(accessor.query(TemporalQueries.localTime()), null);
-        assertEquals(accessor.query(TemporalQueries.chronology()), MinguoChronology.INSTANCE);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), LocalDate.from(mdt));
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), null);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.chronology()), MinguoChronology.INSTANCE);
     }
 
     @org.junit.jupiter.api.Test
     public void test_fieldResolvesToChronoLocalDate_noOverrideChrono_wrongChrono() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             ChronoLocalDate cld = ThaiBuddhistChronology.INSTANCE.dateNow();
             DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(new ResolvingField(cld)).toFormatter();
             f.parse("1234567890");
@@ -1035,7 +1035,7 @@ public class TCKDateTimeParseResolver {
 
     @org.junit.jupiter.api.Test
     public void test_fieldResolvesToChronoLocalDate_overrideChrono_wrongChrono() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             ChronoLocalDate cld = ThaiBuddhistChronology.INSTANCE.dateNow();
             DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(new ResolvingField(cld)).toFormatter();
             f = f.withChronology(MinguoChronology.INSTANCE);
@@ -1049,9 +1049,9 @@ public class TCKDateTimeParseResolver {
         LocalDateTime ldt = LocalDateTime.of(2010, 6, 30, 12, 30);
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(new ResolvingField(ldt)).toFormatter();
         TemporalAccessor accessor = f.parse("1234567890");
-        assertEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(2010, 6, 30));
-        assertEquals(accessor.query(TemporalQueries.localTime()), LocalTime.of(12, 30));
-        assertEquals(accessor.query(TemporalQueries.chronology()), IsoChronology.INSTANCE);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(2010, 6, 30));
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), LocalTime.of(12, 30));
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.chronology()), IsoChronology.INSTANCE);
     }
 
     @org.junit.jupiter.api.Test
@@ -1060,14 +1060,14 @@ public class TCKDateTimeParseResolver {
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(new ResolvingField(mdt.atTime(LocalTime.NOON))).toFormatter();
         f = f.withChronology(MinguoChronology.INSTANCE);
         TemporalAccessor accessor = f.parse("1234567890");
-        assertEquals(accessor.query(TemporalQueries.localDate()), LocalDate.from(mdt));
-        assertEquals(accessor.query(TemporalQueries.localTime()), LocalTime.NOON);
-        assertEquals(accessor.query(TemporalQueries.chronology()), MinguoChronology.INSTANCE);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), LocalDate.from(mdt));
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), LocalTime.NOON);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.chronology()), MinguoChronology.INSTANCE);
     }
 
     @org.junit.jupiter.api.Test
     public void test_fieldResolvesToChronoLocalDateTime_noOverrideChrono_wrongChrono() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             ChronoLocalDateTime<?> cldt = ThaiBuddhistChronology.INSTANCE.dateNow().atTime(LocalTime.NOON);
             DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(new ResolvingField(cldt)).toFormatter();
             f.parse("1234567890");
@@ -1076,7 +1076,7 @@ public class TCKDateTimeParseResolver {
 
     @org.junit.jupiter.api.Test
     public void test_fieldResolvesToChronoLocalDateTime_overrideChrono_wrongChrono() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             ChronoLocalDateTime<?> cldt = ThaiBuddhistChronology.INSTANCE.dateNow().atTime(LocalTime.NOON);
             DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(new ResolvingField(cldt)).toFormatter();
             f = f.withChronology(MinguoChronology.INSTANCE);
@@ -1090,10 +1090,10 @@ public class TCKDateTimeParseResolver {
         ZonedDateTime zdt = ZonedDateTime.of(2010, 6, 30, 12, 30, 0, 0, EUROPE_PARIS);
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(new ResolvingField(zdt)).toFormatter();
         TemporalAccessor accessor = f.parse("1234567890");
-        assertEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(2010, 6, 30));
-        assertEquals(accessor.query(TemporalQueries.localTime()), LocalTime.of(12, 30));
-        assertEquals(accessor.query(TemporalQueries.chronology()), IsoChronology.INSTANCE);
-        assertEquals(accessor.query(TemporalQueries.zoneId()), EUROPE_PARIS);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), LocalDate.of(2010, 6, 30));
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), LocalTime.of(12, 30));
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.chronology()), IsoChronology.INSTANCE);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.zoneId()), EUROPE_PARIS);
     }
 
     @org.junit.jupiter.api.Test
@@ -1103,15 +1103,15 @@ public class TCKDateTimeParseResolver {
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(new ResolvingField(mzdt)).toFormatter();
         f = f.withChronology(MinguoChronology.INSTANCE);
         TemporalAccessor accessor = f.parse("1234567890");
-        assertEquals(accessor.query(TemporalQueries.localDate()), LocalDate.from(mdt));
-        assertEquals(accessor.query(TemporalQueries.localTime()), LocalTime.NOON);
-        assertEquals(accessor.query(TemporalQueries.chronology()), MinguoChronology.INSTANCE);
-        assertEquals(accessor.query(TemporalQueries.zoneId()), EUROPE_PARIS);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localDate()), LocalDate.from(mdt));
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.localTime()), LocalTime.NOON);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.chronology()), MinguoChronology.INSTANCE);
+        ValueAssertions.assertValueEquals(accessor.query(TemporalQueries.zoneId()), EUROPE_PARIS);
     }
 
     @org.junit.jupiter.api.Test
     public void test_fieldResolvesToChronoZonedDateTime_noOverrideChrono_wrongChrono() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             ChronoZonedDateTime<?> cldt = ThaiBuddhistChronology.INSTANCE.dateNow().atTime(LocalTime.NOON).atZone(EUROPE_PARIS);
             DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(new ResolvingField(cldt)).toFormatter();
             f.parse("1234567890");
@@ -1120,7 +1120,7 @@ public class TCKDateTimeParseResolver {
 
     @org.junit.jupiter.api.Test
     public void test_fieldResolvesToChronoZonedDateTime_overrideChrono_wrongChrono() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             ChronoZonedDateTime<?> cldt = ThaiBuddhistChronology.INSTANCE.dateNow().atTime(LocalTime.NOON).atZone(EUROPE_PARIS);
             DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(new ResolvingField(cldt)).toFormatter();
             f = f.withChronology(MinguoChronology.INSTANCE);
@@ -1133,12 +1133,12 @@ public class TCKDateTimeParseResolver {
         ZonedDateTime zdt = ZonedDateTime.of(2010, 6, 30, 12, 30, 0, 0, EUROPE_PARIS);
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(new ResolvingField(zdt)).toFormatter();
         f = f.withZone(EUROPE_PARIS);
-        assertEquals(f.parse("1234567890", ZonedDateTime::from), zdt);
+        ValueAssertions.assertValueEquals(f.parse("1234567890", ZonedDateTime::from), zdt);
     }
 
     @org.junit.jupiter.api.Test
     public void test_fieldResolvesToChronoZonedDateTime_overrideZone_wrongZone() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             ZonedDateTime zdt = ZonedDateTime.of(2010, 6, 30, 12, 30, 0, 0, EUROPE_PARIS);
             DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(new ResolvingField(zdt)).toFormatter();
             f = f.withZone(ZoneId.of("Europe/London"));
@@ -1204,15 +1204,15 @@ public class TCKDateTimeParseResolver {
             .appendValue(INSTANT_SECONDS).toFormatter();
         TemporalAccessor acc = fmt.parse("86402");
         Instant expected = Instant.ofEpochSecond(86402);
-        assertEquals(acc.isSupported(INSTANT_SECONDS), true);
-        assertEquals(acc.isSupported(NANO_OF_SECOND), true);
-        assertEquals(acc.isSupported(MICRO_OF_SECOND), true);
-        assertEquals(acc.isSupported(MILLI_OF_SECOND), true);
-        assertEquals(acc.getLong(INSTANT_SECONDS), 86402L);
-        assertEquals(acc.getLong(NANO_OF_SECOND), 0L);
-        assertEquals(acc.getLong(MICRO_OF_SECOND), 0L);
-        assertEquals(acc.getLong(MILLI_OF_SECOND), 0L);
-        assertEquals(Instant.from(acc), expected);
+        ValueAssertions.assertValueEquals(acc.isSupported(INSTANT_SECONDS), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(NANO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(MICRO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(MILLI_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.getLong(INSTANT_SECONDS), 86402L);
+        ValueAssertions.assertValueEquals(acc.getLong(NANO_OF_SECOND), 0L);
+        ValueAssertions.assertValueEquals(acc.getLong(MICRO_OF_SECOND), 0L);
+        ValueAssertions.assertValueEquals(acc.getLong(MILLI_OF_SECOND), 0L);
+        ValueAssertions.assertValueEquals(Instant.from(acc), expected);
     }
 
     @org.junit.jupiter.api.Test
@@ -1221,15 +1221,15 @@ public class TCKDateTimeParseResolver {
             .appendValue(INSTANT_SECONDS).appendLiteral('.').appendValue(NANO_OF_SECOND).toFormatter();
         TemporalAccessor acc = fmt.parse("86402.123456789");
         Instant expected = Instant.ofEpochSecond(86402, 123456789);
-        assertEquals(acc.isSupported(INSTANT_SECONDS), true);
-        assertEquals(acc.isSupported(NANO_OF_SECOND), true);
-        assertEquals(acc.isSupported(MICRO_OF_SECOND), true);
-        assertEquals(acc.isSupported(MILLI_OF_SECOND), true);
-        assertEquals(acc.getLong(INSTANT_SECONDS), 86402L);
-        assertEquals(acc.getLong(NANO_OF_SECOND), 123456789L);
-        assertEquals(acc.getLong(MICRO_OF_SECOND), 123456L);
-        assertEquals(acc.getLong(MILLI_OF_SECOND), 123L);
-        assertEquals(Instant.from(acc), expected);
+        ValueAssertions.assertValueEquals(acc.isSupported(INSTANT_SECONDS), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(NANO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(MICRO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(MILLI_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.getLong(INSTANT_SECONDS), 86402L);
+        ValueAssertions.assertValueEquals(acc.getLong(NANO_OF_SECOND), 123456789L);
+        ValueAssertions.assertValueEquals(acc.getLong(MICRO_OF_SECOND), 123456L);
+        ValueAssertions.assertValueEquals(acc.getLong(MILLI_OF_SECOND), 123L);
+        ValueAssertions.assertValueEquals(Instant.from(acc), expected);
     }
 
     // SPEC: ChronoField.SECOND_OF_DAY
@@ -1238,14 +1238,14 @@ public class TCKDateTimeParseResolver {
         DateTimeFormatter fmt = new DateTimeFormatterBuilder()
             .appendValue(SECOND_OF_DAY).toFormatter();
         TemporalAccessor acc = fmt.parse("864");
-        assertEquals(acc.isSupported(SECOND_OF_DAY), true);
-        assertEquals(acc.isSupported(NANO_OF_SECOND), true);
-        assertEquals(acc.isSupported(MICRO_OF_SECOND), true);
-        assertEquals(acc.isSupported(MILLI_OF_SECOND), true);
-        assertEquals(acc.getLong(SECOND_OF_DAY), 864L);
-        assertEquals(acc.getLong(NANO_OF_SECOND), 0L);
-        assertEquals(acc.getLong(MICRO_OF_SECOND), 0L);
-        assertEquals(acc.getLong(MILLI_OF_SECOND), 0L);
+        ValueAssertions.assertValueEquals(acc.isSupported(SECOND_OF_DAY), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(NANO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(MICRO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(MILLI_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.getLong(SECOND_OF_DAY), 864L);
+        ValueAssertions.assertValueEquals(acc.getLong(NANO_OF_SECOND), 0L);
+        ValueAssertions.assertValueEquals(acc.getLong(MICRO_OF_SECOND), 0L);
+        ValueAssertions.assertValueEquals(acc.getLong(MILLI_OF_SECOND), 0L);
     }
 
     @org.junit.jupiter.api.Test
@@ -1253,14 +1253,14 @@ public class TCKDateTimeParseResolver {
         DateTimeFormatter fmt = new DateTimeFormatterBuilder()
             .appendValue(SECOND_OF_DAY).appendLiteral('.').appendValue(NANO_OF_SECOND).toFormatter();
         TemporalAccessor acc = fmt.parse("864.123456789");
-        assertEquals(acc.isSupported(SECOND_OF_DAY), true);
-        assertEquals(acc.isSupported(NANO_OF_SECOND), true);
-        assertEquals(acc.isSupported(MICRO_OF_SECOND), true);
-        assertEquals(acc.isSupported(MILLI_OF_SECOND), true);
-        assertEquals(acc.getLong(SECOND_OF_DAY), 864L);
-        assertEquals(acc.getLong(NANO_OF_SECOND), 123456789L);
-        assertEquals(acc.getLong(MICRO_OF_SECOND), 123456L);
-        assertEquals(acc.getLong(MILLI_OF_SECOND), 123L);
+        ValueAssertions.assertValueEquals(acc.isSupported(SECOND_OF_DAY), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(NANO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(MICRO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(MILLI_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.getLong(SECOND_OF_DAY), 864L);
+        ValueAssertions.assertValueEquals(acc.getLong(NANO_OF_SECOND), 123456789L);
+        ValueAssertions.assertValueEquals(acc.getLong(MICRO_OF_SECOND), 123456L);
+        ValueAssertions.assertValueEquals(acc.getLong(MILLI_OF_SECOND), 123L);
     }
 
     // SPEC: ChronoField.SECOND_OF_MINUTE
@@ -1269,14 +1269,14 @@ public class TCKDateTimeParseResolver {
         DateTimeFormatter fmt = new DateTimeFormatterBuilder()
             .appendValue(SECOND_OF_MINUTE).toFormatter();
         TemporalAccessor acc = fmt.parse("32");
-        assertEquals(acc.isSupported(SECOND_OF_MINUTE), true);
-        assertEquals(acc.isSupported(NANO_OF_SECOND), true);
-        assertEquals(acc.isSupported(MICRO_OF_SECOND), true);
-        assertEquals(acc.isSupported(MILLI_OF_SECOND), true);
-        assertEquals(acc.getLong(SECOND_OF_MINUTE), 32L);
-        assertEquals(acc.getLong(NANO_OF_SECOND), 0L);
-        assertEquals(acc.getLong(MICRO_OF_SECOND), 0L);
-        assertEquals(acc.getLong(MILLI_OF_SECOND), 0L);
+        ValueAssertions.assertValueEquals(acc.isSupported(SECOND_OF_MINUTE), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(NANO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(MICRO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(MILLI_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.getLong(SECOND_OF_MINUTE), 32L);
+        ValueAssertions.assertValueEquals(acc.getLong(NANO_OF_SECOND), 0L);
+        ValueAssertions.assertValueEquals(acc.getLong(MICRO_OF_SECOND), 0L);
+        ValueAssertions.assertValueEquals(acc.getLong(MILLI_OF_SECOND), 0L);
     }
 
     @org.junit.jupiter.api.Test
@@ -1284,14 +1284,14 @@ public class TCKDateTimeParseResolver {
         DateTimeFormatter fmt = new DateTimeFormatterBuilder()
             .appendValue(SECOND_OF_MINUTE).appendLiteral('.').appendValue(NANO_OF_SECOND).toFormatter();
         TemporalAccessor acc = fmt.parse("32.123456789");
-        assertEquals(acc.isSupported(SECOND_OF_MINUTE), true);
-        assertEquals(acc.isSupported(NANO_OF_SECOND), true);
-        assertEquals(acc.isSupported(MICRO_OF_SECOND), true);
-        assertEquals(acc.isSupported(MILLI_OF_SECOND), true);
-        assertEquals(acc.getLong(SECOND_OF_MINUTE), 32L);
-        assertEquals(acc.getLong(NANO_OF_SECOND), 123456789L);
-        assertEquals(acc.getLong(MICRO_OF_SECOND), 123456L);
-        assertEquals(acc.getLong(MILLI_OF_SECOND), 123L);
+        ValueAssertions.assertValueEquals(acc.isSupported(SECOND_OF_MINUTE), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(NANO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(MICRO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.isSupported(MILLI_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(acc.getLong(SECOND_OF_MINUTE), 32L);
+        ValueAssertions.assertValueEquals(acc.getLong(NANO_OF_SECOND), 123456789L);
+        ValueAssertions.assertValueEquals(acc.getLong(MICRO_OF_SECOND), 123456L);
+        ValueAssertions.assertValueEquals(acc.getLong(MILLI_OF_SECOND), 123L);
     }
 
 }

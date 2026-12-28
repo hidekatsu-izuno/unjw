@@ -22,12 +22,12 @@
  */
 package test.rowset.serial;
 
+import org.junit.jupiter.api.Assertions;
 import java.lang.reflect.Field;
 import java.util.Arrays;
 import javax.sql.rowset.RowSetMetaDataImpl;
 import javax.sql.rowset.serial.SerialException;
 import javax.sql.rowset.serial.SerialJavaObject;
-import static org.testng.Assert.*;
 
 import util.BaseTest;
 
@@ -39,7 +39,7 @@ public class SerialJavaObjectTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             SerialJavaObject sjo = new SerialJavaObject(null);
         });
     }
@@ -51,7 +51,7 @@ public class SerialJavaObjectTests extends BaseTest {
     @org.junit.jupiter.api.Test
     @org.junit.jupiter.api.Disabled
     public void test01() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialJavaObject sjo = new SerialJavaObject(new RowSetMetaDataImpl());
         });
     }
@@ -65,8 +65,8 @@ public class SerialJavaObjectTests extends BaseTest {
         SerialException e = new SerialException();
         SerialJavaObject sjo = new SerialJavaObject(e);
         Field[] f = e.getClass().getFields();
-        assertTrue(Arrays.equals(f, sjo.getFields()));
-        assertFalse(Arrays.equals("hello".getClass().getFields(),
+        Assertions.assertTrue(Arrays.equals(f, sjo.getFields()));
+        Assertions.assertFalse(Arrays.equals("hello".getClass().getFields(),
                 sjo.getFields()));
     }
 
@@ -78,7 +78,7 @@ public class SerialJavaObjectTests extends BaseTest {
     public void test03() throws Exception {
         SerialJavaObject sjo = new SerialJavaObject("Hello");
         SerialJavaObject sjo2 = (SerialJavaObject) sjo.clone();
-        assertTrue(sjo.equals(sjo2));
+        Assertions.assertTrue(sjo.equals(sjo2));
     }
 
     /**
@@ -89,7 +89,7 @@ public class SerialJavaObjectTests extends BaseTest {
     public void test04() throws Exception {
         SerialJavaObject sjo = new SerialJavaObject("Hello");
         SerialJavaObject sjo2 = serializeDeserializeObject(sjo);
-        assertTrue(sjo.equals(sjo2));
+        Assertions.assertTrue(sjo.equals(sjo2));
     }
 
     /*
@@ -100,6 +100,6 @@ public class SerialJavaObjectTests extends BaseTest {
     public void test05() throws Exception {
         String s = "Hello world";
         SerialJavaObject sjo = new SerialJavaObject(s);
-        assertTrue(s.equals(sjo.getObject()));
+        Assertions.assertTrue(s.equals(sjo.getObject()));
     }
 }

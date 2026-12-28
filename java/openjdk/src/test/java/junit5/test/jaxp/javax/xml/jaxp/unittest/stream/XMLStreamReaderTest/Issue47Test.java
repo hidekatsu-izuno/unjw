@@ -23,13 +23,12 @@
 
 package stream.XMLStreamReaderTest;
 
+import org.junit.jupiter.api.Assertions;
 import java.io.StringReader;
 
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamReader;
 
-import org.testng.Assert;
-import org.testng.AssertJUnit;
 
 
 /*
@@ -48,11 +47,11 @@ public class Issue47Test {
         try {
             XMLInputFactory xif = XMLInputFactory.newInstance();
             XMLStreamReader r = xif.createXMLStreamReader(new StringReader(xml));
-            Assert.assertTrue(!r.standaloneSet() && !r.isStandalone());
+            Assertions.assertTrue(!r.standaloneSet() && !r.isStandalone());
 
         } catch (Exception e) {
             e.printStackTrace();
-            Assert.fail("Exception occured: " + e.getMessage());
+            Assertions.fail("Exception occured: " + e.getMessage());
         }
     }
 
@@ -63,11 +62,11 @@ public class Issue47Test {
         try {
             XMLInputFactory xif = XMLInputFactory.newInstance();
             XMLStreamReader r = xif.createXMLStreamReader(new StringReader(xml));
-            Assert.assertTrue(r.standaloneSet() && !r.isStandalone());
+            Assertions.assertTrue(r.standaloneSet() && !r.isStandalone());
 
         } catch (Exception e) {
             e.printStackTrace();
-            Assert.fail("Exception occured: " + e.getMessage());
+            Assertions.fail("Exception occured: " + e.getMessage());
         }
     }
 
@@ -78,11 +77,11 @@ public class Issue47Test {
         try {
             XMLInputFactory xif = XMLInputFactory.newInstance();
             XMLStreamReader r = xif.createXMLStreamReader(new StringReader(xml));
-            AssertJUnit.assertTrue(r.standaloneSet() && r.isStandalone());
+            org.junit.jupiter.api.Assertions.assertTrue(r.standaloneSet() && r.isStandalone());
 
         } catch (Exception e) {
             e.printStackTrace();
-            Assert.fail("Exception occured: " + e.getMessage());
+            Assertions.fail("Exception occured: " + e.getMessage());
         }
     }
 }

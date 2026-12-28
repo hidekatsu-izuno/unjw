@@ -22,9 +22,9 @@
  */
 package common.config;
 
+import openjdk.ValueAssertions;
 import static common.config.ConfigurationTest.getPath;
 import javax.xml.stream.XMLInputFactory;
-import org.testng.Assert;
 
 
 
@@ -55,6 +55,6 @@ public class InputFactoryTest0 {
 
         XMLInputFactory xif = XMLInputFactory.newFactory();
         System.clearProperty(ConfigurationTest.SP_CONFIG);
-        Assert.assertEquals(xif.getClass().getName(), expected);
+        ValueAssertions.assertValueEquals(xif.getClass().getName(), expected);
     }
 }

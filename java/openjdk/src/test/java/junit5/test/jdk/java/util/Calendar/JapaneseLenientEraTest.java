@@ -28,6 +28,7 @@
  * @run testng/othervm JapaneseLenientEraTest
  */
 
+import openjdk.ValueAssertions;
 import java.text.DateFormat;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -36,7 +37,6 @@ import java.util.Locale;
 
 
 
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -63,6 +63,6 @@ public class JapaneseLenientEraTest {
         Date lenDate = df.parse(lenient + "-01-01");
         df.setLenient(false);
         Date strDate = df.parse(strict + "-01-01");
-        assertEquals(lenDate, strDate);
+        ValueAssertions.assertValueEquals(lenDate, strDate);
     }
 }

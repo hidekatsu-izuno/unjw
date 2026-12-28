@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.net.Authenticator;
@@ -53,7 +55,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import jdk.test.lib.net.SimpleSSLContext;
 
 import static java.time.Duration.*;
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -78,15 +79,15 @@ public class HttpClientBuilderTest {
         for (HttpClient c : clients) {
             // Empty optionals and defaults
             try (var client = c) {
-                assertFalse(client.authenticator().isPresent());
-                assertFalse(client.cookieHandler().isPresent());
-                assertFalse(client.connectTimeout().isPresent());
-                assertFalse(client.executor().isPresent());
-                assertFalse(client.proxy().isPresent());
-                assertTrue(client.sslParameters() != null);
-                assertTrue(client.followRedirects().equals(HttpClient.Redirect.NEVER));
-                assertTrue(client.sslContext() == SSLContext.getDefault());
-                assertTrue(client.version().equals(HttpClient.Version.HTTP_2));
+                Assertions.assertFalse(client.authenticator().isPresent());
+                Assertions.assertFalse(client.cookieHandler().isPresent());
+                Assertions.assertFalse(client.connectTimeout().isPresent());
+                Assertions.assertFalse(client.executor().isPresent());
+                Assertions.assertFalse(client.proxy().isPresent());
+                Assertions.assertTrue(client.sslParameters() != null);
+                Assertions.assertTrue(client.followRedirects().equals(HttpClient.Redirect.NEVER));
+                Assertions.assertTrue(client.sslContext() == SSLContext.getDefault());
+                Assertions.assertTrue(client.version().equals(HttpClient.Version.HTTP_2));
             }
         }
     }
@@ -94,15 +95,15 @@ public class HttpClientBuilderTest {
     @org.junit.jupiter.api.Test
     public void testNull() throws Exception {
         HttpClient.Builder builder = HttpClient.newBuilder();
-        assertThrows(NPE, () -> builder.authenticator(null));
-        assertThrows(NPE, () -> builder.cookieHandler(null));
-        assertThrows(NPE, () -> builder.connectTimeout(null));
-        assertThrows(NPE, () -> builder.executor(null));
-        assertThrows(NPE, () -> builder.proxy(null));
-        assertThrows(NPE, () -> builder.sslParameters(null));
-        assertThrows(NPE, () -> builder.followRedirects(null));
-        assertThrows(NPE, () -> builder.sslContext(null));
-        assertThrows(NPE, () -> builder.version(null));
+        Assertions.assertThrows(NPE, () -> builder.authenticator(null));
+        Assertions.assertThrows(NPE, () -> builder.cookieHandler(null));
+        Assertions.assertThrows(NPE, () -> builder.connectTimeout(null));
+        Assertions.assertThrows(NPE, () -> builder.executor(null));
+        Assertions.assertThrows(NPE, () -> builder.proxy(null));
+        Assertions.assertThrows(NPE, () -> builder.sslParameters(null));
+        Assertions.assertThrows(NPE, () -> builder.followRedirects(null));
+        Assertions.assertThrows(NPE, () -> builder.sslContext(null));
+        Assertions.assertThrows(NPE, () -> builder.version(null));
     }
 
     static class TestAuthenticator extends Authenticator { }
@@ -133,18 +134,18 @@ public class HttpClientBuilderTest {
         Authenticator a = new TestAuthenticator();
         builder.authenticator(a);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().authenticator().get() == a);
+            Assertions.assertTrue(closer.build().authenticator().get() == a);
         }
         Authenticator b = new TestAuthenticator();
         builder.authenticator(b);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().authenticator().get() == b);
+            Assertions.assertTrue(closer.build().authenticator().get() == b);
         }
-        assertThrows(NPE, () -> builder.authenticator(null));
+        Assertions.assertThrows(NPE, () -> builder.authenticator(null));
         Authenticator c = new TestAuthenticator();
         builder.authenticator(c);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().authenticator().get() == c);
+            Assertions.assertTrue(closer.build().authenticator().get() == c);
         }
     }
 
@@ -154,18 +155,18 @@ public class HttpClientBuilderTest {
         CookieHandler a = new CookieManager();
         builder.cookieHandler(a);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().cookieHandler().get() == a);
+            Assertions.assertTrue(closer.build().cookieHandler().get() == a);
         }
         CookieHandler b = new CookieManager();
         builder.cookieHandler(b);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().cookieHandler().get() == b);
+            Assertions.assertTrue(closer.build().cookieHandler().get() == b);
         }
-        assertThrows(NPE, () -> builder.cookieHandler(null));
+        Assertions.assertThrows(NPE, () -> builder.cookieHandler(null));
         CookieManager c = new CookieManager();
         builder.cookieHandler(c);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().cookieHandler().get() == c);
+            Assertions.assertTrue(closer.build().cookieHandler().get() == c);
         }
     }
 
@@ -175,24 +176,24 @@ public class HttpClientBuilderTest {
         Duration a = Duration.ofSeconds(5);
         builder.connectTimeout(a);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().connectTimeout().get() == a);
+            Assertions.assertTrue(closer.build().connectTimeout().get() == a);
         }
         Duration b = Duration.ofMinutes(1);
         builder.connectTimeout(b);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().connectTimeout().get() == b);
+            Assertions.assertTrue(closer.build().connectTimeout().get() == b);
         }
-        assertThrows(NPE, () -> builder.cookieHandler(null));
+        Assertions.assertThrows(NPE, () -> builder.cookieHandler(null));
         Duration c = Duration.ofHours(100);
         builder.connectTimeout(c);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().connectTimeout().get() == c);
+            Assertions.assertTrue(closer.build().connectTimeout().get() == c);
         }
 
-        assertThrows(IAE, () -> builder.connectTimeout(ZERO));
-        assertThrows(IAE, () -> builder.connectTimeout(ofSeconds(0)));
-        assertThrows(IAE, () -> builder.connectTimeout(ofSeconds(-1)));
-        assertThrows(IAE, () -> builder.connectTimeout(ofNanos(-100)));
+        Assertions.assertThrows(IAE, () -> builder.connectTimeout(ZERO));
+        Assertions.assertThrows(IAE, () -> builder.connectTimeout(ofSeconds(0)));
+        Assertions.assertThrows(IAE, () -> builder.connectTimeout(ofSeconds(-1)));
+        Assertions.assertThrows(IAE, () -> builder.connectTimeout(ofNanos(-100)));
     }
 
     static class TestExecutor implements Executor {
@@ -205,18 +206,18 @@ public class HttpClientBuilderTest {
         TestExecutor a = new TestExecutor();
         builder.executor(a);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().executor().get() == a);
+            Assertions.assertTrue(closer.build().executor().get() == a);
         }
         TestExecutor b = new TestExecutor();
         builder.executor(b);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().executor().get() == b);
+            Assertions.assertTrue(closer.build().executor().get() == b);
         }
-        assertThrows(NPE, () -> builder.executor(null));
+        Assertions.assertThrows(NPE, () -> builder.executor(null));
         TestExecutor c = new TestExecutor();
         builder.executor(c);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().executor().get() == c);
+            Assertions.assertTrue(closer.build().executor().get() == c);
         }
     }
 
@@ -226,18 +227,18 @@ public class HttpClientBuilderTest {
         ProxySelector a = ProxySelector.of(null);
         builder.proxy(a);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().proxy().get() == a);
+            Assertions.assertTrue(closer.build().proxy().get() == a);
         }
         ProxySelector b = ProxySelector.of(InetSocketAddress.createUnresolved("foo", 80));
         builder.proxy(b);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().proxy().get() == b);
+            Assertions.assertTrue(closer.build().proxy().get() == b);
         }
-        assertThrows(NPE, () -> builder.proxy(null));
+        Assertions.assertThrows(NPE, () -> builder.proxy(null));
         ProxySelector c = ProxySelector.of(InetSocketAddress.createUnresolved("bar", 80));
         builder.proxy(c);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().proxy().get() == c);
+            Assertions.assertTrue(closer.build().proxy().get() == c);
         }
     }
 
@@ -249,34 +250,34 @@ public class HttpClientBuilderTest {
         builder.sslParameters(a);
         a.setCipherSuites(new String[] { "Z" });
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().sslParameters() != (a));
+            Assertions.assertTrue(closer.build().sslParameters() != (a));
         }
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().sslParameters().getCipherSuites()[0].equals("A"));
+            Assertions.assertTrue(closer.build().sslParameters().getCipherSuites()[0].equals("A"));
         }
         SSLParameters b = new SSLParameters();
         b.setEnableRetransmissions(true);
         builder.sslParameters(b);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().sslParameters() != b);
+            Assertions.assertTrue(closer.build().sslParameters() != b);
         }
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().sslParameters().getEnableRetransmissions());
+            Assertions.assertTrue(closer.build().sslParameters().getEnableRetransmissions());
         }
-        assertThrows(NPE, () -> builder.sslParameters(null));
+        Assertions.assertThrows(NPE, () -> builder.sslParameters(null));
         SSLParameters c = new SSLParameters();
         c.setProtocols(new String[] { "C" });
         builder.sslParameters(c);
         c.setProtocols(new String[] { "D" });
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().sslParameters().getProtocols()[0].equals("C"));
+            Assertions.assertTrue(closer.build().sslParameters().getProtocols()[0].equals("C"));
         }
         // test defaults for needClientAuth and wantClientAuth
         builder.sslParameters(new SSLParameters());
         try (var closer = closeable(builder)) {
-            assertFalse(closer.build().sslParameters().getNeedClientAuth(),
+            Assertions.assertFalse(closer.build().sslParameters().getNeedClientAuth(),
                     "needClientAuth() was expected to be false");
-            assertFalse(closer.build().sslParameters().getWantClientAuth(),
+            Assertions.assertFalse(closer.build().sslParameters().getWantClientAuth(),
                     "wantClientAuth() was expected to be false");
         }
         // needClientAuth = true and thus wantClientAuth = false
@@ -284,9 +285,9 @@ public class HttpClientBuilderTest {
         needClientAuthParams.setNeedClientAuth(true);
         builder.sslParameters(needClientAuthParams);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().sslParameters().getNeedClientAuth(),
+            Assertions.assertTrue(closer.build().sslParameters().getNeedClientAuth(),
                     "needClientAuth() was expected to be true");
-            assertFalse(closer.build().sslParameters().getWantClientAuth(),
+            Assertions.assertFalse(closer.build().sslParameters().getWantClientAuth(),
                     "wantClientAuth() was expected to be false");
         }
         // wantClientAuth = true and thus needClientAuth = false
@@ -294,9 +295,9 @@ public class HttpClientBuilderTest {
         wantClientAuthParams.setWantClientAuth(true);
         builder.sslParameters(wantClientAuthParams);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().sslParameters().getWantClientAuth(),
+            Assertions.assertTrue(closer.build().sslParameters().getWantClientAuth(),
                     "wantClientAuth() was expected to be true");
-            assertFalse(closer.build().sslParameters().getNeedClientAuth(),
+            Assertions.assertFalse(closer.build().sslParameters().getNeedClientAuth(),
                     "needClientAuth() was expected to be false");
         }
     }
@@ -307,18 +308,18 @@ public class HttpClientBuilderTest {
         SSLContext a = (new SimpleSSLContext()).get();
         builder.sslContext(a);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().sslContext() == a);
+            Assertions.assertTrue(closer.build().sslContext() == a);
         }
         SSLContext b = (new SimpleSSLContext()).get();
         builder.sslContext(b);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().sslContext() == b);
+            Assertions.assertTrue(closer.build().sslContext() == b);
         }
-        assertThrows(NPE, () -> builder.sslContext(null));
+        Assertions.assertThrows(NPE, () -> builder.sslContext(null));
         SSLContext c = (new SimpleSSLContext()).get();
         builder.sslContext(c);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().sslContext() == c);
+            Assertions.assertTrue(closer.build().sslContext() == c);
         }
     }
 
@@ -327,16 +328,16 @@ public class HttpClientBuilderTest {
         HttpClient.Builder builder = HttpClient.newBuilder();
         builder.followRedirects(Redirect.ALWAYS);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().followRedirects() == Redirect.ALWAYS);
+            Assertions.assertTrue(closer.build().followRedirects() == Redirect.ALWAYS);
         }
         builder.followRedirects(Redirect.NEVER);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().followRedirects() == Redirect.NEVER);
+            Assertions.assertTrue(closer.build().followRedirects() == Redirect.NEVER);
         }
-        assertThrows(NPE, () -> builder.followRedirects(null));
+        Assertions.assertThrows(NPE, () -> builder.followRedirects(null));
         builder.followRedirects(Redirect.NORMAL);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().followRedirects() == Redirect.NORMAL);
+            Assertions.assertTrue(closer.build().followRedirects() == Redirect.NORMAL);
         }
     }
 
@@ -345,30 +346,30 @@ public class HttpClientBuilderTest {
         HttpClient.Builder builder = HttpClient.newBuilder();
         builder.version(Version.HTTP_2);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().version() == Version.HTTP_2);
+            Assertions.assertTrue(closer.build().version() == Version.HTTP_2);
         }
         builder.version(Version.HTTP_1_1);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().version() == Version.HTTP_1_1);
+            Assertions.assertTrue(closer.build().version() == Version.HTTP_1_1);
         }
-        assertThrows(NPE, () -> builder.version(null));
+        Assertions.assertThrows(NPE, () -> builder.version(null));
         builder.version(Version.HTTP_2);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().version() == Version.HTTP_2);
+            Assertions.assertTrue(closer.build().version() == Version.HTTP_2);
         }
         builder.version(Version.HTTP_1_1);
         try (var closer = closeable(builder)) {
-            assertTrue(closer.build().version() == Version.HTTP_1_1);
+            Assertions.assertTrue(closer.build().version() == Version.HTTP_1_1);
         }
     }
 
     @org.junit.jupiter.api.Test
      void testPriority() throws Exception {
         HttpClient.Builder builder = HttpClient.newBuilder();
-        assertThrows(IAE, () -> builder.priority(-1));
-        assertThrows(IAE, () -> builder.priority(0));
-        assertThrows(IAE, () -> builder.priority(257));
-        assertThrows(IAE, () -> builder.priority(500));
+        Assertions.assertThrows(IAE, () -> builder.priority(-1));
+        Assertions.assertThrows(IAE, () -> builder.priority(0));
+        Assertions.assertThrows(IAE, () -> builder.priority(257));
+        Assertions.assertThrows(IAE, () -> builder.priority(500));
 
         builder.priority(1);
         try (var httpClient = builder.build()) {}
@@ -454,9 +455,9 @@ public class HttpClientBuilderTest {
             }
         };
         // expected to throw a UnsupportedOperationException
-        assertThrows(UOE, () -> noOpBuilder.localAddress(null));
+        Assertions.assertThrows(UOE, () -> noOpBuilder.localAddress(null));
         // a non-null address should also throw a UnsupportedOperationException
-        assertThrows(UOE, () -> noOpBuilder.localAddress(InetAddress.getLoopbackAddress()));
+        Assertions.assertThrows(UOE, () -> noOpBuilder.localAddress(InetAddress.getLoopbackAddress()));
     }
 
     // ---
@@ -468,24 +469,24 @@ public class HttpClientBuilderTest {
         try (HttpClient client = HttpClient.newHttpClient()) {
             HttpRequest request = HttpRequest.newBuilder(uri).build();
 
-            assertThrows(NPE, () -> client.send(null, BodyHandlers.discarding()));
-            assertThrows(NPE, () -> client.send(request, null));
-            assertThrows(NPE, () -> client.send(null, null));
+            Assertions.assertThrows(NPE, () -> client.send(null, BodyHandlers.discarding()));
+            Assertions.assertThrows(NPE, () -> client.send(request, null));
+            Assertions.assertThrows(NPE, () -> client.send(null, null));
 
-            assertThrows(NPE, () -> client.sendAsync(null, BodyHandlers.discarding()));
-            assertThrows(NPE, () -> client.sendAsync(request, null));
-            assertThrows(NPE, () -> client.sendAsync(null, null));
+            Assertions.assertThrows(NPE, () -> client.sendAsync(null, BodyHandlers.discarding()));
+            Assertions.assertThrows(NPE, () -> client.sendAsync(request, null));
+            Assertions.assertThrows(NPE, () -> client.sendAsync(null, null));
 
-            assertThrows(NPE, () -> client.sendAsync(null, BodyHandlers.discarding(), null));
-            assertThrows(NPE, () -> client.sendAsync(request, null, null));
-            assertThrows(NPE, () -> client.sendAsync(null, null, null));
+            Assertions.assertThrows(NPE, () -> client.sendAsync(null, BodyHandlers.discarding(), null));
+            Assertions.assertThrows(NPE, () -> client.sendAsync(request, null, null));
+            Assertions.assertThrows(NPE, () -> client.sendAsync(null, null, null));
 
             // CONNECT is disallowed in the implementation, since it is used for
             // tunneling, and is handled separately for security checks.
             HttpRequest connectRequest = new HttpConnectRequest();
-            assertThrows(IAE, () -> client.send(connectRequest, BodyHandlers.discarding()));
-            assertThrows(IAE, () -> client.sendAsync(connectRequest, BodyHandlers.discarding()));
-            assertThrows(IAE, () -> client.sendAsync(connectRequest, BodyHandlers.discarding(), null));
+            Assertions.assertThrows(IAE, () -> client.send(connectRequest, BodyHandlers.discarding()));
+            Assertions.assertThrows(IAE, () -> client.sendAsync(connectRequest, BodyHandlers.discarding()));
+            Assertions.assertThrows(IAE, () -> client.sendAsync(connectRequest, BodyHandlers.discarding(), null));
         }
     }
 
@@ -505,7 +506,7 @@ public class HttpClientBuilderTest {
      void testUnsupportedWebSocket() throws Exception {
         //  @implSpec The default implementation of this method throws
         // {@code UnsupportedOperationException}.
-        assertThrows(UOE, () -> (new MockHttpClient()).newWebSocketBuilder());
+        Assertions.assertThrows(UOE, () -> (new MockHttpClient()).newWebSocketBuilder());
     }
 
     @org.junit.jupiter.api.Test
@@ -534,23 +535,23 @@ public class HttpClientBuilderTest {
         }
 
         // once from shutdownNow(), and once from close()
-        assertEquals(shutdownCalled.get(), 2);
+        ValueAssertions.assertValueEquals(shutdownCalled.get(), 2);
     }
 
     @org.junit.jupiter.api.Test
      void testDefaultIsTerminated() throws Exception {
         try (HttpClient client = new MockHttpClient()) {
-            assertFalse(client.isTerminated());
+            Assertions.assertFalse(client.isTerminated());
         }
     }
 
     @org.junit.jupiter.api.Test
      void testDefaultAwaitTermination() throws Exception {
         try (HttpClient client = new MockHttpClient()) {
-            assertTrue(client.awaitTermination(Duration.ofDays(1)));
+            Assertions.assertTrue(client.awaitTermination(Duration.ofDays(1)));
         }
         try (HttpClient client = new MockHttpClient()) {
-            assertThrows(NullPointerException.class,
+            Assertions.assertThrows(NullPointerException.class,
                     () -> client.awaitTermination(null));
         }
     }
@@ -591,10 +592,10 @@ public class HttpClientBuilderTest {
         //      awaitTermination() 0->1 -> false
         //      awaitTermination() 1->2 -> true
         try (HttpClient client = mock) { }
-        assertEquals(shutdownCalled.get(), 1); // called by close()
-        assertEquals(shutdownNowCalled.get(), 0); // not called
-        assertEquals(awaitTerminationCalled.get(), 2); // called by close() twice
-        assertFalse(Thread.currentThread().isInterrupted());
+        ValueAssertions.assertValueEquals(shutdownCalled.get(), 1); // called by close()
+        ValueAssertions.assertValueEquals(shutdownNowCalled.get(), 0); // not called
+        ValueAssertions.assertValueEquals(awaitTerminationCalled.get(), 2); // called by close() twice
+        Assertions.assertFalse(Thread.currentThread().isInterrupted());
 
         // second time around:
         //   close()
@@ -604,11 +605,11 @@ public class HttpClientBuilderTest {
         //         calls shutdown() 2->3
         //      awaitTermination() 3->4 -> true
         try (HttpClient client = mock) { }
-        assertEquals(shutdownCalled.get(), 3); // called by close() and shutdownNow()
-        assertEquals(shutdownNowCalled.get(), 1); // called by close() due to interrupt
-        assertEquals(awaitTerminationCalled.get(), 4); // called by close twice
-        assertTrue(Thread.currentThread().isInterrupted());
-        assertTrue(Thread.interrupted());
+        ValueAssertions.assertValueEquals(shutdownCalled.get(), 3); // called by close() and shutdownNow()
+        ValueAssertions.assertValueEquals(shutdownNowCalled.get(), 1); // called by close() due to interrupt
+        ValueAssertions.assertValueEquals(awaitTerminationCalled.get(), 4); // called by close twice
+        Assertions.assertTrue(Thread.currentThread().isInterrupted());
+        Assertions.assertTrue(Thread.interrupted());
     }
 
     static class MockHttpClient extends HttpClient {

@@ -22,6 +22,7 @@
  */
 package xpath;
 
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import javax.xml.parsers.DocumentBuilder;
@@ -29,7 +30,6 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathFactory;
-import org.testng.Assert;
 
 
 import org.w3c.dom.Document;
@@ -108,7 +108,7 @@ public class XPathExpTest {
         XPath xPath = XPathFactory.newInstance().newXPath();
         NodeList nl = (NodeList) xPath.evaluate(exp, doc, XPathConstants.NODESET);
         Node child = nl.item(0);
-        Assert.assertEquals(
+        ValueAssertions.assertValueEquals(
                 child.getNodeName() + "(" + child.getAttributes().item(0).getNodeValue() + ")",
                 expected);
     }

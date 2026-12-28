@@ -18,6 +18,18 @@
       <artifactId>junit-jupiter</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>org.openjdk.nashorn</groupId>
+      <artifactId>nashorn-core</artifactId>
+      <version>15.7</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.openjdk.asmtools</groupId>
+      <artifactId>asmtools-core</artifactId>
+      <version>7.0.b10-ea</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
   <build>
     <plugins>
@@ -32,6 +44,7 @@
         <configuration>
           <testIncludes>
             <testInclude>openjdk/*.java</testInclude>
+            <testInclude>junit5/test/jdk/java/util/stream/test/org/openjdk/tests/java/util/stream/ConcatTest.java</testInclude>
             <testInclude>jdk/test/lib/RandomFactory.java</testInclude>
             <testInclude>junit5/test/jdk/java/math/BigDecimal/*.java</testInclude>
             <testInclude>junit5/test/jdk/java/math/RoundingMode/*.java</testInclude>

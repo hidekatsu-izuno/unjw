@@ -59,6 +59,8 @@
  */
 package test.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.AMPM_OF_DAY;
 import static java.time.temporal.ChronoField.EPOCH_DAY;
 import static java.time.temporal.ChronoField.HOUR_OF_AMPM;
@@ -71,8 +73,6 @@ import static java.time.temporal.ChronoField.NANO_OF_SECOND;
 import static java.time.temporal.ChronoField.OFFSET_SECONDS;
 import static java.time.temporal.ChronoField.SECOND_OF_DAY;
 import static java.util.Locale.US;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNull;
 
 import java.text.ParsePosition;
 import java.time.DateTimeException;
@@ -159,33 +159,33 @@ public class TestDateTimeParsing {
     @org.junit.jupiter.params.provider.MethodSource("data_instantZones")
     public void test_parse_instantZones_ZDT(DateTimeFormatter formatter, String text, ZonedDateTime expected) {
         TemporalAccessor actual = formatter.parse(text);
-        assertEquals(ZonedDateTime.from(actual), expected);
+        ValueAssertions.assertValueEquals(ZonedDateTime.from(actual), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_instantZones")
     public void test_parse_instantZones_LDT(DateTimeFormatter formatter, String text, ZonedDateTime expected) {
         TemporalAccessor actual = formatter.parse(text);
-        assertEquals(LocalDateTime.from(actual), expected.toLocalDateTime());
+        ValueAssertions.assertValueEquals(LocalDateTime.from(actual), expected.toLocalDateTime());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_instantZones")
     public void test_parse_instantZones_Instant(DateTimeFormatter formatter, String text, ZonedDateTime expected) {
         TemporalAccessor actual = formatter.parse(text);
-        assertEquals(Instant.from(actual), expected.toInstant());
+        ValueAssertions.assertValueEquals(Instant.from(actual), expected.toInstant());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_instantZones")
     public void test_parse_instantZones_supported(DateTimeFormatter formatter, String text, ZonedDateTime expected) {
         TemporalAccessor actual = formatter.parse(text);
-        assertEquals(actual.isSupported(INSTANT_SECONDS), true);
-        assertEquals(actual.isSupported(EPOCH_DAY), true);
-        assertEquals(actual.isSupported(SECOND_OF_DAY), true);
-        assertEquals(actual.isSupported(NANO_OF_SECOND), true);
-        assertEquals(actual.isSupported(MICRO_OF_SECOND), true);
-        assertEquals(actual.isSupported(MILLI_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(actual.isSupported(INSTANT_SECONDS), true);
+        ValueAssertions.assertValueEquals(actual.isSupported(EPOCH_DAY), true);
+        ValueAssertions.assertValueEquals(actual.isSupported(SECOND_OF_DAY), true);
+        ValueAssertions.assertValueEquals(actual.isSupported(NANO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(actual.isSupported(MICRO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(actual.isSupported(MILLI_OF_SECOND), true);
     }
 
     //-----------------------------------------------------------------------
@@ -201,7 +201,7 @@ public class TestDateTimeParsing {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_instantNoZone")
     public void test_parse_instantNoZone_ZDT(DateTimeFormatter formatter, String text, Instant expected) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             TemporalAccessor actual = formatter.parse(text);
             ZonedDateTime.from(actual);
         });
@@ -210,7 +210,7 @@ public class TestDateTimeParsing {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_instantNoZone")
     public void test_parse_instantNoZone_LDT(DateTimeFormatter formatter, String text, Instant expected) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             TemporalAccessor actual = formatter.parse(text);
             LocalDateTime.from(actual);
         });
@@ -220,26 +220,26 @@ public class TestDateTimeParsing {
     @org.junit.jupiter.params.provider.MethodSource("data_instantNoZone")
     public void test_parse_instantNoZone_Instant(DateTimeFormatter formatter, String text, Instant expected) {
         TemporalAccessor actual = formatter.parse(text);
-        assertEquals(Instant.from(actual), expected);
+        ValueAssertions.assertValueEquals(Instant.from(actual), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_instantNoZone")
     public void test_parse_instantNoZone_supported(DateTimeFormatter formatter, String text, Instant expected) {
         TemporalAccessor actual = formatter.parse(text);
-        assertEquals(actual.isSupported(INSTANT_SECONDS), true);
-        assertEquals(actual.isSupported(EPOCH_DAY), false);
-        assertEquals(actual.isSupported(SECOND_OF_DAY), false);
-        assertEquals(actual.isSupported(NANO_OF_SECOND), true);
-        assertEquals(actual.isSupported(MICRO_OF_SECOND), true);
-        assertEquals(actual.isSupported(MILLI_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(actual.isSupported(INSTANT_SECONDS), true);
+        ValueAssertions.assertValueEquals(actual.isSupported(EPOCH_DAY), false);
+        ValueAssertions.assertValueEquals(actual.isSupported(SECOND_OF_DAY), false);
+        ValueAssertions.assertValueEquals(actual.isSupported(NANO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(actual.isSupported(MICRO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(actual.isSupported(MILLI_OF_SECOND), true);
     }
 
     // Bug 8223773: validation check for the range of HourOfAmPm in SMART mode.
     // Should throw a DateTimeParseException, as 12 is out of range for HourOfAmPm.
     @org.junit.jupiter.api.Test
     public void test_validateHourOfAmPm() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             try {
                 new DateTimeFormatterBuilder()
                     .appendValue(HOUR_OF_AMPM,2)
@@ -273,14 +273,14 @@ public class TestDateTimeParsing {
             .optionalEnd()
             .toFormatter(Locale.ROOT)
             .toFormat();
-        assertNull(f.parseObject("17-30", new ParsePosition(0)));
+        Assertions.assertNull(f.parseObject("17-30", new ParsePosition(0)));
     }
 
     // Checks ::toFormat().parseObject(text, pos) do not throw IOOBE
     @org.junit.jupiter.api.Test
     public void test_toFormat_2arg_null_return_on_IOOBE() {
         var date = "2023-11-13";
-        assertNull(DateTimeFormatter.ISO_LOCAL_DATE
+        Assertions.assertNull(DateTimeFormatter.ISO_LOCAL_DATE
                 .toFormat()
                 .parseObject(date, new ParsePosition(date.length() + 1)));
     }

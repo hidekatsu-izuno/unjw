@@ -24,7 +24,6 @@ package com.sun.ts.tests.el.api.jakarta_el.elprocessor;
 import com.sun.ts.lib.harness.Fault;
 import com.sun.ts.tests.common.base.ServiceEETest;
 import com.sun.ts.lib.harness.SetupException;
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.lib.util.TestUtil;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.el.common.util.ELTestUtil;
@@ -133,11 +132,6 @@ public class ELClientJspTest extends ServiceEETest {
 
   private Properties testProps;
 
-  public static void main(String[] args) {
-    ELClientJspTest theTests = new ELClientJspTest();
-    Status s = theTests.run(args, System.out, System.err);
-    s.exit();
-  }
 
   public void setup(String[] args, Properties p) throws Exception {
     this.testProps = p;

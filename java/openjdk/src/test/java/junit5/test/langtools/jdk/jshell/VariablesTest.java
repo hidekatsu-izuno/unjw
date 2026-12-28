@@ -33,6 +33,8 @@
  * @run testng VariablesTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
@@ -50,8 +52,6 @@ import jdk.jshell.SnippetEvent;
 import static java.util.stream.Collectors.toList;
 import static jdk.jshell.Snippet.Status.*;
 import static jdk.jshell.Snippet.SubKind.VAR_DECLARATION_SUBKIND;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 
 public class VariablesTest extends KullaTesting {
@@ -64,7 +64,7 @@ public class VariablesTest extends KullaTesting {
     private void badVarValue(VarSnippet key) {
         try {
             getState().varValue(key);
-            fail("Expected exception for: " + key.source());
+            Assertions.fail("Expected exception for: " + key.source());
         } catch (IllegalArgumentException e) {
             // ok
         }
@@ -146,7 +146,7 @@ public class VariablesTest extends KullaTesting {
     @org.junit.jupiter.api.Test
     public void variablesArray() {
         VarSnippet sn = varKey(assertEval("int[] a = new int[12];"));
-        assertEquals(sn.typeName(), "int[]");
+        ValueAssertions.assertValueEquals(sn.typeName(), "int[]");
         assertEval("int len = a.length;", "12");
         assertVariables(variable("int[]", "a"), variable("int", "len"));
         assertActiveKeys();
@@ -155,7 +155,7 @@ public class VariablesTest extends KullaTesting {
     @org.junit.jupiter.api.Test
     public void variablesArrayOld() {
         VarSnippet sn = varKey(assertEval("int a[] = new int[12];"));
-        assertEquals(sn.typeName(), "int[]");
+        ValueAssertions.assertValueEquals(sn.typeName(), "int[]");
         assertEval("int len = a.length;", "12");
         assertVariables(variable("int[]", "a"), variable("int", "len"));
         assertActiveKeys();
@@ -361,10 +361,10 @@ public class VariablesTest extends KullaTesting {
                 ste(key, VALID, OVERWRITTEN, false, MAIN_SNIPPET)));
         //assertEquals(getState().source(snippet), src);
         //assertEquals(snippet, undefKey);
-        assertEquals(getState().status(undefKey), RECOVERABLE_NOT_DEFINED);
+        ValueAssertions.assertValueEquals(getState().status(undefKey), RECOVERABLE_NOT_DEFINED);
         List<String> unr = getState().unresolvedDependencies((VarSnippet) undefKey).collect(toList());
-        assertEquals(unr.size(), 1);
-        assertEquals(unr.get(0), "class undefined");
+        ValueAssertions.assertValueEquals(unr.size(), 1);
+        ValueAssertions.assertValueEquals(unr.get(0), "class undefined");
         assertVariables(variable("undefined", "d"));
     }
 
@@ -580,13 +580,13 @@ public class VariablesTest extends KullaTesting {
 
     private VarSnippet assertVarDeclNoInit(String typeName, String name, String dvalue, STEInfo mainInfo, STEInfo... updates) {
         VarSnippet vs = varKey(assertEval(typeName + " " + name + ";", dvalue, mainInfo, updates));
-        assertEquals(vs.typeName(), typeName);
+        ValueAssertions.assertValueEquals(vs.typeName(), typeName);
         assertEval(name, dvalue, added(VALID));
         return vs;
     }
 
     private void assertVarDisplayName(String var, String typeName) {
-        assertEquals(varKey(assertEval(var)).typeName(), typeName);
+        ValueAssertions.assertValueEquals(varKey(assertEval(var)).typeName(), typeName);
     }
 
     @org.junit.jupiter.api.BeforeEach

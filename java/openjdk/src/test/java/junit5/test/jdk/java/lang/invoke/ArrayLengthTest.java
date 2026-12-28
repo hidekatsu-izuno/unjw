@@ -29,9 +29,7 @@ package test.java.lang.invoke;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 
-import static org.testng.AssertJUnit.*;
 
-import org.testng.annotations.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ArrayLengthTest {
@@ -56,10 +54,10 @@ public class ArrayLengthTest {
     @org.junit.jupiter.params.provider.MethodSource("arrayClasses")
     public void testArrayLength(Class<?> arrayClass) throws Throwable {
         MethodHandle arrayLength = MethodHandles.arrayLength(arrayClass);
-        assertEquals(int.class, arrayLength.type().returnType());
-        assertEquals(arrayClass, arrayLength.type().parameterType(0));
+        org.junit.jupiter.api.Assertions.assertEquals(int.class, arrayLength.type().returnType());
+        org.junit.jupiter.api.Assertions.assertEquals(arrayClass, arrayLength.type().parameterType(0));
         Object array = MethodHandles.arrayConstructor(arrayClass).invoke(10);
-        assertEquals(10, arrayLength.invoke(array));
+        org.junit.jupiter.api.Assertions.assertEquals(10, arrayLength.invoke(array));
     }
 
     @org.junit.jupiter.params.ParameterizedTest

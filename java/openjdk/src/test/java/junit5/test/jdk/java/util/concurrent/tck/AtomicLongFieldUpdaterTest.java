@@ -33,10 +33,10 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.concurrent.atomic.AtomicLongFieldUpdater;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 public class AtomicLongFieldUpdaterTest extends JSR166TestCase {
     volatile long x = 0;
@@ -44,12 +44,6 @@ public class AtomicLongFieldUpdaterTest extends JSR166TestCase {
     private volatile long privateField;
     long w;
     float z;
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-    public static Test suite() {
-        return new TestSuite(AtomicLongFieldUpdaterTest.class);
-    }
 
     AtomicLongFieldUpdater<AtomicLongFieldUpdaterTest> updaterFor(String fieldName) {
         return AtomicLongFieldUpdater.newUpdater

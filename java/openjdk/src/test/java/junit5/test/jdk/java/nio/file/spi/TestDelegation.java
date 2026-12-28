@@ -35,7 +35,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import static org.testng.AssertJUnit.assertEquals;
 
 /**
  * @test
@@ -144,10 +143,10 @@ public class TestDelegation {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("testExists")
     public void testExists(Path p, boolean exists) {
-        assertEquals(Files.exists(p), exists);
+        org.junit.jupiter.api.Assertions.assertEquals(Files.exists(p), exists);
         // We should only have called exists once
-        assertEquals(1, myProvider.findCall("exists").size());
-        assertEquals(0, myProvider.findCall("readAttributesIfExists").size());
+        org.junit.jupiter.api.Assertions.assertEquals(1, myProvider.findCall("exists").size());
+        org.junit.jupiter.api.Assertions.assertEquals(0, myProvider.findCall("readAttributesIfExists").size());
     }
 
     /**
@@ -160,10 +159,10 @@ public class TestDelegation {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("testIsDirectory")
     public void testIsDirectory(Path p, boolean isDir) {
-        assertEquals(Files.isDirectory(p), isDir);
+        org.junit.jupiter.api.Assertions.assertEquals(Files.isDirectory(p), isDir);
         // We should only have called readAttributesIfExists once
-        assertEquals(0, myProvider.findCall("exists").size());
-        assertEquals(1, myProvider.findCall("readAttributesIfExists").size());
+        org.junit.jupiter.api.Assertions.assertEquals(0, myProvider.findCall("exists").size());
+        org.junit.jupiter.api.Assertions.assertEquals(1, myProvider.findCall("readAttributesIfExists").size());
     }
 
     /**
@@ -176,10 +175,10 @@ public class TestDelegation {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("testIsRegularFile")
     public void testIsRegularFile(Path p, boolean isFile) {
-        assertEquals(Files.isRegularFile(p), isFile);
+        org.junit.jupiter.api.Assertions.assertEquals(Files.isRegularFile(p), isFile);
         // We should only have called readAttributesIfExists once
-        assertEquals(0, myProvider.findCall("exists").size());
-        assertEquals(1, myProvider.findCall("readAttributesIfExists").size());
+        org.junit.jupiter.api.Assertions.assertEquals(0, myProvider.findCall("exists").size());
+        org.junit.jupiter.api.Assertions.assertEquals(1, myProvider.findCall("readAttributesIfExists").size());
     }
 
     /**

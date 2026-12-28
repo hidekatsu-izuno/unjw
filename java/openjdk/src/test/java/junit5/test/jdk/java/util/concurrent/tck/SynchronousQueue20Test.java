@@ -33,7 +33,8 @@
  * Pat Fisher, Mike Judd.
  */
 
-import junit.framework.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.Collections;
 import java.util.Map;
@@ -43,14 +44,6 @@ import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.TimeUnit;
 
 public class SynchronousQueue20Test extends JSR166TestCase {
-
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-
-    public static Test suite() {
-        return newTestSuite(SynchronousQueue20Test.class);
-    }
 
     @org.junit.jupiter.api.Test
     public void testFairDoesntLeak() throws InterruptedException {

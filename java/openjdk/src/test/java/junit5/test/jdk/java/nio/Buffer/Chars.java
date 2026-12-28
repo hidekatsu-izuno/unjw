@@ -29,6 +29,7 @@
  * @key randomness
  */
 
+import openjdk.ValueAssertions;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.CharBuffer;
@@ -39,7 +40,6 @@ import java.util.Random;
 
 
 
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class Chars {
@@ -134,7 +134,7 @@ public class Chars {
     public void testChars(String type, CharBuffer cb) {
         System.out.format("%s position=%d, limit=%d%n", type, cb.position(), cb.limit());
         int expected = intSum(cb);
-        assertEquals(cb.chars().sum(), expected);
-        assertEquals(cb.chars().parallel().sum(), expected);
+        ValueAssertions.assertValueEquals(cb.chars().sum(), expected);
+        ValueAssertions.assertValueEquals(cb.chars().parallel().sum(), expected);
     }
 }

@@ -33,6 +33,8 @@
  * @run testng/othervm/timeout=900 -Xmx12G ReadXBytes
  * @key randomness
  */
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FilterInputStream;
@@ -54,12 +56,6 @@ import static java.nio.file.StandardOpenOption.*;
 
 import jdk.test.lib.RandomFactory;
 
-import org.testng.Assert;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 
 
@@ -173,7 +169,7 @@ public class ReadXBytes {
                     } else {
                         InputStream fis2 = new FileInputStream(file.toFile());
                         ch = Channels.newChannel(new FilterInputStream(fis2) {});
-                        assertFalse(ch instanceof SeekableByteChannel);
+                        Assertions.assertFalse(ch instanceof SeekableByteChannel);
                     }
                     try (InputStream cis = Channels.newInputStream(ch)) {
                         f.test(length, cis, fis);
@@ -193,8 +189,8 @@ public class ReadXBytes {
         edgeTest(0L, (length) -> createFile(length),
             (length, cis) -> {
                 byte[] bytes = cis.readAllBytes();
-                assertNotNull(bytes);
-                assertEquals(bytes.length, 0L);
+                Assertions.assertNotNull(bytes);
+                ValueAssertions.assertValueEquals(bytes.length, 0L);
             }
         );
     }
@@ -206,8 +202,8 @@ public class ReadXBytes {
             (length, cis) -> {
                 cis.skipNBytes(length);
                 byte[] bytes = cis.readAllBytes();
-                assertNotNull(bytes);
-                assertEquals(bytes.length, 0);
+                Assertions.assertNotNull(bytes);
+                ValueAssertions.assertValueEquals(bytes.length, 0);
             }
         );
     }
@@ -218,10 +214,10 @@ public class ReadXBytes {
         dataTest(BIG_LENGTH, (length) -> createFileWithRandomContent(length),
             (length, cis, fis) -> {
                 byte[] cisBytes = cis.readAllBytes();
-                assertNotNull(cisBytes);
-                assertEquals(cisBytes.length, (long)length);
+                Assertions.assertNotNull(cisBytes);
+                ValueAssertions.assertValueEquals(cisBytes.length, (long)length);
                 byte[] fisBytes = fis.readAllBytes();
-                assertEquals(cisBytes, fisBytes);
+                ValueAssertions.assertValueEquals(cisBytes, fisBytes);
             }
         );
     }
@@ -231,7 +227,7 @@ public class ReadXBytes {
     public void readAllBytesFromBeyondMaxLengthFile() throws IOException {
         dataTest(HUGE_LENGTH, (length) -> createFile(length),
             (length, cis, fis) -> {
-                assertThrows(OutOfMemoryError.class,
+                Assertions.assertThrows(OutOfMemoryError.class,
                              () -> {cis.readAllBytes();});
             }
         );
@@ -258,11 +254,11 @@ public class ReadXBytes {
                 long position = RAND.nextInt(Math.toIntExact(length));
                 cis.skipNBytes(position);
                 byte[] cisBytes = cis.readAllBytes();
-                assertNotNull(cisBytes);
-                assertEquals(cisBytes.length, length - position);
+                Assertions.assertNotNull(cisBytes);
+                ValueAssertions.assertValueEquals(cisBytes.length, length - position);
                 fis.skipNBytes(position);
                 byte[] fisBytes = fis.readAllBytes();
-                assertEquals(cisBytes, fisBytes);
+                ValueAssertions.assertValueEquals(cisBytes, fisBytes);
             }
         );
     }
@@ -274,7 +270,7 @@ public class ReadXBytes {
     public void readNBytesWithNegativeLength() throws IOException {
         edgeTest(0L, (length) -> createFile(length),
             (length, cis) -> {
-                assertThrows(IllegalArgumentException.class,
+                Assertions.assertThrows(IllegalArgumentException.class,
                              () -> {cis.readNBytes(-1);});
             }
         );
@@ -286,8 +282,8 @@ public class ReadXBytes {
         edgeTest(0L, (length) -> createFile(length),
             (length, cis) -> {
                 byte[] bytes = cis.readNBytes(1);
-                assertNotNull(bytes);
-                assertEquals(bytes.length, 0);
+                Assertions.assertNotNull(bytes);
+                ValueAssertions.assertValueEquals(bytes.length, 0);
             }
         );
     }
@@ -299,8 +295,8 @@ public class ReadXBytes {
             (length, cis) -> {
                 cis.skipNBytes(length);
                 byte[] bytes = cis.readNBytes(1);
-                assertNotNull(bytes);
-                assertEquals(bytes.length, 0);
+                Assertions.assertNotNull(bytes);
+                ValueAssertions.assertValueEquals(bytes.length, 0);
             }
         );
     }
@@ -311,10 +307,10 @@ public class ReadXBytes {
         dataTest(BIG_LENGTH, (length) -> createFileWithRandomContent(length),
             (length, cis, fis) -> {
                 byte[] cisBytes = cis.readNBytes(BIG_LENGTH);
-                assertNotNull(cisBytes);
-                assertEquals(cisBytes.length, (long)length);
+                Assertions.assertNotNull(cisBytes);
+                ValueAssertions.assertValueEquals(cisBytes.length, (long)length);
                 byte[] fisBytes = fis.readNBytes(BIG_LENGTH);
-                assertEquals(cisBytes, fisBytes);
+                ValueAssertions.assertValueEquals(cisBytes, fisBytes);
             }
         );
     }
@@ -324,15 +320,15 @@ public class ReadXBytes {
     public void readNBytesFromBeyondMaxLengthFile() throws IOException {
         dataTest(HUGE_LENGTH, (length) -> createFileWithRandomContent(length),
             (length, cis, fis) -> {
-                assertTrue(BIG_LENGTH < length, length + " >= " + HUGE_LENGTH);
+                Assertions.assertTrue(BIG_LENGTH < length, length + " >= " + HUGE_LENGTH);
                 int n = Math.toIntExact(length - BIG_LENGTH);
                 cis.skipNBytes(BIG_LENGTH);
                 byte[] cisBytes = cis.readNBytes(n);
-                assertNotNull(cisBytes);
-                assertEquals(cisBytes.length, n);
+                Assertions.assertNotNull(cisBytes);
+                ValueAssertions.assertValueEquals(cisBytes.length, n);
                 fis.skipNBytes(BIG_LENGTH);
                 byte[] fisBytes = fis.readNBytes(n);
-                assertEquals(cisBytes, fisBytes);
+                ValueAssertions.assertValueEquals(cisBytes, fisBytes);
             }
         );
     }
@@ -348,11 +344,11 @@ public class ReadXBytes {
                 int n = RAND.nextInt(ilen - position);
                 cis.skipNBytes(position);
                 byte[] cisBytes = cis.readNBytes(n);
-                assertNotNull(cisBytes);
-                assertEquals(cisBytes.length, n);
+                Assertions.assertNotNull(cisBytes);
+                ValueAssertions.assertValueEquals(cisBytes.length, n);
                 fis.skipNBytes(position);
                 byte[] fisBytes = fis.readNBytes(n);
-                assertEquals(cisBytes, fisBytes);
+                ValueAssertions.assertValueEquals(cisBytes, fisBytes);
             }
         );
     }

@@ -25,6 +25,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -34,7 +36,6 @@ import java.nio.channels.ClosedChannelException;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
 
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -65,8 +66,8 @@ public class ReadWriteAfterClose {
         SocketChannel sc = SocketChannel.open(saddr);
         sc.close();
         ByteBuffer bufWrite = ByteBuffer.allocate(bufCapacity);
-        Throwable ex = expectThrows(CCE, () -> sc.write(bufWrite));
-        assertEquals(ex.getClass(), CCE);
+        Throwable ex = Assertions.assertThrows(CCE, () -> sc.write(bufWrite));
+        ValueAssertions.assertValueEquals(ex.getClass(), CCE);
     }
 
     @org.junit.jupiter.api.Test
@@ -74,8 +75,8 @@ public class ReadWriteAfterClose {
         SocketChannel sc = SocketChannel.open(saddr);
         sc.close();
         ByteBuffer[] bufArrayWrite = allocateBufArray();
-        Throwable ex = expectThrows(CCE, () -> sc.write(bufArrayWrite));
-        assertEquals(ex.getClass(), CCE);
+        Throwable ex = Assertions.assertThrows(CCE, () -> sc.write(bufArrayWrite));
+        ValueAssertions.assertValueEquals(ex.getClass(), CCE);
     }
 
     @org.junit.jupiter.api.Test
@@ -83,8 +84,8 @@ public class ReadWriteAfterClose {
         SocketChannel sc = SocketChannel.open(saddr);
         sc.close();
         ByteBuffer[] bufArrayWrite = allocateBufArray();
-        Throwable ex = expectThrows(CCE, () -> sc.write(bufArrayWrite, 0, bufArraySize));
-        assertEquals(ex.getClass(), CCE);
+        Throwable ex = Assertions.assertThrows(CCE, () -> sc.write(bufArrayWrite, 0, bufArraySize));
+        ValueAssertions.assertValueEquals(ex.getClass(), CCE);
     }
 
     @org.junit.jupiter.api.Test
@@ -92,8 +93,8 @@ public class ReadWriteAfterClose {
         SocketChannel sc = SocketChannel.open(saddr);
         sc.close();
         ByteBuffer dst = ByteBuffer.allocate(bufCapacity);
-        Throwable ex = expectThrows(CCE, () -> sc.read(dst));
-        assertEquals(ex.getClass(), CCE);
+        Throwable ex = Assertions.assertThrows(CCE, () -> sc.read(dst));
+        ValueAssertions.assertValueEquals(ex.getClass(), CCE);
     }
 
     @org.junit.jupiter.api.Test
@@ -101,8 +102,8 @@ public class ReadWriteAfterClose {
         SocketChannel sc = SocketChannel.open(saddr);
         sc.close();
         ByteBuffer[] dstArray = allocateBufArray();
-        Throwable ex = expectThrows(CCE, () -> sc.read(dstArray));
-        assertEquals(ex.getClass(), CCE);
+        Throwable ex = Assertions.assertThrows(CCE, () -> sc.read(dstArray));
+        ValueAssertions.assertValueEquals(ex.getClass(), CCE);
     }
 
     @org.junit.jupiter.api.Test
@@ -110,8 +111,8 @@ public class ReadWriteAfterClose {
         SocketChannel sc = SocketChannel.open(saddr);
         sc.close();
         ByteBuffer[] dstArray = allocateBufArray();
-        Throwable ex = expectThrows(CCE, () -> sc.read(dstArray, 0, bufArraySize));
-        assertEquals(ex.getClass(), CCE);
+        Throwable ex = Assertions.assertThrows(CCE, () -> sc.read(dstArray, 0, bufArraySize));
+        ValueAssertions.assertValueEquals(ex.getClass(), CCE);
     }
 
     public ByteBuffer[] allocateBufArray() {

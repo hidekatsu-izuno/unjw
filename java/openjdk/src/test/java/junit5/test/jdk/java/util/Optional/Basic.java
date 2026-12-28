@@ -29,6 +29,8 @@
  * @run testng Basic
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
@@ -36,7 +38,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static java.util.stream.Collectors.toList;
 
-import static org.testng.Assert.*;
 
 
 public class Basic {
@@ -45,33 +46,33 @@ public class Basic {
      * Checks a block of assertions over an empty Optional.
      */
     void checkEmpty(Optional<String> empty) {
-        assertTrue(empty.equals(Optional.empty()));
-        assertTrue(Optional.empty().equals(empty));
-        assertFalse(empty.equals(Optional.of("unexpected")));
-        assertFalse(Optional.of("unexpected").equals(empty));
-        assertFalse(empty.equals("unexpected"));
+        Assertions.assertTrue(empty.equals(Optional.empty()));
+        Assertions.assertTrue(Optional.empty().equals(empty));
+        Assertions.assertFalse(empty.equals(Optional.of("unexpected")));
+        Assertions.assertFalse(Optional.of("unexpected").equals(empty));
+        Assertions.assertFalse(empty.equals("unexpected"));
 
-        assertFalse(empty.isPresent());
-        assertTrue(empty.isEmpty());
-        assertEquals(empty.hashCode(), 0);
-        assertEquals(empty.orElse("x"), "x");
-        assertEquals(empty.orElseGet(() -> "y"), "y");
+        Assertions.assertFalse(empty.isPresent());
+        Assertions.assertTrue(empty.isEmpty());
+        ValueAssertions.assertValueEquals(empty.hashCode(), 0);
+        ValueAssertions.assertValueEquals(empty.orElse("x"), "x");
+        ValueAssertions.assertValueEquals(empty.orElseGet(() -> "y"), "y");
 
-        assertThrows(NoSuchElementException.class, () -> empty.get());
-        assertThrows(NoSuchElementException.class, () -> empty.orElseThrow());
-        assertThrows(ObscureException.class,       () -> empty.orElseThrow(ObscureException::new));
+        Assertions.assertThrows(NoSuchElementException.class, () -> empty.get());
+        Assertions.assertThrows(NoSuchElementException.class, () -> empty.orElseThrow());
+        Assertions.assertThrows(ObscureException.class,       () -> empty.orElseThrow(ObscureException::new));
 
         var b = new AtomicBoolean();
         empty.ifPresent(s -> b.set(true));
-        assertFalse(b.get());
+        Assertions.assertFalse(b.get());
 
         var b1 = new AtomicBoolean(false);
         var b2 = new AtomicBoolean(false);
         empty.ifPresentOrElse(s -> b1.set(true), () -> b2.set(true));
-        assertFalse(b1.get());
-        assertTrue(b2.get());
+        Assertions.assertFalse(b1.get());
+        Assertions.assertTrue(b2.get());
 
-        assertEquals(empty.toString(), "Optional.empty");
+        ValueAssertions.assertValueEquals(empty.toString(), "Optional.empty");
     }
 
     /**
@@ -79,35 +80,35 @@ public class Basic {
      * have a particular value present.
      */
     void checkPresent(Optional<String> opt, String expected) {
-        assertFalse(opt.equals(Optional.empty()));
-        assertFalse(Optional.empty().equals(opt));
-        assertTrue(opt.equals(Optional.of(expected)));
-        assertTrue(Optional.of(expected).equals(opt));
-        assertFalse(opt.equals(Optional.of("unexpected")));
-        assertFalse(Optional.of("unexpected").equals(opt));
-        assertFalse(opt.equals("unexpected"));
+        Assertions.assertFalse(opt.equals(Optional.empty()));
+        Assertions.assertFalse(Optional.empty().equals(opt));
+        Assertions.assertTrue(opt.equals(Optional.of(expected)));
+        Assertions.assertTrue(Optional.of(expected).equals(opt));
+        Assertions.assertFalse(opt.equals(Optional.of("unexpected")));
+        Assertions.assertFalse(Optional.of("unexpected").equals(opt));
+        Assertions.assertFalse(opt.equals("unexpected"));
 
-        assertTrue(opt.isPresent());
-        assertFalse(opt.isEmpty());
-        assertEquals(opt.hashCode(), expected.hashCode());
-        assertEquals(opt.orElse("unexpected"), expected);
-        assertEquals(opt.orElseGet(() -> "unexpected"), expected);
+        Assertions.assertTrue(opt.isPresent());
+        Assertions.assertFalse(opt.isEmpty());
+        ValueAssertions.assertValueEquals(opt.hashCode(), expected.hashCode());
+        ValueAssertions.assertValueEquals(opt.orElse("unexpected"), expected);
+        ValueAssertions.assertValueEquals(opt.orElseGet(() -> "unexpected"), expected);
 
-        assertEquals(opt.get(), expected);
-        assertEquals(opt.orElseThrow(), expected);
-        assertEquals(opt.orElseThrow(ObscureException::new), expected);
+        ValueAssertions.assertValueEquals(opt.get(), expected);
+        ValueAssertions.assertValueEquals(opt.orElseThrow(), expected);
+        ValueAssertions.assertValueEquals(opt.orElseThrow(ObscureException::new), expected);
 
         var b = new AtomicBoolean(false);
         opt.ifPresent(s -> b.set(true));
-        assertTrue(b.get());
+        Assertions.assertTrue(b.get());
 
         var b1 = new AtomicBoolean(false);
         var b2 = new AtomicBoolean(false);
         opt.ifPresentOrElse(s -> b1.set(true), () -> b2.set(true));
-        assertTrue(b1.get());
-        assertFalse(b2.get());
+        Assertions.assertTrue(b1.get());
+        Assertions.assertFalse(b2.get());
 
-        assertEquals(opt.toString(), "Optional[" + expected + "]");
+        ValueAssertions.assertValueEquals(opt.toString(), "Optional[" + expected + "]");
     }
 
     @org.junit.jupiter.api.Test
@@ -117,7 +118,7 @@ public class Basic {
 
     @org.junit.jupiter.api.Test
     public void testOfNull() {
-        assertThrows(NullPointerException.class, () -> Optional.of(null));
+        Assertions.assertThrows(NullPointerException.class, () -> Optional.of(null));
     }
 
     @org.junit.jupiter.api.Test
@@ -137,7 +138,7 @@ public class Basic {
 
     @org.junit.jupiter.api.Test
     public void testFilterEmpty() {
-        checkEmpty(Optional.<String>empty().filter(s -> { fail(); return true; }));
+        checkEmpty(Optional.<String>empty().filter(s -> { Assertions.fail(); return true; }));
     }
 
     @org.junit.jupiter.api.Test
@@ -152,7 +153,7 @@ public class Basic {
 
     @org.junit.jupiter.api.Test
     public void testMapEmpty() {
-        checkEmpty(Optional.empty().map(s -> { fail(); return ""; }));
+        checkEmpty(Optional.empty().map(s -> { Assertions.fail(); return ""; }));
     }
 
     @org.junit.jupiter.api.Test
@@ -162,19 +163,19 @@ public class Basic {
 
     @org.junit.jupiter.api.Test
     public void testFlatMapEmpty() {
-        checkEmpty(Optional.empty().flatMap(s -> { fail(); return Optional.of(""); }));
+        checkEmpty(Optional.empty().flatMap(s -> { Assertions.fail(); return Optional.of(""); }));
     }
 
     @org.junit.jupiter.api.Test
     public void testFlatMapPresentReturnEmpty() {
         checkEmpty(Optional.of("xyzzy")
-                           .flatMap(s -> { assertEquals(s, "xyzzy"); return Optional.empty(); }));
+                           .flatMap(s -> { ValueAssertions.assertValueEquals(s, "xyzzy"); return Optional.empty(); }));
     }
 
     @org.junit.jupiter.api.Test
     public void testFlatMapPresentReturnPresent() {
         checkPresent(Optional.of("xyzzy")
-                             .flatMap(s -> { assertEquals(s, "xyzzy"); return Optional.of("plugh"); }),
+                             .flatMap(s -> { ValueAssertions.assertValueEquals(s, "xyzzy"); return Optional.of("plugh"); }),
                      "plugh");
     }
 
@@ -190,16 +191,16 @@ public class Basic {
 
     @org.junit.jupiter.api.Test
     public void testOrPresentDontCare() {
-        checkPresent(Optional.of("xyzzy").or(() -> { fail(); return Optional.of("plugh"); }), "xyzzy");
+        checkPresent(Optional.of("xyzzy").or(() -> { Assertions.fail(); return Optional.of("plugh"); }), "xyzzy");
     }
 
     @org.junit.jupiter.api.Test
     public void testStreamEmpty() {
-        assertEquals(Optional.empty().stream().collect(toList()), List.of());
+        ValueAssertions.assertValueEquals(Optional.empty().stream().collect(toList()), List.of());
     }
 
     @org.junit.jupiter.api.Test
     public void testStreamPresent() {
-        assertEquals(Optional.of("xyzzy").stream().collect(toList()), List.of("xyzzy"));
+        ValueAssertions.assertValueEquals(Optional.of("xyzzy").stream().collect(toList()), List.of("xyzzy"));
     }
 }

@@ -39,7 +39,6 @@ import org.netbeans.jemmy.operators.JTextFieldOperator;
 
 
 
-import static org.testng.AssertJUnit.*;
 
 
 /*

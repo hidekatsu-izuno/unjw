@@ -32,6 +32,8 @@
  * @run testng TestWindowsAArch64CallArranger
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
@@ -52,9 +54,6 @@ import static jdk.internal.foreign.abi.Binding.*;
 import static jdk.internal.foreign.abi.aarch64.AArch64Architecture.*;
 import static jdk.internal.foreign.abi.aarch64.AArch64Architecture.Regs.*;
 import static platform.PlatformLayouts.AArch64.*;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 public class TestWindowsAArch64CallArranger extends CallArrangerTestBase {
 
@@ -67,10 +66,10 @@ public class TestWindowsAArch64CallArranger extends CallArrangerTestBase {
         FunctionDescriptor fd = FunctionDescriptor.ofVoid(C_INT, C_INT, C_FLOAT, C_DOUBLE);
         CallArranger.Bindings bindings = CallArranger.WINDOWS.getBindings(mt, fd, false);
 
-        assertFalse(bindings.isInMemoryReturn());
+        Assertions.assertFalse(bindings.isInMemoryReturn());
         CallingSequence callingSequence = bindings.callingSequence();
-        assertEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
-        assertEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
+        ValueAssertions.assertValueEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
+        ValueAssertions.assertValueEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
 
         checkArgumentBindings(callingSequence, new Binding[][]{
             { unboxAddress(), vmStore(TARGET_ADDRESS_STORAGE, long.class) },
@@ -90,10 +89,10 @@ public class TestWindowsAArch64CallArranger extends CallArrangerTestBase {
         FunctionDescriptor fdExpected = FunctionDescriptor.ofVoid(ADDRESS, C_INT, C_INT, C_FLOAT, C_DOUBLE);
         CallArranger.Bindings bindings = CallArranger.WINDOWS.getBindings(mt, fd, false, LinkerOptions.forDowncall(fd, firstVariadicArg(1)));
 
-        assertFalse(bindings.isInMemoryReturn());
+        Assertions.assertFalse(bindings.isInMemoryReturn());
         CallingSequence callingSequence = bindings.callingSequence();
-        assertEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
-        assertEquals(callingSequence.functionDesc(), fdExpected);
+        ValueAssertions.assertValueEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
+        ValueAssertions.assertValueEquals(callingSequence.functionDesc(), fdExpected);
 
         checkArgumentBindings(callingSequence, new Binding[][]{
             { unboxAddress(), vmStore(TARGET_ADDRESS_STORAGE, long.class) },
@@ -116,10 +115,10 @@ public class TestWindowsAArch64CallArranger extends CallArrangerTestBase {
                                               C_FLOAT, C_FLOAT, C_FLOAT, C_INT);
         CallArranger.Bindings bindings = CallArranger.WINDOWS.getBindings(mt, fd, false);
 
-        assertFalse(bindings.isInMemoryReturn());
+        Assertions.assertFalse(bindings.isInMemoryReturn());
         CallingSequence callingSequence = bindings.callingSequence();
-        assertEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
-        assertEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
+        ValueAssertions.assertValueEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
+        ValueAssertions.assertValueEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
 
         checkArgumentBindings(callingSequence, new Binding[][]{
             { unboxAddress(), vmStore(TARGET_ADDRESS_STORAGE, long.class) },
@@ -150,10 +149,10 @@ public class TestWindowsAArch64CallArranger extends CallArrangerTestBase {
         FunctionDescriptor fdExpected = FunctionDescriptor.ofVoid(ADDRESS, C_DOUBLE, C_INT, C_FLOAT, C_DOUBLE, C_FLOAT, C_FLOAT, C_DOUBLE, C_FLOAT, C_FLOAT, C_FLOAT);
         CallArranger.Bindings bindings = CallArranger.WINDOWS.getBindings(mt, fd, false, LinkerOptions.forDowncall(fd, firstVariadicArg(1)));
 
-        assertFalse(bindings.isInMemoryReturn());
+        Assertions.assertFalse(bindings.isInMemoryReturn());
         CallingSequence callingSequence = bindings.callingSequence();
-        assertEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
-        assertEquals(callingSequence.functionDesc(), fdExpected);
+        ValueAssertions.assertValueEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
+        ValueAssertions.assertValueEquals(callingSequence.functionDesc(), fdExpected);
 
         checkArgumentBindings(callingSequence, new Binding[][]{
             { unboxAddress(), vmStore(TARGET_ADDRESS_STORAGE, long.class) },
@@ -180,10 +179,10 @@ public class TestWindowsAArch64CallArranger extends CallArrangerTestBase {
         FunctionDescriptor fd = FunctionDescriptor.ofVoid(struct, C_INT);
         CallArranger.Bindings bindings = CallArranger.WINDOWS.getBindings(mt, fd, false);
 
-        assertFalse(bindings.isInMemoryReturn());
+        Assertions.assertFalse(bindings.isInMemoryReturn());
         CallingSequence callingSequence = bindings.callingSequence();
-        assertEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
-        assertEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
+        ValueAssertions.assertValueEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
+        ValueAssertions.assertValueEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
 
         checkArgumentBindings(callingSequence, new Binding[][]{
             { unboxAddress(), vmStore(TARGET_ADDRESS_STORAGE, long.class) },
@@ -214,10 +213,10 @@ public class TestWindowsAArch64CallArranger extends CallArrangerTestBase {
         FunctionDescriptor fd = FunctionDescriptor.ofVoid(struct, C_INT);
         CallArranger.Bindings bindings = CallArranger.WINDOWS.getBindings(mt, fd, false, LinkerOptions.forDowncall(fd, firstVariadicArg(0)));
 
-        assertFalse(bindings.isInMemoryReturn());
+        Assertions.assertFalse(bindings.isInMemoryReturn());
         CallingSequence callingSequence = bindings.callingSequence();
-        assertEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
-        assertEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
+        ValueAssertions.assertValueEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
+        ValueAssertions.assertValueEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
 
         checkArgumentBindings(callingSequence, new Binding[][]{
             { unboxAddress(), vmStore(TARGET_ADDRESS_STORAGE, long.class) },
@@ -243,10 +242,10 @@ public class TestWindowsAArch64CallArranger extends CallArrangerTestBase {
         FunctionDescriptor fd = FunctionDescriptor.ofVoid(struct, C_INT);
         CallArranger.Bindings bindings = CallArranger.WINDOWS.getBindings(mt, fd, false);
 
-        assertFalse(bindings.isInMemoryReturn());
+        Assertions.assertFalse(bindings.isInMemoryReturn());
         CallingSequence callingSequence = bindings.callingSequence();
-        assertEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
-        assertEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
+        ValueAssertions.assertValueEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
+        ValueAssertions.assertValueEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
 
         checkArgumentBindings(callingSequence, new Binding[][]{
             { unboxAddress(), vmStore(TARGET_ADDRESS_STORAGE, long.class) },
@@ -272,10 +271,10 @@ public class TestWindowsAArch64CallArranger extends CallArrangerTestBase {
         FunctionDescriptor fd = FunctionDescriptor.ofVoid(struct, C_INT);
         CallArranger.Bindings bindings = CallArranger.WINDOWS.getBindings(mt, fd, false, LinkerOptions.forDowncall(fd, firstVariadicArg(0)));
 
-        assertFalse(bindings.isInMemoryReturn());
+        Assertions.assertFalse(bindings.isInMemoryReturn());
         CallingSequence callingSequence = bindings.callingSequence();
-        assertEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
-        assertEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
+        ValueAssertions.assertValueEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
+        ValueAssertions.assertValueEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
 
         checkArgumentBindings(callingSequence, new Binding[][]{
             { unboxAddress(), vmStore(TARGET_ADDRESS_STORAGE, long.class) },
@@ -301,10 +300,10 @@ public class TestWindowsAArch64CallArranger extends CallArrangerTestBase {
         FunctionDescriptor fd = FunctionDescriptor.ofVoid(struct, C_INT);
         CallArranger.Bindings bindings = CallArranger.WINDOWS.getBindings(mt, fd, false);
 
-        assertFalse(bindings.isInMemoryReturn());
+        Assertions.assertFalse(bindings.isInMemoryReturn());
         CallingSequence callingSequence = bindings.callingSequence();
-        assertEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
-        assertEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
+        ValueAssertions.assertValueEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
+        ValueAssertions.assertValueEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
 
         checkArgumentBindings(callingSequence, new Binding[][]{
             { unboxAddress(), vmStore(TARGET_ADDRESS_STORAGE, long.class) },
@@ -333,10 +332,10 @@ public class TestWindowsAArch64CallArranger extends CallArrangerTestBase {
         FunctionDescriptor fd = FunctionDescriptor.ofVoid(struct, C_INT);
         CallArranger.Bindings bindings = CallArranger.WINDOWS.getBindings(mt, fd, false, LinkerOptions.forDowncall(fd, firstVariadicArg(0)));
 
-        assertFalse(bindings.isInMemoryReturn());
+        Assertions.assertFalse(bindings.isInMemoryReturn());
         CallingSequence callingSequence = bindings.callingSequence();
-        assertEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
-        assertEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
+        ValueAssertions.assertValueEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
+        ValueAssertions.assertValueEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
 
         checkArgumentBindings(callingSequence, new Binding[][]{
             { unboxAddress(), vmStore(TARGET_ADDRESS_STORAGE, long.class) },

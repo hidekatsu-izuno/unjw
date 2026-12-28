@@ -26,7 +26,6 @@ import org.jemmy2ext.JemmyExt;
 import org.jtregext.GuiTestListener;
 import com.sun.swingset3.demos.scrollpane.ScrollPaneDemo;
 import static com.sun.swingset3.demos.scrollpane.ScrollPaneDemo.DEMO_TITLE;
-import static org.testng.AssertJUnit.*;
 
 import javax.swing.ImageIcon;
 import javax.swing.JLabel;
@@ -100,10 +99,9 @@ public class ScrollPaneDemoTest {
             jspo.scrollToBottom();
             int currentValue = jspo.getVerticalScrollBar().getValue();
             System.out.println("Final Value = " + currentValue);
-            assertTrue("Scroll to Bottom of Pane "
+            org.junit.jupiter.api.Assertions.assertTrue(initialVerticalValue < currentValue, "Scroll to Bottom of Pane "
                     + "(initialVerticalValue, actual value: " + initialVerticalValue + " "
-                    + "< currentValue, actual value = " + currentValue + ")",
-                    initialVerticalValue < currentValue);
+                    + "< currentValue, actual value = " + currentValue + ")");
         }
 
         // Check scroll to Top
@@ -111,10 +109,9 @@ public class ScrollPaneDemoTest {
             jspo.scrollToTop();
             int currentValue = jspo.getVerticalScrollBar().getValue();
             System.out.println("Top Scroll Final Value = " + currentValue);
-            assertTrue("Scroll to Top of Pane "
+            org.junit.jupiter.api.Assertions.assertTrue(initialVerticalValue > currentValue, "Scroll to Top of Pane "
                     + "(initialVerticalValue, actual value: " + initialVerticalValue + " "
-                    + "> currentValue, actual value = " + currentValue + ")",
-                    initialVerticalValue > currentValue);
+                    + "> currentValue, actual value = " + currentValue + ")");
         }
 
         // Check scroll to Left
@@ -122,10 +119,9 @@ public class ScrollPaneDemoTest {
             jspo.scrollToLeft();
             int currentValue = jspo.getHorizontalScrollBar().getValue();
             System.out.println("Scroll to Left Final Value = " + currentValue);
-            assertTrue("Scroll to Left of Pane "
+            org.junit.jupiter.api.Assertions.assertTrue(initialHorizontalValue > currentValue, "Scroll to Left of Pane "
                     + "(initialHorizontalValue, actual value: " + initialHorizontalValue + " "
-                    + "> currentValue, actual value = " + currentValue + ")",
-                    initialHorizontalValue > currentValue);
+                    + "> currentValue, actual value = " + currentValue + ")");
         }
 
         // Check scroll to Right
@@ -133,10 +129,9 @@ public class ScrollPaneDemoTest {
             jspo.scrollToRight();
             int currentValue = jspo.getHorizontalScrollBar().getValue();
             System.out.println("Scroll to Right Final Value = " + currentValue);
-            assertTrue("Scroll to Right of Pane "
+            org.junit.jupiter.api.Assertions.assertTrue(initialHorizontalValue < currentValue, "Scroll to Right of Pane "
                     + "(initialHorizontalValue, actual value: " + initialHorizontalValue + " "
-                    + "< currentValue, actual value = " + currentValue + ")",
-                    initialHorizontalValue < currentValue);
+                    + "< currentValue, actual value = " + currentValue + ")");
         }
     }
 

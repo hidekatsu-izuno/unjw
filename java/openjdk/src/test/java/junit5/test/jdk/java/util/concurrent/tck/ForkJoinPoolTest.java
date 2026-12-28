@@ -31,6 +31,8 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.NANOSECONDS;
 
@@ -55,17 +57,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantLock;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 public class ForkJoinPoolTest extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
 
-    public static Test suite() {
-        return new TestSuite(ForkJoinPoolTest.class);
-    }
 
     /*
      * Testing coverage notes:

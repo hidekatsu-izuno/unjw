@@ -31,18 +31,12 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.concurrent.atomic.AtomicReference;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 public class AtomicReference9Test extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-    public static Test suite() {
-        return new TestSuite(AtomicReference9Test.class);
-    }
 
     /**
      * getPlain returns the last value set

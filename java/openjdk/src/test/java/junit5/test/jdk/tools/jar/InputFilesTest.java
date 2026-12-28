@@ -35,11 +35,12 @@
  * @run testng InputFilesTest
  */
 
-import org.testng.Assert;
 
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -89,7 +90,7 @@ public class InputFilesTest {
                 "testfile1" + nl +
                 "testfile2" + nl;
         rm("test.jar test1 test2");
-        Assert.assertEquals(baos.toByteArray(), output.getBytes());
+        ValueAssertions.assertValueEquals(baos.toByteArray(), output.getBytes());
     }
 
     @org.junit.jupiter.api.Test
@@ -107,7 +108,7 @@ public class InputFilesTest {
                 "META-INF/versions/9/testfile3" + nl +
                 "META-INF/versions/9/testfile4" + nl;
         rm("test.jar test1 test2 test3 test4");
-        Assert.assertEquals(baos.toByteArray(), output.getBytes());
+        ValueAssertions.assertValueEquals(baos.toByteArray(), output.getBytes());
     }
 
     @org.junit.jupiter.api.Test
@@ -120,7 +121,7 @@ public class InputFilesTest {
                 "META-INF/MANIFEST.MF" + nl +
                 "test" + nl;
         rm("test.jar test");
-        Assert.assertEquals(baos.toByteArray(), output.getBytes());
+        ValueAssertions.assertValueEquals(baos.toByteArray(), output.getBytes());
     }
 
     @org.junit.jupiter.api.Test
@@ -134,12 +135,12 @@ public class InputFilesTest {
                 "META-INF/MANIFEST.MF" + nl +
                 "test" + nl;
         rm("test.jar a");
-        Assert.assertEquals(baos.toByteArray(), output.getBytes());
+        ValueAssertions.assertValueEquals(baos.toByteArray(), output.getBytes());
     }
 
     @org.junit.jupiter.api.Test
     public void test5() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(ZipException.class, () -> {
+        Assertions.assertThrows(ZipException.class, () -> {
             mkdir("a");
             touch("test a/test");
             onCompletion = () -> rm("test a");
@@ -149,7 +150,7 @@ public class InputFilesTest {
 
     @org.junit.jupiter.api.Test
     public void test6() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(ZipException.class, () -> {
+        Assertions.assertThrows(ZipException.class, () -> {
             mkdir("test1 test2");
             touch("test1/a test2/a");
             onCompletion = () -> rm("test1 test2");
@@ -168,10 +169,10 @@ public class InputFilesTest {
         onCompletion = () -> rm("existingTestFile.txt");
         try {
             jar("cf test.jar existingTestFile.txt nonExistentTestFile.txt");
-            Assert.fail("jar tool unexpectedly completed successfully");
+            Assertions.fail("jar tool unexpectedly completed successfully");
         } catch (IOException e) {
-            Assert.assertEquals(e.getMessage().trim(), "nonExistentTestFile.txt : no such file or directory");
-            Assert.assertTrue(Files.notExists(Path.of("test.jar")), "Jar file should not be created.");
+            ValueAssertions.assertValueEquals(e.getMessage().trim(), "nonExistentTestFile.txt : no such file or directory");
+            Assertions.assertTrue(Files.notExists(Path.of("test.jar")), "Jar file should not be created.");
         }
     }
 
@@ -193,12 +194,12 @@ public class InputFilesTest {
         onCompletion = () -> rm("existingTestFile.txt classes.list");
         try {
             jar("cf test.jar @classes.list");
-            Assert.fail("jar tool unexpectedly completed successfully");
+            Assertions.fail("jar tool unexpectedly completed successfully");
         } catch (IOException e) {
             String msg = e.getMessage().trim();
-            Assert.assertTrue(msg.contains("nonExistentTestFile.txt : no such file or directory"));
-            Assert.assertTrue(msg.trim().contains("nonExistentDirectory : no such file or directory"));
-            Assert.assertTrue(Files.notExists(Path.of("test.jar")), "Jar file should not be created.");
+            Assertions.assertTrue(msg.contains("nonExistentTestFile.txt : no such file or directory"));
+            Assertions.assertTrue(msg.trim().contains("nonExistentDirectory : no such file or directory"));
+            Assertions.assertTrue(Files.notExists(Path.of("test.jar")), "Jar file should not be created.");
         }
 
     }
@@ -223,14 +224,14 @@ public class InputFilesTest {
                 "classesUpdate.list testUpdate.jar");
         try {
             jar("cf testUpdate.jar existingTestFileUpdate.txt");
-            Assert.assertTrue(Files.exists(Path.of("testUpdate.jar")));
+            Assertions.assertTrue(Files.exists(Path.of("testUpdate.jar")));
             jar("uf testUpdate.jar @classesUpdate.list");
-            Assert.fail("jar tool unexpectedly completed successfully");
+            Assertions.fail("jar tool unexpectedly completed successfully");
         } catch (IOException e) {
             String msg = e.getMessage().trim();
-            Assert.assertFalse(msg.contains("existingTestFileUpdate.txt : no such file or directory"));
-            Assert.assertTrue(msg.contains("nonExistentTestFileUpdate.txt : no such file or directory"));
-            Assert.assertTrue(msg.trim().contains("nonExistentDirectoryUpdate : no such file or directory"));
+            Assertions.assertFalse(msg.contains("existingTestFileUpdate.txt : no such file or directory"));
+            Assertions.assertTrue(msg.contains("nonExistentTestFileUpdate.txt : no such file or directory"));
+            Assertions.assertTrue(msg.trim().contains("nonExistentDirectoryUpdate : no such file or directory"));
         }
 
     }

@@ -29,6 +29,7 @@
  * @run testng/othervm RedirectMethodChange
  */
 
+import openjdk.ValueAssertions;
 import javax.net.ssl.SSLContext;
 import java.io.IOException;
 import java.io.InputStream;
@@ -54,7 +55,6 @@ import jdk.test.lib.net.SimpleSSLContext;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.US_ASCII;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class RedirectMethodChange implements HttpServerAdapters {
@@ -173,8 +173,8 @@ public class RedirectMethodChange implements HttpServerAdapters {
         HttpResponse<String> resp = client.send(req, BodyHandlers.ofString());
 
         System.out.println("Response: " + resp + ", body: " + resp.body());
-        assertEquals(resp.statusCode(), 200);
-        assertEquals(resp.body(), RESPONSE);
+        ValueAssertions.assertValueEquals(resp.statusCode(), 200);
+        ValueAssertions.assertValueEquals(resp.body(), RESPONSE);
     }
 
     // -- Infrastructure

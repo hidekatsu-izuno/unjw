@@ -30,10 +30,10 @@
  * @summary Timeout tests for ldap
  */
 
-import org.testng.Assert;
 
 
 
+import org.junit.jupiter.api.Assertions;
 import javax.naming.Context;
 import javax.naming.NamingException;
 import javax.naming.directory.InitialDirContext;
@@ -60,8 +60,6 @@ import static java.lang.String.format;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.NANOSECONDS;
 import static jdk.test.lib.Utils.adjustTimeout;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class LdapTimeoutTest {
@@ -100,10 +98,6 @@ public class LdapTimeoutTest {
      * These are timeout tests and they are run in parallel to reduce the total
      * amount of run time.
      *
-     * Currently it doesn't seem possible to instruct JTREG to run TestNG test
-     * methods in parallel. That said, this JTREG test is still
-     * a "TestNG-flavored" test for the sake of having org.testng.Assert
-     * capability.
      */
     @org.junit.jupiter.api.Test
     public void test() throws Exception {
@@ -191,13 +185,13 @@ public class LdapTimeoutTest {
             env.put(Context.PROVIDER_URL, urlTo(server));
             server.start();
             server.starting().join();
-            Assert.ThrowingRunnable completion =
+            org.junit.jupiter.api.function.Executable completion =
                     () -> assertCompletion(CONNECT_MILLIS,
                                            2 * CONNECT_MILLIS + TOLERANCE,
                                            () -> new InitialDirContext(env));
-            NamingException e = expectThrows(NamingException.class, completion);
+            NamingException e = Assertions.assertThrows(NamingException.class, completion);
             String msg = e.getMessage();
-            assertTrue(msg != null && msg.contains("timeout")
+            Assertions.assertTrue(msg != null && msg.contains("timeout")
                                && msg.contains(String.valueOf(CONNECT_MILLIS)),
                        msg);
         }
@@ -215,13 +209,13 @@ public class LdapTimeoutTest {
             InitialDirContext ctx = new InitialDirContext(env);
             SearchControls scl = new SearchControls();
             scl.setSearchScope(SearchControls.SUBTREE_SCOPE);
-            Assert.ThrowingRunnable completion =
+            org.junit.jupiter.api.function.Executable completion =
                     () -> assertCompletion(READ_MILLIS,
                                            READ_MILLIS + TOLERANCE,
                                            () -> ctx.search("ou=People,o=JNDITutorial", "(objectClass=*)", scl));
-            NamingException e = expectThrows(NamingException.class, completion);
+            NamingException e = Assertions.assertThrows(NamingException.class, completion);
             String msg = e.getMessage();
-            assertTrue(msg != null && msg.contains("timeout")
+            Assertions.assertTrue(msg != null && msg.contains("timeout")
                                && msg.contains(String.valueOf(READ_MILLIS)),
                        msg);
         }
@@ -236,13 +230,13 @@ public class LdapTimeoutTest {
             env.put(Context.PROVIDER_URL, urlTo(server));
             server.start();
             server.starting().join();
-            Assert.ThrowingRunnable completion =
+            org.junit.jupiter.api.function.Executable completion =
                     () -> assertCompletion(CONNECT_MILLIS,
                                            2 * CONNECT_MILLIS + TOLERANCE,
                                            () -> new InitialDirContext(env));
-            NamingException e = expectThrows(NamingException.class, completion);
+            NamingException e = Assertions.assertThrows(NamingException.class, completion);
             String msg = e.getMessage();
-            assertTrue(msg != null && msg.contains("timeout")
+            Assertions.assertTrue(msg != null && msg.contains("timeout")
                                && msg.contains(String.valueOf(CONNECT_MILLIS)),
                        msg);
         }
@@ -262,13 +256,13 @@ public class LdapTimeoutTest {
             env.put(Context.PROVIDER_URL, urlTo(server));
             server.start();
             server.starting().join();
-            Assert.ThrowingRunnable completion =
+            org.junit.jupiter.api.function.Executable completion =
                     () -> assertCompletion(CONNECT_MILLIS,
                                            2 * CONNECT_MILLIS + TOLERANCE,
                                            () -> new InitialDirContext(env));
-            NamingException e = expectThrows(NamingException.class, completion);
+            NamingException e = Assertions.assertThrows(NamingException.class, completion);
             String msg = e.getMessage();
-            assertTrue(msg != null && msg.contains("timeout")
+            Assertions.assertTrue(msg != null && msg.contains("timeout")
                                && msg.contains(String.valueOf(CONNECT_MILLIS)),
                        msg);
         }

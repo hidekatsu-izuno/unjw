@@ -22,6 +22,7 @@
  */
 package common;
 
+import openjdk.ValueAssertions;
 import java.io.StringReader;
 import javax.xml.parsers.SAXParserFactory;
 import javax.xml.stream.XMLEventReader;
@@ -30,7 +31,6 @@ import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.stream.events.Characters;
 import javax.xml.stream.events.XMLEvent;
-import org.testng.Assert;
 
 
 import org.xml.sax.InputSource;
@@ -71,8 +71,8 @@ public class CDataChunkSizeTest {
         reader.parse(new InputSource(new StringReader(xml)));
         System.out.println("CData num of chunks:" + handler.getNumOfCDataChunks());
         System.out.println("CData size within limit:" + handler.chunkSizeWithinLimit());
-        Assert.assertEquals(handler.getNumOfCDataChunks(), numOfChunks);
-        Assert.assertEquals(handler.chunkSizeWithinLimit(), withinLimit);
+        ValueAssertions.assertValueEquals(handler.getNumOfCDataChunks(), numOfChunks);
+        ValueAssertions.assertValueEquals(handler.chunkSizeWithinLimit(), withinLimit);
 
     }
 
@@ -115,8 +115,8 @@ public class CDataChunkSizeTest {
             }
         }
         debugPrint("CData in single chunk:" + cdata.toString().length());
-        Assert.assertEquals(numOfChunks, expectedNumOfChunks);
-        Assert.assertEquals(isWithinLimit, withinLimit);
+        ValueAssertions.assertValueEquals(numOfChunks, expectedNumOfChunks);
+        ValueAssertions.assertValueEquals(isWithinLimit, withinLimit);
     }
 
     /*
@@ -153,8 +153,8 @@ public class CDataChunkSizeTest {
             }
         }
         debugPrint("CData in single chunk:" + cdata.toString().length());
-        Assert.assertEquals(numOfChunks, expectedNumOfChunks);
-        Assert.assertEquals(isWithinLimit, withinLimit);
+        ValueAssertions.assertValueEquals(numOfChunks, expectedNumOfChunks);
+        ValueAssertions.assertValueEquals(isWithinLimit, withinLimit);
     }
 
     /*

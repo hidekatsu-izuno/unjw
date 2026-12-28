@@ -31,6 +31,8 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.Arrays;
 import java.util.List;
 import java.util.SplittableRandom;
@@ -44,17 +46,9 @@ import java.util.stream.DoubleStream;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 public class SplittableRandomTest extends JSR166TestCase {
 
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-    public static Test suite() {
-        return new TestSuite(SplittableRandomTest.class);
-    }
 
     /*
      * Testing coverage notes:

@@ -26,6 +26,8 @@
  * @run testng TestSegmentOffset
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 
@@ -38,7 +40,6 @@ import java.util.List;
 import java.util.function.IntFunction;
 import static java.lang.System.out;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestSegmentOffset {
@@ -56,7 +57,7 @@ public class TestSegmentOffset {
                 out.format("testOffset s1:%s, s2:%s, offset:%d, i:%s\n", s1, s2, offset, i);
                 byte expected = s2.segment.get(JAVA_BYTE, i);
                 byte found = s1.segment.get(JAVA_BYTE, i + offset);
-                assertEquals(found, expected);
+                ValueAssertions.assertValueEquals(found, expected);
             }
         } else if (!s2.contains(s1)) {
             // disjoint segments - check that offset is out of bounds
@@ -66,9 +67,9 @@ public class TestSegmentOffset {
                 s2.segment.get(JAVA_BYTE, i);
                 try {
                     s1.segment.get(JAVA_BYTE, i + offset);
-                    fail("Offset on a disjoint segment is not out of bounds!");
+                    Assertions.fail("Offset on a disjoint segment is not out of bounds!");
                 } catch (IndexOutOfBoundsException ex) {
-                    assertTrue(true);
+                    Assertions.assertTrue(true);
                 }
             }
         }

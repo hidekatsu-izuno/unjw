@@ -25,6 +25,8 @@ package test;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import util.ZipFsBaseTest;
 
 import java.io.InputStream;
@@ -39,7 +41,6 @@ import java.util.spi.ToolProvider;
 import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -73,7 +74,7 @@ public class ManifestOrderTest extends ZipFsBaseTest {
     /**
      * Create the Manifests and Map of attributes included in the Manifests
      */
-    @BeforeSuite
+    @org.junit.jupiter.api.BeforeAll
     public void setup() {
         String jdkVendor = System.getProperty("java.vendor");
         String jdkVersion = System.getProperty("java.version");
@@ -326,7 +327,7 @@ public class ManifestOrderTest extends ZipFsBaseTest {
                 jarPath.getFileName().toString(),
                 manifestFile.toAbsolutePath().toString(),
                 "-C", tmpdir.toAbsolutePath().toString(), ".");
-        assertEquals(exitCode, 0, "jar tool exited with failure");
+        ValueAssertions.assertValueEquals(exitCode, 0, "jar tool exited with failure");
         verify(jarPath, MANIFEST_ATTRS, compression, entries);
 
         // Add an additional entry and re-verify
@@ -442,7 +443,7 @@ public class ManifestOrderTest extends ZipFsBaseTest {
                 final Map<String, Entry> expected = Arrays.stream(entries)
                         .collect(Collectors.toMap(entry -> entry.name, entry -> entry));
                 JarEntry je = jis.getNextJarEntry();
-                assertNotNull(je, "Jar is empty");
+                Assertions.assertNotNull(je, "Jar is empty");
                 while (je != null) {
                     if (je.isDirectory()) {
                         // skip directories
@@ -450,13 +451,13 @@ public class ManifestOrderTest extends ZipFsBaseTest {
                         continue;
                     }
                     final Entry e = expected.remove(je.getName());
-                    assertNotNull(e, "Unexpected entry in jar ");
-                    assertEquals(je.getMethod(), e.method, "Compression method mismatch");
-                    assertEquals(jis.readAllBytes(), e.bytes);
+                    Assertions.assertNotNull(e, "Unexpected entry in jar ");
+                    ValueAssertions.assertValueEquals(je.getMethod(), e.method, "Compression method mismatch");
+                    ValueAssertions.assertValueEquals(jis.readAllBytes(), e.bytes);
 
                     je = jis.getNextJarEntry();
                 }
-                assertEquals(expected.size(), 0, "Missing entries in jar!");
+                ValueAssertions.assertValueEquals(expected.size(), 0, "Missing entries in jar!");
             }
         }
 
@@ -466,19 +467,19 @@ public class ManifestOrderTest extends ZipFsBaseTest {
             validateManifest(attributes, jf.getManifest());
             for (Entry e : entries) {
                 JarEntry je = jf.getJarEntry(e.name);
-                assertNotNull(je, "Entry does not exist");
+                Assertions.assertNotNull(je, "Entry does not exist");
                 if (DEBUG) {
                     System.out.printf("Entry Name: %s, method: %s, Expected Method: %s%n",
                             e.name, je.getMethod(), e.method);
                 }
-                assertEquals(e.method, je.getMethod(), "Compression methods mismatch");
+                ValueAssertions.assertValueEquals(e.method, je.getMethod(), "Compression methods mismatch");
                 try (InputStream in = jf.getInputStream(je)) {
                     byte[] bytes = in.readAllBytes();
                     if (DEBUG) {
                         System.out.printf("bytes= %s, actual=%s%n",
                                 new String(bytes), new String(e.bytes));
                     }
-                    assertTrue(Arrays.equals(bytes, e.bytes), "Entries do not match");
+                    Assertions.assertTrue(Arrays.equals(bytes, e.bytes), "Entries do not match");
                 }
             }
         }
@@ -489,12 +490,12 @@ public class ManifestOrderTest extends ZipFsBaseTest {
             Path top = fs.getPath("/");
             long count = Files.find(top, Integer.MAX_VALUE,
                     (path, attrs) -> attrs.isRegularFile()).count();
-            assertEquals(entries.length + (!attributes.isEmpty() ? 1 : 0), count);
+            ValueAssertions.assertValueEquals(entries.length + (!attributes.isEmpty() ? 1 : 0), count);
             Path mf = fs.getPath("META-INF", "MANIFEST.MF");
             Manifest m = null;
 
             if (!attributes.isEmpty()) {
-                assertTrue(Files.exists(mf));
+                Assertions.assertTrue(Files.exists(mf));
                 m = new Manifest(Files.newInputStream(mf));
             }
             validateManifest(attributes, m);
@@ -506,7 +507,7 @@ public class ManifestOrderTest extends ZipFsBaseTest {
                     System.out.printf("Entry name = %s, bytes= %s, actual=%s%n", e.name,
                             new String(Files.readAllBytes(file)), new String(e.bytes));
                 }
-                assertEquals(Files.readAllBytes(file), e.bytes);
+                ValueAssertions.assertValueEquals(Files.readAllBytes(file), e.bytes);
             }
         }
     }
@@ -520,18 +521,18 @@ public class ManifestOrderTest extends ZipFsBaseTest {
      */
     private static void validateManifest(Map<?, ?> attributes, Manifest m) {
         if (!attributes.isEmpty()) {
-            assertNotNull(m, "Manifest is missing!");
+            Assertions.assertNotNull(m, "Manifest is missing!");
             Attributes attrs = m.getMainAttributes();
             attributes.forEach((k, v) ->
             {
                 if (DEBUG) {
                     System.out.printf("Key: %s, Value: %s%n", k, v);
                 }
-                assertTrue(attrs.containsKey(k));
-                assertEquals(v, attrs.get(k));
+                Assertions.assertTrue(attrs.containsKey(k));
+                ValueAssertions.assertValueEquals(v, attrs.get(k));
             });
         } else {
-            assertNull(m, "Manifest was found!");
+            Assertions.assertNull(m, "Manifest was found!");
         }
     }
 }

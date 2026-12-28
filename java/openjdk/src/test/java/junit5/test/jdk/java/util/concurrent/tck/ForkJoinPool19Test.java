@@ -31,6 +31,8 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 import java.util.HashSet;
@@ -43,20 +45,12 @@ import java.util.concurrent.RecursiveAction;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.Callable;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 /**
  * Tests for ForkJoinPool and corresponding ForkJoinTask additions.
  */
 public class ForkJoinPool19Test extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
 
-    public static Test suite() {
-        return new TestSuite(ForkJoinPool19Test.class);
-    }
 
     /**
      * SetParallelism sets reported parallellism and returns previous value

@@ -29,9 +29,10 @@
  * @run testng/othervm SetGroupingSizeTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.text.DecimalFormat;
 
-import static org.testng.Assert.assertEquals;
 
 
 
@@ -64,13 +65,13 @@ public class SetGroupingSizeTest {
     public void test_validGroupingSize(int newVal) {
         DecimalFormat df = new DecimalFormat();
         df.setGroupingSize(newVal);
-        assertEquals(df.getGroupingSize(), newVal);
+        ValueAssertions.assertValueEquals(df.getGroupingSize(), newVal);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidGroupingSizes")
     public void test_invalidGroupingSize(int newVal) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             DecimalFormat df = new DecimalFormat();
             df.setGroupingSize(newVal);
         });

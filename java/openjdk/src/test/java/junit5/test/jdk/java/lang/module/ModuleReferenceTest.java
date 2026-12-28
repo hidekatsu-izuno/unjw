@@ -27,6 +27,7 @@
  * @summary Basic tests for java.lang.module.ModuleReference
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.lang.module.ModuleDescriptor;
 import java.lang.module.ModuleReader;
 import java.lang.module.ModuleReference;
@@ -34,7 +35,6 @@ import java.net.URI;
 import java.util.Set;
 
 
-import static org.testng.Assert.*;
 
 
 public class ModuleReferenceTest {
@@ -61,13 +61,13 @@ public class ModuleReferenceTest {
 
         ModuleReference mref = newModuleReference(descriptor, uri);
 
-        assertTrue(mref.descriptor().equals(descriptor));
-        assertTrue(mref.location().get().equals(uri));
+        Assertions.assertTrue(mref.descriptor().equals(descriptor));
+        Assertions.assertTrue(mref.location().get().equals(uri));
     }
 
     @org.junit.jupiter.api.Test
     public void testNullDescriptor() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             URI location = URI.create("module:/m");
             newModuleReference(null, location);
         });
@@ -80,7 +80,7 @@ public class ModuleReferenceTest {
                 .exports("p")
                 .build();
         ModuleReference mref = newModuleReference(descriptor, null);
-        assertTrue(!mref.location().isPresent());
+        Assertions.assertTrue(!mref.location().isPresent());
     }
 
 }

@@ -64,6 +64,7 @@
  */
 package test.java.time.format;
 
+import openjdk.ValueAssertions;
 import java.time.chrono.ChronoLocalDate;
 import java.time.chrono.Chronology;
 import java.time.chrono.IsoChronology;
@@ -84,7 +85,6 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-import static org.testng.Assert.assertEquals;
 
 
 
@@ -121,7 +121,7 @@ public class TestDateTimeFormatterBuilderWithLocale {
     public void test_appendPattern_patternPrint(String input, Temporal temporal, String expected) throws Exception {
         DateTimeFormatter f = builder.appendPattern(input).toFormatter(Locale.UK);
         String test = f.format(temporal);
-        assertEquals(test, expected);
+        ValueAssertions.assertValueEquals(test, expected);
     }
 
     //-----------------------------------------------------------------------
@@ -149,11 +149,11 @@ public class TestDateTimeFormatterBuilderWithLocale {
             .toFormatter(locale)
             .withResolverStyle(ResolverStyle.STRICT);
 
-        assertEquals(date.format(formatter), firstYearMonth);
+        ValueAssertions.assertValueEquals(date.format(formatter), firstYearMonth);
 
         TemporalAccessor ta = formatter.parse(firstYearMonth);
-        assertEquals(ta.getLong(ChronoField.YEAR_OF_ERA), first);
-        assertEquals(ta.getLong(ChronoField.MONTH_OF_YEAR), first);
+        ValueAssertions.assertValueEquals(ta.getLong(ChronoField.YEAR_OF_ERA), first);
+        ValueAssertions.assertValueEquals(ta.getLong(ChronoField.MONTH_OF_YEAR), first);
     }
 
 
@@ -210,7 +210,7 @@ public class TestDateTimeFormatterBuilderWithLocale {
     public void test_getLocalizedDateTimePattern(FormatStyle dateStyle, FormatStyle timeStyle,
             Chronology chrono, Locale locale, String expected) {
         String actual = DateTimeFormatterBuilder.getLocalizedDateTimePattern(dateStyle, timeStyle, chrono, locale);
-        assertEquals(actual, expected, "Pattern " + convertNonAscii(actual));
+        ValueAssertions.assertValueEquals(actual, expected, "Pattern " + convertNonAscii(actual));
     }
 
     /**

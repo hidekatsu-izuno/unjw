@@ -28,6 +28,7 @@
  * @run testng SnippetEventToStringTest
  */
 
+import openjdk.ValueAssertions;
 import java.util.Map;
 import java.util.List;
 
@@ -37,7 +38,6 @@ import jdk.jshell.execution.LocalExecutionControlProvider;
 
 
 
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class SnippetEventToStringTest {
@@ -56,7 +56,7 @@ public class SnippetEventToStringTest {
      void verifySnippetEvent(String source, String match) {
         try (JShell jsh = JShell.builder().executionEngine(new LocalExecutionControlProvider(), Map.of()).build()) {
             List<SnippetEvent> result = jsh.eval(source);
-            assertEquals(result.size(), 1);
+            ValueAssertions.assertValueEquals(result.size(), 1);
             String string = result.get(0).toString();
             if (!string.contains(match))
                 throw new AssertionError(String.format("\"%s\" not found in \"%s\"", match, string));

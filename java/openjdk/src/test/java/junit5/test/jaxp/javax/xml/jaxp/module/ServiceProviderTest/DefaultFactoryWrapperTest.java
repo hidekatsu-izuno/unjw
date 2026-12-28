@@ -21,9 +21,9 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static javax.xml.XMLConstants.W3C_XML_SCHEMA_NS_URI;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertSame;
 
 import java.io.StringReader;
 import java.io.StringWriter;
@@ -79,8 +79,8 @@ public class DefaultFactoryWrapperTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("jaxpFactories")
     public void testFactory(Object factory, Produce<Object, Object> p) throws Exception {
-        assertEquals(factory.getClass().getPackageName(), PROVIDER_PACKAGE);
-        assertSame(p.produce(factory).getClass().getModule(), XML_MODULE);
+        ValueAssertions.assertValueEquals(factory.getClass().getPackageName(), PROVIDER_PACKAGE);
+        Assertions.assertSame(p.produce(factory).getClass().getModule(), XML_MODULE);
     }
 
     @FunctionalInterface

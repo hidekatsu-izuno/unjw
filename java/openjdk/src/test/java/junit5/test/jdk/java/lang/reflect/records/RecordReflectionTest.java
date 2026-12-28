@@ -30,11 +30,11 @@
  * @run testng/othervm RecordReflectionTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.annotation.*;
 import java.lang.reflect.*;
 import java.util.List;
-import org.testng.annotations.*;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -101,10 +101,10 @@ public class RecordReflectionTest {
     @org.junit.jupiter.params.provider.MethodSource("recordClassData")
     public void testIsRecord(Class<?> cls) {
         String message = cls.toGenericString();
-        assertTrue(cls.isRecord());
-        assertTrue(cls.getSuperclass() == java.lang.Record.class);
-        assertTrue(cls.getRecordComponents() != null);
-        assertTrue(message.contains("record"), message);
+        Assertions.assertTrue(cls.isRecord());
+        Assertions.assertTrue(cls.getSuperclass() == java.lang.Record.class);
+        Assertions.assertTrue(cls.getRecordComponents() != null);
+        Assertions.assertTrue(message.contains("record"), message);
     }
 
     
@@ -125,9 +125,9 @@ public class RecordReflectionTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("notRecordClasses")
     public void testNotARecordClass(Class<?> cls) {
-        assertFalse(cls.isRecord());
-        assertFalse(cls.getSuperclass() == java.lang.Record.class);
-        assertTrue(cls.getRecordComponents() == null);
+        Assertions.assertFalse(cls.isRecord());
+        Assertions.assertFalse(cls.getSuperclass() == java.lang.Record.class);
+        Assertions.assertTrue(cls.getRecordComponents() == null);
     }
 
     
@@ -194,15 +194,15 @@ public class RecordReflectionTest {
         throws ReflectiveOperationException
     {
         Class<?> recordClass = recordOb.getClass();
-        assertTrue(recordClass.isRecord());
+        Assertions.assertTrue(recordClass.isRecord());
         RecordComponent[] recordComponents = recordClass.getRecordComponents();
-        assertEquals(recordComponents.length, numberOfComponents);
+        ValueAssertions.assertValueEquals(recordComponents.length, numberOfComponents);
         int i = 0;
         for (RecordComponent rc : recordComponents) {
-            assertEquals(rc.getName(), names[i]);
-            assertEquals(rc.getType(), rc.getAccessor().getReturnType());
-            assertEquals(rc.getAccessor().invoke(recordOb), values[i]);
-            assertEquals(rc.getAccessor().getGenericReturnType().toString(), signatures[i],
+            ValueAssertions.assertValueEquals(rc.getName(), names[i]);
+            ValueAssertions.assertValueEquals(rc.getType(), rc.getAccessor().getReturnType());
+            ValueAssertions.assertValueEquals(rc.getAccessor().invoke(recordOb), values[i]);
+            ValueAssertions.assertValueEquals(rc.getAccessor().getGenericReturnType().toString(), signatures[i],
                          String.format("signature of method \"%s\" different from expected signature \"%s\"",
                                  rc.getAccessor().getGenericReturnType(), signatures[i]));
             i++;
@@ -211,7 +211,7 @@ public class RecordReflectionTest {
         var constructor = recordClass.getDeclaredConstructors()[0];
         i = 0;
         for (var p: constructor.getParameters()) {
-            assertEquals(p.getParameterizedType().toString(), signatures[i],
+            ValueAssertions.assertValueEquals(p.getParameterizedType().toString(), signatures[i],
                     String.format("signature of method \"%s\" different from expected signature \"%s\"",
                             p.getType().toString(), signatures[i]));
             i++;
@@ -219,7 +219,7 @@ public class RecordReflectionTest {
         // similar as above but testing another API
         i = 0;
         for (var p : constructor.getGenericParameterTypes()) {
-            assertEquals(p.toString(), signatures[i],
+            ValueAssertions.assertValueEquals(p.toString(), signatures[i],
                     String.format("signature of method \"%s\" different from expected signature \"%s\"",
                             p.toString(), signatures[i]));
             i++;
@@ -237,12 +237,12 @@ public class RecordReflectionTest {
         Class<?> recordClass = AnnotatedRec.class;
         RecordComponent rc = recordClass.getRecordComponents()[0];
         Annotation[] annos = rc.getAnnotations();
-        assertEquals(annos.length, 1);
-        assertEquals(annos[0].toString(), "@RecordReflectionTest.RCA()");
+        ValueAssertions.assertValueEquals(annos.length, 1);
+        ValueAssertions.assertValueEquals(annos[0].toString(), "@RecordReflectionTest.RCA()");
 
         Field f = recordClass.getDeclaredField("i");
-        assertEquals(f.getAnnotations().length, 1);
-        assertEquals(f.getAnnotations()[0].toString(), annos[0].toString());
+        ValueAssertions.assertValueEquals(f.getAnnotations().length, 1);
+        ValueAssertions.assertValueEquals(f.getAnnotations()[0].toString(), annos[0].toString());
     }
 
     @Retention(RetentionPolicy.RUNTIME)
@@ -257,12 +257,12 @@ public class RecordReflectionTest {
         RecordComponent rc = recordClass.getRecordComponents()[0];
         AnnotatedType at = rc.getAnnotatedType();
         Annotation[] annos = at.getAnnotations();
-        assertEquals(annos.length, 1);
-        assertEquals(annos[0].toString(), "@RecordReflectionTest.TYPE_USE()");
+        ValueAssertions.assertValueEquals(annos.length, 1);
+        ValueAssertions.assertValueEquals(annos[0].toString(), "@RecordReflectionTest.TYPE_USE()");
 
         Field f = recordClass.getDeclaredField("i");
-        assertEquals(f.getAnnotatedType().getAnnotations().length, 1);
-        assertEquals(f.getAnnotatedType().getAnnotations()[0].toString(), annos[0].toString());
+        ValueAssertions.assertValueEquals(f.getAnnotatedType().getAnnotations().length, 1);
+        ValueAssertions.assertValueEquals(f.getAnnotatedType().getAnnotations()[0].toString(), annos[0].toString());
     }
 
     @org.junit.jupiter.api.Test
@@ -271,11 +271,11 @@ public class RecordReflectionTest {
         Class<?> recordClass = R2.class;
         String fieldName = "i";
         Field f = recordClass.getDeclaredField(fieldName);
-        assertTrue(f.trySetAccessible());
-        assertTrue(f.get(o) != null);
+        Assertions.assertTrue(f.trySetAccessible());
+        Assertions.assertTrue(f.get(o) != null);
         try {
             f.set(o, null);
-            assertTrue(false, "should fail to set " + fieldName);
+            Assertions.assertTrue(false, "should fail to set " + fieldName);
         } catch (IllegalAccessException e) {
         }
     }

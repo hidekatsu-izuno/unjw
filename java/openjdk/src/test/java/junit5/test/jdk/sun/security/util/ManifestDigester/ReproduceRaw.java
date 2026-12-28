@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -38,7 +40,6 @@ import sun.security.util.ManifestDigester;
 
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -61,7 +62,8 @@ import static org.testng.Assert.*;
  * digests.</li>
  * </ul>
  */
-@org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
+@org.junit.jupiter.params.ParameterizedClass
+@org.junit.jupiter.params.provider.MethodSource("parameters")
 public class ReproduceRaw {
 
     static final boolean VERBOSE = false;
@@ -79,13 +81,6 @@ public class ReproduceRaw {
         return tests.toArray(new Object[tests.size()][]);
     }
 
-    @Factory(dataProvider = "parameters")
-    public static Object[] createTests(String lineBreak,
-            boolean oldStyle, boolean digestWorkaround) {
-        return new Object[]{
-                new ReproduceRaw(lineBreak, oldStyle, digestWorkaround)
-        };
-    }
 
     final String lineBreak;
     final boolean oldStyle;
@@ -149,13 +144,13 @@ public class ReproduceRaw {
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
 
         // main attributes
-        assertEquals(oldMd.getMainAttsEntry().isProperlyDelimited(),
+        ValueAssertions.assertValueEquals(oldMd.getMainAttsEntry().isProperlyDelimited(),
                 mainAttsProperlyDelimited);
         oldMd.getMainAttsEntry().reproduceRaw(baos);
 
         // individual sections
         for (String key : manifest.getEntries().keySet()) {
-            assertEquals(oldMd.get(key).isProperlyDelimited(),
+            ValueAssertions.assertValueEquals(oldMd.get(key).isProperlyDelimited(),
                     sectionProperlyDelimited);
             oldMd.get(key).reproduceRaw(baos);
         }
@@ -195,7 +190,7 @@ public class ReproduceRaw {
         // check, the reproduced manifest is here compared to the original
         // without more than double line breaks.
         if (!lineBreak.repeat(2).equals(new String(originalManifest, UTF_8))) {
-            assertEquals(
+            ValueAssertions.assertValueEquals(
                 new String(reproducedManifest, UTF_8),
                 new String(originalManifest, UTF_8).replaceAll(
                     regExscape(lineBreak) + "(" + regExscape(lineBreak) + ")+",
@@ -204,16 +199,16 @@ public class ReproduceRaw {
 
         // compare digests of reproduced manifest entries with digests of
         // original manifest entries
-        assertEquals(digest(originalManifest, null),
+        ValueAssertions.assertValueEquals(digest(originalManifest, null),
                 digest(reproducedManifest, null));
         for (String key : new Manifest(new ByteArrayInputStream(
                 originalManifest)).getEntries().keySet()) {
-            assertEquals(digest(originalManifest, key),
+            ValueAssertions.assertValueEquals(digest(originalManifest, key),
                     digest(reproducedManifest, key));
         }
 
         // parse and compare original and reproduced manifests as manifests
-        assertEquals(new Manifest(new ByteArrayInputStream(originalManifest)),
+        ValueAssertions.assertValueEquals(new Manifest(new ByteArrayInputStream(originalManifest)),
                 new Manifest(new ByteArrayInputStream(reproducedManifest)));
     }
 
@@ -232,7 +227,7 @@ public class ReproduceRaw {
 
     @org.junit.jupiter.api.Test
     public void testEOFAndNoLineBreakAfterMainAttributes() throws Exception {
-        assertThrows(RuntimeException.class, () ->
+        Assertions.assertThrows(RuntimeException.class, () ->
             test("Manifest-Version: 1.0".getBytes(UTF_8), false)
         );
     }
@@ -256,7 +251,7 @@ public class ReproduceRaw {
 
     @org.junit.jupiter.api.Test
     public void testIndividualSectionNoLineBreak() throws Exception {
-        assertNull(new ManifestDigester((
+        Assertions.assertNull(new ManifestDigester((
                 "Manifest-Version: 1.0" + lineBreak +
                 lineBreak +
                 "Name: Section-Name" + lineBreak +

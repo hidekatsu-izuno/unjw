@@ -28,6 +28,8 @@
  * @run testng CycleTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -36,8 +38,6 @@ import java.io.ObjectOutputStream;
 import java.io.Serializable;
 
 import static java.lang.System.out;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 public class CycleTest {
 
@@ -61,10 +61,10 @@ public class CycleTest {
         out.println("serializing : " + r);
         R deserializedObj = serializeDeserialize(r);
         out.println("deserialized: " + deserializedObj);
-        assertEquals(deserializedObj.x(), 1);           // sanity
-        assertEquals(deserializedObj.y(), 2);           // sanity
-        assertTrue(deserializedObj.c() instanceof C);   // sanity
-        assertEquals(deserializedObj.c().obj, null);    // cycle, expect null
+        ValueAssertions.assertValueEquals(deserializedObj.x(), 1);           // sanity
+        ValueAssertions.assertValueEquals(deserializedObj.y(), 2);           // sanity
+        Assertions.assertTrue(deserializedObj.c() instanceof C);   // sanity
+        ValueAssertions.assertValueEquals(deserializedObj.c().obj, null);    // cycle, expect null
     }
 
     /**
@@ -82,10 +82,10 @@ public class CycleTest {
         out.println("serializing : " + c);
         C deserializedObj = serializeDeserialize(c);
         out.println("deserialized: " + deserializedObj);
-        assertTrue(deserializedObj instanceof C);         // sanity
-        assertTrue(deserializedObj.obj != null);          // expect non-null, r
-        assertEquals(((R)deserializedObj.obj).x(), 3);    // sanity
-        assertEquals(((R)deserializedObj.obj).y(), 4);    // sanity
+        Assertions.assertTrue(deserializedObj instanceof C);         // sanity
+        Assertions.assertTrue(deserializedObj.obj != null);          // expect non-null, r
+        ValueAssertions.assertValueEquals(((R)deserializedObj.obj).x(), 3);    // sanity
+        ValueAssertions.assertValueEquals(((R)deserializedObj.obj).y(), 4);    // sanity
     }
 
     record R2 (int x, int y, C c1, C c2) implements Serializable { }
@@ -105,13 +105,13 @@ public class CycleTest {
         out.println("serializing : " + r);
         R2 deserializedObj = serializeDeserialize(r);
         out.println("deserialized: " + deserializedObj);
-        assertEquals(deserializedObj.x(), 5);         // sanity
-        assertEquals(deserializedObj.y(), 6);         // sanity
+        ValueAssertions.assertValueEquals(deserializedObj.x(), 5);         // sanity
+        ValueAssertions.assertValueEquals(deserializedObj.y(), 6);         // sanity
 
         c1 = deserializedObj.c1();
         c2 = deserializedObj.c2();
-        assertTrue(c1.obj == c2);
-        assertTrue(c2.obj == c1);
+        Assertions.assertTrue(c1.obj == c2);
+        Assertions.assertTrue(c2.obj == c1);
     }
 
     record R3 (long l, R r) implements Serializable { }
@@ -131,12 +131,12 @@ public class CycleTest {
         out.println("serializing : " + r3);
         R3 deserializedObj = serializeDeserialize(r3);
         out.println("deserialized: " + deserializedObj);
-        assertTrue(deserializedObj.r() != null);
-        assertEquals(deserializedObj.l(), 9);              // sanity
-        assertEquals(deserializedObj.r().x(), 7);          // sanity
-        assertEquals(deserializedObj.r().y(), 8);          // sanity
-        assertTrue(deserializedObj.r().c() instanceof C);  // sanity
-        assertEquals(deserializedObj.r().c().obj, null);   // cycle, expect null
+        Assertions.assertTrue(deserializedObj.r() != null);
+        ValueAssertions.assertValueEquals(deserializedObj.l(), 9);              // sanity
+        ValueAssertions.assertValueEquals(deserializedObj.r().x(), 7);          // sanity
+        ValueAssertions.assertValueEquals(deserializedObj.r().y(), 8);          // sanity
+        Assertions.assertTrue(deserializedObj.r().c() instanceof C);  // sanity
+        ValueAssertions.assertValueEquals(deserializedObj.r().c().obj, null);   // cycle, expect null
     }
 
     // --- infra

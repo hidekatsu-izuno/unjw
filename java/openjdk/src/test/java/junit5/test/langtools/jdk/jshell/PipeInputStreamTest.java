@@ -29,6 +29,7 @@
  * @run testng PipeInputStreamTest
  */
 
+import openjdk.ValueAssertions;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.Constructor;
@@ -38,7 +39,6 @@ import java.lang.reflect.Method;
 
 import com.sun.tools.javac.util.Pair;
 
-import static org.testng.Assert.*;
 
 
 public class PipeInputStreamTest {
@@ -50,13 +50,13 @@ public class PipeInputStreamTest {
         OutputStream out = streams.snd;
         out.write('a');
         byte[] data = new byte[12];
-        assertEquals(in.read(data), 1);
-        assertEquals(data[0], 'a');
+        ValueAssertions.assertValueEquals(in.read(data), 1);
+        ValueAssertions.assertValueEquals(data[0], 'a');
         out.write('a'); out.write('b'); out.write('c');
-        assertEquals(in.read(data), 3);
-        assertEquals(data[0], 'a');
-        assertEquals(data[1], 'b');
-        assertEquals(data[2], 'c');
+        ValueAssertions.assertValueEquals(in.read(data), 3);
+        ValueAssertions.assertValueEquals(data[0], 'a');
+        ValueAssertions.assertValueEquals(data[1], 'b');
+        ValueAssertions.assertValueEquals(data[2], 'c');
     }
 
     private Pair<InputStream, OutputStream> createPipeStream() throws Exception {

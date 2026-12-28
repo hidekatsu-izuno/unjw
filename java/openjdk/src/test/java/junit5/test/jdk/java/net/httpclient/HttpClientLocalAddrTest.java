@@ -21,9 +21,10 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.test.lib.net.IPSupport;
 import jdk.test.lib.net.SimpleSSLContext;
-import org.testng.Assert;
 
 
 
@@ -85,7 +86,7 @@ public class HttpClientLocalAddrTest implements HttpServerAdapters {
     @org.junit.jupiter.api.BeforeAll
     public static void beforeClass() throws Exception {
         sslContext = new SimpleSSLContext().get();
-        Assert.assertNotNull(sslContext, "Unexpected null sslContext");
+        Assertions.assertNotNull(sslContext, "Unexpected null sslContext");
 
         HttpServerAdapters.HttpTestHandler handler = (exchange) -> {
             // the handler receives a request and sends back a 200 response with the
@@ -337,10 +338,10 @@ public class HttpClientLocalAddrTest implements HttpServerAdapters {
             // GET request
             var req = HttpRequest.newBuilder(requestURI).build();
             var resp = client.send(req, HttpResponse.BodyHandlers.ofByteArray());
-            Assert.assertEquals(resp.statusCode(), 200, "Unexpected status code");
+            ValueAssertions.assertValueEquals(resp.statusCode(), 200, "Unexpected status code");
             // verify the address only if a specific one was set on the client
             if (localAddress != null && !localAddress.isAnyLocalAddress()) {
-                Assert.assertEquals(resp.body(), localAddress.getAddress(),
+                ValueAssertions.assertValueEquals(resp.body(), localAddress.getAddress(),
                         "Unexpected client address seen by the server handler");
             }
         }
@@ -365,10 +366,10 @@ public class HttpClientLocalAddrTest implements HttpServerAdapters {
             var cf = client.sendAsync(req,
                     HttpResponse.BodyHandlers.ofByteArray());
             var resp = cf.get();
-            Assert.assertEquals(resp.statusCode(), 200, "Unexpected status code");
+            ValueAssertions.assertValueEquals(resp.statusCode(), 200, "Unexpected status code");
             // verify the address only if a specific one was set on the client
             if (localAddress != null && !localAddress.isAnyLocalAddress()) {
-                Assert.assertEquals(resp.body(), localAddress.getAddress(),
+                ValueAssertions.assertValueEquals(resp.body(), localAddress.getAddress(),
                         "Unexpected client address seen by the server handler");
             }
         }

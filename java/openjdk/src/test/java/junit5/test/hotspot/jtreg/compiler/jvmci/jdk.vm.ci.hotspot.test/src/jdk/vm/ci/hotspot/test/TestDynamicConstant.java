@@ -39,6 +39,8 @@
 
 package jdk.vm.ci.hotspot.test;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.IOException;
 import java.lang.invoke.CallSite;
@@ -51,7 +53,6 @@ import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
 
-import org.testng.Assert;
 
 
 import org.objectweb.asm.ClassWriter;
@@ -263,7 +264,7 @@ public class TestDynamicConstant implements Opcodes {
                             Files.write(classfile.toPath(), classfileBytes);
                             System.out.println("Wrote: " + classfile.getAbsolutePath());
                         } catch (IOException cause) {
-                            Assert.fail("Error saving class file for " + name, cause);
+                            Assertions.fail("Error saving class file for " + name, cause);
                         }
                     }
                     return defineClass(name, classfileBytes, 0, classfileBytes.length);
@@ -286,7 +287,7 @@ public class TestDynamicConstant implements Opcodes {
                 case "MethodType":
                 case "Dynamic": {
                     Object con = cp.lookupConstant(cpi, false);
-                    Assert.assertNull(con, "Unexpected eager resolution in " + testClass + " at cpi " + cpi + " (tag: " + tag + ")");
+                    Assertions.assertNull(con, "Unexpected eager resolution in " + testClass + " at cpi " + cpi + " (tag: " + tag + ")");
                     break;
                 }
             }
@@ -301,8 +302,8 @@ public class TestDynamicConstant implements Opcodes {
         ConstantPool cp = shouldNotBeCalled.getConstantPool();
         int rawIndex = getFirstInvokedynamicOperand(shouldNotBeCalled);
         BootstrapMethodInvocation bmi = cp.lookupBootstrapMethodInvocation(rawIndex, INVOKEDYNAMIC);
-        Assert.assertEquals(bmi.getName(), "do_shouldNotBeCalled");
-        Assert.assertEquals(bmi.getMethod().getName(), "shouldNotBeCalledBSM");
+        ValueAssertions.assertValueEquals(bmi.getName(), "do_shouldNotBeCalled");
+        ValueAssertions.assertValueEquals(bmi.getMethod().getName(), "shouldNotBeCalledBSM");
     }
 
     @SuppressWarnings("try")
@@ -350,7 +351,7 @@ public class TestDynamicConstant implements Opcodes {
                         lastConstant = cp.lookupConstant(cpi);
                     }
                 }
-                Assert.assertTrue(lastConstant != null, "No Dynamic entries in constant pool of " + testClass.getName());
+                Assertions.assertTrue(lastConstant != null, "No Dynamic entries in constant pool of " + testClass.getName());
 
                 // Execute code to resolve condy by execution and compare
                 // with condy resolved via ConstantPool
@@ -363,7 +364,7 @@ public class TestDynamicConstant implements Opcodes {
                 } else {
                     actual = ((HotSpotObjectConstant) lastConstant).asObject(type);
                 }
-                Assert.assertEquals(actual, expect, m + ":");
+                ValueAssertions.assertValueEquals(actual, expect, m + ":");
             }
         }
     }
@@ -386,14 +387,14 @@ public class TestDynamicConstant implements Opcodes {
             String tag = String.valueOf(getTagAt.invoke(cp, cpi));
             BootstrapMethodInvocation bsmi = cp.lookupBootstrapMethodInvocation(cpi, -1);
             if (tag.equals("InvokeDynamic") || tag.equals("Dynamic")) {
-                Assert.assertNotNull(bsmi);
+                Assertions.assertNotNull(bsmi);
                 String bsm = bsmi.getMethod().format("%H.%n");
                 if (tag.equals("InvokeDynamic")) {
-                    Assert.assertTrue(bsmi.isInvokeDynamic());
-                    Assert.assertTrue(expectedIndyBSMs.containsKey(bsm), expectedIndyBSMs.toString());
+                    Assertions.assertTrue(bsmi.isInvokeDynamic());
+                    Assertions.assertTrue(expectedIndyBSMs.containsKey(bsm), expectedIndyBSMs.toString());
                 } else {
-                    Assert.assertFalse(bsmi.isInvokeDynamic());
-                    Assert.assertNull(bsmi.lookup());
+                    Assertions.assertFalse(bsmi.isInvokeDynamic());
+                    Assertions.assertNull(bsmi.lookup());
                     checkBsmName(condyType, bsm);
                     List<JavaConstant> staticArguments = bsmi.getStaticArguments();
                     for (int i = 0; i < staticArguments.size(); ++i) {
@@ -401,26 +402,26 @@ public class TestDynamicConstant implements Opcodes {
                         if (constant instanceof PrimitiveConstant) {
                             String innerTag = String.valueOf(getTagAt.invoke(cp, constant.asInt()));
                             if (condyType == CondyType.CALL_DIRECT_WITH_ARGS_BSM) {
-                                Assert.assertEquals(i, 0);
-                                Assert.assertEquals(innerTag, "Dynamic");
+                                ValueAssertions.assertValueEquals(i, 0);
+                                ValueAssertions.assertValueEquals(innerTag, "Dynamic");
                             }
                             if (innerTag.equals("Dynamic")) {
                                 BootstrapMethodInvocation innerBsmi = cp.lookupBootstrapMethodInvocation(constant.asInt(), -1);
                                 String innerBsm = innerBsmi.getMethod().format("%H.%n");
                                 checkBsmName(condyType, innerBsm);
                             } else {
-                                Assert.assertEquals(innerTag, "MethodHandle");
+                                ValueAssertions.assertValueEquals(innerTag, "MethodHandle");
                             }
                         } else {
                             if (condyType == CondyType.CALL_DIRECT_WITH_ARGS_BSM) {
-                                Assert.assertEquals(i, 1);
+                                ValueAssertions.assertValueEquals(i, 1);
                             }
-                            Assert.assertTrue(staticArguments.get(i) instanceof HotSpotObjectConstant);
+                            Assertions.assertTrue(staticArguments.get(i) instanceof HotSpotObjectConstant);
                         }
                     }
                 }
             } else {
-                Assert.assertNull(bsmi, String.valueOf(bsmi));
+                Assertions.assertNull(bsmi, String.valueOf(bsmi));
             }
         }
 
@@ -431,21 +432,21 @@ public class TestDynamicConstant implements Opcodes {
 
     private static void testLookupBootstrapMethodInvocations(CondyType condyType, ConstantPool cp, Map<String, Boolean> expectedIndyBSMs) {
         List<BootstrapMethodInvocation> indyBSMs = cp.lookupBootstrapMethodInvocations(true);
-        Assert.assertEquals(indyBSMs.size(), 2);
+        ValueAssertions.assertValueEquals(indyBSMs.size(), 2);
         for (var bsmi : indyBSMs) {
             String bsm = bsmi.getMethod().format("%H.%n");
-            Assert.assertTrue(expectedIndyBSMs.containsKey(bsm), expectedIndyBSMs.toString());
-            Assert.assertTrue(bsmi.isInvokeDynamic());
+            Assertions.assertTrue(expectedIndyBSMs.containsKey(bsm), expectedIndyBSMs.toString());
+            Assertions.assertTrue(bsmi.isInvokeDynamic());
             if (expectedIndyBSMs.get(bsm)) {
                 bsmi.resolve();
-                Assert.assertNotNull(bsmi.lookup());
+                Assertions.assertNotNull(bsmi.lookup());
             } else {
                 try {
                     bsmi.resolve();
                 } catch (BootstrapMethodError bme) {
                     // expected error
                 }
-                Assert.assertNull(bsmi.lookup());
+                Assertions.assertNull(bsmi.lookup());
             }
         }
 
@@ -454,19 +455,19 @@ public class TestDynamicConstant implements Opcodes {
             case CALL_DIRECT_BSM, CALL_INDIRECT_BSM -> 1;
             case CALL_DIRECT_WITH_ARGS_BSM, CALL_INDIRECT_WITH_ARGS_BSM -> 2;
         };
-        Assert.assertEquals(condyBSMs.size(), expectedNumCondys);
+        ValueAssertions.assertValueEquals(condyBSMs.size(), expectedNumCondys);
         for (var bsmi : condyBSMs) {
-            Assert.assertTrue(!bsmi.isInvokeDynamic());
+            Assertions.assertTrue(!bsmi.isInvokeDynamic());
             bsmi.resolve();
-            Assert.assertNotNull(bsmi.lookup());
+            Assertions.assertNotNull(bsmi.lookup());
         }
     }
 
     private static void checkBsmName(CondyType condyType, String bsm) {
         if (condyType == CondyType.CALL_DIRECT_BSM || condyType == CondyType.CALL_DIRECT_WITH_ARGS_BSM) {
-            Assert.assertTrue(bsm.startsWith("jdk.vm.ci.hotspot.test.TestDynamicConstant.get") && bsm.endsWith("BSM"), bsm);
+            Assertions.assertTrue(bsm.startsWith("jdk.vm.ci.hotspot.test.TestDynamicConstant.get") && bsm.endsWith("BSM"), bsm);
         } else {
-            Assert.assertEquals(bsm, "java.lang.invoke.ConstantBootstraps.invoke");
+            ValueAssertions.assertValueEquals(bsm, "java.lang.invoke.ConstantBootstraps.invoke");
         }
     }
 
@@ -490,9 +491,9 @@ public class TestDynamicConstant implements Opcodes {
         if (opcode == INVOKEDYNAMIC) {
             return beS4(code, 1);
         }
-        Assert.assertTrue(opcode == LDC || opcode == LDC2_W, String.valueOf(opcode));
+        Assertions.assertTrue(opcode == LDC || opcode == LDC2_W, String.valueOf(opcode));
         int bci = opcode == LDC ? 2 : 3;
-        Assert.assertEquals(beU1(code, bci), INVOKEDYNAMIC);
+        ValueAssertions.assertValueEquals(beU1(code, bci), INVOKEDYNAMIC);
         return beS4(code, bci + 1);
     }
 

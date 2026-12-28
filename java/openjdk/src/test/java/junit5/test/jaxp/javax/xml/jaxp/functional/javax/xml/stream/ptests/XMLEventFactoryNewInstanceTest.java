@@ -23,13 +23,11 @@
 
 package javax.xml.stream.ptests;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static jaxp.library.JAXPTestUtilities.setSystemProperty;
 import static jaxp.library.JAXPTestUtilities.clearSystemProperty;
 
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNotSame;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertEquals;
 
 import javax.xml.stream.XMLEventFactory;
 
@@ -69,10 +67,10 @@ public class XMLEventFactoryNewInstanceTest {
     public void testDefaultInstance() throws Exception {
         XMLEventFactory ef1 = XMLEventFactory.newDefaultFactory();
         XMLEventFactory ef2 = XMLEventFactory.newFactory();
-        assertNotSame(ef1, ef2, "same instance returned:");
-        assertSame(ef1.getClass(), ef2.getClass(),
+        Assertions.assertNotSame(ef1, ef2, "same instance returned:");
+        Assertions.assertSame(ef1.getClass(), ef2.getClass(),
                   "unexpected class mismatch for newDefaultFactory():");
-        assertEquals(ef1.getClass().getName(), DEFAULT_IMPL_CLASS);
+        ValueAssertions.assertValueEquals(ef1.getClass().getName(), DEFAULT_IMPL_CLASS);
     }
 
     /*
@@ -87,7 +85,7 @@ public class XMLEventFactoryNewInstanceTest {
         setSystemProperty(XMLEVENT_FACTORY_ID, XMLEVENT_FACTORY_CLASSNAME);
         try {
             XMLEventFactory xef = XMLEventFactory.newFactory(factoryId, classLoader);
-            assertNotNull(xef);
+            Assertions.assertNotNull(xef);
         } finally {
             clearSystemProperty(XMLEVENT_FACTORY_ID);
         }
@@ -101,7 +99,7 @@ public class XMLEventFactoryNewInstanceTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("new-instance-neg")
     public void testNewFactoryNeg(String factoryId, ClassLoader classLoader) {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             XMLEventFactory.newFactory(null, null);
         });
     }

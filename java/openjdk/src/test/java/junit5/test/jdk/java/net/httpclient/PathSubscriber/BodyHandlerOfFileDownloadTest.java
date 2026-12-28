@@ -40,6 +40,8 @@
  * @run testng/othervm BodyHandlerOfFileDownloadTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
@@ -81,8 +83,6 @@ import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.file.StandardOpenOption.CREATE;
 import static java.nio.file.StandardOpenOption.TRUNCATE_EXISTING;
 import static java.nio.file.StandardOpenOption.WRITE;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class BodyHandlerOfFileDownloadTest implements HttpServerAdapters {
@@ -161,10 +161,10 @@ public class BodyHandlerOfFileDownloadTest implements HttpServerAdapters {
             out.printf("Resp code: %s\n", resp.statusCode());
             out.println("Resp body Path: " + resp.body());
             out.printf("Resp body written to file: %s\n", msg);
-            assertEquals(resp.statusCode(), 200);
-            assertEquals(msg, expectedMsg);
-            assertTrue(resp.headers().firstValue("Content-Disposition").isPresent());
-            assertEquals(resp.headers().firstValue("Content-Disposition").get(), contentDispositionValue);
+            ValueAssertions.assertValueEquals(resp.statusCode(), 200);
+            ValueAssertions.assertValueEquals(msg, expectedMsg);
+            Assertions.assertTrue(resp.headers().firstValue("Content-Disposition").isPresent());
+            ValueAssertions.assertValueEquals(resp.headers().firstValue("Content-Disposition").get(), contentDispositionValue);
         }
     }
 
@@ -185,7 +185,7 @@ public class BodyHandlerOfFileDownloadTest implements HttpServerAdapters {
 
     @org.junit.jupiter.api.Test
     public void testZipFs() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             out.printf("\n\n--- testZipFs(): starting\n");
             BodyHandlers.ofFileDownload(zipFsPath, CREATE, TRUNCATE_EXISTING, WRITE);
         });

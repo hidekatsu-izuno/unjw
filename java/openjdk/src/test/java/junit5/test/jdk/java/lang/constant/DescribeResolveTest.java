@@ -29,11 +29,11 @@
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.constant.Constable;
 import java.lang.constant.ConstantDesc;
 import java.lang.invoke.MethodHandles;
 
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class DescribeResolveTest {
@@ -54,7 +54,7 @@ public class DescribeResolveTest {
     public void testDescribeResolve(Constable constable) throws ReflectiveOperationException {
         ConstantDesc desc = constable.describeConstable().orElseThrow();
         Object resolved = desc.resolveConstantDesc(MethodHandles.lookup());
-        assertEquals(constable, resolved);
+        ValueAssertions.assertValueEquals(constable, resolved);
     }
 
 }

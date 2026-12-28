@@ -30,6 +30,7 @@
  * @summary Test starting agents in executable JAR files
  */
 
+import openjdk.ValueAssertions;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.jar.Attributes;
@@ -37,7 +38,6 @@ import java.util.jar.Manifest;
 import java.util.stream.Stream;
 
 
-import static org.testng.Assert.*;
 
 import jdk.test.lib.process.ProcessTools;
 import jdk.test.lib.process.OutputAnalyzer;
@@ -77,7 +77,7 @@ public class ExecJarWithAgent {
         JarUtils.createJarFile(helper, dir, "AgentHelper.class");
 
         // java -jar app.jar
-        assertEquals(exec(app).getExitValue(), 0);
+        ValueAssertions.assertValueEquals(exec(app).getExitValue(), 0);
     }
 
     /**
@@ -101,7 +101,7 @@ public class ExecJarWithAgent {
 
         // java -jar app.jar
         int exitCode = exec(app).shouldContain("ClassNotFoundException").getExitValue();
-        assertNotEquals(exitCode, 0);
+        ValueAssertions.assertValueNotEquals(exitCode, 0);
     }
 
     /**
@@ -127,7 +127,7 @@ public class ExecJarWithAgent {
 
         // java -jar app.jar
         int exitCode = exec(app).shouldContain("NoSuchMethodException").getExitValue();
-        assertNotEquals(exitCode, 0);
+        ValueAssertions.assertValueNotEquals(exitCode, 0);
     }
 
     /**

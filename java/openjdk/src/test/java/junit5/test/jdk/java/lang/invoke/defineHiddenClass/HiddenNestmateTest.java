@@ -28,6 +28,7 @@
  * @run testng/othervm HiddenNestmateTest
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.lang.classfile.ClassFile;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
@@ -48,25 +49,24 @@ import static java.lang.constant.ConstantDescs.MTD_void;
 import static java.lang.invoke.MethodHandles.Lookup.ClassOption.*;
 import static java.lang.invoke.MethodHandles.Lookup.*;
 
-import static org.testng.Assert.*;
 
 public class HiddenNestmateTest {
     private static final ClassDesc CD_HiddenNestmateTest = HiddenNestmateTest.class.describeConstable().orElseThrow();
     private static final byte[] bytes = classBytes("HiddenInjected");
 
     private static void assertNestmate(Lookup lookup) {
-        assertTrue((lookup.lookupModes() & PRIVATE) != 0);
-        assertTrue((lookup.lookupModes() & MODULE) != 0);
+        Assertions.assertTrue((lookup.lookupModes() & PRIVATE) != 0);
+        Assertions.assertTrue((lookup.lookupModes() & MODULE) != 0);
 
         Class<?> hiddenClass = lookup.lookupClass();
         Class<?> nestHost = hiddenClass.getNestHost();
-        assertTrue(hiddenClass.isHidden());
-        assertTrue(nestHost == MethodHandles.lookup().lookupClass());
+        Assertions.assertTrue(hiddenClass.isHidden());
+        Assertions.assertTrue(nestHost == MethodHandles.lookup().lookupClass());
 
         // hidden nestmate is not listed in the return array of getNestMembers
-        assertTrue(Stream.of(nestHost.getNestMembers()).noneMatch(k -> k == hiddenClass));
-        assertTrue(hiddenClass.isNestmateOf(lookup.lookupClass()));
-        assertTrue(Arrays.equals(hiddenClass.getNestMembers(), nestHost.getNestMembers()));
+        Assertions.assertTrue(Stream.of(nestHost.getNestMembers()).noneMatch(k -> k == hiddenClass));
+        Assertions.assertTrue(hiddenClass.isNestmateOf(lookup.lookupClass()));
+        Assertions.assertTrue(Arrays.equals(hiddenClass.getNestMembers(), nestHost.getNestMembers()));
     }
 
     /*
@@ -77,10 +77,10 @@ public class HiddenNestmateTest {
         // define a hidden class
         Lookup lookup = MethodHandles.lookup().defineHiddenClass(bytes, false);
         Class<?> c = lookup.lookupClass();
-        assertTrue(lookup.hasFullPrivilegeAccess());
-        assertTrue((lookup.lookupModes() & ORIGINAL) == ORIGINAL);
-        assertTrue(c.getNestHost() == c);  // host of its own nest
-        assertTrue(c.isHidden());
+        Assertions.assertTrue(lookup.hasFullPrivilegeAccess());
+        Assertions.assertTrue((lookup.lookupModes() & ORIGINAL) == ORIGINAL);
+        Assertions.assertTrue(c.getNestHost() == c);  // host of its own nest
+        Assertions.assertTrue(c.isHidden());
 
         // invoke int test(HiddenNestmateTest o) via MethodHandle
         MethodHandle ctor = lookup.findConstructor(c, MethodType.methodType(void.class));
@@ -111,11 +111,11 @@ public class HiddenNestmateTest {
         MethodHandle ctor = lookup.findConstructor(c, MethodType.methodType(void.class));
         MethodHandle mh = lookup.findVirtual(c, "test", MethodType.methodType(int.class, HiddenNestmateTest.class));
         int x = (int)mh.bindTo(ctor.invoke()).invokeExact( this);
-        assertTrue(x == privMethod());
+        Assertions.assertTrue(x == privMethod());
 
         // invoke int test(HiddenNestmateTest o)
         int x1 = testInjectedClass(c);
-        assertTrue(x1 == privMethod());
+        Assertions.assertTrue(x1 == privMethod());
     }
 
     /*
@@ -133,7 +133,7 @@ public class HiddenNestmateTest {
      */
     @org.junit.jupiter.api.Test
     public void noPrivateLookupAccess() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalAccessException.class, () -> {
+        Assertions.assertThrows(IllegalAccessException.class, () -> {
             Lookup lookup = MethodHandles.lookup().dropLookupMode(Lookup.PRIVATE);
             lookup.defineHiddenClass(bytes, false, NESTMATE);
         });
@@ -145,8 +145,8 @@ public class HiddenNestmateTest {
 
         // Teleport to a hidden nestmate
         Lookup lc =  MethodHandles.lookup().in(lookup.lookupClass());
-        assertTrue((lc.lookupModes() & PRIVATE) != 0);
-        assertTrue((lc.lookupModes() & ORIGINAL) == 0);
+        Assertions.assertTrue((lc.lookupModes() & PRIVATE) != 0);
+        Assertions.assertTrue((lc.lookupModes() & ORIGINAL) == 0);
 
         Lookup lc2 = lc.defineHiddenClass(bytes, false, NESTMATE);
         assertNestmate(lc2);
@@ -157,7 +157,7 @@ public class HiddenNestmateTest {
      */
     @org.junit.jupiter.api.Test
     public void notSamePackage() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.lookup().defineHiddenClass(classBytes("p/HiddenInjected"), false, NESTMATE);
         });
     }

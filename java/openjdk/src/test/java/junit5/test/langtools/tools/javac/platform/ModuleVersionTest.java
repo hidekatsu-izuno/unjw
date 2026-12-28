@@ -51,7 +51,6 @@ import java.lang.classfile.attribute.ModuleRequireInfo;
 import toolbox.JavacTask;
 import toolbox.ToolBox;
 
-import static org.junit.Assert.*;
 public class ModuleVersionTest {
 
     private static final Pattern VERSION_PATTERN =
@@ -101,11 +100,11 @@ public class ModuleVersionTest {
         Path moduleInfo = classes.resolve("module-info.class");
         ClassModel clazz = ClassFile.of().parse(moduleInfo);
 
-        assertTrue(clazz.isModuleInfo());
+        org.junit.jupiter.api.Assertions.assertTrue(clazz.isModuleInfo());
         ModuleAttribute module = clazz.findAttribute(Attributes.module()).get();
         ModuleRequireInfo req = module.requires().get(0);
-        assertEquals("java.base", req.requires().name().stringValue());
-        assertEquals(expectedVersion, req.requiresVersion().get().stringValue());
+        org.junit.jupiter.api.Assertions.assertEquals("java.base", req.requires().name().stringValue());
+        org.junit.jupiter.api.Assertions.assertEquals(expectedVersion, req.requiresVersion().get().stringValue());
     }
 
 }

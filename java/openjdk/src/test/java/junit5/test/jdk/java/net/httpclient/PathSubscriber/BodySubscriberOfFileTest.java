@@ -38,6 +38,7 @@
  * @run testng/othervm BodySubscriberOfFileTest
  */
 
+import openjdk.ValueAssertions;
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
@@ -79,7 +80,6 @@ import static java.lang.System.out;
 import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class BodySubscriberOfFileTest implements HttpServerAdapters {
@@ -198,8 +198,8 @@ public class BodySubscriberOfFileTest implements HttpServerAdapters {
             String msg = Files.readString(path, StandardCharsets.UTF_8);
             out.printf("Resp code: %s\n", resp.statusCode());
             out.printf("Msg written to %s: %s\n", resp.body(), msg);
-            assertEquals(resp.statusCode(), 200);
-            assertEquals(msg, expectedMsg);
+            ValueAssertions.assertValueEquals(resp.statusCode(), 200);
+            ValueAssertions.assertValueEquals(msg, expectedMsg);
         }
     }
 
@@ -223,8 +223,8 @@ public class BodySubscriberOfFileTest implements HttpServerAdapters {
         });
         subscriber.onNext(buffers);
         subscriber.onComplete();
-        buffers.forEach(b -> assertEquals(b.remaining(), 0) );
-        assertEquals(expectedSize, Files.size(defaultFsPath));
+        buffers.forEach(b -> ValueAssertions.assertValueEquals(b.remaining(), 0) );
+        ValueAssertions.assertValueEquals(expectedSize, Files.size(defaultFsPath));
     }
 
     @org.junit.jupiter.api.BeforeAll

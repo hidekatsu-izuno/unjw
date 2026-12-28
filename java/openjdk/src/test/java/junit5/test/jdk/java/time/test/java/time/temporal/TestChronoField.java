@@ -54,9 +54,9 @@
  */
 package test.java.time.temporal;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.temporal.ChronoField;
 import java.time.temporal.IsoFields;
 import java.time.temporal.TemporalField;
@@ -122,12 +122,12 @@ public class TestChronoField {
     public void test_IsoFields_week_based_year() {
         Locale locale = Locale.US;
         String name = IsoFields.WEEK_OF_WEEK_BASED_YEAR.getDisplayName(locale);
-        assertEquals(name, "week");
+        ValueAssertions.assertValueEquals(name, "week");
     }
 
     @org.junit.jupiter.api.Test
     public void test_nullIsoFields_week_based_year() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             String name = IsoFields.WEEK_OF_WEEK_BASED_YEAR.getDisplayName((Locale)null);
         });
     }
@@ -137,12 +137,12 @@ public class TestChronoField {
         Locale locale = Locale.US;
         TemporalField weekOfYearField = WeekFields.SUNDAY_START.weekOfYear();
         String name = weekOfYearField.getDisplayName(locale);
-        assertEquals(name, "week");
+        ValueAssertions.assertValueEquals(name, "week");
     }
 
     @org.junit.jupiter.api.Test
     public void test_nullWeekFields_week_based_year() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TemporalField weekOfYearField = WeekFields.SUNDAY_START.weekOfYear();
             String name = weekOfYearField.getDisplayName((Locale)null);
         });
@@ -150,14 +150,14 @@ public class TestChronoField {
 
     @org.junit.jupiter.api.Test
     public void test_nullLocaleChronoFieldDisplayName() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ChronoField.YEAR.getDisplayName((Locale)null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_nullLocaleTemporalFieldDisplayName() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             // Test the default method in TemporalField using the
             // IsoFields.DAY_OF_QUARTER which does not override getDisplayName
             IsoFields.DAY_OF_QUARTER.getDisplayName((Locale)null);

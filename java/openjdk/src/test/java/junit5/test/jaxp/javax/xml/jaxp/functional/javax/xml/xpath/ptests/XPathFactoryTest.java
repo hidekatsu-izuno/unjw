@@ -23,14 +23,10 @@
 
 package javax.xml.xpath.ptests;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static javax.xml.xpath.XPathConstants.DOM_OBJECT_MODEL;
 import static javax.xml.xpath.XPathFactory.DEFAULT_OBJECT_MODEL_URI;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNotSame;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertFalse;
 
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathFactory;
@@ -93,13 +89,13 @@ public class XPathFactoryTest {
     public void testDefaultInstance() throws Exception {
         XPathFactory xpf1 = XPathFactory.newDefaultInstance();
         XPathFactory xpf2 = XPathFactory.newInstance(DEFAULT_OBJECT_MODEL_URI);
-        assertNotSame(xpf1, xpf2, "same instance returned:");
-        assertSame(xpf1.getClass(), xpf2.getClass(),
+        Assertions.assertNotSame(xpf1, xpf2, "same instance returned:");
+        Assertions.assertSame(xpf1.getClass(), xpf2.getClass(),
                   "unexpected class mismatch for newDefaultInstance():");
-        assertEquals(xpf1.getClass().getName(), DEFAULT_IMPL_CLASS);
-        assertTrue(xpf1.isObjectModelSupported(DEFAULT_OBJECT_MODEL_URI),
+        ValueAssertions.assertValueEquals(xpf1.getClass().getName(), DEFAULT_IMPL_CLASS);
+        Assertions.assertTrue(xpf1.isObjectModelSupported(DEFAULT_OBJECT_MODEL_URI),
                    "isObjectModelSupported(DEFAULT_OBJECT_MODEL_URI):");
-        assertFalse(xpf1.isObjectModelSupported(INVALID_URL),
+        Assertions.assertFalse(xpf1.isObjectModelSupported(INVALID_URL),
                    "isObjectModelSupported(INVALID_URL):");
     }
 
@@ -119,7 +115,7 @@ public class XPathFactoryTest {
     public void testNewInstance(String uri, String factoryClassName, ClassLoader classLoader) throws XPathFactoryConfigurationException {
         XPathFactory xpf = XPathFactory.newInstance(uri, factoryClassName, classLoader);
         XPath xpath = xpf.newXPath();
-        assertNotNull(xpath);
+        Assertions.assertNotNull(xpath);
     }
 
     /**
@@ -134,7 +130,7 @@ public class XPathFactoryTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("new-instance-neg")
     public void testNewInstanceWithNullFactoryClassName(String factoryClassName, ClassLoader classLoader) throws XPathFactoryConfigurationException {
-        org.junit.jupiter.api.Assertions.assertThrows(XPathFactoryConfigurationException.class, () -> {
+        Assertions.assertThrows(XPathFactoryConfigurationException.class, () -> {
             XPathFactory.newInstance(VALID_URL, factoryClassName, classLoader);
         });
     }
@@ -148,7 +144,7 @@ public class XPathFactoryTest {
      */
     @org.junit.jupiter.api.Test
     public void testNewInstanceWithNullUri() throws XPathFactoryConfigurationException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             XPathFactory.newInstance(null, XPATH_FACTORY_CLASSNAME, this.getClass().getClassLoader());
         });
     }
@@ -162,7 +158,7 @@ public class XPathFactoryTest {
      */
     @org.junit.jupiter.api.Test
     public void testNewInstanceWithEmptyUri() throws XPathFactoryConfigurationException {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             XPathFactory.newInstance("", XPATH_FACTORY_CLASSNAME, this.getClass().getClassLoader());
         });
     }
@@ -172,7 +168,7 @@ public class XPathFactoryTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPathFactory01() {
-        assertNotNull(XPathFactory.newInstance());
+        Assertions.assertNotNull(XPathFactory.newInstance());
     }
 
     /**
@@ -183,7 +179,7 @@ public class XPathFactoryTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPathFactory02() throws XPathFactoryConfigurationException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             XPathFactory.newInstance(null);
         });
     }
@@ -197,7 +193,7 @@ public class XPathFactoryTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPathFactory03() throws XPathFactoryConfigurationException {
-        org.junit.jupiter.api.Assertions.assertThrows(XPathFactoryConfigurationException.class, () -> {
+        Assertions.assertThrows(XPathFactoryConfigurationException.class, () -> {
             XPathFactory.newInstance(" ");
         });
     }
@@ -211,7 +207,7 @@ public class XPathFactoryTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPathFactory04() throws XPathFactoryConfigurationException {
-        assertNotNull(XPathFactory.newInstance(VALID_URL));
+        Assertions.assertNotNull(XPathFactory.newInstance(VALID_URL));
     }
 
     /**
@@ -223,7 +219,7 @@ public class XPathFactoryTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPathFactory05() throws XPathFactoryConfigurationException {
-        org.junit.jupiter.api.Assertions.assertThrows(XPathFactoryConfigurationException.class, () -> {
+        Assertions.assertThrows(XPathFactoryConfigurationException.class, () -> {
             XPathFactory.newInstance(INVALID_URL);
         });
     }
@@ -234,7 +230,7 @@ public class XPathFactoryTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPathFactory06() {
-        assertNotNull(XPathFactory.newInstance().newXPath());
+        Assertions.assertNotNull(XPathFactory.newInstance().newXPath());
     }
 
     /**
@@ -247,7 +243,7 @@ public class XPathFactoryTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPathFactory07() throws XPathFactoryConfigurationException {
-        assertNotNull(XPathFactory.newInstance(VALID_URL).newXPath());
+        Assertions.assertNotNull(XPathFactory.newInstance(VALID_URL).newXPath());
     }
 
     /**
@@ -259,6 +255,6 @@ public class XPathFactoryTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPathFactory08() throws XPathFactoryConfigurationException {
-        assertNotNull(XPathFactory.newInstance(DOM_OBJECT_MODEL));
+        Assertions.assertNotNull(XPathFactory.newInstance(DOM_OBJECT_MODEL));
     }
 }

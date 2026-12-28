@@ -23,6 +23,8 @@
 
 package transform;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static jaxp.library.JAXPTestUtilities.getSystemProperty;
 
 import java.io.ByteArrayInputStream;
@@ -47,8 +49,6 @@ import javax.xml.transform.sax.SAXSource;
 import javax.xml.transform.stax.StAXSource;
 import javax.xml.transform.stream.StreamResult;
 
-import org.testng.Assert;
-import org.testng.AssertJUnit;
 
 
 import org.w3c.dom.Document;
@@ -156,12 +156,10 @@ public class TransformerTest {
             NodeList nodes = document.getElementsByTagName("valeur2");
             for (int i = 0; i < nodes.getLength(); i++) {
                 Node node = nodes.item(i);
-                AssertJUnit.assertEquals("Node value mismatch",
-                                         "Valeur " + (i + 1),
-                                         node.getFirstChild().getNodeValue());
-                AssertJUnit.assertEquals("Node attribute mismatch",
-                                         "Attribut " + (i + 1),
-                                         node.getAttributes().item(0).getNodeValue());
+                org.junit.jupiter.api.Assertions.assertEquals("Valeur " + (i + 1),
+                                         node.getFirstChild().getNodeValue(), "Node value mismatch");
+                org.junit.jupiter.api.Assertions.assertEquals("Attribut " + (i + 1),
+                                         node.getAttributes().item(0).getNodeValue(), "Node attribute mismatch");
             }
         }
     }
@@ -283,7 +281,7 @@ public class TransformerTest {
             t.transform(saxSource, new StreamResult(resultWriter));
             String resultString = resultWriter.toString();
             printSnippet("Result after transformation from custom SAXSource:", resultString);
-            AssertJUnit.assertEquals("Identity transform of SAXSource", getSourceXml(), resultString);
+            org.junit.jupiter.api.Assertions.assertEquals(getSourceXml(), resultString, "Identity transform of SAXSource");
 
             // test StreamSource
             printSnippet("Source before transformation of StreamSource:", getSourceXml());
@@ -291,7 +289,7 @@ public class TransformerTest {
             t.transform(getStreamSource(), new StreamResult(resultWriter));
             resultString = resultWriter.toString();
             printSnippet("Result after transformation of StreamSource:", resultString);
-            AssertJUnit.assertEquals("Identity transform of StreamSource", getSourceXml(), resultString);
+            org.junit.jupiter.api.Assertions.assertEquals(getSourceXml(), resultString, "Identity transform of StreamSource");
         }
     }
 
@@ -315,7 +313,7 @@ public class TransformerTest {
             StringWriter resultWriter = new StringWriter();
             t.transform(getStreamSource(), new StreamResult(resultWriter));
             String resultString = resultWriter.toString();
-            Assert.assertTrue(resultString.contains("map1key1value") && resultString.contains("map2key1value"));
+            Assertions.assertTrue(resultString.contains("map1key1value") && resultString.contains("map2key1value"));
         }
     }
 
@@ -362,11 +360,11 @@ public static class Test8169631 extends TransformerTestTemplate {
         {
             printSnippet("Result of transformation from " + type + ":",
                          result);
-            Assert.assertEquals(
+            ValueAssertions.assertValueEquals(
                 result.contains("<Counter>" + elementCount + "</Counter>"),
                 true, "Result of transformation from " + type +
                 " should have count of " + elementCount + " elements.");
-            Assert.assertEquals(
+            ValueAssertions.assertValueEquals(
                 result.contains("<AttribCounter>" + attribCount +
                 "</AttribCounter>"), true, "Result of transformation from " +
                 type + " should have count of "+ attribCount + " attributes.");
@@ -465,7 +463,7 @@ public static class Test8150704 extends TransformerTestTemplate {
             t.transform(getStreamSource(), new StreamResult(resultWriter));
             String resultString = resultWriter.toString().replaceAll("\\r\\n", "\n").replaceAll("\\r", "\n").trim();
             String reference = fromInputStream(getClass().getResourceAsStream(ref)).trim();
-            Assert.assertEquals(resultString, reference, "Output of transformation of " + xml + " does not match reference");
+            ValueAssertions.assertValueEquals(resultString, reference, "Output of transformation of " + xml + " does not match reference");
             System.out.println("Passed.");
         }
     }
@@ -514,21 +512,21 @@ public static class Test8150704 extends TransformerTestTemplate {
         private void checkNodeNS(Node test, String nstest, String nsb, String nsc) {
             String testNodeName = test.getNodeName();
             if (nstest == null) {
-                Assert.assertNull(test.getNamespaceURI(), "unexpected namespace for " + testNodeName);
+                Assertions.assertNull(test.getNamespaceURI(), "unexpected namespace for " + testNodeName);
             } else {
-                Assert.assertEquals(test.getNamespaceURI(), nstest, "unexpected namespace for " + testNodeName);
+                ValueAssertions.assertValueEquals(test.getNamespaceURI(), nstest, "unexpected namespace for " + testNodeName);
             }
             Node b = test.getChildNodes().item(0);
             if (nsb == null) {
-                Assert.assertNull(b.getNamespaceURI(), "unexpected namespace for " + testNodeName + "->b");
+                Assertions.assertNull(b.getNamespaceURI(), "unexpected namespace for " + testNodeName + "->b");
             } else {
-                Assert.assertEquals(b.getNamespaceURI(), nsb, "unexpected namespace for " + testNodeName + "->b");
+                ValueAssertions.assertValueEquals(b.getNamespaceURI(), nsb, "unexpected namespace for " + testNodeName + "->b");
             }
             Node c = b.getChildNodes().item(0);
             if (nsc == null) {
-                Assert.assertNull(c.getNamespaceURI(), "unexpected namespace for " + testNodeName + "->b->c");
+                Assertions.assertNull(c.getNamespaceURI(), "unexpected namespace for " + testNodeName + "->b->c");
             } else {
-                Assert.assertEquals(c.getNamespaceURI(), nsc, "unexpected namespace for " + testNodeName + "->b->c");
+                ValueAssertions.assertValueEquals(c.getNamespaceURI(), nsc, "unexpected namespace for " + testNodeName + "->b->c");
             }
         }
 
@@ -558,7 +556,7 @@ public static class Test8150704 extends TransformerTestTemplate {
             checkNodeNS(document.getElementsByTagName("test3").item(0), null, null, null);
             checkNodeNS(document.getElementsByTagName("test4").item(0), null, null, null);
             checkNodeNS(document.getElementsByTagName("test5").item(0), "ns1", "ns1", null);
-            Assert.assertNull(document.getElementsByTagName("test6").item(0).getNamespaceURI(),
+            Assertions.assertNull(document.getElementsByTagName("test6").item(0).getNamespaceURI(),
                 "unexpected namespace for test6");
         }
     }

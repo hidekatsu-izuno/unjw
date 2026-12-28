@@ -26,6 +26,8 @@
  * @run testng TestReshape
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.SequenceLayout;
 import java.lang.foreign.ValueLayout;
@@ -34,8 +36,6 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.stream.LongStream;
 
-import org.testng.annotations.*;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestReshape {
@@ -49,13 +49,13 @@ public class TestReshape {
         for (long[] shape : new Shape(expectedShape)) {
             SequenceLayout seq_shaped = seq_flattened.reshape(shape);
             assertDimensions(seq_shaped, expectedShape);
-            assertEquals(seq_shaped.flatten(), seq_flattened);
+            ValueAssertions.assertValueEquals(seq_shaped.flatten(), seq_flattened);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void testInvalidReshape() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             SequenceLayout seq = MemoryLayout.sequenceLayout(4, ValueLayout.JAVA_INT);
             seq.reshape(3, 2);
         });
@@ -63,7 +63,7 @@ public class TestReshape {
 
     @org.junit.jupiter.api.Test
     public void testBadReshapeInference() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             SequenceLayout seq = MemoryLayout.sequenceLayout(4, ValueLayout.JAVA_INT);
             seq.reshape(-1, -1);
         });
@@ -71,7 +71,7 @@ public class TestReshape {
 
     @org.junit.jupiter.api.Test
     public void testBadReshapeParameterZero() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             SequenceLayout seq = MemoryLayout.sequenceLayout(4, ValueLayout.JAVA_INT);
             seq.reshape(0, 4);
         });
@@ -79,7 +79,7 @@ public class TestReshape {
 
     @org.junit.jupiter.api.Test
     public void testBadReshapeParameterNegative() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             SequenceLayout seq = MemoryLayout.sequenceLayout(4, ValueLayout.JAVA_INT);
             seq.reshape(-2, 2);
         });
@@ -91,7 +91,7 @@ public class TestReshape {
             if (prev != null) {
                 layout = (SequenceLayout)prev.elementLayout();
             }
-            assertEquals(layout.elementCount(), dims[i]);
+            ValueAssertions.assertValueEquals(layout.elementCount(), dims[i]);
             prev = layout;
         }
     }

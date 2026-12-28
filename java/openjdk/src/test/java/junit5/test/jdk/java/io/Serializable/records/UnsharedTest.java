@@ -28,6 +28,8 @@
  * @run testng UnsharedTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -36,9 +38,6 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
 
 /**
  * Tests OOS::writeUnshared and OIS::readUnshared to verify that records
@@ -56,17 +55,17 @@ public class UnsharedTest {
         {  // shared - sanity to ensure the second foo is a ref
             var byteStream = serialize(foo, foo);
             var foo1 = (Foo) deserializeOne(byteStream);
-            assertEquals(foo1.x, foo.x);
+            ValueAssertions.assertValueEquals(foo1.x, foo.x);
             var foo2 = (Foo) deserializeOne(byteStream);
-            assertEquals(foo2.x, foo.x);
-            assertTrue(foo2 == foo1);
+            ValueAssertions.assertValueEquals(foo2.x, foo.x);
+            Assertions.assertTrue(foo2 == foo1);
         }
         {  // unshared
             var byteStream = serialize(foo, foo);
             var foo1 = (Foo) deserializeOneUnshared(byteStream);
-            assertEquals(foo1.x, foo.x);
-            var expected = expectThrows(IOE, () -> deserializeOne(byteStream));
-            assertTrue(expected.getMessage().contains("cannot read back reference to unshared object"));
+            ValueAssertions.assertValueEquals(foo1.x, foo.x);
+            var expected = Assertions.assertThrows(IOE, () -> deserializeOne(byteStream));
+            Assertions.assertTrue(expected.getMessage().contains("cannot read back reference to unshared object"));
         }
     }
 
@@ -76,18 +75,18 @@ public class UnsharedTest {
         {  // shared - sanity to ensure the second foo is NOT a ref
             var byteStream = serializeUnshared(foo, foo);
             var foo1 = (Foo) deserializeOne(byteStream);
-            assertEquals(foo1.x, foo.x);
+            ValueAssertions.assertValueEquals(foo1.x, foo.x);
             var foo2 = (Foo) deserializeOne(byteStream);
-            assertEquals(foo2.x, foo.x);
-            assertTrue(foo2 != foo1);
+            ValueAssertions.assertValueEquals(foo2.x, foo.x);
+            Assertions.assertTrue(foo2 != foo1);
         }
         {  // unshared
             var byteStream = serializeUnshared(foo, foo);
             var foo1 = (Foo) deserializeOneUnshared(byteStream);
-            assertEquals(foo1.x, foo.x);
+            ValueAssertions.assertValueEquals(foo1.x, foo.x);
             var foo2 = (Foo) deserializeOneUnshared(byteStream);
-            assertEquals(foo2.x, foo.x);
-            assertTrue(foo2 != foo1);
+            ValueAssertions.assertValueEquals(foo2.x, foo.x);
+            Assertions.assertTrue(foo2 != foo1);
         }
     }
 

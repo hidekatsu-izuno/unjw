@@ -30,6 +30,7 @@
  * @run testng MissingDepsTest
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -43,8 +44,6 @@ import java.util.stream.Stream;
 
 
 
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertEquals;
 
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
@@ -67,11 +66,11 @@ public class MissingDepsTest {
     public void compileAll() throws Exception {
         CompilerUtils.cleanDir(MODS_DIR);
         modules.forEach(mn ->
-                assertTrue(CompilerUtils.compileModule(SRC_DIR, MODS_DIR, mn)));
+                Assertions.assertTrue(CompilerUtils.compileModule(SRC_DIR, MODS_DIR, mn)));
 
         // compile a versioned class file
         Path versionedFile = Paths.get(TEST_SRC, "p/internal/X.java");
-        assertTrue(CompilerUtils.compile(versionedFile, CLASSES_DIR, "-cp", MODS_DIR.resolve("m2").toString()));
+        Assertions.assertTrue(CompilerUtils.compile(versionedFile, CLASSES_DIR, "-cp", MODS_DIR.resolve("m2").toString()));
 
         // create a modular multi-release m1.jar
         JAR_TOOL.run(System.out, System.err, "cf", "m1.jar",
@@ -99,7 +98,7 @@ public class MissingDepsTest {
         test.checkMissingDeps();
         Path file = Paths.get("mr", "versions", VERSION, "module-info.java");
         test.ignoreMissingDeps(file.toString());
-        assertTrue(Files.exists(file));
+        Assertions.assertTrue(Files.exists(file));
     }
 
     @org.junit.jupiter.api.Test
@@ -122,18 +121,18 @@ public class MissingDepsTest {
         private void checkMissingDeps() {
             JdepsRunner jdepsRunner = new JdepsRunner(options.toArray(new String[0]));
             int rc = jdepsRunner.run(DEBUG);
-            assertTrue(rc != 0);
+            Assertions.assertTrue(rc != 0);
             String regex = "\\s+" + VERSION + "/p.internal.X\\s+->\\s+q.T\\s+not found";
-            assertTrue(Arrays.stream(jdepsRunner.output()).anyMatch(l -> l.matches(regex)));
+            Assertions.assertTrue(Arrays.stream(jdepsRunner.output()).anyMatch(l -> l.matches(regex)));
         }
 
         public void ignoreMissingDeps(String expected) {
             JdepsRunner jdepsRunner = new JdepsRunner(Stream.concat(Stream.of("--ignore-missing-deps"), options.stream())
                                                             .toArray(String[]::new));
             int rc = jdepsRunner.run(DEBUG);
-            assertTrue(rc == 0);
+            Assertions.assertTrue(rc == 0);
             System.out.println("Expected: " + expected);
-            assertTrue(Arrays.stream(jdepsRunner.output()).anyMatch(l -> l.contains(expected)));
+            Assertions.assertTrue(Arrays.stream(jdepsRunner.output()).anyMatch(l -> l.contains(expected)));
         }
     }
 }

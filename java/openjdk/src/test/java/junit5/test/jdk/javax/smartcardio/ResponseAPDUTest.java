@@ -27,8 +27,8 @@
  * @summary Construct ResponseAPDU from byte array and check NR< SW, SW1, SW2 and toString
  * @run testng ResponseAPDUTest
  */
+import openjdk.ValueAssertions;
 import javax.smartcardio.ResponseAPDU;
-import static org.testng.Assert.*;
 
 
 
@@ -66,12 +66,12 @@ public class ResponseAPDUTest {
 
     @org.junit.jupiter.api.Test
     public  void test() {
-        assertEquals(RAPDU.getBytes(), R1);
-        assertEquals(RAPDU.getData(), expectedData);
-        assertEquals(RAPDU.getNr(), expectedNr);
-        assertEquals(RAPDU.getSW(), expectedSw);
-        assertEquals(RAPDU.getSW1(), expectedSw1);
-        assertEquals(RAPDU.getSW2(), expectedSw2);
-        assertEquals(RAPDU.toString(), expectedToString);
+        ValueAssertions.assertValueEquals(RAPDU.getBytes(), R1);
+        ValueAssertions.assertValueEquals(RAPDU.getData(), expectedData);
+        ValueAssertions.assertValueEquals(RAPDU.getNr(), expectedNr);
+        ValueAssertions.assertValueEquals(RAPDU.getSW(), expectedSw);
+        ValueAssertions.assertValueEquals(RAPDU.getSW1(), expectedSw1);
+        ValueAssertions.assertValueEquals(RAPDU.getSW2(), expectedSw2);
+        ValueAssertions.assertValueEquals(RAPDU.toString(), expectedToString);
     }
 }

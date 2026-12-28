@@ -24,6 +24,7 @@
 
 
 
+import openjdk.ValueAssertions;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -34,7 +35,6 @@ import java.util.stream.Collector;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -76,7 +76,7 @@ public class MapBinToFromTreeTest {
     public void testPutThenGet(String d, Map<HashCodeInteger, Integer> m) {
         put(SIZE, m, (i, s) -> {
             for (int j = 0; j < s; j++) {
-                assertEquals(m.get(new HashCodeInteger(j)).intValue(), j,
+                ValueAssertions.assertValueEquals(m.get(new HashCodeInteger(j)).intValue(), j,
                              String.format("Map.get(%d)", j));
             }
         });
@@ -93,7 +93,7 @@ public class MapBinToFromTreeTest {
             // collisions and other tests will verify more general functionality
             Collection<Integer> actual = m.keySet().stream().map(e -> e.value).collect(c);
             Collection<Integer> expected = IntStream.range(0, s).boxed().collect(c);
-            assertEquals(actual, expected, "Map.keySet()");
+            ValueAssertions.assertValueEquals(actual, expected, "Map.keySet()");
         });
     }
 
@@ -104,7 +104,7 @@ public class MapBinToFromTreeTest {
 
         remove(m, (i, s) -> {
             for (int j = i + 1; j < SIZE; j++) {
-                assertEquals(m.get(new HashCodeInteger(j)).intValue(), j,
+                ValueAssertions.assertValueEquals(m.get(new HashCodeInteger(j)).intValue(), j,
                              String.format("Map.get(%d)", j));
             }
         });
@@ -120,7 +120,7 @@ public class MapBinToFromTreeTest {
         remove(m, (i, s) -> {
             Collection<Integer> actual = m.keySet().stream().map(e -> e.value).collect(c);
             Collection<Integer> expected = IntStream.range(i + 1, SIZE).boxed().collect(c);
-            assertEquals(actual, expected, "Map.keySet()");
+            ValueAssertions.assertValueEquals(actual, expected, "Map.keySet()");
         });
     }
 
@@ -137,11 +137,11 @@ public class MapBinToFromTreeTest {
             m.put(new HashCodeInteger(i, 0), i);
 
             for (int j = 0; j < INITIAL_CAPACITY; j++) {
-                assertEquals(m.get(new HashCodeInteger(j)).intValue(), j,
+                ValueAssertions.assertValueEquals(m.get(new HashCodeInteger(j)).intValue(), j,
                              String.format("Map.get(%d) < INITIAL_CAPACITY", j));
             }
             for (int j = INITIAL_CAPACITY; j <= i; j++) {
-                assertEquals(m.get(new HashCodeInteger(j, 0)).intValue(), j,
+                ValueAssertions.assertValueEquals(m.get(new HashCodeInteger(j, 0)).intValue(), j,
                              String.format("Map.get(%d) >= INITIAL_CAPACITY", j));
             }
         }
@@ -163,7 +163,7 @@ public class MapBinToFromTreeTest {
 
             Collection<Integer> actual = m.keySet().stream().map(e -> e.value).collect(c);
             Collection<Integer> expected = IntStream.rangeClosed(0, i).boxed().collect(c);
-            assertEquals(actual, expected, "Key set");
+            ValueAssertions.assertValueEquals(actual, expected, "Key set");
         }
     }
 

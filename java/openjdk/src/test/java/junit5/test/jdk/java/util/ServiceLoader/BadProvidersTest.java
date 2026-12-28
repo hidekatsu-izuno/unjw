@@ -31,6 +31,7 @@
  *          factories deployed on the module path
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.lang.classfile.ClassFile;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.MethodTypeDesc;
@@ -59,7 +60,6 @@ import static java.lang.constant.ConstantDescs.CD_Object;
 import static java.lang.constant.ConstantDescs.INIT_NAME;
 import static java.lang.constant.ConstantDescs.MTD_void;
 
-import static org.testng.Assert.*;
 
 /**
  * Basic test of `provides S with PF` and `provides S with P` where the provider
@@ -89,7 +89,7 @@ public class BadProvidersTest {
         Path dir = Files.createTempDirectory(USER_DIR, "mods");
         Path output = Files.createDirectory(dir.resolve(moduleName));
         boolean compiled = CompilerUtils.compile(SRC_DIR.resolve(moduleName), output);
-        assertTrue(compiled);
+        Assertions.assertTrue(compiled);
         return dir;
     }
 
@@ -120,22 +120,22 @@ public class BadProvidersTest {
     public void sanityTest1() throws Exception {
         Path mods = compileTest(TEST1_MODULE);
         List<Provider> list = loadProviders(mods, TEST1_MODULE);
-        assertTrue(list.size() == 1);
+        Assertions.assertTrue(list.size() == 1);
 
         // the provider is a singleton, enforced by the provider factory
         Object p1 = list.get(0).get();
         Object p2 = list.get(0).get();
-        assertTrue(p1 != null);
-        assertTrue(p1 == p2);
+        Assertions.assertTrue(p1 != null);
+        Assertions.assertTrue(p1 == p2);
     }
 
     @org.junit.jupiter.api.Test
     public void sanityTest2() throws Exception {
         Path mods = compileTest(TEST2_MODULE);
         List<Provider> list = loadProviders(mods, TEST2_MODULE);
-        assertTrue(list.size() == 1);
+        Assertions.assertTrue(list.size() == 1);
         Object p = list.get(0).get();
-        assertTrue(p != null);
+        Assertions.assertTrue(p != null);
     }
 
 
@@ -154,14 +154,14 @@ public class BadProvidersTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("createBadFactories")
     public void testBadFactory(String testName, String ignore) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(ServiceConfigurationError.class, () -> {
+        Assertions.assertThrows(ServiceConfigurationError.class, () -> {
             Path mods = compileTest(TEST1_MODULE);
     
             // compile the bad factory
             Path source = BADFACTORIES_DIR.resolve(testName);
             Path output = Files.createTempDirectory(USER_DIR, "tmp");
             boolean compiled = CompilerUtils.compile(source, output);
-            assertTrue(compiled);
+            Assertions.assertTrue(compiled);
     
             // copy the compiled class into the module
             Path classFile = Paths.get("p", "ProviderFactory.class");
@@ -189,14 +189,14 @@ public class BadProvidersTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("createBadProviders")
     public void testBadProvider(String testName, String ignore) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(ServiceConfigurationError.class, () -> {
+        Assertions.assertThrows(ServiceConfigurationError.class, () -> {
             Path mods = compileTest(TEST2_MODULE);
     
             // compile the bad provider
             Path source = BADPROVIDERS_DIR.resolve(testName);
             Path output = Files.createTempDirectory(USER_DIR, "tmp");
             boolean compiled = CompilerUtils.compile(source, output);
-            assertTrue(compiled);
+            Assertions.assertTrue(compiled);
     
             // copy the compiled class into the module
             Path classFile = Paths.get("p", "Provider.class");
@@ -216,7 +216,7 @@ public class BadProvidersTest {
      */
     @org.junit.jupiter.api.Test
     public void testWithTwoFactoryMethods() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(ServiceConfigurationError.class, () -> {
+        Assertions.assertThrows(ServiceConfigurationError.class, () -> {
             Path mods = compileTest(TEST1_MODULE);
     
             var bytes = ClassFile.of().build(ClassDesc.of("p", "ProviderFactory"), clb -> {

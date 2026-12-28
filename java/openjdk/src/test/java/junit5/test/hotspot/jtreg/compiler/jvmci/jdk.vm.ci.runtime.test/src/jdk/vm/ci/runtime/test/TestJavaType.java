@@ -37,7 +37,6 @@ import jdk.vm.ci.meta.JavaKind;
 import jdk.vm.ci.meta.JavaType;
 
 
-import static org.junit.Assert.assertEquals;
 
 /**
  * Tests for {@link JavaType}.
@@ -53,7 +52,7 @@ public class TestJavaType extends TypeUniverse {
             JavaType type = metaAccess.lookupJavaType(c);
             JavaKind expected = JavaKind.fromJavaClass(c);
             JavaKind actual = type.getJavaKind();
-            assertEquals(expected, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
         }
     }
 }

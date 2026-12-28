@@ -32,6 +32,8 @@
  * @run testng/othervm HeadersTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -59,11 +61,6 @@ import jdk.test.lib.net.URIBuilder;
 import sun.net.httpserver.UnmodifiableHeaders;
 
 import static java.net.http.HttpClient.Builder.NO_PROXY;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotEquals;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class HeadersTest {
@@ -75,7 +72,7 @@ public class HeadersTest {
     @org.junit.jupiter.api.Test
     public  void testDefaultConstructor() {
         var headers = new Headers();
-        assertTrue(headers.isEmpty());
+        Assertions.assertTrue(headers.isEmpty());
     }
 
     @org.junit.jupiter.api.Test
@@ -95,62 +92,62 @@ public class HeadersTest {
         final var mapNullInList = new HashMap<String, List<String>>();
         mapNullInList.put("Foo", listWithNull);
 
-        assertThrows(NPE, () -> h.add(null, "Bar"));
-        assertThrows(NPE, () -> h.add("Foo", null));
+        Assertions.assertThrows(NPE, () -> h.add(null, "Bar"));
+        Assertions.assertThrows(NPE, () -> h.add("Foo", null));
 
-        assertThrows(NPE, () -> h.compute(null, (k, v) -> List.of("Bar")));
-        assertThrows(NPE, () -> h.compute("Foo", (k, v) -> listWithNull));
+        Assertions.assertThrows(NPE, () -> h.compute(null, (k, v) -> List.of("Bar")));
+        Assertions.assertThrows(NPE, () -> h.compute("Foo", (k, v) -> listWithNull));
 
-        assertThrows(NPE, () -> h.computeIfAbsent(null, (k) -> List.of("Bar")));
-        assertThrows(NPE, () -> h.computeIfAbsent("Foo-foo", (k) -> listWithNull));
+        Assertions.assertThrows(NPE, () -> h.computeIfAbsent(null, (k) -> List.of("Bar")));
+        Assertions.assertThrows(NPE, () -> h.computeIfAbsent("Foo-foo", (k) -> listWithNull));
 
-        assertThrows(NPE, () -> h.computeIfPresent(null, (k, v) -> List.of("Bar")));
-        assertThrows(NPE, () -> h.computeIfPresent("Foo", (k, v) -> listWithNull));
+        Assertions.assertThrows(NPE, () -> h.computeIfPresent(null, (k, v) -> List.of("Bar")));
+        Assertions.assertThrows(NPE, () -> h.computeIfPresent("Foo", (k, v) -> listWithNull));
 
-        assertThrows(NPE, () -> h.containsKey(null));
+        Assertions.assertThrows(NPE, () -> h.containsKey(null));
 
-        assertThrows(NPE, () -> h.containsValue(null));
+        Assertions.assertThrows(NPE, () -> h.containsValue(null));
 
-        assertThrows(NPE, () -> h.get(null));
+        Assertions.assertThrows(NPE, () -> h.get(null));
 
-        assertThrows(NPE, () -> h.getFirst(null));
+        Assertions.assertThrows(NPE, () -> h.getFirst(null));
 
-        assertThrows(NPE, () -> h.getOrDefault(null, List.of("Bar")));
+        Assertions.assertThrows(NPE, () -> h.getOrDefault(null, List.of("Bar")));
 
-        assertThrows(NPE, () -> h.merge(null, List.of("Bar"), (k, v) -> List.of("Bar")));
-        assertThrows(NPE, () -> h.merge("Foo-foo", null, (k, v) -> List.of("Bar")));
-        assertThrows(NPE, () -> h.merge("Foo-foo", listWithNull, (k, v) -> List.of("Bar")));
-        assertThrows(NPE, () -> h.merge("Foo", List.of("Bar"), (k, v) -> listWithNull));
+        Assertions.assertThrows(NPE, () -> h.merge(null, List.of("Bar"), (k, v) -> List.of("Bar")));
+        Assertions.assertThrows(NPE, () -> h.merge("Foo-foo", null, (k, v) -> List.of("Bar")));
+        Assertions.assertThrows(NPE, () -> h.merge("Foo-foo", listWithNull, (k, v) -> List.of("Bar")));
+        Assertions.assertThrows(NPE, () -> h.merge("Foo", List.of("Bar"), (k, v) -> listWithNull));
 
-        assertThrows(NPE, () -> h.put(null, List.of("Bar")));
-        assertThrows(NPE, () -> h.put("Foo", null));
-        assertThrows(NPE, () -> h.put("Foo", listWithNull));
+        Assertions.assertThrows(NPE, () -> h.put(null, List.of("Bar")));
+        Assertions.assertThrows(NPE, () -> h.put("Foo", null));
+        Assertions.assertThrows(NPE, () -> h.put("Foo", listWithNull));
 
-        assertThrows(NPE, () -> h.putAll(mapNullKey));
-        assertThrows(NPE, () -> h.putAll(mapNullList));
-        assertThrows(NPE, () -> h.putAll(mapNullInList));
+        Assertions.assertThrows(NPE, () -> h.putAll(mapNullKey));
+        Assertions.assertThrows(NPE, () -> h.putAll(mapNullList));
+        Assertions.assertThrows(NPE, () -> h.putAll(mapNullInList));
 
-        assertThrows(NPE, () -> h.putIfAbsent(null, List.of("Bar")));
-        assertThrows(NPE, () -> h.putIfAbsent("Foo-foo", null));
-        assertThrows(NPE, () -> h.putIfAbsent("Foo-foo", listWithNull));
+        Assertions.assertThrows(NPE, () -> h.putIfAbsent(null, List.of("Bar")));
+        Assertions.assertThrows(NPE, () -> h.putIfAbsent("Foo-foo", null));
+        Assertions.assertThrows(NPE, () -> h.putIfAbsent("Foo-foo", listWithNull));
 
-        assertThrows(NPE, () -> h.remove(null));
+        Assertions.assertThrows(NPE, () -> h.remove(null));
 
-        assertThrows(NPE, () -> h.remove(null, List.of("Bar")));
+        Assertions.assertThrows(NPE, () -> h.remove(null, List.of("Bar")));
 
-        assertThrows(NPE, () -> h.replace(null, List.of("Bar")));
-        assertThrows(NPE, () -> h.replace("Foo", null));
-        assertThrows(NPE, () -> h.replace("Foo", listWithNull));
+        Assertions.assertThrows(NPE, () -> h.replace(null, List.of("Bar")));
+        Assertions.assertThrows(NPE, () -> h.replace("Foo", null));
+        Assertions.assertThrows(NPE, () -> h.replace("Foo", listWithNull));
 
-        assertThrows(NPE, () -> h.replace(null, List.of("Bar"), List.of("Bar")));
-        assertThrows(NPE, () -> h.replace("Foo", List.of("Bar"), null));
-        assertThrows(NPE, () -> h.replace("Foo", List.of("Bar"), listWithNull));
+        Assertions.assertThrows(NPE, () -> h.replace(null, List.of("Bar"), List.of("Bar")));
+        Assertions.assertThrows(NPE, () -> h.replace("Foo", List.of("Bar"), null));
+        Assertions.assertThrows(NPE, () -> h.replace("Foo", List.of("Bar"), listWithNull));
 
-        assertThrows(NPE, () -> h.replaceAll((k, v) -> listWithNull));
-        assertThrows(NPE, () -> h.replaceAll((k, v) -> null));
+        Assertions.assertThrows(NPE, () -> h.replaceAll((k, v) -> listWithNull));
+        Assertions.assertThrows(NPE, () -> h.replaceAll((k, v) -> null));
 
-        assertThrows(NPE, () -> h.set(null, "Bar"));
-        assertThrows(NPE, () -> h.set("Foo", null));
+        Assertions.assertThrows(NPE, () -> h.set(null, "Bar"));
+        Assertions.assertThrows(NPE, () -> h.set("Foo", null));
     }
 
     
@@ -179,9 +176,9 @@ public class HeadersTest {
         try {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
-            assertThrows(IOE, () -> client.send(request, HttpResponse.BodyHandlers.ofString()));
-            assertEquals(throwable.get().getClass(), NPE);
-            assertTrue(Arrays.stream(throwable.get().getStackTrace())
+            Assertions.assertThrows(IOE, () -> client.send(request, HttpResponse.BodyHandlers.ofString()));
+            ValueAssertions.assertValueEquals(throwable.get().getClass(), NPE);
+            Assertions.assertTrue(Arrays.stream(throwable.get().getStackTrace())
                     .anyMatch(e -> e.getClassName().equals("sun.net.httpserver.HttpExchangeImpl")
                             || e.getMethodName().equals("sendResponseHeaders")));
         } finally {
@@ -260,8 +257,8 @@ public class HeadersTest {
     @org.junit.jupiter.params.provider.MethodSource("headerPairs")
     public  void testEqualsAndHashCode(Headers h1, Headers h2) {
         // avoid testng's asserts(Map, Map) as they don't call Headers::equals
-        assertTrue(h1.equals(h2), "Headers differ");
-        assertEquals(h1.hashCode(), h2.hashCode(), "hashCode differ for "
+        Assertions.assertTrue(h1.equals(h2), "Headers differ");
+        ValueAssertions.assertValueEquals(h1.hashCode(), h2.hashCode(), "hashCode differ for "
                 + List.of(h1, h2));
     }
 
@@ -269,16 +266,16 @@ public class HeadersTest {
     public  void testEqualsMap() {
         final var h = new Headers();
         final var m = new HashMap<String, List<String>>();
-        assertTrue(h.equals(m));
-        assertTrue(m.equals(h));
-        assertFalse(h.equals(null), "null cannot be equal to Headers");
+        Assertions.assertTrue(h.equals(m));
+        Assertions.assertTrue(m.equals(h));
+        Assertions.assertFalse(h.equals(null), "null cannot be equal to Headers");
     }
 
     @org.junit.jupiter.api.Test
     public  void testToString() {
         final var h = new Headers();
         h.put("Accept-Encoding", List.of("gzip, deflate"));
-        assertTrue(h.toString().equals("Headers { {Accept-encoding=[gzip, deflate]} }"));
+        Assertions.assertTrue(h.toString().equals("Headers { {Accept-encoding=[gzip, deflate]} }"));
     }
 
     @org.junit.jupiter.api.Test
@@ -286,19 +283,19 @@ public class HeadersTest {
         final var h0 = new Headers();
         final var map = new HashMap<String, List<String>>();
         map.put("a", null);
-        assertThrows(NPE, () -> h0.putAll(map));
+        Assertions.assertThrows(NPE, () -> h0.putAll(map));
 
         final var list = new ArrayList<String>();
         list.add(null);
-        assertThrows(NPE, () -> h0.putAll(Map.of("a", list)));
-        assertThrows(IAE, () -> h0.putAll(Map.of("a", List.of("\n"))));
+        Assertions.assertThrows(NPE, () -> h0.putAll(Map.of("a", list)));
+        Assertions.assertThrows(IAE, () -> h0.putAll(Map.of("a", List.of("\n"))));
 
         final var h1 = new Headers();
         h1.put("a", List.of("1"));
         h1.put("b", List.of("2"));
         final var h2 = new Headers();
         h2.putAll(Map.of("a", List.of("1"), "b", List.of("2")));
-        assertTrue(h1.equals(h2));
+        Assertions.assertTrue(h1.equals(h2));
     }
 
     @org.junit.jupiter.api.Test
@@ -308,8 +305,8 @@ public class HeadersTest {
         h1.put("b", List.of("2"));
         final var list = new ArrayList<String>();
         list.add(null);
-        assertThrows(NPE, () -> h1.replaceAll((k, v) -> list));
-        assertThrows(IAE, () -> h1.replaceAll((k, v) -> List.of("\n")));
+        Assertions.assertThrows(NPE, () -> h1.replaceAll((k, v) -> list));
+        Assertions.assertThrows(IAE, () -> h1.replaceAll((k, v) -> List.of("\n")));
 
         h1.replaceAll((k, v) -> {
             String s = h1.get(k).get(0);
@@ -318,28 +315,28 @@ public class HeadersTest {
         final var h2 = new Headers();
         h2.put("a", List.of("11"));
         h2.put("b", List.of("22"));
-        assertTrue(h1.equals(h2));
+        Assertions.assertTrue(h1.equals(h2));
     }
 
     @org.junit.jupiter.api.Test
     public  void test1ArgConstructorNull() {
-        assertThrows(NPE, () -> new Headers(null));
+        Assertions.assertThrows(NPE, () -> new Headers(null));
         {
             final var m = new HashMap<String, List<String>>();
             m.put(null, List.of("Bar"));
-            assertThrows(NPE, () -> new Headers(m));
+            Assertions.assertThrows(NPE, () -> new Headers(m));
         }
         {
             final var m = new HashMap<String, List<String>>();
             m.put("Foo", null);
-            assertThrows(NPE, () -> new Headers(m));
+            Assertions.assertThrows(NPE, () -> new Headers(m));
         }
         {
             final var m = new HashMap<String, List<String>>();
             final var list = new LinkedList<String>();
             list.add(null);
             m.put("Foo", list);
-            assertThrows(NPE, () -> new Headers(m));
+            Assertions.assertThrows(NPE, () -> new Headers(m));
         }
     }
 
@@ -347,27 +344,27 @@ public class HeadersTest {
     public  void test1ArgConstructor() {
         {
             var h = new Headers(new Headers());
-            assertTrue(h.isEmpty());
+            Assertions.assertTrue(h.isEmpty());
         }
         {
             var h = new Headers(Map.of("Foo", List.of("Bar")));
-            assertEquals(h.get("Foo"), List.of("Bar"));
-            assertEquals(h.size(), 1);
+            ValueAssertions.assertValueEquals(h.get("Foo"), List.of("Bar"));
+            ValueAssertions.assertValueEquals(h.size(), 1);
         }
         {
             var h1 = new Headers(new UnmodifiableHeaders(new Headers()));
-            assertTrue(h1.isEmpty());
+            Assertions.assertTrue(h1.isEmpty());
             h1.put("Foo", List.of("Bar"));  // modifiable
-            assertEquals(h1.get("Foo"), List.of("Bar"));
-            assertEquals(h1.size(), 1);
+            ValueAssertions.assertValueEquals(h1.get("Foo"), List.of("Bar"));
+            ValueAssertions.assertValueEquals(h1.size(), 1);
 
             var h2 = new Headers(h1);
-            assertEquals(h2.get("Foo"), List.of("Bar"));
-            assertEquals(h2.size(), 1);
+            ValueAssertions.assertValueEquals(h2.get("Foo"), List.of("Bar"));
+            ValueAssertions.assertValueEquals(h2.size(), 1);
 
-            assertEquals(h1, h2);
+            ValueAssertions.assertValueEquals(h1, h2);
             h1.set("Foo", "Barbar");
-            assertNotEquals(h1, h2);
+            ValueAssertions.assertValueNotEquals(h1, h2);
         }
     }
 
@@ -392,58 +389,58 @@ public class HeadersTest {
 
     @org.junit.jupiter.api.Test
     public  void testOfNull() {
-        assertThrows(NPE, () -> Headers.of((String[])null));
-        assertThrows(NPE, () -> Headers.of(null, "Bar"));
-        assertThrows(NPE, () -> Headers.of("Foo", null));
+        Assertions.assertThrows(NPE, () -> Headers.of((String[])null));
+        Assertions.assertThrows(NPE, () -> Headers.of(null, "Bar"));
+        Assertions.assertThrows(NPE, () -> Headers.of("Foo", null));
 
-        assertThrows(NPE, () -> Headers.of((Map<String, List<String>>) null));
+        Assertions.assertThrows(NPE, () -> Headers.of((Map<String, List<String>>) null));
         {
             final var m = new HashMap<String, List<String>>();
             m.put(null, List.of("Bar"));
-            assertThrows(NPE, () -> Headers.of(m));
+            Assertions.assertThrows(NPE, () -> Headers.of(m));
         }
         {
             final var m = new HashMap<String, List<String>>();
             m.put("Foo", null);
-            assertThrows(NPE, () -> Headers.of(m));
+            Assertions.assertThrows(NPE, () -> Headers.of(m));
         }
         {
             final var m = new HashMap<String, List<String>>();
             final var list = new LinkedList<String>();
             list.add(null);
             m.put("Foo", list);
-            assertThrows(NPE, () -> Headers.of(m));
+            Assertions.assertThrows(NPE, () -> Headers.of(m));
         }
     }
 
     @org.junit.jupiter.api.Test
     public  void testOf() {
         final var h = Headers.of("a", "1", "b", "2");
-        assertEquals(h.size(), 2);
-        List.of("a", "b").forEach(n -> assertTrue(h.containsKey(n)));
-        List.of("1", "2").forEach(v -> assertTrue(h.containsValue(List.of(v))));
+        ValueAssertions.assertValueEquals(h.size(), 2);
+        List.of("a", "b").forEach(n -> Assertions.assertTrue(h.containsKey(n)));
+        List.of("1", "2").forEach(v -> Assertions.assertTrue(h.containsValue(List.of(v))));
     }
 
     @org.junit.jupiter.api.Test
     public  void testOfEmpty() {
         for (var h : List.of(Headers.of(), Headers.of(new String[] { }))) {
-            assertEquals(h.size(), 0);
-            assertTrue(h.isEmpty());
+            ValueAssertions.assertValueEquals(h.size(), 0);
+            Assertions.assertTrue(h.isEmpty());
         }
     }
 
     @org.junit.jupiter.api.Test
     public  void testOfNumberOfElements() {
-        assertThrows(IAE, () -> Headers.of("a"));
-        assertThrows(IAE, () -> Headers.of("a", "1", "b"));
+        Assertions.assertThrows(IAE, () -> Headers.of("a"));
+        Assertions.assertThrows(IAE, () -> Headers.of("a", "1", "b"));
     }
 
     @org.junit.jupiter.api.Test
     public  void testOfMultipleValues() {
         final var h = Headers.of("a", "1", "b", "1", "b", "2", "b", "3");
-        assertEquals(h.size(), 2);
-        List.of("a", "b").forEach(n -> assertTrue(h.containsKey(n)));
-        List.of(List.of("1"), List.of("1", "2", "3")).forEach(v -> assertTrue(h.containsValue(v)));
+        ValueAssertions.assertValueEquals(h.size(), 2);
+        List.of("a", "b").forEach(n -> Assertions.assertTrue(h.containsKey(n)));
+        List.of(List.of("1"), List.of("1", "2", "3")).forEach(v -> Assertions.assertTrue(h.containsValue(v)));
     }
 
     // Immutability tests in UnmodifiableHeadersTest.java

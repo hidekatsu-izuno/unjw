@@ -239,6 +239,28 @@ pub(super) fn property<R: Read + Seek>(
         W::End,
     ]);
     find_property([READER, WRITER], linker, code)?;
+    let class = linker.builtin_instance(PROPERTY);
+    code.extend([
+        W::LocalGet(SCRATCH),
+        W::RefIsNull,
+        W::LocalGet(INDEXED_ANNOTATION),
+        W::RefIsNull,
+        W::I32And,
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+        W::LocalGet(DESCRIPTOR),
+        cast(class),
+    ]);
+    code.extend(get(class, feature::FLAGS, DESCRIPTOR));
+    code.extend([
+        W::I32Const(feature::ANNOTATED_PROPERTY),
+        W::I32Or,
+        W::StructSet {
+            struct_type_index: class,
+            field_index: feature::FLAGS,
+        },
+        W::End,
+    ]);
     // The bulk description, when nonempty, supersedes the indexed description.
     for annotation in [INDEXED_ANNOTATION, SCRATCH] {
         code.extend([

@@ -21,9 +21,9 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.net.URLPermission;
 
-import org.testng.Assert;
 
 
 /**
@@ -45,13 +45,13 @@ public class InvalidCharacterTest {
         // we expect this string in the exception message
         final String expectedStringInMessage = String.format("\\u%04x", (int) invalidChar);
         final String url = "http://foo" + invalidChar + "bar.com:12345";
-        final IllegalArgumentException iae = Assert.expectThrows(IllegalArgumentException.class,
+        final IllegalArgumentException iae = Assertions.assertThrows(IllegalArgumentException.class,
                 () -> new URLPermission(url));
         // additionally check the error message contains the invalid char
         final String exMessage = iae.getMessage();
         System.out.println("Got exception message: " + exMessage);
-        Assert.assertNotNull(exMessage, "Exception message is null");
-        Assert.assertTrue(exMessage.contains(expectedStringInMessage),
+        Assertions.assertNotNull(exMessage, "Exception message is null");
+        Assertions.assertTrue(exMessage.contains(expectedStringInMessage),
                 expectedStringInMessage + " missing from exception message: " + exMessage);
     }
 }

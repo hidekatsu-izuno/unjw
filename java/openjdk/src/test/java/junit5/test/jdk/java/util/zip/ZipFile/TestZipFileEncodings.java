@@ -32,6 +32,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.BufferedOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -60,7 +62,6 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestZipFileEncodings {
@@ -151,7 +152,7 @@ public class TestZipFileEncodings {
         }
 
         try (ZipFile z = new ZipFile(zip.toFile())) {
-            assertNotNull(z.getEntry(entryName));
+            Assertions.assertNotNull(z.getEntry(entryName));
         }
     }
     /**
@@ -193,10 +194,10 @@ public class TestZipFileEncodings {
         try (ZipFile z = new ZipFile(zip.toFile(), charset)) {
 
             ZipEntry second = z.getEntry("_____-408231241");
-            assertEquals(second.getComment(), "Entry two");
+            ValueAssertions.assertValueEquals(second.getComment(), "Entry two");
 
             ZipEntry first = z.getEntry("_____1637461950");
-            assertEquals(first.getComment(), "Entry one");
+            ValueAssertions.assertValueEquals(first.getComment(), "Entry one");
         }
     }
 
@@ -214,14 +215,14 @@ public class TestZipFileEncodings {
     }
 
     static void checkEqual(ZipEntry x, ZipEntry y) {
-        assertEquals(x.getName(), y.getName());
-        assertEquals(x.isDirectory(), y.isDirectory());
-        assertEquals(x.getMethod(), y.getMethod());
-        assertEquals((x.getTime() / 2000), y.getTime() / 2000);
-        assertEquals(x.getSize(), y.getSize());
-        assertEquals(x.getCompressedSize(), y.getCompressedSize());
-        assertEquals(x.getCrc(), y.getCrc());
-        assertEquals(x.getComment(), y.getComment());
+        ValueAssertions.assertValueEquals(x.getName(), y.getName());
+        ValueAssertions.assertValueEquals(x.isDirectory(), y.isDirectory());
+        ValueAssertions.assertValueEquals(x.getMethod(), y.getMethod());
+        ValueAssertions.assertValueEquals((x.getTime() / 2000), y.getTime() / 2000);
+        ValueAssertions.assertValueEquals(x.getSize(), y.getSize());
+        ValueAssertions.assertValueEquals(x.getCompressedSize(), y.getCompressedSize());
+        ValueAssertions.assertValueEquals(x.getCrc(), y.getCrc());
+        ValueAssertions.assertValueEquals(x.getComment(), y.getComment());
     }
 
     static void doTest(Zip zip) throws Throwable {
@@ -232,7 +233,7 @@ public class TestZipFileEncodings {
 
     static void doTest0(Zip zip, ZipFile zf) throws Throwable {
         // (0) check zero-length entry name, no AIOOBE
-        assertEquals(zf.getEntry(""), null);
+        ValueAssertions.assertValueEquals(zf.getEntry(""), null);
 
         List<ZipEntry> list = new ArrayList(zip.entries.keySet());
         // check each entry and its bytes
@@ -244,16 +245,16 @@ public class TestZipFileEncodings {
             if (!e.isDirectory()) {
                 // check with readAllBytes
                 try (InputStream is = zf.getInputStream(e)) {
-                    assertEquals(data, is.readAllBytes());
+                    ValueAssertions.assertValueEquals(data, is.readAllBytes());
                 }
                 int slash = name.indexOf('/');
                 if (slash > 0) {
                     ZipEntry dir1 = zf.getEntry(name.substring(0, slash));
                     ZipEntry dir2 = zf.getEntry(name.substring(0, slash + 1));
-                    assertNotNull(dir1);
-                    assertNotNull(dir2);
-                    assertTrue(dir1.isDirectory());
-                    assertTrue(dir2.isDirectory());
+                    Assertions.assertNotNull(dir1);
+                    Assertions.assertNotNull(dir2);
+                    Assertions.assertTrue(dir1.isDirectory());
+                    Assertions.assertTrue(dir2.isDirectory());
                     checkEqual(dir1, dir2);
                 }
             } else {
@@ -297,7 +298,7 @@ public class TestZipFileEncodings {
                         ename = ename + '/' + ename;
                     }
                     ZipEntry ze = new ZipEntry(ename);
-                    assertTrue(!ze.isDirectory());
+                    Assertions.assertTrue(!ze.isDirectory());
                     writeEntry(zos, crc, ze, ZipEntry.STORED, szMax);
                 }
                 // add some manifest entries

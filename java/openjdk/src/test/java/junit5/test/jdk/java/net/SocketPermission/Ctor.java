@@ -29,10 +29,10 @@
  * @run testng Ctor
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.net.SocketPermission;
 
 import static java.lang.System.out;
-import static org.testng.Assert.*;
 
 public class Ctor {
 
@@ -48,11 +48,11 @@ public class Ctor {
     @org.junit.jupiter.api.Test
     public void npe() {
         NullPointerException e;
-        e = expectThrows(NPE, () -> new SocketPermission(null, null));
+        e = Assertions.assertThrows(NPE, () -> new SocketPermission(null, null));
         out.println("caught expected NPE: " + e);
-        e = expectThrows(NPE, () -> new SocketPermission("foo", null));
+        e = Assertions.assertThrows(NPE, () -> new SocketPermission("foo", null));
         out.println("caught expected NPE: " + e);
-        e = expectThrows(NPE, () -> new SocketPermission(null, "connect"));
+        e = Assertions.assertThrows(NPE, () -> new SocketPermission(null, "connect"));
         out.println("caught expected NPE: " + e);
     }
 
@@ -60,27 +60,27 @@ public class Ctor {
     public void iae() {
         IllegalArgumentException e;
         // host
-        e = expectThrows(IAE, () -> new SocketPermission("1:2:3:4", "connect"));
+        e = Assertions.assertThrows(IAE, () -> new SocketPermission("1:2:3:4", "connect"));
         out.println("caught expected IAE: " + e);
-        e = expectThrows(IAE, () -> new SocketPermission("foo:5-4", "connect"));
+        e = Assertions.assertThrows(IAE, () -> new SocketPermission("foo:5-4", "connect"));
         out.println("caught expected IAE: " + e);
 
         // actions
-        e = expectThrows(IAE, () -> new SocketPermission("foo", ""));
+        e = Assertions.assertThrows(IAE, () -> new SocketPermission("foo", ""));
         out.println("caught expected IAE: " + e);
-        e = expectThrows(IAE, () -> new SocketPermission("foo", "badAction"));
+        e = Assertions.assertThrows(IAE, () -> new SocketPermission("foo", "badAction"));
         out.println("caught expected IAE: " + e);
-        e = expectThrows(IAE, () -> new SocketPermission("foo", "badAction,connect"));
+        e = Assertions.assertThrows(IAE, () -> new SocketPermission("foo", "badAction,connect"));
         out.println("caught expected IAE: " + e);
-        e = expectThrows(IAE, () -> new SocketPermission("foo", "badAction,,connect"));
+        e = Assertions.assertThrows(IAE, () -> new SocketPermission("foo", "badAction,,connect"));
         out.println("caught expected IAE: " + e);
-        e = expectThrows(IAE, () -> new SocketPermission("foo", ",connect"));
+        e = Assertions.assertThrows(IAE, () -> new SocketPermission("foo", ",connect"));
         out.println("caught expected IAE: " + e);
-        e = expectThrows(IAE, () -> new SocketPermission("foo", ",,connect"));
+        e = Assertions.assertThrows(IAE, () -> new SocketPermission("foo", ",,connect"));
         out.println("caught expected IAE: " + e);
-        e = expectThrows(IAE, () -> new SocketPermission("foo", "connect,"));
+        e = Assertions.assertThrows(IAE, () -> new SocketPermission("foo", "connect,"));
         out.println("caught expected IAE: " + e);
-        e = expectThrows(IAE, () -> new SocketPermission("foo", "connect,,"));
+        e = Assertions.assertThrows(IAE, () -> new SocketPermission("foo", "connect,,"));
         out.println("caught expected IAE: " + e);
     }
 }

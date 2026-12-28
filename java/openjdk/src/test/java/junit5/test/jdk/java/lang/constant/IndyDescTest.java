@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.CallSite;
 import java.lang.invoke.ConstantCallSite;
 import java.lang.invoke.MethodHandle;
@@ -35,8 +37,6 @@ import java.lang.constant.MethodTypeDesc;
 
 
 import static java.lang.constant.ConstantDescs.*;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotEquals;
 
 /**
  * @test
@@ -62,39 +62,39 @@ public class IndyDescTest {
         DynamicCallSiteDesc csd = DynamicCallSiteDesc.of(mh, "wooga", MethodTypeDesc.of(CD_String));
         CallSite cs = csd.resolveCallSiteDesc(MethodHandles.lookup());
         MethodHandle target = cs.getTarget();
-        assertEquals("Foo", target.invoke());
-        assertEquals("wooga", csd.invocationName());
+        ValueAssertions.assertValueEquals("Foo", target.invoke());
+        ValueAssertions.assertValueEquals("wooga", csd.invocationName());
 
         mh = ofCallsiteBootstrap(c, "bootstrap", CD_CallSite, CD_Object.arrayType());
         csd = DynamicCallSiteDesc.of(mh, "wooga", MethodTypeDesc.of(CD_String));
         cs = csd.resolveCallSiteDesc(MethodHandles.lookup());
         target = cs.getTarget();
-        assertEquals("Foo", target.invoke());
-        assertEquals("wooga", csd.invocationName());
+        ValueAssertions.assertValueEquals("Foo", target.invoke());
+        ValueAssertions.assertValueEquals("wooga", csd.invocationName());
 
         DynamicCallSiteDesc csd2 = DynamicCallSiteDesc.of(mh, "foo", MethodTypeDesc.of(CD_String), "Bar");
         CallSite cs2 = csd2.resolveCallSiteDesc(MethodHandles.lookup());
         MethodHandle target2 = cs2.getTarget();
-        assertEquals("Bar", target2.invoke());
-        assertEquals("foo", csd2.invocationName());
+        ValueAssertions.assertValueEquals("Bar", target2.invoke());
+        ValueAssertions.assertValueEquals("foo", csd2.invocationName());
 
         DynamicCallSiteDesc csd3 = DynamicCallSiteDesc.of(mh, MethodTypeDesc.of(CD_String));
         CallSite cs3 = csd.resolveCallSiteDesc(MethodHandles.lookup());
         MethodHandle target3 = cs3.getTarget();
-        assertEquals("Foo", target3.invoke());
-        assertEquals("_", csd3.invocationName());
+        ValueAssertions.assertValueEquals("Foo", target3.invoke());
+        ValueAssertions.assertValueEquals("_", csd3.invocationName());
 
         DynamicCallSiteDesc csd4 = DynamicCallSiteDesc.of(mh, "foo", MethodTypeDesc.of(CD_String)).withArgs("Bar");
         CallSite cs4 = csd4.resolveCallSiteDesc(MethodHandles.lookup());
         MethodHandle target4 = cs4.getTarget();
-        assertEquals("Bar", target4.invoke());
+        ValueAssertions.assertValueEquals("Bar", target4.invoke());
 
         DynamicCallSiteDesc csd5 = DynamicCallSiteDesc.of(mh, MethodTypeDesc.of(CD_String, CD_String))
                 .withNameAndType("foo", MethodTypeDesc.of(CD_String)).withArgs("Bar");
         CallSite cs5 = csd5.resolveCallSiteDesc(MethodHandles.lookup());
         MethodHandle target5 = cs5.getTarget();
-        assertEquals("Bar", target5.invoke());
-        assertEquals("foo", csd5.invocationName());
+        ValueAssertions.assertValueEquals("Bar", target5.invoke());
+        ValueAssertions.assertValueEquals("foo", csd5.invocationName());
     }
 
     @org.junit.jupiter.api.Test
@@ -106,17 +106,17 @@ public class IndyDescTest {
         DynamicCallSiteDesc csd1 = DynamicCallSiteDesc.of(mh, "wooga", MethodTypeDesc.of(CD_String));
         DynamicCallSiteDesc csd2 = DynamicCallSiteDesc.of(mh, "wooga", MethodTypeDesc.of(CD_String));
         DynamicCallSiteDesc csd3 = DynamicCallSiteDesc.of(mh, "foo", MethodTypeDesc.of(CD_String));
-        assertEquals(csd1, csd2);
-        assertEquals(csd1.hashCode(), csd2.hashCode());
-        assertNotEquals(csd1, csd3);
-        assertNotEquals(csd1.hashCode(), csd3.hashCode());
+        ValueAssertions.assertValueEquals(csd1, csd2);
+        ValueAssertions.assertValueEquals(csd1.hashCode(), csd2.hashCode());
+        ValueAssertions.assertValueNotEquals(csd1, csd3);
+        ValueAssertions.assertValueNotEquals(csd1.hashCode(), csd3.hashCode());
 
-        assertEquals(csd1.toString(), "DynamicCallSiteDesc[IndyDescTest::bootstrap(wooga/):()String]");
+        ValueAssertions.assertValueEquals(csd1.toString(), "DynamicCallSiteDesc[IndyDescTest::bootstrap(wooga/):()String]");
     }
 
     @org.junit.jupiter.api.Test
     public void testEmptyInvocationName() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ClassDesc c = ClassDesc.of("IndyDescTest");
             MethodTypeDesc mt = MethodTypeDesc.of(CD_CallSite, CD_MethodHandles_Lookup, CD_String, CD_MethodType, CD_Object.arrayType());
             DirectMethodHandleDesc mh = MethodHandleDesc.ofMethod(DirectMethodHandleDesc.Kind.STATIC, c, "bootstrap", mt);

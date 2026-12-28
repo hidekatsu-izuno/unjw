@@ -29,7 +29,6 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Path;
 
-import static org.junit.Assert.assertThrows;
 
 /**
  * @test
@@ -61,12 +60,12 @@ public class NonLocalFtpFallbackDisabled {
         URL local = file.toUri().toURL();
 
         URL nonLocal = new URI("file", hostname, local.getFile(), "").toURL();
-        assertThrows(MalformedURLException.class, () -> {
+        org.junit.jupiter.api.Assertions.assertThrows(MalformedURLException.class, () -> {
             nonLocal.openConnection();
         });
 
         URL nonLocalEmptyPath = new URI("file", hostname, "", "").toURL();
-        assertThrows(MalformedURLException.class, () -> {
+        org.junit.jupiter.api.Assertions.assertThrows(MalformedURLException.class, () -> {
             nonLocalEmptyPath.openConnection();
         });
     }

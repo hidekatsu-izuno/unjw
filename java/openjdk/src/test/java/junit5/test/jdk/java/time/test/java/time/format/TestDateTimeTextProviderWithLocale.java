@@ -66,10 +66,10 @@
 
 package test.java.time.format;
 
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.AMPM_OF_DAY;
 import static java.time.temporal.ChronoField.DAY_OF_WEEK;
 import static java.time.temporal.ChronoField.MONTH_OF_YEAR;
-import static org.testng.Assert.assertEquals;
 
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -143,7 +143,7 @@ public class TestDateTimeTextProviderWithLocale extends AbstractTestPrinterParse
     @org.junit.jupiter.params.provider.MethodSource("data_text")
     public void test_getText(TemporalField field, Number value, TextStyle style, Locale locale, String expected) {
           DateTimeFormatter fmt = getFormatter(field, style).withLocale(locale);
-          assertEquals(fmt.format(ZonedDateTime.now().with(field, value.longValue())), expected);
+          ValueAssertions.assertValueEquals(fmt.format(ZonedDateTime.now().with(field, value.longValue())), expected);
     }
 
 }

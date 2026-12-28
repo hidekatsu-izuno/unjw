@@ -30,10 +30,10 @@
  * @key randomness
  */
 
-import org.testng.Assert;
 
 
 
+import org.junit.jupiter.api.Assertions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -46,7 +46,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Supplier;
 
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class CheckedMapBash {
@@ -70,14 +69,14 @@ public class CheckedMapBash {
             head = newHead;
         }
         if (m.size() != mapSize)
-            fail("Size not as expected.");
+            Assertions.fail("Size not as expected.");
 
         {
             HashMap hm = new HashMap(m);
             if (! (hm.hashCode() == m.hashCode() &&
                    hm.entrySet().hashCode() == m.entrySet().hashCode() &&
                    hm.keySet().hashCode() == m.keySet().hashCode()))
-                fail("Incorrect hashCode computation.");
+                Assertions.fail("Incorrect hashCode computation.");
 
             if (! (hm.equals(m) &&
                    hm.entrySet().equals(m.entrySet()) &&
@@ -85,29 +84,29 @@ public class CheckedMapBash {
                    m.equals(hm) &&
                    m.entrySet().equals(hm.entrySet()) &&
                    m.keySet().equals(hm.keySet())))
-                fail("Incorrect equals computation.");
+                Assertions.fail("Incorrect equals computation.");
         }
 
         Map m2 = supplier.get(); m2.putAll(m);
         m2.values().removeAll(m.keySet());
         if (m2.size()!= 1 || !m2.containsValue(nil))
-            fail("Collection views test failed.");
+            Assertions.fail("Collection views test failed.");
 
         int j=0;
         while (head != nil) {
             if (!m.containsKey(head))
-                fail("Linked list doesn't contain a link.");
+                Assertions.fail("Linked list doesn't contain a link.");
             Object newHead = m.get(head);
             if (newHead == null)
-                fail("Could not retrieve a link.");
+                Assertions.fail("Could not retrieve a link.");
             m.remove(head);
             head = newHead;
             j++;
         }
         if (!m.isEmpty())
-            fail("Map nonempty after removing all links.");
+            Assertions.fail("Map nonempty after removing all links.");
         if (j != mapSize)
-            fail("Linked list size not as expected.");
+            Assertions.fail("Linked list size not as expected.");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -116,35 +115,35 @@ public class CheckedMapBash {
         Map m = supplier.get();
         for (int i=0; i<mapSize; i++)
             if (m.put(new Integer(i), new Integer(2*i)) != null)
-                fail("put returns a non-null value erroneously.");
+                Assertions.fail("put returns a non-null value erroneously.");
         for (int i=0; i<2*mapSize; i++)
             if (m.containsValue(new Integer(i)) != (i%2==0))
-                fail("contains value "+i);
+                Assertions.fail("contains value "+i);
         if (m.put(nil, nil) == null)
-            fail("put returns a null value erroneously.");
+            Assertions.fail("put returns a null value erroneously.");
         Map m2 = supplier.get(); m2.putAll(m);
         if (!m.equals(m2))
-            fail("Clone not equal to original. (1)");
+            Assertions.fail("Clone not equal to original. (1)");
         if (!m2.equals(m))
-            fail("Clone not equal to original. (2)");
+            Assertions.fail("Clone not equal to original. (2)");
         Set s = m.entrySet(), s2 = m2.entrySet();
         if (!s.equals(s2))
-            fail("Clone not equal to original. (3)");
+            Assertions.fail("Clone not equal to original. (3)");
         if (!s2.equals(s))
-            fail("Clone not equal to original. (4)");
+            Assertions.fail("Clone not equal to original. (4)");
         if (!s.containsAll(s2))
-            fail("Original doesn't contain clone!");
+            Assertions.fail("Original doesn't contain clone!");
         if (!s2.containsAll(s))
-            fail("Clone doesn't contain original!");
+            Assertions.fail("Clone doesn't contain original!");
 
         s2.removeAll(s);
         if (!m2.isEmpty())
-            fail("entrySet().removeAll failed.");
+            Assertions.fail("entrySet().removeAll failed.");
 
         m2.putAll(m);
         m2.clear();
         if (!m2.isEmpty())
-            fail("clear failed.");
+            Assertions.fail("clear failed.");
 
         Iterator i = m.entrySet().iterator();
         while (i.hasNext()) {
@@ -152,7 +151,7 @@ public class CheckedMapBash {
             i.remove();
         }
         if (!m.isEmpty())
-            fail("Iterator.remove() failed");
+            Assertions.fail("Iterator.remove() failed");
     }
 
     
@@ -191,7 +190,7 @@ public class CheckedMapBash {
     @org.junit.jupiter.api.Test
     public  void testCheckedMapMerge() {
         Map m = Collections.checkedMap(new HashMap<>(), Integer.class, Integer.class);
-        Assert.assertThrows(ClassCastException.class, () -> m.merge("key", "value", (v1, v2) -> null));
-        Assert.assertThrows(ClassCastException.class, () -> m.merge("key", 3, (v1, v2) -> v2));
+        Assertions.assertThrows(ClassCastException.class, () -> m.merge("key", "value", (v1, v2) -> null));
+        Assertions.assertThrows(ClassCastException.class, () -> m.merge("key", 3, (v1, v2) -> v2));
     }
 }

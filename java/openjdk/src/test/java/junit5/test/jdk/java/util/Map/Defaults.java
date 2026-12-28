@@ -29,10 +29,11 @@
  * @run testng Defaults
  */
 
-import org.testng.Assert.ThrowingRunnable;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.AbstractMap;
 import java.util.AbstractSet;
 import java.util.ArrayList;
@@ -59,13 +60,6 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 import static java.util.Objects.requireNonNull;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class Defaults {
@@ -73,62 +67,62 @@ public class Defaults {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("allMapWithNullsProvider")
     public void testGetOrDefaultNulls(String description, Map<IntegerEnum, String> map) {
-        assertTrue(map.containsKey(null), description + ": null key absent");
-        assertNull(map.get(null), description + ": value not null");
-        assertSame(map.get(null), map.getOrDefault(null, EXTRA_VALUE), description + ": values should match");
+        Assertions.assertTrue(map.containsKey(null), description + ": null key absent");
+        Assertions.assertNull(map.get(null), description + ": value not null");
+        Assertions.assertSame(map.get(null), map.getOrDefault(null, EXTRA_VALUE), description + ": values should match");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("allMapProvider")
     public void testGetOrDefault(String description, Map<IntegerEnum, String> map) {
-        assertTrue(map.containsKey(KEYS[1]), "expected key missing");
-        assertSame(map.get(KEYS[1]), map.getOrDefault(KEYS[1], EXTRA_VALUE), "values should match");
-        assertFalse(map.containsKey(EXTRA_KEY), "expected absent key");
-        assertSame(map.getOrDefault(EXTRA_KEY, EXTRA_VALUE), EXTRA_VALUE, "value not returned as default");
-        assertNull(map.getOrDefault(EXTRA_KEY, null), "null not returned as default");
+        Assertions.assertTrue(map.containsKey(KEYS[1]), "expected key missing");
+        Assertions.assertSame(map.get(KEYS[1]), map.getOrDefault(KEYS[1], EXTRA_VALUE), "values should match");
+        Assertions.assertFalse(map.containsKey(EXTRA_KEY), "expected absent key");
+        Assertions.assertSame(map.getOrDefault(EXTRA_KEY, EXTRA_VALUE), EXTRA_VALUE, "value not returned as default");
+        Assertions.assertNull(map.getOrDefault(EXTRA_KEY, null), "null not returned as default");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rwNullsMapProvider")
     public void testPutIfAbsentNulls(String description, Map<IntegerEnum, String> map) {
         // null -> null
-        assertTrue(map.containsKey(null), "null key absent");
-        assertNull(map.get(null), "value not null");
-        assertNull(map.putIfAbsent(null, EXTRA_VALUE), "previous not null");
+        Assertions.assertTrue(map.containsKey(null), "null key absent");
+        Assertions.assertNull(map.get(null), "value not null");
+        Assertions.assertNull(map.putIfAbsent(null, EXTRA_VALUE), "previous not null");
         // null -> EXTRA_VALUE
-        assertTrue(map.containsKey(null), "null key absent");
-        assertSame(map.get(null), EXTRA_VALUE, "unexpected value");
-        assertSame(map.putIfAbsent(null, null), EXTRA_VALUE, "previous not expected value");
-        assertTrue(map.containsKey(null), "null key absent");
-        assertSame(map.get(null), EXTRA_VALUE, "unexpected value");
-        assertSame(map.remove(null), EXTRA_VALUE, "removed unexpected value");
+        Assertions.assertTrue(map.containsKey(null), "null key absent");
+        Assertions.assertSame(map.get(null), EXTRA_VALUE, "unexpected value");
+        Assertions.assertSame(map.putIfAbsent(null, null), EXTRA_VALUE, "previous not expected value");
+        Assertions.assertTrue(map.containsKey(null), "null key absent");
+        Assertions.assertSame(map.get(null), EXTRA_VALUE, "unexpected value");
+        Assertions.assertSame(map.remove(null), EXTRA_VALUE, "removed unexpected value");
         // null -> <absent>
 
-        assertFalse(map.containsKey(null), description + ": key present after remove");
-        assertNull(map.putIfAbsent(null, null), "previous not null");
+        Assertions.assertFalse(map.containsKey(null), description + ": key present after remove");
+        Assertions.assertNull(map.putIfAbsent(null, null), "previous not null");
         // null -> null
-        assertTrue(map.containsKey(null), "null key absent");
-        assertNull(map.get(null), "value not null");
-        assertNull(map.putIfAbsent(null, EXTRA_VALUE), "previous not null");
-        assertSame(map.get(null), EXTRA_VALUE, "value not expected");
+        Assertions.assertTrue(map.containsKey(null), "null key absent");
+        Assertions.assertNull(map.get(null), "value not null");
+        Assertions.assertNull(map.putIfAbsent(null, EXTRA_VALUE), "previous not null");
+        Assertions.assertSame(map.get(null), EXTRA_VALUE, "value not expected");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rwMapProvider")
     public void testPutIfAbsent(String description, Map<IntegerEnum, String> map) {
         // 1 -> 1
-        assertTrue(map.containsKey(KEYS[1]));
+        Assertions.assertTrue(map.containsKey(KEYS[1]));
         Object expected = map.get(KEYS[1]);
-        assertTrue(null == expected || expected == VALUES[1]);
-        assertSame(map.putIfAbsent(KEYS[1], EXTRA_VALUE), expected);
-        assertSame(map.get(KEYS[1]), expected);
+        Assertions.assertTrue(null == expected || expected == VALUES[1]);
+        Assertions.assertSame(map.putIfAbsent(KEYS[1], EXTRA_VALUE), expected);
+        Assertions.assertSame(map.get(KEYS[1]), expected);
 
         // EXTRA_KEY -> <absent>
-        assertFalse(map.containsKey(EXTRA_KEY));
-        assertSame(map.putIfAbsent(EXTRA_KEY, EXTRA_VALUE), null);
-        assertSame(map.get(EXTRA_KEY), EXTRA_VALUE);
-        assertSame(map.putIfAbsent(EXTRA_KEY, VALUES[2]), EXTRA_VALUE);
-        assertSame(map.get(EXTRA_KEY), EXTRA_VALUE);
+        Assertions.assertFalse(map.containsKey(EXTRA_KEY));
+        Assertions.assertSame(map.putIfAbsent(EXTRA_KEY, EXTRA_VALUE), null);
+        Assertions.assertSame(map.get(EXTRA_KEY), EXTRA_VALUE);
+        Assertions.assertSame(map.putIfAbsent(EXTRA_KEY, VALUES[2]), EXTRA_VALUE);
+        Assertions.assertSame(map.get(EXTRA_KEY), EXTRA_VALUE);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -138,12 +132,12 @@ public class Defaults {
 
         map.forEach((k, v) -> {
             int idx = (null == k) ? 0 : k.ordinal(); // substitute for index.
-            assertNull(EACH_KEY[idx]);
+            Assertions.assertNull(EACH_KEY[idx]);
             EACH_KEY[idx] = (idx == 0) ? KEYS[0] : k; // substitute for comparison.
-            assertSame(v, map.get(k));
+            Assertions.assertSame(v, map.get(k));
         });
 
-        assertEquals(KEYS, EACH_KEY, description);
+        ValueAssertions.assertValueEquals(KEYS, EACH_KEY, description);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -154,18 +148,18 @@ public class Defaults {
 
         map.replaceAll((k,v) -> {
             int idx = (null == k) ? 0 : k.ordinal(); // substitute for index.
-            assertNull(EACH_KEY[idx]);
+            Assertions.assertNull(EACH_KEY[idx]);
             EACH_KEY[idx] = (idx == 0) ? KEYS[0] : k; // substitute for comparison.
-            assertSame(v, map.get(k));
+            Assertions.assertSame(v, map.get(k));
             String replacement = v + " replaced";
             EACH_REPLACE.add(replacement);
             return replacement;
         });
 
-        assertEquals(KEYS, EACH_KEY, description);
-        assertEquals(map.values().size(), EACH_REPLACE.size(), description + EACH_REPLACE);
-        assertTrue(EACH_REPLACE.containsAll(map.values()), description + " : " + EACH_REPLACE + " != " + map.values());
-        assertTrue(map.values().containsAll(EACH_REPLACE), description + " : " + EACH_REPLACE + " != " + map.values());
+        ValueAssertions.assertValueEquals(KEYS, EACH_KEY, description);
+        ValueAssertions.assertValueEquals(map.values().size(), EACH_REPLACE.size(), description + EACH_REPLACE);
+        Assertions.assertTrue(EACH_REPLACE.containsAll(map.values()), description + " : " + EACH_REPLACE + " != " + map.values());
+        Assertions.assertTrue(map.values().containsAll(EACH_REPLACE), description + " : " + EACH_REPLACE + " != " + map.values());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -178,89 +172,89 @@ public class Defaults {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rwNullsMapProvider")
     public  void testRemoveNulls(String description, Map<IntegerEnum, String> map) {
-        assertTrue(map.containsKey(null), "null key absent");
-        assertNull(map.get(null), "value not null");
-        assertFalse(map.remove(null, EXTRA_VALUE), description);
-        assertTrue(map.containsKey(null));
-        assertNull(map.get(null));
-        assertTrue(map.remove(null, null));
-        assertFalse(map.containsKey(null));
-        assertNull(map.get(null));
-        assertFalse(map.remove(null, null));
+        Assertions.assertTrue(map.containsKey(null), "null key absent");
+        Assertions.assertNull(map.get(null), "value not null");
+        Assertions.assertFalse(map.remove(null, EXTRA_VALUE), description);
+        Assertions.assertTrue(map.containsKey(null));
+        Assertions.assertNull(map.get(null));
+        Assertions.assertTrue(map.remove(null, null));
+        Assertions.assertFalse(map.containsKey(null));
+        Assertions.assertNull(map.get(null));
+        Assertions.assertFalse(map.remove(null, null));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rwMapProvider")
     public  void testRemove(String description, Map<IntegerEnum, String> map) {
-        assertTrue(map.containsKey(KEYS[1]));
+        Assertions.assertTrue(map.containsKey(KEYS[1]));
         Object expected = map.get(KEYS[1]);
-        assertTrue(null == expected || expected == VALUES[1]);
-        assertFalse(map.remove(KEYS[1], EXTRA_VALUE), description);
-        assertSame(map.get(KEYS[1]), expected);
-        assertTrue(map.remove(KEYS[1], expected));
-        assertNull(map.get(KEYS[1]));
-        assertFalse(map.remove(KEYS[1], expected));
+        Assertions.assertTrue(null == expected || expected == VALUES[1]);
+        Assertions.assertFalse(map.remove(KEYS[1], EXTRA_VALUE), description);
+        Assertions.assertSame(map.get(KEYS[1]), expected);
+        Assertions.assertTrue(map.remove(KEYS[1], expected));
+        Assertions.assertNull(map.get(KEYS[1]));
+        Assertions.assertFalse(map.remove(KEYS[1], expected));
 
-        assertFalse(map.containsKey(EXTRA_KEY));
-        assertFalse(map.remove(EXTRA_KEY, EXTRA_VALUE));
+        Assertions.assertFalse(map.containsKey(EXTRA_KEY));
+        Assertions.assertFalse(map.remove(EXTRA_KEY, EXTRA_VALUE));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rwNullsMapProvider")
     public void testReplaceKVNulls(String description, Map<IntegerEnum, String> map) {
-        assertTrue(map.containsKey(null), "null key absent");
-        assertNull(map.get(null), "value not null");
-        assertSame(map.replace(null, EXTRA_VALUE), null);
-        assertSame(map.get(null), EXTRA_VALUE);
+        Assertions.assertTrue(map.containsKey(null), "null key absent");
+        Assertions.assertNull(map.get(null), "value not null");
+        Assertions.assertSame(map.replace(null, EXTRA_VALUE), null);
+        Assertions.assertSame(map.get(null), EXTRA_VALUE);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rwNonNullMapProvider")
     public void testReplaceKVNoNulls(String description, Map<IntegerEnum, String> map) {
-        assertTrue(map.containsKey(FIRST_KEY), "expected key missing");
-        assertSame(map.get(FIRST_KEY), FIRST_VALUE, "found wrong value");
+        Assertions.assertTrue(map.containsKey(FIRST_KEY), "expected key missing");
+        Assertions.assertSame(map.get(FIRST_KEY), FIRST_VALUE, "found wrong value");
         assertThrowsNPE(() -> map.replace(FIRST_KEY, null));
-        assertSame(map.replace(FIRST_KEY, EXTRA_VALUE), FIRST_VALUE, description + ": replaced wrong value");
-        assertSame(map.get(FIRST_KEY), EXTRA_VALUE, "found wrong value");
+        Assertions.assertSame(map.replace(FIRST_KEY, EXTRA_VALUE), FIRST_VALUE, description + ": replaced wrong value");
+        Assertions.assertSame(map.get(FIRST_KEY), EXTRA_VALUE, "found wrong value");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rwMapProvider")
     public void testReplaceKV(String description, Map<IntegerEnum, String> map) {
-        assertTrue(map.containsKey(KEYS[1]));
+        Assertions.assertTrue(map.containsKey(KEYS[1]));
         Object expected = map.get(KEYS[1]);
-        assertTrue(null == expected || expected == VALUES[1]);
-        assertSame(map.replace(KEYS[1], EXTRA_VALUE), expected);
-        assertSame(map.get(KEYS[1]), EXTRA_VALUE);
+        Assertions.assertTrue(null == expected || expected == VALUES[1]);
+        Assertions.assertSame(map.replace(KEYS[1], EXTRA_VALUE), expected);
+        Assertions.assertSame(map.get(KEYS[1]), EXTRA_VALUE);
 
-        assertFalse(map.containsKey(EXTRA_KEY));
-        assertNull(map.replace(EXTRA_KEY, EXTRA_VALUE));
-        assertFalse(map.containsKey(EXTRA_KEY));
-        assertNull(map.get(EXTRA_KEY));
-        assertNull(map.put(EXTRA_KEY, EXTRA_VALUE));
-        assertSame(map.get(EXTRA_KEY), EXTRA_VALUE);
-        assertSame(map.replace(EXTRA_KEY, (String)expected), EXTRA_VALUE);
-        assertSame(map.get(EXTRA_KEY), expected);
+        Assertions.assertFalse(map.containsKey(EXTRA_KEY));
+        Assertions.assertNull(map.replace(EXTRA_KEY, EXTRA_VALUE));
+        Assertions.assertFalse(map.containsKey(EXTRA_KEY));
+        Assertions.assertNull(map.get(EXTRA_KEY));
+        Assertions.assertNull(map.put(EXTRA_KEY, EXTRA_VALUE));
+        Assertions.assertSame(map.get(EXTRA_KEY), EXTRA_VALUE);
+        Assertions.assertSame(map.replace(EXTRA_KEY, (String)expected), EXTRA_VALUE);
+        Assertions.assertSame(map.get(EXTRA_KEY), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rwNullsMapProvider")
     public void testReplaceKVVNulls(String description, Map<IntegerEnum, String> map) {
-        assertTrue(map.containsKey(null), "null key absent");
-        assertNull(map.get(null), "value not null");
-        assertFalse(map.replace(null, EXTRA_VALUE, EXTRA_VALUE));
-        assertNull(map.get(null));
-        assertTrue(map.replace(null, null, EXTRA_VALUE));
-        assertSame(map.get(null), EXTRA_VALUE);
-        assertTrue(map.replace(null, EXTRA_VALUE, EXTRA_VALUE));
-        assertSame(map.get(null), EXTRA_VALUE);
+        Assertions.assertTrue(map.containsKey(null), "null key absent");
+        Assertions.assertNull(map.get(null), "value not null");
+        Assertions.assertFalse(map.replace(null, EXTRA_VALUE, EXTRA_VALUE));
+        Assertions.assertNull(map.get(null));
+        Assertions.assertTrue(map.replace(null, null, EXTRA_VALUE));
+        Assertions.assertSame(map.get(null), EXTRA_VALUE);
+        Assertions.assertTrue(map.replace(null, EXTRA_VALUE, EXTRA_VALUE));
+        Assertions.assertSame(map.get(null), EXTRA_VALUE);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rwNonNullMapProvider")
     public void testReplaceKVVNoNulls(String description, Map<IntegerEnum, String> map) {
-        assertTrue(map.containsKey(FIRST_KEY), "expected key missing");
-        assertSame(map.get(FIRST_KEY), FIRST_VALUE, "found wrong value");
+        Assertions.assertTrue(map.containsKey(FIRST_KEY), "expected key missing");
+        Assertions.assertSame(map.get(FIRST_KEY), FIRST_VALUE, "found wrong value");
         assertThrowsNPE(() -> map.replace(FIRST_KEY, FIRST_VALUE, null));
         assertThrowsNPE(
                 () -> {
@@ -268,74 +262,74 @@ public class Defaults {
                         throw new NullPointerException("default returns false rather than throwing");
                     }
                 });
-        assertTrue(map.replace(FIRST_KEY, FIRST_VALUE, EXTRA_VALUE), description + ": replaced wrong value");
-        assertSame(map.get(FIRST_KEY), EXTRA_VALUE, "found wrong value");
+        Assertions.assertTrue(map.replace(FIRST_KEY, FIRST_VALUE, EXTRA_VALUE), description + ": replaced wrong value");
+        Assertions.assertSame(map.get(FIRST_KEY), EXTRA_VALUE, "found wrong value");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rwMapProvider")
     public void testReplaceKVV(String description, Map<IntegerEnum, String> map) {
-        assertTrue(map.containsKey(KEYS[1]));
+        Assertions.assertTrue(map.containsKey(KEYS[1]));
         Object expected = map.get(KEYS[1]);
-        assertTrue(null == expected || expected == VALUES[1]);
-        assertFalse(map.replace(KEYS[1], EXTRA_VALUE, EXTRA_VALUE));
-        assertSame(map.get(KEYS[1]), expected);
-        assertTrue(map.replace(KEYS[1], (String)expected, EXTRA_VALUE));
-        assertSame(map.get(KEYS[1]), EXTRA_VALUE);
-        assertTrue(map.replace(KEYS[1], EXTRA_VALUE, EXTRA_VALUE));
-        assertSame(map.get(KEYS[1]), EXTRA_VALUE);
+        Assertions.assertTrue(null == expected || expected == VALUES[1]);
+        Assertions.assertFalse(map.replace(KEYS[1], EXTRA_VALUE, EXTRA_VALUE));
+        Assertions.assertSame(map.get(KEYS[1]), expected);
+        Assertions.assertTrue(map.replace(KEYS[1], (String)expected, EXTRA_VALUE));
+        Assertions.assertSame(map.get(KEYS[1]), EXTRA_VALUE);
+        Assertions.assertTrue(map.replace(KEYS[1], EXTRA_VALUE, EXTRA_VALUE));
+        Assertions.assertSame(map.get(KEYS[1]), EXTRA_VALUE);
 
-        assertFalse(map.containsKey(EXTRA_KEY));
-        assertFalse(map.replace(EXTRA_KEY, EXTRA_VALUE, EXTRA_VALUE));
-        assertFalse(map.containsKey(EXTRA_KEY));
-        assertNull(map.get(EXTRA_KEY));
-        assertNull(map.put(EXTRA_KEY, EXTRA_VALUE));
-        assertTrue(map.containsKey(EXTRA_KEY));
-        assertSame(map.get(EXTRA_KEY), EXTRA_VALUE);
-        assertTrue(map.replace(EXTRA_KEY, EXTRA_VALUE, EXTRA_VALUE));
-        assertSame(map.get(EXTRA_KEY), EXTRA_VALUE);
+        Assertions.assertFalse(map.containsKey(EXTRA_KEY));
+        Assertions.assertFalse(map.replace(EXTRA_KEY, EXTRA_VALUE, EXTRA_VALUE));
+        Assertions.assertFalse(map.containsKey(EXTRA_KEY));
+        Assertions.assertNull(map.get(EXTRA_KEY));
+        Assertions.assertNull(map.put(EXTRA_KEY, EXTRA_VALUE));
+        Assertions.assertTrue(map.containsKey(EXTRA_KEY));
+        Assertions.assertSame(map.get(EXTRA_KEY), EXTRA_VALUE);
+        Assertions.assertTrue(map.replace(EXTRA_KEY, EXTRA_VALUE, EXTRA_VALUE));
+        Assertions.assertSame(map.get(EXTRA_KEY), EXTRA_VALUE);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rwNullsMapProvider")
     public void testComputeIfAbsentNulls(String description, Map<IntegerEnum, String> map) {
         // null -> null
-        assertTrue(map.containsKey(null), "null key absent");
-        assertNull(map.get(null), "value not null");
-        assertSame(map.computeIfAbsent(null, (k) -> null), null,  "not expected result");
-        assertTrue(map.containsKey(null), "null key absent");
-        assertNull(map.get(null), "value not null");
-        assertSame(map.computeIfAbsent(null, (k) -> EXTRA_VALUE), EXTRA_VALUE, "not mapped to result");
+        Assertions.assertTrue(map.containsKey(null), "null key absent");
+        Assertions.assertNull(map.get(null), "value not null");
+        Assertions.assertSame(map.computeIfAbsent(null, (k) -> null), null,  "not expected result");
+        Assertions.assertTrue(map.containsKey(null), "null key absent");
+        Assertions.assertNull(map.get(null), "value not null");
+        Assertions.assertSame(map.computeIfAbsent(null, (k) -> EXTRA_VALUE), EXTRA_VALUE, "not mapped to result");
         // null -> EXTRA_VALUE
-        assertTrue(map.containsKey(null), "null key absent");
-        assertSame(map.get(null), EXTRA_VALUE,  "not expected value");
-        assertSame(map.remove(null), EXTRA_VALUE, "removed unexpected value");
+        Assertions.assertTrue(map.containsKey(null), "null key absent");
+        Assertions.assertSame(map.get(null), EXTRA_VALUE,  "not expected value");
+        Assertions.assertSame(map.remove(null), EXTRA_VALUE, "removed unexpected value");
         // null -> <absent>
-        assertFalse(map.containsKey(null), "null key present");
-        assertSame(map.computeIfAbsent(null, (k) -> EXTRA_VALUE), EXTRA_VALUE, "not mapped to result");
+        Assertions.assertFalse(map.containsKey(null), "null key present");
+        Assertions.assertSame(map.computeIfAbsent(null, (k) -> EXTRA_VALUE), EXTRA_VALUE, "not mapped to result");
         // null -> EXTRA_VALUE
-        assertTrue(map.containsKey(null), "null key absent");
-        assertSame(map.get(null), EXTRA_VALUE,  "not expected value");
+        Assertions.assertTrue(map.containsKey(null), "null key absent");
+        Assertions.assertSame(map.get(null), EXTRA_VALUE,  "not expected value");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rwMapProvider")
     public void testComputeIfAbsent(String description, Map<IntegerEnum, String> map) {
         // 1 -> 1
-        assertTrue(map.containsKey(KEYS[1]));
+        Assertions.assertTrue(map.containsKey(KEYS[1]));
         Object expected = map.get(KEYS[1]);
-        assertTrue(null == expected || expected == VALUES[1], description + String.valueOf(expected));
+        Assertions.assertTrue(null == expected || expected == VALUES[1], description + String.valueOf(expected));
         expected = (null == expected) ? EXTRA_VALUE : expected;
-        assertSame(map.computeIfAbsent(KEYS[1], (k) -> EXTRA_VALUE), expected, description);
-        assertSame(map.get(KEYS[1]), expected, description);
+        Assertions.assertSame(map.computeIfAbsent(KEYS[1], (k) -> EXTRA_VALUE), expected, description);
+        Assertions.assertSame(map.get(KEYS[1]), expected, description);
 
         // EXTRA_KEY -> <absent>
-        assertFalse(map.containsKey(EXTRA_KEY));
-        assertNull(map.computeIfAbsent(EXTRA_KEY, (k) -> null));
-        assertFalse(map.containsKey(EXTRA_KEY));
-        assertSame(map.computeIfAbsent(EXTRA_KEY, (k) -> EXTRA_VALUE), EXTRA_VALUE);
+        Assertions.assertFalse(map.containsKey(EXTRA_KEY));
+        Assertions.assertNull(map.computeIfAbsent(EXTRA_KEY, (k) -> null));
+        Assertions.assertFalse(map.containsKey(EXTRA_KEY));
+        Assertions.assertSame(map.computeIfAbsent(EXTRA_KEY, (k) -> EXTRA_VALUE), EXTRA_VALUE);
         // EXTRA_KEY -> EXTRA_VALUE
-        assertSame(map.get(EXTRA_KEY), EXTRA_VALUE);
+        Assertions.assertSame(map.get(EXTRA_KEY), EXTRA_VALUE);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -347,43 +341,43 @@ public class Defaults {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rwNullsMapProvider")
     public void testComputeIfPresentNulls(String description, Map<IntegerEnum, String> map) {
-        assertTrue(map.containsKey(null), description + ": null key absent");
-        assertNull(map.get(null), description + ": value not null");
-        assertSame(map.computeIfPresent(null, (k, v) -> {
-            fail(description + ": null value is not deemed present");
+        Assertions.assertTrue(map.containsKey(null), description + ": null key absent");
+        Assertions.assertNull(map.get(null), description + ": value not null");
+        Assertions.assertSame(map.computeIfPresent(null, (k, v) -> {
+            Assertions.fail(description + ": null value is not deemed present");
             return EXTRA_VALUE;
         }), null, description);
-        assertTrue(map.containsKey(null));
-        assertNull(map.get(null), description);
-        assertNull(map.remove(EXTRA_KEY), description + ": unexpected mapping");
-        assertNull(map.put(EXTRA_KEY, null), description + ": unexpected value");
-        assertSame(map.computeIfPresent(EXTRA_KEY, (k, v) -> {
-            fail(description + ": null value is not deemed present");
+        Assertions.assertTrue(map.containsKey(null));
+        Assertions.assertNull(map.get(null), description);
+        Assertions.assertNull(map.remove(EXTRA_KEY), description + ": unexpected mapping");
+        Assertions.assertNull(map.put(EXTRA_KEY, null), description + ": unexpected value");
+        Assertions.assertSame(map.computeIfPresent(EXTRA_KEY, (k, v) -> {
+            Assertions.fail(description + ": null value is not deemed present");
             return EXTRA_VALUE;
         }), null, description);
-        assertNull(map.get(EXTRA_KEY), description + ": null mapping gone");
+        Assertions.assertNull(map.get(EXTRA_KEY), description + ": null mapping gone");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rwMapProvider")
     public void testComputeIfPresent(String description, Map<IntegerEnum, String> map) {
-        assertTrue(map.containsKey(KEYS[1]));
+        Assertions.assertTrue(map.containsKey(KEYS[1]));
         Object value = map.get(KEYS[1]);
-        assertTrue(null == value || value == VALUES[1], description + String.valueOf(value));
+        Assertions.assertTrue(null == value || value == VALUES[1], description + String.valueOf(value));
         Object expected = (null == value) ? null : EXTRA_VALUE;
-        assertSame(map.computeIfPresent(KEYS[1], (k, v) -> {
-            assertSame(v, value);
+        Assertions.assertSame(map.computeIfPresent(KEYS[1], (k, v) -> {
+            Assertions.assertSame(v, value);
             return EXTRA_VALUE;
         }), expected, description);
-        assertSame(map.get(KEYS[1]), expected, description);
+        Assertions.assertSame(map.get(KEYS[1]), expected, description);
 
-        assertFalse(map.containsKey(EXTRA_KEY));
-        assertSame(map.computeIfPresent(EXTRA_KEY, (k, v) -> {
-            fail();
+        Assertions.assertFalse(map.containsKey(EXTRA_KEY));
+        Assertions.assertSame(map.computeIfPresent(EXTRA_KEY, (k, v) -> {
+            Assertions.fail();
             return EXTRA_VALUE;
         }), null);
-        assertFalse(map.containsKey(EXTRA_KEY));
-        assertSame(map.get(EXTRA_KEY), null);
+        Assertions.assertFalse(map.containsKey(EXTRA_KEY));
+        Assertions.assertSame(map.get(EXTRA_KEY), null);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -395,89 +389,89 @@ public class Defaults {
      @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rwNullsMapProvider")
     public void testComputeNulls(String description, Map<IntegerEnum, String> map) {
-        assertTrue(map.containsKey(null), "null key absent");
-        assertNull(map.get(null), "value not null");
-        assertSame(map.compute(null, (k, v) -> {
-            assertNull(k);
-            assertNull(v);
+        Assertions.assertTrue(map.containsKey(null), "null key absent");
+        Assertions.assertNull(map.get(null), "value not null");
+        Assertions.assertSame(map.compute(null, (k, v) -> {
+            Assertions.assertNull(k);
+            Assertions.assertNull(v);
             return null;
         }), null, description);
-        assertFalse(map.containsKey(null), description + ": null key present.");
-        assertSame(map.compute(null, (k, v) -> {
-            assertSame(k, null);
-            assertNull(v);
+        Assertions.assertFalse(map.containsKey(null), description + ": null key present.");
+        Assertions.assertSame(map.compute(null, (k, v) -> {
+            Assertions.assertSame(k, null);
+            Assertions.assertNull(v);
             return EXTRA_VALUE;
         }), EXTRA_VALUE, description);
-        assertTrue(map.containsKey(null));
-        assertSame(map.get(null), EXTRA_VALUE, description);
-        assertSame(map.remove(null), EXTRA_VALUE, description + ": removed value not expected");
+        Assertions.assertTrue(map.containsKey(null));
+        Assertions.assertSame(map.get(null), EXTRA_VALUE, description);
+        Assertions.assertSame(map.remove(null), EXTRA_VALUE, description + ": removed value not expected");
         // no mapping before and after
-        assertFalse(map.containsKey(null), description + ": null key present");
-        assertSame(map.compute(null, (k, v) -> {
-            assertNull(k);
-            assertNull(v);
+        Assertions.assertFalse(map.containsKey(null), description + ": null key present");
+        Assertions.assertSame(map.compute(null, (k, v) -> {
+            Assertions.assertNull(k);
+            Assertions.assertNull(v);
             return null;
         }), null, description + ": expected null result" );
-        assertFalse(map.containsKey(null), description + ": null key present");
+        Assertions.assertFalse(map.containsKey(null), description + ": null key present");
         // compute with map not containing value
-        assertNull(map.remove(EXTRA_KEY),  description + ": unexpected mapping");
-        assertFalse(map.containsKey(EXTRA_KEY),  description + ": key present");
-        assertSame(map.compute(EXTRA_KEY, (k, v) -> {
-            assertSame(k, EXTRA_KEY);
-            assertNull(v);
+        Assertions.assertNull(map.remove(EXTRA_KEY),  description + ": unexpected mapping");
+        Assertions.assertFalse(map.containsKey(EXTRA_KEY),  description + ": key present");
+        Assertions.assertSame(map.compute(EXTRA_KEY, (k, v) -> {
+            Assertions.assertSame(k, EXTRA_KEY);
+            Assertions.assertNull(v);
             return null;
         }), null, description);
-        assertFalse(map.containsKey(EXTRA_KEY),  description + ": null key present");
+        Assertions.assertFalse(map.containsKey(EXTRA_KEY),  description + ": null key present");
         // ensure removal.
-        assertNull(map.put(EXTRA_KEY, EXTRA_VALUE));
-        assertSame(map.compute(EXTRA_KEY, (k, v) -> {
-            assertSame(k, EXTRA_KEY);
-            assertSame(v, EXTRA_VALUE);
+        Assertions.assertNull(map.put(EXTRA_KEY, EXTRA_VALUE));
+        Assertions.assertSame(map.compute(EXTRA_KEY, (k, v) -> {
+            Assertions.assertSame(k, EXTRA_KEY);
+            Assertions.assertSame(v, EXTRA_VALUE);
             return null;
         }), null, description + ": null resulted expected");
-        assertFalse(map.containsKey(EXTRA_KEY),  description + ": null key present");
+        Assertions.assertFalse(map.containsKey(EXTRA_KEY),  description + ": null key present");
        // compute with map containing null value
-        assertNull(map.put(EXTRA_KEY, null),  description + ": unexpected value");
-        assertSame(map.compute(EXTRA_KEY, (k, v) -> {
-            assertSame(k, EXTRA_KEY);
-            assertNull(v);
+        Assertions.assertNull(map.put(EXTRA_KEY, null),  description + ": unexpected value");
+        Assertions.assertSame(map.compute(EXTRA_KEY, (k, v) -> {
+            Assertions.assertSame(k, EXTRA_KEY);
+            Assertions.assertNull(v);
             return null;
         }), null, description);
-        assertFalse(map.containsKey(EXTRA_KEY),  description + ": null key present");
-        assertNull(map.put(EXTRA_KEY, null),  description + ": unexpected value");
-        assertSame(map.compute(EXTRA_KEY, (k, v) -> {
-            assertSame(k, EXTRA_KEY);
-            assertNull(v);
+        Assertions.assertFalse(map.containsKey(EXTRA_KEY),  description + ": null key present");
+        Assertions.assertNull(map.put(EXTRA_KEY, null),  description + ": unexpected value");
+        Assertions.assertSame(map.compute(EXTRA_KEY, (k, v) -> {
+            Assertions.assertSame(k, EXTRA_KEY);
+            Assertions.assertNull(v);
             return EXTRA_VALUE;
         }), EXTRA_VALUE, description);
-        assertTrue(map.containsKey(EXTRA_KEY), "null key present");
+        Assertions.assertTrue(map.containsKey(EXTRA_KEY), "null key present");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rwMapProvider")
     public void testCompute(String description, Map<IntegerEnum, String> map) {
-        assertTrue(map.containsKey(KEYS[1]));
+        Assertions.assertTrue(map.containsKey(KEYS[1]));
         Object value = map.get(KEYS[1]);
-        assertTrue(null == value || value == VALUES[1], description + String.valueOf(value));
-        assertSame(map.compute(KEYS[1], (k, v) -> {
-            assertSame(k, KEYS[1]);
-            assertSame(v, value);
+        Assertions.assertTrue(null == value || value == VALUES[1], description + String.valueOf(value));
+        Assertions.assertSame(map.compute(KEYS[1], (k, v) -> {
+            Assertions.assertSame(k, KEYS[1]);
+            Assertions.assertSame(v, value);
             return EXTRA_VALUE;
         }), EXTRA_VALUE, description);
-        assertSame(map.get(KEYS[1]), EXTRA_VALUE, description);
-        assertNull(map.compute(KEYS[1], (k, v) -> {
-            assertSame(v, EXTRA_VALUE);
+        Assertions.assertSame(map.get(KEYS[1]), EXTRA_VALUE, description);
+        Assertions.assertNull(map.compute(KEYS[1], (k, v) -> {
+            Assertions.assertSame(v, EXTRA_VALUE);
             return null;
         }), description);
-        assertFalse(map.containsKey(KEYS[1]));
+        Assertions.assertFalse(map.containsKey(KEYS[1]));
 
-        assertFalse(map.containsKey(EXTRA_KEY));
-        assertSame(map.compute(EXTRA_KEY, (k, v) -> {
-            assertNull(v);
+        Assertions.assertFalse(map.containsKey(EXTRA_KEY));
+        Assertions.assertSame(map.compute(EXTRA_KEY, (k, v) -> {
+            Assertions.assertNull(v);
             return EXTRA_VALUE;
         }), EXTRA_VALUE);
-        assertTrue(map.containsKey(EXTRA_KEY));
-        assertSame(map.get(EXTRA_KEY), EXTRA_VALUE);
+        Assertions.assertTrue(map.containsKey(EXTRA_KEY));
+        Assertions.assertSame(map.get(EXTRA_KEY), EXTRA_VALUE);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -493,20 +487,20 @@ public class Defaults {
             switch (oldValue) {
                 case ABSENT :
                     map.remove(EXTRA_KEY);
-                    assertFalse(map.containsKey(EXTRA_KEY), "key not absent");
+                    Assertions.assertFalse(map.containsKey(EXTRA_KEY), "key not absent");
                     break;
                 case NULL :
                     map.put(EXTRA_KEY, null);
-                    assertTrue(map.containsKey(EXTRA_KEY), "key absent");
-                    assertNull(map.get(EXTRA_KEY), "wrong value");
+                    Assertions.assertTrue(map.containsKey(EXTRA_KEY), "key absent");
+                    Assertions.assertNull(map.get(EXTRA_KEY), "wrong value");
                     break;
                 case OLDVALUE :
                     map.put(EXTRA_KEY, VALUES[1]);
-                    assertTrue(map.containsKey(EXTRA_KEY), "key absent");
-                    assertSame(map.get(EXTRA_KEY), VALUES[1], "wrong value");
+                    Assertions.assertTrue(map.containsKey(EXTRA_KEY), "key absent");
+                    Assertions.assertSame(map.get(EXTRA_KEY), VALUES[1], "wrong value");
                     break;
                 default:
-                    fail("unexpected old value");
+                    Assertions.fail("unexpected old value");
             }
 
             String returned = map.merge(EXTRA_KEY,
@@ -518,37 +512,37 @@ public class Defaults {
 
             switch (result) {
                 case NULL :
-                    assertNull(returned, "wrong value");
+                    Assertions.assertNull(returned, "wrong value");
                     break;
                 case NEWVALUE :
-                    assertSame(returned, VALUES[2], "wrong value");
+                    Assertions.assertSame(returned, VALUES[2], "wrong value");
                     break;
                 case RESULT :
-                    assertSame(returned, VALUES[3], "wrong value");
+                    Assertions.assertSame(returned, VALUES[3], "wrong value");
                     break;
                 default:
-                    fail("unexpected new value");
+                    Assertions.fail("unexpected new value");
             }
 
             // check map
             switch (put) {
                 case ABSENT :
-                    assertFalse(map.containsKey(EXTRA_KEY), "key not absent");
+                    Assertions.assertFalse(map.containsKey(EXTRA_KEY), "key not absent");
                     break;
                 case NULL :
-                    assertTrue(map.containsKey(EXTRA_KEY), "key absent");
-                    assertNull(map.get(EXTRA_KEY), "wrong value");
+                    Assertions.assertTrue(map.containsKey(EXTRA_KEY), "key absent");
+                    Assertions.assertNull(map.get(EXTRA_KEY), "wrong value");
                     break;
                 case NEWVALUE :
-                    assertTrue(map.containsKey(EXTRA_KEY), "key absent");
-                    assertSame(map.get(EXTRA_KEY), VALUES[2], "wrong value");
+                    Assertions.assertTrue(map.containsKey(EXTRA_KEY), "key absent");
+                    Assertions.assertSame(map.get(EXTRA_KEY), VALUES[2], "wrong value");
                     break;
                 case RESULT :
-                    assertTrue(map.containsKey(EXTRA_KEY), "key absent");
-                    assertSame(map.get(EXTRA_KEY), VALUES[3], "wrong value");
+                    Assertions.assertTrue(map.containsKey(EXTRA_KEY), "key absent");
+                    Assertions.assertSame(map.get(EXTRA_KEY), VALUES[3], "wrong value");
                     break;
                 default:
-                    fail("unexpected new value");
+                    Assertions.fail("unexpected new value");
             }
     }
 
@@ -582,18 +576,18 @@ public class Defaults {
 
         // race not detected if function returns null
         f = (k) -> { map.put(two, 42L); return null; };
-        assertNull(map.computeIfAbsent(two, f));
-        assertEquals(42L, (long)map.get(two));
+        Assertions.assertNull(map.computeIfAbsent(two, f));
+        ValueAssertions.assertValueEquals(42L, (long)map.get(two));
 
         map.clear();
         f = (k) -> { map.put(two, 42L); return 86L; };
-        assertEquals(42L, (long)map.computeIfAbsent(two, f));
-        assertEquals(42L, (long)map.get(two));
+        ValueAssertions.assertValueEquals(42L, (long)map.computeIfAbsent(two, f));
+        ValueAssertions.assertValueEquals(42L, (long)map.get(two));
 
         // mapping function ignored if value already exists
         map.put(two, 99L);
-        assertEquals(99L, (long)map.computeIfAbsent(two, f));
-        assertEquals(99L, (long)map.get(two));
+        ValueAssertions.assertValueEquals(99L, (long)map.computeIfAbsent(two, f));
+        ValueAssertions.assertValueEquals(99L, (long)map.get(two));
     }
 
     /**
@@ -611,30 +605,30 @@ public class Defaults {
 
             // Function not invoked if no mapping exists
             f = (k, v) -> { map.put(two, 42L); return val; };
-            assertNull(map.computeIfPresent(two, f));
-            assertNull(map.get(two));
+            Assertions.assertNull(map.computeIfPresent(two, f));
+            Assertions.assertNull(map.get(two));
 
             map.put(two, 42L);
             f = (k, v) -> { map.put(two, 86L); return val; };
             g = (k, v) -> {
-                assertSame(two, k);
-                assertEquals(86L, (long)v);
+                Assertions.assertSame(two, k);
+                ValueAssertions.assertValueEquals(86L, (long)v);
                 return null;
             };
-            assertNull(map.computeIfPresent(two, twoStep(b, f, g)));
-            assertFalse(map.containsKey(two));
-            assertTrue(b.get());
+            Assertions.assertNull(map.computeIfPresent(two, twoStep(b, f, g)));
+            Assertions.assertFalse(map.containsKey(two));
+            Assertions.assertTrue(b.get());
 
             map.put(two, 42L);
             f = (k, v) -> { map.put(two, 86L); return val; };
             g = (k, v) -> {
-                assertSame(two, k);
-                assertEquals(86L, (long)v);
+                Assertions.assertSame(two, k);
+                ValueAssertions.assertValueEquals(86L, (long)v);
                 return 99L;
             };
-            assertEquals(99L, (long)map.computeIfPresent(two, twoStep(b, f, g)));
-            assertTrue(map.containsKey(two));
-            assertTrue(b.get());
+            ValueAssertions.assertValueEquals(99L, (long)map.computeIfPresent(two, twoStep(b, f, g)));
+            Assertions.assertTrue(map.containsKey(two));
+            Assertions.assertTrue(b.get());
         }
     }
 
@@ -642,17 +636,17 @@ public class Defaults {
     public void testConcurrentMap_compute_simple() {
         final ConcurrentMap<Long,Long> map = new ImplementsConcurrentMap<>();
         BiFunction<Long,Long,Long> fun = (k, v) -> ((v == null) ? 0L : k + v);
-        assertEquals(Long.valueOf(0L), map.compute(3L, fun));
-        assertEquals(Long.valueOf(3L), map.compute(3L, fun));
-        assertEquals(Long.valueOf(6L), map.compute(3L, fun));
-        assertNull(map.compute(3L, (k, v) -> null));
-        assertTrue(map.isEmpty());
+        ValueAssertions.assertValueEquals(Long.valueOf(0L), map.compute(3L, fun));
+        ValueAssertions.assertValueEquals(Long.valueOf(3L), map.compute(3L, fun));
+        ValueAssertions.assertValueEquals(Long.valueOf(6L), map.compute(3L, fun));
+        Assertions.assertNull(map.compute(3L, (k, v) -> null));
+        Assertions.assertTrue(map.isEmpty());
 
-        assertEquals(Long.valueOf(0L), map.compute(new Long(3L), fun));
-        assertEquals(Long.valueOf(3L), map.compute(new Long(3L), fun));
-        assertEquals(Long.valueOf(6L), map.compute(new Long(3L), fun));
-        assertNull(map.compute(3L, (k, v) -> null));
-        assertTrue(map.isEmpty());
+        ValueAssertions.assertValueEquals(Long.valueOf(0L), map.compute(new Long(3L), fun));
+        ValueAssertions.assertValueEquals(Long.valueOf(3L), map.compute(new Long(3L), fun));
+        ValueAssertions.assertValueEquals(Long.valueOf(6L), map.compute(new Long(3L), fun));
+        Assertions.assertNull(map.compute(3L, (k, v) -> null));
+        Assertions.assertTrue(map.isEmpty());
     }
 
     /**
@@ -667,43 +661,43 @@ public class Defaults {
 
         // null -> null is a no-op; race not detected
         f = (k, v) -> { map.put(two, 42L); return null; };
-        assertNull(map.compute(two, f));
-        assertEquals(42L, (long)map.get(two));
+        Assertions.assertNull(map.compute(two, f));
+        ValueAssertions.assertValueEquals(42L, (long)map.get(two));
 
         for (Long val : new Long[] { null, 86L }) {
             map.clear();
 
             f = (k, v) -> { map.put(two, 42L); return 86L; };
             g = (k, v) -> {
-                assertSame(two, k);
-                assertEquals(42L, (long)v);
+                Assertions.assertSame(two, k);
+                ValueAssertions.assertValueEquals(42L, (long)v);
                 return k + v;
             };
-            assertEquals(44L, (long)map.compute(two, twoStep(b, f, g)));
-            assertEquals(44L, (long)map.get(two));
-            assertTrue(b.get());
+            ValueAssertions.assertValueEquals(44L, (long)map.compute(two, twoStep(b, f, g)));
+            ValueAssertions.assertValueEquals(44L, (long)map.get(two));
+            Assertions.assertTrue(b.get());
 
             f = (k, v) -> { map.remove(two); return val; };
             g = (k, v) -> {
-                assertSame(two, k);
-                assertNull(v);
+                Assertions.assertSame(two, k);
+                Assertions.assertNull(v);
                 return 44L;
             };
-            assertEquals(44L, (long)map.compute(two, twoStep(b, f, g)));
-            assertEquals(44L, (long)map.get(two));
-            assertTrue(map.containsKey(two));
-            assertTrue(b.get());
+            ValueAssertions.assertValueEquals(44L, (long)map.compute(two, twoStep(b, f, g)));
+            ValueAssertions.assertValueEquals(44L, (long)map.get(two));
+            Assertions.assertTrue(map.containsKey(two));
+            Assertions.assertTrue(b.get());
 
             f = (k, v) -> { map.remove(two); return val; };
             g = (k, v) -> {
-                assertSame(two, k);
-                assertNull(v);
+                Assertions.assertSame(two, k);
+                Assertions.assertNull(v);
                 return null;
             };
-            assertNull(map.compute(two, twoStep(b, f, g)));
-            assertNull(map.get(two));
-            assertFalse(map.containsKey(two));
-            assertTrue(b.get());
+            Assertions.assertNull(map.compute(two, twoStep(b, f, g)));
+            Assertions.assertNull(map.get(two));
+            Assertions.assertFalse(map.containsKey(two));
+            Assertions.assertTrue(b.get());
         }
     }
 
@@ -721,25 +715,25 @@ public class Defaults {
             map.clear();
 
             f = (v, w) -> { throw new AssertionError(); };
-            assertEquals(99L, (long)map.merge(two, 99L, f));
-            assertEquals(99L, (long)map.get(two));
+            ValueAssertions.assertValueEquals(99L, (long)map.merge(two, 99L, f));
+            ValueAssertions.assertValueEquals(99L, (long)map.get(two));
 
             f = (v, w) -> { map.put(two, 42L); return val; };
             g = (v, w) -> {
-                assertEquals(42L, (long)v);
-                assertEquals(3L, (long)w);
+                ValueAssertions.assertValueEquals(42L, (long)v);
+                ValueAssertions.assertValueEquals(3L, (long)w);
                 return v + w;
             };
-            assertEquals(45L, (long)map.merge(two, 3L, twoStep(b, f, g)));
-            assertEquals(45L, (long)map.get(two));
-            assertTrue(b.get());
+            ValueAssertions.assertValueEquals(45L, (long)map.merge(two, 3L, twoStep(b, f, g)));
+            ValueAssertions.assertValueEquals(45L, (long)map.get(two));
+            Assertions.assertTrue(b.get());
 
             f = (v, w) -> { map.remove(two); return val; };
             g = (k, v) -> { throw new AssertionError(); };
-            assertEquals(55L, (long)map.merge(two, 55L, twoStep(b, f, g)));
-            assertEquals(55L, (long)map.get(two));
-            assertTrue(map.containsKey(two));
-            assertFalse(b.get()); b.set(true);
+            ValueAssertions.assertValueEquals(55L, (long)map.merge(two, 55L, twoStep(b, f, g)));
+            ValueAssertions.assertValueEquals(55L, (long)map.get(two));
+            Assertions.assertTrue(map.containsKey(two));
+            Assertions.assertFalse(b.get()); b.set(true);
         }
     }
 
@@ -951,7 +945,7 @@ public class Defaults {
         public enum Merger implements BiFunction<String,String,String> {
             UNUSED {
                 public String apply(String oldValue, String newValue) {
-                    fail("should not be called");
+                    Assertions.fail("should not be called");
                     return null;
                 }
             },
@@ -995,8 +989,8 @@ public class Defaults {
         return cases;
     }
 
-    public static void assertThrowsNPE(ThrowingRunnable r) {
-        assertThrows(NullPointerException.class, r);
+    public static void assertThrowsNPE(org.junit.jupiter.api.function.Executable r) {
+        Assertions.assertThrows(NullPointerException.class, r);
     }
 
     /**

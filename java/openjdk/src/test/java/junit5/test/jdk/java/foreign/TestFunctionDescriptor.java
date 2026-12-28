@@ -26,6 +26,8 @@
  * @run testng/othervm --enable-native-access=ALL-UNNAMED TestFunctionDescriptor
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
@@ -34,10 +36,6 @@ import java.util.List;
 import java.util.Optional;
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotEquals;
-import static org.testng.Assert.assertTrue;
 
 public class TestFunctionDescriptor extends NativeTestHelper {
 
@@ -47,19 +45,19 @@ public class TestFunctionDescriptor extends NativeTestHelper {
     public void testOf() {
         FunctionDescriptor fd = FunctionDescriptor.of(C_INT, C_DOUBLE, C_LONG_LONG);
 
-        assertEquals(fd.argumentLayouts(), List.of(C_DOUBLE, C_LONG_LONG));
+        ValueAssertions.assertValueEquals(fd.argumentLayouts(), List.of(C_DOUBLE, C_LONG_LONG));
         Optional<MemoryLayout> returnLayoutOp = fd.returnLayout();
-        assertTrue(returnLayoutOp.isPresent());
-        assertEquals(returnLayoutOp.get(), C_INT);
+        Assertions.assertTrue(returnLayoutOp.isPresent());
+        ValueAssertions.assertValueEquals(returnLayoutOp.get(), C_INT);
     }
 
     @org.junit.jupiter.api.Test
     public void testOfVoid() {
         FunctionDescriptor fd = FunctionDescriptor.ofVoid(C_DOUBLE, C_LONG_LONG);
 
-        assertEquals(fd.argumentLayouts(), List.of(C_DOUBLE, C_LONG_LONG));
+        ValueAssertions.assertValueEquals(fd.argumentLayouts(), List.of(C_DOUBLE, C_LONG_LONG));
         Optional<MemoryLayout> returnLayoutOp = fd.returnLayout();
-        assertFalse(returnLayoutOp.isPresent());
+        Assertions.assertFalse(returnLayoutOp.isPresent());
     }
 
     @org.junit.jupiter.api.Test
@@ -67,10 +65,10 @@ public class TestFunctionDescriptor extends NativeTestHelper {
         FunctionDescriptor fd = FunctionDescriptor.of(C_INT, C_DOUBLE, C_LONG_LONG);
         fd = fd.appendArgumentLayouts(C_POINTER);
 
-        assertEquals(fd.argumentLayouts(), List.of(C_DOUBLE, C_LONG_LONG, C_POINTER));
+        ValueAssertions.assertValueEquals(fd.argumentLayouts(), List.of(C_DOUBLE, C_LONG_LONG, C_POINTER));
         Optional<MemoryLayout> returnLayoutOp = fd.returnLayout();
-        assertTrue(returnLayoutOp.isPresent());
-        assertEquals(returnLayoutOp.get(), C_INT);
+        Assertions.assertTrue(returnLayoutOp.isPresent());
+        ValueAssertions.assertValueEquals(returnLayoutOp.get(), C_INT);
     }
 
     @org.junit.jupiter.api.Test
@@ -78,10 +76,10 @@ public class TestFunctionDescriptor extends NativeTestHelper {
         FunctionDescriptor fd = FunctionDescriptor.of(C_INT, C_DOUBLE, C_LONG_LONG);
         fd = fd.changeReturnLayout(C_INT);
 
-        assertEquals(fd.argumentLayouts(), List.of(C_DOUBLE, C_LONG_LONG));
+        ValueAssertions.assertValueEquals(fd.argumentLayouts(), List.of(C_DOUBLE, C_LONG_LONG));
         Optional<MemoryLayout> returnLayoutOp = fd.returnLayout();
-        assertTrue(returnLayoutOp.isPresent());
-        assertEquals(returnLayoutOp.get(), C_INT);
+        Assertions.assertTrue(returnLayoutOp.isPresent());
+        ValueAssertions.assertValueEquals(returnLayoutOp.get(), C_INT);
     }
 
     @org.junit.jupiter.api.Test
@@ -89,21 +87,21 @@ public class TestFunctionDescriptor extends NativeTestHelper {
         FunctionDescriptor fd = FunctionDescriptor.of(C_INT, C_DOUBLE, C_LONG_LONG);
         fd = fd.dropReturnLayout();
 
-        assertEquals(fd.argumentLayouts(), List.of(C_DOUBLE, C_LONG_LONG));
+        ValueAssertions.assertValueEquals(fd.argumentLayouts(), List.of(C_DOUBLE, C_LONG_LONG));
         Optional<MemoryLayout> returnLayoutOp = fd.returnLayout();
-        assertFalse(returnLayoutOp.isPresent());
+        Assertions.assertFalse(returnLayoutOp.isPresent());
     }
 
     @org.junit.jupiter.api.Test
     public void testEquals() {
         FunctionDescriptor fd = FunctionDescriptor.of(C_INT, C_INT, C_INT);
-        assertEquals(fd, fd);
+        ValueAssertions.assertValueEquals(fd, fd);
         FunctionDescriptor fdReturnSomethingElse = FunctionDescriptor.of(C_LONG_LONG, C_INT, C_INT);
         FunctionDescriptor fdOtherArguments = FunctionDescriptor.of(C_INT, C_INT);
-        assertFalse(fd.equals(fdReturnSomethingElse));
-        assertFalse(fd.equals(fdOtherArguments));
-        assertFalse(fd.equals(null));
-        assertFalse(fd.equals("A"));
+        Assertions.assertFalse(fd.equals(fdReturnSomethingElse));
+        Assertions.assertFalse(fd.equals(fdOtherArguments));
+        Assertions.assertFalse(fd.equals(null));
+        Assertions.assertFalse(fd.equals("A"));
     }
 
     @org.junit.jupiter.api.Test
@@ -113,12 +111,12 @@ public class TestFunctionDescriptor extends NativeTestHelper {
                 MemoryLayout.structLayout(C_INT, C_INT),
                 MemoryLayout.sequenceLayout(3, C_INT));
         MethodType cmt = fd.toMethodType();
-        assertEquals(cmt, MethodType.methodType(int.class, int.class, MemorySegment.class, MemorySegment.class));
+        ValueAssertions.assertValueEquals(cmt, MethodType.methodType(int.class, int.class, MemorySegment.class, MemorySegment.class));
     }
 
     @org.junit.jupiter.api.Test
     public void testBadCarrierMethodType() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             FunctionDescriptor fd = FunctionDescriptor.of(C_INT,
                     C_INT,
                     MemoryLayout.structLayout(C_INT, C_INT),
@@ -130,7 +128,7 @@ public class TestFunctionDescriptor extends NativeTestHelper {
 
     @org.junit.jupiter.api.Test
     public void testIllegalInsertArgNegIndex() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             FunctionDescriptor fd = FunctionDescriptor.of(C_INT);
             fd.insertArgumentLayouts(-1, C_INT);
         });
@@ -138,7 +136,7 @@ public class TestFunctionDescriptor extends NativeTestHelper {
 
     @org.junit.jupiter.api.Test
     public void testIllegalInsertArgOutOfBounds() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             FunctionDescriptor fd = FunctionDescriptor.of(C_INT);
             fd.insertArgumentLayouts(2, C_INT);
         });
@@ -146,35 +144,35 @@ public class TestFunctionDescriptor extends NativeTestHelper {
 
     @org.junit.jupiter.api.Test
     public void testBadPaddingInVoidFunction() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             FunctionDescriptor.ofVoid(MemoryLayout.paddingLayout(1));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadPaddingInNonVoidFunction() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             FunctionDescriptor.of(MemoryLayout.paddingLayout(1));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadPaddingInAppendArgLayouts() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             FunctionDescriptor.ofVoid().appendArgumentLayouts(MemoryLayout.paddingLayout(1));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadPaddingInInsertArgLayouts() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             FunctionDescriptor.ofVoid().insertArgumentLayouts(0, MemoryLayout.paddingLayout(1));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadPaddingInChangeRetLayout() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             FunctionDescriptor.ofVoid().changeReturnLayout(MemoryLayout.paddingLayout(1));
         });
     }

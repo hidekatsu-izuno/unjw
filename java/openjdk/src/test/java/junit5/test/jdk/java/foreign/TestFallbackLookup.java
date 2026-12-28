@@ -26,7 +26,6 @@
  * @run testng/othervm -Dos.name=Windows --enable-native-access=ALL-UNNAMED TestFallbackLookup
  */
 
-import org.testng.annotations.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.lang.foreign.Linker;

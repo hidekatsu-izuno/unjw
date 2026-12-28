@@ -28,6 +28,8 @@
  * @run testng SnippetStatusListenerTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -40,7 +42,6 @@ import jdk.jshell.TypeDeclSnippet;
 
 
 import static jdk.jshell.Snippet.Status.*;
-import static org.testng.Assert.assertEquals;
 
 
 public class SnippetStatusListenerTest extends KullaTesting {
@@ -62,30 +63,30 @@ public class SnippetStatusListenerTest extends KullaTesting {
         assertEval("int a = 0;");
 
         List<SnippetEvent> events1 = Collections.unmodifiableList(listener1.getEvents());
-        assertEquals(events1, listener2.getEvents(), "Checking got events");
+        ValueAssertions.assertValueEquals(events1, listener2.getEvents(), "Checking got events");
         getState().unsubscribe(subscription1);
 
         assertDrop(f, DiagCheck.DIAG_IGNORE, DiagCheck.DIAG_IGNORE, ste(f, REJECTED, DROPPED, false, null));
         assertEval("void f() { }", added(VALID));
         assertEvalException("throw new RuntimeException();");
-        assertEquals(listener1.getEvents(), events1, "Checking that unsubscribed listener does not get events");
+        ValueAssertions.assertValueEquals(listener1.getEvents(), events1, "Checking that unsubscribed listener does not get events");
 
         List<SnippetEvent> events2 = new ArrayList<>(listener2.getEvents());
         events2.removeAll(events1);
 
-        assertEquals(events2.size(), 3, "The second listener got events");
+        ValueAssertions.assertValueEquals(events2.size(), 3, "The second listener got events");
     }
 
     @org.junit.jupiter.api.Test
     public void testNullCallback() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             getState().onSnippetEvent(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testSubscriptionAfterClose() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             getState().close();
             getState().onSnippetEvent(e -> {});
         });
@@ -94,7 +95,7 @@ public class SnippetStatusListenerTest extends KullaTesting {
     @org.junit.jupiter.api.Test
     @org.junit.jupiter.api.Disabled //TODO 8139873
     public void testSubscriptionAfterShutdown() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             assertEval("System.exit(0);");
             getState().onSnippetEvent(e -> {});
         });
@@ -107,7 +108,7 @@ public class SnippetStatusListenerTest extends KullaTesting {
         tearDown();
         setUp();
         assertEval("int x;");
-        assertEquals(Collections.emptyList(), listener.getEvents(), "No events");
+        ValueAssertions.assertValueEquals(Collections.emptyList(), listener.getEvents(), "No events");
         getState().unsubscribe(subscription);
     }
 

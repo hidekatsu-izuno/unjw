@@ -28,9 +28,9 @@
  * P1,and P2
  * @run testng CommandAPDUTest
  */
+import openjdk.ValueAssertions;
 import java.nio.ByteBuffer;
 import javax.smartcardio.CommandAPDU;
-import static org.testng.Assert.*;
 
 
 
@@ -90,34 +90,34 @@ public class CommandAPDUTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider1")
     public  void testHeaders(CommandAPDU cm) {
-        assertEquals(cla, cm.getCLA());
-        assertEquals(ins, cm.getINS());
-        assertEquals(p1, cm.getP1());
-        assertEquals(p2, cm.getP2());
+        ValueAssertions.assertValueEquals(cla, cm.getCLA());
+        ValueAssertions.assertValueEquals(ins, cm.getINS());
+        ValueAssertions.assertValueEquals(p1, cm.getP1());
+        ValueAssertions.assertValueEquals(p2, cm.getP2());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider2")
     public  void testAPDU(CommandAPDU cm) {
-        assertEquals(apdu, cm.getBytes());
+        ValueAssertions.assertValueEquals(apdu, cm.getBytes());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider3")
     public  void testData(CommandAPDU cm) {
-        assertEquals(data, cm.getData());
+        ValueAssertions.assertValueEquals(data, cm.getData());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider3")
     public  void testNC(CommandAPDU cm) {
-        assertEquals(nc, cm.getNc());
+        ValueAssertions.assertValueEquals(nc, cm.getNc());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider4")
     public  void testNE(CommandAPDU cm) {
-        assertEquals(ne, cm.getNe());
+        ValueAssertions.assertValueEquals(ne, cm.getNe());
     }
 
     

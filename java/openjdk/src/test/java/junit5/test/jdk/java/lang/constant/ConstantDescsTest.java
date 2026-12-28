@@ -24,6 +24,7 @@
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDesc;
 import java.lang.constant.ConstantDescs;
@@ -47,7 +48,6 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import static java.lang.constant.ConstantDescs.*;
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -122,7 +122,7 @@ public class ConstantDescsTest {
     @org.junit.jupiter.params.provider.MethodSource("knownFieldsData")
     public void validateFields(ConstantDesc desc, Object value) throws ReflectiveOperationException {
         // Use a minimally-trusted lookup
-        assertEquals(desc.resolveConstantDesc(MethodHandles.publicLookup()), value);
+        ValueAssertions.assertValueEquals(desc.resolveConstantDesc(MethodHandles.publicLookup()), value);
     }
 
     /**

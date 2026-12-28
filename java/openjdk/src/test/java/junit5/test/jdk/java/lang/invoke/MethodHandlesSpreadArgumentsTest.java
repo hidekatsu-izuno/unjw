@@ -33,7 +33,7 @@
 
 package test.java.lang.invoke;
 
-import org.junit.*;
+import org.junit.jupiter.api.*;
 import test.java.lang.invoke.lib.CodeCacheOverflowProcessor;
 
 import java.lang.invoke.MethodHandle;
@@ -42,7 +42,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import static org.junit.Assert.*;
 
 public class MethodHandlesSpreadArgumentsTest extends MethodHandlesTest {
 
@@ -157,19 +156,19 @@ public class MethodHandlesSpreadArgumentsTest extends MethodHandlesTest {
                                     MethodHandle target, Object[] args) throws Throwable {
         if (pos == 0 && nargs < 5 && !argType.isPrimitive()) {
             Object[] check = (Object[]) target.invokeWithArguments(args);
-            assertArrayEquals(args, check);
+            org.junit.jupiter.api.Assertions.assertArrayEquals(args, check);
             switch (nargs) {
                 case 0:
                     check = (Object[]) (Object) target.invokeExact();
-                    assertArrayEquals(args, check);
+                    org.junit.jupiter.api.Assertions.assertArrayEquals(args, check);
                     break;
                 case 1:
                     check = (Object[]) (Object) target.invokeExact(args[0]);
-                    assertArrayEquals(args, check);
+                    org.junit.jupiter.api.Assertions.assertArrayEquals(args, check);
                     break;
                 case 2:
                     check = (Object[]) (Object) target.invokeExact(args[0], args[1]);
-                    assertArrayEquals(args, check);
+                    org.junit.jupiter.api.Assertions.assertArrayEquals(args, check);
                     break;
             }
         }
@@ -184,7 +183,7 @@ public class MethodHandlesSpreadArgumentsTest extends MethodHandlesTest {
                 System.out.println("method:   "+result);
                 System.out.println("expected: "+argstr);
                 System.out.println("returned: "+rvs);
-                assertArrayEquals(args, rv);
+                org.junit.jupiter.api.Assertions.assertArrayEquals(args, rv);
             }
         } else if (argType == int.class) {
             String rvs = Arrays.toString((int[]) returnValue);
@@ -192,7 +191,7 @@ public class MethodHandlesSpreadArgumentsTest extends MethodHandlesTest {
                 System.out.println("method:   "+result);
                 System.out.println("expected: "+argstr);
                 System.out.println("returned: "+rvs);
-                assertEquals(argstr, rvs);
+                org.junit.jupiter.api.Assertions.assertEquals(argstr, rvs);
             }
         } else if (argType == long.class) {
             String rvs = Arrays.toString((long[]) returnValue);
@@ -200,7 +199,7 @@ public class MethodHandlesSpreadArgumentsTest extends MethodHandlesTest {
                 System.out.println("method:   "+result);
                 System.out.println("expected: "+argstr);
                 System.out.println("returned: "+rvs);
-                assertEquals(argstr, rvs);
+                org.junit.jupiter.api.Assertions.assertEquals(argstr, rvs);
             }
         } else {
             // cannot test...

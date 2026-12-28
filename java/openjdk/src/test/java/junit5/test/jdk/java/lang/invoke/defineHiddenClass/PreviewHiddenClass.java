@@ -36,6 +36,8 @@
  *         will pass
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.lang.invoke.MethodHandles;
@@ -47,7 +49,6 @@ import jdk.test.lib.compiler.CompilerUtils;
 import jdk.test.lib.Utils;
 
 
-import static org.testng.Assert.*;
 
 public class PreviewHiddenClass {
 
@@ -56,7 +57,7 @@ public class PreviewHiddenClass {
 
     @org.junit.jupiter.api.Test
     public void previewNotEnabled() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedClassVersionError.class, () -> {
+        Assertions.assertThrows(UnsupportedClassVersionError.class, () -> {
             // compile a class with --enable-preview
             Path sourceFile = SRC_DIR.resolve("HiddenInterface.java");
             String[] options = new String[] {
@@ -68,7 +69,7 @@ public class PreviewHiddenClass {
             byte[] bytes = Files.readAllBytes(CLASSES_DIR.resolve("HiddenInterface.class"));
             var dis = new DataInputStream(new ByteArrayInputStream(bytes));
             dis.skipBytes(4); // 0xCAFEBABE
-            assertEquals(dis.readUnsignedShort(), 65535); // Minor version
+            ValueAssertions.assertValueEquals(dis.readUnsignedShort(), 65535); // Minor version
             MethodHandles.lookup().defineHiddenClass(bytes, false);
         });
     }

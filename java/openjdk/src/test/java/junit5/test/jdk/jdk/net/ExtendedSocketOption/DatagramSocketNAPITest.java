@@ -31,6 +31,8 @@
  * @run testng/othervm -Djava.net.preferIPv4Stack=true DatagramSocketNAPITest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.net.DatagramSocket;
 import java.net.DatagramPacket;
@@ -43,9 +45,6 @@ import org.opentest4j.TestAbortedException;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertThrows;
 import static jdk.net.ExtendedSocketOptions.SO_INCOMING_NAPI_ID;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
@@ -60,9 +59,9 @@ public class DatagramSocketNAPITest {
         IPSupport.throwSkippedExceptionIfNonOperational();
         try (var ds = new DatagramSocket()) {
             if (!ds.supportedOptions().contains(SO_INCOMING_NAPI_ID)) {
-                assertThrows(UOE, () -> ds.getOption(SO_INCOMING_NAPI_ID));
-                assertThrows(UOE, () -> ds.setOption(SO_INCOMING_NAPI_ID, 42));
-                assertThrows(UOE, () -> ds.setOption(SO_INCOMING_NAPI_ID, null));
+                Assertions.assertThrows(UOE, () -> ds.getOption(SO_INCOMING_NAPI_ID));
+                Assertions.assertThrows(UOE, () -> ds.setOption(SO_INCOMING_NAPI_ID, 42));
+                Assertions.assertThrows(UOE, () -> ds.setOption(SO_INCOMING_NAPI_ID, null));
                 throw new TestAbortedException("NAPI ID not supported on this system");
             }
         }
@@ -72,9 +71,9 @@ public class DatagramSocketNAPITest {
     @org.junit.jupiter.api.Test
     public void testSetGetOptionDatagramSocket() throws IOException {
         try (var ds = new DatagramSocket()) {
-            assertEquals((int) ds.getOption(SO_INCOMING_NAPI_ID), 0);
-            assertThrows(SE, () -> ds.setOption(SO_INCOMING_NAPI_ID, 42));
-            assertThrows(IAE, () -> ds.setOption(SO_INCOMING_NAPI_ID, null));
+            ValueAssertions.assertValueEquals((int) ds.getOption(SO_INCOMING_NAPI_ID), 0);
+            Assertions.assertThrows(SE, () -> ds.setOption(SO_INCOMING_NAPI_ID, 42));
+            Assertions.assertThrows(IAE, () -> ds.setOption(SO_INCOMING_NAPI_ID, null));
         }
     }
 
@@ -91,7 +90,7 @@ public class DatagramSocketNAPITest {
                 for (int i = 0; i < 10; i++) {
                     s.send(sendPkt);
                     senderID = s.getOption(SO_INCOMING_NAPI_ID);
-                    assertEquals(senderID, 0, "DatagramSocket: Sender");
+                    ValueAssertions.assertValueEquals(senderID, 0, "DatagramSocket: Sender");
 
                     var receivePkt = new DatagramPacket(new byte[128], 128);
                     r.receive(receivePkt);
@@ -99,9 +98,9 @@ public class DatagramSocketNAPITest {
 
                     // check ID remains consistent
                     if (initialRun) {
-                        assertTrue(receiverID >= 0, "DatagramSocket: Receiver");
+                        Assertions.assertTrue(receiverID >= 0, "DatagramSocket: Receiver");
                     } else {
-                        assertEquals(receiverID, tempID);
+                        ValueAssertions.assertValueEquals(receiverID, tempID);
                         initialRun = false;
                     }
                     tempID = receiverID;

@@ -29,6 +29,8 @@
  * @run testng ProhibitedMethods
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.Externalizable;
@@ -49,7 +51,6 @@ import java.math.BigDecimal;
 
 import jdk.test.lib.compiler.InMemoryJavaCompiler;
 import jdk.test.lib.ByteCodeLoader;
-import org.testng.Assert;
 
 
 
@@ -57,10 +58,6 @@ import static java.lang.System.out;
 import static java.lang.classfile.ClassFile.ACC_PRIVATE;
 import static java.lang.constant.ConstantDescs.CD_String;
 import static java.lang.constant.ConstantDescs.CD_void;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
-import static org.testng.Assert.fail;
 
 /**
  * Checks that the various prohibited Serialization magic methods, and
@@ -72,10 +69,10 @@ public class ProhibitedMethods {
 
     public interface ThrowingExternalizable extends Externalizable {
         default void writeExternal(ObjectOutput out) {
-            fail("should not reach here");
+            Assertions.fail("should not reach here");
         }
         default void readExternal(ObjectInput in) {
-            fail("should not reach here");
+            Assertions.fail("should not reach here");
         }
     }
 
@@ -185,8 +182,8 @@ public class ProhibitedMethods {
         out.println("serializing : " + objToSerialize);
         var objDeserialized = serializeDeserialize(objToSerialize);
         out.println("deserialized: " + objDeserialized);
-        assertEquals(objToSerialize, objDeserialized);
-        assertEquals(objDeserialized, objToSerialize);
+        ValueAssertions.assertValueEquals(objToSerialize, objDeserialized);
+        ValueAssertions.assertValueEquals(objDeserialized, objToSerialize);
     }
 
     <T> byte[] serialize(T obj) throws IOException {
@@ -266,39 +263,39 @@ public class ProhibitedMethods {
             out.println(obj);
             {   // writeObject
                 Method m = obj.getClass().getDeclaredMethod("writeObject", ObjectOutputStream.class);
-                assertTrue((m.getModifiers() & Modifier.PRIVATE) != 0);
+                Assertions.assertTrue((m.getModifiers() & Modifier.PRIVATE) != 0);
                 m.setAccessible(true);
-                ReflectiveOperationException t = expectThrows(ROE, () ->
+                ReflectiveOperationException t = Assertions.assertThrows(ROE, () ->
                         m.invoke(obj, new ObjectOutputStream(OutputStream.nullOutputStream())));
                 Throwable assertionError = t.getCause();
                 out.println("caught expected AssertionError: " + assertionError);
-                assertTrue(assertionError instanceof AssertionError,
+                Assertions.assertTrue(assertionError instanceof AssertionError,
                            "Expected AssertionError, got:" + assertionError);
-                assertEquals(assertionError.getMessage(), "writeObject should not be invoked");
+                ValueAssertions.assertValueEquals(assertionError.getMessage(), "writeObject should not be invoked");
             }
             {   // readObject
                 Method m = obj.getClass().getDeclaredMethod("readObject", ObjectInputStream.class);
-                assertTrue((m.getModifiers() & Modifier.PRIVATE) != 0);
+                Assertions.assertTrue((m.getModifiers() & Modifier.PRIVATE) != 0);
                 m.setAccessible(true);
-                ReflectiveOperationException t = expectThrows(ROE, () ->
+                ReflectiveOperationException t = Assertions.assertThrows(ROE, () ->
                         m.invoke(obj, new ObjectInputStream() {
                         }));
                 Throwable assertionError = t.getCause();
                 out.println("caught expected AssertionError: " + assertionError);
-                assertTrue(assertionError instanceof AssertionError,
+                Assertions.assertTrue(assertionError instanceof AssertionError,
                            "Expected AssertionError, got:" + assertionError);
-                assertEquals(assertionError.getMessage(), "readObject should not be invoked");
+                ValueAssertions.assertValueEquals(assertionError.getMessage(), "readObject should not be invoked");
             }
             {   // readObjectNoData
                 Method m = obj.getClass().getDeclaredMethod("readObjectNoData");
-                assertTrue((m.getModifiers() & Modifier.PRIVATE) != 0);
+                Assertions.assertTrue((m.getModifiers() & Modifier.PRIVATE) != 0);
                 m.setAccessible(true);
-                ReflectiveOperationException t = expectThrows(ROE, () -> m.invoke(obj));
+                ReflectiveOperationException t = Assertions.assertThrows(ROE, () -> m.invoke(obj));
                 Throwable assertionError = t.getCause();
                 out.println("caught expected AssertionError: " + assertionError);
-                assertTrue(assertionError instanceof AssertionError,
+                Assertions.assertTrue(assertionError instanceof AssertionError,
                            "Expected AssertionError, got:" + assertionError);
-                assertEquals(assertionError.getMessage(), "readObjectNoData should not be invoked");
+                ValueAssertions.assertValueEquals(assertionError.getMessage(), "readObjectNoData should not be invoked");
             }
         }
     }

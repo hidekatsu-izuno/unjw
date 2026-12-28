@@ -21,6 +21,8 @@
 * questions.
 */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.http.HttpClient.Version;
@@ -43,11 +45,6 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 /**
 * @test
@@ -63,13 +60,13 @@ public class HttpRequestNewBuilderTest {
     record NamedAssertion(String name, BiConsumer<HttpRequest, HttpRequest> test) { }
 
     List<NamedAssertion> REQUEST_ASSERTIONS = List.of(
-            new NamedAssertion("uri", (r1, r2) -> assertEquals(r1.uri(), r2.uri())),
-            new NamedAssertion("timeout", (r1, r2) -> assertEquals(r1.timeout(), r2.timeout())),
-            new NamedAssertion("version", (r1, r2) -> assertEquals(r1.version(), r2.version())),
-            new NamedAssertion("headers", (r1, r2) -> assertEquals(r1.headers(), r2.headers())),
-            new NamedAssertion("expectContinue", (r1, r2) -> assertEquals(r1.expectContinue(), r2.expectContinue())),
+            new NamedAssertion("uri", (r1, r2) -> ValueAssertions.assertValueEquals(r1.uri(), r2.uri())),
+            new NamedAssertion("timeout", (r1, r2) -> ValueAssertions.assertValueEquals(r1.timeout(), r2.timeout())),
+            new NamedAssertion("version", (r1, r2) -> ValueAssertions.assertValueEquals(r1.version(), r2.version())),
+            new NamedAssertion("headers", (r1, r2) -> ValueAssertions.assertValueEquals(r1.headers(), r2.headers())),
+            new NamedAssertion("expectContinue", (r1, r2) -> ValueAssertions.assertValueEquals(r1.expectContinue(), r2.expectContinue())),
             new NamedAssertion("method", (r1, r2) -> {
-                assertEquals(r1.method(), r2.method());
+                ValueAssertions.assertValueEquals(r1.method(), r2.method());
                 assertBodyPublisherEqual(r1, r2);
             })
     );
@@ -148,12 +145,12 @@ public class HttpRequestNewBuilderTest {
     // test methods
     void assertBodyPublisherEqual(HttpRequest r1, HttpRequest r2) {
         if (r1.bodyPublisher().isPresent()) {
-            assertTrue(r2.bodyPublisher().isPresent());
+            Assertions.assertTrue(r2.bodyPublisher().isPresent());
             var bp1 = r1.bodyPublisher().get();
             var bp2 = r2.bodyPublisher().get();
 
-            assertEquals(bp1.getClass(), bp2.getClass());
-            assertEquals(bp1.contentLength(), bp2.contentLength());
+            ValueAssertions.assertValueEquals(bp1.getClass(), bp2.getClass());
+            ValueAssertions.assertValueEquals(bp1.contentLength(), bp2.contentLength());
 
             final class TestSubscriber implements Flow.Subscriber<ByteBuffer> {
                 final BodySubscriber<String> s;
@@ -163,7 +160,7 @@ public class HttpRequestNewBuilderTest {
                 @Override
                 public void onNext(ByteBuffer item) { s.onNext(List.of(item)); }
                 @Override
-                public void onError(Throwable throwable) { fail("TestSubscriber failed"); }
+                public void onError(Throwable throwable) { Assertions.fail("TestSubscriber failed"); }
                 @Override
                 public void onComplete() { s.onComplete(); }
             }
@@ -175,9 +172,9 @@ public class HttpRequestNewBuilderTest {
             bp2.subscribe(new TestSubscriber(bs2));
             var b2 = bs2.getBody().toCompletableFuture().join().getBytes();
 
-            assertEquals(b1, b2);
+            ValueAssertions.assertValueEquals(b1, b2);
         } else {
-            assertFalse(r2.bodyPublisher().isPresent());
+            Assertions.assertFalse(r2.bodyPublisher().isPresent());
         }
     }
 
@@ -193,9 +190,9 @@ public class HttpRequestNewBuilderTest {
         var r = HttpRequest.newBuilder(request, (n, v) -> true)
                 .method(methodName, HttpRequest.BodyPublishers.ofString("testData"))
                 .build();
-        assertEquals(r.method(), methodName);
-        assertTrue(r.bodyPublisher().isPresent());
-        assertEquals(r.bodyPublisher().get().contentLength(), 8);
+        ValueAssertions.assertValueEquals(r.method(), methodName);
+        Assertions.assertTrue(r.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(r.bodyPublisher().get().contentLength(), 8);
         assertAllOtherElementsEqual(r, request, "method");
 
         // method w/o body
@@ -203,25 +200,25 @@ public class HttpRequestNewBuilderTest {
         var r1 = HttpRequest.newBuilder(request, (n, v) -> true)
                 .method(methodName, noBodyPublisher)
                 .build();
-        assertEquals(r1.method(), methodName);
-        assertTrue(r1.bodyPublisher().isPresent());
-        assertEquals(r1.bodyPublisher().get(), noBodyPublisher);
+        ValueAssertions.assertValueEquals(r1.method(), methodName);
+        Assertions.assertTrue(r1.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(r1.bodyPublisher().get(), noBodyPublisher);
         assertAllOtherElementsEqual(r1, request, "method");
     }
 
     @org.junit.jupiter.api.Test
     public void testNull() {
         var r = HttpRequest.newBuilder(URI.create("https://foobar/")).build();
-        assertThrows(NPE, () -> HttpRequest.newBuilder(r, null));
-        assertThrows(NPE, () -> HttpRequest.newBuilder(null, (n, v) -> true));
-        assertThrows(NPE, () -> HttpRequest.newBuilder(null, null));
+        Assertions.assertThrows(NPE, () -> HttpRequest.newBuilder(r, null));
+        Assertions.assertThrows(NPE, () -> HttpRequest.newBuilder(null, (n, v) -> true));
+        Assertions.assertThrows(NPE, () -> HttpRequest.newBuilder(null, null));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("variants")
     void testBuilder(HttpRequest request) {
         var r = HttpRequest.newBuilder(request, (n, v) -> true).build();
-        assertEquals(r, request);
+        ValueAssertions.assertValueEquals(r, request);
         assertAllOtherElementsEqual(r, request);
     }
 
@@ -231,7 +228,7 @@ public class HttpRequestNewBuilderTest {
         URI newURI = URI.create("http://www.newURI.com/");
         var r = HttpRequest.newBuilder(request, (n, v) -> true).uri(newURI).build();
 
-        assertEquals(r.uri(), newURI);
+        ValueAssertions.assertValueEquals(r.uri(), newURI);
         assertAllOtherElementsEqual(r, request, "uri");
     }
 
@@ -240,7 +237,7 @@ public class HttpRequestNewBuilderTest {
     public void testTimeout(HttpRequest request) {
         var r = HttpRequest.newBuilder(request, (n, v) -> true).timeout(Duration.ofSeconds(2)).build();
 
-        assertEquals(r.timeout().get().getSeconds(), 2);
+        ValueAssertions.assertValueEquals(r.timeout().get().getSeconds(), 2);
         assertAllOtherElementsEqual(r, request, "timeout");
     }
 
@@ -249,7 +246,7 @@ public class HttpRequestNewBuilderTest {
     public void testVersion(HttpRequest request) {
         var r = HttpRequest.newBuilder(request, (n, v) -> true).version(HTTP_1_1).build();
 
-        assertEquals(r.version().get(), HTTP_1_1);
+        ValueAssertions.assertValueEquals(r.version().get(), HTTP_1_1);
         assertAllOtherElementsEqual(r, request, "version");
     }
 
@@ -259,8 +256,8 @@ public class HttpRequestNewBuilderTest {
         var r = HttpRequest.newBuilder(request, (n, v) -> true)
                 .GET()
                 .build();
-        assertEquals(r.method(), "GET");
-        assertTrue(r.bodyPublisher().isEmpty());
+        ValueAssertions.assertValueEquals(r.method(), "GET");
+        Assertions.assertTrue(r.bodyPublisher().isEmpty());
         assertAllOtherElementsEqual(r, request, "method");
 
         testBodyPublisher("GET", request);
@@ -272,8 +269,8 @@ public class HttpRequestNewBuilderTest {
         var r = HttpRequest.newBuilder(request, (n, v) -> true)
                 .DELETE()
                 .build();
-        assertEquals(r.method(), "DELETE");
-        assertTrue(r.bodyPublisher().isEmpty());
+        ValueAssertions.assertValueEquals(r.method(), "DELETE");
+        Assertions.assertTrue(r.bodyPublisher().isEmpty());
         assertAllOtherElementsEqual(r, request, "method");
 
         testBodyPublisher("DELETE", request);
@@ -285,9 +282,9 @@ public class HttpRequestNewBuilderTest {
         var r = HttpRequest.newBuilder(request, (n, v) -> true)
                 .POST(HttpRequest.BodyPublishers.ofString("testData"))
                 .build();
-        assertEquals(r.method(), "POST");
-        assertTrue(r.bodyPublisher().isPresent());
-        assertEquals(r.bodyPublisher().get().contentLength(), 8);
+        ValueAssertions.assertValueEquals(r.method(), "POST");
+        Assertions.assertTrue(r.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(r.bodyPublisher().get().contentLength(), 8);
         assertAllOtherElementsEqual(r, request, "method");
 
         testBodyPublisher("POST", request);
@@ -299,9 +296,9 @@ public class HttpRequestNewBuilderTest {
         var r = HttpRequest.newBuilder(request, (n, v) -> true)
                 .PUT(HttpRequest.BodyPublishers.ofString("testData"))
                 .build();
-        assertEquals(r.method(), "PUT");
-        assertTrue(r.bodyPublisher().isPresent());
-        assertEquals(r.bodyPublisher().get().contentLength(), 8);
+        ValueAssertions.assertValueEquals(r.method(), "PUT");
+        Assertions.assertTrue(r.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(r.bodyPublisher().get().contentLength(), 8);
         assertAllOtherElementsEqual(r, request, "method");
 
         testBodyPublisher("PUT", request);
@@ -319,8 +316,8 @@ public class HttpRequestNewBuilderTest {
         BiPredicate<String, String> filter = (n, v) -> true;
 
         var r = HttpRequest.newBuilder(request, filter).headers("newName", "newValue").build();
-        assertEquals(r.headers().firstValue("newName").get(), "newValue");
-        assertEquals(r.headers().allValues("newName").size(), 1);
+        ValueAssertions.assertValueEquals(r.headers().firstValue("newName").get(), "newValue");
+        ValueAssertions.assertValueEquals(r.headers().allValues("newName").size(), 1);
         assertAllOtherElementsEqual(r, request, "headers");
     }
 
@@ -328,27 +325,27 @@ public class HttpRequestNewBuilderTest {
     @org.junit.jupiter.params.provider.MethodSource("variants")
     public void testRemoveHeader(HttpRequest request) {
         if(!request.headers().map().isEmpty()) {
-            assertTrue(request.headers().map().containsKey("testName1"));
+            Assertions.assertTrue(request.headers().map().containsKey("testName1"));
         }
         BiPredicate<String, String> filter = (n, v) -> !n.equalsIgnoreCase("testName1");
 
         var r = HttpRequest.newBuilder(request, filter).build();
-        assertFalse(r.headers().map().containsKey("testName1"));
-        assertEquals(r.headers().map(), HttpHeaders.of(request.headers().map(), filter).map());
+        Assertions.assertFalse(r.headers().map().containsKey("testName1"));
+        ValueAssertions.assertValueEquals(r.headers().map(), HttpHeaders.of(request.headers().map(), filter).map());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("variants")
     public void testRemoveSingleHeaderValue(HttpRequest request) {
         if(!request.headers().map().isEmpty()) {
-            assertTrue(request.headers().allValues("testName1").contains("testValue1"));
+            Assertions.assertTrue(request.headers().allValues("testName1").contains("testValue1"));
         }
         BiPredicate<String, String> filter = (n, v) ->
                 !(n.equalsIgnoreCase("testName1") && v.equals("testValue1"));
 
         var r = HttpRequest.newBuilder(request, filter).build();
-        assertFalse(r.headers().map().containsValue("testValue1"));
-        assertEquals(r.headers().map(), HttpHeaders.of(request.headers().map(), filter).map());
+        Assertions.assertFalse(r.headers().map().containsValue("testValue1"));
+        ValueAssertions.assertValueEquals(r.headers().map(), HttpHeaders.of(request.headers().map(), filter).map());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -361,13 +358,13 @@ public class HttpRequestNewBuilderTest {
         var filter = (isTestName1Value1.or(isTestName2Value2)).negate();
 
         var r = HttpRequest.newBuilder(request, filter).build();
-        assertEquals(r.headers().map(), HttpHeaders.of(request.headers().map(), filter).map());
+        ValueAssertions.assertValueEquals(r.headers().map(), HttpHeaders.of(request.headers().map(), filter).map());
 
         BiPredicate<String, String> filter1 = (n, v) ->
                 !(n.equalsIgnoreCase("testName1") && (v.equals("testValue1") || v.equals("testValue2")));
 
         var r1 = HttpRequest.newBuilder(request, filter1).build();
-        assertEquals(r1.headers().map(), HttpHeaders.of(request.headers().map(), filter1).map());
+        ValueAssertions.assertValueEquals(r1.headers().map(), HttpHeaders.of(request.headers().map(), filter1).map());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -377,8 +374,8 @@ public class HttpRequestNewBuilderTest {
             BiPredicate<String, String> filter = (n, v) -> false;
 
             var r = HttpRequest.newBuilder(request, filter).build();
-            assertTrue(r.headers().map().isEmpty());
-            assertEquals(r.headers().map(), HttpHeaders.of(request.headers().map(), filter).map());
+            Assertions.assertTrue(r.headers().map().isEmpty());
+            ValueAssertions.assertValueEquals(r.headers().map(), HttpHeaders.of(request.headers().map(), filter).map());
         }
     }
 
@@ -389,8 +386,8 @@ public class HttpRequestNewBuilderTest {
             BiPredicate<String, String> filter = (n, v) -> true;
 
             var r = HttpRequest.newBuilder(request, filter).build();
-            assertFalse(r.headers().map().isEmpty());
-            assertEquals(r.headers().map(), HttpHeaders.of(request.headers().map(), filter).map());
+            Assertions.assertFalse(r.headers().map().isEmpty());
+            ValueAssertions.assertValueEquals(r.headers().map(), HttpHeaders.of(request.headers().map(), filter).map());
         }
     }
 
@@ -401,8 +398,8 @@ public class HttpRequestNewBuilderTest {
 
         BiPredicate<String, String> filter = (n, v) -> !n.equalsIgnoreCase("Foo-Bar");
         var r = HttpRequest.newBuilder(request, filter).build();
-        assertFalse(r.headers().map().containsKey("Foo-Bar"));
-        assertEquals(r.headers().map(), HttpHeaders.of(request.headers().map(), filter).map());
+        Assertions.assertFalse(r.headers().map().containsKey("Foo-Bar"));
+        ValueAssertions.assertValueEquals(r.headers().map(), HttpHeaders.of(request.headers().map(), filter).map());
     }
 
     @org.junit.jupiter.api.Test
@@ -424,7 +421,7 @@ public class HttpRequestNewBuilderTest {
             @Override
             public HttpHeaders headers() { return HttpHeaders.of(Map.of(), (n, v) -> true); }
         };
-        assertThrows(IAE, () -> HttpRequest.newBuilder(r, (n, v) -> true).build());
+        Assertions.assertThrows(IAE, () -> HttpRequest.newBuilder(r, (n, v) -> true).build());
     }
 
     @org.junit.jupiter.api.Test
@@ -446,6 +443,6 @@ public class HttpRequestNewBuilderTest {
             @Override
             public HttpHeaders headers() { return HttpHeaders.of(Map.of(), (n, v) -> true); }
         };
-        assertThrows(IAE, () -> HttpRequest.newBuilder(r, (n, v) -> true).build());
+        Assertions.assertThrows(IAE, () -> HttpRequest.newBuilder(r, (n, v) -> true).build());
     }
 }

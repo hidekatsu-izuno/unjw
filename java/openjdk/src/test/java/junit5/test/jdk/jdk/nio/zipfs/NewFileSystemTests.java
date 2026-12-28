@@ -26,6 +26,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.FileSystem;
@@ -37,11 +39,6 @@ import java.util.Iterator;
 import java.util.Map;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 /**
  * @test
@@ -176,7 +173,7 @@ public class NewFileSystemTests {
     @org.junit.jupiter.api.Test
     public void testNewFileSystemPathNullMap() {
         Map<String, ?> nullMap = null;
-        assertThrows(NullPointerException.class, () ->
+        Assertions.assertThrows(NullPointerException.class, () ->
                 FileSystems.newFileSystem(Path.of("basic.jar"), nullMap));
     }
 
@@ -198,7 +195,7 @@ public class NewFileSystemTests {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("badEnvMap")
     public void badArgumentsFailure(Map<String, String> env, Class<? extends Throwable> exception) throws IOException {
-        assertThrows(exception, () -> FileSystems.newFileSystem(Path.of("no_such.zip"), env));
+        Assertions.assertThrows(exception, () -> FileSystems.newFileSystem(Path.of("no_such.zip"), env));
     }
 
     /**
@@ -210,8 +207,8 @@ public class NewFileSystemTests {
         // Multi-release JARs, when opened with a specified version are inherently read-only.
         Path multiReleaseJar = createMultiReleaseJar();
         try (FileSystem fs = FileSystems.newFileSystem(multiReleaseJar, Map.of("accessMode", "readWrite"))) {
-            assertFalse(fs.isReadOnly());
-            assertEquals(
+            Assertions.assertFalse(fs.isReadOnly());
+            ValueAssertions.assertValueEquals(
                     Files.readString(fs.getPath("file.txt"), UTF_8),
                     "Default version",
                     "unexpected file content");
@@ -228,7 +225,7 @@ public class NewFileSystemTests {
         Path readOnlyZip = Utils.createJarFile("read_only.zip", Map.of("file.txt", "Hello World"));
         // In theory this can fail, and we should avoid unwanted false-negatives.
         if (readOnlyZip.toFile().setReadOnly()) {
-            assertThrows(IOException.class,
+            Assertions.assertThrows(IOException.class,
                     () -> FileSystems.newFileSystem(readOnlyZip, Map.of("accessMode", "readWrite")));
         }
     }
@@ -241,8 +238,8 @@ public class NewFileSystemTests {
     public void multiReleaseJarDefaultReadOnly() throws IOException {
         Path multiReleaseJar = createMultiReleaseJar();
         try (FileSystem fs = FileSystems.newFileSystem(multiReleaseJar, Map.of("releaseVersion", "1"))) {
-            assertTrue(fs.isReadOnly());
-            assertEquals(
+            Assertions.assertTrue(fs.isReadOnly());
+            ValueAssertions.assertValueEquals(
                     Files.readString(fs.getPath("file.txt"), UTF_8),
                     "First version",
                     "unexpected file content");
@@ -256,7 +253,7 @@ public class NewFileSystemTests {
     @org.junit.jupiter.api.Test
     public void multiReleaseJarReadWriteFailure() throws IOException {
         Path multiReleaseJar = createMultiReleaseJar();
-        assertThrows(IOException.class,
+        Assertions.assertThrows(IOException.class,
                 () -> FileSystems.newFileSystem(
                         multiReleaseJar,
                         Map.of("accessMode", "readWrite", "releaseVersion", "1")));
@@ -290,14 +287,14 @@ public class NewFileSystemTests {
      */
     private void checkFileSystem(FileSystem fs) {
 
-        assertNotNull(fs, "Error: FileSystem was not returned");
-        assertTrue(fs.provider().getScheme().equalsIgnoreCase(ZIPFS_SCHEME));
-        assertTrue(fs.isOpen());
-        assertEquals(fs.getSeparator(), "/");
+        Assertions.assertNotNull(fs, "Error: FileSystem was not returned");
+        Assertions.assertTrue(fs.provider().getScheme().equalsIgnoreCase(ZIPFS_SCHEME));
+        Assertions.assertTrue(fs.isOpen());
+        ValueAssertions.assertValueEquals(fs.getSeparator(), "/");
 
         // one root
         Iterator<Path> roots = fs.getRootDirectories().iterator();
-        assertTrue(roots.next().toString().equals("/"));
-        assertFalse(roots.hasNext());
+        Assertions.assertTrue(roots.next().toString().equals("/"));
+        Assertions.assertFalse(roots.hasNext());
     }
 }

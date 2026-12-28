@@ -25,9 +25,10 @@
  * Create class file using ASM, slightly modified the ASMifier output
  */
 
-import org.testng.Assert;
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.annotation.Annotation;
 import java.lang.annotation.AnnotationFormatError;
 import java.util.Arrays;
@@ -115,21 +116,21 @@ public class AnnotationVerifier {
 
     @org.junit.jupiter.api.Test
     public void holderC_annotationWithVoidReturn() {
-        org.junit.jupiter.api.Assertions.assertThrows(AnnotationFormatError.class, () -> {
+        Assertions.assertThrows(AnnotationFormatError.class, () -> {
             testGetAnnotation(HolderC.class, AnnotationWithVoidReturn.class, false);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void holderC_goodAnnotation() {
-        org.junit.jupiter.api.Assertions.assertThrows(AnnotationFormatError.class, () -> {
+        Assertions.assertThrows(AnnotationFormatError.class, () -> {
             testGetAnnotation(HolderC.class, GoodAnnotation.class, false);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void holderC_annotations() {
-        org.junit.jupiter.api.Assertions.assertThrows(AnnotationFormatError.class, () -> {
+        Assertions.assertThrows(AnnotationFormatError.class, () -> {
             testGetAnnotations(HolderC.class);
         });
     }
@@ -151,21 +152,21 @@ public class AnnotationVerifier {
 
     @org.junit.jupiter.api.Test
     public void holderD_annotationWithExtraInterface() {
-        org.junit.jupiter.api.Assertions.assertThrows(AnnotationFormatError.class, () -> {
+        Assertions.assertThrows(AnnotationFormatError.class, () -> {
             testGetAnnotation(HolderD.class, AnnotationWithExtraInterface.class, false);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void holderD_goodAnnotation() {
-        org.junit.jupiter.api.Assertions.assertThrows(AnnotationFormatError.class, () -> {
+        Assertions.assertThrows(AnnotationFormatError.class, () -> {
             testGetAnnotation(HolderD.class, GoodAnnotation.class, false);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void holderD_annotations() {
-        org.junit.jupiter.api.Assertions.assertThrows(AnnotationFormatError.class, () -> {
+        Assertions.assertThrows(AnnotationFormatError.class, () -> {
             testGetAnnotations(HolderD.class);
         });
     }
@@ -206,7 +207,7 @@ public class AnnotationVerifier {
 
     @org.junit.jupiter.api.Test
     public void holderE_annotationWithException_equals() {
-        org.junit.jupiter.api.Assertions.assertThrows(AnnotationFormatError.class, () -> {
+        Assertions.assertThrows(AnnotationFormatError.class, () -> {
             AnnotationWithException ann1, ann2;
             try {
                 ann1 = HolderE.class.getAnnotation(AnnotationWithException.class);
@@ -214,8 +215,8 @@ public class AnnotationVerifier {
             } catch (Throwable t) {
                 throw new AssertionError("Unexpected exception", t);
             }
-            Assert.assertNotNull(ann1);
-            Assert.assertNotNull(ann2);
+            Assertions.assertNotNull(ann1);
+            Assertions.assertNotNull(ann2);
     
             testEquals(ann1, ann2, true); // this throws AnnotationFormatError
         });
@@ -257,7 +258,7 @@ public class AnnotationVerifier {
 
     @org.junit.jupiter.api.Test
     public void holderF_annotationWithHashCode_equals() {
-        org.junit.jupiter.api.Assertions.assertThrows(AnnotationFormatError.class, () -> {
+        Assertions.assertThrows(AnnotationFormatError.class, () -> {
             AnnotationWithHashCode ann1, ann2;
             try {
                 ann1 = HolderF.class.getAnnotation(AnnotationWithHashCode.class);
@@ -265,8 +266,8 @@ public class AnnotationVerifier {
             } catch (Throwable t) {
                 throw new AssertionError("Unexpected exception", t);
             }
-            Assert.assertNotNull(ann1);
-            Assert.assertNotNull(ann2);
+            Assertions.assertNotNull(ann1);
+            Assertions.assertNotNull(ann2);
     
             testEquals(ann1, ann2, true); // this throws AnnotationFormatError
         });
@@ -309,7 +310,7 @@ public class AnnotationVerifier {
 
     @org.junit.jupiter.api.Test
     public void holderG_annotationWithDefaultMember_equals() {
-        org.junit.jupiter.api.Assertions.assertThrows(AnnotationFormatError.class, () -> {
+        Assertions.assertThrows(AnnotationFormatError.class, () -> {
             AnnotationWithDefaultMember ann1, ann2;
             try {
                 ann1 = HolderG.class.getAnnotation(AnnotationWithDefaultMember.class);
@@ -317,8 +318,8 @@ public class AnnotationVerifier {
             } catch (Throwable t) {
                 throw new AssertionError("Unexpected exception", t);
             }
-            Assert.assertNotNull(ann1);
-            Assert.assertNotNull(ann2);
+            Assertions.assertNotNull(ann1);
+            Assertions.assertNotNull(ann2);
     
             testEquals(ann1, ann2, true); // this throws AnnotationFormatError
         });
@@ -424,7 +425,7 @@ public class AnnotationVerifier {
         try {
             try {
                 boolean gotEquals = ann1.equals(ann2);
-                Assert.assertEquals(gotEquals, expectedEquals);
+                ValueAssertions.assertValueEquals(gotEquals, expectedEquals);
                 result = gotEquals;
             } catch (Throwable t) {
                 result = t;

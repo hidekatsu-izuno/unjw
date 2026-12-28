@@ -37,6 +37,8 @@
  * @run testng/othervm -Djava.io.tmpdir=. FindTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.nio.file.FileSystemLoopException;
 import java.nio.file.FileVisitOption;
@@ -59,8 +61,6 @@ import jdk.test.lib.process.ProcessTools;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class FindTest {
@@ -108,8 +108,8 @@ public class FindTest {
             throws IOException {
         List<String> expectedList = Arrays.asList(expected.getStdout()
                                           .split(System.lineSeparator()));
-        assertEquals(actual.size(), expectedList.size());
-        assertTrue(actual.removeAll(expectedList));
+        ValueAssertions.assertValueEquals(actual.size(), expectedList.size());
+        Assertions.assertTrue(actual.removeAll(expectedList));
     }
 
     private OutputAnalyzer runFind(String... cmds) throws Throwable {

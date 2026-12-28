@@ -37,9 +37,9 @@ package compiler.unsafe;
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 
-import static org.testng.Assert.*;
 
 public class JdkInternalMiscUnsafeAccessTestBoolean {
     static final int ITERS = Integer.getInteger("iters", 1);
@@ -138,14 +138,14 @@ public class JdkInternalMiscUnsafeAccessTestBoolean {
         {
             UNSAFE.putBoolean(base, offset, true);
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, true, "set boolean value");
+            ValueAssertions.assertValueEquals(x, true, "set boolean value");
         }
 
         // Volatile
         {
             UNSAFE.putBooleanVolatile(base, offset, false);
             boolean x = UNSAFE.getBooleanVolatile(base, offset);
-            assertEquals(x, false, "putVolatile boolean value");
+            ValueAssertions.assertValueEquals(x, false, "putVolatile boolean value");
         }
 
 
@@ -153,14 +153,14 @@ public class JdkInternalMiscUnsafeAccessTestBoolean {
         {
             UNSAFE.putBooleanRelease(base, offset, true);
             boolean x = UNSAFE.getBooleanAcquire(base, offset);
-            assertEquals(x, true, "putRelease boolean value");
+            ValueAssertions.assertValueEquals(x, true, "putRelease boolean value");
         }
 
         // Opaque
         {
             UNSAFE.putBooleanOpaque(base, offset, false);
             boolean x = UNSAFE.getBooleanOpaque(base, offset);
-            assertEquals(x, false, "putOpaque boolean value");
+            ValueAssertions.assertValueEquals(x, false, "putOpaque boolean value");
         }
 
 
@@ -169,59 +169,59 @@ public class JdkInternalMiscUnsafeAccessTestBoolean {
         // Compare
         {
             boolean r = UNSAFE.compareAndSetBoolean(base, offset, true, false);
-            assertEquals(r, true, "success compareAndSet boolean");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSet boolean");
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, false, "success compareAndSet boolean value");
+            ValueAssertions.assertValueEquals(x, false, "success compareAndSet boolean value");
         }
 
         {
             boolean r = UNSAFE.compareAndSetBoolean(base, offset, true, false);
-            assertEquals(r, false, "failing compareAndSet boolean");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSet boolean");
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, false, "failing compareAndSet boolean value");
+            ValueAssertions.assertValueEquals(x, false, "failing compareAndSet boolean value");
         }
 
         // Advanced compare
         {
             boolean r = UNSAFE.compareAndExchangeBoolean(base, offset, false, true);
-            assertEquals(r, false, "success compareAndExchange boolean");
+            ValueAssertions.assertValueEquals(r, false, "success compareAndExchange boolean");
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, true, "success compareAndExchange boolean value");
+            ValueAssertions.assertValueEquals(x, true, "success compareAndExchange boolean value");
         }
 
         {
             boolean r = UNSAFE.compareAndExchangeBoolean(base, offset, false, false);
-            assertEquals(r, true, "failing compareAndExchange boolean");
+            ValueAssertions.assertValueEquals(r, true, "failing compareAndExchange boolean");
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, true, "failing compareAndExchange boolean value");
+            ValueAssertions.assertValueEquals(x, true, "failing compareAndExchange boolean value");
         }
 
         {
             boolean r = UNSAFE.compareAndExchangeBooleanAcquire(base, offset, true, false);
-            assertEquals(r, true, "success compareAndExchangeAcquire boolean");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndExchangeAcquire boolean");
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, false, "success compareAndExchangeAcquire boolean value");
+            ValueAssertions.assertValueEquals(x, false, "success compareAndExchangeAcquire boolean value");
         }
 
         {
             boolean r = UNSAFE.compareAndExchangeBooleanAcquire(base, offset, true, false);
-            assertEquals(r, false, "failing compareAndExchangeAcquire boolean");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndExchangeAcquire boolean");
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, false, "failing compareAndExchangeAcquire boolean value");
+            ValueAssertions.assertValueEquals(x, false, "failing compareAndExchangeAcquire boolean value");
         }
 
         {
             boolean r = UNSAFE.compareAndExchangeBooleanRelease(base, offset, false, true);
-            assertEquals(r, false, "success compareAndExchangeRelease boolean");
+            ValueAssertions.assertValueEquals(r, false, "success compareAndExchangeRelease boolean");
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, true, "success compareAndExchangeRelease boolean value");
+            ValueAssertions.assertValueEquals(x, true, "success compareAndExchangeRelease boolean value");
         }
 
         {
             boolean r = UNSAFE.compareAndExchangeBooleanRelease(base, offset, false, false);
-            assertEquals(r, true, "failing compareAndExchangeRelease boolean");
+            ValueAssertions.assertValueEquals(r, true, "failing compareAndExchangeRelease boolean");
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, true, "failing compareAndExchangeRelease boolean value");
+            ValueAssertions.assertValueEquals(x, true, "failing compareAndExchangeRelease boolean value");
         }
 
         {
@@ -230,16 +230,16 @@ public class JdkInternalMiscUnsafeAccessTestBoolean {
                 success = UNSAFE.weakCompareAndSetBooleanPlain(base, offset, true, false);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetPlain boolean");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain boolean");
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, false, "success weakCompareAndSetPlain boolean value");
+            ValueAssertions.assertValueEquals(x, false, "success weakCompareAndSetPlain boolean value");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetBooleanPlain(base, offset, true, false);
-            assertEquals(success, false, "failing weakCompareAndSetPlain boolean");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain boolean");
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, false, "failing weakCompareAndSetPlain boolean value");
+            ValueAssertions.assertValueEquals(x, false, "failing weakCompareAndSetPlain boolean value");
         }
 
         {
@@ -248,16 +248,16 @@ public class JdkInternalMiscUnsafeAccessTestBoolean {
                 success = UNSAFE.weakCompareAndSetBooleanAcquire(base, offset, false, true);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetAcquire boolean");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire boolean");
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, true, "success weakCompareAndSetAcquire boolean");
+            ValueAssertions.assertValueEquals(x, true, "success weakCompareAndSetAcquire boolean");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetBooleanAcquire(base, offset, false, false);
-            assertEquals(success, false, "failing weakCompareAndSetAcquire boolean");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire boolean");
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, true, "failing weakCompareAndSetAcquire boolean value");
+            ValueAssertions.assertValueEquals(x, true, "failing weakCompareAndSetAcquire boolean value");
         }
 
         {
@@ -266,16 +266,16 @@ public class JdkInternalMiscUnsafeAccessTestBoolean {
                 success = UNSAFE.weakCompareAndSetBooleanRelease(base, offset, true, false);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetRelease boolean");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease boolean");
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, false, "success weakCompareAndSetRelease boolean");
+            ValueAssertions.assertValueEquals(x, false, "success weakCompareAndSetRelease boolean");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetBooleanRelease(base, offset, true, false);
-            assertEquals(success, false, "failing weakCompareAndSetRelease boolean");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease boolean");
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, false, "failing weakCompareAndSetRelease boolean value");
+            ValueAssertions.assertValueEquals(x, false, "failing weakCompareAndSetRelease boolean value");
         }
 
         {
@@ -284,16 +284,16 @@ public class JdkInternalMiscUnsafeAccessTestBoolean {
                 success = UNSAFE.weakCompareAndSetBoolean(base, offset, false, true);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSet boolean");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet boolean");
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, true, "success weakCompareAndSet boolean");
+            ValueAssertions.assertValueEquals(x, true, "success weakCompareAndSet boolean");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetBoolean(base, offset, false, false);
-            assertEquals(success, false, "failing weakCompareAndSet boolean");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet boolean");
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, true, "failing weakCompareAndSet boolean value");
+            ValueAssertions.assertValueEquals(x, true, "failing weakCompareAndSet boolean value");
         }
 
         UNSAFE.putBoolean(base, offset, false);
@@ -301,9 +301,9 @@ public class JdkInternalMiscUnsafeAccessTestBoolean {
         // Compare set and get
         {
             boolean o = UNSAFE.getAndSetBoolean(base, offset, true);
-            assertEquals(o, false, "getAndSet boolean");
+            ValueAssertions.assertValueEquals(o, false, "getAndSet boolean");
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, true, "getAndSet boolean value");
+            ValueAssertions.assertValueEquals(x, true, "getAndSet boolean value");
         }
 
     }

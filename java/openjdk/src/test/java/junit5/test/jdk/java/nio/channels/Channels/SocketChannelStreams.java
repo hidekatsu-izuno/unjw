@@ -28,6 +28,8 @@
  *    when channel is a SocketChannel
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
@@ -46,8 +48,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
-import org.testng.annotations.*;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -72,7 +72,7 @@ public class SocketChannelStreams {
         withConnection((sc, peer) -> {
             write(peer, 99);
             int n = Channels.newInputStream(sc).read();
-            assertEquals(n, 99);
+            ValueAssertions.assertValueEquals(n, 99);
         });
     }
 
@@ -84,7 +84,7 @@ public class SocketChannelStreams {
         withConnection((sc, peer) -> {
             scheduleWrite(peer, 99, 1000);
             int n = Channels.newInputStream(sc).read();
-            assertEquals(n, 99);
+            ValueAssertions.assertValueEquals(n, 99);
         });
     }
 
@@ -96,7 +96,7 @@ public class SocketChannelStreams {
         withConnection((sc, peer) -> {
             peer.close();
             int n = Channels.newInputStream(sc).read();
-            assertEquals(n, -1);
+            ValueAssertions.assertValueEquals(n, -1);
         });
     }
 
@@ -108,7 +108,7 @@ public class SocketChannelStreams {
         withConnection((sc, peer) -> {
             scheduleClose(peer, 1000);
             int n = Channels.newInputStream(sc).read();
-            assertEquals(n, -1);
+            ValueAssertions.assertValueEquals(n, -1);
         });
     }
 
@@ -120,7 +120,7 @@ public class SocketChannelStreams {
         withConnection((sc, peer) -> {
             scheduleClose(sc, 2000);
             InputStream in = Channels.newInputStream(sc);
-            expectThrows(IOException.class, () -> in.read());
+            Assertions.assertThrows(IOException.class, () -> in.read());
         });
     }
 
@@ -132,7 +132,7 @@ public class SocketChannelStreams {
         withConnection((sc, peer) -> {
             InputStream in = Channels.newInputStream(sc);
             scheduleClose(in, 2000);
-            expectThrows(IOException.class, () -> in.read());
+            Assertions.assertThrows(IOException.class, () -> in.read());
         });
     }
 
@@ -145,11 +145,11 @@ public class SocketChannelStreams {
             Thread.currentThread().interrupt();
             try {
                 InputStream in = Channels.newInputStream(sc);
-                expectThrows(IOException.class, () -> in.read());
+                Assertions.assertThrows(IOException.class, () -> in.read());
             } finally {
                 Thread.interrupted();  // clear interrupt
             }
-            assertFalse(sc.isOpen());
+            Assertions.assertFalse(sc.isOpen());
         });
     }
 
@@ -162,12 +162,12 @@ public class SocketChannelStreams {
             Future<?> interrupter = scheduleInterrupt(Thread.currentThread(), 2000);
             try {
                 InputStream in = Channels.newInputStream(sc);
-                expectThrows(IOException.class, () -> in.read());
+                Assertions.assertThrows(IOException.class, () -> in.read());
             } finally {
                 interrupter.cancel(true);
                 Thread.interrupted();  // clear interrupt
             }
-            assertFalse(sc.isOpen());
+            Assertions.assertFalse(sc.isOpen());
         });
     }
 
@@ -181,7 +181,7 @@ public class SocketChannelStreams {
             scheduleWrite(peer, 99, 2000);
             // read should block until bytes are available
             int b = Channels.newInputStream(sc).read();
-            assertTrue(b == 99);
+            Assertions.assertTrue(b == 99);
         });
     }
 
@@ -194,7 +194,7 @@ public class SocketChannelStreams {
             OutputStream out = Channels.newOutputStream(sc);
             out.write(99);
             int n = read(peer);
-            assertEquals(n, 99);
+            ValueAssertions.assertValueEquals(n, 99);
         });
     }
 
@@ -205,7 +205,7 @@ public class SocketChannelStreams {
     public void testWrite2() throws Exception {
         withConnection((sc, peer) -> {
             scheduleClose(sc, 2000);
-            expectThrows(IOException.class, () -> {
+            Assertions.assertThrows(IOException.class, () -> {
                 OutputStream out = Channels.newOutputStream(sc);
                 byte[] data = new byte[64*1000];
                 while (true) {
@@ -223,7 +223,7 @@ public class SocketChannelStreams {
         withConnection((sc, peer) -> {
             OutputStream out = Channels.newOutputStream(sc);
             scheduleClose(out, 2000);
-            expectThrows(IOException.class, () -> {
+            Assertions.assertThrows(IOException.class, () -> {
                 byte[] data = new byte[64*1000];
                 while (true) {
                     out.write(data);
@@ -241,11 +241,11 @@ public class SocketChannelStreams {
             Thread.currentThread().interrupt();
             try {
                 OutputStream out = Channels.newOutputStream(sc);
-                expectThrows(IOException.class, () -> out.write(99));
+                Assertions.assertThrows(IOException.class, () -> out.write(99));
             } finally {
                 Thread.interrupted();  // clear interrupt
             }
-            assertFalse(sc.isOpen());
+            Assertions.assertFalse(sc.isOpen());
         });
     }
 
@@ -257,7 +257,7 @@ public class SocketChannelStreams {
         withConnection((sc, peer) -> {
             Future<?> interrupter = scheduleInterrupt(Thread.currentThread(), 2000);
             try {
-                expectThrows(IOException.class, () -> {
+                Assertions.assertThrows(IOException.class, () -> {
                     OutputStream out = Channels.newOutputStream(sc);
                     byte[] data = new byte[64*1000];
                     while (true) {
@@ -268,7 +268,7 @@ public class SocketChannelStreams {
                 interrupter.cancel(true);
                 Thread.interrupted();  // clear interrupt
             }
-            assertFalse(sc.isOpen());
+            Assertions.assertFalse(sc.isOpen());
         });
     }
 
@@ -294,7 +294,7 @@ public class SocketChannelStreams {
             // test read, should not be blocked by writer thread
             write(peer, 99);
             int n = in.read();
-            assertEquals(n, 99);
+            ValueAssertions.assertValueEquals(n, 99);
         });
     }
 
@@ -320,7 +320,7 @@ public class SocketChannelStreams {
             // test read, should not be blocked by writer thread
             scheduleWrite(peer, 99, 500);
             int n = in.read();
-            assertEquals(n, 99);
+            ValueAssertions.assertValueEquals(n, 99);
         });
     }
 
@@ -342,7 +342,7 @@ public class SocketChannelStreams {
             // test write, should not be blocked by reader thread
             out.write(99);
             int n = read(peer);
-            assertEquals(n, 99);
+            ValueAssertions.assertValueEquals(n, 99);
         });
     }
 
@@ -356,8 +356,8 @@ public class SocketChannelStreams {
             OutputStream out = Channels.newOutputStream(sc);
 
             sc.configureBlocking(false);
-            expectThrows(IllegalBlockingModeException.class, () -> in.read());
-            expectThrows(IllegalBlockingModeException.class, () -> out.write(99));
+            Assertions.assertThrows(IllegalBlockingModeException.class, () -> in.read());
+            Assertions.assertThrows(IllegalBlockingModeException.class, () -> out.write(99));
         });
     }
 
@@ -370,11 +370,11 @@ public class SocketChannelStreams {
             InputStream in = Channels.newInputStream(sc);
             OutputStream out = Channels.newOutputStream(sc);
 
-            expectThrows(NullPointerException.class, () -> in.read(null));
-            expectThrows(NullPointerException.class, () -> in.read(null, 0, 0));
+            Assertions.assertThrows(NullPointerException.class, () -> in.read(null));
+            Assertions.assertThrows(NullPointerException.class, () -> in.read(null, 0, 0));
 
-            expectThrows(NullPointerException.class, () -> out.write(null));
-            expectThrows(NullPointerException.class, () -> out.write(null, 0, 0));
+            Assertions.assertThrows(NullPointerException.class, () -> out.write(null));
+            Assertions.assertThrows(NullPointerException.class, () -> out.write(null, 0, 0));
         });
     }
 
@@ -388,15 +388,15 @@ public class SocketChannelStreams {
             OutputStream out = Channels.newOutputStream(sc);
             byte[] ba = new byte[100];
 
-            expectThrows(IndexOutOfBoundsException.class, () -> in.read(ba, -1, 1));
-            expectThrows(IndexOutOfBoundsException.class, () -> in.read(ba, 0, -1));
-            expectThrows(IndexOutOfBoundsException.class, () -> in.read(ba, 0, 1000));
-            expectThrows(IndexOutOfBoundsException.class, () -> in.read(ba, 1, 100));
+            Assertions.assertThrows(IndexOutOfBoundsException.class, () -> in.read(ba, -1, 1));
+            Assertions.assertThrows(IndexOutOfBoundsException.class, () -> in.read(ba, 0, -1));
+            Assertions.assertThrows(IndexOutOfBoundsException.class, () -> in.read(ba, 0, 1000));
+            Assertions.assertThrows(IndexOutOfBoundsException.class, () -> in.read(ba, 1, 100));
 
-            expectThrows(IndexOutOfBoundsException.class, () -> out.write(ba, -1, 1));
-            expectThrows(IndexOutOfBoundsException.class, () -> out.write(ba, 0, -1));
-            expectThrows(IndexOutOfBoundsException.class, () -> out.write(ba, 0, 1000));
-            expectThrows(IndexOutOfBoundsException.class, () -> out.write(ba, 1, 100));
+            Assertions.assertThrows(IndexOutOfBoundsException.class, () -> out.write(ba, -1, 1));
+            Assertions.assertThrows(IndexOutOfBoundsException.class, () -> out.write(ba, 0, -1));
+            Assertions.assertThrows(IndexOutOfBoundsException.class, () -> out.write(ba, 0, 1000));
+            Assertions.assertThrows(IndexOutOfBoundsException.class, () -> out.write(ba, 1, 100));
         });
     }
 

@@ -30,6 +30,8 @@
  */
 package common;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -49,7 +51,6 @@ import org.xml.sax.helpers.DefaultHandler;
 
 
 
-import org.testng.Assert;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class EncodingErrorsReportingTest implements EntityResolver {
@@ -62,21 +63,21 @@ public class EncodingErrorsReportingTest implements EntityResolver {
     public void testMalformedByteException(Function<byte[], Exception> parseF,
                                            byte[] xmlData, int expLine, int expColumn) {
         // Check if data was generated without errors
-        Assert.assertNotNull(xmlData, "Error in xml test data generation");
+        Assertions.assertNotNull(xmlData, "Error in xml test data generation");
 
         // Execute supplier to get parse exception
         Exception caughtEx = parseF.apply(xmlData);
 
         // Check if exception was thrown
-        Assert.assertNotNull(caughtEx, "No caught exception");
+        Assertions.assertNotNull(caughtEx, "No caught exception");
         boolean isSPE = caughtEx instanceof SAXParseException;
-        Assert.assertTrue(isSPE, "Caught exception is not SAXParseException");
+        Assertions.assertTrue(isSPE, "Caught exception is not SAXParseException");
         SAXParseException spe = (SAXParseException) caughtEx;
 
         // Check if cause is properly set
         Throwable cause = spe.getCause();
-        Assert.assertNotNull(cause, "Cause is null");
-        Assert.assertEquals("com.sun.org.apache.xerces.internal" +
+        Assertions.assertNotNull(cause, "Cause is null");
+        ValueAssertions.assertValueEquals("com.sun.org.apache.xerces.internal" +
                             ".impl.io.MalformedByteSequenceException",
                             cause.getClass().getName(),
                             "Cause is not MalformedByteSequenceException");
@@ -84,8 +85,8 @@ public class EncodingErrorsReportingTest implements EntityResolver {
         // Check error locator parameters
         int column_number = spe.getColumnNumber();
         int line_number = spe.getLineNumber();
-        Assert.assertEquals(line_number, expLine, "Wrong line number reported");
-        Assert.assertEquals(column_number, expColumn, "Wrong column number reported");
+        ValueAssertions.assertValueEquals(line_number, expLine, "Wrong line number reported");
+        ValueAssertions.assertValueEquals(column_number, expColumn, "Wrong column number reported");
     }
 
     // Provider with supplier functions that process XML content with different parsers

@@ -27,6 +27,8 @@
  * @run testng AdaptorConnect
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.net.DatagramSocket;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
@@ -35,7 +37,6 @@ import java.nio.channels.DatagramChannel;
 import static java.net.InetAddress.getLoopbackAddress;
 
 
-import static org.testng.Assert.*;
 
 
 public class AdaptorConnect {
@@ -44,16 +45,16 @@ public class AdaptorConnect {
      * Invoke the given socket's connect method with illegal arguments.
      */
     private void testConnectWithIllegalArguments(DatagramSocket s) {
-        assertThrows(IllegalArgumentException.class, () -> s.connect(null));
-        assertThrows(IllegalArgumentException.class, () -> s.connect(null, 7000));
-        assertThrows(IllegalArgumentException.class, () -> s.connect(getLoopbackAddress(), -1));
-        assertThrows(IllegalArgumentException.class, () -> s.connect(getLoopbackAddress(), 100_000));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> s.connect(null));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> s.connect(null, 7000));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> s.connect(getLoopbackAddress(), -1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> s.connect(getLoopbackAddress(), 100_000));
 
         SocketAddress sillyAddress = new SocketAddress() { };
-        assertThrows(IllegalArgumentException.class, () -> s.connect(sillyAddress));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> s.connect(sillyAddress));
 
         SocketAddress unresolved = InetSocketAddress.createUnresolved("foo", 7777);
-        assertThrows(SocketException.class, () -> s.connect(unresolved));
+        Assertions.assertThrows(SocketException.class, () -> s.connect(unresolved));
     }
 
     /**
@@ -67,36 +68,36 @@ public class AdaptorConnect {
             testConnectWithIllegalArguments(s);
 
             // should not be bound or connected
-            assertTrue(s.getLocalSocketAddress() == null);
-            assertTrue(s.getRemoteSocketAddress() == null);
+            Assertions.assertTrue(s.getLocalSocketAddress() == null);
+            Assertions.assertTrue(s.getRemoteSocketAddress() == null);
 
             // connect(SocketAddress)
             var remote1 = new InetSocketAddress(getLoopbackAddress(), 7001);
             s.connect(remote1);
-            assertEquals(s.getRemoteSocketAddress(), remote1);
+            ValueAssertions.assertValueEquals(s.getRemoteSocketAddress(), remote1);
             testConnectWithIllegalArguments(s);
-            assertEquals(s.getRemoteSocketAddress(), remote1);
+            ValueAssertions.assertValueEquals(s.getRemoteSocketAddress(), remote1);
 
             // connect(SocketAddress)
             var remote2 = new InetSocketAddress(getLoopbackAddress(), 7002);
             s.connect(remote2);
-            assertEquals(s.getRemoteSocketAddress(), remote2);
+            ValueAssertions.assertValueEquals(s.getRemoteSocketAddress(), remote2);
             testConnectWithIllegalArguments(s);
-            assertEquals(s.getRemoteSocketAddress(), remote2);
+            ValueAssertions.assertValueEquals(s.getRemoteSocketAddress(), remote2);
 
             // connect(InetAddress, int)
             var remote3 = new InetSocketAddress(getLoopbackAddress(), 7003);
             s.connect(remote3.getAddress(), remote3.getPort());
-            assertEquals(s.getRemoteSocketAddress(), remote3);
+            ValueAssertions.assertValueEquals(s.getRemoteSocketAddress(), remote3);
             testConnectWithIllegalArguments(s);
-            assertEquals(s.getRemoteSocketAddress(), remote3);
+            ValueAssertions.assertValueEquals(s.getRemoteSocketAddress(), remote3);
 
             // connect(InetAddress, int)
             var remote4 = new InetSocketAddress(getLoopbackAddress(), 7004);
             s.connect(remote4.getAddress(), remote4.getPort());
-            assertEquals(s.getRemoteSocketAddress(), remote4);
+            ValueAssertions.assertValueEquals(s.getRemoteSocketAddress(), remote4);
             testConnectWithIllegalArguments(s);
-            assertEquals(s.getRemoteSocketAddress(), remote4);
+            ValueAssertions.assertValueEquals(s.getRemoteSocketAddress(), remote4);
         }
     }
 

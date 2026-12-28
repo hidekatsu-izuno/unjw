@@ -22,6 +22,8 @@
  */
 package test.rowset.webrowset;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -35,10 +37,6 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.util.Arrays;
 import javax.sql.rowset.WebRowSet;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertEqualsNoOrder;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 import test.rowset.cachedrowset.CommonCachedRowSetTests;
 
@@ -134,8 +132,8 @@ public abstract class CommonWebRowSetTests extends CommonCachedRowSetTests {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowsetUsingCoffees")
     public void WebRowSetTest0000(WebRowSet wrs) throws Exception {
-        assertEquals(getPrimaryKeys(wrs), COFFEES_PRIMARY_KEYS);
-        assertEquals(wrs.size(), COFFEES_ROWS);
+        ValueAssertions.assertValueEquals(getPrimaryKeys(wrs), COFFEES_PRIMARY_KEYS);
+        ValueAssertions.assertValueEquals(wrs.size(), COFFEES_ROWS);
         wrs.close();
     }
 
@@ -150,8 +148,8 @@ public abstract class CommonWebRowSetTests extends CommonCachedRowSetTests {
         try (FileReader fr = new FileReader(COFFEE_ROWS_XML)) {
             wrs1.readXml(fr);
         }
-        assertEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
-        assertEquals(wrs1.size(), COFFEES_ROWS);
+        ValueAssertions.assertValueEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
+        ValueAssertions.assertValueEquals(wrs1.size(), COFFEES_ROWS);
         wrs1.close();
 
     }
@@ -166,8 +164,8 @@ public abstract class CommonWebRowSetTests extends CommonCachedRowSetTests {
         try (FileInputStream fis = new FileInputStream(COFFEE_ROWS_XML)) {
             wrs1.readXml(fis);
         }
-        assertEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
-        assertEquals(wrs1.size(), COFFEES_ROWS);
+        ValueAssertions.assertValueEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
+        ValueAssertions.assertValueEquals(wrs1.size(), COFFEES_ROWS);
         wrs1.close();
     }
 
@@ -181,8 +179,8 @@ public abstract class CommonWebRowSetTests extends CommonCachedRowSetTests {
     public void WebRowSetTest0003(WebRowSet wrs) throws Exception {
         ByteArrayOutputStream baos = writeWebRowSetWithOutputStream(wrs);
         try (WebRowSet wrs1 = readWebRowSetWithOInputStream(baos)) {
-            assertEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
-            assertEquals(wrs1.size(), COFFEES_ROWS);
+            ValueAssertions.assertValueEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
+            ValueAssertions.assertValueEquals(wrs1.size(), COFFEES_ROWS);
         }
     }
 
@@ -198,8 +196,8 @@ public abstract class CommonWebRowSetTests extends CommonCachedRowSetTests {
         rs.beforeFirst();
         ByteArrayOutputStream baos = writeWebRowSetWithOutputStream(rs);
         try (WebRowSet wrs1 = readWebRowSetWithOInputStream(baos)) {
-            assertEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
-            assertEquals(wrs1.size(), COFFEES_ROWS);
+            ValueAssertions.assertValueEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
+            ValueAssertions.assertValueEquals(wrs1.size(), COFFEES_ROWS);
         }
     }
 
@@ -213,8 +211,8 @@ public abstract class CommonWebRowSetTests extends CommonCachedRowSetTests {
     public void WebRowSetTest0005(WebRowSet wrs) throws Exception {
         ByteArrayOutputStream baos = writeWebRowSetWithOutputStreamWithWriter(wrs);
         try (WebRowSet wrs1 = readWebRowSetWithOInputStreamWithReader(baos)) {
-            assertEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
-            assertEquals(wrs1.size(), COFFEES_ROWS);
+            ValueAssertions.assertValueEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
+            ValueAssertions.assertValueEquals(wrs1.size(), COFFEES_ROWS);
         }
     }
 
@@ -230,8 +228,8 @@ public abstract class CommonWebRowSetTests extends CommonCachedRowSetTests {
         rs.beforeFirst();
         ByteArrayOutputStream baos = writeWebRowSetWithOutputStreamWithWriter(rs);
         try (WebRowSet wrs1 = readWebRowSetWithOInputStreamWithReader(baos)) {
-            assertEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
-            assertEquals(wrs1.size(), COFFEES_ROWS);
+            ValueAssertions.assertValueEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
+            ValueAssertions.assertValueEquals(wrs1.size(), COFFEES_ROWS);
         }
     }
 
@@ -243,11 +241,11 @@ public abstract class CommonWebRowSetTests extends CommonCachedRowSetTests {
     @org.junit.jupiter.params.provider.MethodSource("rowsetUsingCoffees")
     @org.junit.jupiter.api.Disabled
     public void WebRowSetTest0007(WebRowSet wrs) throws Exception {
-        assertEquals(getPrimaryKeys(wrs), COFFEES_PRIMARY_KEYS);
+        ValueAssertions.assertValueEquals(getPrimaryKeys(wrs), COFFEES_PRIMARY_KEYS);
         int[] rowsToDelete = {2, 4};
-        assertEquals(getPrimaryKeys(wrs), COFFEES_PRIMARY_KEYS);
+        ValueAssertions.assertValueEquals(getPrimaryKeys(wrs), COFFEES_PRIMARY_KEYS);
         for (int row : rowsToDelete) {
-            assertTrue(deleteRowByPrimaryKey(wrs, row, 1));
+            Assertions.assertTrue(deleteRowByPrimaryKey(wrs, row, 1));
         }
 
         FileInputStream fis = new FileInputStream(MODFIED_DELETED_COFFEE_ROWS_XML);
@@ -256,12 +254,12 @@ public abstract class CommonWebRowSetTests extends CommonCachedRowSetTests {
             // With setShowDeleted(false) which is the default,
             // the deleted row should not be visible
             for (int row : rowsToDelete) {
-                assertTrue(findRowByPrimaryKey(wrs1, row, 1));
+                Assertions.assertTrue(findRowByPrimaryKey(wrs1, row, 1));
             }
-            assertTrue(wrs.size() == COFFEES_ROWS);
+            Assertions.assertTrue(wrs.size() == COFFEES_ROWS);
             // With setShowDeleted(true), the deleted row should be visible
             for (int row : rowsToDelete) {
-                assertTrue(findRowByPrimaryKey(wrs, row, 1));
+                Assertions.assertTrue(findRowByPrimaryKey(wrs, row, 1));
             }
         }
     }
@@ -276,14 +274,14 @@ public abstract class CommonWebRowSetTests extends CommonCachedRowSetTests {
     public void WebRowSetTest0008(WebRowSet wrs1) throws Exception {
         FileInputStream fis = new FileInputStream(COFFEE_ROWS_XML);
         wrs1.readXml(fis);
-        assertTrue(wrs1.size() == COFFEES_ROWS);
-        assertEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
+        Assertions.assertTrue(wrs1.size() == COFFEES_ROWS);
+        ValueAssertions.assertValueEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
         // Validate that the rows are not marked as deleted, inserted or updated
         wrs1.beforeFirst();
         while (wrs1.next()) {
-            assertFalse(wrs1.rowDeleted());
-            assertFalse(wrs1.rowInserted());
-            assertFalse(wrs1.rowUpdated());
+            Assertions.assertFalse(wrs1.rowDeleted());
+            Assertions.assertFalse(wrs1.rowInserted());
+            Assertions.assertFalse(wrs1.rowUpdated());
         }
         wrs1.close();
     }
@@ -301,19 +299,19 @@ public abstract class CommonWebRowSetTests extends CommonCachedRowSetTests {
         Object[] expectedRows = {1, 3, 5};
         FileInputStream fis = new FileInputStream(DELETED_COFFEE_ROWS_XML);
         wrs1.readXml(fis);
-        assertTrue(wrs1.size() == COFFEES_ROWS);
-        assertEquals(getPrimaryKeys(wrs1), expectedRows);
+        Assertions.assertTrue(wrs1.size() == COFFEES_ROWS);
+        ValueAssertions.assertValueEquals(getPrimaryKeys(wrs1), expectedRows);
         // With setShowDeleted(false) which is the default,
         // the deleted row should not be visible
         for (int row : rowsToDelete) {
-            assertFalse(findRowByPrimaryKey(wrs1, row, 1));
+            Assertions.assertFalse(findRowByPrimaryKey(wrs1, row, 1));
         }
         // With setShowDeleted(true), the deleted row should be visible
         wrs1.setShowDeleted(true);
         for (int row : rowsToDelete) {
-            assertTrue(findRowByPrimaryKey(wrs1, row, 1));
+            Assertions.assertTrue(findRowByPrimaryKey(wrs1, row, 1));
         }
-        assertEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
+        ValueAssertions.assertValueEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
         wrs1.close();
 
     }
@@ -327,19 +325,19 @@ public abstract class CommonWebRowSetTests extends CommonCachedRowSetTests {
     public void WebRowSetTest0010(WebRowSet wrs1) throws Exception {
         FileInputStream fis = new FileInputStream(UPDATED_COFFEE_ROWS_XML);
         wrs1.readXml(fis);
-        assertTrue(wrs1.size() == COFFEES_ROWS);
-        assertEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
+        Assertions.assertTrue(wrs1.size() == COFFEES_ROWS);
+        ValueAssertions.assertValueEquals(getPrimaryKeys(wrs1), COFFEES_PRIMARY_KEYS);
         wrs1.beforeFirst();
         while (wrs1.next()) {
             if (wrs1.getInt(1) == 3) {
-                assertTrue(wrs1.rowUpdated());
-                assertTrue(wrs1.getInt(5) == 21 && wrs1.getInt(6) == 69);
-                assertFalse(wrs1.rowDeleted());
-                assertFalse(wrs1.rowInserted());
+                Assertions.assertTrue(wrs1.rowUpdated());
+                Assertions.assertTrue(wrs1.getInt(5) == 21 && wrs1.getInt(6) == 69);
+                Assertions.assertFalse(wrs1.rowDeleted());
+                Assertions.assertFalse(wrs1.rowInserted());
             } else {
-                assertFalse(wrs1.rowUpdated());
-                assertFalse(wrs1.rowDeleted());
-                assertFalse(wrs1.rowInserted());
+                Assertions.assertFalse(wrs1.rowUpdated());
+                Assertions.assertFalse(wrs1.rowDeleted());
+                Assertions.assertFalse(wrs1.rowInserted());
             }
         }
         wrs1.close();
@@ -360,18 +358,18 @@ public abstract class CommonWebRowSetTests extends CommonCachedRowSetTests {
         expected[expectedSize - 1] = addedRowPK2;
         FileInputStream fis = new FileInputStream(INSERTED_COFFEE_ROWS_XML);
         wrs1.readXml(fis);
-        assertTrue(wrs1.size() == expectedSize);
-        assertEqualsNoOrder(getPrimaryKeys(wrs1), expected);
+        Assertions.assertTrue(wrs1.size() == expectedSize);
+        ValueAssertions.assertUnorderedEquals(getPrimaryKeys(wrs1), expected);
         wrs1.beforeFirst();
         while (wrs1.next()) {
             if (wrs1.getInt(1) == 15 || wrs1.getInt(1) == 20) {
-                assertTrue(wrs1.rowInserted());
-                assertFalse(wrs1.rowDeleted());
-                assertFalse(wrs1.rowUpdated());
+                Assertions.assertTrue(wrs1.rowInserted());
+                Assertions.assertFalse(wrs1.rowDeleted());
+                Assertions.assertFalse(wrs1.rowUpdated());
             } else {
-                assertFalse(wrs1.rowInserted());
-                assertFalse(wrs1.rowDeleted());
-                assertFalse(wrs1.rowUpdated());
+                Assertions.assertFalse(wrs1.rowInserted());
+                Assertions.assertFalse(wrs1.rowDeleted());
+                Assertions.assertFalse(wrs1.rowUpdated());
             }
         }
         wrs1.close();
@@ -389,23 +387,23 @@ public abstract class CommonWebRowSetTests extends CommonCachedRowSetTests {
         expected[expectedSize - 1] = addedRowPK;
         FileInputStream fis = new FileInputStream(UPDATED_INSERTED_COFFEE_ROWS_XML);
         wrs1.readXml(fis);
-        assertTrue(wrs1.size() == expectedSize);
-        assertEquals(getPrimaryKeys(wrs1), expected);
+        Assertions.assertTrue(wrs1.size() == expectedSize);
+        ValueAssertions.assertValueEquals(getPrimaryKeys(wrs1), expected);
         wrs1.beforeFirst();
         while (wrs1.next()) {
             if (wrs1.getInt(1) == addedRowPK) {
                 // Row that was inserted and updated
-                assertTrue(wrs1.rowUpdated());
-                assertTrue(
+                Assertions.assertTrue(wrs1.rowUpdated());
+                Assertions.assertTrue(
                         wrs1.getBigDecimal(4).equals(BigDecimal.valueOf(12.99))
                         && wrs1.getInt(6) == 125);
-                assertFalse(wrs1.rowDeleted());
-                assertTrue(wrs1.rowInserted());
+                Assertions.assertFalse(wrs1.rowDeleted());
+                Assertions.assertTrue(wrs1.rowInserted());
             } else {
                 // Remaining rows should only be inserted
-                assertFalse(wrs1.rowUpdated());
-                assertFalse(wrs1.rowDeleted());
-                assertTrue(wrs1.rowInserted());
+                Assertions.assertFalse(wrs1.rowUpdated());
+                Assertions.assertFalse(wrs1.rowDeleted());
+                Assertions.assertTrue(wrs1.rowInserted());
             }
         }
         wrs1.close();

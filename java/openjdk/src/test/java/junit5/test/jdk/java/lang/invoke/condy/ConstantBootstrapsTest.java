@@ -32,6 +32,8 @@
  */
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import test.java.lang.invoke.lib.InstructionHelper;
 
 import java.lang.constant.ConstantDescs;
@@ -43,8 +45,6 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNull;
 
 
 public class ConstantBootstrapsTest {
@@ -59,16 +59,16 @@ public class ConstantBootstrapsTest {
     public void testNullConstant() throws Throwable {
         var handle = InstructionHelper.ldcDynamicConstant(L, "_", Object.class,
                 ConstantBootstraps.class, "nullConstant", lookupMT(Object.class));
-        assertNull(handle.invoke());
+        Assertions.assertNull(handle.invoke());
 
         handle = InstructionHelper.ldcDynamicConstant(L, "_", MethodType.class,
                 ConstantBootstraps.class, "nullConstant", lookupMT(Object.class));
-        assertNull(handle.invoke());
+        Assertions.assertNull(handle.invoke());
     }
 
     @org.junit.jupiter.api.Test
     public void testNullConstantPrimitiveClass() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ConstantBootstraps.nullConstant(MethodHandles.lookup(), null, int.class);
         });
     }
@@ -91,41 +91,41 @@ public class ConstantBootstrapsTest {
         for (var desc : pm.keySet()) {
             var handle = InstructionHelper.ldcDynamicConstant(L, desc, Class.class,
                     ConstantBootstraps.class, "primitiveClass", lookupMT(Class.class));
-            assertEquals(handle.invoke(), pm.get(desc));
+            ValueAssertions.assertValueEquals(handle.invoke(), pm.get(desc));
         }
     }
 
     @org.junit.jupiter.api.Test
     public void testPrimitiveClassNullName() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ConstantBootstraps.primitiveClass(MethodHandles.lookup(), null, Class.class);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testPrimitiveClassNullType() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ConstantBootstraps.primitiveClass(MethodHandles.lookup(), "I", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testPrimitiveClassEmptyName() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ConstantBootstraps.primitiveClass(MethodHandles.lookup(), "", Class.class);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testPrimitiveClassWrongNameChar() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ConstantBootstraps.primitiveClass(MethodHandles.lookup(), "L", Class.class);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testPrimitiveClassWrongNameString() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ConstantBootstraps.primitiveClass(MethodHandles.lookup(), "Ljava/lang/Object;", Class.class);
         });
     }
@@ -136,13 +136,13 @@ public class ConstantBootstrapsTest {
         for (var v : StackWalker.Option.values()) {
             var handle = InstructionHelper.ldcDynamicConstant(L, v.name(), StackWalker.Option.class,
                     ConstantBootstraps.class, "enumConstant", lookupMT(Enum.class));
-            assertEquals(handle.invoke(), v);
+            ValueAssertions.assertValueEquals(handle.invoke(), v);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void testEnumConstantUnknown() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ConstantBootstraps.enumConstant(MethodHandles.lookup(), "DOES_NOT_EXIST", StackWalker.Option.class);
         });
     }
@@ -153,19 +153,19 @@ public class ConstantBootstrapsTest {
         var handle = InstructionHelper.ldcDynamicConstant(L, "TYPE", Class.class,
                 ConstantBootstraps.class, "getStaticFinal", lookupMT(Object.class, Class.class),
                 InstructionHelper.classDesc(Integer.class));
-        assertEquals(handle.invoke(), int.class);
+        ValueAssertions.assertValueEquals(handle.invoke(), int.class);
     }
 
     @org.junit.jupiter.api.Test
     public void testGetStaticSelf() throws Throwable {
         var handle = InstructionHelper.ldcDynamicConstant(L, "MAX_VALUE", int.class,
                 ConstantBootstraps.class, "getStaticFinal", lookupMT(Object.class));
-        assertEquals(handle.invoke(), Integer.MAX_VALUE);
+        ValueAssertions.assertValueEquals(handle.invoke(), Integer.MAX_VALUE);
 
 
         handle = InstructionHelper.ldcDynamicConstant(L, "ZERO", BigInteger.class,
                 ConstantBootstraps.class, "getStaticFinal", lookupMT(Object.class));
-        assertEquals(handle.invoke(), BigInteger.ZERO);
+        ValueAssertions.assertValueEquals(handle.invoke(), BigInteger.ZERO);
     }
 
 
@@ -178,7 +178,7 @@ public class ConstantBootstrapsTest {
                         MethodType.methodType(List.class, Object[].class).toMethodDescriptorString()),
                 1, 2, 3, 4
         );
-        assertEquals(handle.invoke(), List.of(1, 2, 3, 4));
+        ValueAssertions.assertValueEquals(handle.invoke(), List.of(1, 2, 3, 4));
     }
 
     @org.junit.jupiter.api.Test
@@ -190,7 +190,7 @@ public class ConstantBootstrapsTest {
                         MethodType.methodType(Integer.class, String.class).toMethodDescriptorString()),
                 "42"
         );
-        assertEquals(handle.invoke(), 42);
+        ValueAssertions.assertValueEquals(handle.invoke(), 42);
     }
 
     @org.junit.jupiter.api.Test
@@ -203,12 +203,12 @@ public class ConstantBootstrapsTest {
                         MethodType.methodType(List.class, Object[].class).toMethodDescriptorString()),
                 1, 2, 3, 4
         );
-        assertEquals(handle.invoke(), List.of(1, 2, 3, 4));
+        ValueAssertions.assertValueEquals(handle.invoke(), List.of(1, 2, 3, 4));
     }
 
     @org.junit.jupiter.api.Test
     public void testInvokeAsTypeClassCast() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(ClassCastException.class, () -> {
+        Assertions.assertThrows(ClassCastException.class, () -> {
             ConstantBootstraps.invoke(MethodHandles.lookup(), "_", String.class,
                     MethodHandles.lookup().findStatic(Integer.class, "valueOf", MethodType.methodType(Integer.class, String.class)),
                     "42");
@@ -217,7 +217,7 @@ public class ConstantBootstrapsTest {
 
     @org.junit.jupiter.api.Test
     public void testInvokeAsTypeWrongReturnType() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(WrongMethodTypeException.class, () -> {
+        Assertions.assertThrows(WrongMethodTypeException.class, () -> {
             ConstantBootstraps.invoke(MethodHandles.lookup(), "_", short.class,
                     MethodHandles.lookup().findStatic(Integer.class, "parseInt", MethodType.methodType(int.class, String.class)),
                     "42");
@@ -240,8 +240,8 @@ public class ConstantBootstrapsTest {
         );
 
         var vhandle = (VarHandle) handle.invoke();
-        assertEquals(vhandle.varType(), String.class);
-        assertEquals(vhandle.coordinateTypes(), List.of(X.class));
+        ValueAssertions.assertValueEquals(vhandle.varType(), String.class);
+        ValueAssertions.assertValueEquals(vhandle.coordinateTypes(), List.of(X.class));
     }
 
     @org.junit.jupiter.api.Test
@@ -254,8 +254,8 @@ public class ConstantBootstrapsTest {
         );
 
         var vhandle = (VarHandle) handle.invoke();
-        assertEquals(vhandle.varType(), String.class);
-        assertEquals(vhandle.coordinateTypes(), List.of());
+        ValueAssertions.assertValueEquals(vhandle.varType(), String.class);
+        ValueAssertions.assertValueEquals(vhandle.coordinateTypes(), List.of());
     }
 
     @org.junit.jupiter.api.Test
@@ -267,7 +267,7 @@ public class ConstantBootstrapsTest {
         );
 
         var vhandle = (VarHandle) handle.invoke();
-        assertEquals(vhandle.varType(), String.class);
-        assertEquals(vhandle.coordinateTypes(), List.of(String[].class, int.class));
+        ValueAssertions.assertValueEquals(vhandle.varType(), String.class);
+        ValueAssertions.assertValueEquals(vhandle.coordinateTypes(), List.of(String[].class, int.class));
     }
 }

@@ -528,6 +528,10 @@ public class SynthFileChooserUIImpl extends SynthFileChooserUI {
                 || (f.isDirectory() && fc.isDirectorySelectionEnabled()))) {
 
             setFileName(fileNameString(f));
+        } else if (f == null && e.getOldValue() instanceof File old
+                && fileNameString(old).equals(getFileName())) {
+            // Preserve a new name typed by the user before deselection.
+            setFileName(null);
         }
     }
 
@@ -565,7 +569,10 @@ public class SynthFileChooserUIImpl extends SynthFileChooserUI {
 
             if (fc.isDirectorySelectionEnabled() && !fc.isFileSelectionEnabled()) {
                 if (fsv.isFileSystem(currentDirectory)) {
-                    setFileName(currentDirectory.getPath());
+                    // Reselecting the same directory may only fire a directory change.
+                    File selected = fc.getSelectedFile();
+                    setFileName(selected != null && fsv.isParent(currentDirectory, selected)
+                            && selected.isDirectory() ? selected.getPath() : currentDirectory.getPath());
                 } else {
                     setFileName(null);
                 }

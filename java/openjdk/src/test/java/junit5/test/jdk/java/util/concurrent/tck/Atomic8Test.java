@@ -32,6 +32,8 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicIntegerArray;
 import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
@@ -42,20 +44,12 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 /**
  * Tests of atomic class methods accepting lambdas introduced in JDK8.
  */
 public class Atomic8Test extends JSR166TestCase {
 
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-    public static Test suite() {
-        return new TestSuite(Atomic8Test.class);
-    }
 
     static long addLong17(long x) { return x + 17; }
     static int addInt17(int x) { return x + 17; }

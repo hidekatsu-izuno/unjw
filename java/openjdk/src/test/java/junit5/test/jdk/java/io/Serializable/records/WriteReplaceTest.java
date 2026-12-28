@@ -28,6 +28,7 @@
  * @run testng WriteReplaceTest
  */
 
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -37,7 +38,6 @@ import java.io.Serializable;
 
 
 import static java.lang.System.out;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class WriteReplaceTest {
@@ -92,9 +92,9 @@ public class WriteReplaceTest {
         Object deserializedObj = serializeDeserialize(objectToSerialize);
         out.println("deserialized: " + deserializedObj);
         if (objectToSerialize.getClass().equals(expectedType))
-            assertEquals(deserializedObj, objectToSerialize);
+            ValueAssertions.assertValueEquals(deserializedObj, objectToSerialize);
         else
-            assertEquals(deserializedObj.getClass(), expectedType);
+            ValueAssertions.assertValueEquals(deserializedObj.getClass(), expectedType);
     }
 
     // -- null replacement
@@ -110,7 +110,7 @@ public class WriteReplaceTest {
         out.println("serializing : " + objectToSerialize);
         Object deserializedObj = serializeDeserialize(objectToSerialize);
         out.println("deserialized: " + deserializedObj);
-        assertEquals(deserializedObj, null);
+        ValueAssertions.assertValueEquals(deserializedObj, null);
     }
 
     // --- infra

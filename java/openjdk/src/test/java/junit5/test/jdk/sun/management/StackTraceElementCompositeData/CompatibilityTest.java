@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.HashMap;
 import java.util.Map;
 import javax.management.openmbean.CompositeData;
@@ -31,8 +33,6 @@ import javax.management.openmbean.SimpleType;
 
 import sun.management.StackTraceElementCompositeData;
 
-import org.testng.annotations.*;
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -128,32 +128,32 @@ public class CompatibilityTest {
     public void testV6Compatibility() throws Exception {
         StackTraceElement ste = StackTraceElementCompositeData.from(makeCompositeDataV6());
 
-        assertNotNull(ste);
-        assertEquals(ste.getClassName(), "MyClass");
-        assertEquals(ste.getMethodName(), "myMethod");
-        assertEquals(ste.getFileName(), "MyClass.java");
-        assertEquals(ste.isNativeMethod(), false);
-        assertEquals(ste.getLineNumber(), 123);
+        Assertions.assertNotNull(ste);
+        ValueAssertions.assertValueEquals(ste.getClassName(), "MyClass");
+        ValueAssertions.assertValueEquals(ste.getMethodName(), "myMethod");
+        ValueAssertions.assertValueEquals(ste.getFileName(), "MyClass.java");
+        ValueAssertions.assertValueEquals(ste.isNativeMethod(), false);
+        ValueAssertions.assertValueEquals(ste.getLineNumber(), 123);
 
-        assertNull(ste.getModuleName());
-        assertNull(ste.getModuleVersion());
+        Assertions.assertNull(ste.getModuleName());
+        Assertions.assertNull(ste.getModuleVersion());
     }
 
     @org.junit.jupiter.api.Test
     public void test() throws Exception {
         StackTraceElement ste = StackTraceElementCompositeData.from(makeCompositeData());
 
-        assertNotNull(ste);
+        Assertions.assertNotNull(ste);
 
-        assertEquals(ste.getModuleName(), "m");
-        assertEquals(ste.getModuleVersion(), "1.0");
-        assertEquals(ste.getClassLoaderName(), "app");
+        ValueAssertions.assertValueEquals(ste.getModuleName(), "m");
+        ValueAssertions.assertValueEquals(ste.getModuleVersion(), "1.0");
+        ValueAssertions.assertValueEquals(ste.getClassLoaderName(), "app");
 
-        assertEquals(ste.getClassName(), "MyClass");
-        assertEquals(ste.getMethodName(), "myMethod");
-        assertEquals(ste.getFileName(), "MyClass.java");
-        assertEquals(ste.isNativeMethod(), false);
-        assertEquals(ste.getLineNumber(), 123);
+        ValueAssertions.assertValueEquals(ste.getClassName(), "MyClass");
+        ValueAssertions.assertValueEquals(ste.getMethodName(), "myMethod");
+        ValueAssertions.assertValueEquals(ste.getFileName(), "MyClass.java");
+        ValueAssertions.assertValueEquals(ste.isNativeMethod(), false);
+        ValueAssertions.assertValueEquals(ste.getLineNumber(), 123);
     }
 
     @org.junit.jupiter.api.Test
@@ -164,7 +164,7 @@ public class CompatibilityTest {
                                                       "MyClass.java", 123);
         CompositeData cd = StackTraceElementCompositeData.toCompositeData(ste);
         StackTraceElement ste1 = StackTraceElementCompositeData.from(cd);
-        assertEquals(ste, ste1);
+        ValueAssertions.assertValueEquals(ste, ste1);
     }
 }
 

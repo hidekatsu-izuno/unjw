@@ -34,6 +34,8 @@
  * @run testng ErrorTranslationTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,8 +45,6 @@ import javax.tools.Diagnostic;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 
 public class ErrorTranslationTest extends ReplToolTesting {
@@ -119,11 +119,11 @@ public class ErrorTranslationTest extends ReplToolTesting {
                 throw new AssertionError("Not enough lines: " + s);
             }
             String kind = getKind(expectedDiagnostic.getKind());
-            assertEquals(lines[0], kind);
+            ValueAssertions.assertValueEquals(lines[0], kind);
             boolean found = false;
             for (int i = 0; i < lines.length; i++) {
                 if (lines[i].endsWith(expectedSource)) {
-                    assertEquals(lines[i + 1], expectedMarkingLine, "Input: " + expectedSource + ", marking line: ");
+                    ValueAssertions.assertValueEquals(lines[i + 1], expectedMarkingLine, "Input: " + expectedSource + ", marking line: ");
                     found = true;
                 }
             }
@@ -134,7 +134,7 @@ public class ErrorTranslationTest extends ReplToolTesting {
     }
 
     private String createMarkingLine(int start, int end) {
-        assertTrue(end >= start, String.format("End position %d is less than start position %d", end, start));
+        Assertions.assertTrue(end >= start, String.format("End position %d is less than start position %d", end, start));
         StringBuilder sb = new StringBuilder();
         sb.append("|  ");
         for (int i = 0; i < start; ++i) {

@@ -24,7 +24,6 @@
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -61,7 +60,7 @@ public class ToUpperCase extends CompactString {
     public void testToUpperCase(String str, String expected) {
         map.get(str).forEach(
                 (source, data) -> {
-                    assertEquals(data.toUpperCase(), expected, String.format(
+                    openjdk.ValueAssertions.assertValueEquals(data.toUpperCase(), expected, String.format(
                             "testing String(%s).toUpperCase(), source : %s, ",
                             escapeNonASCIIs(data), source));
                 });

@@ -22,12 +22,12 @@
  */
 package common.prettyprint;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import static jaxp.library.JAXPTestUtilities.clearSystemProperty;
 import static jaxp.library.JAXPTestUtilities.setSystemProperty;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -44,7 +44,6 @@ import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
 
-import org.testng.Assert;
 
 
 import org.w3c.dom.DOMConfiguration;
@@ -222,7 +221,7 @@ public class PrettyPrintTest {
     @org.junit.jupiter.params.provider.MethodSource("preserveSpace")
     public void test(String xml, String expected) throws Exception {
         String result = transform(null, xml, true, true, false, false, false);
-        Assert.assertEquals(result.replaceAll("\r\n", "\n"), expected);
+        ValueAssertions.assertValueEquals(result.replaceAll("\r\n", "\n"), expected);
     }
 
     /*
@@ -236,7 +235,7 @@ public class PrettyPrintTest {
             boolean val, String expected)
             throws Exception {
         String result = transform(null, expected, false, pretty, p, sp, val);
-        Assert.assertEquals(result.replaceAll("\r\n", "\n"), expected);
+        ValueAssertions.assertValueEquals(result.replaceAll("\r\n", "\n"), expected);
     }
 
     /*
@@ -250,7 +249,7 @@ public class PrettyPrintTest {
             boolean sp, boolean val, String expected)
             throws Exception {
         String result = transform(xsl, expected, false, pretty, p, sp, val);
-        Assert.assertEquals(result.replaceAll("\r\n", "\n"), expected);
+        ValueAssertions.assertValueEquals(result.replaceAll("\r\n", "\n"), expected);
     }
 
     /*
@@ -289,7 +288,7 @@ public class PrettyPrintTest {
         ser.write(document, output);
         String result = writer.toString();
 
-        Assert.assertEquals(result, expected);
+        ValueAssertions.assertValueEquals(result, expected);
     }
 
     /*
@@ -304,7 +303,7 @@ public class PrettyPrintTest {
         DOMConfiguration c = getConfig();
         clearSystemProperty(SP_JDK_IS_STANDALONE);
 
-        Assert.assertEquals(c.getParameter(JDK_IS_STANDALONE), expected);
+        ValueAssertions.assertValueEquals(c.getParameter(JDK_IS_STANDALONE), expected);
     }
 
     /*
@@ -321,16 +320,16 @@ public class PrettyPrintTest {
         String expected = read(expectedFile);
         // test it's no change if no pretty-print
         String result = serializerWrite(toXmlDocument(source), false);
-        assertTrue(toXmlDocument(source).isEqualNode(toXmlDocument(result)),
+        Assertions.assertTrue(toXmlDocument(source).isEqualNode(toXmlDocument(result)),
                 "The actual is: " + result);
         // test pretty-print
-        assertEquals(serializerWrite(toXmlDocument(source), true), expected);
+        ValueAssertions.assertValueEquals(serializerWrite(toXmlDocument(source), true), expected);
         // test it's no change if no pretty-print
         result = transform(toXmlDocument(source), false);
-        assertTrue(toXmlDocument(source).isEqualNode(toXmlDocument(result)),
+        Assertions.assertTrue(toXmlDocument(source).isEqualNode(toXmlDocument(result)),
                 "The actual is: " + result);
         // test pretty-print
-        assertEquals(transform(toXmlDocument(source), true).replaceAll("\r\n", "\n"),
+        ValueAssertions.assertValueEquals(transform(toXmlDocument(source), true).replaceAll("\r\n", "\n"),
                 expected);
     }
 
@@ -345,8 +344,8 @@ public class PrettyPrintTest {
     public void testSingleTextNode() throws Exception {
         Node xml = newTextNode(read("nodetest1.txt"));
         String expected = read("nodetest1.out");
-        assertEquals(serializerWrite(xml, true), expected);
-        assertEquals(transform(xml, true).replaceAll("\r\n", "\n"), expected);
+        ValueAssertions.assertValueEquals(serializerWrite(xml, true), expected);
+        ValueAssertions.assertValueEquals(transform(xml, true).replaceAll("\r\n", "\n"), expected);
     }
 
     /*
@@ -359,7 +358,7 @@ public class PrettyPrintTest {
     public void testSequentTextNodesWithTransformer() throws Exception {
         Node xml = createDocWithSequentTextNodes();
         String expected = read("nodetest2.out");
-        assertEquals(transform(xml, true).replaceAll("\r\n", "\n"), expected);
+        ValueAssertions.assertValueEquals(transform(xml, true).replaceAll("\r\n", "\n"), expected);
     }
 
     /*
@@ -372,7 +371,7 @@ public class PrettyPrintTest {
     public void testSequentTextNodesWithLSSerializer() throws Exception {
         Node xml = createDocWithSequentTextNodes();
         String expected = read("nodetest2ls.out");
-        assertEquals(serializerWrite(xml, true), expected);
+        ValueAssertions.assertValueEquals(serializerWrite(xml, true), expected);
     }
 
 
@@ -400,10 +399,10 @@ public class PrettyPrintTest {
         String expected = read(expectedFile);
         // test it's no change if no pretty-print
         String result = serializerWrite(toXmlDocument(source), false);
-        assertTrue(toXmlDocument(source).isEqualNode(toXmlDocument(result)),
+        Assertions.assertTrue(toXmlDocument(source).isEqualNode(toXmlDocument(result)),
                 "The actual is: " + result);
         // test pretty-print
-        assertEquals(serializerWrite(toXmlDocument(source), true), expected);
+        ValueAssertions.assertValueEquals(serializerWrite(toXmlDocument(source), true), expected);
     }
 
     /*
@@ -430,10 +429,10 @@ public class PrettyPrintTest {
         String expected = read(expectedFile);
         // test it's no change if no pretty-print
         String result = transform(toXmlDocument(source), false);
-        assertTrue(toXmlDocument(source).isEqualNode(toXmlDocument(result)),
+        Assertions.assertTrue(toXmlDocument(source).isEqualNode(toXmlDocument(result)),
                 "The actual is: " + result);
         // test pretty-print
-        assertEquals(transform(toXmlDocument(source), true).replaceAll("\r\n", "\n"),
+        ValueAssertions.assertValueEquals(transform(toXmlDocument(source), true).replaceAll("\r\n", "\n"),
                 expected);
     }
 
@@ -468,14 +467,14 @@ public class PrettyPrintTest {
         StringWriter writer = new StringWriter();
         getTransformer(true, false).transform(
                 new StreamSource(new StringReader(source)), new StreamResult(writer));
-        assertTrue(toXmlDocument(source).isEqualNode(toXmlDocument(writer.toString())),
+        Assertions.assertTrue(toXmlDocument(source).isEqualNode(toXmlDocument(writer.toString())),
                 "The actual is: " + writer.toString());
 
         // test pretty-print
         writer = new StringWriter();
         getTransformer(true, true).transform(
                 new StreamSource(new StringReader(source)), new StreamResult(writer));
-        assertEquals(writer.toString().replaceAll("\r\n", "\n"), expected);
+        ValueAssertions.assertValueEquals(writer.toString().replaceAll("\r\n", "\n"), expected);
     }
 
     /*
@@ -498,7 +497,7 @@ public class PrettyPrintTest {
         StringWriter writer = new StringWriter();
         transformer.transform(new StreamSource(new StringReader(read(xml))),
                 new StreamResult(writer));
-        assertEquals(writer.toString().replaceAll("\r\n", "\n"), read(expectedOutput));
+        ValueAssertions.assertValueEquals(writer.toString().replaceAll("\r\n", "\n"), read(expectedOutput));
     }
 
     @org.junit.jupiter.api.Test
@@ -534,7 +533,7 @@ public class PrettyPrintTest {
             documentBuilder = documentBuilderFactory.newDocumentBuilder();
         } catch (ParserConfigurationException parserConfigurationException) {
             parserConfigurationException.printStackTrace();
-            Assert.fail(parserConfigurationException.toString());
+            Assertions.fail(parserConfigurationException.toString());
         }
         Document document = null;
 
@@ -544,10 +543,10 @@ public class PrettyPrintTest {
             document = documentBuilder.parse(inputSource);
         } catch (SAXException saxException) {
             saxException.printStackTrace();
-            Assert.fail(saxException.toString());
+            Assertions.fail(saxException.toString());
         } catch (IOException ioException) {
             ioException.printStackTrace();
-            Assert.fail(ioException.toString());
+            Assertions.fail(ioException.toString());
         }
 
         // query DOM Interfaces to get to a LSSerializer
@@ -574,14 +573,14 @@ public class PrettyPrintTest {
                 + canSetFormatPrettyPrintFalse + "/" + canSetFormatPrettyPrintTrue);
 
         // test values
-        assertEquals(defaultFormatPrettyPrint, Boolean.FALSE,
+        ValueAssertions.assertValueEquals(defaultFormatPrettyPrint, Boolean.FALSE,
                 "Default value of " + DOM_FORMAT_PRETTY_PRINT + " should be " + Boolean.FALSE);
 
-        assertEquals(canSetFormatPrettyPrintFalse, Boolean.TRUE,
+        ValueAssertions.assertValueEquals(canSetFormatPrettyPrintFalse, Boolean.TRUE,
                 "Can set " + DOM_FORMAT_PRETTY_PRINT + " to " + Boolean.FALSE + " should be "
                 + Boolean.TRUE);
 
-        assertEquals(canSetFormatPrettyPrintTrue, Boolean.TRUE,
+        ValueAssertions.assertValueEquals(canSetFormatPrettyPrintTrue, Boolean.TRUE,
                 "Can set " + DOM_FORMAT_PRETTY_PRINT + " to " + Boolean.TRUE + " should be "
                 + Boolean.TRUE);
 
@@ -591,7 +590,7 @@ public class PrettyPrintTest {
                 + (Boolean) domConfiguration.getParameter(DOM_FORMAT_PRETTY_PRINT)
                 + ": \n\"" + prettyPrintDefault + "\"");
 
-        assertEquals(prettyPrintDefault, XML_DOCUMENT_DEFAULT_PRINT,
+        ValueAssertions.assertValueEquals(prettyPrintDefault, XML_DOCUMENT_DEFAULT_PRINT,
                 "Invalid serialization with default value, " + DOM_FORMAT_PRETTY_PRINT + "=="
                 + (Boolean) domConfiguration.getParameter(DOM_FORMAT_PRETTY_PRINT));
 
@@ -602,7 +601,7 @@ public class PrettyPrintTest {
                 + (Boolean) domConfiguration.getParameter(DOM_FORMAT_PRETTY_PRINT)
                 + ": \n\"" + prettyPrintFalse + "\"");
 
-        assertEquals(prettyPrintFalse, XML_DOCUMENT_DEFAULT_PRINT,
+        ValueAssertions.assertValueEquals(prettyPrintFalse, XML_DOCUMENT_DEFAULT_PRINT,
                 "Invalid serialization with FALSE value, " + DOM_FORMAT_PRETTY_PRINT + "=="
                 + (Boolean) domConfiguration.getParameter(DOM_FORMAT_PRETTY_PRINT));
 
@@ -613,7 +612,7 @@ public class PrettyPrintTest {
                 + (Boolean) domConfiguration.getParameter(DOM_FORMAT_PRETTY_PRINT)
                 + ": \n\"" + prettyPrintTrue + "\"");
 
-        assertEquals(prettyPrintTrue, XML_DOCUMENT_PRETTY_PRINT,
+        ValueAssertions.assertValueEquals(prettyPrintTrue, XML_DOCUMENT_PRETTY_PRINT,
                 "Invalid serialization with TRUE value, " + DOM_FORMAT_PRETTY_PRINT + "=="
                 + (Boolean) domConfiguration.getParameter(DOM_FORMAT_PRETTY_PRINT));
     }

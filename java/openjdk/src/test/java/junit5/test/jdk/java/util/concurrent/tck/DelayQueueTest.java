@@ -33,6 +33,8 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import static java.util.concurrent.TimeUnit.DAYS;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.MICROSECONDS;
@@ -53,11 +55,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
-import junit.framework.Test;
 
 public class DelayQueueTest extends JSR166TestCase {
 
-    public static class Generic extends BlockingQueueTest {
+    @org.junit.jupiter.api.Nested
+    class Generic extends BlockingQueueTest {
         protected BlockingQueue emptyCollection() {
             return new DelayQueue();
         }
@@ -66,21 +68,18 @@ public class DelayQueueTest extends JSR166TestCase {
         }
     }
 
-    public static void main(String[] args) {
-        main(suite(), args);
+
+    static class Implementation implements CollectionImplementation {
+        public Class<?> klazz() { return DelayQueue.class; }
+        public Collection emptyCollection() { return new DelayQueue(); }
+        public Object makeElement(int i) { return new PDelay(i); }
+        public boolean isConcurrent() { return true; }
+        public boolean permitsNulls() { return false; }
     }
 
-    public static Test suite() {
-        class Implementation implements CollectionImplementation {
-            public Class<?> klazz() { return DelayQueue.class; }
-            public Collection emptyCollection() { return new DelayQueue(); }
-            public Object makeElement(int i) { return new PDelay(i); }
-            public boolean isConcurrent() { return true; }
-            public boolean permitsNulls() { return false; }
-        }
-        return newTestSuite(DelayQueueTest.class,
-                            new Generic().testSuite(),
-                            CollectionTest.testSuite(new Implementation()));
+    @org.junit.jupiter.api.Nested
+    class ImplementationContract extends Collection8Test {
+        ImplementationContract() { super(new Implementation()); }
     }
 
     /**

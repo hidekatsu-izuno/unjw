@@ -192,6 +192,7 @@ async function windowstate(page) {
   assert((await frame.boundingBox()).height < 100);
   await button("Restore").press("Enter");
   await expect("7 to 6 counts 1/1");
+  assert(await button("Size").evaluate(node => node === document.activeElement), "restore frame focus");
   await button("Restore").click();
   await expect("6 to 0 counts 1/1");
   assert.deepEqual(await frame.boundingBox(), {x: 90, y: 70, width: 420, height: 180});

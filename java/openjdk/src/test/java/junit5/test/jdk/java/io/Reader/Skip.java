@@ -27,6 +27,8 @@
  * @run testng Skip
 */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.CharArrayReader;
 import java.io.File;
 import java.io.FileReader;
@@ -37,7 +39,6 @@ import java.io.RandomAccessFile;
 import java.io.Reader;
 import java.io.StringReader;
 
-import org.testng.Assert;
 
 
 
@@ -53,7 +54,7 @@ public class Skip {
             long nchars = 8200;
             long actual = fr.skip(nchars);
 
-            Assert.assertFalse(actual > nchars,
+            Assertions.assertFalse(actual > nchars,
                 "Should skip " + nchars + ", but skipped " +actual+" chars");
         }
     }
@@ -73,8 +74,8 @@ public class Skip {
     @org.junit.jupiter.params.provider.MethodSource("getReaders")
     public void eof(Reader r) throws IOException {
          r.skip(Long.MAX_VALUE);
-         Assert.assertEquals(r.skip(1), 0);
-         Assert.assertEquals(r.read(), -1);
+         ValueAssertions.assertValueEquals(r.skip(1), 0);
+         ValueAssertions.assertValueEquals(r.read(), -1);
     }
 
     
@@ -89,7 +90,7 @@ public class Skip {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getSkipIAEs")
     public void testThrowsIAE(Reader r) throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             r.skip(-1);
         });
     }

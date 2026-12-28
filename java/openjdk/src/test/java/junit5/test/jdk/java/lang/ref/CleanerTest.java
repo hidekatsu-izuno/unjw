@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.ref.Cleaner;
 import java.lang.ref.Reference;
 import java.lang.ref.PhantomReference;
@@ -38,7 +40,6 @@ import jdk.test.whitebox.WhiteBox;
 
 import jdk.test.lib.Utils;
 
-import org.testng.Assert;
 
 
 
@@ -187,7 +188,7 @@ public class CleanerTest {
                 }
                 verify(test);
             } catch (Exception e) {
-                Assert.fail(test.toString(), e);
+                Assertions.fail(test.toString(), e);
             }
         } else {
             for (int i = 0; i < n - 1; i += 1) {
@@ -237,16 +238,16 @@ public class CleanerTest {
         try {
             Object o = r.get();
             Reference<?> expectedRef = test.getRef();
-            Assert.assertEquals(expectedRef.get(), o,
+            ValueAssertions.assertValueEquals(expectedRef.get(), o,
                     "Object reference incorrect");
             if (r.getClass().getName().endsWith("CleanableRef")) {
-                Assert.fail("should not be able to get referent");
+                Assertions.fail("should not be able to get referent");
             }
         } catch (UnsupportedOperationException uoe) {
             if (r.getClass().getName().endsWith("CleanableRef")) {
                 // Expected exception
             } else {
-                Assert.fail("Unexpected exception from subclassed cleanable: " +
+                Assertions.fail("Unexpected exception from subclassed cleanable: " +
                         uoe.getMessage() + ", class: " + r.getClass());
             }
         }
@@ -269,8 +270,8 @@ public class CleanerTest {
         System.gc();
         try {
             Reference<?> r = queue.remove(1000L);
-            Assert.assertNotNull(r, "queue.remove timeout,");
-            Assert.assertEquals(r, ref, "Wrong Reference dequeued");
+            Assertions.assertNotNull(r, "queue.remove timeout,");
+            ValueAssertions.assertValueEquals(r, ref, "Wrong Reference dequeued");
         } catch (InterruptedException ie) {
             System.out.printf("queue.remove Interrupted%n");
         }
@@ -297,7 +298,7 @@ public class CleanerTest {
                 if (semaphore.tryAcquire(Utils.adjustTimeout(200L), TimeUnit.MILLISECONDS)) {
                     System.out.printf(" Cleanable cleaned in cycle: %d%n", cycle);
                     if (!expectCleaned)
-                        Assert.fail("Should not have been run: " +  msg);
+                        Assertions.fail("Should not have been run: " +  msg);
                     return;
                 }
             } catch (InterruptedException ie) {
@@ -306,7 +307,7 @@ public class CleanerTest {
         }
         // Object has not been cleaned
         if (expectCleaned)
-            Assert.fail("Should have been run: " + msg);
+            Assertions.fail("Should have been run: " + msg);
     }
 
     /**
@@ -542,14 +543,14 @@ public class CleanerTest {
         try {
             Object o = r.get();
             System.out.printf("r: %s%n", Objects.toString(o));
-            Assert.fail("should not be able to get the referent from Cleanable");
+            Assertions.fail("should not be able to get the referent from Cleanable");
         } catch (UnsupportedOperationException uoe) {
             // expected
         }
 
         try {
             r.clear();
-            Assert.fail("should not be able to clear the referent from Cleanable");
+            Assertions.fail("should not be able to clear the referent from Cleanable");
         } catch (UnsupportedOperationException uoe) {
             // expected
         }

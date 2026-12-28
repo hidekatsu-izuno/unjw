@@ -36,6 +36,8 @@
  * @run testng MultiReleaseJarURLConnection
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.invoke.MethodHandle;
@@ -57,7 +59,6 @@ import java.util.jar.JarFile;
 
 import jdk.test.lib.net.SimpleHttpServer;
 import jdk.test.lib.net.URIBuilder;
-import org.testng.Assert;
 
 
 
@@ -109,14 +110,14 @@ public class MultiReleaseJarURLConnection {
         String baseUrlEntry = urlFile + "version/Version.java";
         String rtreturn = "return " + Runtime.version().major();
 
-        Assert.assertTrue(readAndCompare(new URL(baseUrlEntry), "return 8"));
+        Assertions.assertTrue(readAndCompare(new URL(baseUrlEntry), "return 8"));
         // #runtime is "magic" for a multi-release jar, but not for unversioned jar
-        Assert.assertTrue(readAndCompare(new URL(baseUrlEntry + "#runtime"),
+        Assertions.assertTrue(readAndCompare(new URL(baseUrlEntry + "#runtime"),
                 style.equals("unversioned") ? "return 8" : rtreturn));
         // #fragment or any other fragment is not magic
-        Assert.assertTrue(readAndCompare(new URL(baseUrlEntry + "#fragment"), "return 8"));
+        Assertions.assertTrue(readAndCompare(new URL(baseUrlEntry + "#fragment"), "return 8"));
         // cached entities not affected
-        Assert.assertTrue(readAndCompare(new URL(baseUrlEntry), "return 8"));
+        Assertions.assertTrue(readAndCompare(new URL(baseUrlEntry), "return 8"));
 
         // the following tests will not work with unversioned jars
         if (style.equals("unversioned"))
@@ -125,10 +126,10 @@ public class MultiReleaseJarURLConnection {
         // direct access to versioned entry
         String versUrlEntry = urlFile + "META-INF/versions/" + Runtime.version().major()
                 + "/version/Version.java";
-        Assert.assertTrue(readAndCompare(new URL(versUrlEntry), rtreturn));
+        Assertions.assertTrue(readAndCompare(new URL(versUrlEntry), rtreturn));
         // adding any fragment does not change things
-        Assert.assertTrue(readAndCompare(new URL(versUrlEntry + "#runtime"), rtreturn));
-        Assert.assertTrue(readAndCompare(new URL(versUrlEntry + "#fragment"), rtreturn));
+        Assertions.assertTrue(readAndCompare(new URL(versUrlEntry + "#runtime"), rtreturn));
+        Assertions.assertTrue(readAndCompare(new URL(versUrlEntry + "#fragment"), rtreturn));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -146,20 +147,20 @@ public class MultiReleaseJarURLConnection {
         JarFile runtimeJar = juc.getJarFile();
         Runtime.Version runtime = runtimeJar.getVersion();
         if (style.equals("unversioned")) {
-            Assert.assertEquals(root, runtime);
+            ValueAssertions.assertValueEquals(root, runtime);
         } else {
-            Assert.assertNotEquals(root, runtime);
+            ValueAssertions.assertValueNotEquals(root, runtime);
         }
 
         juc = (JarURLConnection) rootUrl.openConnection();
         JarFile jar = juc.getJarFile();
-        Assert.assertEquals(jar.getVersion(), root);
-        Assert.assertEquals(jar, rootJar);
+        ValueAssertions.assertValueEquals(jar.getVersion(), root);
+        ValueAssertions.assertValueEquals(jar, rootJar);
 
         juc = (JarURLConnection) runtimeUrl.openConnection();
         jar = juc.getJarFile();
-        Assert.assertEquals(jar.getVersion(), runtime);
-        Assert.assertEquals(jar, runtimeJar);
+        ValueAssertions.assertValueEquals(jar.getVersion(), runtime);
+        ValueAssertions.assertValueEquals(jar, runtimeJar);
 
         rootJar.close();
         runtimeJar.close();
@@ -196,30 +197,30 @@ public class MultiReleaseJarURLConnection {
         // verify we are loading a runtime versioned class
         MethodType mt = MethodType.methodType(int.class);
         MethodHandle mh = MethodHandles.lookup().findVirtual(vcls, "getVersion", mt);
-        Assert.assertEquals((int)mh.invoke(vcls.newInstance()),
+        ValueAssertions.assertValueEquals((int)mh.invoke(vcls.newInstance()),
                 style.equals("unversioned") ? 8 : Runtime.version().major());
 
         // now get a resource and verify that we don't have a fragment attached
         Enumeration<URL> vclsUrlEnum = cldr.getResources("version/Version.class");
-        Assert.assertTrue(vclsUrlEnum.hasMoreElements());
+        Assertions.assertTrue(vclsUrlEnum.hasMoreElements());
         URL vclsUrls[] = new URL[] {
             vcls.getResource("/version/Version.class"),
             vcls.getResource("Version.class"),
             cldr.getResource("version/Version.class"),
             vclsUrlEnum.nextElement()
         };
-        Assert.assertFalse(vclsUrlEnum.hasMoreElements());
+        Assertions.assertFalse(vclsUrlEnum.hasMoreElements());
         for (URL vclsUrl : vclsUrls) {
             String fragment = vclsUrl.getRef();
-            Assert.assertNull(fragment);
+            Assertions.assertNull(fragment);
 
             // and verify that the url is a reified pointer to the runtime entry
             String rep = vclsUrl.toString();
             //System.out.println("    getResource(\"/version/Version.class\") returned: " + rep);
             if (style.equals("http")) {
-                Assert.assertTrue(rep.startsWith("jar:http:"));
+                Assertions.assertTrue(rep.startsWith("jar:http:"));
             } else {
-                Assert.assertTrue(rep.startsWith("jar:file:"));
+                Assertions.assertTrue(rep.startsWith("jar:file:"));
             }
             String suffix;
             if (style.equals("unversioned")) {
@@ -228,7 +229,7 @@ public class MultiReleaseJarURLConnection {
                 suffix = ".jar!/META-INF/versions/" + Runtime.version().major()
                         + "/version/Version.class";
             }
-            Assert.assertTrue(rep.endsWith(suffix));
+            Assertions.assertTrue(rep.endsWith(suffix));
         }
         cldr.close();
     }

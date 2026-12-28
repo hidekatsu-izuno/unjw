@@ -31,8 +31,8 @@
  * @run testng SymbolsTests
  */
 
-import static org.testng.Assert.assertEquals;
 
+import openjdk.ValueAssertions;
 import java.text.DateFormatSymbols;
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
@@ -80,15 +80,15 @@ public class SymbolsTests {
     public void test_DateFormatSymbols(Locale locale, String amExpected, String pmExpected) {
         DateFormatSymbols dfs = DateFormatSymbols.getInstance(locale);
         String[] ampm = dfs.getAmPmStrings();
-        assertEquals(ampm[0], amExpected);
-        assertEquals(ampm[1], pmExpected);
+        ValueAssertions.assertValueEquals(ampm[0], amExpected);
+        ValueAssertions.assertValueEquals(ampm[1], pmExpected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("decimalFormatSymbolsData")
     public void test_DecimalFormatSymbols(Locale locale, char decimal, char grouping) {
         DecimalFormatSymbols dfs = DecimalFormatSymbols.getInstance(locale);
-        assertEquals(dfs.getDecimalSeparator(), decimal);
-        assertEquals(dfs.getGroupingSeparator(), grouping);
+        ValueAssertions.assertValueEquals(dfs.getDecimalSeparator(), decimal);
+        ValueAssertions.assertValueEquals(dfs.getGroupingSeparator(), grouping);
     }
 }

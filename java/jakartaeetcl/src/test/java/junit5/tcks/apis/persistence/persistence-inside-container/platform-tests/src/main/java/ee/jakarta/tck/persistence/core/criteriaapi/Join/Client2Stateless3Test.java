@@ -35,11 +35,6 @@ import java.util.Properties;
 public class Client2Stateless3Test extends ee.jakarta.tck.persistence.core.criteriaapi.Join.Client2 {
     static final String VEHICLE_ARCHIVE = "jpa_core_criteriaapi_Join_stateless3_vehicle";
 
-    public static void main(String[] args) {
-      Client2Stateless3Test theTests = new Client2Stateless3Test();
-      Status s = theTests.run(args, System.out, System.err);
-      s.exit();
-    }
 
     public void setup(String[] args, Properties p) throws Exception {
         super.setup(args, p);

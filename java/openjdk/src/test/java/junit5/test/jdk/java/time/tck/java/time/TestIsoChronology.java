@@ -59,15 +59,13 @@
  */
 package tck.java.time;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.chrono.IsoEra.BCE;
 import static java.time.chrono.IsoEra.CE;
 import static java.time.temporal.ChronoField.ERA;
 import static java.time.temporal.ChronoField.YEAR;
 import static java.time.temporal.ChronoField.YEAR_OF_ERA;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertTrue;
 
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -82,7 +80,6 @@ import java.time.chrono.IsoEra;
 import java.time.temporal.ChronoField;
 import java.time.temporal.TemporalAdjusters;
 
-import org.testng.Assert;
 
 
 
@@ -100,10 +97,10 @@ public class TestIsoChronology {
     public void test_chrono_byName() {
         Chronology c = IsoChronology.INSTANCE;
         Chronology test = Chronology.of("ISO");
-        Assert.assertNotNull(test, "The ISO calendar could not be found byName");
-        Assert.assertEquals(test.getId(), "ISO", "ID mismatch");
-        Assert.assertEquals(test.getCalendarType(), "iso8601", "Type mismatch");
-        Assert.assertEquals(test, c);
+        Assertions.assertNotNull(test, "The ISO calendar could not be found byName");
+        ValueAssertions.assertValueEquals(test.getId(), "ISO", "ID mismatch");
+        ValueAssertions.assertValueEquals(test.getCalendarType(), "iso8601", "Type mismatch");
+        ValueAssertions.assertValueEquals(test, c);
     }
 
     //-----------------------------------------------------------------------
@@ -111,7 +108,7 @@ public class TestIsoChronology {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void instanceNotNull() {
-        assertNotNull(IsoChronology.INSTANCE);
+        Assertions.assertNotNull(IsoChronology.INSTANCE);
     }
 
     //-----------------------------------------------------------------------
@@ -119,8 +116,8 @@ public class TestIsoChronology {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_eraOf() {
-        assertEquals(IsoChronology.INSTANCE.eraOf(0), BCE);
-        assertEquals(IsoChronology.INSTANCE.eraOf(1), CE);
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.eraOf(0), BCE);
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.eraOf(1), CE);
     }
 
     //-----------------------------------------------------------------------
@@ -149,13 +146,13 @@ public class TestIsoChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_samples")
     public void test_toLocalDate(LocalDate isoDate, LocalDate iso) {
-        assertEquals(LocalDate.from(isoDate), iso);
+        ValueAssertions.assertValueEquals(LocalDate.from(isoDate), iso);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_samples")
     public void test_fromCalendrical(LocalDate isoDate, LocalDate iso) {
-        assertEquals(IsoChronology.INSTANCE.date(iso), isoDate);
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.date(iso), isoDate);
     }
 
     
@@ -181,7 +178,7 @@ public class TestIsoChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_badDates")
     public void test_badDates(int year, int month, int dom) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             IsoChronology.INSTANCE.date(year, month, dom);
         });
     }
@@ -192,20 +189,20 @@ public class TestIsoChronology {
         int month = 5;
         int dayOfMonth = 5;
         LocalDate test = IsoChronology.INSTANCE.date(IsoEra.BCE, year, month, dayOfMonth);
-        assertEquals(test.getEra(), IsoEra.BCE);
-        assertEquals(test.get(ChronoField.YEAR_OF_ERA), year);
-        assertEquals(test.get(ChronoField.MONTH_OF_YEAR), month);
-        assertEquals(test.get(ChronoField.DAY_OF_MONTH), dayOfMonth);
+        ValueAssertions.assertValueEquals(test.getEra(), IsoEra.BCE);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.YEAR_OF_ERA), year);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.MONTH_OF_YEAR), month);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.DAY_OF_MONTH), dayOfMonth);
 
-        assertEquals(test.get(YEAR), 1 + (-1 * year));
-        assertEquals(test.get(ERA), 0);
-        assertEquals(test.get(YEAR_OF_ERA), year);
+        ValueAssertions.assertValueEquals(test.get(YEAR), 1 + (-1 * year));
+        ValueAssertions.assertValueEquals(test.get(ERA), 0);
+        ValueAssertions.assertValueEquals(test.get(YEAR_OF_ERA), year);
     }
 
     @SuppressWarnings({ "unchecked", "rawtypes" })
     @org.junit.jupiter.api.Test
     public void test_date_withEra_withWrongEra() {
-        org.junit.jupiter.api.Assertions.assertThrows(ClassCastException.class, () -> {
+        Assertions.assertThrows(ClassCastException.class, () -> {
             IsoChronology.INSTANCE.date((Era) HijrahEra.AH, 1, 1, 1);
         });
     }
@@ -217,14 +214,14 @@ public class TestIsoChronology {
     public void test_adjust1() {
         LocalDate base = IsoChronology.INSTANCE.date(1728, 10, 28);
         LocalDate test = base.with(TemporalAdjusters.lastDayOfMonth());
-        assertEquals(test, IsoChronology.INSTANCE.date(1728, 10, 31));
+        ValueAssertions.assertValueEquals(test, IsoChronology.INSTANCE.date(1728, 10, 31));
     }
 
     @org.junit.jupiter.api.Test
     public void test_adjust2() {
         LocalDate base = IsoChronology.INSTANCE.date(1728, 12, 2);
         LocalDate test = base.with(TemporalAdjusters.lastDayOfMonth());
-        assertEquals(test, IsoChronology.INSTANCE.date(1728, 12, 31));
+        ValueAssertions.assertValueEquals(test, IsoChronology.INSTANCE.date(1728, 12, 31));
     }
 
     //-----------------------------------------------------------------------
@@ -234,13 +231,13 @@ public class TestIsoChronology {
     public void test_adjust_toLocalDate() {
         LocalDate isoDate = IsoChronology.INSTANCE.date(1726, 1, 4);
         LocalDate test = isoDate.with(LocalDate.of(2012, 7, 6));
-        assertEquals(test, IsoChronology.INSTANCE.date(2012, 7, 6));
+        ValueAssertions.assertValueEquals(test, IsoChronology.INSTANCE.date(2012, 7, 6));
     }
 
     @org.junit.jupiter.api.Test
     public void test_adjust_toMonth() {
         LocalDate isoDate = IsoChronology.INSTANCE.date(1726, 1, 4);
-        assertEquals(IsoChronology.INSTANCE.date(1726, 4, 4), isoDate.with(Month.APRIL));
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.date(1726, 4, 4), isoDate.with(Month.APRIL));
     }
 
     //-----------------------------------------------------------------------
@@ -250,14 +247,14 @@ public class TestIsoChronology {
     public void test_LocalDate_adjustToISODate() {
         LocalDate isoDate = IsoChronology.INSTANCE.date(1728, 10, 29);
         LocalDate test = LocalDate.MIN.with(isoDate);
-        assertEquals(test, LocalDate.of(1728, 10, 29));
+        ValueAssertions.assertValueEquals(test, LocalDate.of(1728, 10, 29));
     }
 
     @org.junit.jupiter.api.Test
     public void test_LocalDateTime_adjustToISODate() {
         LocalDate isoDate = IsoChronology.INSTANCE.date(1728, 10, 29);
         LocalDateTime test = LocalDateTime.MIN.with(isoDate);
-        assertEquals(test, LocalDateTime.of(1728, 10, 29, 0, 0));
+        ValueAssertions.assertValueEquals(test, LocalDateTime.of(1728, 10, 29, 0, 0));
     }
 
     //-----------------------------------------------------------------------
@@ -278,7 +275,7 @@ public class TestIsoChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("leapYearInformation")
     public void test_isLeapYear(int year, boolean isLeapYear) {
-        assertEquals(IsoChronology.INSTANCE.isLeapYear(year), isLeapYear);
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.isLeapYear(year), isLeapYear);
     }
 
     //-----------------------------------------------------------------------
@@ -286,7 +283,7 @@ public class TestIsoChronology {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_now() {
-        assertEquals(LocalDate.from(IsoChronology.INSTANCE.dateNow()), LocalDate.now());
+        ValueAssertions.assertValueEquals(LocalDate.from(IsoChronology.INSTANCE.dateNow()), LocalDate.now());
     }
 
     //-----------------------------------------------------------------------
@@ -306,7 +303,7 @@ public class TestIsoChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_toString")
     public void test_toString(LocalDate isoDate, String expected) {
-        assertEquals(isoDate.toString(), expected);
+        ValueAssertions.assertValueEquals(isoDate.toString(), expected);
     }
 
     //-----------------------------------------------------------------------
@@ -314,12 +311,12 @@ public class TestIsoChronology {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_equals_true() {
-        assertTrue(IsoChronology.INSTANCE.equals(IsoChronology.INSTANCE));
+        Assertions.assertTrue(IsoChronology.INSTANCE.equals(IsoChronology.INSTANCE));
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_false() {
-        assertFalse(IsoChronology.INSTANCE.equals(HijrahChronology.INSTANCE));
+        Assertions.assertFalse(IsoChronology.INSTANCE.equals(HijrahChronology.INSTANCE));
     }
 
 }

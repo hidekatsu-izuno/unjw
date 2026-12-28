@@ -29,16 +29,15 @@
 
 package test.java.lang.invoke;
 
+import openjdk.ValueAssertions;
 import java.lang.invoke.*;
 import java.lang.reflect.*;
 import java.lang.reflect.Modifier;
 import java.util.*;
-import org.testng.annotations.*;
 
 import static java.lang.invoke.MethodHandles.*;
 import static java.lang.invoke.MethodHandles.Lookup.*;
 import static java.lang.invoke.MethodType.*;
-import static org.testng.Assert.*;
 
 import test.java.lang.invoke.AccessControlTest_subpkg.Acquaintance_remote;
 
@@ -450,7 +449,7 @@ public class AccessControlTest {
             LookupCase expect = dropAccess == 0 ? l1.in(c2) : l1.in(c2).dropLookupMode(dropAccess);
             if (!expect.equals(l2))
                 System.out.println("*** expect "+l1+" => "+expect+" but got "+l2);
-            assertEquals(l2, expect);
+            ValueAssertions.assertValueEquals(l2, expect);
         }
     }
 
@@ -567,7 +566,7 @@ public class AccessControlTest {
         if (willAccess != didAccess) {
             System.out.println(sourceCase+" => "+targetClass.getSimpleName()+(isFindOrAccessClass?"":"."+methodName+methodType));
             System.out.println("fail "+(isFindOrAccessClass?kind:"on "+method)+" ex="+accessError);
-            assertEquals(willAccess, didAccess);
+            ValueAssertions.assertValueEquals(willAccess, didAccess);
         }
         testCount++;
         if (!didAccess)  testCountFails++;
@@ -579,7 +578,7 @@ public class AccessControlTest {
             System.out.println(targetClass.getSimpleName()+"."+methodName+methodType);
         try {
             Method method = targetClass.getDeclaredMethod(methodName, methodType.parameterArray());
-            assertEquals(method.getReturnType(), methodType.returnType());
+            ValueAssertions.assertValueEquals(method.getReturnType(), methodType.returnType());
             int haveMods = method.getModifiers();
             assert(Modifier.isStatic(haveMods));
             assert(targetAccess == fixMods(haveMods));

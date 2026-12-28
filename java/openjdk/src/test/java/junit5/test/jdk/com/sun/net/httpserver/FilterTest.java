@@ -28,6 +28,8 @@
  * @run testng/othervm FilterTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -53,7 +55,6 @@ import com.sun.net.httpserver.HttpServer;
 
 
 import static java.net.http.HttpClient.Builder.NO_PROXY;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class FilterTest {
@@ -77,14 +78,14 @@ public class FilterTest {
 
     @org.junit.jupiter.api.Test
     public void testNull() {
-        expectThrows(NPE, () -> Filter.beforeHandler(null, e -> e.getResponseHeaders().set("X-Foo", "Bar")));
-        expectThrows(NPE, () -> Filter.beforeHandler("Some description", null));
+        Assertions.assertThrows(NPE, () -> Filter.beforeHandler(null, e -> e.getResponseHeaders().set("X-Foo", "Bar")));
+        Assertions.assertThrows(NPE, () -> Filter.beforeHandler("Some description", null));
 
-        expectThrows(NPE, () -> Filter.afterHandler("Some description", null));
-        expectThrows(NPE, () -> Filter.afterHandler(null, HttpExchange::getResponseCode));
+        Assertions.assertThrows(NPE, () -> Filter.afterHandler("Some description", null));
+        Assertions.assertThrows(NPE, () -> Filter.afterHandler(null, HttpExchange::getResponseCode));
 
-        expectThrows(NPE, () -> Filter.adaptRequest("Some description", null));
-        expectThrows(NPE, () -> Filter.adaptRequest(null, r -> r.with("Foo", List.of("Bar"))));
+        Assertions.assertThrows(NPE, () -> Filter.adaptRequest("Some description", null));
+        Assertions.assertThrows(NPE, () -> Filter.adaptRequest(null, r -> r.with("Foo", List.of("Bar"))));
     }
 
     @org.junit.jupiter.api.Test
@@ -92,13 +93,13 @@ public class FilterTest {
         var desc = "Some description";
 
         var beforeFilter = Filter.beforeHandler(desc, HttpExchange::getRequestBody);
-        assertEquals(desc, beforeFilter.description());
+        ValueAssertions.assertValueEquals(desc, beforeFilter.description());
 
         var afterFilter = Filter.afterHandler(desc, HttpExchange::getResponseCode);
-        assertEquals(desc, afterFilter.description());
+        ValueAssertions.assertValueEquals(desc, afterFilter.description());
 
         var adaptFilter = Filter.adaptRequest(desc, r -> r.with("Foo", List.of("Bar")));
-        assertEquals(desc, adaptFilter.description());
+        ValueAssertions.assertValueEquals(desc, adaptFilter.description());
     }
 
     
@@ -125,11 +126,11 @@ public class FilterTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             if (exception != null) {
-                expectThrows(exception, () -> client.send(request, HttpResponse.BodyHandlers.ofString()));
+                Assertions.assertThrows(exception, () -> client.send(request, HttpResponse.BodyHandlers.ofString()));
             } else {
                 var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-                assertEquals(response.statusCode(), 200);
-                assertEquals(response.body(), "hello world");
+                ValueAssertions.assertValueEquals(response.statusCode(), 200);
+                ValueAssertions.assertValueEquals(response.body(), "hello world");
             }
         } finally {
             server.stop(0);
@@ -148,9 +149,9 @@ public class FilterTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().map().size(), 3);
-            assertEquals(response.headers().firstValue("x-foo").orElseThrow(), "bar");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().map().size(), 3);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("x-foo").orElseThrow(), "bar");
         } finally {
             server.stop(0);
         }
@@ -172,9 +173,9 @@ public class FilterTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().map().size(), 3);
-            assertEquals(response.headers().firstValue("x-foo").orElseThrow(), "barbar");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().map().size(), 3);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("x-foo").orElseThrow(), "barbar");
         } finally {
             server.stop(0);
         }
@@ -204,9 +205,9 @@ public class FilterTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().map().size(), 3);
-            assertEquals(response.headers().firstValue("x-foo").orElseThrow(), "bar");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().map().size(), 3);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("x-foo").orElseThrow(), "bar");
         } finally {
             server.stop(0);
         }
@@ -225,8 +226,8 @@ public class FilterTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.statusCode(), (int)respCode.get());
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.statusCode(), (int)respCode.get());
         } finally {
             server.stop(0);
         }
@@ -250,8 +251,8 @@ public class FilterTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(attr.get(), value);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(attr.get(), value);
         } finally {
             server.stop(0);
         }
@@ -282,8 +283,8 @@ public class FilterTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.statusCode(), (int)respCode.get());
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.statusCode(), (int)respCode.get());
         } finally {
             server.stop(0);
         }
@@ -306,10 +307,10 @@ public class FilterTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().map().size(), 3);
-            assertEquals(response.headers().firstValue("x-foo").orElseThrow(), "bar");
-            assertEquals(response.statusCode(), (int)respCode.get());
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().map().size(), 3);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("x-foo").orElseThrow(), "bar");
+            ValueAssertions.assertValueEquals(response.statusCode(), (int)respCode.get());
         } finally {
             server.stop(0);
         }
@@ -328,8 +329,8 @@ public class FilterTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "foo/bar")).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(inspectedURI.get(), URI.create("/foo/bar"));
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(inspectedURI.get(), URI.create("/foo/bar"));
         } finally {
             server.stop(0);
         }
@@ -350,9 +351,9 @@ public class FilterTest {
         });
         var adaptFilter = Filter.adaptRequest("Add x-foo request header", r -> {
             // Confirm request state is unchanged
-            assertEquals(r.getRequestHeaders(), originalExchange.getRequestHeaders());
-            assertEquals(r.getRequestURI(), originalExchange.getRequestURI());
-            assertEquals(r.getRequestMethod(), originalExchange.getRequestMethod());
+            ValueAssertions.assertValueEquals(r.getRequestHeaders(), originalExchange.getRequestHeaders());
+            ValueAssertions.assertValueEquals(r.getRequestURI(), originalExchange.getRequestURI());
+            ValueAssertions.assertValueEquals(r.getRequestMethod(), originalExchange.getRequestMethod());
             return r.with("x-foo", List.of("bar"));
         });
         var server = HttpServer.create(new InetSocketAddress(LOOPBACK_ADDR,0), 10);
@@ -364,8 +365,8 @@ public class FilterTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.body(), "bar");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.body(), "bar");
         } finally {
             server.stop(0);
         }
@@ -400,22 +401,22 @@ public class FilterTest {
     static class CompareStateAndEchoHandler implements HttpHandler {
         @Override
         public void handle(HttpExchange exchange) throws IOException {
-            assertEquals(exchange.getLocalAddress(), originalExchange.getLocalAddress());
-            assertEquals(exchange.getRemoteAddress(), originalExchange.getRemoteAddress());
-            assertEquals(exchange.getProtocol(), originalExchange.getProtocol());
-            assertEquals(exchange.getPrincipal(), originalExchange.getPrincipal());
-            assertEquals(exchange.getHttpContext(), originalExchange.getHttpContext());
-            assertEquals(exchange.getRequestMethod(), originalExchange.getRequestMethod());
-            assertEquals(exchange.getRequestURI(), originalExchange.getRequestURI());
-            assertEquals(exchange.getRequestBody(), originalExchange.getRequestBody());
-            assertEquals(exchange.getResponseHeaders(), originalExchange.getResponseHeaders());
-            assertEquals(exchange.getResponseCode(), originalExchange.getResponseCode());
-            assertEquals(exchange.getResponseBody(), originalExchange.getResponseBody());
-            assertEquals(exchange.getAttribute("foo"), originalExchange.getAttribute("foo"));
-            assertFalse(exchange.getRequestHeaders().equals(originalExchange.getRequestHeaders()));
+            ValueAssertions.assertValueEquals(exchange.getLocalAddress(), originalExchange.getLocalAddress());
+            ValueAssertions.assertValueEquals(exchange.getRemoteAddress(), originalExchange.getRemoteAddress());
+            ValueAssertions.assertValueEquals(exchange.getProtocol(), originalExchange.getProtocol());
+            ValueAssertions.assertValueEquals(exchange.getPrincipal(), originalExchange.getPrincipal());
+            ValueAssertions.assertValueEquals(exchange.getHttpContext(), originalExchange.getHttpContext());
+            ValueAssertions.assertValueEquals(exchange.getRequestMethod(), originalExchange.getRequestMethod());
+            ValueAssertions.assertValueEquals(exchange.getRequestURI(), originalExchange.getRequestURI());
+            ValueAssertions.assertValueEquals(exchange.getRequestBody(), originalExchange.getRequestBody());
+            ValueAssertions.assertValueEquals(exchange.getResponseHeaders(), originalExchange.getResponseHeaders());
+            ValueAssertions.assertValueEquals(exchange.getResponseCode(), originalExchange.getResponseCode());
+            ValueAssertions.assertValueEquals(exchange.getResponseBody(), originalExchange.getResponseBody());
+            ValueAssertions.assertValueEquals(exchange.getAttribute("foo"), originalExchange.getAttribute("foo"));
+            Assertions.assertFalse(exchange.getRequestHeaders().equals(originalExchange.getRequestHeaders()));
 
             exchange.setAttribute("foo", "barbar");
-            assertEquals(exchange.getAttribute("foo"), originalExchange.getAttribute("foo"));
+            ValueAssertions.assertValueEquals(exchange.getAttribute("foo"), originalExchange.getAttribute("foo"));
 
             try (InputStream is = exchange.getRequestBody();
                  OutputStream os = exchange.getResponseBody()) {

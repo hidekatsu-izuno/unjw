@@ -26,7 +26,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
-import org.junit.Assert;
 
 
 import jdk.vm.ci.hotspot.HotSpotJVMCIRuntime;
@@ -98,7 +97,7 @@ public class HotSpotResolvedJavaFieldTest {
             ResolvedJavaType type = getMetaAccess().lookupJavaType(c);
             for (ResolvedJavaField field : type.getInstanceFields(false)) {
                 if (field.isInternal()) {
-                    Assert.assertEquals(0, ~HotSpotModifiers.jvmFieldModifiers() & field.getModifiers());
+                    org.junit.jupiter.api.Assertions.assertEquals(0, ~HotSpotModifiers.jvmFieldModifiers() & field.getModifiers());
                 }
             }
         }
@@ -123,7 +122,7 @@ public class HotSpotResolvedJavaFieldTest {
                     int index = indexField.getInt(expected);
                     int internalFlags = internalFlagsField.getInt(expected);
                     ResolvedJavaField actual = (ResolvedJavaField) createFieldMethod.invoke(type, expected.getType(), expected.getOffset(), expected.getModifiers(), internalFlags, index);
-                    Assert.assertEquals(expected, actual);
+                    org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
                 }
             }
         }
@@ -133,7 +132,7 @@ public class HotSpotResolvedJavaFieldTest {
     public void testIsInObject() {
         for (Field f : String.class.getDeclaredFields()) {
             HotSpotResolvedJavaField rf = (HotSpotResolvedJavaField) getMetaAccess().lookupJavaField(f);
-            Assert.assertEquals(rf.toString(), rf.isInObject(runtime().getHostJVMCIBackend().getConstantReflection().forString("a string")), !rf.isStatic());
+            org.junit.jupiter.api.Assertions.assertEquals(rf.isInObject(runtime().getHostJVMCIBackend().getConstantReflection().forString("a string")), !rf.isStatic(), rf.toString());
         }
     }
 }

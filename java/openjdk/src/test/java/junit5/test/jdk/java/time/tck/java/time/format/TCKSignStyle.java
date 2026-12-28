@@ -54,6 +54,8 @@
  */
 package tck.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -62,9 +64,6 @@ import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.SignStyle;
 import java.time.temporal.ChronoField;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 
 
@@ -82,7 +81,7 @@ public class TCKSignStyle {
     @org.junit.jupiter.api.Test
     public void test_valueOf() {
         for (SignStyle style : SignStyle.values()) {
-            assertEquals(SignStyle.valueOf(style.name()), style);
+            ValueAssertions.assertValueEquals(SignStyle.valueOf(style.name()), style);
         }
     }
 
@@ -123,13 +122,13 @@ public class TCKSignStyle {
         formatter = formatter.withZone(ZoneOffset.UTC);
         if (expectedEx == null) {
             String output = formatter.format(localDate);
-            assertEquals(output, expectedStr);
+            ValueAssertions.assertValueEquals(output, expectedStr);
         } else {
             try {
                 formatter.format(localDate);
-                fail();
+                Assertions.fail();
             } catch (Exception ex) {
-                assertTrue(expectedEx.isInstance(ex));
+                Assertions.assertTrue(expectedEx.isInstance(ex));
             }
         }
     }

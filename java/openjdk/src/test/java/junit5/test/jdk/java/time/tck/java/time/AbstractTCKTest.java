@@ -54,10 +54,9 @@
  */
 package tck.java.time;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.fail;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -107,15 +106,15 @@ public abstract class AbstractTCKTest {
     }
 
     protected static void assertSerializable(Object object) throws IOException, ClassNotFoundException {
-        assertEquals(object instanceof Serializable, true);
+        ValueAssertions.assertValueEquals(object instanceof Serializable, true);
         Object deserializedObject = writeThenRead(object);
-        assertEquals(deserializedObject, object);
+        ValueAssertions.assertValueEquals(deserializedObject, object);
     }
 
     protected static void assertSerializableSame(Object object) throws IOException, ClassNotFoundException {
-        assertEquals(object instanceof Serializable, true);
+        ValueAssertions.assertValueEquals(object instanceof Serializable, true);
         Object deserializedObject = writeThenRead(object);
-        assertSame(deserializedObject, object);
+        Assertions.assertSame(deserializedObject, object);
     }
 
     private static Object writeThenRead(Object object) throws IOException, ClassNotFoundException {
@@ -139,26 +138,26 @@ public abstract class AbstractTCKTest {
         byte[] bytes = baos.toByteArray();
         ByteArrayInputStream bais = new ByteArrayInputStream(bytes);
         try (DataInputStream dis = new DataInputStream(bais)) {
-            assertEquals(dis.readShort(), ObjectStreamConstants.STREAM_MAGIC);
-            assertEquals(dis.readShort(), ObjectStreamConstants.STREAM_VERSION);
-            assertEquals(dis.readByte(), ObjectStreamConstants.TC_OBJECT);
-            assertEquals(dis.readByte(), ObjectStreamConstants.TC_CLASSDESC);
-            assertEquals(dis.readUTF(), serClass);
-            assertEquals(dis.readLong(), serVer);
-            assertEquals(dis.readByte(), ObjectStreamConstants.SC_EXTERNALIZABLE | ObjectStreamConstants.SC_BLOCK_DATA);
-            assertEquals(dis.readShort(), 0);  // number of fields
-            assertEquals(dis.readByte(), ObjectStreamConstants.TC_ENDBLOCKDATA);  // end of classdesc
-            assertEquals(dis.readByte(), ObjectStreamConstants.TC_NULL);  // no superclasses
+            ValueAssertions.assertValueEquals(dis.readShort(), ObjectStreamConstants.STREAM_MAGIC);
+            ValueAssertions.assertValueEquals(dis.readShort(), ObjectStreamConstants.STREAM_VERSION);
+            ValueAssertions.assertValueEquals(dis.readByte(), ObjectStreamConstants.TC_OBJECT);
+            ValueAssertions.assertValueEquals(dis.readByte(), ObjectStreamConstants.TC_CLASSDESC);
+            ValueAssertions.assertValueEquals(dis.readUTF(), serClass);
+            ValueAssertions.assertValueEquals(dis.readLong(), serVer);
+            ValueAssertions.assertValueEquals(dis.readByte(), ObjectStreamConstants.SC_EXTERNALIZABLE | ObjectStreamConstants.SC_BLOCK_DATA);
+            ValueAssertions.assertValueEquals(dis.readShort(), 0);  // number of fields
+            ValueAssertions.assertValueEquals(dis.readByte(), ObjectStreamConstants.TC_ENDBLOCKDATA);  // end of classdesc
+            ValueAssertions.assertValueEquals(dis.readByte(), ObjectStreamConstants.TC_NULL);  // no superclasses
             if (expectedBytes.length < 256) {
-                assertEquals(dis.readByte(), ObjectStreamConstants.TC_BLOCKDATA);
-                assertEquals(dis.readUnsignedByte(), expectedBytes.length, "blockdata length incorrect");
+                ValueAssertions.assertValueEquals(dis.readByte(), ObjectStreamConstants.TC_BLOCKDATA);
+                ValueAssertions.assertValueEquals(dis.readUnsignedByte(), expectedBytes.length, "blockdata length incorrect");
             } else {
-                assertEquals(dis.readByte(), ObjectStreamConstants.TC_BLOCKDATALONG);
-                assertEquals(dis.readInt(), expectedBytes.length, "blockdatalong length incorrect");
+                ValueAssertions.assertValueEquals(dis.readByte(), ObjectStreamConstants.TC_BLOCKDATALONG);
+                ValueAssertions.assertValueEquals(dis.readInt(), expectedBytes.length, "blockdatalong length incorrect");
             }
             byte[] input = new byte[expectedBytes.length];
             dis.readFully(input);
-            assertEquals(input, expectedBytes);
+            ValueAssertions.assertValueEquals(input, expectedBytes);
             if (matches.length > 0) {
                 for (byte[] match : matches) {
                     boolean matched = false;
@@ -167,7 +166,7 @@ public abstract class AbstractTCKTest {
                             dis.mark(1000);
                             byte[] possible = new byte[match.length];
                             dis.readFully(possible);
-                            assertEquals(possible, match);
+                            ValueAssertions.assertValueEquals(possible, match);
                             matched = true;
                         } catch (AssertionError ex) {
                             dis.reset();
@@ -176,8 +175,8 @@ public abstract class AbstractTCKTest {
                     }
                 }
             } else {
-                assertEquals(dis.readByte(), ObjectStreamConstants.TC_ENDBLOCKDATA);  // end of blockdata
-                assertEquals(dis.read(), -1);
+                ValueAssertions.assertValueEquals(dis.readByte(), ObjectStreamConstants.TC_ENDBLOCKDATA);  // end of blockdata
+                ValueAssertions.assertValueEquals(dis.read(), -1);
             }
         }
     }
@@ -214,7 +213,7 @@ public abstract class AbstractTCKTest {
             // Expected exception
             return;
         }
-        fail("Class should not be deserializable " + serClass.getName());
+        Assertions.fail("Class should not be deserializable " + serClass.getName());
     }
 
     /**

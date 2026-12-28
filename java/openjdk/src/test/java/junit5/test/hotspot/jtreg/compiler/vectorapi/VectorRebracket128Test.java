@@ -20,10 +20,10 @@
  * or visit www.oracle.com if you need additional information or have any
  * questions.
  */
-import org.testng.Assert;
 
 
 
+import openjdk.ValueAssertions;
 import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.List;
@@ -117,7 +117,7 @@ public class VectorRebracket128Test {
                            ", origin=" + origin);
         System.out.println("expect: "+Arrays.toString(expected));
         System.out.println("output: "+Arrays.toString(output));
-        Assert.assertEquals(expected, output);
+        ValueAssertions.assertValueEquals(expected, output);
     }
 
     @ForceInline

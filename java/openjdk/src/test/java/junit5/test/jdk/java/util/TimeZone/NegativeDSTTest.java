@@ -21,8 +21,8 @@
  * questions.
  */
 
-import static org.testng.Assert.assertEquals;
 
+import openjdk.ValueAssertions;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -33,7 +33,6 @@ import java.util.TimeZone;
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /**
  * @test
@@ -93,7 +92,7 @@ public class NegativeDSTTest {
     @org.junit.jupiter.params.provider.MethodSource("negativeDST")
     public void test_NegativeDST(TimeZone tz, LocalDate ld, int offset, boolean isDST) {
         Date d = Date.from(Instant.from(ZonedDateTime.of(ld, LocalTime.MIN, tz.toZoneId())));
-        assertEquals(tz.getOffset(d.getTime()), offset);
-        assertEquals(tz.inDaylightTime(d), isDST);
+        ValueAssertions.assertValueEquals(tz.getOffset(d.getTime()), offset);
+        ValueAssertions.assertValueEquals(tz.inDaylightTime(d), isDST);
     }
 }

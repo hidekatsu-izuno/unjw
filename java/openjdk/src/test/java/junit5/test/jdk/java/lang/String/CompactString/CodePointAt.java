@@ -21,12 +21,12 @@
  * questions.
  */
 
+import openjdk.ValueAssertions;
 import java.util.stream.IntStream;
 
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -69,7 +69,7 @@ public class CodePointAt extends CompactString {
                             IntStream
                                     .range(0, str.length())
                                     .forEach(
-                                            i -> assertEquals(
+                                            i -> ValueAssertions.assertValueEquals(
                                                     str.codePointAt(i),
                                                     expected[i],
                                                     String.format(

@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -34,7 +36,6 @@ import java.nio.charset.Charset;
 import java.nio.charset.MalformedInputException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
-import org.testng.Assert;
 
 
 
@@ -150,7 +151,7 @@ public class EncodingTest {
         String result1 = readFileToString(file, csnReader, null);
         String result2 = readFileToString(file, null, charsetReader);
 
-        Assert.assertEquals(result1, result2);
+        ValueAssertions.assertValueEquals(result1, result2);
     }
 
     /**
@@ -168,7 +169,7 @@ public class EncodingTest {
     @org.junit.jupiter.params.provider.MethodSource("getParameters")
     void testMalformedInput(String file, String csnWriter, Charset charsetWriter,
             String csnReader, Charset charsetReader) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(MalformedInputException.class, () -> {
+        Assertions.assertThrows(MalformedInputException.class, () -> {
             writeToFile(data, file, csnWriter, charsetWriter);
             readFileToString(file, csnReader, charsetReader);
         });
@@ -187,7 +188,7 @@ public class EncodingTest {
     @org.junit.jupiter.params.provider.MethodSource("getWriteParameters")
     public void testMalformedOutput(String fileName, String csn, Charset charset)
             throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(MalformedInputException.class, () -> {
+        Assertions.assertThrows(MalformedInputException.class, () -> {
             try (FileOutputStream fos = new FileOutputStream(fileName);
                     WritableByteChannel wbc = (WritableByteChannel) fos.getChannel();) {
                 Writer writer;

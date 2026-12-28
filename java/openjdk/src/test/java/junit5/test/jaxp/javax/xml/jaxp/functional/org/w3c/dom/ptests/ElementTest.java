@@ -22,11 +22,9 @@
  */
 package org.w3c.dom.ptests;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static javax.xml.XMLConstants.XML_NS_URI;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 import static org.w3c.dom.DOMException.INUSE_ATTRIBUTE_ERR;
 import static org.w3c.dom.ptests.DOMTestUtil.DOMEXCEPTION_EXPECTED;
 import static org.w3c.dom.ptests.DOMTestUtil.createDOM;
@@ -60,7 +58,7 @@ public class ElementTest {
         Document document = createDOMWithNS("ElementSample01.xml");
         Element elemNode = (Element) document.getElementsByTagName("book").item(0);
         String s = elemNode.getAttributeNS("urn:BooksAreUs.org:BookInfo", "category");
-        assertEquals(s, "research");
+        ValueAssertions.assertValueEquals(s, "research");
     }
 
     @org.junit.jupiter.api.Test
@@ -68,7 +66,7 @@ public class ElementTest {
         Document document = createDOMWithNS("ElementSample01.xml");
         Element elemNode = (Element) document.getElementsByTagName("book").item(0);
         Attr attr = elemNode.getAttributeNodeNS("urn:BooksAreUs.org:BookInfo", "category");
-        assertEquals(attr.getValue(), "research");
+        ValueAssertions.assertValueEquals(attr.getValue(), "research");
 
     }
 
@@ -81,11 +79,11 @@ public class ElementTest {
         Document document = createDOMWithNS("ElementSample01.xml");
         Element elemNode = (Element) document.getElementsByTagName("book").item(1);
         Attr attr = elemNode.getAttributeNode("category1");
-        assertEquals(attr.getValue(), "research");
+        ValueAssertions.assertValueEquals(attr.getValue(), "research");
 
-        assertEquals(elemNode.getTagName(), "book");
+        ValueAssertions.assertValueEquals(elemNode.getTagName(), "book");
         elemNode.removeAttributeNode(attr);
-        assertEquals(elemNode.getAttribute("category1"), "");
+        ValueAssertions.assertValueEquals(elemNode.getAttribute("category1"), "");
     }
 
     /*
@@ -100,7 +98,7 @@ public class ElementTest {
         Element elemNode = (Element) document.getElementsByTagName("book").item(0);
         elemNode.removeAttributeNS(nsURI, localName);
 
-        assertNull(elemNode.getAttributeNodeNS(nsURI, localName));
+        Assertions.assertNull(elemNode.getAttributeNodeNS(nsURI, localName));
     }
 
     /*
@@ -113,8 +111,8 @@ public class ElementTest {
         elemNode.normalize();
         Node firstChild = elemNode.getFirstChild();
         Node lastChild = elemNode.getLastChild();
-        assertEquals(firstChild.getNodeValue(), "fjfjf");
-        assertEquals(lastChild.getNodeValue(), "fjfjf");
+        ValueAssertions.assertValueEquals(firstChild.getNodeValue(), "fjfjf");
+        ValueAssertions.assertValueEquals(lastChild.getNodeValue(), "fjfjf");
     }
 
     /*
@@ -129,8 +127,8 @@ public class ElementTest {
         Attr myAttr = document.createAttribute(attrName);
         myAttr.setValue(attrValue);
 
-        assertNull(elemNode.setAttributeNode(myAttr));
-        assertEquals(elemNode.getAttribute(attrName), attrValue);
+        Assertions.assertNull(elemNode.setAttributeNode(myAttr));
+        ValueAssertions.assertValueEquals(elemNode.getAttribute(attrName), attrValue);
     }
 
     
@@ -146,7 +144,7 @@ public class ElementTest {
         Document document = createDOM("ElementSample02.xml");
         Element elemNode = document.createElement("pricetag2");
         elemNode.setAttribute(name, value);
-        assertEquals(elemNode.getAttribute(name), value);
+        ValueAssertions.assertValueEquals(elemNode.getAttribute(name), value);
     }
 
     /*
@@ -154,7 +152,7 @@ public class ElementTest {
      */
     @org.junit.jupiter.api.Test
     public void testSetAttributeNeg() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DOMException.class, () -> {
+        Assertions.assertThrows(DOMException.class, () -> {
             Document document = createDOM("ElementSample02.xml");
             Element elemNode = document.createElement("pricetag2");
             elemNode.setAttribute(null, null);
@@ -179,14 +177,14 @@ public class ElementTest {
         Element element2 = document.createElement("ASecondElement");
         Attr attr2 = (Attr) attr.cloneNode(true);
         element2.setAttributeNode(attr2);
-        assertEquals(element1.getAttribute(name), element2.getAttribute(name));
+        ValueAssertions.assertValueEquals(element1.getAttribute(name), element2.getAttribute(name));
 
         Element element3 = document.createElement("AThirdElement");
         try {
             element3.setAttributeNode(attr);
-            fail(DOMEXCEPTION_EXPECTED);
+            Assertions.fail(DOMEXCEPTION_EXPECTED);
         } catch (DOMException doe) {
-            assertEquals(doe.code, INUSE_ATTRIBUTE_ERR);
+            ValueAssertions.assertValueEquals(doe.code, INUSE_ATTRIBUTE_ERR);
         }
     }
 
@@ -199,10 +197,10 @@ public class ElementTest {
         Document document = createDOM("ElementSample02.xml");
 
         NodeList nl = document.getElementsByTagNameNS("urn:BooksAreUs.org:BookInfo", "author");
-        assertNull(nl.item(0));
+        Assertions.assertNull(nl.item(0));
 
         nl = document.getDocumentElement().getElementsByTagNameNS("urn:BooksAreUs.org:BookInfo", "author");
-        assertNull(nl.item(0));
+        Assertions.assertNull(nl.item(0));
     }
 
     
@@ -222,8 +220,8 @@ public class ElementTest {
         Element elemNode = document.createElement("pricetag2");
         Attr myAttr = document.createAttributeNS(XML_NS_URI, qualifiedName);
         myAttr.setValue(value);
-        assertNull(elemNode.setAttributeNodeNS(myAttr));
-        assertEquals(elemNode.getAttributeNS(XML_NS_URI, localName), value);
+        Assertions.assertNull(elemNode.setAttributeNodeNS(myAttr));
+        ValueAssertions.assertValueEquals(elemNode.getAttributeNS(XML_NS_URI, localName), value);
     }
 
     @org.junit.jupiter.api.Test
@@ -232,7 +230,7 @@ public class ElementTest {
         NodeList nodeList = document.getElementsByTagName("body");
         NodeList childList = nodeList.item(0).getChildNodes();
         Element child = (Element) childList.item(7);
-        assertTrue(child.hasAttributeNS("urn:BooksAreUs.org:BookInfo", "style"));
+        Assertions.assertTrue(child.hasAttributeNS("urn:BooksAreUs.org:BookInfo", "style"));
     }
 
     @org.junit.jupiter.api.Test
@@ -253,7 +251,7 @@ public class ElementTest {
         Document doc = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new InputSource(new StringReader(xml)));
         Element root = doc.getDocumentElement();
 
-        assertEquals(root.toString(), "[datacenterlist: null]");
+        ValueAssertions.assertValueEquals(root.toString(), "[datacenterlist: null]");
     }
 
 }

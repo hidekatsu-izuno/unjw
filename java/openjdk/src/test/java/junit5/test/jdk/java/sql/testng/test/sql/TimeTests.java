@@ -22,9 +22,9 @@
  */
 package test.sql;
 
+import org.junit.jupiter.api.Assertions;
 import java.sql.Time;
 import java.time.LocalTime;
-import static org.testng.Assert.*;
 
 
 import util.BaseTest;
@@ -37,7 +37,7 @@ public class TimeTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test01() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Time t = Time.valueOf("08:30:59");
             t.getYear();
         });
@@ -48,7 +48,7 @@ public class TimeTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test02() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Time t = Time.valueOf("08:30:59");
             t.getMonth();
         });
@@ -59,7 +59,7 @@ public class TimeTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test03() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Time t = Time.valueOf("08:30:59");
             t.getDay();
         });
@@ -70,7 +70,7 @@ public class TimeTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test04() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Time t = Time.valueOf("08:30:59");
             t.getDate();
         });
@@ -81,7 +81,7 @@ public class TimeTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test05() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Time t = Time.valueOf("08:30:59");
             t.setYear(8);
         });
@@ -92,7 +92,7 @@ public class TimeTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test06() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Time t = Time.valueOf("08:30:59");
             t.setMonth(8);
         });
@@ -103,7 +103,7 @@ public class TimeTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test07() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Time t = Time.valueOf("08:30:59");
             t.setDate(30);
         });
@@ -114,7 +114,7 @@ public class TimeTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test08() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Time t = Time.valueOf("08:30:59");
             t.getDate();
         });
@@ -127,7 +127,7 @@ public class TimeTests extends BaseTest {
     public void test09() {
         Time t = Time.valueOf("08:30:59");
         Time t2 = Time.valueOf(t.toLocalTime());
-        assertTrue(t.equals(t2), "Error t != t2");
+        Assertions.assertTrue(t.equals(t2), "Error t != t2");
     }
 
     /*
@@ -138,7 +138,7 @@ public class TimeTests extends BaseTest {
         LocalTime lt = LocalTime.of(8, 30, 59);
         Time t = Time.valueOf(lt);
         System.out.println("lt=" + lt + ",t=" + t.toLocalTime());
-        assertTrue(lt.equals(t.toLocalTime()),
+        Assertions.assertTrue(lt.equals(t.toLocalTime()),
                 "Error LocalTime values are not equal");
     }
 
@@ -147,7 +147,7 @@ public class TimeTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test11() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             LocalTime ld = null;
             Time.valueOf(ld);
         });
@@ -159,7 +159,7 @@ public class TimeTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test12() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             Time t = new Time(System.currentTimeMillis());
             t.toInstant();
         });
@@ -175,7 +175,7 @@ public class TimeTests extends BaseTest {
     public void test13(String time, String expected) {
         Time t1 = Time.valueOf(time);
         Time t2 = Time.valueOf(t1.toString());
-        assertTrue(t1.equals(t2) && t2.equals(t1)
+        Assertions.assertTrue(t1.equals(t2) && t2.equals(t1)
                 && t1.toString().equals(expected), "Error t1 != t2");
     }
 
@@ -187,7 +187,7 @@ public class TimeTests extends BaseTest {
     public void test14() {
         Time t = Time.valueOf("08:30:59");
         Time t2 = new Time(8, 30, 59);
-        assertTrue(t.equals(t2) && t2.equals(t), "Error t != t2");
+        Assertions.assertTrue(t.equals(t2) && t2.equals(t), "Error t != t2");
     }
 
     /*
@@ -198,7 +198,7 @@ public class TimeTests extends BaseTest {
     public void test15() {
         Time t = Time.valueOf("08:30:59");
         Time t2 = new Time(t.getTime());
-        assertTrue(t.equals(t2) && t2.equals(t), "Error t != t2");
+        Assertions.assertTrue(t.equals(t2) && t2.equals(t), "Error t != t2");
     }
 
     /*
@@ -207,7 +207,7 @@ public class TimeTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidTimeValues")
     public void test16(String time) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Time.valueOf(time);
         });
     }
@@ -218,7 +218,7 @@ public class TimeTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test17() {
         Time t = Time.valueOf("08:30:59");
-        assertFalse(t.after(t), "Error t.after(t) = true");
+        Assertions.assertFalse(t.after(t), "Error t.after(t) = true");
     }
 
     /*
@@ -229,7 +229,7 @@ public class TimeTests extends BaseTest {
     public void test18() {
         Time t = Time.valueOf("08:30:59");
         Time t2 = new Time(System.currentTimeMillis());
-        assertTrue(t2.after(t), "Error t2.after(t) = false");
+        Assertions.assertTrue(t2.after(t), "Error t2.after(t) = false");
     }
 
     /*
@@ -240,8 +240,8 @@ public class TimeTests extends BaseTest {
     public void test19() {
         Time t = Time.valueOf("08:30:59");
         Time t2 = new Time(t.getTime());
-        assertFalse(t.after(t2), "Error t.after(t2) = true");
-        assertFalse(t2.after(t), "Error t2.after(t) = true");
+        Assertions.assertFalse(t.after(t2), "Error t.after(t2) = true");
+        Assertions.assertFalse(t2.after(t), "Error t2.after(t) = true");
     }
 
     /*
@@ -250,7 +250,7 @@ public class TimeTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test20() {
         Time t = Time.valueOf("08:30:59");
-        assertFalse(t.before(t), "Error t.before(t) = true");
+        Assertions.assertFalse(t.before(t), "Error t.before(t) = true");
     }
 
     /*
@@ -261,7 +261,7 @@ public class TimeTests extends BaseTest {
     public void test21() {
         Time t = Time.valueOf("08:30:59");
         Time t2 = new Time(System.currentTimeMillis());
-        assertTrue(t.before(t2), "Error t.before(t2) = false");
+        Assertions.assertTrue(t.before(t2), "Error t.before(t2) = false");
     }
 
     /*
@@ -272,8 +272,8 @@ public class TimeTests extends BaseTest {
     public void test22() {
         Time t = Time.valueOf("08:30:59");
         Time t2 = new Time(t.getTime());
-        assertFalse(t.before(t2), "Error t.after(t2) = true");
-        assertFalse(t2.before(t), "Error t2.after(t) = true");
+        Assertions.assertFalse(t.before(t2), "Error t.after(t2) = true");
+        Assertions.assertFalse(t2.before(t), "Error t2.after(t) = true");
     }
 
     /*
@@ -283,7 +283,7 @@ public class TimeTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test23() {
         Time t = Time.valueOf("08:30:59");
-        assertTrue(t.compareTo(t) == 0, "Error t.compareTo(t) !=0");
+        Assertions.assertTrue(t.compareTo(t) == 0, "Error t.compareTo(t) !=0");
     }
 
     /*
@@ -293,7 +293,7 @@ public class TimeTests extends BaseTest {
     public void test24() {
         Time t = Time.valueOf("08:30:59");
         Time t2 = new Time(t.getTime());
-        assertTrue(t.compareTo(t2) == 0, "Error t.compareTo(t2) !=0");
+        Assertions.assertTrue(t.compareTo(t2) == 0, "Error t.compareTo(t2) !=0");
     }
 
     /*
@@ -304,7 +304,7 @@ public class TimeTests extends BaseTest {
     public void test25() {
         Time t = Time.valueOf("08:30:59");
         Time t2 = new Time(t.getTime() + 1);
-        assertTrue(t2.compareTo(t) == 1, "Error t2.compareTo(t) !=1");
+        Assertions.assertTrue(t2.compareTo(t) == 1, "Error t2.compareTo(t) !=1");
     }
 
     /*
@@ -315,7 +315,7 @@ public class TimeTests extends BaseTest {
     public void test26() {
         Time t = Time.valueOf("08:30:59");
         Time t2 = new Time(t.getTime() + 1);
-        assertTrue(t.compareTo(t2) == -1, "Error t.compareTo(t2) != -1");
+        Assertions.assertTrue(t.compareTo(t2) == -1, "Error t.compareTo(t2) != -1");
     }
 
     /*

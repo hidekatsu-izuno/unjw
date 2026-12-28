@@ -33,8 +33,8 @@
 
 
 
+import openjdk.ValueAssertions;
 import static java.lang.System.out;
-import static org.testng.Assert.assertEquals;
 
 /**
  *  Tests that superclass fields in the stream are discarded.
@@ -62,9 +62,9 @@ public class SuperStreamFieldsTest extends AbstractTest {
         assert objDeserialized.getClass().isRecord();
         out.println("deserialized: " + objDeserialized);
 
-        assertEquals(objToSerialize.str(), objDeserialized.str());
-        assertEquals(objToSerialize.x(),   objDeserialized.x());
-        assertEquals(objToSerialize.y(),   objDeserialized.y());
+        ValueAssertions.assertValueEquals(objToSerialize.str(), objDeserialized.str());
+        ValueAssertions.assertValueEquals(objToSerialize.x(),   objDeserialized.x());
+        ValueAssertions.assertValueEquals(objToSerialize.y(),   objDeserialized.y());
     }
 
     
@@ -87,9 +87,9 @@ public class SuperStreamFieldsTest extends AbstractTest {
         assert !objDeserialized.getClass().isRecord();
         out.println("deserialized: " + objDeserialized);
 
-        assertEquals(objToSerialize.str(), objDeserialized.str());
-        assertEquals(objToSerialize.x(),   objDeserialized.x());
-        assertEquals(objToSerialize.y(),   objDeserialized.y());
+        ValueAssertions.assertValueEquals(objToSerialize.str(), objDeserialized.str());
+        ValueAssertions.assertValueEquals(objToSerialize.x(),   objDeserialized.x());
+        ValueAssertions.assertValueEquals(objToSerialize.y(),   objDeserialized.y());
 
     }
 

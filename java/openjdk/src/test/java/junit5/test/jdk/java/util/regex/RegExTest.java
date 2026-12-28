@@ -45,6 +45,8 @@
  * @key randomness
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.*;
 import java.math.BigInteger;
 import java.nio.CharBuffer;
@@ -67,14 +69,6 @@ import java.util.stream.Stream;
 
 import jdk.test.lib.RandomFactory;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotEquals;
-import static org.testng.Assert.assertNotSame;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
-import static org.testng.Assert.expectThrows;
 
 /**
  * This is a test class created to check the operation of
@@ -99,21 +93,21 @@ public class RegExTest {
 
     private static void check(Matcher m, String expected) {
         m.find();
-        assertEquals(m.group(), expected);
+        ValueAssertions.assertValueEquals(m.group(), expected);
     }
 
     private static void check(Matcher m, String result, boolean expected) {
         m.find();
-        assertEquals(m.group().equals(result), expected);
+        ValueAssertions.assertValueEquals(m.group().equals(result), expected);
     }
 
     private static void check(Pattern p, String s, boolean expected) {
-        assertEquals(p.matcher(s).find(), expected);
+        ValueAssertions.assertValueEquals(p.matcher(s).find(), expected);
     }
 
     private static void check(String p, String s, boolean expected) {
         Matcher matcher = Pattern.compile(p).matcher(s);
-        assertEquals(matcher.find(), expected);
+        ValueAssertions.assertValueEquals(matcher.find(), expected);
     }
 
     private static void check(String p, char c, boolean expected) {
@@ -121,7 +115,7 @@ public class RegExTest {
         Pattern pattern = Pattern.compile(propertyPattern);
         char[] ca = new char[1]; ca[0] = c;
         Matcher matcher = pattern.matcher(new String(ca));
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
     }
 
     private static void check(String p, int codePoint, boolean expected) {
@@ -129,7 +123,7 @@ public class RegExTest {
         Pattern pattern = Pattern.compile(propertyPattern);
         char[] ca = Character.toChars(codePoint);
         Matcher matcher = pattern.matcher(new String(ca));
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
     }
 
     private static void check(String p, int flag, String input, String s,
@@ -146,22 +140,22 @@ public class RegExTest {
     private static void check(Pattern p, String s, String g, String expected) {
         Matcher m = p.matcher(s);
         m.find();
-        assertFalse(!m.group(g).equals(expected) ||
+        Assertions.assertFalse(!m.group(g).equals(expected) ||
                 s.charAt(m.start(g)) != expected.charAt(0) ||
                 s.charAt(m.end(g) - 1) != expected.charAt(expected.length() - 1));
     }
     private static void checkReplaceFirst(String p, String s, String r, String expected)
     {
-        assertEquals(expected, Pattern.compile(p).matcher(s).replaceFirst(r));
+        ValueAssertions.assertValueEquals(expected, Pattern.compile(p).matcher(s).replaceFirst(r));
     }
 
     private static void checkReplaceAll(String p, String s, String r, String expected)
     {
-        assertEquals(expected, Pattern.compile(p).matcher(s).replaceAll(r));
+        ValueAssertions.assertValueEquals(expected, Pattern.compile(p).matcher(s).replaceAll(r));
     }
 
     private static void checkExpectedFail(String p) {
-        assertThrows(PatternSyntaxException.class, () ->
+        Assertions.assertThrows(PatternSyntaxException.class, () ->
                 Pattern.compile(p));
     }
 
@@ -219,25 +213,25 @@ public class RegExTest {
     @org.junit.jupiter.api.Test
     public  void nullArgumentTest() {
 
-        assertThrows(NullPointerException.class, () -> Pattern.compile(null));
-        assertThrows(NullPointerException.class, () -> Pattern.matches(null, null));
-        assertThrows(NullPointerException.class, () -> Pattern.matches("xyz", null));
-        assertThrows(NullPointerException.class, () -> Pattern.quote(null));
-        assertThrows(NullPointerException.class, () -> Pattern.compile("xyz").split(null));
-        assertThrows(NullPointerException.class, () -> Pattern.compile("xyz").matcher(null));
+        Assertions.assertThrows(NullPointerException.class, () -> Pattern.compile(null));
+        Assertions.assertThrows(NullPointerException.class, () -> Pattern.matches(null, null));
+        Assertions.assertThrows(NullPointerException.class, () -> Pattern.matches("xyz", null));
+        Assertions.assertThrows(NullPointerException.class, () -> Pattern.quote(null));
+        Assertions.assertThrows(NullPointerException.class, () -> Pattern.compile("xyz").split(null));
+        Assertions.assertThrows(NullPointerException.class, () -> Pattern.compile("xyz").matcher(null));
 
         final Matcher m = Pattern.compile("xyz").matcher("xyz");
         m.matches();
-        assertThrows(NullPointerException.class, () -> m.appendTail((StringBuffer) null));
-        assertThrows(NullPointerException.class, () -> m.appendTail((StringBuilder)null));
-        assertThrows(NullPointerException.class, () -> m.replaceAll((String) null));
-        assertThrows(NullPointerException.class, () -> m.replaceAll((Function<MatchResult, String>)null));
-        assertThrows(NullPointerException.class, () -> m.replaceFirst((String)null));
-        assertThrows(NullPointerException.class, () -> m.replaceFirst((Function<MatchResult, String>) null));
-        assertThrows(NullPointerException.class, () -> m.appendReplacement((StringBuffer)null, null));
-        assertThrows(NullPointerException.class, () -> m.appendReplacement((StringBuilder)null, null));
-        assertThrows(NullPointerException.class, () -> m.reset(null));
-        assertThrows(NullPointerException.class, () -> Matcher.quoteReplacement(null));
+        Assertions.assertThrows(NullPointerException.class, () -> m.appendTail((StringBuffer) null));
+        Assertions.assertThrows(NullPointerException.class, () -> m.appendTail((StringBuilder)null));
+        Assertions.assertThrows(NullPointerException.class, () -> m.replaceAll((String) null));
+        Assertions.assertThrows(NullPointerException.class, () -> m.replaceAll((Function<MatchResult, String>)null));
+        Assertions.assertThrows(NullPointerException.class, () -> m.replaceFirst((String)null));
+        Assertions.assertThrows(NullPointerException.class, () -> m.replaceFirst((Function<MatchResult, String>) null));
+        Assertions.assertThrows(NullPointerException.class, () -> m.appendReplacement((StringBuffer)null, null));
+        Assertions.assertThrows(NullPointerException.class, () -> m.appendReplacement((StringBuilder)null, null));
+        Assertions.assertThrows(NullPointerException.class, () -> m.reset(null));
+        Assertions.assertThrows(NullPointerException.class, () -> Matcher.quoteReplacement(null));
         //check(() -> m.usePattern(null));
 
     }
@@ -249,7 +243,7 @@ public class RegExTest {
         Pattern pattern = Pattern.compile("[\\ud834\\udd21-\\ud834\\udd24]");
         Matcher matcher = pattern.matcher("\ud834\udd22");
 
-        assertTrue(matcher.find(), "Surrogate pair in Unicode escape");
+        Assertions.assertTrue(matcher.find(), "Surrogate pair in Unicode escape");
     }
 
     // This is for bug6990617
@@ -262,7 +256,7 @@ public class RegExTest {
             Pattern.compile("\\011\\Q1sometext\\E\\011\\Q2sometext\\E");
         Matcher matcher = pattern.matcher("\t1sometext\t2sometext");
 
-        assertTrue(matcher.find(), "Remove Q/E Quoting");
+        Assertions.assertTrue(matcher.find(), "Remove Q/E Quoting");
     }
 
     // This is for bug 4988891
@@ -277,19 +271,19 @@ public class RegExTest {
 
         int matcherStart1 = matcher.start();
         MatchResult mr = matcher.toMatchResult();
-        assertNotSame(mr, matcher, "Matcher toMatchResult is identical object");
+        Assertions.assertNotSame(mr, matcher, "Matcher toMatchResult is identical object");
 
         int resultStart1 = mr.start();
-        assertEquals(matcherStart1, resultStart1, "equal matchers don't have equal start indices");
+        ValueAssertions.assertValueEquals(matcherStart1, resultStart1, "equal matchers don't have equal start indices");
         matcher.find();
 
         int matcherStart2 = matcher.start();
         int resultStart2 = mr.start();
-        assertNotEquals(matcherStart2, resultStart2, "Matcher2 and Result2 should not be equal");
-        assertEquals(resultStart1, resultStart2, "Second match result should have the same state");
+        ValueAssertions.assertValueNotEquals(matcherStart2, resultStart2, "Matcher2 and Result2 should not be equal");
+        ValueAssertions.assertValueEquals(resultStart1, resultStart2, "Second match result should have the same state");
         MatchResult mr2 = matcher.toMatchResult();
-        assertNotSame(mr, mr2, "Second Matcher copy should not be identical to the first.");
-        assertEquals(mr2.start(), matcherStart2, "mr2 index should equal matcher index");
+        Assertions.assertNotSame(mr, mr2, "Second Matcher copy should not be identical to the first.");
+        ValueAssertions.assertValueEquals(mr2.start(), matcherStart2, "mr2 index should equal matcher index");
     }
 
     // This is for bug 8074678
@@ -300,19 +294,19 @@ public class RegExTest {
         matcher.find();
         MatchResult mr = matcher.toMatchResult();
 
-        assertThrows(IllegalStateException.class, mr::start);
-        assertThrows(IllegalStateException.class, () -> mr.start(2));
-        assertThrows(IllegalStateException.class, mr::end);
-        assertThrows(IllegalStateException.class, () -> mr.end(2));
-        assertThrows(IllegalStateException.class, mr::group);
-        assertThrows(IllegalStateException.class, () -> mr.group(2));
+        Assertions.assertThrows(IllegalStateException.class, mr::start);
+        Assertions.assertThrows(IllegalStateException.class, () -> mr.start(2));
+        Assertions.assertThrows(IllegalStateException.class, mr::end);
+        Assertions.assertThrows(IllegalStateException.class, () -> mr.end(2));
+        Assertions.assertThrows(IllegalStateException.class, mr::group);
+        Assertions.assertThrows(IllegalStateException.class, () -> mr.group(2));
 
         matcher = Pattern.compile("(match)").matcher("there is a match");
         matcher.find();
         MatchResult mr2 = matcher.toMatchResult();
-        assertThrows(IndexOutOfBoundsException.class, () -> mr2.start(2));
-        assertThrows(IndexOutOfBoundsException.class, () -> mr2.end(2));
-        assertThrows(IndexOutOfBoundsException.class, () -> mr2.group(2));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> mr2.start(2));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> mr2.end(2));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> mr2.group(2));
     }
 
     // This is for bug 5013885
@@ -323,10 +317,10 @@ public class RegExTest {
         Pattern p = Pattern.compile("^squidattack");
         Matcher m = p.matcher("squack");
         m.find();
-        assertFalse(m.hitEnd(), "Matcher should not be at end of sequence");
+        Assertions.assertFalse(m.hitEnd(), "Matcher should not be at end of sequence");
         m.reset("squid");
         m.find();
-        assertTrue(m.hitEnd(), "Matcher should be at the end of sequence");
+        Assertions.assertTrue(m.hitEnd(), "Matcher should be at the end of sequence");
 
         // Test Slice, SliceA and SliceU nodes
         for (int i=0; i<3; i++) {
@@ -336,36 +330,36 @@ public class RegExTest {
             p = Pattern.compile("^abc", flags);
             m = p.matcher("ad");
             m.find();
-            assertFalse(m.hitEnd(), "Slice node test");
+            Assertions.assertFalse(m.hitEnd(), "Slice node test");
             m.reset("ab");
             m.find();
-            assertTrue(m.hitEnd(), "Slice node test");
+            Assertions.assertTrue(m.hitEnd(), "Slice node test");
         }
 
         // Test Boyer-Moore node
         p = Pattern.compile("catattack");
         m = p.matcher("attack");
         m.find();
-        assertTrue(m.hitEnd(), "Boyer-Moore node test");
+        Assertions.assertTrue(m.hitEnd(), "Boyer-Moore node test");
 
         p = Pattern.compile("catattack");
         m = p.matcher("attackattackattackcatatta");
         m.find();
-        assertTrue(m.hitEnd(), "Boyer-More node test");
+        Assertions.assertTrue(m.hitEnd(), "Boyer-More node test");
 
         // 8184706: Matching u+0d at EOL against \R should hit-end
         p = Pattern.compile("...\\R");
         m = p.matcher("cat" + (char)0x0a);
         m.find();
-        assertFalse(m.hitEnd());
+        Assertions.assertFalse(m.hitEnd());
 
         m = p.matcher("cat" + (char)0x0d);
         m.find();
-        assertTrue(m.hitEnd());
+        Assertions.assertTrue(m.hitEnd());
 
         m = p.matcher("cat" + (char)0x0d + (char)0x0a);
         m.find();
-        assertFalse(m.hitEnd());
+        Assertions.assertFalse(m.hitEnd());
     }
 
     // This is for bug 4997476
@@ -388,7 +382,7 @@ public class RegExTest {
             }
             if (testString.substring(start, position).equals(" "))
                 continue;
-            assertTrue(testString.substring(start, position-1).startsWith("word"));
+            Assertions.assertTrue(testString.substring(start, position-1).startsWith("word"));
         }
     }
 
@@ -439,7 +433,7 @@ public class RegExTest {
         // SSNNSS
         input = spaces + nsm + nsm + spaces;
         matcher.reset(input);
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         // SSN.BBN.SS
         input = spaces + nsm + wordChar + wordChar + nsm + spaces;
         twoFindIndexes(input, matcher, 3, 6);
@@ -450,9 +444,9 @@ public class RegExTest {
     {
         matcher.reset(input);
         matcher.find();
-        assertEquals(matcher.start(), a);
+        ValueAssertions.assertValueEquals(matcher.start(), a);
         matcher.find();
-        assertEquals(matcher.start(), b);
+        ValueAssertions.assertValueEquals(matcher.start(), b);
     }
 
     // This test is for 6284152
@@ -463,7 +457,7 @@ public class RegExTest {
         while (m.find()) {
             result.add(m.group());
         }
-        assertEquals(Arrays.asList(expected), result);
+        ValueAssertions.assertValueEquals(Arrays.asList(expected), result);
     }
 
     @org.junit.jupiter.api.Test
@@ -512,27 +506,27 @@ public class RegExTest {
         Matcher matcher = pattern.matcher("catdogca");
         matcher.useTransparentBounds(true);
 
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.reset("atdogcat");
 
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.reset(fullMessage);
 
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
         matcher.reset(fullMessage);
         matcher.region(0,9);
 
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
         matcher.reset(fullMessage);
         matcher.region(0,6);
 
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
         matcher.reset(fullMessage);
         matcher.region(3,6);
 
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
         matcher.useTransparentBounds(false);
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
 
         // Negative lookahead/lookbehind
         pattern = Pattern.compile("(?<!cat)dog(?!cat)");
@@ -540,19 +534,19 @@ public class RegExTest {
         matcher.useTransparentBounds(true);
         matcher.region(0,3);
 
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.reset("catdog");
         matcher.region(3,6);
 
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.useTransparentBounds(false);
         matcher.reset("dogcat");
         matcher.region(0,3);
 
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
         matcher.reset("catdog");
         matcher.region(3,6);
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
 
     }
 
@@ -562,9 +556,9 @@ public class RegExTest {
         String message = "This is 40 $0 message.";
         Pattern pat = Pattern.compile("\\$0");
         Matcher match = pat.matcher(message);
-        assertTrue(match.find());
-        assertFalse(match.find());
-        assertFalse(match.find());
+        Assertions.assertTrue(match.find());
+        Assertions.assertFalse(match.find());
+        Assertions.assertFalse(match.find());
     }
 
     // This test is for 4872664 and 4892980
@@ -572,55 +566,55 @@ public class RegExTest {
     public  void negatedCharClassTest() {
         Pattern pattern = Pattern.compile("[^>]");
         Matcher matcher = pattern.matcher("\u203A");
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
 
         pattern = Pattern.compile("[^fr]");
         matcher = pattern.matcher("a");
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
 
         matcher.reset("\u203A");
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
         String s = "for";
         String[] result = s.split("[^fr]");
-        assertEquals(result[0], "f");
-        assertEquals(result[1], "r");
+        ValueAssertions.assertValueEquals(result[0], "f");
+        ValueAssertions.assertValueEquals(result[1], "r");
         s = "f\u203Ar";
         result = s.split("[^fr]");
-        assertEquals(result[0], "f");
-        assertEquals(result[1], "r");
+        ValueAssertions.assertValueEquals(result[0], "f");
+        ValueAssertions.assertValueEquals(result[1], "r");
 
         // Test adding to bits, subtracting a node, then adding to bits again
         pattern = Pattern.compile("[^f\u203Ar]");
         matcher = pattern.matcher("a");
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
         matcher.reset("f");
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.reset("\u203A");
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.reset("r");
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.reset("\u203B");
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
 
         // Test subtracting a node, adding to bits, subtracting again
         pattern = Pattern.compile("[^\u203Ar\u203B]");
         matcher = pattern.matcher("a");
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
         matcher.reset("\u203A");
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.reset("r");
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.reset("\u203B");
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.reset("\u203C");
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
     }
 
     // This test is for 4628291
     @org.junit.jupiter.api.Test
     public  void toStringTest() {
         Pattern pattern = Pattern.compile("b+");
-        assertEquals(pattern.toString(), "b+");
+        ValueAssertions.assertValueEquals(pattern.toString(), "b+");
         Matcher matcher = pattern.matcher("aaabbbccc");
         String matcherString = matcher.toString(); // unspecified
         matcher.find();
@@ -758,41 +752,41 @@ public class RegExTest {
         Matcher matcher = pattern.matcher("zzzabczzz");
         String replaceTest = "$0";
         String result = matcher.replaceAll(replaceTest);
-        assertEquals(result, "zzzabczzz");
+        ValueAssertions.assertValueEquals(result, "zzzabczzz");
 
         matcher.reset();
         String literalReplacement = Matcher.quoteReplacement(replaceTest);
         result = matcher.replaceAll(literalReplacement);
-        assertEquals(result, "zzz$0zzz");
+        ValueAssertions.assertValueEquals(result, "zzz$0zzz");
 
         matcher.reset();
         replaceTest = "\\t$\\$";
         literalReplacement = Matcher.quoteReplacement(replaceTest);
         result = matcher.replaceAll(literalReplacement);
-        assertEquals(result, "zzz\\t$\\$zzz");
+        ValueAssertions.assertValueEquals(result, "zzz\\t$\\$zzz");
 
         // Supplementary character test
         pattern = Pattern.compile(toSupplementaries("abc"), flags);
         matcher = pattern.matcher(toSupplementaries("zzzabczzz"));
         replaceTest = "$0";
         result = matcher.replaceAll(replaceTest);
-        assertEquals(result, toSupplementaries("zzzabczzz"));
+        ValueAssertions.assertValueEquals(result, toSupplementaries("zzzabczzz"));
 
         matcher.reset();
         literalReplacement = Matcher.quoteReplacement(replaceTest);
         result = matcher.replaceAll(literalReplacement);
-        assertEquals(result, toSupplementaries("zzz$0zzz"));
+        ValueAssertions.assertValueEquals(result, toSupplementaries("zzz$0zzz"));
 
         matcher.reset();
         replaceTest = "\\t$\\$";
         literalReplacement = Matcher.quoteReplacement(replaceTest);
         result = matcher.replaceAll(literalReplacement);
-        assertEquals(result, toSupplementaries("zzz\\t$\\$zzz"));
+        ValueAssertions.assertValueEquals(result, toSupplementaries("zzz\\t$\\$zzz"));
 
         // IAE should be thrown if backslash or '$' is the last character
         // in replacement string
-        assertThrows(IllegalArgumentException.class, () -> "\uac00".replaceAll("\uac00", "$"));
-        assertThrows(IllegalArgumentException.class, () -> "\uac00".replaceAll("\uac00", "\\"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> "\uac00".replaceAll("\uac00", "$"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> "\uac00".replaceAll("\uac00", "\\"));
     }
 
     // This test is for 4757029
@@ -802,14 +796,14 @@ public class RegExTest {
         Matcher matcher = pattern.matcher("abcdefabc");
 
         matcher.region(0,9);
-        assertTrue(matcher.find());
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
         matcher.region(0,3);
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
         matcher.region(3,6);
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.region(0,2);
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
 
         expectRegionFail(matcher, 1, -1);
         expectRegionFail(matcher, -1, -1);
@@ -821,29 +815,29 @@ public class RegExTest {
         pattern = Pattern.compile("^abc$");
         matcher = pattern.matcher("zzzabczzz");
         matcher.region(0,9);
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.region(3,6);
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
         matcher.region(3,6);
         matcher.useAnchoringBounds(false);
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
 
         // Supplementary character test
         pattern = Pattern.compile(toSupplementaries("abc"));
         matcher = pattern.matcher(toSupplementaries("abcdefabc"));
         matcher.region(0,9*2);
-        assertTrue(matcher.find());
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
         matcher.region(0,3*2);
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
         matcher.region(1,3*2);
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.region(3*2,6*2);
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.region(0,2*2);
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.region(0,2*2+1);
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
 
         expectRegionFail(matcher, 2, -1);
         expectRegionFail(matcher, -1, -1);
@@ -855,25 +849,25 @@ public class RegExTest {
         pattern = Pattern.compile(toSupplementaries("^abc$"));
         matcher = pattern.matcher(toSupplementaries("zzzabczzz"));
         matcher.region(0,9*2);
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.region(3*2,6*2);
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
         matcher.region(3*2+1,6*2);
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.region(3*2,6*2-1);
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
         matcher.region(3*2,6*2);
         matcher.useAnchoringBounds(false);
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
 
         // JDK-8230829
         pattern = Pattern.compile("\\ud800\\udc61");
         matcher = pattern.matcher("\ud800\udc61");
         matcher.region(0, 1);
-        assertFalse(matcher.find(), "Matched a surrogate pair" +
+        Assertions.assertFalse(matcher.find(), "Matched a surrogate pair" +
                 " that crosses border of region");
 
-        assertTrue(matcher.hitEnd(), "Expected to hit the end when" +
+        Assertions.assertTrue(matcher.hitEnd(), "Expected to hit the end when" +
                 " matching a surrogate pair crossing region");
     }
 
@@ -883,11 +877,11 @@ public class RegExTest {
 
         try {
             matcher.region(index1, index2);
-            fail();
+            Assertions.fail();
         } catch (IndexOutOfBoundsException | IllegalStateException ioobe) {
             // Correct result
         } catch (Exception e) {
-            fail();
+            Assertions.fail();
         }
     }
 
@@ -940,8 +934,8 @@ public class RegExTest {
             Pattern p = Pattern.compile(pattern);
             Matcher m = p.matcher(input);
 
-            assertTrue(m.matches());
-            assertEquals(m.group(0), input);
+            Assertions.assertTrue(m.matches());
+            ValueAssertions.assertValueEquals(m.group(0), input);
         }
     }
 
@@ -955,7 +949,7 @@ public class RegExTest {
              matcher.group(1) != null ||
              !matcher.group(2).equals("abcd");
 
-        assertFalse(condition);
+        Assertions.assertFalse(condition);
     }
 
     // This test is for 4706545
@@ -1144,16 +1138,16 @@ public class RegExTest {
         Pattern findCR = Pattern.compile("$", Pattern.MULTILINE);
         Matcher matcher = findCR.matcher("first bit\nsecond bit");
         matcher.find();
-        assertEquals(matcher.start(), 9);
+        ValueAssertions.assertValueEquals(matcher.start(), 9);
         matcher.find();
-        assertEquals(matcher.start(0), 20);
+        ValueAssertions.assertValueEquals(matcher.start(0), 20);
 
         // Supplementary character test
         matcher = findCR.matcher(toSupplementaries("first  bit\n second  bit")); // double BMP chars
         matcher.find();
-        assertEquals(matcher.start(0), 9*2);
+        ValueAssertions.assertValueEquals(matcher.start(0), 9*2);
         matcher.find();
-        assertEquals(matcher.start(0), 20*2);
+        ValueAssertions.assertValueEquals(matcher.start(0), 20*2);
     }
 
     @org.junit.jupiter.api.Test
@@ -1195,13 +1189,13 @@ public class RegExTest {
         Pattern pattern = Pattern.compile(patternStr);
         Pattern serializedPattern = serializedPattern(pattern);
         Matcher matcher = serializedPattern.matcher(matchStr);
-        assertTrue(matcher.matches());
-        assertEquals(matcher.groupCount(), 1);
+        Assertions.assertTrue(matcher.matches());
+        ValueAssertions.assertValueEquals(matcher.groupCount(), 1);
 
         pattern = Pattern.compile("a(?-i)b", Pattern.CASE_INSENSITIVE);
         serializedPattern = serializedPattern(pattern);
-        assertTrue(serializedPattern.matcher("Ab").matches());
-        assertFalse(serializedPattern.matcher("AB").matches());
+        Assertions.assertTrue(serializedPattern.matcher("Ab").matches());
+        Assertions.assertFalse(serializedPattern.matcher("AB").matches());
     }
 
     @org.junit.jupiter.api.Test
@@ -1211,18 +1205,18 @@ public class RegExTest {
         matcher.find();
         matcher.find();
         matcher.find();
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
 
         pattern = Pattern.compile("\\GA*");
         matcher = pattern.matcher("1A2AA3");
         matcher.find();
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
 
         pattern = Pattern.compile("\\GA*");
         matcher = pattern.matcher("1A2AA3");
-        assertTrue(matcher.find(1));
+        Assertions.assertTrue(matcher.find(1));
         matcher.find();
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
     }
 
     @org.junit.jupiter.api.Test
@@ -1254,55 +1248,55 @@ public class RegExTest {
     public  void replaceFirstTest() {
         Pattern pattern = Pattern.compile("(ab)(c*)");
         Matcher matcher = pattern.matcher("abccczzzabcczzzabccc");
-        assertEquals(matcher.replaceFirst("test"), "testzzzabcczzzabccc");
+        ValueAssertions.assertValueEquals(matcher.replaceFirst("test"), "testzzzabcczzzabccc");
 
         matcher.reset("zzzabccczzzabcczzzabccczzz");
-        assertEquals(matcher.replaceFirst("test"), "zzztestzzzabcczzzabccczzz");
+        ValueAssertions.assertValueEquals(matcher.replaceFirst("test"), "zzztestzzzabcczzzabccczzz");
 
         matcher.reset("zzzabccczzzabcczzzabccczzz");
         String result = matcher.replaceFirst("$1");
-        assertEquals(result,"zzzabzzzabcczzzabccczzz");
+        ValueAssertions.assertValueEquals(result,"zzzabzzzabcczzzabccczzz");
 
         matcher.reset("zzzabccczzzabcczzzabccczzz");
         result = matcher.replaceFirst("$2");
-        assertEquals(result, "zzzccczzzabcczzzabccczzz");
+        ValueAssertions.assertValueEquals(result, "zzzccczzzabcczzzabccczzz");
 
         pattern = Pattern.compile("a*");
         matcher = pattern.matcher("aaaaaaaaaa");
-        assertEquals(matcher.replaceFirst("test"), "test");
+        ValueAssertions.assertValueEquals(matcher.replaceFirst("test"), "test");
 
         pattern = Pattern.compile("a+");
         matcher = pattern.matcher("zzzaaaaaaaaaa");
-        assertEquals(matcher.replaceFirst("test"), "zzztest");
+        ValueAssertions.assertValueEquals(matcher.replaceFirst("test"), "zzztest");
 
         // Supplementary character test
         pattern = Pattern.compile(toSupplementaries("(ab)(c*)"));
         matcher = pattern.matcher(toSupplementaries("abccczzzabcczzzabccc"));
         result = matcher.replaceFirst(toSupplementaries("test"));
-        assertEquals(result, toSupplementaries("testzzzabcczzzabccc"));
+        ValueAssertions.assertValueEquals(result, toSupplementaries("testzzzabcczzzabccc"));
 
         matcher.reset(toSupplementaries("zzzabccczzzabcczzzabccczzz"));
         result = matcher.replaceFirst(toSupplementaries("test"));
-        assertEquals(result, toSupplementaries("zzztestzzzabcczzzabccczzz"));
+        ValueAssertions.assertValueEquals(result, toSupplementaries("zzztestzzzabcczzzabccczzz"));
 
         matcher.reset(toSupplementaries("zzzabccczzzabcczzzabccczzz"));
         result = matcher.replaceFirst("$1");
-        assertEquals(result, toSupplementaries("zzzabzzzabcczzzabccczzz"));
+        ValueAssertions.assertValueEquals(result, toSupplementaries("zzzabzzzabcczzzabccczzz"));
 
         matcher.reset(toSupplementaries("zzzabccczzzabcczzzabccczzz"));
         result = matcher.replaceFirst("$2");
-        assertEquals(result, toSupplementaries("zzzccczzzabcczzzabccczzz"));
+        ValueAssertions.assertValueEquals(result, toSupplementaries("zzzccczzzabcczzzabccczzz"));
 
         pattern = Pattern.compile(toSupplementaries("a*"));
         matcher = pattern.matcher(toSupplementaries("aaaaaaaaaa"));
 
         result = matcher.replaceFirst(toSupplementaries("test"));
-        assertEquals(result,toSupplementaries("test"));
+        ValueAssertions.assertValueEquals(result,toSupplementaries("test"));
 
         pattern = Pattern.compile(toSupplementaries("a+"));
         matcher = pattern.matcher(toSupplementaries("zzzaaaaaaaaaa"));
         result = matcher.replaceFirst(toSupplementaries("test"));
-        assertEquals(result, toSupplementaries("zzztest"));
+        ValueAssertions.assertValueEquals(result, toSupplementaries("zzztest"));
     }
 
     @org.junit.jupiter.api.Test
@@ -1310,12 +1304,12 @@ public class RegExTest {
         Pattern pattern = Pattern.compile(".*");
         Matcher matcher = pattern.matcher("aa\u2028blah");
         matcher.find();
-        assertEquals(matcher.group(0), "aa");
+        ValueAssertions.assertValueEquals(matcher.group(0), "aa");
 
         pattern = Pattern.compile(".*", Pattern.UNIX_LINES);
         matcher = pattern.matcher("aa\u2028blah");
         matcher.find();
-        assertEquals(matcher.group(0), "aa\u2028blah");
+        ValueAssertions.assertValueEquals(matcher.group(0), "aa\u2028blah");
 
         pattern = Pattern.compile("[az]$",
                                   Pattern.MULTILINE | Pattern.UNIX_LINES);
@@ -1326,12 +1320,12 @@ public class RegExTest {
         pattern = Pattern.compile(".*");
         matcher = pattern.matcher(toSupplementaries("aa\u2028blah"));
         matcher.find();
-        assertEquals(matcher.group(0), toSupplementaries("aa"));
+        ValueAssertions.assertValueEquals(matcher.group(0), toSupplementaries("aa"));
 
         pattern = Pattern.compile(".*", Pattern.UNIX_LINES);
         matcher = pattern.matcher(toSupplementaries("aa\u2028blah"));
         matcher.find();
-        assertEquals(matcher.group(0), toSupplementaries("aa\u2028blah"));
+        ValueAssertions.assertValueEquals(matcher.group(0), toSupplementaries("aa\u2028blah"));
 
         pattern = Pattern.compile(toSupplementaries("[az]$"),
                                   Pattern.MULTILINE | Pattern.UNIX_LINES);
@@ -1345,68 +1339,68 @@ public class RegExTest {
 
         Pattern pattern = Pattern.compile("aa \\# aa", flags);
         Matcher matcher = pattern.matcher("aa#aa");
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
 
         pattern = Pattern.compile("aa  # blah", flags);
         matcher = pattern.matcher("aa");
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
 
         pattern = Pattern.compile("aa blah", flags);
         matcher = pattern.matcher("aablah");
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
 
         pattern = Pattern.compile("aa  # blah blech  ", flags);
         matcher = pattern.matcher("aa");
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
 
         pattern = Pattern.compile("aa  # blah\n  ", flags);
         matcher = pattern.matcher("aa");
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
 
         pattern = Pattern.compile("aa  # blah\nbc # blech", flags);
         matcher = pattern.matcher("aabc");
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
 
         pattern = Pattern.compile("aa  # blah\nbc# blech", flags);
         matcher = pattern.matcher("aabc");
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
 
         pattern = Pattern.compile("aa  # blah\nbc\\# blech", flags);
         matcher = pattern.matcher("aabc#blech");
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
 
         // Supplementary character test
         pattern = Pattern.compile(toSupplementaries("aa \\# aa"), flags);
         matcher = pattern.matcher(toSupplementaries("aa#aa"));
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
 
         pattern = Pattern.compile(toSupplementaries("aa  # blah"), flags);
         matcher = pattern.matcher(toSupplementaries("aa"));
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
 
         pattern = Pattern.compile(toSupplementaries("aa blah"), flags);
         matcher = pattern.matcher(toSupplementaries("aablah"));
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
 
         pattern = Pattern.compile(toSupplementaries("aa  # blah blech  "), flags);
         matcher = pattern.matcher(toSupplementaries("aa"));
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
 
         pattern = Pattern.compile(toSupplementaries("aa  # blah\n  "), flags);
         matcher = pattern.matcher(toSupplementaries("aa"));
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
 
         pattern = Pattern.compile(toSupplementaries("aa  # blah\nbc # blech"), flags);
         matcher = pattern.matcher(toSupplementaries("aabc"));
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
 
         pattern = Pattern.compile(toSupplementaries("aa  # blah\nbc# blech"), flags);
         matcher = pattern.matcher(toSupplementaries("aabc"));
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
 
         pattern = Pattern.compile(toSupplementaries("aa  # blah\nbc\\# blech"), flags);
         matcher = pattern.matcher(toSupplementaries("aabc#blech"));
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
     }
 
     @org.junit.jupiter.api.Test
@@ -1414,18 +1408,18 @@ public class RegExTest {
         int flags = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
         Pattern pattern = Pattern.compile("aa", flags);
         Matcher matcher = pattern.matcher("ab");
-        assertFalse(matcher.matches());
+        Assertions.assertFalse(matcher.matches());
 
         pattern = Pattern.compile("aA", flags);
         matcher = pattern.matcher("ab");
-        assertFalse(matcher.matches());
+        Assertions.assertFalse(matcher.matches());
 
         pattern = Pattern.compile("aa", flags);
         matcher = pattern.matcher("aB");
-        assertFalse(matcher.matches());
+        Assertions.assertFalse(matcher.matches());
 
         matcher = pattern.matcher("Ab");
-        assertFalse(matcher.matches());
+        Assertions.assertFalse(matcher.matches());
 
         // ASCII               "a"
         // Latin-1 Supplement  "a" + grave
@@ -1463,27 +1457,27 @@ public class RegExTest {
         for (int i = 0; i < patterns.length; i++) {
             pattern = Pattern.compile(patterns[i], flags);
             matcher = pattern.matcher(texts[i]);
-            assertEquals(matcher.matches(), expected[i], "<1> Failed at " + i);
+            ValueAssertions.assertValueEquals(matcher.matches(), expected[i], "<1> Failed at " + i);
         }
 
         flags = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
         for (int i = 0; i < patterns.length; i++) {
             pattern = Pattern.compile(patterns[i], flags);
             matcher = pattern.matcher(texts[i]);
-            assertTrue(matcher.matches(), "<2> Failed at " + i);
+            Assertions.assertTrue(matcher.matches(), "<2> Failed at " + i);
         }
         // flag unicode_case alone should do nothing
         flags = Pattern.UNICODE_CASE;
         for (int i = 0; i < patterns.length; i++) {
             pattern = Pattern.compile(patterns[i], flags);
             matcher = pattern.matcher(texts[i]);
-            assertFalse(matcher.matches(), "<3> Failed at " + i);
+            Assertions.assertFalse(matcher.matches(), "<3> Failed at " + i);
         }
 
         // Special cases: i, I, u+0131 and u+0130
         flags = Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE;
         pattern = Pattern.compile("[h-j]+", flags);
-        assertTrue(pattern.matcher("\u0131\u0130").matches());
+        Assertions.assertTrue(pattern.matcher("\u0131\u0130").matches());
     }
 
     @org.junit.jupiter.api.Test
@@ -1491,7 +1485,7 @@ public class RegExTest {
         Pattern pattern = Pattern.compile("(ab)(cd)");
         Matcher matcher = pattern.matcher("abcd");
         String result = matcher.replaceAll("$2$1");
-        assertEquals(result, "cdab");
+        ValueAssertions.assertValueEquals(result, "cdab");
 
         String  s1 = "Swap all: first = 123, second = 456";
         String  s2 = "Swap one: first = 123, second = 456";
@@ -1500,7 +1494,7 @@ public class RegExTest {
         matcher = pattern.matcher(s1);
 
         result = matcher.replaceAll(r);
-        assertEquals(result, "Swap all: 123 = first, 456 = second");
+        ValueAssertions.assertValueEquals(result, "Swap all: 123 = first, 456 = second");
 
         matcher = pattern.matcher(s2);
 
@@ -1509,14 +1503,14 @@ public class RegExTest {
             matcher.appendReplacement(sb, r);
             matcher.appendTail(sb);
             result = sb.toString();
-            assertEquals(result, "Swap one: 123 = first, second = 456");
+            ValueAssertions.assertValueEquals(result, "Swap one: 123 = first, second = 456");
         }
 
         // Supplementary character test
         pattern = Pattern.compile(toSupplementaries("(ab)(cd)"));
         matcher = pattern.matcher(toSupplementaries("abcd"));
         result = matcher.replaceAll("$2$1");
-        assertEquals(result, toSupplementaries("cdab"));
+        ValueAssertions.assertValueEquals(result, toSupplementaries("cdab"));
 
         s1 = toSupplementaries("Swap all: first = 123, second = 456");
         s2 = toSupplementaries("Swap one: first = 123, second = 456");
@@ -1525,7 +1519,7 @@ public class RegExTest {
         matcher = pattern.matcher(s1);
 
         result = matcher.replaceAll(r);
-        assertEquals(result, toSupplementaries("Swap all: 123 = first, 456 = second"));
+        ValueAssertions.assertValueEquals(result, toSupplementaries("Swap all: 123 = first, 456 = second"));
 
         matcher = pattern.matcher(s2);
 
@@ -1534,7 +1528,7 @@ public class RegExTest {
             matcher.appendReplacement(sb, r);
             matcher.appendTail(sb);
             result = sb.toString();
-            assertEquals(result, toSupplementaries("Swap one: 123 = first, second = 456"));
+            ValueAssertions.assertValueEquals(result, toSupplementaries("Swap one: 123 = first, second = 456"));
         }
     }
 
@@ -1542,30 +1536,30 @@ public class RegExTest {
     public  void splitTest() {
         Pattern pattern = Pattern.compile(":");
         String[] result = pattern.split("foo:and:boo", 2);
-        assertEquals(result[0], "foo");
-        assertEquals(result[1], "and:boo");
+        ValueAssertions.assertValueEquals(result[0], "foo");
+        ValueAssertions.assertValueEquals(result[1], "and:boo");
         // Supplementary character test
         Pattern patternX = Pattern.compile(toSupplementaries("X"));
         result = patternX.split(toSupplementaries("fooXandXboo"), 2);
-        assertEquals(result[0], toSupplementaries("foo"));
-        assertEquals(result[1], toSupplementaries("andXboo"));
+        ValueAssertions.assertValueEquals(result[0], toSupplementaries("foo"));
+        ValueAssertions.assertValueEquals(result[1], toSupplementaries("andXboo"));
 
         CharBuffer cb = CharBuffer.allocate(100);
         cb.put("foo:and:boo");
         cb.flip();
         result = pattern.split(cb);
-        assertEquals(result[0], "foo");
-        assertEquals(result[1], "and");
-        assertEquals(result[2], "boo");
+        ValueAssertions.assertValueEquals(result[0], "foo");
+        ValueAssertions.assertValueEquals(result[1], "and");
+        ValueAssertions.assertValueEquals(result[2], "boo");
 
         // Supplementary character test
         CharBuffer cbs = CharBuffer.allocate(100);
         cbs.put(toSupplementaries("fooXandXboo"));
         cbs.flip();
         result = patternX.split(cbs);
-        assertEquals(result[0], toSupplementaries("foo"));
-        assertEquals(result[1], toSupplementaries("and"));
-        assertEquals(result[2], toSupplementaries("boo"));
+        ValueAssertions.assertValueEquals(result[0], toSupplementaries("foo"));
+        ValueAssertions.assertValueEquals(result[1], toSupplementaries("and"));
+        ValueAssertions.assertValueEquals(result[2], toSupplementaries("boo"));
 
         String source = "0123456789";
         for (int limit=-2; limit<3; limit++) {
@@ -1575,17 +1569,17 @@ public class RegExTest {
 
                 if ((limit == 0) && (x == 9)) {
                     // expected dropping of ""
-                    assertEquals(result.length, 1);
-                    assertEquals(result[0], "012345678");
+                    ValueAssertions.assertValueEquals(result.length, 1);
+                    ValueAssertions.assertValueEquals(result[0], "012345678");
                 } else {
-                    assertEquals(result.length, expectedLength);
+                    ValueAssertions.assertValueEquals(result.length, expectedLength);
 
                     if (!result[0].equals(source.substring(0,x))) {
-                        assertEquals(limit, 1);
-                        assertEquals(result[0], source.substring(0,10));
+                        ValueAssertions.assertValueEquals(limit, 1);
+                        ValueAssertions.assertValueEquals(result[0], source.substring(0,10));
                     }
                     if (expectedLength > 1) { // Check segment 2
-                        assertEquals(result[1], source.substring(x+1,10));
+                        ValueAssertions.assertValueEquals(result[1], source.substring(x+1,10));
                     }
                 }
             }
@@ -1593,15 +1587,15 @@ public class RegExTest {
         // Check the case for no match found
         for (int limit=-2; limit<3; limit++) {
             result = source.split("e", limit);
-            assertEquals(result.length, 1);
-            assertEquals(result[0], source);
+            ValueAssertions.assertValueEquals(result.length, 1);
+            ValueAssertions.assertValueEquals(result[0], source);
         }
         // Check the case for limit == 0, source = "";
         // split() now returns 0-length for empty source "" see #6559590
         source = "";
         result = source.split("e", 0);
-        assertEquals(result.length, 1);
-        assertEquals(result[0], source);
+        ValueAssertions.assertValueEquals(result.length, 1);
+        ValueAssertions.assertValueEquals(result[0], source);
 
         // Check both split() and splitAsStraem(), especially for zero-lenth
         // input and zero-lenth match cases
@@ -1653,9 +1647,9 @@ public class RegExTest {
         };
         for (int i = 0; i < input.length; i++) {
             pattern = Pattern.compile(input[i][0]);
-            assertTrue(Arrays.equals(pattern.split(input[i][1]), expected[i]));
+            Assertions.assertTrue(Arrays.equals(pattern.split(input[i][1]), expected[i]));
 
-            assertFalse(input[i][1].length() > 0 &&  // splitAsStream() return empty resulting
+            Assertions.assertFalse(input[i][1].length() > 0 &&  // splitAsStream() return empty resulting
                                              // array for zero-length input for now
                 !Arrays.equals(pattern.splitAsStream(input[i][1]).toArray(),
                                expected[i]));
@@ -1666,22 +1660,22 @@ public class RegExTest {
     public  void negationTest() {
         Pattern pattern = Pattern.compile("[\\[@^]+");
         Matcher matcher = pattern.matcher("@@@@[[[[^^^^");
-        assertTrue(matcher.find());
-        assertEquals(matcher.group(0), "@@@@[[[[^^^^");
+        Assertions.assertTrue(matcher.find());
+        ValueAssertions.assertValueEquals(matcher.group(0), "@@@@[[[[^^^^");
 
         pattern = Pattern.compile("[@\\[^]+");
         matcher = pattern.matcher("@@@@[[[[^^^^");
-        assertTrue(matcher.find());
-        assertEquals(matcher.group(0), "@@@@[[[[^^^^");
+        Assertions.assertTrue(matcher.find());
+        ValueAssertions.assertValueEquals(matcher.group(0), "@@@@[[[[^^^^");
 
         pattern = Pattern.compile("[@\\[^@]+");
         matcher = pattern.matcher("@@@@[[[[^^^^");
-        assertTrue(matcher.find());
-        assertEquals(matcher.group(0), "@@@@[[[[^^^^");
+        Assertions.assertTrue(matcher.find());
+        ValueAssertions.assertValueEquals(matcher.group(0), "@@@@[[[[^^^^");
 
         pattern = Pattern.compile("\\)");
         matcher = pattern.matcher("xxx)xxx");
-        assertTrue(matcher.find());
+        Assertions.assertTrue(matcher.find());
     }
 
     @org.junit.jupiter.api.Test
@@ -1700,25 +1694,25 @@ public class RegExTest {
     public  void octalTest() {
         Pattern pattern = Pattern.compile("\\u0007");
         Matcher matcher = pattern.matcher("\u0007");
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
         pattern = Pattern.compile("\\07");
         matcher = pattern.matcher("\u0007");
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
         pattern = Pattern.compile("\\007");
         matcher = pattern.matcher("\u0007");
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
         pattern = Pattern.compile("\\0007");
         matcher = pattern.matcher("\u0007");
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
         pattern = Pattern.compile("\\040");
         matcher = pattern.matcher("\u0020");
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
         pattern = Pattern.compile("\\0403");
         matcher = pattern.matcher("\u00203");
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
         pattern = Pattern.compile("\\0103");
         matcher = pattern.matcher("\u0043");
-        assertTrue(matcher.matches());
+        Assertions.assertTrue(matcher.matches());
     }
 
     @org.junit.jupiter.api.Test
@@ -1733,7 +1727,7 @@ public class RegExTest {
                 patternToBe.append((char)(97 + i%26));
             Pattern.compile(patternToBe.toString());
         } catch (PatternSyntaxException e) {
-            fail();
+            Assertions.fail();
         }
 
         // Supplementary character test
@@ -1748,7 +1742,7 @@ public class RegExTest {
                                                      + 97 + i%26));
             Pattern.compile(patternToBe.toString());
         } catch (PatternSyntaxException e) {
-            fail();
+            Assertions.fail();
         }
     }
 
@@ -1759,22 +1753,22 @@ public class RegExTest {
         check(matcher, "testing");
 
         matcher.reset("testing");
-        assertTrue(matcher.lookingAt());
-        assertEquals(matcher.group(0), "testing");
+        Assertions.assertTrue(matcher.lookingAt());
+        ValueAssertions.assertValueEquals(matcher.group(0), "testing");
 
         matcher.reset("testing");
-        assertTrue(matcher.matches());
-        assertEquals(matcher.group(0), "testing");
+        Assertions.assertTrue(matcher.matches());
+        ValueAssertions.assertValueEquals(matcher.group(0), "testing");
 
         pattern = Pattern.compile("(tes)ting");
         matcher = pattern.matcher("testing");
-        assertTrue(matcher.lookingAt());
-        assertEquals(matcher.group(0), "testing");
+        Assertions.assertTrue(matcher.lookingAt());
+        ValueAssertions.assertValueEquals(matcher.group(0), "testing");
 
         pattern = Pattern.compile("^(tes)ting");
         matcher = pattern.matcher("testing");
-        assertTrue(matcher.matches());
-        assertEquals(matcher.group(0), "testing");
+        Assertions.assertTrue(matcher.matches());
+        ValueAssertions.assertValueEquals(matcher.group(0), "testing");
 
         // Supplementary character test
         pattern = Pattern.compile(toSupplementaries("(tes)ting"));
@@ -1782,23 +1776,23 @@ public class RegExTest {
         check(matcher, toSupplementaries("testing"));
 
         matcher.reset(toSupplementaries("testing"));
-        assertTrue(matcher.lookingAt());
-        assertEquals(matcher.group(0), toSupplementaries("testing"));
+        Assertions.assertTrue(matcher.lookingAt());
+        ValueAssertions.assertValueEquals(matcher.group(0), toSupplementaries("testing"));
 
         matcher.reset(toSupplementaries("testing"));
-        assertTrue(matcher.matches());
-        assertEquals(matcher.group(0), toSupplementaries("testing"));
+        Assertions.assertTrue(matcher.matches());
+        ValueAssertions.assertValueEquals(matcher.group(0), toSupplementaries("testing"));
 
         pattern = Pattern.compile(toSupplementaries("(tes)ting"));
         matcher = pattern.matcher(toSupplementaries("testing"));
-        assertTrue(matcher.lookingAt());
-        assertEquals(matcher.group(0), toSupplementaries("testing"));
+        Assertions.assertTrue(matcher.lookingAt());
+        ValueAssertions.assertValueEquals(matcher.group(0), toSupplementaries("testing"));
 
         pattern = Pattern.compile(toSupplementaries("^(tes)ting"));
         matcher = pattern.matcher(toSupplementaries("testing"));
 
-        assertTrue(matcher.matches());
-        assertEquals(matcher.group(0), toSupplementaries("testing"));
+        Assertions.assertTrue(matcher.matches());
+        ValueAssertions.assertValueEquals(matcher.group(0), toSupplementaries("testing"));
     }
 
     @org.junit.jupiter.api.Test
@@ -1807,19 +1801,19 @@ public class RegExTest {
         Matcher m = p.matcher("zzzzblahzzzzzblah");
         boolean result = m.find(2);
 
-        assertTrue(result);
+        Assertions.assertTrue(result);
 
         final Pattern p2 = Pattern.compile("$");
         final Matcher m2 = p2.matcher("1234567890");
         result = m2.find(10);
-        assertTrue(result);
-        assertThrows(IndexOutOfBoundsException.class, () -> m2.find(11));
+        Assertions.assertTrue(result);
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> m2.find(11));
 
         // Supplementary character test
         p = Pattern.compile(toSupplementaries("blah"));
         m = p.matcher(toSupplementaries("zzzzblahzzzzzblah"));
         result = m.find(2);
-        assertTrue(result);
+        Assertions.assertTrue(result);
     }
 
     @org.junit.jupiter.api.Test
@@ -1829,26 +1823,26 @@ public class RegExTest {
 
         // Should find empty pattern at beginning of input
         boolean result = m.find();
-        assertTrue(result);
-        assertEquals(m.start(), 0);
+        Assertions.assertTrue(result);
+        ValueAssertions.assertValueEquals(m.start(), 0);
 
         // Should not match entire input if input is not empty
         m.reset();
         result = m.matches();
-        assertFalse(result);
+        Assertions.assertFalse(result);
 
-        assertThrows(IllegalStateException.class, () -> m.start(0));
+        Assertions.assertThrows(IllegalStateException.class, () -> m.start(0));
 
         // Should match entire input if input is empty
         m.reset("");
         result = m.matches();
-        assertTrue(result);
+        Assertions.assertTrue(result);
 
         result = Pattern.matches("", "");
-        assertTrue(result);
+        Assertions.assertTrue(result);
 
         result = Pattern.matches("", "foo");
-        assertFalse(result);
+        Assertions.assertFalse(result);
     }
 
     @org.junit.jupiter.api.Test
@@ -1889,7 +1883,7 @@ public class RegExTest {
         */
         int flags = Pattern.UNICODE_CASE | Pattern.CASE_INSENSITIVE;
         pattern = Pattern.compile("[sik\u00c5]+", flags);
-        assertTrue(pattern.matcher("\u017f\u0130\u0131\u212a\u212b").matches());
+        Assertions.assertTrue(pattern.matcher("\u017f\u0130\u0131\u212a\u212b").matches());
 
     }
 
@@ -1906,12 +1900,12 @@ public class RegExTest {
         check(matcher, "");
         check(matcher, "g");
         check(matcher, "");
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
 
         pattern = Pattern.compile("^\\w*");
         matcher = pattern.matcher("a#bc#def##g");
         check(matcher, "a");
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
 
         pattern = Pattern.compile("\\w");
         matcher = pattern.matcher("abc##x");
@@ -1919,44 +1913,44 @@ public class RegExTest {
         check(matcher, "b");
         check(matcher, "c");
         check(matcher, "x");
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
 
         pattern = Pattern.compile("^\\w");
         matcher = pattern.matcher("abc##x");
         check(matcher, "a");
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
 
         pattern = Pattern.compile("\\A\\p{Alpha}{3}");
         matcher = pattern.matcher("abcdef-ghi\njklmno");
         check(matcher, "abc");
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
 
         pattern = Pattern.compile("^\\p{Alpha}{3}", Pattern.MULTILINE);
         matcher = pattern.matcher("abcdef-ghi\njklmno");
         check(matcher, "abc");
         check(matcher, "jkl");
-        assertFalse(matcher.find());
+        Assertions.assertFalse(matcher.find());
 
         pattern = Pattern.compile("^", Pattern.MULTILINE);
         matcher = pattern.matcher("this is some text");
         String result = matcher.replaceAll("X");
-        assertEquals(result, "Xthis is some text");
+        ValueAssertions.assertValueEquals(result, "Xthis is some text");
 
         pattern = Pattern.compile("^");
         matcher = pattern.matcher("this is some text");
         result = matcher.replaceAll("X");
-        assertEquals(result, "Xthis is some text");
+        ValueAssertions.assertValueEquals(result, "Xthis is some text");
 
         pattern = Pattern.compile("^", Pattern.MULTILINE | Pattern.UNIX_LINES);
         matcher = pattern.matcher("this is some text\n");
         result = matcher.replaceAll("X");
-        assertEquals(result, "Xthis is some text\n");
+        ValueAssertions.assertValueEquals(result, "Xthis is some text\n");
     }
 
     @org.junit.jupiter.api.Test
     public  void groupCaptureTest() {
         // Independent group
-        assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
                     Pattern pattern = Pattern.compile("x+(?>y+)z+");
                     Matcher matcher = pattern.matcher("xxxyyyzzz");
                     matcher.find();
@@ -1964,7 +1958,7 @@ public class RegExTest {
        });
 
         // Pure group
-        assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             Pattern pattern = Pattern.compile("x+(?:y+)z+");
             Matcher matcher = pattern.matcher("xxxyyyzzz");
             matcher.find();
@@ -1973,7 +1967,7 @@ public class RegExTest {
 
         // Supplementary character tests
         // Independent group
-        assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             Pattern pattern = Pattern.compile(toSupplementaries("x+(?>y+)z+"));
             Matcher matcher = pattern.matcher(toSupplementaries("xxxyyyzzz"));
             matcher.find();
@@ -1981,7 +1975,7 @@ public class RegExTest {
         });
 
         // Pure group
-        assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             Pattern pattern = Pattern.compile(toSupplementaries("x+(?:y+)z+"));
             Matcher matcher = pattern.matcher(toSupplementaries("xxxyyyzzz"));
             matcher.find();
@@ -2104,63 +2098,63 @@ public class RegExTest {
         Matcher m = p.matcher("blah1\r\nblah2");
         m.find();
         m.find();
-        assertEquals(m.group(), "blah2");
+        ValueAssertions.assertValueEquals(m.group(), "blah2");
 
         m.reset("blah1\n\rblah2");
         m.find();
         m.find();
         m.find();
-        assertEquals(m.group(), "blah2");
+        ValueAssertions.assertValueEquals(m.group(), "blah2");
 
         // Test behavior of $ with \r\n at end of input
         p = Pattern.compile(".+$");
         m = p.matcher("blah1\r\n");
-        assertTrue(m.find());
-        assertEquals(m.group(), "blah1");
-        assertFalse(m.find());
+        Assertions.assertTrue(m.find());
+        ValueAssertions.assertValueEquals(m.group(), "blah1");
+        Assertions.assertFalse(m.find());
 
         // Test behavior of $ with \r\n at end of input in multiline
         p = Pattern.compile(".+$", Pattern.MULTILINE);
         m = p.matcher("blah1\r\n");
-        assertTrue(m.find());
-        assertFalse(m.find());
+        Assertions.assertTrue(m.find());
+        Assertions.assertFalse(m.find());
 
         // Test for $ recognition of \u0085 for bug 4527731
         p = Pattern.compile(".+$", Pattern.MULTILINE);
         m = p.matcher("blah1\u0085");
-        assertTrue(m.find());
+        Assertions.assertTrue(m.find());
 
         // Supplementary character test
         p = Pattern.compile("^.*$", Pattern.MULTILINE);
         m = p.matcher(toSupplementaries("blah1\r\nblah2"));
         m.find();
         m.find();
-        assertEquals(m.group(), toSupplementaries("blah2"));
+        ValueAssertions.assertValueEquals(m.group(), toSupplementaries("blah2"));
 
         m.reset(toSupplementaries("blah1\n\rblah2"));
         m.find();
         m.find();
         m.find();
 
-        assertEquals(m.group(), toSupplementaries("blah2"));
+        ValueAssertions.assertValueEquals(m.group(), toSupplementaries("blah2"));
 
         // Test behavior of $ with \r\n at end of input
         p = Pattern.compile(".+$");
         m = p.matcher(toSupplementaries("blah1\r\n"));
-        assertTrue(m.find());
-        assertEquals(m.group(), toSupplementaries("blah1"));
-        assertFalse(m.find());
+        Assertions.assertTrue(m.find());
+        ValueAssertions.assertValueEquals(m.group(), toSupplementaries("blah1"));
+        Assertions.assertFalse(m.find());
 
         // Test behavior of $ with \r\n at end of input in multiline
         p = Pattern.compile(".+$", Pattern.MULTILINE);
         m = p.matcher(toSupplementaries("blah1\r\n"));
-        assertTrue(m.find());
-        assertFalse(m.find());
+        Assertions.assertTrue(m.find());
+        Assertions.assertFalse(m.find());
 
         // Test for $ recognition of \u0085 for bug 4527731
         p = Pattern.compile(".+$", Pattern.MULTILINE);
         m = p.matcher(toSupplementaries("blah1\u0085"));
-        assertTrue(m.find());
+        Assertions.assertTrue(m.find());
     }
 
     /**
@@ -2171,23 +2165,23 @@ public class RegExTest {
         Pattern p = Pattern.compile("(ab)(c*)");
         Matcher m = p.matcher("abccczzzabcczzzabccc");
 
-        assertTrue(m.lookingAt());
+        Assertions.assertTrue(m.lookingAt());
 
-        assertEquals(m.group(), m.group(0));
+        ValueAssertions.assertValueEquals(m.group(), m.group(0));
 
         m = p.matcher("zzzabccczzzabcczzzabccczzz");
-        assertFalse(m.lookingAt());
+        Assertions.assertFalse(m.lookingAt());
 
         // Supplementary character test
         p = Pattern.compile(toSupplementaries("(ab)(c*)"));
         m = p.matcher(toSupplementaries("abccczzzabcczzzabccc"));
 
-        assertTrue(m.lookingAt());
+        Assertions.assertTrue(m.lookingAt());
 
-        assertEquals(m.group(), m.group(0));
+        ValueAssertions.assertValueEquals(m.group(), m.group(0));
 
         m = p.matcher(toSupplementaries("zzzabccczzzabcczzzabccczzz"));
-        assertFalse(m.lookingAt());
+        Assertions.assertFalse(m.lookingAt());
     }
 
     /**
@@ -2198,39 +2192,39 @@ public class RegExTest {
         // matches()
         Pattern p = Pattern.compile("ulb(c*)");
         Matcher m = p.matcher("ulbcccccc");
-        assertTrue(m.matches());
+        Assertions.assertTrue(m.matches());
 
         // find() but not matches()
         m.reset("zzzulbcccccc");
-        assertFalse(m.matches());
+        Assertions.assertFalse(m.matches());
 
         // lookingAt() but not matches()
         m.reset("ulbccccccdef");
-        assertFalse(m.matches());
+        Assertions.assertFalse(m.matches());
 
         // matches()
         p = Pattern.compile("a|ad");
         m = p.matcher("ad");
-        assertTrue(m.matches());
+        Assertions.assertTrue(m.matches());
 
         // Supplementary character test
         // matches()
         p = Pattern.compile(toSupplementaries("ulb(c*)"));
         m = p.matcher(toSupplementaries("ulbcccccc"));
-        assertTrue(m.matches());
+        Assertions.assertTrue(m.matches());
 
         // find() but not matches()
         m.reset(toSupplementaries("zzzulbcccccc"));
-        assertFalse(m.matches());
+        Assertions.assertFalse(m.matches());
 
         // lookingAt() but not matches()
         m.reset(toSupplementaries("ulbccccccdef"));
-        assertFalse(m.matches());
+        Assertions.assertFalse(m.matches());
 
         // matches()
         p = Pattern.compile(toSupplementaries("a|ad"));
         m = p.matcher(toSupplementaries("ad"));
-        assertTrue(m.matches());
+        Assertions.assertTrue(m.matches());
     }
 
     /**
@@ -2239,28 +2233,28 @@ public class RegExTest {
     @org.junit.jupiter.api.Test
     public  void patternMatchesTest() {
         // matches()
-        assertTrue(Pattern.matches(toSupplementaries("ulb(c*)"),
+        Assertions.assertTrue(Pattern.matches(toSupplementaries("ulb(c*)"),
                                     toSupplementaries("ulbcccccc")));
 
         // find() but not matches()
-        assertFalse(Pattern.matches(toSupplementaries("ulb(c*)"),
+        Assertions.assertFalse(Pattern.matches(toSupplementaries("ulb(c*)"),
                                     toSupplementaries("zzzulbcccccc")));
 
         // lookingAt() but not matches()
-        assertFalse(Pattern.matches(toSupplementaries("ulb(c*)"),
+        Assertions.assertFalse(Pattern.matches(toSupplementaries("ulb(c*)"),
                                    toSupplementaries("ulbccccccdef")));
 
         // Supplementary character test
         // matches()
-        assertTrue(Pattern.matches(toSupplementaries("ulb(c*)"),
+        Assertions.assertTrue(Pattern.matches(toSupplementaries("ulb(c*)"),
                                    toSupplementaries("ulbcccccc")));
 
         // find() but not matches()
-        assertFalse(Pattern.matches(toSupplementaries("ulb(c*)"),
+        Assertions.assertFalse(Pattern.matches(toSupplementaries("ulb(c*)"),
                                     toSupplementaries("zzzulbcccccc")));
 
         // lookingAt() but not matches()
-        assertFalse(Pattern.matches(toSupplementaries("ulb(c*)"),
+        Assertions.assertFalse(Pattern.matches(toSupplementaries("ulb(c*)"),
                                     toSupplementaries("ulbccccccdef")));
     }
 
@@ -2274,37 +2268,37 @@ public class RegExTest {
         // Decomposed char outside char classes
         Pattern p = Pattern.compile("testa\u030a", Pattern.CANON_EQ);
         Matcher m = p.matcher("test\u00e5");
-        assertTrue(m.matches());
+        Assertions.assertTrue(m.matches());
 
         m.reset("testa\u030a");
-        assertTrue(m.matches());
+        Assertions.assertTrue(m.matches());
 
         // Composed char outside char classes
         p = Pattern.compile("test\u00e5", Pattern.CANON_EQ);
         m = p.matcher("test\u00e5");
-        assertTrue(m.matches());
+        Assertions.assertTrue(m.matches());
 
         m.reset("testa\u030a");
-        assertTrue(m.find());
+        Assertions.assertTrue(m.find());
 
         // Decomposed char inside a char class
         p = Pattern.compile("test[abca\u030a]", Pattern.CANON_EQ);
         m = p.matcher("test\u00e5");
-        assertTrue(m.find());
+        Assertions.assertTrue(m.find());
 
         m.reset("testa\u030a");
-        assertTrue(m.find());
+        Assertions.assertTrue(m.find());
 
         // Composed char inside a char class
         p = Pattern.compile("test[abc\u00e5def\u00e0]", Pattern.CANON_EQ);
         m = p.matcher("test\u00e5");
-        assertTrue(m.find());
+        Assertions.assertTrue(m.find());
 
         m.reset("testa\u0300");
-        assertTrue(m.find());
+        Assertions.assertTrue(m.find());
 
         m.reset("testa\u030a");
-        assertTrue(m.find());
+        Assertions.assertTrue(m.find());
 
         // Marks that cannot legally change order and be equivalent
         p = Pattern.compile("testa\u0308\u0300", Pattern.CANON_EQ);
@@ -2414,7 +2408,7 @@ public class RegExTest {
             boolean ret = isFind ? Pattern.compile(pn, Pattern.CANON_EQ).matcher(tt).find()
                                  : Pattern.compile(pn, Pattern.CANON_EQ).matcher(tt).matches();
             if (ret != expected) {
-                fail("pn: " + pn + "\ntt: " + tt + "\nexpected: " + expected + "\nret: " + ret);
+                Assertions.fail("pn: " + pn + "\ntt: " + tt + "\nexpected: " + expected + "\nret: " + ret);
             }
         }
     }
@@ -2427,31 +2421,31 @@ public class RegExTest {
         // Global substitution with a literal
         Pattern p = Pattern.compile("(ab)(c*)");
         Matcher m = p.matcher("abccczzzabcczzzabccc");
-        assertEquals(m.replaceAll("test"), "testzzztestzzztest");
+        ValueAssertions.assertValueEquals(m.replaceAll("test"), "testzzztestzzztest");
 
         m.reset("zzzabccczzzabcczzzabccczzz");
-        assertEquals(m.replaceAll("test"), "zzztestzzztestzzztestzzz");
+        ValueAssertions.assertValueEquals(m.replaceAll("test"), "zzztestzzztestzzztestzzz");
 
         // Global substitution with groups
         m.reset("zzzabccczzzabcczzzabccczzz");
         String result = m.replaceAll("$1");
-        assertEquals(result, "zzzabzzzabzzzabzzz");
+        ValueAssertions.assertValueEquals(result, "zzzabzzzabzzzabzzz");
 
         // Supplementary character test
         // Global substitution with a literal
         p = Pattern.compile(toSupplementaries("(ab)(c*)"));
         m = p.matcher(toSupplementaries("abccczzzabcczzzabccc"));
-        assertEquals(m.replaceAll(toSupplementaries("test")),
+        ValueAssertions.assertValueEquals(m.replaceAll(toSupplementaries("test")),
                                   toSupplementaries("testzzztestzzztest"));
 
         m.reset(toSupplementaries("zzzabccczzzabcczzzabccczzz"));
-        assertEquals(m.replaceAll(toSupplementaries("test")),
+        ValueAssertions.assertValueEquals(m.replaceAll(toSupplementaries("test")),
                               toSupplementaries("zzztestzzztestzzztestzzz"));
 
         // Global substitution with groups
         m.reset(toSupplementaries("zzzabccczzzabcczzzabccczzz"));
         result = m.replaceAll("$1");
-        assertEquals(result,toSupplementaries("zzzabzzzabzzzabzzz"));
+        ValueAssertions.assertValueEquals(result,toSupplementaries("zzzabzzzabzzzabzzz"));
     }
 
     /**
@@ -2466,14 +2460,14 @@ public class RegExTest {
         final Matcher m = p.matcher(blah);
         final StringBuffer result = new StringBuffer();
 
-        assertThrows(IllegalStateException.class, () -> m.appendReplacement(result, "blech"));
+        Assertions.assertThrows(IllegalStateException.class, () -> m.appendReplacement(result, "blech"));
 
         m.find();
         m.appendReplacement(result, "blech");
-        assertEquals(result.toString(), "zzzblech");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzblech");
 
         m.appendTail(result);
-        assertEquals(result.toString(), "zzzblechzzz");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzblechzzz");
 
     }
 
@@ -2484,13 +2478,13 @@ public class RegExTest {
         final Pattern p = Pattern.compile("(ab)(cd)*");
         final Matcher m = p.matcher(blah);
         final StringBuffer result = new StringBuffer();
-        assertThrows(IllegalStateException.class, () -> m.appendReplacement(result, "$1"));
+        Assertions.assertThrows(IllegalStateException.class, () -> m.appendReplacement(result, "$1"));
         m.find();
         m.appendReplacement(result, "$1");
-        assertEquals(result.toString(), "zzzab");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzab");
 
         m.appendTail(result);
-        assertEquals(result.toString(), "zzzabzzz");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzabzzz");
     }
 
     @org.junit.jupiter.api.Test
@@ -2500,13 +2494,13 @@ public class RegExTest {
         final Pattern p = Pattern.compile("(ab)(cd)*(ef)");
         final Matcher m = p.matcher(blah);
         final StringBuffer result = new StringBuffer();
-        assertThrows(IllegalStateException.class, () -> m.appendReplacement(result, "$1w$2w$3"));
+        Assertions.assertThrows(IllegalStateException.class, () -> m.appendReplacement(result, "$1w$2w$3"));
         m.find();
         m.appendReplacement(result, "$1w$2w$3");
-        assertEquals(result.toString(), "zzzabwcdwef");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzabwcdwef");
 
         m.appendTail(result);
-        assertEquals(result.toString(), "zzzabwcdwefzzz");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzabwcdwefzzz");
 
     }
 
@@ -2518,19 +2512,19 @@ public class RegExTest {
         final Pattern p = Pattern.compile("(ab)(cd*)");
         final Matcher m = p.matcher(blah);
         final StringBuffer result = new StringBuffer();
-        assertThrows(IllegalStateException.class, () -> m.appendReplacement(result, "$1"));
+        Assertions.assertThrows(IllegalStateException.class, () -> m.appendReplacement(result, "$1"));
 
         m.find();
         m.appendReplacement(result, "$1");
-        assertEquals(result.toString(), "zzzab");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzab");
 
         m.find();
         m.find();
         m.appendReplacement(result, "$2");
-        assertEquals(result.toString(), "zzzabzzzabcddzzzcd");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzabzzzabcddzzzcd");
 
         m.appendTail(result);
-        assertEquals(result.toString(), "zzzabzzzabcddzzzcdzzz");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzabzzzabcddzzzcdzzz");
 
 
     }
@@ -2544,10 +2538,10 @@ public class RegExTest {
         StringBuffer result = new StringBuffer();
         m.find();
         m.appendReplacement(result, "$1w\\$2w$3");
-        assertEquals(result.toString(), "zzzabw$2wef");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzabw$2wef");
 
         m.appendTail(result);
-        assertEquals(result.toString(), "zzzabw$2wefzzz");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzabw$2wefzzz");
     }
 
     @org.junit.jupiter.api.Test
@@ -2558,7 +2552,7 @@ public class RegExTest {
         final Matcher m = p.matcher(blah);
         final StringBuffer result = new StringBuffer();
         m.find();
-        assertThrows(IndexOutOfBoundsException.class,
+        Assertions.assertThrows(IndexOutOfBoundsException.class,
                 () -> m.appendReplacement(result, "$1w$5w$3"));
     }
 
@@ -2572,7 +2566,7 @@ public class RegExTest {
         StringBuffer result = new StringBuffer();
         m.find();
         m.appendReplacement(result, "$1w$11w$3");
-        assertEquals(result.toString(), "zzz1w11w3");
+        ValueAssertions.assertValueEquals(result.toString(), "zzz1w11w3");
 
     }
 
@@ -2585,7 +2579,7 @@ public class RegExTest {
         StringBuffer result = new StringBuffer();
         m.find();
         m.appendReplacement(result, "$1w$15w$3");
-        assertEquals(result.toString(), "zzzabwab5wef");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzabwab5wef");
     }
 
     @org.junit.jupiter.api.Test
@@ -2596,14 +2590,14 @@ public class RegExTest {
         final Pattern p = Pattern.compile(toSupplementaries("blah"));
         final Matcher m = p.matcher(blah);
         final StringBuffer result = new StringBuffer();
-        assertThrows(IllegalStateException.class,
+        Assertions.assertThrows(IllegalStateException.class,
                 () -> m.appendReplacement(result, toSupplementaries("blech")));
         m.find();
         m.appendReplacement(result, toSupplementaries("blech"));
-        assertEquals(result.toString(), toSupplementaries("zzzblech"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzblech"));
 
         m.appendTail(result);
-        assertEquals(result.toString(), toSupplementaries("zzzblechzzz"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzblechzzz"));
     }
 
     @org.junit.jupiter.api.Test
@@ -2613,14 +2607,14 @@ public class RegExTest {
         final Pattern p = Pattern.compile(toSupplementaries("(ab)(cd)*"));
         final Matcher m = p.matcher(blah);
         final StringBuffer result = new StringBuffer();
-        assertThrows(IllegalStateException.class,
+        Assertions.assertThrows(IllegalStateException.class,
                 () -> m.appendReplacement(result, "$1"));
         m.find();
         m.appendReplacement(result, "$1");
-        assertEquals(result.toString(), toSupplementaries("zzzab"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzab"));
 
         m.appendTail(result);
-        assertEquals(result.toString(), toSupplementaries("zzzabzzz"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzabzzz"));
     }
 
     @org.junit.jupiter.api.Test
@@ -2630,15 +2624,15 @@ public class RegExTest {
         final Pattern p = Pattern.compile(toSupplementaries("(ab)(cd)*(ef)"));
         final Matcher m = p.matcher(blah);
         final StringBuffer result = new StringBuffer();
-        assertThrows(IllegalStateException.class,
+        Assertions.assertThrows(IllegalStateException.class,
                 () -> m.appendReplacement(result, toSupplementaries("$1w$2w$3")));
 
         m.find();
         m.appendReplacement(result, toSupplementaries("$1w$2w$3"));
-        assertEquals(result.toString(), toSupplementaries("zzzabwcdwef"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzabwcdwef"));
 
         m.appendTail(result);
-        assertEquals(result.toString(), toSupplementaries("zzzabwcdwefzzz"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzabwcdwefzzz"));
     }
 
     @org.junit.jupiter.api.Test
@@ -2649,20 +2643,20 @@ public class RegExTest {
         final Pattern p = Pattern.compile(toSupplementaries("(ab)(cd*)"));
         final Matcher m = p.matcher(blah);
         final StringBuffer result = new StringBuffer();
-        assertThrows(IllegalStateException.class, () ->
+        Assertions.assertThrows(IllegalStateException.class, () ->
             m.appendReplacement(result, "$1"));
 
         m.find();
         m.appendReplacement(result, "$1");
-        assertEquals(result.toString(), toSupplementaries("zzzab"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzab"));
 
         m.find();
         m.find();
         m.appendReplacement(result, "$2");
-        assertEquals(result.toString(), toSupplementaries("zzzabzzzabcddzzzcd"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzabzzzabcddzzzcd"));
 
         m.appendTail(result);
-        assertEquals(result.toString(), toSupplementaries("zzzabzzzabcddzzzcdzzz"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzabzzzabcddzzzcdzzz"));
     }
 
     @org.junit.jupiter.api.Test
@@ -2674,10 +2668,10 @@ public class RegExTest {
         StringBuffer result = new StringBuffer();
         m.find();
         m.appendReplacement(result, toSupplementaries("$1w\\$2w$3"));
-        assertEquals(result.toString(), toSupplementaries("zzzabw$2wef"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzabw$2wef"));
 
         m.appendTail(result);
-        assertEquals(result.toString(), toSupplementaries("zzzabw$2wefzzz"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzabw$2wefzzz"));
     }
 
     @org.junit.jupiter.api.Test
@@ -2688,7 +2682,7 @@ public class RegExTest {
         final Matcher m = p.matcher(blah);
         final StringBuffer result = new StringBuffer();
         m.find();
-        assertThrows(IndexOutOfBoundsException.class, () ->
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
                 m.appendReplacement(result, toSupplementaries("$1w$5w$3")));
     }
 
@@ -2701,7 +2695,7 @@ public class RegExTest {
         StringBuffer result = new StringBuffer();
         m.find();
         m.appendReplacement(result, toSupplementaries("$1w$11w$3"));
-        assertEquals(result.toString(), toSupplementaries("zzz1w11w3"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzz1w11w3"));
     }
 
     @org.junit.jupiter.api.Test
@@ -2713,7 +2707,7 @@ public class RegExTest {
         StringBuffer result = new StringBuffer();
         m.find();
         m.appendReplacement(result, toSupplementaries("$1w$15w$3"));
-        assertEquals(result.toString(), toSupplementaries("zzzabwab5wef"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzabwab5wef"));
     }
 
     @org.junit.jupiter.api.Test
@@ -2724,9 +2718,9 @@ public class RegExTest {
         Matcher m = p.matcher("abcd");
         StringBuffer result = new StringBuffer();
         m.find();
-        expectThrows(IllegalArgumentException.class,
+        Assertions.assertThrows(IllegalArgumentException.class,
                 () -> m.appendReplacement(result, ("xyz$g")));
-        assertEquals(result.length(), 0);
+        ValueAssertions.assertValueEquals(result.length(), 0);
 
     }
     /**
@@ -2740,15 +2734,15 @@ public class RegExTest {
         final Pattern p = Pattern.compile("blah");
         final Matcher m = p.matcher(blah);
         final StringBuilder result = new StringBuilder();
-        assertThrows(IllegalStateException.class, () ->
+        Assertions.assertThrows(IllegalStateException.class, () ->
             m.appendReplacement(result, "blech"));
 
         m.find();
         m.appendReplacement(result, "blech");
-        assertEquals(result.toString(), "zzzblech");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzblech");
 
         m.appendTail(result);
-        assertEquals(result.toString(), "zzzblechzzz");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzblechzzz");
     }
 
     @org.junit.jupiter.api.Test
@@ -2758,14 +2752,14 @@ public class RegExTest {
         final Pattern p = Pattern.compile("(ab)(cd)*");
         final Matcher m = p.matcher(blah);
         final StringBuilder result = new StringBuilder();
-        assertThrows(IllegalStateException.class, () ->
+        Assertions.assertThrows(IllegalStateException.class, () ->
             m.appendReplacement(result, "$1"));
         m.find();
         m.appendReplacement(result, "$1");
-        assertEquals(result.toString(), "zzzab");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzab");
 
         m.appendTail(result);
-        assertEquals(result.toString(), "zzzabzzz");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzabzzz");
     }
 
     @org.junit.jupiter.api.Test
@@ -2775,15 +2769,15 @@ public class RegExTest {
         final Pattern p = Pattern.compile("(ab)(cd)*(ef)");
         final Matcher m = p.matcher(blah);
         final StringBuilder result = new StringBuilder();
-        assertThrows(IllegalStateException.class, () ->
+        Assertions.assertThrows(IllegalStateException.class, () ->
             m.appendReplacement(result, "$1w$2w$3"));
 
         m.find();
         m.appendReplacement(result, "$1w$2w$3");
-        assertEquals(result.toString(), "zzzabwcdwef");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzabwcdwef");
 
         m.appendTail(result);
-        assertEquals(result.toString(), "zzzabwcdwefzzz");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzabwcdwefzzz");
     }
 
     @org.junit.jupiter.api.Test
@@ -2794,19 +2788,19 @@ public class RegExTest {
         final Pattern p = Pattern.compile("(ab)(cd*)");
         final Matcher m = p.matcher(blah);
         final StringBuilder result = new StringBuilder();
-        assertThrows(IllegalStateException.class, () ->
+        Assertions.assertThrows(IllegalStateException.class, () ->
             m.appendReplacement(result, "$1"));
         m.find();
         m.appendReplacement(result, "$1");
-        assertEquals(result.toString(), "zzzab");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzab");
 
         m.find();
         m.find();
         m.appendReplacement(result, "$2");
-        assertEquals(result.toString(), "zzzabzzzabcddzzzcd");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzabzzzabcddzzzcd");
 
         m.appendTail(result);
-        assertEquals(result.toString(), "zzzabzzzabcddzzzcdzzz");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzabzzzabcddzzzcdzzz");
     }
 
     @org.junit.jupiter.api.Test
@@ -2818,10 +2812,10 @@ public class RegExTest {
         final StringBuilder result = new StringBuilder();
         m.find();
         m.appendReplacement(result, "$1w\\$2w$3");
-        assertEquals(result.toString(), "zzzabw$2wef");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzabw$2wef");
 
         m.appendTail(result);
-        assertEquals(result.toString(), "zzzabw$2wefzzz");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzabw$2wefzzz");
     }
 
     @org.junit.jupiter.api.Test
@@ -2832,7 +2826,7 @@ public class RegExTest {
         final Matcher m = p.matcher(blah);
         final StringBuilder result = new StringBuilder();
         m.find();
-        assertThrows(IndexOutOfBoundsException.class, () ->
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
             m.appendReplacement(result, "$1w$5w$3"));
     }
 
@@ -2845,7 +2839,7 @@ public class RegExTest {
         final StringBuilder result = new StringBuilder();
         m.find();
         m.appendReplacement(result, "$1w$11w$3");
-        assertEquals(result.toString(), "zzz1w11w3");
+        ValueAssertions.assertValueEquals(result.toString(), "zzz1w11w3");
     }
 
     @org.junit.jupiter.api.Test
@@ -2857,7 +2851,7 @@ public class RegExTest {
         final StringBuilder result = new StringBuilder();
         m.find();
         m.appendReplacement(result, "$1w$15w$3");
-        assertEquals(result.toString(), "zzzabwab5wef");
+        ValueAssertions.assertValueEquals(result.toString(), "zzzabwab5wef");
     }
 
     @org.junit.jupiter.api.Test
@@ -2868,13 +2862,13 @@ public class RegExTest {
         final Pattern p = Pattern.compile(toSupplementaries("blah"));
         final Matcher m = p.matcher(blah);
         final StringBuilder result = new StringBuilder();
-        assertThrows(IllegalStateException.class,
+        Assertions.assertThrows(IllegalStateException.class,
                 () -> m.appendReplacement(result, toSupplementaries("blech")));
         m.find();
         m.appendReplacement(result, toSupplementaries("blech"));
-        assertEquals(result.toString(), toSupplementaries("zzzblech"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzblech"));
         m.appendTail(result);
-        assertEquals(result.toString(), toSupplementaries("zzzblechzzz"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzblechzzz"));
     }
 
     @org.junit.jupiter.api.Test
@@ -2884,14 +2878,14 @@ public class RegExTest {
         final Pattern p = Pattern.compile(toSupplementaries("(ab)(cd)*"));
         final Matcher m = p.matcher(blah);
         final StringBuilder result = new StringBuilder();
-        assertThrows(IllegalStateException.class,
+        Assertions.assertThrows(IllegalStateException.class,
                 () -> m.appendReplacement(result, "$1"));
         m.find();
         m.appendReplacement(result, "$1");
-        assertEquals(result.toString(), toSupplementaries("zzzab"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzab"));
 
         m.appendTail(result);
-        assertEquals(result.toString(), toSupplementaries("zzzabzzz"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzabzzz"));
     }
 
     @org.junit.jupiter.api.Test
@@ -2901,14 +2895,14 @@ public class RegExTest {
         final Pattern p = Pattern.compile(toSupplementaries("(ab)(cd)*(ef)"));
         final Matcher m = p.matcher(blah);
         final StringBuilder result = new StringBuilder();
-        assertThrows(IllegalStateException.class, () ->
+        Assertions.assertThrows(IllegalStateException.class, () ->
             m.appendReplacement(result, toSupplementaries("$1w$2w$3")));
         m.find();
         m.appendReplacement(result, toSupplementaries("$1w$2w$3"));
-        assertEquals(result.toString(), toSupplementaries("zzzabwcdwef"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzabwcdwef"));
 
         m.appendTail(result);
-        assertEquals(result.toString(), toSupplementaries("zzzabwcdwefzzz"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzabwcdwefzzz"));
     }
 
     @org.junit.jupiter.api.Test
@@ -2919,19 +2913,19 @@ public class RegExTest {
         final Pattern p = Pattern.compile(toSupplementaries("(ab)(cd*)"));
         final Matcher m = p.matcher(blah);
         final StringBuilder result = new StringBuilder();
-        assertThrows(IllegalStateException.class, () ->
+        Assertions.assertThrows(IllegalStateException.class, () ->
                 m.appendReplacement(result, "$1"));
         m.find();
         m.appendReplacement(result, "$1");
-        assertEquals(result.toString(), toSupplementaries("zzzab"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzab"));
 
         m.find();
         m.find();
         m.appendReplacement(result, "$2");
-        assertEquals(result.toString(), toSupplementaries("zzzabzzzabcddzzzcd"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzabzzzabcddzzzcd"));
 
         m.appendTail(result);
-        assertEquals(result.toString(), toSupplementaries("zzzabzzzabcddzzzcdzzz"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzabzzzabcddzzzcdzzz"));
     }
 
     @org.junit.jupiter.api.Test
@@ -2943,10 +2937,10 @@ public class RegExTest {
         final StringBuilder result = new StringBuilder();
         m.find();
         m.appendReplacement(result, toSupplementaries("$1w\\$2w$3"));
-        assertEquals(result.toString(), toSupplementaries("zzzabw$2wef"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzabw$2wef"));
 
         m.appendTail(result);
-        assertEquals(result.toString(), toSupplementaries("zzzabw$2wefzzz"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzabw$2wefzzz"));
     }
 
     @org.junit.jupiter.api.Test
@@ -2957,7 +2951,7 @@ public class RegExTest {
         final Matcher m = p.matcher(blah);
         final StringBuilder result = new StringBuilder();
         m.find();
-        assertThrows(IndexOutOfBoundsException.class, () ->
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
             m.appendReplacement(result, toSupplementaries("$1w$5w$3")));
     }
 
@@ -2970,7 +2964,7 @@ public class RegExTest {
         final StringBuilder result = new StringBuilder();
         m.find();
         m.appendReplacement(result, toSupplementaries("$1w$11w$3"));
-        assertEquals(result.toString(), toSupplementaries("zzz1w11w3"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzz1w11w3"));
     }
 
     @org.junit.jupiter.api.Test
@@ -2982,7 +2976,7 @@ public class RegExTest {
         final StringBuilder result = new StringBuilder();
         m.find();
         m.appendReplacement(result, toSupplementaries("$1w$15w$3"));
-        assertEquals(result.toString(), toSupplementaries("zzzabwab5wef"));
+        ValueAssertions.assertValueEquals(result.toString(), toSupplementaries("zzzabwab5wef"));
     }
 
     @org.junit.jupiter.api.Test
@@ -2993,9 +2987,9 @@ public class RegExTest {
         final Matcher m = p.matcher("abcd");
         final StringBuilder result = new StringBuilder();
         m.find();
-        assertThrows(IllegalArgumentException.class, () ->
+        Assertions.assertThrows(IllegalArgumentException.class, () ->
             m.appendReplacement(result, ("xyz$g")));
-        assertEquals(result.length(), 0);
+        ValueAssertions.assertValueEquals(result.length(), 0);
     }
 
     /*
@@ -3076,7 +3070,7 @@ public class RegExTest {
                     trailingString;
 
             // Check results
-            assertEquals(result, expectedResult);
+            ValueAssertions.assertValueEquals(result, expectedResult);
         }
     }
 
@@ -3158,7 +3152,7 @@ public class RegExTest {
                     trailingString;
 
             // Check results
-            assertEquals(result, expectedResult);
+            ValueAssertions.assertValueEquals(result, expectedResult);
         }
     }
 
@@ -3172,15 +3166,15 @@ public class RegExTest {
     public  void escapes() {
         Pattern p = Pattern.compile("\\043");
         Matcher m = p.matcher("#");
-        assertTrue(m.find());
+        Assertions.assertTrue(m.find());
 
         p = Pattern.compile("\\x23");
         m = p.matcher("#");
-        assertTrue(m.find());
+        Assertions.assertTrue(m.find());
 
         p = Pattern.compile("\\u0023");
         m = p.matcher("#");
-        assertTrue(m.find());
+        Assertions.assertTrue(m.find());
     }
 
     /**
@@ -3191,19 +3185,19 @@ public class RegExTest {
     public  void blankInput() {
         Pattern p = Pattern.compile("abc", Pattern.CASE_INSENSITIVE);
         Matcher m = p.matcher("");
-        assertFalse(m.find());
+        Assertions.assertFalse(m.find());
 
         p = Pattern.compile("a*", Pattern.CASE_INSENSITIVE);
         m = p.matcher("");
-        assertTrue(m.find());
+        Assertions.assertTrue(m.find());
 
         p = Pattern.compile("abc");
         m = p.matcher("");
-        assertFalse(m.find());
+        Assertions.assertFalse(m.find());
 
         p = Pattern.compile("a*");
         m = p.matcher("");
-        assertTrue(m.find());
+        Assertions.assertTrue(m.find());
     }
 
     /**
@@ -3272,13 +3266,13 @@ public class RegExTest {
 
             // Make sure that the pattern is found
             m.reset(toSearch);
-            assertTrue(m.find());
+            Assertions.assertTrue(m.find());
 
             // Make sure that the match text is the pattern
-            assertEquals(m.group(), pattern);
+            ValueAssertions.assertValueEquals(m.group(), pattern);
 
             // Make sure match occured at insertion point
-            assertEquals(m.start(), insertIndex);
+            ValueAssertions.assertValueEquals(m.start(), insertIndex);
         }
     }
 
@@ -3341,13 +3335,13 @@ public class RegExTest {
 
             // Make sure that the pattern is found
             m.reset(toSearch);
-            assertTrue(m.find());
+            Assertions.assertTrue(m.find());
 
             // Make sure that the match text is the pattern
-            assertEquals(m.group(), pattern);
+            ValueAssertions.assertValueEquals(m.group(), pattern);
 
             // Make sure match occured at insertion point
-            assertEquals(m.start(), insertIndex);
+            ValueAssertions.assertValueEquals(m.start(), insertIndex);
         }
     }
 
@@ -3382,7 +3376,7 @@ public class RegExTest {
                 String line1 = "----------------------------------------";
                 String line2 = "Pattern = " + patternString;
                 String line3 = "Data = " + dataString;
-                fail(line1 + System.lineSeparator() + line2 + System.lineSeparator() + line3 + System.lineSeparator());
+                Assertions.fail(line1 + System.lineSeparator() + line2 + System.lineSeparator() + line3 + System.lineSeparator());
                 continue;
             }
 
@@ -3419,7 +3413,7 @@ public class RegExTest {
             // Read a line for the expected result
             String expectedResult = grabLine(r);
 
-            assertEquals(result.toString(), expectedResult,
+            ValueAssertions.assertValueEquals(result.toString(), expectedResult,
                 "Pattern = " + patternString +
                 System.lineSeparator() +
                 "Data = " + dataString +
@@ -3431,22 +3425,22 @@ public class RegExTest {
     }
 
     private static void preMatchInvariants(Matcher m) {
-        assertThrows(IllegalStateException.class, m::start);
-        assertThrows(IllegalStateException.class, m::end);
-        assertThrows(IllegalStateException.class, m::group);
+        Assertions.assertThrows(IllegalStateException.class, m::start);
+        Assertions.assertThrows(IllegalStateException.class, m::end);
+        Assertions.assertThrows(IllegalStateException.class, m::group);
     }
 
     private static void postFalseMatchInvariants(Matcher m) {
-        assertThrows(IllegalStateException.class, m::group);
-        assertThrows(IllegalStateException.class, m::start);
-        assertThrows(IllegalStateException.class, m::end);
+        Assertions.assertThrows(IllegalStateException.class, m::group);
+        Assertions.assertThrows(IllegalStateException.class, m::start);
+        Assertions.assertThrows(IllegalStateException.class, m::end);
     }
 
     private static void postTrueMatchInvariants(Matcher m) {
-        assertEquals(m.start(), m.start(0));
-        assertEquals(m.start(), m.start(0));
-        assertEquals(m.group(), m.group(0));
-        assertThrows(IndexOutOfBoundsException.class, () -> m.group(50));
+        ValueAssertions.assertValueEquals(m.start(), m.start(0));
+        ValueAssertions.assertValueEquals(m.start(), m.start(0));
+        ValueAssertions.assertValueEquals(m.group(), m.group(0));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> m.group(50));
     }
 
     private static Pattern compileTestPattern(String patternString) {
@@ -3612,7 +3606,7 @@ public class RegExTest {
                           "zzzDogzzzDogzzz");
 
         // backref in Matcher & String
-        assertTrue("abcdefghij".replaceFirst("cd(?<gn>ef)gh", "${gn}").equals("abefij") &&
+        Assertions.assertTrue("abcdefghij".replaceFirst("cd(?<gn>ef)gh", "${gn}").equals("abefij") &&
                    "abbbcbdbefgh".replaceAll("(?<gn>[a-e])b", "${gn}").equals("abcdefgh"));
 
         // negative
@@ -3624,15 +3618,15 @@ public class RegExTest {
 
         Matcher iaeMatcher = Pattern.compile("(?<gname>abc)(def)").matcher("abcdef");
         iaeMatcher.find();
-        assertThrows(IllegalArgumentException.class, () -> iaeMatcher.group("gnameX"));
-        assertThrows(IllegalArgumentException.class, () -> iaeMatcher.start("gnameX"));
-        assertThrows(IllegalArgumentException.class, () -> iaeMatcher.start("gnameX"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> iaeMatcher.group("gnameX"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> iaeMatcher.start("gnameX"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> iaeMatcher.start("gnameX"));
 
         Matcher npeMatcher = Pattern.compile("(?<gname>abc)(def)").matcher("abcdef");
         npeMatcher.find();
-        assertThrows(NullPointerException.class, () -> npeMatcher.group(null));
-        assertThrows(NullPointerException.class, () -> npeMatcher.start(null));
-        assertThrows(NullPointerException.class, () -> npeMatcher.end(null));
+        Assertions.assertThrows(NullPointerException.class, () -> npeMatcher.group(null));
+        Assertions.assertThrows(NullPointerException.class, () -> npeMatcher.start(null));
+        Assertions.assertThrows(NullPointerException.class, () -> npeMatcher.end(null));
     }
 
     // This is for bug 6919132
@@ -3641,28 +3635,28 @@ public class RegExTest {
         Pattern p = Pattern.compile("\\P{Lu}");
         Matcher m = p.matcher(new String(new int[] {0x1d400}, 0, 1));
 
-        assertFalse(m.find() && m.start() == 1);
+        Assertions.assertFalse(m.find() && m.start() == 1);
 
         // from a unicode category
         p = Pattern.compile("\\P{Lu}");
         m = p.matcher(new String(new int[] {0x1d400}, 0, 1));
-        assertFalse(m.find());
-        assertTrue(m.hitEnd());
+        Assertions.assertFalse(m.find());
+        Assertions.assertTrue(m.hitEnd());
 
         // block
         p = Pattern.compile("\\P{InMathematicalAlphanumericSymbols}");
         m = p.matcher(new String(new int[] {0x1d400}, 0, 1));
-        assertFalse(m.find() && m.start() == 1);
+        Assertions.assertFalse(m.find() && m.start() == 1);
 
         p = Pattern.compile("\\P{sc=GRANTHA}");
         m = p.matcher(new String(new int[] {0x11350}, 0, 1));
-        assertFalse(m.find() && m.start() == 1);
+        Assertions.assertFalse(m.find() && m.start() == 1);
     }
 
     @org.junit.jupiter.api.Test
     public  void unicodePropertiesTest() {
         // different forms
-        assertFalse(!Pattern.compile("\\p{IsLu}").matcher("A").matches() ||
+        Assertions.assertFalse(!Pattern.compile("\\p{IsLu}").matcher("A").matches() ||
                     !Pattern.compile("\\p{Lu}").matcher("A").matches() ||
                     !Pattern.compile("\\p{gc=Lu}").matcher("A").matches() ||
                     !Pattern.compile("\\p{general_category=Lu}").matcher("A").matches() ||
@@ -3698,11 +3692,11 @@ public class RegExTest {
             } else {
                  m  = Pattern.compile("\\p{Is" + script.name() + "}").matcher(str);
             }
-            assertTrue(m.matches());
+            Assertions.assertTrue(m.matches());
 
             Matcher other = (script == Character.UnicodeScript.COMMON)? unknown : common;
             other.reset(str);
-            assertFalse(other.matches());
+            Assertions.assertFalse(other.matches());
             lastSM = m;
             lastScript = script;
 
@@ -3718,10 +3712,10 @@ public class RegExTest {
             } else {
                  m  = Pattern.compile("\\p{block=" + block.toString() + "}").matcher(str);
             }
-            assertTrue(m.matches());
+            Assertions.assertTrue(m.matches());
             other = (block == Character.UnicodeBlock.BASIC_LATIN)? greek : latin;
             other.reset(str);
-            assertFalse(other.matches());
+            Assertions.assertFalse(other.matches());
             lastBM = m;
             lastBlock = block;
         }
@@ -3757,10 +3751,10 @@ public class RegExTest {
                                                (int) Character.toChars(cp)[0],
                                                (int) Character.toChars(cp)[1]);
              String hexCodePoint = "\\x{" + Integer.toHexString(cp) + "}";
-             assertTrue(Pattern.matches("A" + hexUTF16 + "B", s));
-             assertTrue(Pattern.matches("A[" + hexUTF16 + "]B", s));
-             assertTrue(Pattern.matches("A" + hexCodePoint + "B", s));
-             assertTrue(Pattern.matches("A[" + hexCodePoint + "]B", s));
+             Assertions.assertTrue(Pattern.matches("A" + hexUTF16 + "B", s));
+             Assertions.assertTrue(Pattern.matches("A[" + hexUTF16 + "]B", s));
+             Assertions.assertTrue(Pattern.matches("A" + hexCodePoint + "B", s));
+             Assertions.assertTrue(Pattern.matches("A[" + hexCodePoint + "]B", s));
          }
     }
 
@@ -3907,18 +3901,18 @@ public class RegExTest {
                  Character.PRIVATE_USE == type || Character.SURROGATE == type ||
                  Character.UNASSIGNED == type)
                 != gcC.reset(str).matches()) {
-                fail();
+                Assertions.fail();
             }
         }
 
         // bounds/word align
         twoFindIndexes(" \u0180sherman\u0400 ", boundU, 1, 10);
-        assertTrue(bwbU.reset("\u0180sherman\u0400").matches());
+        Assertions.assertTrue(bwbU.reset("\u0180sherman\u0400").matches());
         twoFindIndexes(" \u0180sh\u0345erman\u0400 ", boundU, 1, 11);
-        assertTrue(bwbU.reset("\u0180sh\u0345erman\u0400").matches());
+        Assertions.assertTrue(bwbU.reset("\u0180sh\u0345erman\u0400").matches());
         twoFindIndexes(" \u0724\u0739\u0724 ", boundU, 1, 4);
-        assertTrue(bwbU.reset("\u0724\u0739\u0724").matches());
-        assertTrue(bwbEU.reset("\u0724\u0739\u0724").matches());
+        Assertions.assertTrue(bwbU.reset("\u0724\u0739\u0724").matches());
+        Assertions.assertTrue(bwbEU.reset("\u0724\u0739\u0724").matches());
     }
 
     @org.junit.jupiter.api.Test
@@ -3931,10 +3925,10 @@ public class RegExTest {
             String str = new String(Character.toChars(cp));
             // single
             String p = "\\N{" + Character.getName(cp) + "}";
-            assertTrue(Pattern.compile(p).matcher(str).matches());
+            Assertions.assertTrue(Pattern.compile(p).matcher(str).matches());
             // class[c]
             p = "[\\N{" + Character.getName(cp) + "}]";
-            assertTrue(Pattern.compile(p).matcher(str).matches());
+            Assertions.assertTrue(Pattern.compile(p).matcher(str).matches());
         }
 
         // range
@@ -3945,10 +3939,10 @@ public class RegExTest {
             String str;
             for (int cp = start; cp < end; cp++) {
                 str = new String(Character.toChars(cp));
-                assertTrue(Pattern.compile(p).matcher(str).matches());
+                Assertions.assertTrue(Pattern.compile(p).matcher(str).matches());
             }
             str = new String(Character.toChars(end + 10));
-            assertFalse(Pattern.compile(p).matcher(str).matches());
+            Assertions.assertFalse(Pattern.compile(p).matcher(str).matches());
         }
 
         // slice
@@ -3966,7 +3960,7 @@ public class RegExTest {
             }
             String p = sb.toString();
             String str = new String(buf, 0, buf.length);
-            assertTrue(Pattern.compile(p).matcher(str).matches());
+            Assertions.assertTrue(Pattern.compile(p).matcher(str).matches());
         }
     }
 
@@ -3979,13 +3973,13 @@ public class RegExTest {
                                      0x202f, 0x205f, 0x3000 });
         String vws = new String (new char[] {
                                      0x0a, 0x0b, 0x0c, 0x0d, 0x85, 0x2028, 0x2029 });
-        assertTrue(Pattern.compile("\\h+").matcher(hws).matches() &&
+        Assertions.assertTrue(Pattern.compile("\\h+").matcher(hws).matches() &&
                    Pattern.compile("[\\h]+").matcher(hws).matches());
-        assertTrue(!Pattern.compile("\\H").matcher(hws).find() &&
+        Assertions.assertTrue(!Pattern.compile("\\H").matcher(hws).find() &&
                    !Pattern.compile("[\\H]").matcher(hws).find());
-        assertTrue(Pattern.compile("\\v+").matcher(vws).matches() &&
+        Assertions.assertTrue(Pattern.compile("\\v+").matcher(vws).matches() &&
                    Pattern.compile("[\\v]+").matcher(vws).matches());
-        assertTrue(!Pattern.compile("\\V").matcher(vws).find() &&
+        Assertions.assertTrue(!Pattern.compile("\\V").matcher(vws).find() &&
                    !Pattern.compile("[\\V]").matcher(vws).find());
         String prefix = "abcd";
         String suffix = "efgh";
@@ -3993,32 +3987,32 @@ public class RegExTest {
         for (int i = 0; i < hws.length(); i++) {
             String c = String.valueOf(hws.charAt(i));
             Matcher m = Pattern.compile("\\h").matcher(prefix + c + suffix);
-            assertTrue(m.find() && c.equals(m.group()));
+            Assertions.assertTrue(m.find() && c.equals(m.group()));
             m = Pattern.compile("[\\h]").matcher(prefix + c + suffix);
-            assertTrue(m.find() && c.equals(m.group()));
+            Assertions.assertTrue(m.find() && c.equals(m.group()));
 
             String matcherSubstring = hws.substring(0, i) + ng + hws.substring(i);
 
             m = Pattern.compile("\\H").matcher(matcherSubstring);
-            assertTrue(m.find() && ng.equals(m.group()));
+            Assertions.assertTrue(m.find() && ng.equals(m.group()));
             m = Pattern.compile("[\\H]").matcher(matcherSubstring);
-            assertTrue(m.find() && ng.equals(m.group()));
+            Assertions.assertTrue(m.find() && ng.equals(m.group()));
         }
         for (int i = 0; i < vws.length(); i++) {
             String c = String.valueOf(vws.charAt(i));
             Matcher m = Pattern.compile("\\v").matcher(prefix + c + suffix);
-            assertTrue(m.find() && c.equals(m.group()));
+            Assertions.assertTrue(m.find() && c.equals(m.group()));
             m = Pattern.compile("[\\v]").matcher(prefix + c + suffix);
-            assertTrue(m.find() && c.equals(m.group()));
+            Assertions.assertTrue(m.find() && c.equals(m.group()));
 
             String matcherSubstring = vws.substring(0, i) + ng + vws.substring(i);
             m = Pattern.compile("\\V").matcher(matcherSubstring);
-            assertTrue(m.find() && ng.equals(m.group()));
+            Assertions.assertTrue(m.find() && ng.equals(m.group()));
             m = Pattern.compile("[\\V]").matcher(matcherSubstring);
-            assertTrue(m.find() && ng.equals(m.group()));
+            Assertions.assertTrue(m.find() && ng.equals(m.group()));
         }
         // \v in range is interpreted as 0x0B. This is the undocumented behavior
-        assertTrue(Pattern.compile("[\\v-\\v]").matcher(String.valueOf((char)0x0B)).matches());
+        Assertions.assertTrue(Pattern.compile("[\\v-\\v]").matcher(String.valueOf((char)0x0B)).matches());
     }
 
     @org.junit.jupiter.api.Test
@@ -4026,7 +4020,7 @@ public class RegExTest {
         String linebreaks = new String (new char[] {
             0x0A, 0x0B, 0x0C, 0x0D, 0x85, 0x2028, 0x2029 });
         String crnl = "\r\n";
-        assertTrue((Pattern.compile("\\R+").matcher(linebreaks).matches() &&
+        Assertions.assertTrue((Pattern.compile("\\R+").matcher(linebreaks).matches() &&
               Pattern.compile("\\R").matcher(crnl).matches() &&
               Pattern.compile("\\Rabc").matcher(crnl + "abc").matches() &&
               Pattern.compile("\\Rabc").matcher("\rabc").matches() &&
@@ -4038,7 +4032,7 @@ public class RegExTest {
     // #7189363
     @org.junit.jupiter.api.Test
     public  void branchTest() {
-        assertFalse(!Pattern.compile("(a)?bc|d").matcher("d").find() ||     // greedy
+        Assertions.assertFalse(!Pattern.compile("(a)?bc|d").matcher("d").find() ||     // greedy
                     !Pattern.compile("(a)+bc|d").matcher("d").find() ||
                     !Pattern.compile("(a)*bc|d").matcher("d").find() ||
                     !Pattern.compile("(a)??bc|d").matcher("d").find() ||    // reluctant
@@ -4075,14 +4069,14 @@ public class RegExTest {
                                         }) {
             Matcher m = Pattern.compile(pStr, Pattern.CASE_INSENSITIVE)
                                .matcher(input);
-            assertFalse(m.find());
+            Assertions.assertFalse(m.find());
         }
     }
 
     // This test is for 8023647
     @org.junit.jupiter.api.Test
     public  void groupCurlyBackoffTest() {
-        assertFalse(!"abc1c".matches("(\\w)+1\\1") ||
+        Assertions.assertFalse(!"abc1c".matches("(\\w)+1\\1") ||
                     "abc11".matches("(\\w)+1\\1"));
     }
 
@@ -4091,10 +4085,10 @@ public class RegExTest {
     public  void patternAsPredicate() {
         Predicate<String> p = Pattern.compile("[a-z]+").asPredicate();
 
-        assertFalse(p.test(""));
-        assertTrue(p.test("word"));
-        assertFalse(p.test("1234"));
-        assertTrue(p.test("word1234"));
+        Assertions.assertFalse(p.test(""));
+        Assertions.assertTrue(p.test("word"));
+        Assertions.assertFalse(p.test("1234"));
+        Assertions.assertTrue(p.test("word1234"));
     }
 
     // This test is for 8184692
@@ -4102,10 +4096,10 @@ public class RegExTest {
     public  void patternAsMatchPredicate() {
         Predicate<String> p = Pattern.compile("[a-z]+").asMatchPredicate();
 
-        assertFalse(p.test(""));
-        assertTrue(p.test("word"));
-        assertFalse(p.test("1234word"));
-        assertFalse(p.test("1234"));
+        Assertions.assertFalse(p.test(""));
+        Assertions.assertTrue(p.test("word"));
+        Assertions.assertFalse(p.test("1234word"));
+        Assertions.assertFalse(p.test("1234"));
     }
 
 
@@ -4127,7 +4121,7 @@ public class RegExTest {
                 break;
             default:
                 int finalFlag = flag;
-                assertThrows(IllegalArgumentException.class, () ->
+                Assertions.assertThrows(IllegalArgumentException.class, () ->
                     Pattern.compile(".", finalFlag));
             }
         }
@@ -4184,11 +4178,11 @@ public class RegExTest {
             // System.out.printf("     grapheme:=[%s]%n", g);
             String group = null;
             if (!m.find() || !(group = m.group()).equals(g)) {
-                fail("Failed pattern \\X [" + tc + "] : "
+                Assertions.fail("Failed pattern \\X [" + tc + "] : "
                     + "expected: " + g + " - actual: " + group);
             }
         }
-        assertFalse(m.find());
+        Assertions.assertFalse(m.find());
         // test \b{g} without \X via Pattern
         Pattern pbg = Pattern.compile("\\b{g}");
         m = pbg.matcher(src.toString());
@@ -4197,43 +4191,43 @@ public class RegExTest {
         for (String g : graphemes) {
             String group = null;
             if (!m.find() || !(group = src.substring(prev, m.end())).equals(g)) {
-                fail("Failed pattern \\b{g} [" + tc + "] : "
+                Assertions.fail("Failed pattern \\b{g} [" + tc + "] : "
                     + "expected: " + g + " - actual: " + group);
             }
-            assertEquals("", m.group());
+            ValueAssertions.assertValueEquals("", m.group());
             prev = m.end();
         }
-        assertFalse(m.find());
+        Assertions.assertFalse(m.find());
         // (2) test \b{g} + \X  via Scanner
         Scanner s = new Scanner(src.toString()).useDelimiter("\\b{g}");
         for (String g : graphemes) {
             String next = null;
             if (!s.hasNext(p) || !(next = s.next(p)).equals(g)) {
-                fail("Failed \\b{g} [" + tc + "] : "
+                Assertions.fail("Failed \\b{g} [" + tc + "] : "
                     + "expected: " + g + " - actual: " + next);
             }
         }
-        assertFalse(s.hasNext(p));
+        Assertions.assertFalse(s.hasNext(p));
         // test \b{g} without \X via Scanner
         s = new Scanner(src.toString()).useDelimiter("\\b{g}");
         for (String g : graphemes) {
             String next = null;
             if (!s.hasNext() || !(next = s.next()).equals(g)) {
-                fail("Failed \\b{g} [" + tc + "] : "
+                Assertions.fail("Failed \\b{g} [" + tc + "] : "
                     + "expected: " + g + " - actual: " + next);
             }
         }
-        assertFalse(s.hasNext());
+        Assertions.assertFalse(s.hasNext());
     }
 
     @org.junit.jupiter.api.Test
     public  void graphemeSanity() {
         // some sanity checks
-        assertTrue(Pattern.compile("\\X{10}").matcher("abcdefghij").matches() &&
+        Assertions.assertTrue(Pattern.compile("\\X{10}").matcher("abcdefghij").matches() &&
                    Pattern.compile("\\b{g}(?:\\X\\b{g}){5}\\b{g}").matcher("abcde").matches() &&
                    Pattern.compile("(?:\\X\\b{g}){2}").matcher("\ud800\udc00\ud801\udc02").matches());
         // make sure "\b{n}" still works
-        assertTrue(Pattern.compile("\\b{1}hello\\b{1} \\b{1}world\\b{1}").matcher("hello world").matches());
+        Assertions.assertTrue(Pattern.compile("\\b{1}hello\\b{1} \\b{1}world\\b{1}").matcher("hello world").matches());
     }
 
     // hangup/timeout if go into exponential backtracking
@@ -4319,7 +4313,7 @@ public class RegExTest {
             String p = (String)pm[0];
             String s = (String)pm[1];
             boolean r = (Boolean)pm[2];
-            assertEquals(r, Pattern.compile(p).matcher(s).matches());
+            ValueAssertions.assertValueEquals(r, Pattern.compile(p).matcher(s).matches());
         }
     }
 
@@ -4330,8 +4324,8 @@ public class RegExTest {
                 "\u0060", "\u007b", "\u0416")) {
             for (String pat : List.of("(?<" + groupName + ">)",
                     "\\k<" + groupName + ">")) {
-                var e = expectThrows(PatternSyntaxException.class, () -> Pattern.compile(pat));
-                assertTrue(e.getMessage().startsWith(
+                var e = Assertions.assertThrows(PatternSyntaxException.class, () -> Pattern.compile(pat));
+                Assertions.assertTrue(e.getMessage().startsWith(
                             "capturing group name does not start with a"
                             + " Latin letter"));
             }
@@ -4341,9 +4335,9 @@ public class RegExTest {
                 "d\u0060", "e\u007b", "f\u0416")) {
             for (String pat : List.of("(?<" + groupName + ">)",
                     "\\k<" + groupName + ">")) {
-                var e = expectThrows(PatternSyntaxException.class, () ->
+                var e = Assertions.assertThrows(PatternSyntaxException.class, () ->
                     Pattern.compile(pat));
-                    assertTrue(e.getMessage().startsWith(
+                    Assertions.assertTrue(e.getMessage().startsWith(
                             "named capturing group is missing trailing '>'"));
             }
         }
@@ -4360,9 +4354,9 @@ public class RegExTest {
         for (String rep : List.of("", "x", ".", ",", "-1", "2,1",
                 n, n + ",", "0," + n, n + "," + m, m, m + ",", "0," + m)) {
             String pat = ".{" + rep + "}";
-            var e = expectThrows(PatternSyntaxException.class, () ->
+            var e = Assertions.assertThrows(PatternSyntaxException.class, () ->
                     Pattern.compile(pat));
-            assertTrue(e.getMessage().startsWith("Illegal repetition"));
+            Assertions.assertTrue(e.getMessage().startsWith("Illegal repetition"));
         }
     }
 
@@ -4446,7 +4440,7 @@ public class RegExTest {
                 m.usePattern(p);
                 for (int len : cases.get(patStr)) {
                     for (String in : inputs.get(len)) {
-                        assertTrue(m.reset(in).matches(), "Expected to match '"
+                        Assertions.assertTrue(m.reset(in).matches(), "Expected to match '"
                                 + s2x(in) + "' =~ /" + p + "/");
                     }
                 }
@@ -4477,7 +4471,7 @@ public class RegExTest {
                     "[\\p{gc=Lt}]{4}", "[\\p{general_category=Lt}]{4}",
                     "[\\p{IsTitlecase}]{4}", "[\\p{javaTitleCase}]{4}"))
             {
-                assertTrue(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE)
+                Assertions.assertTrue(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE)
                             .matcher(input)
                             .matches(),"Expected to match: " + "'" + input +
                         "' =~ /" + pattern + "/");
@@ -4505,7 +4499,7 @@ public class RegExTest {
                     "[\\p{gc=Lt}]", "[\\p{general_category=Lt}]",
                     "[\\p{IsTitlecase}]", "[\\p{javaTitleCase}]"))
             {
-                assertTrue(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE
+                Assertions.assertTrue(Pattern.compile(pattern, Pattern.CASE_INSENSITIVE
                                             | Pattern.UNICODE_CHARACTER_CLASS)
                             .matcher(input)
                             .matches(), "Expected to match: " +
@@ -4529,13 +4523,13 @@ public class RegExTest {
             String errMessage = "Input \"" + input + "\".substr(0, 1)" +
                     " expected to match pattern \"" + p + "\"";
             if (ok) {
-                fail(errMessage + System.lineSeparator() +
+                Assertions.fail(errMessage + System.lineSeparator() +
                         "group(0): \"" + m.group(0) + "\"");
             } else {
-                fail(errMessage);
+                Assertions.fail(errMessage);
             }
         } else if (!m.hitEnd()) {
-            fail("Expected m.hitEnd() == true");
+            Assertions.fail("Expected m.hitEnd() == true");
         }
 
         p = Pattern.compile(".*(.)");
@@ -4551,10 +4545,10 @@ public class RegExTest {
             if (ok) {
                 String msg1 = "group(0): \"" + m.group(0) + "\"";
                 String msg2 = "group(1): \"" + m.group(1) + "\"";
-                fail(errMessage + System.lineSeparator() + msg1 +
+                Assertions.fail(errMessage + System.lineSeparator() + msg1 +
                         System.lineSeparator() + msg2);
             } else {
-                fail(errMessage);
+                Assertions.fail(errMessage);
             }
         }
     }
@@ -4581,10 +4575,10 @@ public class RegExTest {
         });
 
 
-        assertTrue(letterCharsMatch, "Compiling intersection pattern is " +
+        Assertions.assertTrue(letterCharsMatch, "Compiling intersection pattern is " +
                 "dropping a character class in its matcher");
 
-        assertTrue(digitCharsDontMatch, "Compiling intersection pattern is " +
+        Assertions.assertTrue(digitCharsDontMatch, "Compiling intersection pattern is " +
                 "matching digits where it should not");
     }
 
@@ -4595,10 +4589,10 @@ public class RegExTest {
     @org.junit.jupiter.api.Test
     public  void errorMessageCaretIndentation() {
         String pattern = "\t**";
-        var e = expectThrows(PatternSyntaxException.class, () ->
+        var e = Assertions.assertThrows(PatternSyntaxException.class, () ->
                 Pattern.compile(pattern));
         var sep = System.lineSeparator();
-        assertTrue(e.getMessage().contains(sep + "\t ^"));
+        Assertions.assertTrue(e.getMessage().contains(sep + "\t ^"));
     }
 
     //This test is for 8276694
@@ -4607,9 +4601,9 @@ public class RegExTest {
     @org.junit.jupiter.api.Test
     public  void unescapedBackslash() {
         String pattern = "\\";
-        var e = expectThrows(PatternSyntaxException.class, () ->
+        var e = Assertions.assertThrows(PatternSyntaxException.class, () ->
                 Pattern.compile(pattern));
-        assertTrue(e.getMessage().contains("Unescaped trailing backslash"));
+        Assertions.assertTrue(e.getMessage().contains("Unescaped trailing backslash"));
     }
 
     //This test is for 8280403
@@ -4617,9 +4611,9 @@ public class RegExTest {
     @org.junit.jupiter.api.Test
     public  void badIntersectionSyntax() {
         String pattern = "[˜\\H +F&&]";
-        var e = expectThrows(PatternSyntaxException.class, () ->
+        var e = Assertions.assertThrows(PatternSyntaxException.class, () ->
                 Pattern.compile(pattern));
-        assertTrue(e.getMessage().contains("Bad intersection syntax"));
+        Assertions.assertTrue(e.getMessage().contains("Bad intersection syntax"));
     }
 
     //This test is for 8264160
@@ -4657,10 +4651,10 @@ public class RegExTest {
 
         //basic pattern comparison
         for(int cp = 0; cp <= Character.MAX_CODE_POINT; cp++){
-            assertEquals(basicWordCharCheck.apply(cp),
+            ValueAssertions.assertValueEquals(basicWordCharCheck.apply(cp),
                     basicBoundaryCharCheck.apply(cp),
                     "Codepoint: " + cp);
-            assertEquals(unicodeWordCharCheck.apply(cp),
+            ValueAssertions.assertValueEquals(unicodeWordCharCheck.apply(cp),
                     unicodeBoundaryCharCheck.apply(cp),
                     "Codepoint: " + cp);
         }
@@ -4706,7 +4700,7 @@ public class RegExTest {
             results2.add(matcher2.hitEnd());
         }
 
-        assertEquals(results1, results2);
+        ValueAssertions.assertValueEquals(results1, results2);
     }
 
     //This test is for 8281315
@@ -4716,7 +4710,7 @@ public class RegExTest {
     public  void iOOBForCIBackrefs(){
         String line = "\ud83d\udc95\ud83d\udc95\ud83d\udc95";
         var pattern2 = Pattern.compile("(?i)(.)\\1{2,}");
-        assertTrue(pattern2.matcher(line).find());
+        Assertions.assertTrue(pattern2.matcher(line).find());
     }
 }
 

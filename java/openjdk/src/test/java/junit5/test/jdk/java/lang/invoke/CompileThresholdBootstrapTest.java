@@ -30,15 +30,14 @@
  */
 package test.java.lang.invoke;
 
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandles;
-import org.testng.*;
-import org.testng.annotations.*;
 
 public final class CompileThresholdBootstrapTest {
 
     @org.junit.jupiter.api.Test
     public void testBootstrap() throws Throwable {
-        Assert.assertEquals((int)MethodHandles.constant(int.class, (int)0).invokeExact(), 0);
+        ValueAssertions.assertValueEquals((int)MethodHandles.constant(int.class, (int)0).invokeExact(), 0);
     }
 
     public static void main(String ... args) {

@@ -37,6 +37,8 @@
 
 package jdk.vm.ci.hotspot.test;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.vm.ci.hotspot.HotSpotConstantReflectionProvider;
 import jdk.vm.ci.meta.JavaConstant;
 import jdk.vm.ci.meta.MetaAccessProvider;
@@ -44,7 +46,6 @@ import jdk.vm.ci.meta.MethodHandleAccessProvider;
 import jdk.vm.ci.meta.MethodHandleAccessProvider.IntrinsicMethod;
 import jdk.vm.ci.meta.ResolvedJavaMethod;
 import jdk.vm.ci.runtime.JVMCI;
-import org.testng.Assert;
 
 
 import java.lang.invoke.MethodHandle;
@@ -59,18 +60,18 @@ public class MethodHandleAccessProviderTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("intrinsicsPositive")
     public void testLookupMethodHandleIntrinsic(ResolvedJavaMethod mtd, IntrinsicMethod expected) {
-        Assert.assertEquals(expected, PROVIDER.lookupMethodHandleIntrinsic(mtd), "Unexpected intrinsic returned for " + mtd);
+        ValueAssertions.assertValueEquals(expected, PROVIDER.lookupMethodHandleIntrinsic(mtd), "Unexpected intrinsic returned for " + mtd);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("intrinsicsNegative")
     public void testLookupMethodHandleIntrinsicNegative(ResolvedJavaMethod mtd) {
-        Assert.assertNull(PROVIDER.lookupMethodHandleIntrinsic(mtd), "Expected null return for " + mtd);
+        Assertions.assertNull(PROVIDER.lookupMethodHandleIntrinsic(mtd), "Expected null return for " + mtd);
     }
 
     @org.junit.jupiter.api.Test
     public void testLookupMethodHandleIntrinsicNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             PROVIDER.lookupMethodHandleIntrinsic(null);
         });
     }
@@ -79,20 +80,20 @@ public class MethodHandleAccessProviderTest {
     @org.junit.jupiter.params.provider.MethodSource("invokeBasicPositive")
     public void testResolveInvokeBasicTarget(JavaConstant javaConstantMethodHandle, boolean force, String expected) {
         ResolvedJavaMethod mtd = PROVIDER.resolveInvokeBasicTarget(javaConstantMethodHandle, force);
-        Assert.assertTrue(mtd.getName().startsWith(expected), "Unexpected method resolved: " + mtd);
+        Assertions.assertTrue(mtd.getName().startsWith(expected), "Unexpected method resolved: " + mtd);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invokeBasicNegative1")
     public void testResolveInvokeBasicTargetNegative1(JavaConstant javaConstantMethodHandle, boolean force) {
-        Assert.assertNull(PROVIDER.resolveInvokeBasicTarget(javaConstantMethodHandle, force),
+        Assertions.assertNull(PROVIDER.resolveInvokeBasicTarget(javaConstantMethodHandle, force),
                         "Expected null return for " + javaConstantMethodHandle + " with force=" + force);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invokeBasicNegative2")
     public void testResolveInvokeBasicTargetNegative2(JavaConstant javaConstantMethodHandle, boolean force) {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             PROVIDER.resolveInvokeBasicTarget(javaConstantMethodHandle, force);
         });
     }
@@ -126,24 +127,24 @@ public class MethodHandleAccessProviderTest {
         }
         JavaConstant jcMemberName = CONSTANT_REFLECTION.forObject(memberName);
         ResolvedJavaMethod mtd = PROVIDER.resolveLinkToTarget(jcMemberName);
-        Assert.assertEquals(mtd, META_ACCESS.lookupJavaMethod(self), "Got unexpected method: " + mtd);
+        ValueAssertions.assertValueEquals(mtd, META_ACCESS.lookupJavaMethod(self), "Got unexpected method: " + mtd);
     }
 
     @org.junit.jupiter.api.Test
     public void testResolveLinkToTargetNegativeNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             PROVIDER.resolveLinkToTarget(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testResolveLinkToTargetNegativeNullConstant() {
-        Assert.assertNull(PROVIDER.resolveLinkToTarget(JavaConstant.NULL_POINTER), "Expected null return");
+        Assertions.assertNull(PROVIDER.resolveLinkToTarget(JavaConstant.NULL_POINTER), "Expected null return");
     }
 
     @org.junit.jupiter.api.Test
     public void testResolveLinkToTargetNegativeWrongConstant() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             PROVIDER.resolveLinkToTarget(CONSTANT_REFLECTION.forObject("42"));
         });
     }

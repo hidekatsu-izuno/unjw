@@ -30,6 +30,7 @@
  * @run testng BadCanonicalCtrTest
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -53,8 +54,6 @@ import static java.lang.constant.ConstantDescs.CD_Object;
 import static java.lang.constant.ConstantDescs.CD_void;
 import static java.lang.constant.ConstantDescs.INIT_NAME;
 import static java.lang.constant.ConstantDescs.MTD_void;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
 
 /**
  * Checks that an InvalidClassException is thrown when the canonical
@@ -156,9 +155,9 @@ public class BadCanonicalCtrTest {
         out.println("serializing : " + objToSerialize);
         byte[] bytes = serialize(objToSerialize);
         out.println("deserializing");
-        InvalidClassException ice = expectThrows(ICE, () -> deserialize(bytes, missingCtrClassLoader));
+        InvalidClassException ice = Assertions.assertThrows(ICE, () -> deserialize(bytes, missingCtrClassLoader));
         out.println("caught expected ICE: " + ice);
-        assertTrue(ice.getMessage().contains("record canonical constructor not found"));
+        Assertions.assertTrue(ice.getMessage().contains("record canonical constructor not found"));
     }
 
     /**
@@ -173,9 +172,9 @@ public class BadCanonicalCtrTest {
         out.println("serializing : " + objToSerialize);
         byte[] bytes = serialize(objToSerialize);
         out.println("deserializing");
-        InvalidClassException ice = expectThrows(ICE, () -> deserialize(bytes, nonCanonicalCtrClassLoader));
+        InvalidClassException ice = Assertions.assertThrows(ICE, () -> deserialize(bytes, nonCanonicalCtrClassLoader));
         out.println("caught expected ICE: " + ice);
-        assertTrue(ice.getMessage().contains("record canonical constructor not found"));
+        Assertions.assertTrue(ice.getMessage().contains("record canonical constructor not found"));
     }
 
     <T> byte[] serialize(T obj) throws IOException {

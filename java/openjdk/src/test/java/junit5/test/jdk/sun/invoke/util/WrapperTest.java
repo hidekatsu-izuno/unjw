@@ -31,7 +31,6 @@ import java.lang.invoke.MethodHandle;
 import java.io.Serializable;
 import java.util.Arrays;
 
-import static org.junit.Assert.*;
 
 /* @test
  * @summary unit tests to assert Wrapper zero identities and conversion behave correctly
@@ -49,9 +48,9 @@ public class WrapperTest {
         MethodHandle h4 = h3.asType(MethodType.methodType(Object.class));  // box
 
         Object x = h4.invokeExact();
-        assertEquals(x, (short)0);
-        assertTrue(x == Short.valueOf((short)0));
-        assertTrue(x == Wrapper.SHORT.zero());
+        org.junit.jupiter.api.Assertions.assertEquals(x, (short)0);
+        org.junit.jupiter.api.Assertions.assertTrue(x == Short.valueOf((short)0));
+        org.junit.jupiter.api.Assertions.assertTrue(x == Wrapper.SHORT.zero());
     }
 
     @org.junit.jupiter.api.Test
@@ -62,9 +61,9 @@ public class WrapperTest {
         MethodHandle h4 = h3.asType(MethodType.methodType(Object.class));  // box
 
         Object x = h4.invokeExact();
-        assertEquals(x, 0);
-        assertTrue(x == Integer.valueOf(0));
-        assertTrue(x == Wrapper.INT.zero());
+        org.junit.jupiter.api.Assertions.assertEquals(x, 0);
+        org.junit.jupiter.api.Assertions.assertTrue(x == Integer.valueOf(0));
+        org.junit.jupiter.api.Assertions.assertTrue(x == Wrapper.INT.zero());
     }
 
     @org.junit.jupiter.api.Test
@@ -75,9 +74,9 @@ public class WrapperTest {
         MethodHandle h4 = h3.asType(MethodType.methodType(Object.class));  // box
 
         Object x = h4.invokeExact();
-        assertEquals(x, 0L);
-        assertTrue(x == Long.valueOf(0));
-        assertTrue(x == Wrapper.LONG.zero());
+        org.junit.jupiter.api.Assertions.assertEquals(x, 0L);
+        org.junit.jupiter.api.Assertions.assertTrue(x == Long.valueOf(0));
+        org.junit.jupiter.api.Assertions.assertTrue(x == Wrapper.LONG.zero());
     }
 
     @org.junit.jupiter.api.Test
@@ -88,9 +87,9 @@ public class WrapperTest {
         MethodHandle h4 = h3.asType(MethodType.methodType(Object.class));  // box
 
         Object x = h4.invokeExact();
-        assertEquals(x, (byte)0);
-        assertTrue(x == Byte.valueOf((byte)0));
-        assertTrue(x == Wrapper.BYTE.zero());
+        org.junit.jupiter.api.Assertions.assertEquals(x, (byte)0);
+        org.junit.jupiter.api.Assertions.assertTrue(x == Byte.valueOf((byte)0));
+        org.junit.jupiter.api.Assertions.assertTrue(x == Wrapper.BYTE.zero());
     }
 
     @org.junit.jupiter.api.Test
@@ -101,8 +100,8 @@ public class WrapperTest {
         MethodHandle h4 = h3.asType(MethodType.methodType(Object.class));  // box
 
         Object x = h4.invokeExact();
-        assertEquals(x, (char)0);
-        assertTrue(x == Character.valueOf((char)0));
-        assertTrue(x == Wrapper.CHAR.zero());
+        org.junit.jupiter.api.Assertions.assertEquals(x, (char)0);
+        org.junit.jupiter.api.Assertions.assertTrue(x == Character.valueOf((char)0));
+        org.junit.jupiter.api.Assertions.assertTrue(x == Wrapper.CHAR.zero());
     }
 }

@@ -32,6 +32,8 @@
  * @run testng/othervm -Djava.net.preferIPv4Stack=true SocketNAPITest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -47,9 +49,6 @@ import org.opentest4j.TestAbortedException;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 import static jdk.net.ExtendedSocketOptions.SO_INCOMING_NAPI_ID;
 
@@ -66,12 +65,12 @@ public class SocketNAPITest {
         try (var s = new Socket();
              var ss = new ServerSocket()) {
             if (!s.supportedOptions().contains(SO_INCOMING_NAPI_ID)) {
-                assertThrows(UOE, () -> s.getOption(SO_INCOMING_NAPI_ID));
-                assertThrows(UOE, () -> s.setOption(SO_INCOMING_NAPI_ID, 42));
-                assertThrows(UOE, () -> s.setOption(SO_INCOMING_NAPI_ID, null));
-                assertThrows(UOE, () -> ss.getOption(SO_INCOMING_NAPI_ID));
-                assertThrows(UOE, () -> ss.setOption(SO_INCOMING_NAPI_ID, 42));
-                assertThrows(UOE, () -> ss.setOption(SO_INCOMING_NAPI_ID, null));
+                Assertions.assertThrows(UOE, () -> s.getOption(SO_INCOMING_NAPI_ID));
+                Assertions.assertThrows(UOE, () -> s.setOption(SO_INCOMING_NAPI_ID, 42));
+                Assertions.assertThrows(UOE, () -> s.setOption(SO_INCOMING_NAPI_ID, null));
+                Assertions.assertThrows(UOE, () -> ss.getOption(SO_INCOMING_NAPI_ID));
+                Assertions.assertThrows(UOE, () -> ss.setOption(SO_INCOMING_NAPI_ID, 42));
+                Assertions.assertThrows(UOE, () -> ss.setOption(SO_INCOMING_NAPI_ID, null));
                 throw new TestAbortedException("NAPI ID not supported on this system");
             }
         }
@@ -81,18 +80,18 @@ public class SocketNAPITest {
     @org.junit.jupiter.api.Test
     public void testSetGetOptionSocket() throws IOException {
         try (var s = new Socket()) {
-            assertEquals((int) s.getOption(SO_INCOMING_NAPI_ID), 0);
-            assertThrows(SE, () -> s.setOption(SO_INCOMING_NAPI_ID, 42));
-            assertThrows(IAE, () -> s.setOption(SO_INCOMING_NAPI_ID, null));
+            ValueAssertions.assertValueEquals((int) s.getOption(SO_INCOMING_NAPI_ID), 0);
+            Assertions.assertThrows(SE, () -> s.setOption(SO_INCOMING_NAPI_ID, 42));
+            Assertions.assertThrows(IAE, () -> s.setOption(SO_INCOMING_NAPI_ID, null));
         }
     }
 
     @org.junit.jupiter.api.Test
     public void testSetGetOptionServerSocket() throws IOException {
         try (var ss = new ServerSocket()) {
-            assertEquals((int) ss.getOption(SO_INCOMING_NAPI_ID), 0);
-            assertThrows(SE, () -> ss.setOption(SO_INCOMING_NAPI_ID, 42));
-            assertThrows(IAE, () -> ss.setOption(SO_INCOMING_NAPI_ID, null));
+            ValueAssertions.assertValueEquals((int) ss.getOption(SO_INCOMING_NAPI_ID), 0);
+            Assertions.assertThrows(SE, () -> ss.setOption(SO_INCOMING_NAPI_ID, 42));
+            Assertions.assertThrows(IAE, () -> ss.setOption(SO_INCOMING_NAPI_ID, null));
         }
     }
 
@@ -133,11 +132,11 @@ public class SocketNAPITest {
                         sID = s.getOption(SO_INCOMING_NAPI_ID);
                         cID = c.getOption(SO_INCOMING_NAPI_ID);
                         if(initialRun) {
-                            assertTrue(sID >= 0, "Socket: Server");
-                            assertTrue(cID >= 0, "Socket: Client");
+                            Assertions.assertTrue(sID >= 0, "Socket: Server");
+                            Assertions.assertTrue(cID >= 0, "Socket: Client");
                         } else {
-                            assertEquals(temp_cID, cID);
-                            assertEquals(temp_sID, sID);
+                            ValueAssertions.assertValueEquals(temp_cID, cID);
+                            ValueAssertions.assertValueEquals(temp_sID, sID);
                             initialRun = false;
                         }
                         temp_sID = sID;

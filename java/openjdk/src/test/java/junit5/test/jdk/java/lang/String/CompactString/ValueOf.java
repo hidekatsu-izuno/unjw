@@ -24,7 +24,6 @@
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -74,7 +73,7 @@ public class ValueOf {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("valueOfs")
     public void testValueOf(String res, String expected) {
-        assertEquals(res, expected);
+        openjdk.ValueAssertions.assertValueEquals(res, expected);
     }
 
 }

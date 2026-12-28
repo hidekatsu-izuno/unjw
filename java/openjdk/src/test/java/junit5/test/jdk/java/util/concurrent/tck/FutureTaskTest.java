@@ -33,6 +33,8 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.NANOSECONDS;
 
@@ -50,17 +52,9 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 public class FutureTaskTest extends JSR166TestCase {
 
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-    public static Test suite() {
-        return new TestSuite(FutureTaskTest.class);
-    }
 
     void checkIsDone(Future<?> f) {
         assertTrue(f.isDone());

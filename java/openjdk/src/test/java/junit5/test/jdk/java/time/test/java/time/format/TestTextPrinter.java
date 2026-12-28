@@ -59,12 +59,13 @@
  */
 package test.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.DAY_OF_MONTH;
 import static java.time.temporal.ChronoField.DAY_OF_WEEK;
 import static java.time.temporal.ChronoField.ERA;
 import static java.time.temporal.ChronoField.MONTH_OF_YEAR;
 import static java.time.temporal.IsoFields.QUARTER_OF_YEAR;
-import static org.testng.Assert.assertEquals;
 
 import java.time.DateTimeException;
 import java.time.DayOfWeek;
@@ -89,7 +90,7 @@ public class TestTextPrinter extends AbstractTestPrinterParser {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_print_emptyCalendrical() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             getFormatter(DAY_OF_WEEK, TextStyle.FULL).formatTo(EMPTY_DTA, buf);
         });
     }
@@ -98,7 +99,7 @@ public class TestTextPrinter extends AbstractTestPrinterParser {
     public void test_print_append() throws Exception {
         buf.append("EXISTING");
         getFormatter(DAY_OF_WEEK, TextStyle.FULL).formatTo(LocalDate.of(2012, 4, 18), buf);
-        assertEquals(buf.toString(), "EXISTINGWednesday");
+        ValueAssertions.assertValueEquals(buf.toString(), "EXISTINGWednesday");
     }
 
     //-----------------------------------------------------------------------
@@ -222,7 +223,7 @@ public class TestTextPrinter extends AbstractTestPrinterParser {
     @org.junit.jupiter.params.provider.MethodSource("provider_dow")
     public void test_format(TemporalField field, TextStyle style, int value, String expected) throws Exception {
         getFormatter(field, style).formatTo(new MockFieldValue(field, value), buf);
-        assertEquals(buf.toString(), expected);
+        ValueAssertions.assertValueEquals(buf.toString(), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -230,18 +231,18 @@ public class TestTextPrinter extends AbstractTestPrinterParser {
     public void test_formatDayOfWeek(Locale locale, String pattern, String expected, DayOfWeek dayOfWeek) {
         DateTimeFormatter formatter = getPatternFormatter(pattern).withLocale(locale);
         String text = formatter.format(dayOfWeek);
-        assertEquals(text, expected);
+        ValueAssertions.assertValueEquals(text, expected);
     }
 
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_toString1() throws Exception {
-        assertEquals(getFormatter(MONTH_OF_YEAR, TextStyle.FULL).toString(), "Text(MonthOfYear)");
+        ValueAssertions.assertValueEquals(getFormatter(MONTH_OF_YEAR, TextStyle.FULL).toString(), "Text(MonthOfYear)");
     }
 
     @org.junit.jupiter.api.Test
     public void test_toString2() throws Exception {
-        assertEquals(getFormatter(MONTH_OF_YEAR, TextStyle.SHORT).toString(), "Text(MonthOfYear,SHORT)");
+        ValueAssertions.assertValueEquals(getFormatter(MONTH_OF_YEAR, TextStyle.SHORT).toString(), "Text(MonthOfYear,SHORT)");
     }
 
 }

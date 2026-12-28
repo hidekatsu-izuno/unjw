@@ -26,6 +26,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.nio.file.*;
 import java.nio.file.spi.FileSystemProvider;
@@ -35,7 +37,6 @@ import java.util.NoSuchElementException;
 import java.util.regex.PatternSyntaxException;
 import java.util.zip.ZipException;
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -108,7 +109,7 @@ public class DirectoryStreamTests {
                          }
              }))
         {
-            assertEquals(ds.iterator().hasNext(), expectedResult, errMsg);
+            ValueAssertions.assertValueEquals(ds.iterator().hasNext(), expectedResult, errMsg);
         }
     }
 
@@ -125,7 +126,7 @@ public class DirectoryStreamTests {
                 ZIPFS_PROVIDER.newFileSystem(Paths.get("basic.jar"), UNZIPFS_MAP);
              DirectoryStream<Path> ds =
                      Files.newDirectoryStream(zipfs.getPath("/"), glob)) {
-            assertEquals(ds.iterator().hasNext(), expectedResult, errMsg);
+            ValueAssertions.assertValueEquals(ds.iterator().hasNext(), expectedResult, errMsg);
         }
     }
 
@@ -138,7 +139,7 @@ public class DirectoryStreamTests {
 
         try (FileSystem zipfs =
                 ZIPFS_PROVIDER.newFileSystem(Paths.get("basic.jar"), UNZIPFS_MAP)) {
-            assertThrows(PatternSyntaxException.class, () ->
+            Assertions.assertThrows(PatternSyntaxException.class, () ->
                     Files.newDirectoryStream(zipfs.getPath("/"), "*[a-z"));
         }
     }
@@ -157,7 +158,7 @@ public class DirectoryStreamTests {
                      Files.newDirectoryStream(zipfs.getPath(startPath))) {
 
             for (Path entry : stream) {
-                assertTrue(entry.toString().equals(expectedPath),
+                Assertions.assertTrue(entry.toString().equals(expectedPath),
                         String.format("Error: Expected path %s not found when"
                                 + " starting at %s%n", expectedPath, entry));
             }
@@ -173,7 +174,7 @@ public class DirectoryStreamTests {
 
         try (FileSystem zipfs =
                 ZIPFS_PROVIDER.newFileSystem(Paths.get("basic.jar"), UNZIPFS_MAP)) {
-            assertThrows(NotDirectoryException.class,
+            Assertions.assertThrows(NotDirectoryException.class,
                     () -> Files.newDirectoryStream(
                             zipfs.getPath("META-INF/services/java.nio.file.spi."
                                     + "FileSystemProvider")));
@@ -192,7 +193,7 @@ public class DirectoryStreamTests {
              DirectoryStream<Path> ds =
                      Files.newDirectoryStream(zipfs.getPath("/"))) {
             ds.iterator();
-            assertThrows(IllegalStateException.class, () -> ds.iterator());
+            Assertions.assertThrows(IllegalStateException.class, () -> ds.iterator());
 
         }
     }
@@ -209,11 +210,11 @@ public class DirectoryStreamTests {
              DirectoryStream<Path> ds =
                      Files.newDirectoryStream(zipfs.getPath("/"))) {
             ds.close();
-            assertThrows(IllegalStateException.class, () -> ds.iterator());
+            Assertions.assertThrows(IllegalStateException.class, () -> ds.iterator());
 
             // ZipDirectoryStream.iterator() throws ClosedDirectoryStream when
             // obtaining an Iterator when the DirectoryStream is closed
-            assertThrows(ClosedDirectoryStreamException.class, () -> ds.iterator());
+            Assertions.assertThrows(ClosedDirectoryStreamException.class, () -> ds.iterator());
 
         }
     }
@@ -231,7 +232,7 @@ public class DirectoryStreamTests {
                      Files.newDirectoryStream(zipfs.getPath("/"))) {
             Iterator<Path> i = ds.iterator();
 
-            assertThrows(UnsupportedOperationException.class, () -> i.remove());
+            Assertions.assertThrows(UnsupportedOperationException.class, () -> i.remove());
         }
     }
 
@@ -248,7 +249,7 @@ public class DirectoryStreamTests {
                      Files.newDirectoryStream(zipfs.getPath("/"))) {
             Iterator<Path> i = ds.iterator();
             ds.close();
-            assertThrows(NoSuchElementException.class, () -> i.next());
+            Assertions.assertThrows(NoSuchElementException.class, () -> i.next());
         }
     }
 
@@ -262,7 +263,7 @@ public class DirectoryStreamTests {
                 ZIPFS_PROVIDER.newFileSystem(emptyJarFile, UNZIPFS_MAP);
              DirectoryStream<Path> ds =
                      Files.newDirectoryStream(zipfs.getPath("emptyDir"))) {
-            assertFalse(ds.iterator().hasNext(), "Error: directory was not empty!");
+            Assertions.assertFalse(ds.iterator().hasNext(), "Error: directory was not empty!");
 
         }
     }
@@ -280,7 +281,7 @@ public class DirectoryStreamTests {
                      Files.newDirectoryStream(zipfs.getPath("/"))) {
             Iterator<Path> i = ds.iterator();
             ds.close();
-            assertFalse(i.hasNext(),
+            Assertions.assertFalse(i.hasNext(),
                     "Error: false should be returned as DirectoryStream is closed!");
         }
     }

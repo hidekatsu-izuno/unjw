@@ -43,7 +43,6 @@ import org.jboss.shrinkwrap.api.spec.WebArchive;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import com.sun.ts.lib.harness.Status;
 
 import tck.arquillian.porting.lib.spi.TestArchiveProcessor;
 import tck.arquillian.protocol.common.TargetVehicle;
@@ -94,11 +93,6 @@ public class ClientJSP extends Client implements Serializable {
         return ear;
     };
 
-    public static void main(String[] args) {
-        ClientJSP client = new ClientJSP();
-        Status s = client.run(args, System.out, System.err);
-        s.exit();
-    }
 
     /* Run test */
 

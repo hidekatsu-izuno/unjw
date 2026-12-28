@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -35,7 +37,6 @@ import sun.security.util.ManifestDigester;
 
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -61,7 +62,7 @@ public class LineBreaks {
 
     String breakAndContinue(String str, String lineBreak) {
         // assert no multi-byte UTF-8 encoded characters in this test
-        assertEquals(str.getBytes(UTF_8).length, str.length());
+        ValueAssertions.assertValueEquals(str.getBytes(UTF_8).length, str.length());
 
         int p = 1;
         while (p + 71 < str.length()) {
@@ -116,12 +117,12 @@ public class LineBreaks {
         // self-test: make sure the manifest is valid and represents the
         // values as expected before attempting to digest it
         Manifest mf = new Manifest(new ByteArrayInputStream(mfBytes));
-        assertEquals(mf.getMainAttributes().getValue(KEY), VALUE + excess);
+        ValueAssertions.assertValueEquals(mf.getMainAttributes().getValue(KEY), VALUE + excess);
         Attributes section = mf.getAttributes(SECTION + excess);
         if (onlyMainAttrs) {
-            assertNull(section);
+            Assertions.assertNull(section);
         } else {
-            assertEquals(section.getValue(FOO), BAR + excess);
+            ValueAssertions.assertValueEquals(section.getValue(FOO), BAR + excess);
         }
 
         // verify that ManifestDigester has actually found the individual
@@ -129,7 +130,7 @@ public class LineBreaks {
         // on ManifestDigester implementation that the main attributes were
         // found before
         ManifestDigester md = new ManifestDigester(mfBytes);
-        assertTrue((md.get(SECTION + excess, false) != null) != onlyMainAttrs);
+        Assertions.assertTrue((md.get(SECTION + excess, false) != null) != onlyMainAttrs);
     }
 
     static List<Integer> stringToIntList(String string) {

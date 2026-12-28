@@ -59,9 +59,9 @@
  */
 package tck.java.time.format;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
@@ -119,7 +119,7 @@ public class TCKInstantPrinterParser {
     public void test_print_grouped(long instantSecs, int nano, String expected) {
         Instant instant = Instant.ofEpochSecond(instantSecs, nano);
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendInstant().toFormatter();
-        assertEquals(f.format(instant), expected);
+        ValueAssertions.assertValueEquals(f.format(instant), expected);
     }
 
     //-----------------------------------------------------------------------
@@ -198,7 +198,7 @@ public class TCKInstantPrinterParser {
     public void test_print_digits(int fractionalDigits, long instantSecs, int nano, String expected) {
         Instant instant = Instant.ofEpochSecond(instantSecs, nano);
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendInstant(fractionalDigits).toFormatter();
-        assertEquals(f.format(instant), expected);
+        ValueAssertions.assertValueEquals(f.format(instant), expected);
     }
 
     //-----------------------------------------------------------------------
@@ -244,9 +244,9 @@ public class TCKInstantPrinterParser {
     public void test_parse_digitsMinusOne(long instantSecs, int nano, String input) {
         Instant expected = Instant.ofEpochSecond(instantSecs, nano);
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendInstant(-1).toFormatter();
-        assertEquals(f.parse(input, Instant::from), expected);
-        assertEquals(f.parse(input).query(DateTimeFormatter.parsedExcessDays()), Period.ZERO);
-        assertEquals(f.parse(input).query(DateTimeFormatter.parsedLeapSecond()), Boolean.FALSE);
+        ValueAssertions.assertValueEquals(f.parse(input, Instant::from), expected);
+        ValueAssertions.assertValueEquals(f.parse(input).query(DateTimeFormatter.parsedExcessDays()), Period.ZERO);
+        ValueAssertions.assertValueEquals(f.parse(input).query(DateTimeFormatter.parsedLeapSecond()), Boolean.FALSE);
     }
 
     
@@ -273,9 +273,9 @@ public class TCKInstantPrinterParser {
     public void test_parse_digitsNine(long instantSecs, int nano, String input) {
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendInstant(9).toFormatter();
         Instant expected = Instant.ofEpochSecond(instantSecs, nano);
-        assertEquals(f.parse(input, Instant::from), expected);
-        assertEquals(f.parse(input).query(DateTimeFormatter.parsedExcessDays()), Period.ZERO);
-        assertEquals(f.parse(input).query(DateTimeFormatter.parsedLeapSecond()), Boolean.FALSE);
+        ValueAssertions.assertValueEquals(f.parse(input, Instant::from), expected);
+        ValueAssertions.assertValueEquals(f.parse(input).query(DateTimeFormatter.parsedExcessDays()), Period.ZERO);
+        ValueAssertions.assertValueEquals(f.parse(input).query(DateTimeFormatter.parsedLeapSecond()), Boolean.FALSE);
     }
 
     
@@ -289,7 +289,7 @@ public class TCKInstantPrinterParser {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_parse_MaxMinInstant")
     public void test_invalid_Instant(String input) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             DateTimeFormatter f = new DateTimeFormatterBuilder().appendInstant(-1).toFormatter();
             f.parse(input, Instant::from);
         });
@@ -301,9 +301,9 @@ public class TCKInstantPrinterParser {
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendInstant(-1).toFormatter();
         for (ResolverStyle style : ResolverStyle.values()) {
             TemporalAccessor parsed = f.withResolverStyle(style).parse("1970-02-03T24:00:00Z");
-            assertEquals(parsed.query(Instant::from), expected);
-            assertEquals(parsed.query(DateTimeFormatter.parsedExcessDays()), Period.ZERO);
-            assertEquals(parsed.query(DateTimeFormatter.parsedLeapSecond()), Boolean.FALSE);
+            ValueAssertions.assertValueEquals(parsed.query(Instant::from), expected);
+            ValueAssertions.assertValueEquals(parsed.query(DateTimeFormatter.parsedExcessDays()), Period.ZERO);
+            ValueAssertions.assertValueEquals(parsed.query(DateTimeFormatter.parsedLeapSecond()), Boolean.FALSE);
         }
     }
 
@@ -313,9 +313,9 @@ public class TCKInstantPrinterParser {
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendInstant(-1).toFormatter();
         for (ResolverStyle style : ResolverStyle.values()) {
             TemporalAccessor parsed = f.withResolverStyle(style).parse("1970-02-03T23:59:60.123456789Z");
-            assertEquals(parsed.query(Instant::from), expected);
-            assertEquals(parsed.query(DateTimeFormatter.parsedExcessDays()), Period.ZERO);
-            assertEquals(parsed.query(DateTimeFormatter.parsedLeapSecond()), Boolean.TRUE);
+            ValueAssertions.assertValueEquals(parsed.query(Instant::from), expected);
+            ValueAssertions.assertValueEquals(parsed.query(DateTimeFormatter.parsedExcessDays()), Period.ZERO);
+            ValueAssertions.assertValueEquals(parsed.query(DateTimeFormatter.parsedLeapSecond()), Boolean.TRUE);
         }
     }
 
@@ -336,152 +336,152 @@ public class TCKInstantPrinterParser {
 
         {
             Instant instant = Instant.ofEpochSecond(1111721337984L, 1);
-            assertEquals("+37199-01-18T02:46:24.000000001Z", formatter.format(instant));
-            assertEquals("+37199-01-18T02:46:24Z", formatter0.format(instant));
-            assertEquals("+37199-01-18T02:46:24.0Z", formatter1.format(instant));
-            assertEquals("+37199-01-18T02:46:24.00Z", formatter2.format(instant));
-            assertEquals("+37199-01-18T02:46:24.000Z", formatter3.format(instant));
-            assertEquals("+37199-01-18T02:46:24.0000Z", formatter4.format(instant));
-            assertEquals("+37199-01-18T02:46:24.00000Z", formatter5.format(instant));
-            assertEquals("+37199-01-18T02:46:24.000000Z", formatter6.format(instant));
-            assertEquals("+37199-01-18T02:46:24.0000000Z", formatter7.format(instant));
-            assertEquals("+37199-01-18T02:46:24.00000000Z", formatter8.format(instant));
-            assertEquals("+37199-01-18T02:46:24.000000001Z", formatter9.format(instant));
-            assertEquals("+37199-01-18T02:46:24.000000001Z", formatterN1.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000000001Z", formatter.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24Z", formatter0.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.0Z", formatter1.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.00Z", formatter2.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000Z", formatter3.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.0000Z", formatter4.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.00000Z", formatter5.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000000Z", formatter6.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.0000000Z", formatter7.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.00000000Z", formatter8.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000000001Z", formatter9.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000000001Z", formatterN1.format(instant));
         }
         {
             Instant instant = Instant.ofEpochSecond(1111721337984L, 10);
-            assertEquals("+37199-01-18T02:46:24.000000010Z", formatter.format(instant));
-            assertEquals("+37199-01-18T02:46:24Z", formatter0.format(instant));
-            assertEquals("+37199-01-18T02:46:24.0Z", formatter1.format(instant));
-            assertEquals("+37199-01-18T02:46:24.00Z", formatter2.format(instant));
-            assertEquals("+37199-01-18T02:46:24.000Z", formatter3.format(instant));
-            assertEquals("+37199-01-18T02:46:24.0000Z", formatter4.format(instant));
-            assertEquals("+37199-01-18T02:46:24.00000Z", formatter5.format(instant));
-            assertEquals("+37199-01-18T02:46:24.000000Z", formatter6.format(instant));
-            assertEquals("+37199-01-18T02:46:24.0000000Z", formatter7.format(instant));
-            assertEquals("+37199-01-18T02:46:24.00000001Z", formatter8.format(instant));
-            assertEquals("+37199-01-18T02:46:24.000000010Z", formatter9.format(instant));
-            assertEquals("+37199-01-18T02:46:24.00000001Z", formatterN1.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000000010Z", formatter.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24Z", formatter0.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.0Z", formatter1.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.00Z", formatter2.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000Z", formatter3.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.0000Z", formatter4.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.00000Z", formatter5.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000000Z", formatter6.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.0000000Z", formatter7.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.00000001Z", formatter8.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000000010Z", formatter9.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.00000001Z", formatterN1.format(instant));
         }
         {
             Instant instant = Instant.ofEpochSecond(1111721337984L, 100);
-            assertEquals("+37199-01-18T02:46:24.000000100Z", formatter.format(instant));
-            assertEquals("+37199-01-18T02:46:24Z", formatter0.format(instant));
-            assertEquals("+37199-01-18T02:46:24.0Z", formatter1.format(instant));
-            assertEquals("+37199-01-18T02:46:24.00Z", formatter2.format(instant));
-            assertEquals("+37199-01-18T02:46:24.000Z", formatter3.format(instant));
-            assertEquals("+37199-01-18T02:46:24.0000Z", formatter4.format(instant));
-            assertEquals("+37199-01-18T02:46:24.00000Z", formatter5.format(instant));
-            assertEquals("+37199-01-18T02:46:24.000000Z", formatter6.format(instant));
-            assertEquals("+37199-01-18T02:46:24.0000001Z", formatter7.format(instant));
-            assertEquals("+37199-01-18T02:46:24.00000010Z", formatter8.format(instant));
-            assertEquals("+37199-01-18T02:46:24.000000100Z", formatter9.format(instant));
-            assertEquals("+37199-01-18T02:46:24.0000001Z", formatterN1.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000000100Z", formatter.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24Z", formatter0.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.0Z", formatter1.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.00Z", formatter2.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000Z", formatter3.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.0000Z", formatter4.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.00000Z", formatter5.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000000Z", formatter6.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.0000001Z", formatter7.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.00000010Z", formatter8.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000000100Z", formatter9.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.0000001Z", formatterN1.format(instant));
         }
         {
             Instant instant = Instant.ofEpochSecond(1111721337984L, 1_000);
-            assertEquals("+37199-01-18T02:46:24.000001Z", formatter.format(instant));
-            assertEquals("+37199-01-18T02:46:24Z", formatter0.format(instant));
-            assertEquals("+37199-01-18T02:46:24.0Z", formatter1.format(instant));
-            assertEquals("+37199-01-18T02:46:24.00Z", formatter2.format(instant));
-            assertEquals("+37199-01-18T02:46:24.000Z", formatter3.format(instant));
-            assertEquals("+37199-01-18T02:46:24.0000Z", formatter4.format(instant));
-            assertEquals("+37199-01-18T02:46:24.00000Z", formatter5.format(instant));
-            assertEquals("+37199-01-18T02:46:24.000001Z", formatter6.format(instant));
-            assertEquals("+37199-01-18T02:46:24.0000010Z", formatter7.format(instant));
-            assertEquals("+37199-01-18T02:46:24.00000100Z", formatter8.format(instant));
-            assertEquals("+37199-01-18T02:46:24.000001000Z", formatter9.format(instant));
-            assertEquals("+37199-01-18T02:46:24.000001Z", formatterN1.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000001Z", formatter.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24Z", formatter0.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.0Z", formatter1.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.00Z", formatter2.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000Z", formatter3.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.0000Z", formatter4.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.00000Z", formatter5.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000001Z", formatter6.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.0000010Z", formatter7.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.00000100Z", formatter8.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000001000Z", formatter9.format(instant));
+            ValueAssertions.assertValueEquals("+37199-01-18T02:46:24.000001Z", formatterN1.format(instant));
         }
         {
             Instant instant = Instant.ofEpochSecond(1721337984L, 10_000);
-            assertEquals("2024-07-18T21:26:24.000010Z", formatter.format(instant));
-            assertEquals("2024-07-18T21:26:24Z", formatter0.format(instant));
-            assertEquals("2024-07-18T21:26:24.0Z", formatter1.format(instant));
-            assertEquals("2024-07-18T21:26:24.00Z", formatter2.format(instant));
-            assertEquals("2024-07-18T21:26:24.000Z", formatter3.format(instant));
-            assertEquals("2024-07-18T21:26:24.0000Z", formatter4.format(instant));
-            assertEquals("2024-07-18T21:26:24.00001Z", formatter5.format(instant));
-            assertEquals("2024-07-18T21:26:24.000010Z", formatter6.format(instant));
-            assertEquals("2024-07-18T21:26:24.0000100Z", formatter7.format(instant));
-            assertEquals("2024-07-18T21:26:24.00001000Z", formatter8.format(instant));
-            assertEquals("2024-07-18T21:26:24.000010000Z", formatter9.format(instant));
-            assertEquals("2024-07-18T21:26:24.00001Z", formatterN1.format(instant));
+            ValueAssertions.assertValueEquals("2024-07-18T21:26:24.000010Z", formatter.format(instant));
+            ValueAssertions.assertValueEquals("2024-07-18T21:26:24Z", formatter0.format(instant));
+            ValueAssertions.assertValueEquals("2024-07-18T21:26:24.0Z", formatter1.format(instant));
+            ValueAssertions.assertValueEquals("2024-07-18T21:26:24.00Z", formatter2.format(instant));
+            ValueAssertions.assertValueEquals("2024-07-18T21:26:24.000Z", formatter3.format(instant));
+            ValueAssertions.assertValueEquals("2024-07-18T21:26:24.0000Z", formatter4.format(instant));
+            ValueAssertions.assertValueEquals("2024-07-18T21:26:24.00001Z", formatter5.format(instant));
+            ValueAssertions.assertValueEquals("2024-07-18T21:26:24.000010Z", formatter6.format(instant));
+            ValueAssertions.assertValueEquals("2024-07-18T21:26:24.0000100Z", formatter7.format(instant));
+            ValueAssertions.assertValueEquals("2024-07-18T21:26:24.00001000Z", formatter8.format(instant));
+            ValueAssertions.assertValueEquals("2024-07-18T21:26:24.000010000Z", formatter9.format(instant));
+            ValueAssertions.assertValueEquals("2024-07-18T21:26:24.00001Z", formatterN1.format(instant));
         }
         {
             Instant instant = Instant.ofEpochSecond(-1721337984L, 100_000);
-            assertEquals("1915-06-16T02:33:36.000100Z", formatter.format(instant));
-            assertEquals("1915-06-16T02:33:36Z", formatter0.format(instant));
-            assertEquals("1915-06-16T02:33:36.0Z", formatter1.format(instant));
-            assertEquals("1915-06-16T02:33:36.00Z", formatter2.format(instant));
-            assertEquals("1915-06-16T02:33:36.000Z", formatter3.format(instant));
-            assertEquals("1915-06-16T02:33:36.0001Z", formatter4.format(instant));
-            assertEquals("1915-06-16T02:33:36.00010Z", formatter5.format(instant));
-            assertEquals("1915-06-16T02:33:36.000100Z", formatter6.format(instant));
-            assertEquals("1915-06-16T02:33:36.0001000Z", formatter7.format(instant));
-            assertEquals("1915-06-16T02:33:36.00010000Z", formatter8.format(instant));
-            assertEquals("1915-06-16T02:33:36.000100000Z", formatter9.format(instant));
-            assertEquals("1915-06-16T02:33:36.0001Z", formatterN1.format(instant));
+            ValueAssertions.assertValueEquals("1915-06-16T02:33:36.000100Z", formatter.format(instant));
+            ValueAssertions.assertValueEquals("1915-06-16T02:33:36Z", formatter0.format(instant));
+            ValueAssertions.assertValueEquals("1915-06-16T02:33:36.0Z", formatter1.format(instant));
+            ValueAssertions.assertValueEquals("1915-06-16T02:33:36.00Z", formatter2.format(instant));
+            ValueAssertions.assertValueEquals("1915-06-16T02:33:36.000Z", formatter3.format(instant));
+            ValueAssertions.assertValueEquals("1915-06-16T02:33:36.0001Z", formatter4.format(instant));
+            ValueAssertions.assertValueEquals("1915-06-16T02:33:36.00010Z", formatter5.format(instant));
+            ValueAssertions.assertValueEquals("1915-06-16T02:33:36.000100Z", formatter6.format(instant));
+            ValueAssertions.assertValueEquals("1915-06-16T02:33:36.0001000Z", formatter7.format(instant));
+            ValueAssertions.assertValueEquals("1915-06-16T02:33:36.00010000Z", formatter8.format(instant));
+            ValueAssertions.assertValueEquals("1915-06-16T02:33:36.000100000Z", formatter9.format(instant));
+            ValueAssertions.assertValueEquals("1915-06-16T02:33:36.0001Z", formatterN1.format(instant));
         }
         {
             Instant instant = Instant.ofEpochSecond(-51721337984L, 1_000_000);
-            assertEquals("0331-01-07T09:40:16.001Z", formatter.format(instant));
-            assertEquals("0331-01-07T09:40:16Z", formatter0.format(instant));
-            assertEquals("0331-01-07T09:40:16.0Z", formatter1.format(instant));
-            assertEquals("0331-01-07T09:40:16.00Z", formatter2.format(instant));
-            assertEquals("0331-01-07T09:40:16.001Z", formatter3.format(instant));
-            assertEquals("0331-01-07T09:40:16.0010Z", formatter4.format(instant));
-            assertEquals("0331-01-07T09:40:16.00100Z", formatter5.format(instant));
-            assertEquals("0331-01-07T09:40:16.001000Z", formatter6.format(instant));
-            assertEquals("0331-01-07T09:40:16.0010000Z", formatter7.format(instant));
-            assertEquals("0331-01-07T09:40:16.00100000Z", formatter8.format(instant));
-            assertEquals("0331-01-07T09:40:16.001000000Z", formatter9.format(instant));
-            assertEquals("0331-01-07T09:40:16.001Z", formatterN1.format(instant));
+            ValueAssertions.assertValueEquals("0331-01-07T09:40:16.001Z", formatter.format(instant));
+            ValueAssertions.assertValueEquals("0331-01-07T09:40:16Z", formatter0.format(instant));
+            ValueAssertions.assertValueEquals("0331-01-07T09:40:16.0Z", formatter1.format(instant));
+            ValueAssertions.assertValueEquals("0331-01-07T09:40:16.00Z", formatter2.format(instant));
+            ValueAssertions.assertValueEquals("0331-01-07T09:40:16.001Z", formatter3.format(instant));
+            ValueAssertions.assertValueEquals("0331-01-07T09:40:16.0010Z", formatter4.format(instant));
+            ValueAssertions.assertValueEquals("0331-01-07T09:40:16.00100Z", formatter5.format(instant));
+            ValueAssertions.assertValueEquals("0331-01-07T09:40:16.001000Z", formatter6.format(instant));
+            ValueAssertions.assertValueEquals("0331-01-07T09:40:16.0010000Z", formatter7.format(instant));
+            ValueAssertions.assertValueEquals("0331-01-07T09:40:16.00100000Z", formatter8.format(instant));
+            ValueAssertions.assertValueEquals("0331-01-07T09:40:16.001000000Z", formatter9.format(instant));
+            ValueAssertions.assertValueEquals("0331-01-07T09:40:16.001Z", formatterN1.format(instant));
         }
         {
             Instant instant = Instant.ofEpochSecond(11337984L, 100_000_000);
-            assertEquals("1970-05-12T05:26:24.100Z", formatter.format(instant));
-            assertEquals("1970-05-12T05:26:24Z", formatter0.format(instant));
-            assertEquals("1970-05-12T05:26:24.1Z", formatter1.format(instant));
-            assertEquals("1970-05-12T05:26:24.10Z", formatter2.format(instant));
-            assertEquals("1970-05-12T05:26:24.100Z", formatter3.format(instant));
-            assertEquals("1970-05-12T05:26:24.1000Z", formatter4.format(instant));
-            assertEquals("1970-05-12T05:26:24.10000Z", formatter5.format(instant));
-            assertEquals("1970-05-12T05:26:24.100000Z", formatter6.format(instant));
-            assertEquals("1970-05-12T05:26:24.1000000Z", formatter7.format(instant));
-            assertEquals("1970-05-12T05:26:24.10000000Z", formatter8.format(instant));
-            assertEquals("1970-05-12T05:26:24.100000000Z", formatter9.format(instant));
-            assertEquals("1970-05-12T05:26:24.1Z", formatterN1.format(instant));
+            ValueAssertions.assertValueEquals("1970-05-12T05:26:24.100Z", formatter.format(instant));
+            ValueAssertions.assertValueEquals("1970-05-12T05:26:24Z", formatter0.format(instant));
+            ValueAssertions.assertValueEquals("1970-05-12T05:26:24.1Z", formatter1.format(instant));
+            ValueAssertions.assertValueEquals("1970-05-12T05:26:24.10Z", formatter2.format(instant));
+            ValueAssertions.assertValueEquals("1970-05-12T05:26:24.100Z", formatter3.format(instant));
+            ValueAssertions.assertValueEquals("1970-05-12T05:26:24.1000Z", formatter4.format(instant));
+            ValueAssertions.assertValueEquals("1970-05-12T05:26:24.10000Z", formatter5.format(instant));
+            ValueAssertions.assertValueEquals("1970-05-12T05:26:24.100000Z", formatter6.format(instant));
+            ValueAssertions.assertValueEquals("1970-05-12T05:26:24.1000000Z", formatter7.format(instant));
+            ValueAssertions.assertValueEquals("1970-05-12T05:26:24.10000000Z", formatter8.format(instant));
+            ValueAssertions.assertValueEquals("1970-05-12T05:26:24.100000000Z", formatter9.format(instant));
+            ValueAssertions.assertValueEquals("1970-05-12T05:26:24.1Z", formatterN1.format(instant));
         }
         {
             Instant instant = Instant.MAX;
-            assertEquals("+1000000000-12-31T23:59:59.999999999Z", formatter.format(instant));
-            assertEquals("+1000000000-12-31T23:59:59Z", formatter0.format(instant));
-            assertEquals("+1000000000-12-31T23:59:59.9Z", formatter1.format(instant));
-            assertEquals("+1000000000-12-31T23:59:59.99Z", formatter2.format(instant));
-            assertEquals("+1000000000-12-31T23:59:59.999Z", formatter3.format(instant));
-            assertEquals("+1000000000-12-31T23:59:59.9999Z", formatter4.format(instant));
-            assertEquals("+1000000000-12-31T23:59:59.99999Z", formatter5.format(instant));
-            assertEquals("+1000000000-12-31T23:59:59.999999Z", formatter6.format(instant));
-            assertEquals("+1000000000-12-31T23:59:59.9999999Z", formatter7.format(instant));
-            assertEquals("+1000000000-12-31T23:59:59.99999999Z", formatter8.format(instant));
-            assertEquals("+1000000000-12-31T23:59:59.999999999Z", formatter9.format(instant));
-            assertEquals("+1000000000-12-31T23:59:59.999999999Z", formatterN1.format(instant));
+            ValueAssertions.assertValueEquals("+1000000000-12-31T23:59:59.999999999Z", formatter.format(instant));
+            ValueAssertions.assertValueEquals("+1000000000-12-31T23:59:59Z", formatter0.format(instant));
+            ValueAssertions.assertValueEquals("+1000000000-12-31T23:59:59.9Z", formatter1.format(instant));
+            ValueAssertions.assertValueEquals("+1000000000-12-31T23:59:59.99Z", formatter2.format(instant));
+            ValueAssertions.assertValueEquals("+1000000000-12-31T23:59:59.999Z", formatter3.format(instant));
+            ValueAssertions.assertValueEquals("+1000000000-12-31T23:59:59.9999Z", formatter4.format(instant));
+            ValueAssertions.assertValueEquals("+1000000000-12-31T23:59:59.99999Z", formatter5.format(instant));
+            ValueAssertions.assertValueEquals("+1000000000-12-31T23:59:59.999999Z", formatter6.format(instant));
+            ValueAssertions.assertValueEquals("+1000000000-12-31T23:59:59.9999999Z", formatter7.format(instant));
+            ValueAssertions.assertValueEquals("+1000000000-12-31T23:59:59.99999999Z", formatter8.format(instant));
+            ValueAssertions.assertValueEquals("+1000000000-12-31T23:59:59.999999999Z", formatter9.format(instant));
+            ValueAssertions.assertValueEquals("+1000000000-12-31T23:59:59.999999999Z", formatterN1.format(instant));
         }
     }
 
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_appendInstant_tooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             new DateTimeFormatterBuilder().appendInstant(-2);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendInstant_tooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             new DateTimeFormatterBuilder().appendInstant(10);
         });
     }
@@ -491,7 +491,7 @@ public class TCKInstantPrinterParser {
     public void test_equality() {
         Instant instant1 = Instant.parse("2018-09-12T22:15:51+05:30");
         Instant instant2 = Instant.parse("2018-09-12T16:45:51Z");
-        assertEquals(instant2, instant1);
+        ValueAssertions.assertValueEquals(instant2, instant1);
     }
 
 }

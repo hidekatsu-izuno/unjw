@@ -22,6 +22,8 @@
  */
 package catalog;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -54,7 +56,6 @@ import javax.xml.validation.SchemaFactory;
 import javax.xml.validation.Validator;
 import static jaxp.library.JAXPTestUtilities.clearSystemProperty;
 import static jaxp.library.JAXPTestUtilities.setSystemProperty;
-import org.testng.Assert;
 
 
 
@@ -110,7 +111,7 @@ public class CatalogTest extends CatalogSupportBase {
         SAXParser parser = getSAXParser(false, true, null);
         parser.parse(xmlSource, handler);
 
-        Assert.assertEquals(handler.getResult().trim(), expected);
+        ValueAssertions.assertValueEquals(handler.getResult().trim(), expected);
     }
 
     /*
@@ -143,7 +144,7 @@ public class CatalogTest extends CatalogSupportBase {
         }
         System.out.println(": expected [" + expected + "] <> actual [" + result.trim() + "]");
 
-        Assert.assertEquals(result.trim(), expected);
+        ValueAssertions.assertValueEquals(result.trim(), expected);
     }
 
     /*
@@ -197,7 +198,7 @@ public class CatalogTest extends CatalogSupportBase {
             StringWriter out = new StringWriter();
             transformer.transform(xml, new StreamResult(out));
             if (expected != null) {
-                Assert.assertTrue(out.toString().contains(expected), "supportURIResolver");
+                Assertions.assertTrue(out.toString().contains(expected), "supportURIResolver");
             }
     }
 
@@ -311,7 +312,7 @@ public class CatalogTest extends CatalogSupportBase {
      */
     @org.junit.jupiter.api.Test
     public void sysIdCantBeNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             CatalogResolver catalogResolver = CatalogManager.catalogResolver(CatalogFeatures.defaults());
             InputSource is = catalogResolver.resolveEntity("-//FOO//DTD XML Dummy V0.0//EN", null);
         });
@@ -333,8 +334,8 @@ public class CatalogTest extends CatalogSupportBase {
         URI catalogFile = getClass().getResource(cFile).toURI();
         CatalogResolver cur = CatalogManager.catalogResolver(CatalogFeatures.defaults(), catalogFile);
         Source source = cur.resolve(href, null);
-        Assert.assertNotNull(source, "Source returned is null");
-        Assert.assertEquals(expectedUri, source.getSystemId(), msg);
+        Assertions.assertNotNull(source, "Source returned is null");
+        ValueAssertions.assertValueEquals(expectedUri, source.getSystemId(), msg);
     }
 
     /*
@@ -353,7 +354,7 @@ public class CatalogTest extends CatalogSupportBase {
             setSystemProperty(KEY_FILES, files);
             CatalogResolver catalogResolver = CatalogManager.catalogResolver(CatalogFeatures.defaults());
             String sysId = catalogResolver.resolveEntity(null, systemId).getSystemId();
-            Assert.assertEquals(sysId, Paths.get(filepath + expectedUri).toUri().toString().replace("///", "/"),
+            ValueAssertions.assertValueEquals(sysId, Paths.get(filepath + expectedUri).toUri().toString().replace("///", "/"),
                     "System ID match not right");
         } finally {
             clearSystemProperty(KEY_FILES);
@@ -375,9 +376,9 @@ public class CatalogTest extends CatalogSupportBase {
         CatalogFeatures features = CatalogFeatures.builder().with(CatalogFeatures.Feature.PREFER, prefer).build();
         CatalogResolver catalogResolver = CatalogManager.catalogResolver(features, catalogFile);
         InputSource is = catalogResolver.resolveEntity(pubId, sysId);
-        Assert.assertNotNull(is, msg);
+        Assertions.assertNotNull(is, msg);
         String expected = (expectedUri == null) ? expectedFile : expectedUri;
-        Assert.assertEquals(expected, is.getSystemId(), msg);
+        ValueAssertions.assertValueEquals(expected, is.getSystemId(), msg);
     }
 
     /*
@@ -399,7 +400,7 @@ public class CatalogTest extends CatalogSupportBase {
         } else {
             result = c.matchSystem(systemId);
         }
-        Assert.assertEquals(expected, result);
+        ValueAssertions.assertValueEquals(expected, result);
     }
 
     /*
@@ -424,7 +425,7 @@ public class CatalogTest extends CatalogSupportBase {
                 .build();
         CatalogResolver catalogResolver = CatalogManager.catalogResolver(f, catalogFile);
         String result = catalogResolver.resolveEntity(publicId, systemId).getSystemId();
-        Assert.assertEquals(expected, result);
+        ValueAssertions.assertValueEquals(expected, result);
     }
 
     /**
@@ -436,7 +437,7 @@ public class CatalogTest extends CatalogSupportBase {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getCatalogs")
     public void testDeferAltCatalogs(String file) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(CatalogException.class, () -> {
+        Assertions.assertThrows(CatalogException.class, () -> {
             URI catalogFile = getClass().getResource(file).toURI();
             CatalogFeatures features = CatalogFeatures.builder().
                     with(CatalogFeatures.Feature.DEFER, "true")
@@ -469,11 +470,11 @@ public class CatalogTest extends CatalogSupportBase {
                     "-//FOO//DTD XML Dummy V0.0//EN",
                     "http://www.oracle.com/alt1sys.dtd")
                     .getSystemId();
-            Assert.assertTrue(actualSystemId.contains("dummy.dtd"),
+            Assertions.assertTrue(actualSystemId.contains("dummy.dtd"),
                     "Resulting id should contain dummy.dtd, indicating a match by publicId");
 
         } catch (Exception e) {
-            Assert.fail(e.getMessage());
+            Assertions.fail(e.getMessage());
         }
     }
 
@@ -488,9 +489,9 @@ public class CatalogTest extends CatalogSupportBase {
         try {
             CatalogResolver resolver = CatalogManager.catalogResolver(CatalogFeatures.defaults(), catalog);
             String actualSystemId = resolver.resolveEntity(null, "http://remote.com/dtd/book.dtd").getSystemId();
-            Assert.assertTrue(!actualSystemId.contains("//"), "result contains duplicate slashes");
+            Assertions.assertTrue(!actualSystemId.contains("//"), "result contains duplicate slashes");
         } catch (Exception e) {
-            Assert.fail(e.getMessage());
+            Assertions.fail(e.getMessage());
         }
 
     }
@@ -507,9 +508,9 @@ public class CatalogTest extends CatalogSupportBase {
 
             CatalogResolver resolver = CatalogManager.catalogResolver(CatalogFeatures.defaults(), catalog);
             String actualSystemId = resolver.resolve("http://remote.com/import/import.xsl", null).getSystemId();
-            Assert.assertTrue(!actualSystemId.contains("//"), "result contains duplicate slashes");
+            Assertions.assertTrue(!actualSystemId.contains("//"), "result contains duplicate slashes");
         } catch (Exception e) {
-            Assert.fail(e.getMessage());
+            Assertions.fail(e.getMessage());
         }
     }
 
@@ -519,7 +520,7 @@ public class CatalogTest extends CatalogSupportBase {
     */
     @org.junit.jupiter.api.Test
     public void testFeatureNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             CatalogResolver resolver = CatalogManager.catalogResolver((CatalogFeatures)null, (URI)null);
     
         });
@@ -531,7 +532,7 @@ public class CatalogTest extends CatalogSupportBase {
     */
     @org.junit.jupiter.api.Test
     public void testPathNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             URI uri = null;
             CatalogResolver resolver = CatalogManager.catalogResolver(CatalogFeatures.defaults(), uri);
         });
@@ -560,9 +561,9 @@ public class CatalogTest extends CatalogSupportBase {
             reader.setContentHandler(handler);
             reader.parse(url);
             System.out.println(test + ": expected [" + expected + "] <> actual [" + handler.getResult() + "]");
-            Assert.assertEquals(handler.getResult(), expected);
+            ValueAssertions.assertValueEquals(handler.getResult(), expected);
         } catch (SAXException | IOException e) {
-            Assert.fail(e.getMessage());
+            Assertions.fail(e.getMessage());
         }
     }
 
@@ -585,7 +586,7 @@ public class CatalogTest extends CatalogSupportBase {
         } catch (Exception e) {
             String msg = e.getMessage();
             if (msg != null) {
-                Assert.assertTrue(msg.contains(expectedMsgId),
+                Assertions.assertTrue(msg.contains(expectedMsgId),
                         "Message shall contain the corrent message ID " + expectedMsgId);
             }
         }
@@ -615,9 +616,9 @@ public class CatalogTest extends CatalogSupportBase {
             System.out.println("testIgnoreInvalidCatalog: expected [null]");
             System.out.println("testIgnoreInvalidCatalog: expected [null]");
             System.out.println("actual [" + actualSystemId + "]");
-            Assert.assertEquals(actualSystemId, null);
+            ValueAssertions.assertValueEquals(actualSystemId, null);
         } catch (Exception e) {
-            Assert.fail(e.getMessage());
+            Assertions.fail(e.getMessage());
         }
     }
 

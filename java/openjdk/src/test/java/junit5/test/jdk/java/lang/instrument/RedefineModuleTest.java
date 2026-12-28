@@ -32,6 +32,7 @@
  * @run testng/othervm -javaagent:RedefineModuleAgent.jar RedefineModuleTest
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.lang.TestProvider;
 import java.lang.instrument.Instrumentation;
 import java.net.URLStreamHandler;
@@ -47,7 +48,6 @@ import java.util.ServiceLoader;
 import java.util.Set;
 
 
-import static org.testng.Assert.*;
 
 
 public class RedefineModuleTest {
@@ -80,12 +80,12 @@ public class RedefineModuleTest {
         Module instrumentModule = Instrumentation.class.getModule();
 
         // pre-conditions
-        assertFalse(baseModule.canRead(instrumentModule));
+        Assertions.assertFalse(baseModule.canRead(instrumentModule));
 
         // update java.base to read java.instrument
         Set<Module> extraReads = Set.of(instrumentModule);
         redefineModule(baseModule, extraReads, Map.of(), Map.of(), Set.of(), Map.of());
-        assertTrue(baseModule.canRead(instrumentModule));
+        Assertions.assertTrue(baseModule.canRead(instrumentModule));
     }
 
     /**
@@ -98,16 +98,16 @@ public class RedefineModuleTest {
         String pkg = "jdk.internal.misc";
 
         // pre-conditions
-        assertFalse(baseModule.isExported(pkg));
-        assertFalse(baseModule.isExported(pkg, thisModule));
+        Assertions.assertFalse(baseModule.isExported(pkg));
+        Assertions.assertFalse(baseModule.isExported(pkg, thisModule));
 
         // update java.base to export jdk.internal.misc to an unnamed module
         Map<String, Set<Module>> extraExports = Map.of(pkg, Set.of(thisModule));
         redefineModule(baseModule, Set.of(), extraExports, Map.of(), Set.of(), Map.of());
-        assertFalse(baseModule.isExported(pkg));
-        assertTrue(baseModule.isExported(pkg, thisModule));
-        assertFalse(baseModule.isOpen(pkg));
-        assertFalse(baseModule.isOpen(pkg, thisModule));
+        Assertions.assertFalse(baseModule.isExported(pkg));
+        Assertions.assertTrue(baseModule.isExported(pkg, thisModule));
+        Assertions.assertFalse(baseModule.isOpen(pkg));
+        Assertions.assertFalse(baseModule.isOpen(pkg, thisModule));
     }
 
     /**
@@ -120,16 +120,16 @@ public class RedefineModuleTest {
         String pkg = "jdk.internal.loader";
 
         // pre-conditions
-        assertFalse(baseModule.isOpen(pkg));
-        assertFalse(baseModule.isOpen(pkg, thisModule));
+        Assertions.assertFalse(baseModule.isOpen(pkg));
+        Assertions.assertFalse(baseModule.isOpen(pkg, thisModule));
 
         // update java.base to open dk.internal.loader to an unnamed module
         Map<String, Set<Module>> extraExports = Map.of(pkg, Set.of(thisModule));
         redefineModule(baseModule, Set.of(), Map.of(), extraExports, Set.of(), Map.of());
-        assertFalse(baseModule.isExported(pkg));
-        assertTrue(baseModule.isExported(pkg, thisModule));
-        assertFalse(baseModule.isOpen(pkg));
-        assertTrue(baseModule.isOpen(pkg, thisModule));
+        Assertions.assertFalse(baseModule.isExported(pkg));
+        Assertions.assertTrue(baseModule.isExported(pkg, thisModule));
+        Assertions.assertFalse(baseModule.isOpen(pkg));
+        Assertions.assertTrue(baseModule.isOpen(pkg, thisModule));
     }
 
     /**
@@ -142,15 +142,15 @@ public class RedefineModuleTest {
         Class<TestProvider> service = TestProvider.class;
 
         // pre-conditions
-        assertFalse(baseModule.canUse(service));
-        assertTrue(collect(ServiceLoader.load(service)).isEmpty());
-        assertTrue(collect(ServiceLoader.load(ModuleLayer.boot(), service)).isEmpty());
+        Assertions.assertFalse(baseModule.canUse(service));
+        Assertions.assertTrue(collect(ServiceLoader.load(service)).isEmpty());
+        Assertions.assertTrue(collect(ServiceLoader.load(ModuleLayer.boot(), service)).isEmpty());
 
         // update java.base to use TestProvider
         redefineModule(baseModule, Set.of(), Map.of(), Map.of(), Set.of(service), Map.of());
-        assertTrue(baseModule.canUse(service));
-        assertTrue(collect(ServiceLoader.load(service)).isEmpty());
-        assertTrue(collect(ServiceLoader.load(ModuleLayer.boot(), service)).isEmpty());
+        Assertions.assertTrue(baseModule.canUse(service));
+        Assertions.assertTrue(collect(ServiceLoader.load(service)).isEmpty());
+        Assertions.assertTrue(collect(ServiceLoader.load(ModuleLayer.boot(), service)).isEmpty());
 
         // update java.base to provide an implementation of TestProvider
         Class<?> type1 = Class.forName("jdk.internal.test.TestProviderImpl1");
@@ -159,18 +159,18 @@ public class RedefineModuleTest {
 
         // invoke ServiceLoader from java.base to find providers
         Set<TestProvider> providers = collect(TestProvider.providers());
-        assertTrue(providers.size() == 1);
-        assertTrue(containsInstanceOf(providers, type1));
+        Assertions.assertTrue(providers.size() == 1);
+        Assertions.assertTrue(containsInstanceOf(providers, type1));
 
         // use ServiceLoader to load implementations visible via TCCL
         providers = collect(ServiceLoader.load(service));
-        assertTrue(collect(providers).size() == 1);
-        assertTrue(containsInstanceOf(collect(providers), type1));
+        Assertions.assertTrue(collect(providers).size() == 1);
+        Assertions.assertTrue(containsInstanceOf(collect(providers), type1));
 
         // use ServiceLoader to load implementations in the boot layer
         providers = collect(ServiceLoader.load(ModuleLayer.boot(), service));
-        assertTrue(collect(providers).size() == 1);
-        assertTrue(containsInstanceOf(collect(providers), type1));
+        Assertions.assertTrue(collect(providers).size() == 1);
+        Assertions.assertTrue(containsInstanceOf(collect(providers), type1));
 
         // update java.base to provide a second implementation of TestProvider
         Class<?> type2 = Class.forName("jdk.internal.test.TestProviderImpl2");
@@ -179,21 +179,21 @@ public class RedefineModuleTest {
 
         // invoke ServiceLoader from java.base to find providers
         providers = collect(TestProvider.providers());
-        assertTrue(providers.size() == 2);
-        assertTrue(containsInstanceOf(providers, type1));
-        assertTrue(containsInstanceOf(providers, type2));
+        Assertions.assertTrue(providers.size() == 2);
+        Assertions.assertTrue(containsInstanceOf(providers, type1));
+        Assertions.assertTrue(containsInstanceOf(providers, type2));
 
         // use ServiceLoader to load implementations visible via TCCL
         providers = collect(ServiceLoader.load(service));
-        assertTrue(collect(providers).size() == 2);
-        assertTrue(containsInstanceOf(providers, type1));
-        assertTrue(containsInstanceOf(providers, type2));
+        Assertions.assertTrue(collect(providers).size() == 2);
+        Assertions.assertTrue(containsInstanceOf(providers, type1));
+        Assertions.assertTrue(containsInstanceOf(providers, type2));
 
         // use ServiceLoader to load implementations in the boot layer
         providers = collect(ServiceLoader.load(ModuleLayer.boot(), service));
-        assertTrue(collect(providers).size() == 2);
-        assertTrue(containsInstanceOf(providers, type1));
-        assertTrue(containsInstanceOf(providers, type2));
+        Assertions.assertTrue(collect(providers).size() == 2);
+        Assertions.assertTrue(containsInstanceOf(providers, type1));
+        Assertions.assertTrue(containsInstanceOf(providers, type2));
     }
 
     private <S> Set<S> collect(Iterable<S> sl) {
@@ -211,7 +211,7 @@ public class RedefineModuleTest {
 
     @org.junit.jupiter.api.Test
     public void testExportPackageToEmptySet() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             // attempt to update java.base to export jdk.internal.misc to nobody
             Module baseModule = Object.class.getModule();
             Map<String, Set<Module>> extraExports = Map.of("jdk.internal.misc", Set.of());
@@ -221,7 +221,7 @@ public class RedefineModuleTest {
 
     @org.junit.jupiter.api.Test
     public void testOpenPackageToEmptySet() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             // attempt to update java.base to open jdk.internal.misc to nobody
             Module baseModule = Object.class.getModule();
             Map<String, Set<Module>> extraOpens = Map.of("jdk.internal.misc", Set.of());
@@ -231,7 +231,7 @@ public class RedefineModuleTest {
 
     @org.junit.jupiter.api.Test
     public void testProvideServiceWithEmptyList() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             // update java.base to provide an empty list of TestProvider
             Module baseModule = Object.class.getModule();
             Class<?> service = TestProvider.class;
@@ -246,7 +246,7 @@ public class RedefineModuleTest {
      */
     @org.junit.jupiter.api.Test
     public void testExportPackageNotInModule() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Module baseModule = Object.class.getModule();
             String pkg = "jdk.doesnotexist";
     
@@ -262,7 +262,7 @@ public class RedefineModuleTest {
      */
     @org.junit.jupiter.api.Test
     public void testProvideServiceNotInModule() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Module baseModule = Object.class.getModule();
             class MyProvider extends URLStreamHandlerProvider {
                 @Override
@@ -284,7 +284,7 @@ public class RedefineModuleTest {
      */
     @org.junit.jupiter.api.Test
     public void testProvideServiceNotSubtype() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Module baseModule = Object.class.getModule();
     
             Class<?> service = TestProvider.class;
@@ -303,10 +303,10 @@ public class RedefineModuleTest {
     public void testIsModifiableModule() {
         ClassLoader pcl = ClassLoader.getPlatformClassLoader();
         ClassLoader scl = ClassLoader.getSystemClassLoader();
-        assertTrue(isModifiableModule(pcl.getUnnamedModule()));
-        assertTrue(isModifiableModule(scl.getUnnamedModule()));
-        assertTrue(isModifiableModule(RedefineModuleTest.class.getModule()));
-        assertTrue(isModifiableModule(Object.class.getModule()));
+        Assertions.assertTrue(isModifiableModule(pcl.getUnnamedModule()));
+        Assertions.assertTrue(isModifiableModule(scl.getUnnamedModule()));
+        Assertions.assertTrue(isModifiableModule(RedefineModuleTest.class.getModule()));
+        Assertions.assertTrue(isModifiableModule(Object.class.getModule()));
     }
 
     /**
@@ -318,53 +318,53 @@ public class RedefineModuleTest {
 
         try {
             redefineModule(null, Set.of(), Map.of(), Map.of(), Set.of(), Map.of());
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException e) { }
 
         try {
             redefineModule(baseModule, null, Map.of(), Map.of(), Set.of(), Map.of());
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException e) { }
 
         try {
             redefineModule(baseModule, Set.of(), null, Map.of(), Set.of(), Map.of());
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException e) { }
 
         try {
             redefineModule(baseModule, Set.of(), Map.of(), null, Set.of(), Map.of());
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException e) { }
 
         try {
             redefineModule(baseModule, Set.of(), Map.of(), Map.of(), null, Map.of());
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException e) { }
 
         try {
             redefineModule(baseModule, Set.of(), Map.of(), Map.of(), Set.of(), null);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException e) { }
 
         try {
             Set<Module> containsNull = new HashSet<>();
             containsNull.add(null);
             redefineModule(baseModule, containsNull, Map.of(), Map.of(), Set.of(), Map.of());
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException e) { }
 
         try {
             Map<String, Set<Module>> extraExports = new HashMap<>();
             extraExports.put(null, Set.of());
             redefineModule(baseModule, Set.of(), extraExports, Map.of(), Set.of(), Map.of());
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException e) { }
 
         try {
             Map<String, Set<Module>> extraExports = new HashMap<>();
             extraExports.put(null, Set.of());
             redefineModule(baseModule, Set.of(), Map.of(), extraExports, Set.of(), Map.of());
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException e) { }
 
         try {
@@ -372,21 +372,21 @@ public class RedefineModuleTest {
             containsNull.add(null);
             Map<String, Set<Module>> extraExports = Map.of("java.lang", containsNull);
             redefineModule(baseModule, Set.of(), extraExports, Map.of(), Set.of(), Map.of());
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException e) { }
 
         try {
             Set<Class<?>> containsNull = new HashSet<>();
             containsNull.add(null);
             redefineModule(baseModule, Set.of(), Map.of(), Map.of(), containsNull, Map.of());
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException e) { }
 
         try {
             Map<Class<?>, List<Class<?>>> extraProvides = new HashMap<>();
             extraProvides.put(null, List.of());
             redefineModule(baseModule, Set.of(), Map.of(), Map.of(), Set.of(), extraProvides);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException e) { }
 
         try {
@@ -394,7 +394,7 @@ public class RedefineModuleTest {
             containsNull.add(null);
             Map<Class<?>, List<Class<?>>> extraProvides = Map.of(TestProvider.class, containsNull);
             redefineModule(baseModule, Set.of(), Map.of(), Map.of(), Set.of(), extraProvides);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException e) { }
     }
 

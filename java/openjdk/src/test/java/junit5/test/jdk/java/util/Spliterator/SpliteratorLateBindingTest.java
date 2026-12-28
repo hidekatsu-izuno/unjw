@@ -24,6 +24,7 @@
 
 
 
+import openjdk.ValueAssertions;
 import java.nio.CharBuffer;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -48,7 +49,6 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
-import static org.testng.Assert.assertEquals;
 
 /**
  * @test
@@ -186,7 +186,7 @@ public class SpliteratorLateBindingTest extends SpliteratorLateBindingFailFastHe
 
         Set<T> e = new HashSet<>();
         source.spliterator().forEachRemaining(e::add);
-        assertEquals(a, e);
+        ValueAssertions.assertValueEquals(a, e);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -203,7 +203,7 @@ public class SpliteratorLateBindingTest extends SpliteratorLateBindingFailFastHe
 
         Set<T> e = new HashSet<>();
         source.spliterator().forEachRemaining(e::add);
-        assertEquals(a, e);
+        ValueAssertions.assertValueEquals(a, e);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -220,6 +220,6 @@ public class SpliteratorLateBindingTest extends SpliteratorLateBindingFailFastHe
 
         Set<T> e = new HashSet<>();
         source.spliterator().forEachRemaining(e::add);
-        assertEquals(a, e);
+        ValueAssertions.assertValueEquals(a, e);
     }
 }

@@ -21,18 +21,14 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.*;
 import java.util.*;
 
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertTrue;
 
 /*
  * @test
@@ -281,15 +277,15 @@ public class BasicMap {
     public void checkContents1(SequencedMap<String, Integer> map, List<Map.Entry<String, Integer>> ref) {
         var list1 = new ArrayList<Map.Entry<String, Integer>>();
         map.forEach((k, v) -> list1.add(Map.entry(k, v)));
-        assertEquals(list1, ref);
+        ValueAssertions.assertValueEquals(list1, ref);
 
-        assertEquals(map.size(), ref.size());
-        assertEquals(map.isEmpty(), ref.isEmpty());
+        ValueAssertions.assertValueEquals(map.size(), ref.size());
+        ValueAssertions.assertValueEquals(map.isEmpty(), ref.isEmpty());
 
         for (var e : ref) {
-            assertTrue(map.containsKey(e.getKey()));
-            assertTrue(map.containsValue(e.getValue()));
-            assertEquals(map.get(e.getKey()), e.getValue());
+            Assertions.assertTrue(map.containsKey(e.getKey()));
+            Assertions.assertTrue(map.containsValue(e.getValue()));
+            ValueAssertions.assertValueEquals(map.get(e.getKey()), e.getValue());
         }
     }
 
@@ -317,40 +313,40 @@ public class BasicMap {
         var list1 = new ArrayList<T>();
         for (var k : mapView)
             list1.add(k);
-        assertEquals(list1, expElements);
+        ValueAssertions.assertValueEquals(list1, expElements);
 
         var list2 = new ArrayList<T>();
         mapView.forEach(list2::add);
-        assertEquals(list2, expElements);
+        ValueAssertions.assertValueEquals(list2, expElements);
 
         var list3 = Arrays.asList(mapView.toArray());
-        assertEquals(list3, expElements);
+        ValueAssertions.assertValueEquals(list3, expElements);
 
         var list4 = Arrays.asList(mapView.toArray(new Object[0]));
-        assertEquals(list4, expElements);
+        ValueAssertions.assertValueEquals(list4, expElements);
 
         var list5 = Arrays.asList(mapView.toArray(Object[]::new));
-        assertEquals(list5, expElements);
+        ValueAssertions.assertValueEquals(list5, expElements);
 
         var list6 = mapView.stream().toList();
-        assertEquals(list6, expElements);
+        ValueAssertions.assertValueEquals(list6, expElements);
 
         var list7 = mapView.parallelStream().toList();
-        assertEquals(list7, expElements);
+        ValueAssertions.assertValueEquals(list7, expElements);
 
-        assertEquals(mapView.size(), expElements.size());
-        assertEquals(mapView.isEmpty(), expElements.isEmpty());
+        ValueAssertions.assertValueEquals(mapView.size(), expElements.size());
+        ValueAssertions.assertValueEquals(mapView.isEmpty(), expElements.isEmpty());
 
         for (var k : expElements) {
-            assertTrue(mapView.contains(k));
+            Assertions.assertTrue(mapView.contains(k));
         }
 
         var it = mapView.iterator();
         if (expElements.isEmpty()) {
-            assertFalse(it.hasNext());
+            Assertions.assertFalse(it.hasNext());
         } else {
-            assertTrue(it.hasNext());
-            assertEquals(it.next(), expElements.get(0));
+            Assertions.assertTrue(it.hasNext());
+            ValueAssertions.assertValueEquals(it.next(), expElements.get(0));
         }
     }
 
@@ -365,11 +361,11 @@ public class BasicMap {
         checkView1(mapView, expElements);
 
         if (expElements.isEmpty()) {
-            assertThrows(NoSuchElementException.class, () -> mapView.getFirst());
-            assertThrows(NoSuchElementException.class, () -> mapView.getLast());
+            Assertions.assertThrows(NoSuchElementException.class, () -> mapView.getFirst());
+            Assertions.assertThrows(NoSuchElementException.class, () -> mapView.getLast());
         } else {
-            assertEquals(mapView.getFirst(), expElements.get(0));
-            assertEquals(mapView.getLast(), expElements.get(expElements.size() - 1));
+            ValueAssertions.assertValueEquals(mapView.getFirst(), expElements.get(0));
+            ValueAssertions.assertValueEquals(mapView.getLast(), expElements.get(expElements.size() - 1));
         }
     }
 
@@ -399,19 +395,19 @@ public class BasicMap {
         checkSeqView1(rmap.reversed().sequencedKeySet(), refKeys);
         checkSeqView1(rmap.reversed().sequencedKeySet().reversed(), rrefKeys);
 
-        assertEquals(map.keySet().hashCode(), rmap.keySet().hashCode());
-        assertEquals(map.keySet().hashCode(), map.sequencedKeySet().hashCode());
-        assertEquals(rmap.keySet().hashCode(), rmap.sequencedKeySet().hashCode());
+        ValueAssertions.assertValueEquals(map.keySet().hashCode(), rmap.keySet().hashCode());
+        ValueAssertions.assertValueEquals(map.keySet().hashCode(), map.sequencedKeySet().hashCode());
+        ValueAssertions.assertValueEquals(rmap.keySet().hashCode(), rmap.sequencedKeySet().hashCode());
 
         // Don't use assertEquals(), as we really want to test the equals() methods.
-        assertTrue(map.keySet().equals(map.sequencedKeySet()));
-        assertTrue(map.sequencedKeySet().equals(map.keySet()));
-        assertTrue(rmap.keySet().equals(map.sequencedKeySet()));
-        assertTrue(rmap.sequencedKeySet().equals(map.keySet()));
-        assertTrue(map.keySet().equals(rmap.sequencedKeySet()));
-        assertTrue(map.sequencedKeySet().equals(rmap.keySet()));
-        assertTrue(rmap.keySet().equals(rmap.sequencedKeySet()));
-        assertTrue(rmap.sequencedKeySet().equals(rmap.keySet()));
+        Assertions.assertTrue(map.keySet().equals(map.sequencedKeySet()));
+        Assertions.assertTrue(map.sequencedKeySet().equals(map.keySet()));
+        Assertions.assertTrue(rmap.keySet().equals(map.sequencedKeySet()));
+        Assertions.assertTrue(rmap.sequencedKeySet().equals(map.keySet()));
+        Assertions.assertTrue(map.keySet().equals(rmap.sequencedKeySet()));
+        Assertions.assertTrue(map.sequencedKeySet().equals(rmap.keySet()));
+        Assertions.assertTrue(rmap.keySet().equals(rmap.sequencedKeySet()));
+        Assertions.assertTrue(rmap.sequencedKeySet().equals(rmap.keySet()));
     }
 
     /**
@@ -447,11 +443,11 @@ public class BasicMap {
 
         var v = map.values();
         var sv = map.sequencedValues();
-        assertTrue((v == sv) || ! (v.equals(sv) || sv.equals(v)));
+        Assertions.assertTrue((v == sv) || ! (v.equals(sv) || sv.equals(v)));
 
         var rv = rmap.values();
         var rsv = rmap.sequencedValues();
-        assertTrue((rv == rsv) || ! (rv.equals(rsv) || rsv.equals(rv)));
+        Assertions.assertTrue((rv == rsv) || ! (rv.equals(rsv) || rsv.equals(rv)));
     }
 
     /**
@@ -477,18 +473,18 @@ public class BasicMap {
         checkSeqView1(rmap.reversed().sequencedEntrySet(), refEntries);
         checkSeqView1(rmap.reversed().sequencedEntrySet().reversed(), rref);
 
-        assertEquals(map.entrySet().hashCode(), rmap.entrySet().hashCode());
-        assertEquals(map.entrySet().hashCode(), map.sequencedEntrySet().hashCode());
-        assertEquals(map.sequencedEntrySet().hashCode(), map.entrySet().hashCode());
+        ValueAssertions.assertValueEquals(map.entrySet().hashCode(), rmap.entrySet().hashCode());
+        ValueAssertions.assertValueEquals(map.entrySet().hashCode(), map.sequencedEntrySet().hashCode());
+        ValueAssertions.assertValueEquals(map.sequencedEntrySet().hashCode(), map.entrySet().hashCode());
 
-        assertTrue(map.entrySet().equals(map.sequencedEntrySet()));
-        assertTrue(map.sequencedEntrySet().equals(map.entrySet()));
-        assertTrue(rmap.entrySet().equals(map.sequencedEntrySet()));
-        assertTrue(rmap.sequencedEntrySet().equals(map.entrySet()));
-        assertTrue(map.entrySet().equals(rmap.sequencedEntrySet()));
-        assertTrue(map.sequencedEntrySet().equals(rmap.entrySet()));
-        assertTrue(rmap.entrySet().equals(rmap.sequencedEntrySet()));
-        assertTrue(rmap.sequencedEntrySet().equals(rmap.entrySet()));
+        Assertions.assertTrue(map.entrySet().equals(map.sequencedEntrySet()));
+        Assertions.assertTrue(map.sequencedEntrySet().equals(map.entrySet()));
+        Assertions.assertTrue(rmap.entrySet().equals(map.sequencedEntrySet()));
+        Assertions.assertTrue(rmap.sequencedEntrySet().equals(map.entrySet()));
+        Assertions.assertTrue(map.entrySet().equals(rmap.sequencedEntrySet()));
+        Assertions.assertTrue(map.sequencedEntrySet().equals(rmap.entrySet()));
+        Assertions.assertTrue(rmap.entrySet().equals(rmap.sequencedEntrySet()));
+        Assertions.assertTrue(rmap.sequencedEntrySet().equals(rmap.entrySet()));
     }
 
     /**
@@ -499,17 +495,17 @@ public class BasicMap {
      * @param view the map view
      */
     public <T> void checkUnmodifiableView(Collection<T> view) {
-        assertThrows(UOE, () -> view.clear());
-        assertThrows(UOE, () -> { var it = view.iterator(); it.next(); it.remove(); });
-        assertThrows(UOE, () -> { var t = view.iterator().next(); view.remove(t); });
+        Assertions.assertThrows(UOE, () -> view.clear());
+        Assertions.assertThrows(UOE, () -> { var it = view.iterator(); it.next(); it.remove(); });
+        Assertions.assertThrows(UOE, () -> { var t = view.iterator().next(); view.remove(t); });
 
 // TODO these ops should throw unconditionally, but they don't in some implementations
      // assertThrows(UOE, () -> view.removeAll(List.of()));
      // assertThrows(UOE, () -> view.removeIf(x -> false));
      // assertThrows(UOE, () -> view.retainAll(view));
-        assertThrows(UOE, () -> view.removeAll(view));
-        assertThrows(UOE, () -> view.removeIf(x -> true));
-        assertThrows(UOE, () -> view.retainAll(List.of()));
+        Assertions.assertThrows(UOE, () -> view.removeAll(view));
+        Assertions.assertThrows(UOE, () -> view.removeIf(x -> true));
+        Assertions.assertThrows(UOE, () -> view.retainAll(List.of()));
     }
 
     /**
@@ -520,29 +516,29 @@ public class BasicMap {
      */
     public <T> void checkUnmodifiableSeqView(SequencedCollection<T> view) {
         checkUnmodifiableView(view);
-        assertThrows(UOE, () -> view.removeFirst());
-        assertThrows(UOE, () -> view.removeLast());
+        Assertions.assertThrows(UOE, () -> view.removeFirst());
+        Assertions.assertThrows(UOE, () -> view.removeLast());
 
         var rview = view.reversed();
         checkUnmodifiableView(rview);
-        assertThrows(UOE, () -> rview.removeFirst());
-        assertThrows(UOE, () -> rview.removeLast());
+        Assertions.assertThrows(UOE, () -> rview.removeFirst());
+        Assertions.assertThrows(UOE, () -> rview.removeLast());
     }
 
     public void checkUnmodifiableEntry(SequencedMap<String, Integer> map) {
-        assertThrows(UOE, () -> { map.firstEntry().setValue(99); });
-        assertThrows(UOE, () -> { map.lastEntry().setValue(99); });
-        assertThrows(UOE, () -> { map.sequencedEntrySet().getFirst().setValue(99); });
-        assertThrows(UOE, () -> { map.sequencedEntrySet().getLast().setValue(99); });
-        assertThrows(UOE, () -> { map.sequencedEntrySet().reversed().getFirst().setValue(99); });
-        assertThrows(UOE, () -> { map.sequencedEntrySet().reversed().getLast().setValue(99); });
+        Assertions.assertThrows(UOE, () -> { map.firstEntry().setValue(99); });
+        Assertions.assertThrows(UOE, () -> { map.lastEntry().setValue(99); });
+        Assertions.assertThrows(UOE, () -> { map.sequencedEntrySet().getFirst().setValue(99); });
+        Assertions.assertThrows(UOE, () -> { map.sequencedEntrySet().getLast().setValue(99); });
+        Assertions.assertThrows(UOE, () -> { map.sequencedEntrySet().reversed().getFirst().setValue(99); });
+        Assertions.assertThrows(UOE, () -> { map.sequencedEntrySet().reversed().getLast().setValue(99); });
     }
 
     public void checkUnmodifiable1(SequencedMap<String, Integer> map) {
-        assertThrows(UOE, () -> map.putFirst("x", 99));
-        assertThrows(UOE, () -> map.putLast("x", 99));
-        assertThrows(UOE, () -> { map.pollFirstEntry(); });
-        assertThrows(UOE, () -> { map.pollLastEntry(); });
+        Assertions.assertThrows(UOE, () -> map.putFirst("x", 99));
+        Assertions.assertThrows(UOE, () -> map.putLast("x", 99));
+        Assertions.assertThrows(UOE, () -> { map.pollFirstEntry(); });
+        Assertions.assertThrows(UOE, () -> { map.pollLastEntry(); });
 
         checkUnmodifiableEntry(map);
         checkUnmodifiableView(map.keySet());
@@ -562,19 +558,19 @@ public class BasicMap {
     // checked, sequenced maps are SortedMap and NavigableMap, which don't support them.
     public void checkChecked(SequencedMap<String, Integer> map) {
         SequencedMap<Object, Object> objMap = (SequencedMap<Object, Object>)(SequencedMap)map;
-        assertThrows(CCE, () -> { objMap.put(new Object(), 99); });
-        assertThrows(CCE, () -> { objMap.put("x", new Object()); });
-        assertThrows(CCE, () -> { objMap.sequencedEntrySet().iterator().next().setValue(new Object()); });
-        assertThrows(CCE, () -> { objMap.sequencedEntrySet().reversed().iterator().next().setValue(new Object()); });
-        assertThrows(CCE, () -> { objMap.reversed().put(new Object(), 99); });
-        assertThrows(CCE, () -> { objMap.reversed().put("x", new Object()); });
-        assertThrows(CCE, () -> { objMap.reversed().sequencedEntrySet().iterator().next().setValue(new Object()); });
-        assertThrows(CCE, () -> { objMap.reversed().sequencedEntrySet().reversed().iterator().next().setValue(new Object()); });
+        Assertions.assertThrows(CCE, () -> { objMap.put(new Object(), 99); });
+        Assertions.assertThrows(CCE, () -> { objMap.put("x", new Object()); });
+        Assertions.assertThrows(CCE, () -> { objMap.sequencedEntrySet().iterator().next().setValue(new Object()); });
+        Assertions.assertThrows(CCE, () -> { objMap.sequencedEntrySet().reversed().iterator().next().setValue(new Object()); });
+        Assertions.assertThrows(CCE, () -> { objMap.reversed().put(new Object(), 99); });
+        Assertions.assertThrows(CCE, () -> { objMap.reversed().put("x", new Object()); });
+        Assertions.assertThrows(CCE, () -> { objMap.reversed().sequencedEntrySet().iterator().next().setValue(new Object()); });
+        Assertions.assertThrows(CCE, () -> { objMap.reversed().sequencedEntrySet().reversed().iterator().next().setValue(new Object()); });
     }
 
     public void checkEntry(Map.Entry<String, Integer> entry, String key, Integer value) {
-        assertEquals(entry.getKey(), key);
-        assertEquals(entry.getValue(), value);
+        ValueAssertions.assertValueEquals(entry.getKey(), key);
+        ValueAssertions.assertValueEquals(entry.getValue(), value);
     }
 
     // ========== Tests ==========
@@ -591,36 +587,36 @@ public class BasicMap {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("populated")
     public void testFirstEntry(String label, SequencedMap<String, Integer> map, List<Map.Entry<String, Integer>> ref) {
-        assertEquals(map.firstEntry(), ref.get(0));
-        assertEquals(map.reversed().firstEntry(), ref.get(ref.size() - 1));
-        assertThrows(UOE, () -> { map.firstEntry().setValue(99); });
-        assertThrows(UOE, () -> { map.reversed().firstEntry().setValue(99); });
+        ValueAssertions.assertValueEquals(map.firstEntry(), ref.get(0));
+        ValueAssertions.assertValueEquals(map.reversed().firstEntry(), ref.get(ref.size() - 1));
+        Assertions.assertThrows(UOE, () -> { map.firstEntry().setValue(99); });
+        Assertions.assertThrows(UOE, () -> { map.reversed().firstEntry().setValue(99); });
         checkContents(map, ref);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("populated")
     public void testLastEntry(String label, SequencedMap<String, Integer> map, List<Map.Entry<String, Integer>> ref) {
-        assertEquals(map.lastEntry(), ref.get(ref.size() - 1));
-        assertEquals(map.reversed().lastEntry(), ref.get(0));
-        assertThrows(UOE, () -> { map.lastEntry().setValue(99); });
-        assertThrows(UOE, () -> { map.reversed().lastEntry().setValue(99); });
+        ValueAssertions.assertValueEquals(map.lastEntry(), ref.get(ref.size() - 1));
+        ValueAssertions.assertValueEquals(map.reversed().lastEntry(), ref.get(0));
+        Assertions.assertThrows(UOE, () -> { map.lastEntry().setValue(99); });
+        Assertions.assertThrows(UOE, () -> { map.reversed().lastEntry().setValue(99); });
         checkContents(map, ref);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("empties")
     public void testEmptyFirstEntry(String label, SequencedMap<String, Integer> map, List<Map.Entry<String, Integer>> ref) {
-        assertNull(map.firstEntry());
-        assertNull(map.reversed().firstEntry());
+        Assertions.assertNull(map.firstEntry());
+        Assertions.assertNull(map.reversed().firstEntry());
         checkContents(map, ref);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("empties")
     public void testEmptyLastEntry(String label, SequencedMap<String, Integer> map, List<Map.Entry<String, Integer>> ref) {
-        assertNull(map.lastEntry());
-        assertNull(map.reversed().lastEntry());
+        Assertions.assertNull(map.lastEntry());
+        Assertions.assertNull(map.reversed().lastEntry());
         checkContents(map, ref);
     }
 
@@ -717,10 +713,10 @@ public class BasicMap {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("putThrows")
     public void testPutThrows(String label, SequencedMap<String, Integer> map, List<Map.Entry<String, Integer>> baseref) {
-        assertThrows(UOE, () -> map.putFirst("x", 99));
-        assertThrows(UOE, () -> map.putLast("x", 99));
-        assertThrows(UOE, () -> map.reversed().putFirst("x", 99));
-        assertThrows(UOE, () -> map.reversed().putLast("x", 99));
+        Assertions.assertThrows(UOE, () -> map.putFirst("x", 99));
+        Assertions.assertThrows(UOE, () -> map.putLast("x", 99));
+        Assertions.assertThrows(UOE, () -> map.reversed().putFirst("x", 99));
+        Assertions.assertThrows(UOE, () -> map.reversed().putLast("x", 99));
         checkContents(map, baseref);
     }
 
@@ -729,8 +725,8 @@ public class BasicMap {
     public void testPollFirst(String label, SequencedMap<String, Integer> map, List<Map.Entry<String, Integer>> baseref) {
         var ref = new ArrayList<>(baseref);
         var act = map.pollFirstEntry();
-        assertEquals(act, ref.remove(0));
-        assertThrows(UOE, () -> { act.setValue(99); });
+        ValueAssertions.assertValueEquals(act, ref.remove(0));
+        Assertions.assertThrows(UOE, () -> { act.setValue(99); });
         checkContents(map, ref);
     }
 
@@ -739,8 +735,8 @@ public class BasicMap {
     public void testPollFirstRev(String label, SequencedMap<String, Integer> map, List<Map.Entry<String, Integer>> baseref) {
         var ref = new ArrayList<>(baseref);
         var act = map.reversed().pollFirstEntry();
-        assertEquals(act, ref.remove(ref.size() - 1));
-        assertThrows(UOE, () -> { act.setValue(99); });
+        ValueAssertions.assertValueEquals(act, ref.remove(ref.size() - 1));
+        Assertions.assertThrows(UOE, () -> { act.setValue(99); });
         checkContents(map, ref);
     }
 
@@ -749,8 +745,8 @@ public class BasicMap {
     public void testPollLast(String label, SequencedMap<String, Integer> map, List<Map.Entry<String, Integer>> baseref) {
         var ref = new ArrayList<>(baseref);
         var act = map.pollLastEntry();
-        assertEquals(act, ref.remove(ref.size() - 1));
-        assertThrows(UOE, () -> { act.setValue(99); });
+        ValueAssertions.assertValueEquals(act, ref.remove(ref.size() - 1));
+        Assertions.assertThrows(UOE, () -> { act.setValue(99); });
         checkContents(map, ref);
     }
 
@@ -759,24 +755,24 @@ public class BasicMap {
     public void testPollLastRev(String label, SequencedMap<String, Integer> map, List<Map.Entry<String, Integer>> baseref) {
         var ref = new ArrayList<>(baseref);
         var act = map.reversed().pollLastEntry();
-        assertEquals(act, ref.remove(0));
-        assertThrows(UOE, () -> { act.setValue(99); });
+        ValueAssertions.assertValueEquals(act, ref.remove(0));
+        Assertions.assertThrows(UOE, () -> { act.setValue(99); });
         checkContents(map, ref);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("emptyPolls")
     public void testEmptyPollFirst(String label, SequencedMap<String, Integer> map, List<Map.Entry<String, Integer>> ref) {
-        assertNull(map.pollFirstEntry());
-        assertNull(map.reversed().pollFirstEntry());
+        Assertions.assertNull(map.pollFirstEntry());
+        Assertions.assertNull(map.reversed().pollFirstEntry());
         checkContents(map, ref);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("emptyPolls")
     public void testEmptyPollLast(String label, SequencedMap<String, Integer> map, List<Map.Entry<String, Integer>> ref) {
-        assertNull(map.pollLastEntry());
-        assertNull(map.reversed().pollLastEntry());
+        Assertions.assertNull(map.pollLastEntry());
+        Assertions.assertNull(map.reversed().pollLastEntry());
         checkContents(map, ref);
     }
 
@@ -804,7 +800,7 @@ public class BasicMap {
     {
         var baos = new ByteArrayOutputStream();
         try (var oos = new ObjectOutputStream(baos)) {
-            assertThrows(ObjectStreamException.class, () -> oos.writeObject(map));
+            Assertions.assertThrows(ObjectStreamException.class, () -> oos.writeObject(map));
         }
     }
 
@@ -812,7 +808,7 @@ public class BasicMap {
     @org.junit.jupiter.params.provider.MethodSource("doubleReverse")
     public void testDoubleReverse(String label, SequencedMap<String, Integer> map) {
         var rrmap = map.reversed().reversed();
-        assertSame(rrmap, map);
+        Assertions.assertSame(rrmap, map);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -851,7 +847,7 @@ public class BasicMap {
         var tempmap = reverseMap(mode) ? map.reversed() : map;
         var keySet = reverseView(mode) ? tempmap.sequencedKeySet().reversed() : tempmap.sequencedKeySet();
         var act = callLast(mode) ? keySet.removeLast() : keySet.removeFirst();
-        assertEquals(act, exp);
+        ValueAssertions.assertValueEquals(act, exp);
         checkContents(map, ref);
     }
 
@@ -867,7 +863,7 @@ public class BasicMap {
         var tempmap = reverseMap(mode) ? map.reversed() : map;
         var values = reverseView(mode) ? tempmap.sequencedValues().reversed() : tempmap.sequencedValues();
         var act = callLast(mode) ? values.removeLast() : values.removeFirst();
-        assertEquals(act, exp);
+        ValueAssertions.assertValueEquals(act, exp);
         checkContents(map, ref);
     }
 
@@ -883,7 +879,7 @@ public class BasicMap {
         var tempmap = reverseMap(mode) ? map.reversed() : map;
         var entrySet = reverseView(mode) ? tempmap.sequencedEntrySet().reversed() : tempmap.sequencedEntrySet();
         var act = callLast(mode) ? entrySet.removeLast() : entrySet.removeFirst();
-        assertEquals(act, exp);
+        ValueAssertions.assertValueEquals(act, exp);
         checkContents(map, ref);
     }
 
@@ -897,9 +893,9 @@ public class BasicMap {
         var tempmap = reverseMap(mode) ? map.reversed() : map;
         var keySet = reverseView(mode) ? tempmap.sequencedKeySet().reversed() : tempmap.sequencedKeySet();
         if (callLast(mode))
-            assertThrows(NSEE, () -> keySet.removeLast());
+            Assertions.assertThrows(NSEE, () -> keySet.removeLast());
         else
-            assertThrows(NSEE, () -> keySet.removeFirst());
+            Assertions.assertThrows(NSEE, () -> keySet.removeFirst());
         checkContents(map, baseref);
 
     }
@@ -914,9 +910,9 @@ public class BasicMap {
         var tempmap = reverseMap(mode) ? map.reversed() : map;
         var values = reverseView(mode) ? tempmap.sequencedValues().reversed() : tempmap.sequencedValues();
         if (callLast(mode))
-            assertThrows(NSEE, () -> values.removeLast());
+            Assertions.assertThrows(NSEE, () -> values.removeLast());
         else
-            assertThrows(NSEE, () -> values.removeFirst());
+            Assertions.assertThrows(NSEE, () -> values.removeFirst());
         checkContents(map, baseref);
     }
 
@@ -930,9 +926,9 @@ public class BasicMap {
         var tempmap = reverseMap(mode) ? map.reversed() : map;
         var entrySet = reverseView(mode) ? tempmap.sequencedEntrySet().reversed() : tempmap.sequencedEntrySet();
         if (callLast(mode))
-            assertThrows(NSEE, () -> entrySet.removeLast());
+            Assertions.assertThrows(NSEE, () -> entrySet.removeLast());
         else
-            assertThrows(NSEE, () -> entrySet.removeFirst());
+            Assertions.assertThrows(NSEE, () -> entrySet.removeFirst());
         checkContents(map, baseref);
     }
 
@@ -946,9 +942,9 @@ public class BasicMap {
         var tempmap = reverseMap(mode) ? map.reversed() : map;
         var keySet = reverseView(mode) ? tempmap.sequencedKeySet().reversed() : tempmap.sequencedKeySet();
         if (callLast(mode))
-            assertThrows(UOE, () -> keySet.addLast("x"));
+            Assertions.assertThrows(UOE, () -> keySet.addLast("x"));
         else
-            assertThrows(UOE, () -> keySet.addFirst("x"));
+            Assertions.assertThrows(UOE, () -> keySet.addFirst("x"));
         checkContents(map, baseref);
     }
 
@@ -962,9 +958,9 @@ public class BasicMap {
         var tempmap = reverseMap(mode) ? map.reversed() : map;
         var values = reverseView(mode) ? tempmap.sequencedValues().reversed() : tempmap.sequencedValues();
         if (callLast(mode))
-            assertThrows(UOE, () -> values.addLast(99));
+            Assertions.assertThrows(UOE, () -> values.addLast(99));
         else
-            assertThrows(UOE, () -> values.addFirst(99));
+            Assertions.assertThrows(UOE, () -> values.addFirst(99));
         checkContents(map, baseref);
     }
 
@@ -978,9 +974,9 @@ public class BasicMap {
         var tempmap = reverseMap(mode) ? map.reversed() : map;
         var entrySet = reverseView(mode) ? tempmap.sequencedEntrySet().reversed() : tempmap.sequencedEntrySet();
         if (callLast(mode))
-            assertThrows(UOE, () -> entrySet.addLast(Map.entry("x", 99)));
+            Assertions.assertThrows(UOE, () -> entrySet.addLast(Map.entry("x", 99)));
         else
-            assertThrows(UOE, () -> entrySet.addFirst(Map.entry("x", 99)));
+            Assertions.assertThrows(UOE, () -> entrySet.addFirst(Map.entry("x", 99)));
         checkContents(map, baseref);
     }
 

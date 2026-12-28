@@ -27,6 +27,8 @@
  * @run testng/othervm/native --enable-native-access=ALL-UNNAMED TestAddressDereference
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -41,9 +43,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-import org.testng.annotations.*;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestAddressDereference extends UpcallTestHelper {
@@ -74,11 +74,11 @@ public class TestAddressDereference extends UpcallTestHelper {
             MemorySegment segment = arena.allocate(ValueLayout.ADDRESS);
             segment.set(ValueLayout.ADDRESS, 0, MemorySegment.ofAddress(alignment));
             MemorySegment deref = segment.get(ValueLayout.ADDRESS.withTargetLayout(layout), 0);
-            assertFalse(badAlign);
-            assertEquals(deref.byteSize(), layout.byteSize());
+            Assertions.assertFalse(badAlign);
+            ValueAssertions.assertValueEquals(deref.byteSize(), layout.byteSize());
         } catch (IllegalArgumentException ex) {
-            assertTrue(badAlign);
-            assertTrue(ex.getMessage().contains("alignment constraint for address"));
+            Assertions.assertTrue(badAlign);
+            Assertions.assertTrue(ex.getMessage().contains("alignment constraint for address"));
         }
     }
 
@@ -90,11 +90,11 @@ public class TestAddressDereference extends UpcallTestHelper {
             MemorySegment segment = arena.allocate(ValueLayout.ADDRESS);
             segment.set(ValueLayout.ADDRESS, 0, MemorySegment.ofAddress(alignment));
             MemorySegment deref = segment.getAtIndex(ValueLayout.ADDRESS.withTargetLayout(layout), 0);
-            assertFalse(badAlign);
-            assertEquals(deref.byteSize(), layout.byteSize());
+            Assertions.assertFalse(badAlign);
+            ValueAssertions.assertValueEquals(deref.byteSize(), layout.byteSize());
         } catch (IllegalArgumentException ex) {
-            assertTrue(badAlign);
-            assertTrue(ex.getMessage().contains("alignment constraint for address"));
+            Assertions.assertTrue(badAlign);
+            Assertions.assertTrue(ex.getMessage().contains("alignment constraint for address"));
         }
     }
 
@@ -106,11 +106,11 @@ public class TestAddressDereference extends UpcallTestHelper {
             MethodHandle get_addr_handle = LINKER.downcallHandle(GET_ADDR_SYM,
                     FunctionDescriptor.of(ValueLayout.ADDRESS.withTargetLayout(layout), ValueLayout.ADDRESS));
             MemorySegment deref = (MemorySegment)get_addr_handle.invokeExact(MemorySegment.ofAddress(alignment));
-            assertFalse(badAlign);
-            assertEquals(deref.byteSize(), layout.byteSize());
+            Assertions.assertFalse(badAlign);
+            ValueAssertions.assertValueEquals(deref.byteSize(), layout.byteSize());
         } catch (IllegalArgumentException ex) {
-            assertTrue(badAlign);
-            assertTrue(ex.getMessage().contains("alignment constraint for address"));
+            Assertions.assertTrue(badAlign);
+            Assertions.assertTrue(ex.getMessage().contains("alignment constraint for address"));
         }
     }
 
@@ -160,7 +160,7 @@ public class TestAddressDereference extends UpcallTestHelper {
     }
 
     static void testArg(MemorySegment deref, long expectedSize) {
-        assertEquals(deref.byteSize(), expectedSize);
+        ValueAssertions.assertValueEquals(deref.byteSize(), expectedSize);
     }
 
     

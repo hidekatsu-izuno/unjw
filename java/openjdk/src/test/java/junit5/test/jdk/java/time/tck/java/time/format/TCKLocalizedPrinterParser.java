@@ -59,8 +59,9 @@
  */
 package tck.java.time.format;
 
-import static org.testng.Assert.assertEquals;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.text.DateFormat;
 import java.text.ParsePosition;
 import java.time.LocalDate;
@@ -95,7 +96,7 @@ public class TCKLocalizedPrinterParser {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_parse_negativePosition() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendLocalized(null, null);
         });
     }
@@ -136,7 +137,7 @@ public class TCKLocalizedPrinterParser {
 
         DateTimeFormatter f = builder.appendLocalized(dateStyle, null).toFormatter(locale);
         String formatted = f.format(date);
-        assertEquals(formatted, text);
+        ValueAssertions.assertValueEquals(formatted, text);
     }
 
     @SuppressWarnings("deprecation")
@@ -149,9 +150,9 @@ public class TCKLocalizedPrinterParser {
 
         DateTimeFormatter f = builder.appendLocalized(dateStyle, null).toFormatter(locale);
         TemporalAccessor parsed = f.parse(text, pos);
-        assertEquals(pos.getIndex(), text.length());
-        assertEquals(pos.getErrorIndex(), -1);
-        assertEquals(LocalDate.from(parsed), date);
+        ValueAssertions.assertValueEquals(pos.getIndex(), text.length());
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), -1);
+        ValueAssertions.assertValueEquals(LocalDate.from(parsed), date);
     }
 
     //-----------------------------------------------------------------------
@@ -191,7 +192,7 @@ public class TCKLocalizedPrinterParser {
 
         DateTimeFormatter f = builder.appendLocalized(null, timeStyle).toFormatter(locale);
         String formatted = f.format(time);
-        assertEquals(formatted, text);
+        ValueAssertions.assertValueEquals(formatted, text);
     }
 
     @SuppressWarnings("deprecation")
@@ -204,9 +205,9 @@ public class TCKLocalizedPrinterParser {
 
         DateTimeFormatter f = builder.appendLocalized(null, timeStyle).toFormatter(locale);
         TemporalAccessor parsed = f.parse(text, pos);
-        assertEquals(pos.getIndex(), text.length());
-        assertEquals(pos.getErrorIndex(), -1);
-        assertEquals(LocalTime.from(parsed), time);
+        ValueAssertions.assertValueEquals(pos.getIndex(), text.length());
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), -1);
+        ValueAssertions.assertValueEquals(LocalTime.from(parsed), time);
     }
 
 }

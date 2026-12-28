@@ -27,11 +27,12 @@
  * @run testng/othervm TestCNFRounding
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.util.List;
 import java.util.Locale;
-import static org.testng.Assert.*;
 
 
 
@@ -121,7 +122,7 @@ public class TestCNFRounding {
 
     @org.junit.jupiter.api.Test
     public void testNullMode() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             NumberFormat fmt = NumberFormat
                     .getCompactNumberInstance(Locale.US, NumberFormat.Style.SHORT);
             fmt.setRoundingMode(null);
@@ -132,7 +133,7 @@ public class TestCNFRounding {
     public void testDefaultRoundingMode() {
         NumberFormat fmt = NumberFormat
                 .getCompactNumberInstance(Locale.US, NumberFormat.Style.SHORT);
-        assertEquals(fmt.getRoundingMode(), RoundingMode.HALF_EVEN,
+        ValueAssertions.assertValueEquals(fmt.getRoundingMode(), RoundingMode.HALF_EVEN,
                 "Default RoundingMode should be " + RoundingMode.HALF_EVEN);
     }
 
@@ -167,12 +168,12 @@ public class TestCNFRounding {
         NumberFormat fmt = NumberFormat
                 .getCompactNumberInstance(Locale.US, NumberFormat.Style.SHORT);
         fmt.setRoundingMode(rounding);
-        assertEquals(fmt.getRoundingMode(), rounding,
+        ValueAssertions.assertValueEquals(fmt.getRoundingMode(), rounding,
                 "RoundingMode set is not returned by getRoundingMode");
 
         fmt.setMinimumFractionDigits(fraction);
         String result = fmt.format(number);
-        assertEquals(result, expected, "Incorrect formatting of number "
+        ValueAssertions.assertValueEquals(result, expected, "Incorrect formatting of number "
                 + number + " using rounding mode: " + rounding);
     }
 

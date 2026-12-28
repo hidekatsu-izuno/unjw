@@ -23,6 +23,7 @@
 
 package stream.XMLStreamReaderTest;
 
+import openjdk.ValueAssertions;
 import java.io.StringReader;
 import javax.xml.stream.XMLEventReader;
 
@@ -30,7 +31,6 @@ import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamReader;
 
-import org.testng.Assert;
 
 
 
@@ -63,8 +63,8 @@ public class BugTest {
        int type2ndEvent = reader.next();
        System.out.println("First event: " + type1stEvent);
        System.out.println("2nd event: " + type2ndEvent);
-       Assert.assertEquals(type1, type1stEvent);
-       Assert.assertEquals(type2, type2ndEvent);
+       ValueAssertions.assertValueEquals(type1, type1stEvent);
+       ValueAssertions.assertValueEquals(type2, type2ndEvent);
     }
 
 
@@ -87,8 +87,8 @@ public class BugTest {
        int type2ndEvent = reader.nextEvent().getEventType();
        System.out.println("First event: " + type1stEvent);
        System.out.println("2nd event: " + type2ndEvent);
-       Assert.assertEquals(type1, type1stEvent);
-       Assert.assertEquals(type2, type2ndEvent);
+       ValueAssertions.assertValueEquals(type1, type1stEvent);
+       ValueAssertions.assertValueEquals(type2, type2ndEvent);
     }
 
     /*

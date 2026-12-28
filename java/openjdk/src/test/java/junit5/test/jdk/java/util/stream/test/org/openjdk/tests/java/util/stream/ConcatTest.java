@@ -26,6 +26,8 @@ package org.openjdk.tests.java.util.stream;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -39,10 +41,11 @@ import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
-import static java.util.stream.LambdaTestHelpers.*;
-import static org.testng.Assert.*;
+import java.util.stream.StreamSupport;
+import java.util.stream.Collectors;
 
-@org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
+@org.junit.jupiter.params.ParameterizedClass
+@org.junit.jupiter.params.provider.MethodSource("getCases")
 
 public class ConcatTest {
     private static Object[][] cases;
@@ -53,7 +56,7 @@ public class ConcatTest {
         List<Integer> p1p2 = Arrays.asList(5, 3, 4, 1, 2, 6, 2, 4, 8, 8, 6, 6, 9, 7, 10, 9);
         List<Integer> p2p1 = Arrays.asList(8, 8, 6, 6, 9, 7, 10, 9, 5, 3, 4, 1, 2, 6, 2, 4);
         List<Integer> empty = new LinkedList<>(); // To be ordered
-        assertTrue(empty.isEmpty());
+        Assertions.assertTrue(empty.isEmpty());
         LinkedHashSet<Integer> distinctP1 = new LinkedHashSet<>(part1);
         LinkedHashSet<Integer> distinctP2 = new LinkedHashSet<>(part2);
         TreeSet<Integer> sortedP1 = new TreeSet<>(part1);
@@ -80,12 +83,6 @@ public class ConcatTest {
         return cases;
     }
 
-    @Factory(dataProvider = "cases")
-    public static Object[] createTests(String scenario, Collection<Integer> c1, Collection<Integer> c2, Collection<Integer> expected) {
-        return new Object[] {
-            new ConcatTest(scenario, c1, c2, expected)
-        };
-    }
 
     protected final String scenario;
     protected final Collection<Integer> c1;
@@ -103,32 +100,41 @@ public class ConcatTest {
         Stream<Integer> s2s = c2.stream();
         Stream<Integer> s1p = c1.parallelStream();
         Stream<Integer> s2p = c2.parallelStream();
-        assertTrue(s1p.isParallel());
-        assertTrue(s2p.isParallel());
-        assertFalse(s1s.isParallel());
-        assertFalse(s2s.isParallel());
+        Assertions.assertTrue(s1p.isParallel());
+        Assertions.assertTrue(s2p.isParallel());
+        Assertions.assertFalse(s1s.isParallel());
+        Assertions.assertFalse(s2s.isParallel());
 
-        assertTrue(s1s.spliterator().hasCharacteristics(Spliterator.ORDERED));
-        assertTrue(s1p.spliterator().hasCharacteristics(Spliterator.ORDERED));
-        assertTrue(s2s.spliterator().hasCharacteristics(Spliterator.ORDERED));
-        assertTrue(s2p.spliterator().hasCharacteristics(Spliterator.ORDERED));
+        Assertions.assertTrue(s1s.spliterator().hasCharacteristics(Spliterator.ORDERED));
+        Assertions.assertTrue(s1p.spliterator().hasCharacteristics(Spliterator.ORDERED));
+        Assertions.assertTrue(s2s.spliterator().hasCharacteristics(Spliterator.ORDERED));
+        Assertions.assertTrue(s2p.spliterator().hasCharacteristics(Spliterator.ORDERED));
+    }
+
+    private static <T> List<T> toBoxedList(Spliterator<T> elements) {
+        return StreamSupport.stream(elements, false).toList();
+    }
+
+    private static <T> java.util.Map<T, Long> toBoxedMultiset(Spliterator<T> elements) {
+        return StreamSupport.stream(elements, false)
+                .collect(Collectors.groupingBy(java.util.function.Function.identity(), Collectors.counting()));
     }
 
     private <T> void assertConcatContent(Spliterator<T> sp, boolean ordered, Spliterator<T> expected) {
         // concat stream cannot guarantee uniqueness
-        assertFalse(sp.hasCharacteristics(Spliterator.DISTINCT), scenario);
+        Assertions.assertFalse(sp.hasCharacteristics(Spliterator.DISTINCT), scenario);
         // concat stream cannot guarantee sorted
-        assertFalse(sp.hasCharacteristics(Spliterator.SORTED), scenario);
+        Assertions.assertFalse(sp.hasCharacteristics(Spliterator.SORTED), scenario);
         // concat stream is ordered if both are ordered
-        assertEquals(sp.hasCharacteristics(Spliterator.ORDERED), ordered, scenario);
+        ValueAssertions.assertValueEquals(sp.hasCharacteristics(Spliterator.ORDERED), ordered, scenario);
 
         // Verify elements
         if (ordered) {
-            assertEquals(toBoxedList(sp),
+            ValueAssertions.assertValueEquals(toBoxedList(sp),
                          toBoxedList(expected),
                          scenario);
         } else {
-            assertEquals(toBoxedMultiset(sp),
+            ValueAssertions.assertValueEquals(toBoxedMultiset(sp),
                          toBoxedMultiset(expected),
                          scenario);
         }
@@ -136,14 +142,14 @@ public class ConcatTest {
 
     private void assertRefConcat(Stream<Integer> s1, Stream<Integer> s2, boolean parallel, boolean ordered) {
         Stream<Integer> result = Stream.concat(s1, s2);
-        assertEquals(result.isParallel(), parallel);
+        ValueAssertions.assertValueEquals(result.isParallel(), parallel);
         assertConcatContent(result.spliterator(), ordered, expected.spliterator());
     }
 
     private void assertIntConcat(Stream<Integer> s1, Stream<Integer> s2, boolean parallel, boolean ordered) {
         IntStream result = IntStream.concat(s1.mapToInt(Integer::intValue),
                                             s2.mapToInt(Integer::intValue));
-        assertEquals(result.isParallel(), parallel);
+        ValueAssertions.assertValueEquals(result.isParallel(), parallel);
         assertConcatContent(result.spliterator(), ordered,
                             expected.stream().mapToInt(Integer::intValue).spliterator());
     }
@@ -151,7 +157,7 @@ public class ConcatTest {
     private void assertLongConcat(Stream<Integer> s1, Stream<Integer> s2, boolean parallel, boolean ordered) {
         LongStream result = LongStream.concat(s1.mapToLong(Integer::longValue),
                                               s2.mapToLong(Integer::longValue));
-        assertEquals(result.isParallel(), parallel);
+        ValueAssertions.assertValueEquals(result.isParallel(), parallel);
         assertConcatContent(result.spliterator(), ordered,
                             expected.stream().mapToLong(Integer::longValue).spliterator());
     }
@@ -159,7 +165,7 @@ public class ConcatTest {
     private void assertDoubleConcat(Stream<Integer> s1, Stream<Integer> s2, boolean parallel, boolean ordered) {
         DoubleStream result = DoubleStream.concat(s1.mapToDouble(Integer::doubleValue),
                                                   s2.mapToDouble(Integer::doubleValue));
-        assertEquals(result.isParallel(), parallel);
+        ValueAssertions.assertValueEquals(result.isParallel(), parallel);
         assertConcatContent(result.spliterator(), ordered,
                             expected.stream().mapToDouble(Integer::doubleValue).spliterator());
     }

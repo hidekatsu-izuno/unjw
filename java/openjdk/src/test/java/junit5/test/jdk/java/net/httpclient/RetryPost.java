@@ -28,6 +28,7 @@
  * @run testng/othervm -Djdk.httpclient.enableAllMethodRetry=true RetryPost
  */
 
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -49,7 +50,6 @@ import static java.lang.System.out;
 import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.net.http.HttpResponse.BodyHandlers.ofString;
 import static java.nio.charset.StandardCharsets.US_ASCII;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class RetryPost {
@@ -86,8 +86,8 @@ public class RetryPost {
             HttpResponse<String> response = client.send(request, ofString());
             String body = response.body();
             out.println(response + ": " + body);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(body, RESPONSE_BODY);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(body, RESPONSE_BODY);
         }
     }
 
@@ -104,9 +104,9 @@ public class RetryPost {
                     .build();
             client.sendAsync(request, ofString())
                     .thenApply(r -> { out.println(r + ": " + r.body()); return r; })
-                    .thenApply(r -> { assertEquals(r.statusCode(), 200); return r; })
+                    .thenApply(r -> { ValueAssertions.assertValueEquals(r.statusCode(), 200); return r; })
                     .thenApply(HttpResponse::body)
-                    .thenAccept(b -> assertEquals(b, RESPONSE_BODY))
+                    .thenAccept(b -> ValueAssertions.assertValueEquals(b, RESPONSE_BODY))
                     .join();
         }
     }

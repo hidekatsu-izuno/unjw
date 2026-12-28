@@ -37,9 +37,6 @@ import jdk.vm.ci.meta.ResolvedJavaType;
 import jdk.vm.ci.runtime.JVMCI;
 
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertNotNull;
 
 public class ResolvedJavaTypeResolveMethodTest {
     public final MetaAccessProvider metaAccess;
@@ -108,9 +105,9 @@ public class ResolvedJavaTypeResolveMethodTest {
         ResolvedJavaMethod di = getMethod(i, "d");
         ResolvedJavaMethod dc = getMethod(c, "d");
 
-        assertEquals(null, i.resolveMethod(di, c));
-        assertEquals(di, b.resolveMethod(di, c));
-        assertEquals(dc, c.resolveMethod(di, c));
+        org.junit.jupiter.api.Assertions.assertEquals(null, i.resolveMethod(di, c));
+        org.junit.jupiter.api.Assertions.assertEquals(di, b.resolveMethod(di, c));
+        org.junit.jupiter.api.Assertions.assertEquals(dc, c.resolveMethod(di, c));
     }
 
     @org.junit.jupiter.api.Test
@@ -121,8 +118,8 @@ public class ResolvedJavaTypeResolveMethodTest {
         ResolvedJavaMethod priv = getMethod(a, "priv");
 
         // nestmates have access to private methods
-        assertNotNull(a.resolveMethod(priv, c));
-        assertNotNull(b.resolveMethod(priv, c));
+        org.junit.jupiter.api.Assertions.assertNotNull(a.resolveMethod(priv, c));
+        org.junit.jupiter.api.Assertions.assertNotNull(b.resolveMethod(priv, c));
     }
 
     @org.junit.jupiter.api.Test
@@ -136,16 +133,16 @@ public class ResolvedJavaTypeResolveMethodTest {
         ResolvedJavaMethod absb = getMethod(b, "abs");
         ResolvedJavaMethod abse = getMethod(e, "abs");
 
-        assertEquals(absa, a.resolveMethod(absa, c));
-        assertEquals(absa, d.resolveMethod(absa, c));
+        org.junit.jupiter.api.Assertions.assertEquals(absa, a.resolveMethod(absa, c));
+        org.junit.jupiter.api.Assertions.assertEquals(absa, d.resolveMethod(absa, c));
 
-        assertEquals(absb, b.resolveMethod(absa, c));
-        assertEquals(absb, b.resolveMethod(absb, c));
-        assertEquals(absb, c.resolveMethod(absa, c));
-        assertEquals(absb, c.resolveMethod(absb, c));
-        assertEquals(abse, e.resolveMethod(absa, c));
-        assertNull(e.resolveMethod(absb, c));
-        assertEquals(abse, e.resolveMethod(abse, c));
+        org.junit.jupiter.api.Assertions.assertEquals(absb, b.resolveMethod(absa, c));
+        org.junit.jupiter.api.Assertions.assertEquals(absb, b.resolveMethod(absb, c));
+        org.junit.jupiter.api.Assertions.assertEquals(absb, c.resolveMethod(absa, c));
+        org.junit.jupiter.api.Assertions.assertEquals(absb, c.resolveMethod(absb, c));
+        org.junit.jupiter.api.Assertions.assertEquals(abse, e.resolveMethod(absa, c));
+        org.junit.jupiter.api.Assertions.assertNull(e.resolveMethod(absb, c));
+        org.junit.jupiter.api.Assertions.assertEquals(abse, e.resolveMethod(abse, c));
     }
 
     @org.junit.jupiter.api.Test
@@ -157,14 +154,14 @@ public class ResolvedJavaTypeResolveMethodTest {
         ResolvedJavaMethod v2a = getMethod(a, "v2");
         ResolvedJavaMethod v2b = getMethod(b, "v2");
 
-        assertEquals(v1a, a.resolveMethod(v1a, c));
-        assertEquals(v1a, b.resolveMethod(v1a, c));
-        assertEquals(v1a, c.resolveMethod(v1a, c));
-        assertEquals(v2a, a.resolveMethod(v2a, c));
-        assertEquals(v2b, b.resolveMethod(v2a, c));
-        assertEquals(v2b, b.resolveMethod(v2b, c));
-        assertEquals(v2b, c.resolveMethod(v2a, c));
-        assertEquals(v2b, c.resolveMethod(v2b, c));
+        org.junit.jupiter.api.Assertions.assertEquals(v1a, a.resolveMethod(v1a, c));
+        org.junit.jupiter.api.Assertions.assertEquals(v1a, b.resolveMethod(v1a, c));
+        org.junit.jupiter.api.Assertions.assertEquals(v1a, c.resolveMethod(v1a, c));
+        org.junit.jupiter.api.Assertions.assertEquals(v2a, a.resolveMethod(v2a, c));
+        org.junit.jupiter.api.Assertions.assertEquals(v2b, b.resolveMethod(v2a, c));
+        org.junit.jupiter.api.Assertions.assertEquals(v2b, b.resolveMethod(v2b, c));
+        org.junit.jupiter.api.Assertions.assertEquals(v2b, c.resolveMethod(v2a, c));
+        org.junit.jupiter.api.Assertions.assertEquals(v2b, c.resolveMethod(v2b, c));
 
     }
 
@@ -184,8 +181,8 @@ public class ResolvedJavaTypeResolveMethodTest {
         ResolvedJavaType classType = getType(ClassType.class);
         ResolvedJavaType arrayType = getType(double[].class);
         ResolvedJavaMethod cloneMethod = getMethod(getType(Object.class), "clone");
-        assertEquals("Can't resolve clone for class", cloneMethod, arrayType.resolveMethod(cloneMethod, classType));
-        assertEquals("Can't resolve clone for interface", cloneMethod, arrayType.resolveMethod(cloneMethod, interfaceType));
+        org.junit.jupiter.api.Assertions.assertEquals(cloneMethod, arrayType.resolveMethod(cloneMethod, classType), "Can't resolve clone for class");
+        org.junit.jupiter.api.Assertions.assertEquals(cloneMethod, arrayType.resolveMethod(cloneMethod, interfaceType), "Can't resolve clone for interface");
     }
 
     static ResolvedJavaMethod getMethod(ResolvedJavaType type, String methodName) {

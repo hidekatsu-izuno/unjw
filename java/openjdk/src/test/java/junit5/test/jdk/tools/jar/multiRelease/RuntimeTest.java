@@ -36,8 +36,9 @@
  * @run testng RuntimeTest
  */
 
-import static org.testng.Assert.*;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
@@ -197,15 +198,15 @@ public class RuntimeTest {
             }
         }
 
-        assertEquals(mainVersionActual, mainVersionExpected,
+        ValueAssertions.assertValueEquals(mainVersionActual, mainVersionExpected,
                          "Test failed: Expected Main class version: "
                          + mainVersionExpected + " Actual version: "
                          + mainVersionActual);
-        assertEquals(helperVersionActual, helperVersionExpected,
+        ValueAssertions.assertValueEquals(helperVersionActual, helperVersionExpected,
                          "Test failed: Expected Helper class version: "
                          + helperVersionExpected + " Actual version: "
                          + helperVersionActual);
-        assertEquals(resourceVersionActual, resourceVersionExpected,
+        ValueAssertions.assertValueEquals(resourceVersionActual, resourceVersionExpected,
                          "Test failed: Expected resource version: "
                          + resourceVersionExpected + " Actual version: "
                          + resourceVersionActual);
@@ -248,7 +249,7 @@ public class RuntimeTest {
             Path classes = Paths.get(usr, "classes", "v" + ver);
             Files.createDirectories(classes);
             Path source = genFileRoot.resolve("v" + ver);
-            assertTrue(CompilerUtils.compile(source, classes));
+            Assertions.assertTrue(CompilerUtils.compile(source, classes));
             Files.copy(source.resolve("versionResource"),
                     classes.resolve("versionResource"),
                     StandardCopyOption.REPLACE_EXISTING);
@@ -257,7 +258,7 @@ public class RuntimeTest {
         Path classes = Paths.get(usr, "classes", "test");
         Files.createDirectory(classes);
         Path source = srcFileRoot.resolve("test");
-        assertTrue(
+        Assertions.assertTrue(
                 CompilerUtils.compile(source, classes, "-cp", "classes/v" + OLD_RELEASE));
         Files.copy(srcFileRoot.resolve("manifest.txt"),
                 Paths.get(usr, "manifest.txt"),

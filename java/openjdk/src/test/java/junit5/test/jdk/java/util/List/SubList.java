@@ -50,7 +50,7 @@ import jdk.test.lib.RandomFactory;
 
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
-public class SubList extends org.testng.Assert {
+public class SubList {
 
     final Random rnd = RandomFactory.getRandom();
 
@@ -60,8 +60,8 @@ public class SubList extends org.testng.Assert {
         List<Integer> subList = list.subList(from, to);
         Integer e = rnd.nextInt();
         subList.add(e);
-        assertEquals(list.get(to), e);
-        assertEquals(subList.size(), to - from + 1);
+        org.junit.jupiter.api.Assertions.assertEquals(list.get(to), e);
+        org.junit.jupiter.api.Assertions.assertEquals(subList.size(), to - from + 1);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -90,8 +90,8 @@ public class SubList extends org.testng.Assert {
         int i = rnd.nextInt(1 + to - from);
         Integer e = rnd.nextInt();
         subList.add(i, e);
-        assertEquals(list.get(from + i), e);
-        assertEquals(subList.size(), to - from + 1);
+        org.junit.jupiter.api.Assertions.assertEquals(list.get(from + i), e);
+        org.junit.jupiter.api.Assertions.assertEquals(subList.size(), to - from + 1);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -120,8 +120,8 @@ public class SubList extends org.testng.Assert {
     public void testClear(List<Integer> list, int from, int to) {
         List<Integer> subList = list.subList(from, to);
         subList.clear();
-        assertTrue(subList.isEmpty());
-        assertEquals(subList.size(), 0);
+        org.junit.jupiter.api.Assertions.assertTrue(subList.isEmpty());
+        org.junit.jupiter.api.Assertions.assertEquals(subList.size(), 0);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -148,8 +148,8 @@ public class SubList extends org.testng.Assert {
     public void testEquals(List<Integer> list, int from, int to) {
         List<Integer> subList1 = list.subList(from, to);
         List<Integer> subList2 = list.subList(from, to);
-        assertTrue(subList1.equals(subList2));
-        assertEquals(subList1.hashCode(), subList2.hashCode());
+        org.junit.jupiter.api.Assertions.assertTrue(subList1.equals(subList2));
+        org.junit.jupiter.api.Assertions.assertEquals(subList1.hashCode(), subList2.hashCode());
         for (int i = 0; i != 16; ++i) {
             int from3 = rnd.nextInt(1 + list.size());
             int to3 = from3 + rnd.nextInt(1 + list.size() - from3);
@@ -157,7 +157,7 @@ public class SubList extends org.testng.Assert {
             for (int j = 0; j < to - from && j < to3 - from3; ++j)
                 equal &= list.get(from + j) == list.get(from3 + j);
             List<Integer> subList3 = list.subList(from3, to3);
-            assertEquals(subList1.equals(subList3), equal);
+            org.junit.jupiter.api.Assertions.assertEquals(subList1.equals(subList3), equal);
         }
     }
 
@@ -184,7 +184,7 @@ public class SubList extends org.testng.Assert {
     public void testGet(List<Integer> list, int from, int to) {
         List<Integer> subList = list.subList(from, to);
         for (int i = 0; i < to - from; ++i)
-            assertEquals(list.get(from + i), subList.get(i));
+            org.junit.jupiter.api.Assertions.assertEquals(list.get(from + i), subList.get(i));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -204,24 +204,24 @@ public class SubList extends org.testng.Assert {
         if (from < to) {
             Integer e = list.get(from);
             int j = subList.indexOf(e);
-            assertTrue(j == 0);
+            org.junit.jupiter.api.Assertions.assertTrue(j == 0);
         }
         for (int i = 0; i < list.size(); ++i) {
             Integer e = list.get(i);
             int j = subList.indexOf(e);
             if (i < from || i >= to) {
-                assertTrue(j == -1 || subList.get(j) == e);
+                org.junit.jupiter.api.Assertions.assertTrue(j == -1 || subList.get(j) == e);
             } else {
-                assertTrue(j >= 0);
-                assertTrue(j <= i - from);
-                assertEquals(subList.get(j), e);
+                org.junit.jupiter.api.Assertions.assertTrue(j >= 0);
+                org.junit.jupiter.api.Assertions.assertTrue(j <= i - from);
+                org.junit.jupiter.api.Assertions.assertEquals(subList.get(j), e);
             }
         }
         for (int i = 0; i < 16; ++i) {
             Integer r = rnd.nextInt();
             if (list.contains(r)) continue;
             int j = subList.indexOf(r);
-            assertTrue(j == -1);
+            org.junit.jupiter.api.Assertions.assertTrue(j == -1);
         }
     }
 
@@ -241,10 +241,10 @@ public class SubList extends org.testng.Assert {
         List<Integer> subList = list.subList(from, to);
         Iterator<Integer> it = subList.iterator();
         for (int i = from; i < to; ++i) {
-            assertTrue(it.hasNext());
-            assertEquals(list.get(i), it.next());
+            org.junit.jupiter.api.Assertions.assertTrue(it.hasNext());
+            org.junit.jupiter.api.Assertions.assertEquals(list.get(i), it.next());
         }
-        assertFalse(it.hasNext());
+        org.junit.jupiter.api.Assertions.assertFalse(it.hasNext());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -264,12 +264,12 @@ public class SubList extends org.testng.Assert {
         List<Integer> subList = list.subList(from, to);
         Iterator<Integer> it = subList.iterator();
         for (int i = from; i < to; ++i) {
-            assertTrue(it.hasNext());
-            assertEquals(list.get(from), it.next());
+            org.junit.jupiter.api.Assertions.assertTrue(it.hasNext());
+            org.junit.jupiter.api.Assertions.assertEquals(list.get(from), it.next());
             it.remove();
         }
-        assertFalse(it.hasNext());
-        assertTrue(subList.isEmpty());
+        org.junit.jupiter.api.Assertions.assertFalse(it.hasNext());
+        org.junit.jupiter.api.Assertions.assertTrue(subList.isEmpty());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -303,16 +303,16 @@ public class SubList extends org.testng.Assert {
             int r = from + rnd.nextInt(1 + to - from);
             Iterator<Integer> it = subList.iterator();
             for (int i = from; i < to; ++i) {
-                assertTrue(it.hasNext());
+                org.junit.jupiter.api.Assertions.assertTrue(it.hasNext());
                 if (i == r) {
                     Iterator<Integer> jt = list.listIterator(r);
                     it.forEachRemaining(x ->
-                        assertTrue(jt.hasNext() && x == jt.next()));
+                        org.junit.jupiter.api.Assertions.assertTrue(jt.hasNext() && x == jt.next()));
                     break;
                 }
-                assertEquals(list.get(i), it.next());
+                org.junit.jupiter.api.Assertions.assertEquals(list.get(i), it.next());
             }
-            it.forEachRemaining(x -> fail());
+            it.forEachRemaining(x -> org.junit.jupiter.api.Assertions.fail());
         }
     }
 
@@ -323,23 +323,23 @@ public class SubList extends org.testng.Assert {
         if (from < to) {
             Integer e = list.get(to - 1);
             int j = subList.lastIndexOf(e);
-            assertTrue(j == to - from - 1);
+            org.junit.jupiter.api.Assertions.assertTrue(j == to - from - 1);
         }
         for (int i = 0; i < list.size(); ++i) {
             Integer e = list.get(i);
             int j = subList.lastIndexOf(e);
             if (i < from || i >= to) {
-                assertTrue(j == -1 || subList.get(j) == e);
+                org.junit.jupiter.api.Assertions.assertTrue(j == -1 || subList.get(j) == e);
             } else {
-                assertTrue(j >= 0 && j >= i - from);
-                assertEquals(subList.get(j), e);
+                org.junit.jupiter.api.Assertions.assertTrue(j >= 0 && j >= i - from);
+                org.junit.jupiter.api.Assertions.assertEquals(subList.get(j), e);
             }
         }
         for (int i = 0; i < 16; ++i) {
             Integer r = rnd.nextInt();
             if (list.contains(r)) continue;
             int j = subList.lastIndexOf(r);
-            assertTrue(j == -1);
+            org.junit.jupiter.api.Assertions.assertTrue(j == -1);
         }
     }
 
@@ -359,11 +359,11 @@ public class SubList extends org.testng.Assert {
         List<Integer> subList = list.subList(from, to);
         ListIterator<Integer> it = subList.listIterator();
         for (int i = from; i < to; ++i) {
-            assertTrue(it.hasNext());
-            assertTrue(it.nextIndex() == i - from);
-            assertEquals(list.get(i), it.next());
+            org.junit.jupiter.api.Assertions.assertTrue(it.hasNext());
+            org.junit.jupiter.api.Assertions.assertTrue(it.nextIndex() == i - from);
+            org.junit.jupiter.api.Assertions.assertEquals(list.get(i), it.next());
         }
-        assertFalse(it.hasNext());
+        org.junit.jupiter.api.Assertions.assertFalse(it.hasNext());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -383,14 +383,14 @@ public class SubList extends org.testng.Assert {
         List<Integer> subList = list.subList(from, to);
         ListIterator<Integer> it = subList.listIterator();
         for (int i = from; i < to; ++i) {
-            assertTrue(it.hasNext());
-            assertTrue(it.nextIndex() == i - from);
-            assertEquals(list.get(i), it.next());
+            org.junit.jupiter.api.Assertions.assertTrue(it.hasNext());
+            org.junit.jupiter.api.Assertions.assertTrue(it.nextIndex() == i - from);
+            org.junit.jupiter.api.Assertions.assertEquals(list.get(i), it.next());
             Integer e = rnd.nextInt();
             it.set(e);
-            assertEquals(list.get(i), e);
+            org.junit.jupiter.api.Assertions.assertEquals(list.get(i), e);
         }
-        assertFalse(it.hasNext());
+        org.junit.jupiter.api.Assertions.assertFalse(it.hasNext());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -422,11 +422,11 @@ public class SubList extends org.testng.Assert {
         List<Integer> subList = list.subList(from, to);
         ListIterator<Integer> it = subList.listIterator(subList.size());
         for (int i = to - 1; i >= from; --i) {
-            assertTrue(it.hasPrevious());
-            assertTrue(it.previousIndex() == i - from);
-            assertEquals(list.get(i), it.previous());
+            org.junit.jupiter.api.Assertions.assertTrue(it.hasPrevious());
+            org.junit.jupiter.api.Assertions.assertTrue(it.previousIndex() == i - from);
+            org.junit.jupiter.api.Assertions.assertEquals(list.get(i), it.previous());
         }
-        assertFalse(it.hasPrevious());
+        org.junit.jupiter.api.Assertions.assertFalse(it.hasPrevious());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -446,14 +446,14 @@ public class SubList extends org.testng.Assert {
         List<Integer> subList = list.subList(from, to);
         ListIterator<Integer> it = subList.listIterator(subList.size());
         for (int i = to - 1; i >= from; --i) {
-            assertTrue(it.hasPrevious());
-            assertTrue(it.previousIndex() == i - from);
-            assertEquals(list.get(i), it.previous());
+            org.junit.jupiter.api.Assertions.assertTrue(it.hasPrevious());
+            org.junit.jupiter.api.Assertions.assertTrue(it.previousIndex() == i - from);
+            org.junit.jupiter.api.Assertions.assertEquals(list.get(i), it.previous());
             Integer e = rnd.nextInt();
             it.set(e);
-            assertEquals(list.get(i), e);
+            org.junit.jupiter.api.Assertions.assertEquals(list.get(i), e);
         }
-        assertFalse(it.hasPrevious());
+        org.junit.jupiter.api.Assertions.assertFalse(it.hasPrevious());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -476,8 +476,8 @@ public class SubList extends org.testng.Assert {
             ListIterator<Integer> it = subList.listIterator(r);
             Integer e = rnd.nextInt();
             it.add(e);
-            assertEquals(it.previous(), e);
-            assertEquals(list.get(from + r), e);
+            org.junit.jupiter.api.Assertions.assertEquals(it.previous(), e);
+            org.junit.jupiter.api.Assertions.assertEquals(list.get(from + r), e);
         }
     }
 
@@ -510,13 +510,13 @@ public class SubList extends org.testng.Assert {
         List<Integer> subList = list.subList(from, to);
         ListIterator<Integer> it = subList.listIterator();
         for (int i = from; i < to; ++i) {
-            assertTrue(it.hasNext());
-            assertTrue(it.nextIndex() == 0);
-            assertEquals(list.get(from), it.next());
+            org.junit.jupiter.api.Assertions.assertTrue(it.hasNext());
+            org.junit.jupiter.api.Assertions.assertTrue(it.nextIndex() == 0);
+            org.junit.jupiter.api.Assertions.assertEquals(list.get(from), it.next());
             it.remove();
         }
-        assertFalse(it.hasNext());
-        assertTrue(subList.isEmpty());
+        org.junit.jupiter.api.Assertions.assertFalse(it.hasNext());
+        org.junit.jupiter.api.Assertions.assertTrue(subList.isEmpty());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -548,13 +548,13 @@ public class SubList extends org.testng.Assert {
         List<Integer> subList = list.subList(from, to);
         ListIterator<Integer> it = subList.listIterator(subList.size());
         for (int i = to - 1; i >= from; --i) {
-            assertTrue(it.hasPrevious());
-            assertTrue(it.previousIndex() == i - from);
-            assertEquals(list.get(i), it.previous());
+            org.junit.jupiter.api.Assertions.assertTrue(it.hasPrevious());
+            org.junit.jupiter.api.Assertions.assertTrue(it.previousIndex() == i - from);
+            org.junit.jupiter.api.Assertions.assertEquals(list.get(i), it.previous());
             it.remove();
         }
-        assertFalse(it.hasPrevious());
-        assertTrue(subList.isEmpty());
+        org.junit.jupiter.api.Assertions.assertFalse(it.hasPrevious());
+        org.junit.jupiter.api.Assertions.assertTrue(subList.isEmpty());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -576,7 +576,7 @@ public class SubList extends org.testng.Assert {
             if (subList.isEmpty()) break;
             int r = rnd.nextInt(subList.size());
             Integer e = list.get(from + r);
-            assertEquals(subList.remove(r), e);
+            org.junit.jupiter.api.Assertions.assertEquals(subList.remove(r), e);
         }
     }
 
@@ -607,8 +607,8 @@ public class SubList extends org.testng.Assert {
         for (int i = 0; i < to - from; ++i) {
             Integer e0 = list.get(from + i);
             Integer e1 = rnd.nextInt();
-            assertEquals(subList.set(i, e1), e0);
-            assertEquals(list.get(from + i), e1);
+            org.junit.jupiter.api.Assertions.assertEquals(subList.set(i, e1), e0);
+            org.junit.jupiter.api.Assertions.assertEquals(list.get(from + i), e1);
         }
     }
 
@@ -631,7 +631,7 @@ public class SubList extends org.testng.Assert {
             int to1 = from1 + 1 + rnd.nextInt(to - from - from1);
             List<Integer> subSubList = subList.subList(from1, to1);
             for (int j = 0; j < to1 - from1; ++j)
-                assertEquals(list.get(from + from1 + j), subSubList.get(j));
+                org.junit.jupiter.api.Assertions.assertEquals(list.get(from + from1 + j), subSubList.get(j));
         }
     }
 

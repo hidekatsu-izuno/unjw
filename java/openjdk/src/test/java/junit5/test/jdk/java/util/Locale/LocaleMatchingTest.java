@@ -28,6 +28,8 @@
  * @run testng/othervm LocaleMatchingTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -40,7 +42,6 @@ import java.util.Map;
 
 import static java.util.Locale.FilteringMode.*;
 import static java.util.Locale.LanguageRange.*;
-import static org.testng.Assert.*;
 
 
 
@@ -300,9 +301,9 @@ public class LocaleMatchingTest {
 
     @org.junit.jupiter.api.Test
     public void testLRConstants() {
-        assertEquals(MIN_WEIGHT, 0.0, "    MIN_WEIGHT should be 0.0 but got "
+        ValueAssertions.assertValueEquals(MIN_WEIGHT, 0.0, "    MIN_WEIGHT should be 0.0 but got "
                 + MIN_WEIGHT);
-        assertEquals(MAX_WEIGHT, 1.0, "    MAX_WEIGHT should be 1.0 but got "
+        ValueAssertions.assertValueEquals(MAX_WEIGHT, 1.0, "    MAX_WEIGHT should be 1.0 but got "
                 + MAX_WEIGHT);
     }
 
@@ -315,10 +316,10 @@ public class LocaleMatchingTest {
         } else {
             lr = new LanguageRange(range, weight);
         }
-        assertEquals(lr.getRange(), range.toLowerCase(Locale.ROOT),
+        ValueAssertions.assertValueEquals(lr.getRange(), range.toLowerCase(Locale.ROOT),
                 "    LR.getRange() returned unexpected value. Expected: "
                         + range.toLowerCase(Locale.ROOT) + ", got: " + lr.getRange());
-        assertEquals(lr.getWeight(), weight,
+        ValueAssertions.assertValueEquals(lr.getWeight(), weight,
                 "    LR.getWeight() returned unexpected value. Expected: "
                         + weight + ", got: " + lr.getWeight());
     }
@@ -326,7 +327,7 @@ public class LocaleMatchingTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("LRConstructorNPEData")
     public void testLRConstructorNPE(String range, double weight) {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             if (weight == MAX_WEIGHT) {
                 new LanguageRange(range);
             } else {
@@ -338,7 +339,7 @@ public class LocaleMatchingTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("LRConstructorIAEData")
     public void testLRConstructorIAE(String range, double weight) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             if (weight == MAX_WEIGHT) {
                 new LanguageRange(range);
             } else {
@@ -354,23 +355,23 @@ public class LocaleMatchingTest {
         LanguageRange lr3 = new LanguageRange("ja", 0.1);
         LanguageRange lr4 = new LanguageRange("en", 1.0);
 
-        assertEquals(lr1, lr2, "    LR(ja, 1.0).equals(LR(ja)) should return true.");
-        assertNotEquals(lr1, lr3, "    LR(ja, 1.0).equals(LR(ja, 0.1)) should return false.");
-        assertNotEquals(lr1, lr4, "    LR(ja, 1.0).equals(LR(en, 1.0)) should return false.");
-        assertNotNull(lr1, "    LR(ja, 1.0).equals(null) should return false.");
-        assertNotEquals(lr1, "", "    LR(ja, 1.0).equals(\"\") should return false.");
+        ValueAssertions.assertValueEquals(lr1, lr2, "    LR(ja, 1.0).equals(LR(ja)) should return true.");
+        ValueAssertions.assertValueNotEquals(lr1, lr3, "    LR(ja, 1.0).equals(LR(ja, 0.1)) should return false.");
+        ValueAssertions.assertValueNotEquals(lr1, lr4, "    LR(ja, 1.0).equals(LR(en, 1.0)) should return false.");
+        Assertions.assertNotNull(lr1, "    LR(ja, 1.0).equals(null) should return false.");
+        ValueAssertions.assertValueNotEquals(lr1, "", "    LR(ja, 1.0).equals(\"\") should return false.");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("LRParseData")
     public void testLRParse(String ranges, List<LanguageRange> expected) {
-        assertEquals(LanguageRange.parse(ranges), expected,
+        ValueAssertions.assertValueEquals(LanguageRange.parse(ranges), expected,
                 "    LR.parse(" + ranges + ") test failed.");
     }
 
     @org.junit.jupiter.api.Test
     public void testLRParseNPE() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             LanguageRange.parse(null);
         });
     }
@@ -378,7 +379,7 @@ public class LocaleMatchingTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("LRParseIAEData")
     public void testLRParseIAE(String ranges) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             LanguageRange.parse(ranges);
         });
     }
@@ -387,13 +388,13 @@ public class LocaleMatchingTest {
     @org.junit.jupiter.params.provider.MethodSource("LRMapEquivalentsData")
     public void testLRMapEquivalents(List<Locale.LanguageRange> priorityList,
             Map<String,List<String>> map, List<LanguageRange> expected) {
-        assertEquals(LanguageRange.mapEquivalents(priorityList, map), expected,
+        ValueAssertions.assertValueEquals(LanguageRange.mapEquivalents(priorityList, map), expected,
                 "    LR.mapEquivalents() test failed.");
     }
 
     @org.junit.jupiter.api.Test
     public void testLRMapEquivalentsNPE() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             LanguageRange.mapEquivalents(null, Map.of("ja", List.of("ja", "ja-Hira")));
         });
     }
@@ -405,14 +406,14 @@ public class LocaleMatchingTest {
         List<Locale> tagList = generateLocales(tags);
         String actualLocales =
                 showLocales(Locale.filter(priorityList, tagList, mode));
-        assertEquals(actualLocales, expectedLocales, showErrorMessage("    L.Filter(" + mode + ")",
+        ValueAssertions.assertValueEquals(actualLocales, expectedLocales, showErrorMessage("    L.Filter(" + mode + ")",
                 ranges, tags, expectedLocales, actualLocales));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("LFilterNPEData")
     public void testLFilterNPE(String ranges, String tags, FilteringMode mode) {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             List<LanguageRange> priorityList = LanguageRange.parse(ranges);
             List<Locale> tagList = generateLocales(tags);
             showLocales(Locale.filter(priorityList, tagList, mode));
@@ -421,7 +422,7 @@ public class LocaleMatchingTest {
 
     @org.junit.jupiter.api.Test
     public void testLFilterIAE() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             String ranges = "en;q=0.2, ja-*-JP, fr-JP";
             String tags = "de-DE, en, ja-JP-hepburn, fr, he, ja-Latn-JP";
             List<LanguageRange> priorityList = LanguageRange.parse(ranges);
@@ -441,14 +442,14 @@ public class LocaleMatchingTest {
         } else {
             actualTags = showLanguageTags(Locale.filterTags(priorityList, tagList, mode));
         }
-        assertEquals(actualTags, expectedTags,
+        ValueAssertions.assertValueEquals(actualTags, expectedTags,
                 showErrorMessage("    L.FilterTags(" + (mode != null ? mode : "") + ")",
                         ranges, tags, expectedTags, actualTags));
     }
 
     @org.junit.jupiter.api.Test
     public void testLFilterTagsIAE() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             String ranges = "de-*-DE";
             String tags = "de-DE, de-de, de-Latn-DE, de-Latf-DE, de-DE-x-goethe, "
                     + "de-Latn-DE-1996, de-Deva-DE, de, de-x-DE, de-Deva";
@@ -464,7 +465,7 @@ public class LocaleMatchingTest {
         List<Locale> localeList = generateLocales(tags);
         String actualLocale =
                 Locale.lookup(priorityList, localeList).toLanguageTag();
-        assertEquals(actualLocale, expectedLocale, showErrorMessage("    L.Lookup()",
+        ValueAssertions.assertValueEquals(actualLocale, expectedLocale, showErrorMessage("    L.Lookup()",
                 ranges, tags, expectedLocale, actualLocale));
     }
 
@@ -474,7 +475,7 @@ public class LocaleMatchingTest {
         List<LanguageRange> priorityList = LanguageRange.parse(ranges);
         List<String> tagList = generateLanguageTags(tags);
         String actualTag = Locale.lookupTag(priorityList, tagList);
-        assertEquals(actualTag, expectedTag, showErrorMessage("    L.LookupTag()",
+        ValueAssertions.assertValueEquals(actualTag, expectedTag, showErrorMessage("    L.LookupTag()",
                 ranges, tags, expectedTag, actualTag));
     }
 

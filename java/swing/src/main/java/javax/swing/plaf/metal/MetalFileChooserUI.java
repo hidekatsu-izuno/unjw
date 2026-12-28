@@ -694,6 +694,10 @@ public class MetalFileChooserUI extends BasicFileChooserUI {
                 || (f.isDirectory() && fc.isDirectorySelectionEnabled()))) {
 
             setFileName(fileNameString(f));
+        } else if (f == null && e.getOldValue() instanceof File old
+                && fileNameString(old).equals(getFileName())) {
+            // Preserve a new name typed by the user before deselection.
+            setFileName(null);
         }
     }
 
@@ -718,7 +722,10 @@ public class MetalFileChooserUI extends BasicFileChooserUI {
 
             if (fc.isDirectorySelectionEnabled() && !fc.isFileSelectionEnabled()) {
                 if (fsv.isFileSystem(currentDirectory)) {
-                    setFileName(currentDirectory.getPath());
+                    // Reselecting the same directory may only fire a directory change.
+                    File selected = fc.getSelectedFile();
+                    setFileName(selected != null && fsv.isParent(currentDirectory, selected)
+                            && selected.isDirectory() ? selected.getPath() : currentDirectory.getPath());
                 } else {
                     setFileName(null);
                 }
@@ -731,6 +738,9 @@ public class MetalFileChooserUI extends BasicFileChooserUI {
     }
 
     private void doFileSelectionModeChanged(PropertyChangeEvent e) {
+        if (approveButton != null) {
+            approveButton.setToolTipText(getApproveButtonToolTipText(getFileChooser()));
+        }
         if (fileNameLabel != null) {
             populateFileNameLabel();
         }

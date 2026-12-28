@@ -36,6 +36,7 @@
  */
 // -Djdk.internal.httpclient.debug=true
 
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -80,8 +81,6 @@ import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ExecutorShutdown implements HttpServerAdapters {
@@ -190,8 +189,8 @@ public class ExecutorShutdown implements HttpServerAdapters {
                 var cf = responseCF.thenApply((response) -> {
                     out.println(si + ":  Got response: " + response);
                     out.println(si + ":  Got body Path: " + response.body());
-                    assertEquals(response.statusCode(), 200);
-                    assertEquals(response.body(), MESSAGE);
+                    ValueAssertions.assertValueEquals(response.statusCode(), 200);
+                    ValueAssertions.assertValueEquals(response.body(), MESSAGE);
                     return response;
                 }).exceptionally((t) -> {
                     Throwable cause = getCause(t);
@@ -251,8 +250,8 @@ public class ExecutorShutdown implements HttpServerAdapters {
                 responseCF.thenApply((response) -> {
                     out.println(si + ":  Got response: " + response);
                     out.println(si + ":  Got body Path: " + response.body());
-                    assertEquals(response.statusCode(), 200);
-                    assertEquals(response.body(), MESSAGE);
+                    ValueAssertions.assertValueEquals(response.statusCode(), 200);
+                    ValueAssertions.assertValueEquals(response.body(), MESSAGE);
                     return response;
                 }).handle((r,t) -> {
                     if (t != null) {

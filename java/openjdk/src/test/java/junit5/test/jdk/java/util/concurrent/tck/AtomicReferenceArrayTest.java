@@ -33,19 +33,13 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 public class AtomicReferenceArrayTest extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-    public static Test suite() {
-        return new TestSuite(AtomicReferenceArrayTest.class);
-    }
 
     /**
      * constructor creates array of given size with all elements null

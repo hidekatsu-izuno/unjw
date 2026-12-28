@@ -31,6 +31,8 @@
  * @run testng/othervm -Dsun.nio.ch.disableSynchronousRead=false TestAsyncSocketChannels
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
@@ -50,11 +52,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
 
-import org.testng.annotations.*;
 import static java.lang.System.out;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
-import static org.testng.Assert.*;
 
 /**
  * Tests consisting of buffer views with asynchronous NIO network channels.
@@ -114,7 +114,7 @@ public class TestAsyncSocketChannels extends AbstractChannelsTest {
             ByteBuffer[] buffers = segmentBuffersOfSize(8, drop, 32);
             drop.close();
             {
-                assertCauses(expectThrows(EE, () -> connectedChannel.read(bb).get()), IOE, ISE);
+                assertCauses(Assertions.assertThrows(EE, () -> connectedChannel.read(bb).get()), IOE, ISE);
             }
             {
                 var handler = new TestHandler<Integer>();
@@ -132,7 +132,7 @@ public class TestAsyncSocketChannels extends AbstractChannelsTest {
                 handler.await().assertFailedWith(ISE).assertExceptionMessage("Already closed");
             }
             {
-                assertCauses(expectThrows(EE, () -> connectedChannel.write(bb).get()), IOE, ISE);
+                assertCauses(Assertions.assertThrows(EE, () -> connectedChannel.write(bb).get()), IOE, ISE);
             }
             {
                 var handler = new TestHandler<Integer>();
@@ -173,9 +173,9 @@ public class TestAsyncSocketChannels extends AbstractChannelsTest {
             {   // Future variants
                 ByteBuffer bb1 = segment1.asByteBuffer();
                 ByteBuffer bb2 = segment2.asByteBuffer();
-                assertEquals((int)asc1.write(bb1).get(), 10);
-                assertEquals((int)asc2.read(bb2).get(), 10);
-                assertEquals(bb2.flip(), ByteBuffer.wrap(new byte[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}));
+                ValueAssertions.assertValueEquals((int)asc1.write(bb1).get(), 10);
+                ValueAssertions.assertValueEquals((int)asc2.read(bb2).get(), 10);
+                ValueAssertions.assertValueEquals(bb2.flip(), ByteBuffer.wrap(new byte[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}));
             }
             {   // CompletionHandler variants
                 ByteBuffer bb1 = segment1.asByteBuffer();
@@ -186,7 +186,7 @@ public class TestAsyncSocketChannels extends AbstractChannelsTest {
                 var readHandler = new TestHandler();
                 asc2.read(new ByteBuffer[]{bb2}, 0, 1, 30L, SECONDS, null, readHandler);
                 readHandler.await().assertCompleteWith(10L);
-                assertEquals(bb2.flip(), ByteBuffer.wrap(new byte[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}));
+                ValueAssertions.assertValueEquals(bb2.flip(), ByteBuffer.wrap(new byte[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}));
             }
             {   // Gathering/Scattering variants
                 var writeBuffers = mixedBuffersOfSize(16, drop, 32);
@@ -198,7 +198,7 @@ public class TestAsyncSocketChannels extends AbstractChannelsTest {
                 var readHandler = new TestHandler();
                 asc2.read(readBuffers, 0, 16, 30L, SECONDS, null, readHandler);
                 readHandler.await().assertCompleteWith(expectedCount);
-                assertEquals(flip(readBuffers), clear(writeBuffers));
+                ValueAssertions.assertValueEquals(flip(readBuffers), clear(writeBuffers));
             }
         }
     }
@@ -227,14 +227,14 @@ public class TestAsyncSocketChannels extends AbstractChannelsTest {
                 out.println("testCloseWithOutstandingRead - op");
                 var handler = new TestHandler<Long>();
                 ioOp.accept(handler);
-                assertFalse(handler.isDone());
-                assertTrue(drop.scope().isAlive());
+                Assertions.assertFalse(handler.isDone());
+                Assertions.assertTrue(drop.scope().isAlive());
 
                 // write to allow the blocking read complete, which will
                 // in turn unlock the session and allow it to be closed.
                 asc2.write(ByteBuffer.wrap(new byte[] { 0x01 })).get();
                 handler.await().assertCompleteWith(1L);
-                assertTrue(drop.scope().isAlive());
+                Assertions.assertTrue(drop.scope().isAlive());
             }
         }
     }
@@ -278,7 +278,7 @@ public class TestAsyncSocketChannels extends AbstractChannelsTest {
             // give time for socket buffer to fill up.
             awaitNoFurtherWrites(bytesWritten);
 
-            assertTrue(drop.scope().isAlive());
+            Assertions.assertTrue(drop.scope().isAlive());
 
             // signal handler to stop further writing
             continueWriting.set(false);
@@ -286,7 +286,7 @@ public class TestAsyncSocketChannels extends AbstractChannelsTest {
             // read to allow the outstanding write complete, which will
             // in turn unlock the session and allow it to be closed.
             readNBytes(asc2, bytesWritten.get());
-            assertTrue(drop.scope().isAlive());
+            Assertions.assertTrue(drop.scope().isAlive());
             awaitOutstandingWrites(outstandingWriteOps);
             handler.await();
         }
@@ -334,9 +334,9 @@ public class TestAsyncSocketChannels extends AbstractChannelsTest {
                     this.completed((V)future.get(), null);
                 } catch (Throwable t) {
                     // assert and unwrap exception added by Future
-                    assertTrue(ExecutionException.class.isInstance(t));
+                    Assertions.assertTrue(ExecutionException.class.isInstance(t));
                     t = t.getCause();
-                    assertTrue(IOException.class.isInstance(t));
+                    Assertions.assertTrue(IOException.class.isInstance(t));
                     t = t.getCause();
                     this.failed(t, null);
                 }
@@ -364,20 +364,20 @@ public class TestAsyncSocketChannels extends AbstractChannelsTest {
         }
 
         TestHandler assertCompleteWith(V value) {
-            assertEquals(result.longValue(), value.longValue());
-            assertEquals(throwable, null);
+            ValueAssertions.assertValueEquals(result.longValue(), value.longValue());
+            ValueAssertions.assertValueEquals(throwable, null);
             return this;
         }
 
         TestHandler assertFailedWith(Class<? extends Exception> expectedException) {
-            assertTrue(expectedException.isInstance(throwable),
+            Assertions.assertTrue(expectedException.isInstance(throwable),
                        "Expected type:%s, got:%s".formatted(expectedException, throwable) );
-            assertEquals(result, null, "Unexpected result: " + result);
+            ValueAssertions.assertValueEquals(result, null, "Unexpected result: " + result);
             return this;
         }
 
         TestHandler assertExceptionMessage(String expectedMessage) {
-            assertEquals(throwable.getMessage(), expectedMessage);
+            ValueAssertions.assertValueEquals(throwable.getMessage(), expectedMessage);
             return this;
         }
 
@@ -428,7 +428,7 @@ public class TestAsyncSocketChannels extends AbstractChannelsTest {
         long total = 0L;
         do {
             int n = channel.read(buf).get();
-            assertTrue(n > 0, "got:" + n);
+            Assertions.assertTrue(n > 0, "got:" + n);
             buf.clear();
             total += n;
         } while (total < len);

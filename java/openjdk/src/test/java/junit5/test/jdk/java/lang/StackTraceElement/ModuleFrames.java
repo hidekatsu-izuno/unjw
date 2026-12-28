@@ -27,13 +27,14 @@
  * @run testng ModuleFrames
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
 
 
-import static org.testng.Assert.*;
 
 public class ModuleFrames {
 
@@ -47,31 +48,31 @@ public class ModuleFrames {
             StackTraceElement topFrame = stack[0];
             StackTraceElement thisFrame = findFrame(this.getClass().getName(), stack);
 
-            assertEquals(topFrame.getModuleName(), "java.base",
+            ValueAssertions.assertValueEquals(topFrame.getModuleName(), "java.base",
                     "Expected top frame to be in module java.base");
 
-            assertTrue(topFrame.toString().startsWith("java.base"),
+            Assertions.assertTrue(topFrame.toString().startsWith("java.base"),
                     "Expected toString of top frame to omit loader name, start with module name: java.base");
 
-            assertTrue(!topFrame.toString().contains("@"),
+            Assertions.assertTrue(!topFrame.toString().contains("@"),
                     "Expected toString of top frame not to include module version ('@')");
 
             Path home = Paths.get(System.getProperty("java.home"));
             boolean isImage = Files.exists(home.resolve("lib").resolve("modules"));
             if (isImage) {
-                assertTrue(!topFrame.getModuleVersion().isEmpty(),
+                Assertions.assertTrue(!topFrame.getModuleVersion().isEmpty(),
                         "Expected non-empty STE.getModuleVersion() for top frame");
             }
 
-            assertNull(thisFrame.getModuleName(),
+            Assertions.assertNull(thisFrame.getModuleName(),
                     "Expected frame for test not to have a module name");
 
-            assertTrue(thisFrame.toString().startsWith(this.getClass().getName()),
+            Assertions.assertTrue(thisFrame.toString().startsWith(this.getClass().getName()),
                     "Expected toString to start with class name (no loader or module name");
 
             ClassLoader testCL = this.getClass().getClassLoader();
             if (ClassLoader.getSystemClassLoader().getClass().isInstance(testCL)) {
-                assertEquals(thisFrame.getClassLoaderName(), "app",
+                ValueAssertions.assertValueEquals(thisFrame.getClassLoaderName(), "app",
                         "Expect STE to have loader name of \"app\"");
             }
         }

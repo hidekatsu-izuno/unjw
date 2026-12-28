@@ -29,8 +29,8 @@
  * @run testng VectorMathTest
  */
 
+import openjdk.ValueAssertions;
 import jdk.incubator.vector.VectorMath;
-import org.testng.Assert;
 
 
 
@@ -242,6 +242,6 @@ public class VectorMathTest {
             Object e = op.apply(Array.get(a, i), Array.get(b, i));
             Array.set(actual, i, e);
         }
-        Assert.assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
     }
 }

@@ -23,7 +23,8 @@
 
 package separate;
 
-import org.testng.ITestResult;
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 
 
 import java.lang.reflect.InvocationTargetException;
@@ -33,7 +34,6 @@ import java.util.stream.Collectors;
 
 import static separate.SourceModel.Class;
 import static separate.SourceModel.*;
-import static org.testng.Assert.*;
 
 public class TestHarness {
 
@@ -87,15 +87,6 @@ public class TestHarness {
         return flags.toArray(new Compiler.Flags[0]);
     }
 
-    @org.junit.jupiter.api.AfterEach
-    public void printError(ITestResult result) {
-        if (result.getStatus() == ITestResult.FAILURE) {
-            String clsName = result.getTestClass().getName();
-            clsName = clsName.substring(clsName.lastIndexOf(".") + 1);
-            System.out.println("Test " + clsName + "." +
-                               result.getName() + " FAILED");
-        }
-    }
 
     private static final ConcreteMethod stdCM = ConcreteMethod.std("-1");
     private static final AbstractMethod stdAM =
@@ -182,22 +173,22 @@ public class TestHarness {
         try {
             cls = java.lang.Class.forName(clzz.getName(), true, loader);
         } catch (ClassNotFoundException e) {}
-        assertNotNull(cls);
+        Assertions.assertNotNull(cls);
 
         java.lang.reflect.Method m = null;
         try {
             m = cls.getMethod(method);
         } catch (NoSuchMethodException e) {}
-        assertNotNull(m);
+        Assertions.assertNotNull(m);
 
         try {
             Object res = m.invoke(null);
-            assertNotNull(res);
+            Assertions.assertNotNull(res);
             if (value != null) {
-                assertEquals(res, value);
+                ValueAssertions.assertValueEquals(res, value);
             }
         } catch (InvocationTargetException | IllegalAccessException e) {
-            fail("Unexpected exception thrown: " + e.getCause());
+            Assertions.fail("Unexpected exception thrown: " + e.getCause());
         }
     }
 
@@ -284,22 +275,22 @@ public class TestHarness {
         try {
             cls = java.lang.Class.forName(iv.getName(), true, loader);
         } catch (ClassNotFoundException e) {}
-        assertNotNull(cls);
+        Assertions.assertNotNull(cls);
 
         java.lang.reflect.Method m = null;
         try {
             m = cls.getMethod(method.getName());
         } catch (NoSuchMethodException e) {}
-        assertNotNull(m);
+        Assertions.assertNotNull(m);
 
         try {
             m.invoke(null);
-            fail("Exception should have been thrown");
+            Assertions.fail("Exception should have been thrown");
         } catch (InvocationTargetException | IllegalAccessException e) {
             if (verboseLocal.get() == Boolean.TRUE) {
                 System.out.println(e.getCause());
             }
-            assertEquals(e.getCause().getClass(), exceptionType);
+            ValueAssertions.assertValueEquals(e.getCause().getClass(), exceptionType);
         }
         compiler.cleanup();
     }
@@ -309,6 +300,6 @@ public class TestHarness {
      * a return type of 'int', and no arguments.
      */
     public void assertThrows(java.lang.Class<?> exceptionType, Class target) {
-        assertThrows(exceptionType, target, stdCM, "-1");
+        Assertions.assertThrows(exceptionType, target, stdCM, "-1");
     }
 }

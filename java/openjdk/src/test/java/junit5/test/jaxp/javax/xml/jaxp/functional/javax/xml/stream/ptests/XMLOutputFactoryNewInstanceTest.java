@@ -23,13 +23,11 @@
 
 package javax.xml.stream.ptests;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static jaxp.library.JAXPTestUtilities.setSystemProperty;
 import static jaxp.library.JAXPTestUtilities.clearSystemProperty;
 
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNotSame;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertEquals;
 
 import javax.xml.stream.XMLOutputFactory;
 
@@ -69,10 +67,10 @@ public class XMLOutputFactoryNewInstanceTest {
     public void testDefaultInstance() throws Exception {
         XMLOutputFactory of1 = XMLOutputFactory.newDefaultFactory();
         XMLOutputFactory of2 = XMLOutputFactory.newFactory();
-        assertNotSame(of1, of2, "same instance returned:");
-        assertSame(of1.getClass(), of2.getClass(),
+        Assertions.assertNotSame(of1, of2, "same instance returned:");
+        Assertions.assertSame(of1.getClass(), of2.getClass(),
                   "unexpected class mismatch for newDefaultFactory():");
-        assertEquals(of1.getClass().getName(), DEFAULT_IMPL_CLASS);
+        ValueAssertions.assertValueEquals(of1.getClass().getName(), DEFAULT_IMPL_CLASS);
     }
 
     /*
@@ -87,7 +85,7 @@ public class XMLOutputFactoryNewInstanceTest {
         setSystemProperty(XMLOUTPUT_FACTORY_ID, XMLOUTPUT_FACTORY_CLASSNAME);
         try {
             XMLOutputFactory xif = XMLOutputFactory.newFactory(factoryId, classLoader);
-            assertNotNull(xif);
+            Assertions.assertNotNull(xif);
         } finally {
             clearSystemProperty(XMLOUTPUT_FACTORY_ID);
         }
@@ -101,7 +99,7 @@ public class XMLOutputFactoryNewInstanceTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("new-instance-neg")
     public void testNewFactoryNeg(String factoryId, ClassLoader classLoader) {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             XMLOutputFactory.newFactory(factoryId, classLoader);
         });
     }

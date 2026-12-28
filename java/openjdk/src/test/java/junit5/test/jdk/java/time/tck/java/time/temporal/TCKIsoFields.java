@@ -54,6 +54,8 @@
  */
 package tck.java.time.temporal;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.DayOfWeek.FRIDAY;
 import static java.time.DayOfWeek.MONDAY;
 import static java.time.DayOfWeek.SATURDAY;
@@ -63,8 +65,6 @@ import static java.time.DayOfWeek.TUESDAY;
 import static java.time.DayOfWeek.WEDNESDAY;
 import static java.time.temporal.ChronoField.DAY_OF_WEEK;
 import static java.time.temporal.ChronoField.YEAR;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -125,14 +125,14 @@ public class TCKIsoFields {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_quarter")
     public void test_DOQ(LocalDate date, int doq, int qoy) {
-        assertEquals(IsoFields.DAY_OF_QUARTER.getFrom(date), doq);
-        assertEquals(date.get(IsoFields.DAY_OF_QUARTER), doq);
+        ValueAssertions.assertValueEquals(IsoFields.DAY_OF_QUARTER.getFrom(date), doq);
+        ValueAssertions.assertValueEquals(date.get(IsoFields.DAY_OF_QUARTER), doq);
     }
 
     @org.junit.jupiter.api.Test
     public void test_DOQ_basics() {
-        assertEquals(IsoFields.DAY_OF_QUARTER.isDateBased(), true);
-        assertEquals(IsoFields.DAY_OF_QUARTER.isTimeBased(), false);
+        ValueAssertions.assertValueEquals(IsoFields.DAY_OF_QUARTER.isDateBased(), true);
+        ValueAssertions.assertValueEquals(IsoFields.DAY_OF_QUARTER.isTimeBased(), false);
     }
 
     //-----------------------------------------------------------------------
@@ -141,14 +141,14 @@ public class TCKIsoFields {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_quarter")
     public void test_QOY(LocalDate date, int doq, int qoy) {
-        assertEquals(IsoFields.QUARTER_OF_YEAR.getFrom(date), qoy);
-        assertEquals(date.get(IsoFields.QUARTER_OF_YEAR), qoy);
+        ValueAssertions.assertValueEquals(IsoFields.QUARTER_OF_YEAR.getFrom(date), qoy);
+        ValueAssertions.assertValueEquals(date.get(IsoFields.QUARTER_OF_YEAR), qoy);
     }
 
     @org.junit.jupiter.api.Test
     public void test_QOY_basics() {
-        assertEquals(IsoFields.QUARTER_OF_YEAR.isDateBased(), true);
-        assertEquals(IsoFields.QUARTER_OF_YEAR.isTimeBased(), false);
+        ValueAssertions.assertValueEquals(IsoFields.QUARTER_OF_YEAR.isDateBased(), true);
+        ValueAssertions.assertValueEquals(IsoFields.QUARTER_OF_YEAR.isTimeBased(), false);
     }
 
     //-----------------------------------------------------------------------
@@ -163,7 +163,7 @@ public class TCKIsoFields {
                 .appendValue(IsoFields.DAY_OF_QUARTER)
                 .toFormatter().withResolverStyle(ResolverStyle.STRICT);
         LocalDate parsed = LocalDate.parse(date.getYear() + "-" + qoy + "-" + doq, f);
-        assertEquals(parsed, date);
+        ValueAssertions.assertValueEquals(parsed, date);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -175,7 +175,7 @@ public class TCKIsoFields {
                 .appendValue(IsoFields.DAY_OF_QUARTER)
                 .toFormatter().withResolverStyle(ResolverStyle.SMART);
         LocalDate parsed = LocalDate.parse(date.getYear() + "-" + qoy + "-" + doq, f);
-        assertEquals(parsed, date);
+        ValueAssertions.assertValueEquals(parsed, date);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -187,7 +187,7 @@ public class TCKIsoFields {
                 .appendValue(IsoFields.DAY_OF_QUARTER)
                 .toFormatter().withResolverStyle(ResolverStyle.LENIENT);
         LocalDate parsed = LocalDate.parse(date.getYear() + "-" + qoy + "-" + doq, f);
-        assertEquals(parsed, date);
+        ValueAssertions.assertValueEquals(parsed, date);
     }
 
     //-----------------------------------------------------------------------
@@ -217,7 +217,7 @@ public class TCKIsoFields {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_parseLenientQuarter")
     public void test_parse_parseLenientQuarter_STRICT(String str, LocalDate expected, boolean smart) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             DateTimeFormatter f = new DateTimeFormatterBuilder()
                     .appendValue(YEAR).appendLiteral(':')
                     .appendValue(IsoFields.QUARTER_OF_YEAR).appendLiteral(':')
@@ -237,11 +237,11 @@ public class TCKIsoFields {
                 .toFormatter().withResolverStyle(ResolverStyle.SMART);
         if (smart) {
             LocalDate parsed = LocalDate.parse(str, f);
-            assertEquals(parsed, expected);
+            ValueAssertions.assertValueEquals(parsed, expected);
         } else {
             try {
                 LocalDate.parse(str, f);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeParseException ex) {
                 // expected
             }
@@ -257,7 +257,7 @@ public class TCKIsoFields {
                 .appendValue(IsoFields.DAY_OF_QUARTER)
                 .toFormatter().withResolverStyle(ResolverStyle.LENIENT);
         LocalDate parsed = LocalDate.parse(str, f);
-        assertEquals(parsed, expected);
+        ValueAssertions.assertValueEquals(parsed, expected);
     }
 
     //-----------------------------------------------------------------------
@@ -300,13 +300,13 @@ public class TCKIsoFields {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_quartersBetween")
     public void test_quarters_between(LocalDate start, Temporal end, long expected) {
-        assertEquals(IsoFields.QUARTER_YEARS.between(start, end), expected);
+        ValueAssertions.assertValueEquals(IsoFields.QUARTER_YEARS.between(start, end), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_quartersBetween")
     public void test_quarters_between_until(LocalDate start, Temporal end, long expected) {
-        assertEquals(start.until(end, IsoFields.QUARTER_YEARS), expected);
+        ValueAssertions.assertValueEquals(start.until(end, IsoFields.QUARTER_YEARS), expected);
     }
 
     //-----------------------------------------------------------------------
@@ -336,15 +336,15 @@ public class TCKIsoFields {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_week")
     public void test_WOWBY(LocalDate date, DayOfWeek dow, int week, int wby) {
-        assertEquals(date.getDayOfWeek(), dow);
-        assertEquals(IsoFields.WEEK_OF_WEEK_BASED_YEAR.getFrom(date), week);
-        assertEquals(date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR), week);
+        ValueAssertions.assertValueEquals(date.getDayOfWeek(), dow);
+        ValueAssertions.assertValueEquals(IsoFields.WEEK_OF_WEEK_BASED_YEAR.getFrom(date), week);
+        ValueAssertions.assertValueEquals(date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR), week);
     }
 
     @org.junit.jupiter.api.Test
     public void test_WOWBY_basics() {
-        assertEquals(IsoFields.WEEK_OF_WEEK_BASED_YEAR.isDateBased(), true);
-        assertEquals(IsoFields.WEEK_OF_WEEK_BASED_YEAR.isTimeBased(), false);
+        ValueAssertions.assertValueEquals(IsoFields.WEEK_OF_WEEK_BASED_YEAR.isDateBased(), true);
+        ValueAssertions.assertValueEquals(IsoFields.WEEK_OF_WEEK_BASED_YEAR.isTimeBased(), false);
     }
 
     //-----------------------------------------------------------------------
@@ -353,15 +353,15 @@ public class TCKIsoFields {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_week")
     public void test_WBY(LocalDate date, DayOfWeek dow, int week, int wby) {
-        assertEquals(date.getDayOfWeek(), dow);
-        assertEquals(IsoFields.WEEK_BASED_YEAR.getFrom(date), wby);
-        assertEquals(date.get(IsoFields.WEEK_BASED_YEAR), wby);
+        ValueAssertions.assertValueEquals(date.getDayOfWeek(), dow);
+        ValueAssertions.assertValueEquals(IsoFields.WEEK_BASED_YEAR.getFrom(date), wby);
+        ValueAssertions.assertValueEquals(date.get(IsoFields.WEEK_BASED_YEAR), wby);
     }
 
     @org.junit.jupiter.api.Test
     public void test_WBY_basics() {
-        assertEquals(IsoFields.WEEK_BASED_YEAR.isDateBased(), true);
-        assertEquals(IsoFields.WEEK_BASED_YEAR.isTimeBased(), false);
+        ValueAssertions.assertValueEquals(IsoFields.WEEK_BASED_YEAR.isDateBased(), true);
+        ValueAssertions.assertValueEquals(IsoFields.WEEK_BASED_YEAR.isTimeBased(), false);
     }
 
     //-----------------------------------------------------------------------
@@ -376,7 +376,7 @@ public class TCKIsoFields {
                 .appendValue(DAY_OF_WEEK)
                 .toFormatter().withResolverStyle(ResolverStyle.STRICT);
         LocalDate parsed = LocalDate.parse(wby + "-" + week + "-" + dow.getValue(), f);
-        assertEquals(parsed, date);
+        ValueAssertions.assertValueEquals(parsed, date);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -388,7 +388,7 @@ public class TCKIsoFields {
                 .appendValue(DAY_OF_WEEK)
                 .toFormatter().withResolverStyle(ResolverStyle.SMART);
         LocalDate parsed = LocalDate.parse(wby + "-" + week + "-" + dow.getValue(), f);
-        assertEquals(parsed, date);
+        ValueAssertions.assertValueEquals(parsed, date);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -400,7 +400,7 @@ public class TCKIsoFields {
                 .appendValue(DAY_OF_WEEK)
                 .toFormatter().withResolverStyle(ResolverStyle.LENIENT);
         LocalDate parsed = LocalDate.parse(wby + "-" + week + "-" + dow.getValue(), f);
-        assertEquals(parsed, date);
+        ValueAssertions.assertValueEquals(parsed, date);
     }
 
     //-----------------------------------------------------------------------
@@ -423,7 +423,7 @@ public class TCKIsoFields {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_parseLenientWeek")
     public void test_parse_parseLenientWeek_STRICT(String str, LocalDate expected, boolean smart) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             DateTimeFormatter f = new DateTimeFormatterBuilder()
                     .appendValue(IsoFields.WEEK_BASED_YEAR).appendLiteral(':')
                     .appendValue(IsoFields.WEEK_OF_WEEK_BASED_YEAR).appendLiteral(':')
@@ -443,11 +443,11 @@ public class TCKIsoFields {
                 .toFormatter().withResolverStyle(ResolverStyle.SMART);
         if (smart) {
             LocalDate parsed = LocalDate.parse(str, f);
-            assertEquals(parsed, expected);
+            ValueAssertions.assertValueEquals(parsed, expected);
         } else {
             try {
                 LocalDate.parse(str, f);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeParseException ex) {
                 // expected
             }
@@ -463,7 +463,7 @@ public class TCKIsoFields {
                 .appendValue(DAY_OF_WEEK)
                 .toFormatter().withResolverStyle(ResolverStyle.LENIENT);
         LocalDate parsed = LocalDate.parse(str, f);
-        assertEquals(parsed, expected);
+        ValueAssertions.assertValueEquals(parsed, expected);
     }
 
     //-----------------------------------------------------------------------
@@ -484,13 +484,13 @@ public class TCKIsoFields {
     @org.junit.jupiter.params.provider.MethodSource("data_isofields")
     public void test_isofields_rangerefinedby(TemporalField field, int value, ValueRange valueRange) {
         LocalDate date = LocalDate.of(2016, 5, 19);
-        assertEquals(field.rangeRefinedBy(date), valueRange);
+        ValueAssertions.assertValueEquals(field.rangeRefinedBy(date), valueRange);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_isofields")
     public void test_nonisofields_rangerefinedby(TemporalField field, int value, ValueRange valueRange) {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedTemporalTypeException.class, () -> {
+        Assertions.assertThrows(UnsupportedTemporalTypeException.class, () -> {
             field.rangeRefinedBy(HijrahDate.now());
         });
     }
@@ -502,13 +502,13 @@ public class TCKIsoFields {
     @org.junit.jupiter.params.provider.MethodSource("data_isofields")
     public void test_isofields_getFrom(TemporalField field, int value, ValueRange valueRange) {
         LocalDate date = LocalDate.of(2016, 5, 19);
-        assertEquals(field.getFrom(date), value);
+        ValueAssertions.assertValueEquals(field.getFrom(date), value);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_isofields")
     public void test_nonisofields_getFrom(TemporalField field, int value, ValueRange valueRange) {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedTemporalTypeException.class, () -> {
+        Assertions.assertThrows(UnsupportedTemporalTypeException.class, () -> {
             field.getFrom(HijrahDate.now());
         });
     }
@@ -537,11 +537,11 @@ public class TCKIsoFields {
                     wby++;
                 }
             }
-            assertEquals(IsoFields.WEEK_OF_WEEK_BASED_YEAR.rangeRefinedBy(date), ValueRange.of(1, weekLen), "Failed on " + date + " " + date.getDayOfWeek());
-            assertEquals(IsoFields.WEEK_OF_WEEK_BASED_YEAR.getFrom(date), week, "Failed on " + date + " " + date.getDayOfWeek());
-            assertEquals(date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR), week, "Failed on " + date + " " + date.getDayOfWeek());
-            assertEquals(IsoFields.WEEK_BASED_YEAR.getFrom(date), wby, "Failed on " + date + " " + date.getDayOfWeek());
-            assertEquals(date.get(IsoFields.WEEK_BASED_YEAR), wby, "Failed on " + date + " " + date.getDayOfWeek());
+            ValueAssertions.assertValueEquals(IsoFields.WEEK_OF_WEEK_BASED_YEAR.rangeRefinedBy(date), ValueRange.of(1, weekLen), "Failed on " + date + " " + date.getDayOfWeek());
+            ValueAssertions.assertValueEquals(IsoFields.WEEK_OF_WEEK_BASED_YEAR.getFrom(date), week, "Failed on " + date + " " + date.getDayOfWeek());
+            ValueAssertions.assertValueEquals(date.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR), week, "Failed on " + date + " " + date.getDayOfWeek());
+            ValueAssertions.assertValueEquals(IsoFields.WEEK_BASED_YEAR.getFrom(date), wby, "Failed on " + date + " " + date.getDayOfWeek());
+            ValueAssertions.assertValueEquals(date.get(IsoFields.WEEK_BASED_YEAR), wby, "Failed on " + date + " " + date.getDayOfWeek());
             date = date.plusDays(1);
         }
     }

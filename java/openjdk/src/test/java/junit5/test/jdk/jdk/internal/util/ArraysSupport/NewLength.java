@@ -31,9 +31,9 @@
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.internal.util.ArraysSupport;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
@@ -91,7 +91,7 @@ public class NewLength {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("validProvider")
     public void valid(int old, int min, int pref, int expected) {
-        assertEquals(ArraysSupport.newLength(old, min, pref), expected);
+        ValueAssertions.assertValueEquals(ArraysSupport.newLength(old, min, pref), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -99,7 +99,7 @@ public class NewLength {
     public void error(int old, int min, int pref) {
         try {
             int r = ArraysSupport.newLength(old, min, pref);
-            fail("expected OutOfMemoryError, got normal return value of " + r);
+            Assertions.fail("expected OutOfMemoryError, got normal return value of " + r);
         } catch (OutOfMemoryError success) { }
     }
 }

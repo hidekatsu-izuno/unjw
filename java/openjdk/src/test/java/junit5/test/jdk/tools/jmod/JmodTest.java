@@ -35,6 +35,8 @@
  * @run testng/othervm -Djava.io.tmpdir=. JmodTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.*;
 import java.lang.module.ModuleDescriptor;
 import java.lang.reflect.Method;
@@ -54,7 +56,6 @@ import static java.io.File.pathSeparator;
 import static java.lang.module.ModuleDescriptor.Version;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.stream.Collectors.toSet;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class JmodTest {
@@ -85,7 +86,7 @@ public class JmodTest {
 
         for (String name : new String[] { "foo"/*, "bar", "baz"*/ } ) {
             Path dir = EXPLODED_DIR.resolve(name);
-            assertTrue(compileModule(name, dir.resolve("classes")));
+            Assertions.assertTrue(compileModule(name, dir.resolve("classes")));
             copyResource(SRC_DIR.resolve("foo"),
                          dir.resolve("classes"),
                          "jdk/test/foo/resources/foo.properties");
@@ -104,13 +105,13 @@ public class JmodTest {
     public void testDirSymlinks() throws IOException {
         Path apaDir = EXPLODED_DIR.resolve("apa");
         Path classesDir = EXPLODED_DIR.resolve("apa").resolve("classes");
-        assertTrue(compileModule("apa", classesDir));
+        Assertions.assertTrue(compileModule("apa", classesDir));
         Path libDir = apaDir.resolve("lib");
         createFiles(libDir, List.of("foo/bar/libfoo.so"));
         try {
             Path link = Files.createSymbolicLink(
                 libDir.resolve("baz"), libDir.resolve("foo").toAbsolutePath());
-            assertTrue(Files.exists(link));
+            Assertions.assertTrue(Files.exists(link));
         } catch (IOException|UnsupportedOperationException uoe) {
             // OS does not support symlinks. Nothing to test!
             System.out.println("Creating symlink failed. Test passes vacuously.");
@@ -132,7 +133,7 @@ public class JmodTest {
     public void testFileSymlinks() throws IOException {
         Path apaDir = EXPLODED_DIR.resolve("apa");
         Path classesDir = EXPLODED_DIR.resolve("apa").resolve("classes");
-        assertTrue(compileModule("apa", classesDir));
+        Assertions.assertTrue(compileModule("apa", classesDir));
 
         Files.move(classesDir.resolve("module-info.class"),
             classesDir.resolve("module-info.class1"));
@@ -142,11 +143,11 @@ public class JmodTest {
             Path link = Files.createSymbolicLink(
                 classesDir.resolve("module-info.class"),
                 classesDir.resolve("module-info.class1").toAbsolutePath());
-            assertTrue(Files.exists(link));
+            Assertions.assertTrue(Files.exists(link));
             link = Files.createSymbolicLink(
                 classesDir.resolve(Paths.get("jdk", "test", "apa", "Apa.class")),
                 classesDir.resolve("Apa.class1").toAbsolutePath());
-            assertTrue(Files.exists(link));
+            Assertions.assertTrue(Files.exists(link));
         } catch (IOException|UnsupportedOperationException uoe) {
             // OS does not support symlinks. Nothing to test!
             System.out.println("Creating symlinks failed. Test passes vacuously.");
@@ -169,7 +170,7 @@ public class JmodTest {
         Path classesDir = EXPLODED_DIR.resolve("apa").resolve("classes");
         if (Files.exists(classesDir))
             FileUtils.deleteFileTreeWithRetry(classesDir);
-        assertTrue(compileModule("apa", classesDir));
+        Assertions.assertTrue(compileModule("apa", classesDir));
         FileUtils.deleteFileTreeWithRetry(classesDir.resolve("jdk"));
         Path jmod = MODS_DIR.resolve("apa.jmod");
         jmod("create",
@@ -210,9 +211,9 @@ public class JmodTest {
                 int msg_i      = r.output.indexOf(CLASSES_PREFIX + "jdk/test/foo/internal/Message.class");
                 int res_i      = r.output.indexOf(CLASSES_PREFIX + "jdk/test/foo/resources/foo.properties");
                 System.out.println("jmod classes sort order check:\n"+r.output);
-                assertTrue(mod_info_i < foo_cls_i);
-                assertTrue(foo_cls_i < msg_i);
-                assertTrue(msg_i < res_i);
+                Assertions.assertTrue(mod_info_i < foo_cls_i);
+                Assertions.assertTrue(foo_cls_i < msg_i);
+                Assertions.assertTrue(msg_i < res_i);
             });
     }
 
@@ -287,7 +288,7 @@ public class JmodTest {
             .assertSuccess()
             .resultChecker(r -> {
                 // module-info should exist, but jmod will have added its Packages attr.
-                assertTrue(Files.exists(Paths.get("classes/module-info.class")));
+                Assertions.assertTrue(Files.exists(Paths.get("classes/module-info.class")));
                 assertSameContent(cp.resolve("jdk/test/foo/Foo.class"),
                                   Paths.get("classes/jdk/test/foo/Foo.class"));
                 assertSameContent(cp.resolve("jdk/test/foo/internal/Message.class"),
@@ -326,7 +327,7 @@ public class JmodTest {
             .resultChecker(r -> {
                 // check a sample of the extracted files
                 Path p = Paths.get("extractTestDir");
-                assertTrue(Files.exists(p.resolve("classes/module-info.class")));
+                Assertions.assertTrue(Files.exists(p.resolve("classes/module-info.class")));
                 assertSameContent(cp.resolve("jdk/test/foo/Foo.class"),
                                   p.resolve("classes/jdk/test/foo/Foo.class"));
                 assertSameContent(bp.resolve("first"),
@@ -351,8 +352,8 @@ public class JmodTest {
             .assertSuccess()
             .resultChecker(r -> {
                 Optional<String> omc = getModuleDescriptor(jmod).mainClass();
-                assertTrue(omc.isPresent());
-                assertEquals(omc.get(), "jdk.test.foo.Foo");
+                Assertions.assertTrue(omc.isPresent());
+                ValueAssertions.assertValueEquals(omc.get(), "jdk.test.foo.Foo");
             });
     }
 
@@ -369,8 +370,8 @@ public class JmodTest {
             .assertSuccess()
             .resultChecker(r -> {
                 Optional<Version> ov = getModuleDescriptor(jmod).version();
-                assertTrue(ov.isPresent());
-                assertEquals(ov.get().toString(), "5.4.3");
+                Assertions.assertTrue(ov.isPresent());
+                ValueAssertions.assertValueEquals(ov.get().toString(), "5.4.3");
             });
     }
 
@@ -514,12 +515,12 @@ public class JmodTest {
                  // Expect similar output: "foo... exports jdk.test.foo ...
                  //   ... requires java.base mandated... contains jdk.test.foo.internal"
                  Pattern p = Pattern.compile("foo\\s+exports\\s+jdk.test.foo");
-                 assertTrue(p.matcher(r.output).find(),
+                 Assertions.assertTrue(p.matcher(r.output).find(),
                            "Expecting to find \"foo... exports jdk.test.foo\"" +
                                 "in output, but did not: [" + r.output + "]");
                  p = Pattern.compile(
                         "requires\\s+java.base\\s+mandated\\s+contains\\s+jdk.test.foo.internal");
-                 assertTrue(p.matcher(r.output).find(),
+                 Assertions.assertTrue(p.matcher(r.output).find(),
                            "Expecting to find \"requires java.base mandated..., " +
                                 "contains jdk.test.foo.internal ...\"" +
                                 "in output, but did not: [" + r.output + "]");
@@ -560,7 +561,7 @@ public class JmodTest {
         FileUtils.deleteFileIfExistsWithRetry(jar);
         FileUtils.deleteFileIfExistsWithRetry(jmod);
         // create JAR file
-        assertTrue(JAR_TOOL.run(System.out, System.err, "cf", jar.toString(), "-C", cp, ".") == 0);
+        Assertions.assertTrue(JAR_TOOL.run(System.out, System.err, "cf", jar.toString(), "-C", cp, ".") == 0);
 
         jmod("create",
              "--class-path", jar.toString() + pathSeparator + jar.toString(),
@@ -639,11 +640,11 @@ public class JmodTest {
             .resultChecker(r -> {
                 ModuleDescriptor md = getModuleDescriptor(jmod);
                 Optional<String> omc = md.mainClass();
-                assertTrue(omc.isPresent());
-                assertEquals(omc.get(), "jdk.test.foo.Foo");
+                Assertions.assertTrue(omc.isPresent());
+                ValueAssertions.assertValueEquals(omc.get(), "jdk.test.foo.Foo");
                 Optional<Version> ov = md.version();
-                assertTrue(ov.isPresent());
-                assertEquals(ov.get().toString(), "5.4.3");
+                Assertions.assertTrue(ov.isPresent());
+                ValueAssertions.assertValueEquals(ov.get().toString(), "5.4.3");
 
                 try (Stream<String> s1 = findFiles(lp).map(p -> LIBS_PREFIX + p);
                      Stream<String> s2 = findFiles(cp).map(p -> CLASSES_PREFIX + p);
@@ -662,8 +663,8 @@ public class JmodTest {
              jmod.toString())
             .assertSuccess()
             .resultChecker(r -> {
-                assertTrue(Files.exists(Paths.get("lastOneWinsExtractDir")));
-                assertTrue(Files.notExists(Paths.get("blah")));
+                Assertions.assertTrue(Files.exists(Paths.get("lastOneWinsExtractDir")));
+                Assertions.assertTrue(Files.notExists(Paths.get("blah")));
             });
     }
 
@@ -683,7 +684,7 @@ public class JmodTest {
              .assertSuccess()
              .resultChecker(r -> {
                  Set<String> pkgs = getModuleDescriptor(jmod).packages();
-                 assertEquals(pkgs, expectedPackages);
+                 ValueAssertions.assertValueEquals(pkgs, expectedPackages);
              });
     }
 
@@ -718,7 +719,7 @@ public class JmodTest {
                 .assertSuccess()
                 .resultChecker(r -> {
                     Set<String> pkgs = getModuleDescriptor(jmod).packages();
-                    assertEquals(pkgs, expectedPackages);
+                    ValueAssertions.assertValueEquals(pkgs, expectedPackages);
                     assertJmodContent(jmod, expectedContent);
                 });
     }
@@ -737,9 +738,9 @@ public class JmodTest {
         jmod("--help")
             .assertSuccess()
             .resultChecker(r -> {
-                assertTrue(r.output.startsWith("Usage: jmod"), "Help not printed");
-                assertFalse(r.output.contains("--do-not-resolve-by-default"));
-                assertFalse(r.output.contains("--warn-if-resolved"));
+                Assertions.assertTrue(r.output.startsWith("Usage: jmod"), "Help not printed");
+                Assertions.assertFalse(r.output.contains("--do-not-resolve-by-default"));
+                Assertions.assertFalse(r.output.contains("--warn-if-resolved"));
             });
     }
 
@@ -748,7 +749,7 @@ public class JmodTest {
         jmod("--help-extra")
             .assertSuccess()
             .resultChecker(r -> {
-                assertTrue(r.output.startsWith("Usage: jmod"), "Extra help not printed");
+                Assertions.assertTrue(r.output.startsWith("Usage: jmod"), "Extra help not printed");
                 assertContains(r.output, "--do-not-resolve-by-default");
                 assertContains(r.output, "--warn-if-resolved");
             });
@@ -774,7 +775,7 @@ public class JmodTest {
             .assertFailure()
             .resultChecker(r -> {
                 assertContains(r.output, "unnamed package");
-                assertTrue(Files.notExists(tmp), "Unexpected tmp file:" + tmp);
+                Assertions.assertTrue(Files.notExists(tmp), "Unexpected tmp file:" + tmp);
             });
     }
 
@@ -795,7 +796,7 @@ public class JmodTest {
              jmod.toString())
             .assertFailure()
             .resultChecker(r -> {
-                assertTrue(r.output.contains("--compress is only accepted with create mode"), "Error message printed");
+                Assertions.assertTrue(r.output.contains("--compress is only accepted with create mode"), "Error message printed");
             });
 
         FileUtils.deleteFileIfExistsWithRetry(jmod);
@@ -814,7 +815,7 @@ public class JmodTest {
              jmod.toString())
             .assertFailure()
             .resultChecker(r -> {
-                assertTrue(r.output.contains("--compress value is invalid"), "Error message printed");
+                Assertions.assertTrue(r.output.contains("--compress value is invalid"), "Error message printed");
             });
 
         FileUtils.deleteFileIfExistsWithRetry(jmod);
@@ -825,7 +826,7 @@ public class JmodTest {
              jmod.toString())
             .assertFailure()
             .resultChecker(r -> {
-                assertTrue(r.output.contains("--compress value is invalid"), "Error message printed");
+                Assertions.assertTrue(r.output.contains("--compress value is invalid"), "Error message printed");
             });
 
         FileUtils.deleteFileIfExistsWithRetry(jmod);
@@ -836,7 +837,7 @@ public class JmodTest {
              jmod.toString())
             .assertFailure()
             .resultChecker(r -> {
-                assertTrue(r.output.contains("--compress value is invalid"), "Error message printed");
+                Assertions.assertTrue(r.output.contains("--compress value is invalid"), "Error message printed");
             });
 
         FileUtils.deleteFileIfExistsWithRetry(jmod);
@@ -847,7 +848,7 @@ public class JmodTest {
              jmod.toString())
             .assertFailure()
             .resultChecker(r -> {
-                assertTrue(r.output.contains("--compress value is invalid"), "Error message printed");
+                Assertions.assertTrue(r.output.contains("--compress value is invalid"), "Error message printed");
             });
 
         FileUtils.deleteFileIfExistsWithRetry(jmod);
@@ -858,7 +859,7 @@ public class JmodTest {
              jmod.toString())
             .assertFailure()
             .resultChecker(r -> {
-                assertTrue(r.output.contains("--compress value is invalid"), "Error message printed");
+                Assertions.assertTrue(r.output.contains("--compress value is invalid"), "Error message printed");
             });
 
         FileUtils.deleteFileIfExistsWithRetry(jmod);
@@ -869,7 +870,7 @@ public class JmodTest {
              jmod.toString())
             .assertFailure()
             .resultChecker(r -> {
-                assertTrue(r.output.contains("--compress value is invalid"), "Error message printed");
+                Assertions.assertTrue(r.output.contains("--compress value is invalid"), "Error message printed");
             });
     }
 
@@ -881,9 +882,9 @@ public class JmodTest {
 
     static void assertContains(String output, String subString) {
         if (output.contains(subString))
-            assertTrue(true);
+            Assertions.assertTrue(true);
         else
-            assertTrue(false,"Expected to find [" + subString + "], in output ["
+            Assertions.assertTrue(false,"Expected to find [" + subString + "], in output ["
                            + output + "]" + "\n");
     }
 
@@ -927,7 +928,7 @@ public class JmodTest {
             unexpected.forEach(s -> sb.append("\t" + s + "\n"));
             sb.append("Expected but not found:\n");
             notFound.forEach(s -> sb.append("\t" + s + "\n"));
-            assertTrue(false, "Jmod content check failed.\n" + sb.toString());
+            Assertions.assertTrue(false, "Jmod content check failed.\n" + sb.toString());
         }
     }
 
@@ -945,7 +946,7 @@ public class JmodTest {
             sb.append("In :");
             for (String s : actual)
                 sb.append("\t" + s + "\n");
-            assertTrue(false, "Jmod content check failed.\n" + sb.toString());
+            Assertions.assertTrue(false, "Jmod content check failed.\n" + sb.toString());
         }
     }
 
@@ -953,7 +954,7 @@ public class JmodTest {
         try {
             byte[] ba1 = Files.readAllBytes(p1);
             byte[] ba2 = Files.readAllBytes(p2);
-            assertEquals(ba1, ba2);
+            ValueAssertions.assertValueEquals(ba1, ba2);
         } catch (IOException x) {
             throw new UncheckedIOException(x);
         }
@@ -975,8 +976,8 @@ public class JmodTest {
             this.exitCode = exitValue;
             this.output = output;
         }
-        JmodResult assertSuccess() { assertTrue(exitCode == 0, output); return this; }
-        JmodResult assertFailure() { assertTrue(exitCode != 0, output); return this; }
+        JmodResult assertSuccess() { Assertions.assertTrue(exitCode == 0, output); return this; }
+        JmodResult assertFailure() { Assertions.assertTrue(exitCode != 0, output); return this; }
         JmodResult resultChecker(Consumer<JmodResult> r) { r.accept(this); return this; }
     }
 

@@ -31,7 +31,6 @@
 
 
 
-import static org.testng.Assert.assertEquals;
 
 
 public class TypeNameTest extends KullaTesting {
@@ -42,7 +41,7 @@ public class TypeNameTest extends KullaTesting {
     }
 
     private void assertType(String expr, String type, String inferType) {
-        assertEquals(varKey(assertEval(expr)).typeName(), type);
+        openjdk.ValueAssertions.assertValueEquals(varKey(assertEval(expr)).typeName(), type);
         assertInferredType(expr, inferType);
     }
 

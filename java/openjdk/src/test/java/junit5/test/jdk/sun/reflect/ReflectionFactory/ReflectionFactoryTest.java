@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.Externalizable;
@@ -42,7 +44,6 @@ import java.util.Arrays;
 
 import sun.reflect.ReflectionFactory;
 
-import org.testng.Assert;
 
 
 
@@ -92,7 +93,7 @@ public class ReflectionFactoryTest {
         Constructor<?> c = factory.newConstructorForSerialization(type);
 
         Object o = c.newInstance();
-        Assert.assertEquals(o.getClass(), type, "Instance is wrong type");
+        ValueAssertions.assertValueEquals(o.getClass(), type, "Instance is wrong type");
         if (o instanceof Foo) {
             Foo foo = (Foo)o;
             foo.check();
@@ -124,7 +125,7 @@ public class ReflectionFactoryTest {
                                                                   constructorToCall);
 
         Object o = c.newInstance();
-        Assert.assertEquals(o.getClass(), cl, "Instance is wrong type");
+        ValueAssertions.assertValueEquals(o.getClass(), cl, "Instance is wrong type");
 
         int expectedFoo = 0;
         int expectedBaz = 0;
@@ -135,15 +136,15 @@ public class ReflectionFactoryTest {
             expectedBaz = 4;
         }
 
-        Assert.assertEquals(((Foo)o).foo(), expectedFoo);
+        ValueAssertions.assertValueEquals(((Foo)o).foo(), expectedFoo);
         if (o instanceof Baz b) {
-            Assert.assertEquals(b.baz(), expectedBaz);
+            ValueAssertions.assertValueEquals(b.baz(), expectedBaz);
         }
     }
 
     @org.junit.jupiter.api.Test
      void testConstructorNotSuperClass() throws ReflectiveOperationException {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             factory.newConstructorForSerialization(Bar.class, Baz.class.getDeclaredConstructor());
         });
     }
@@ -160,7 +161,7 @@ public class ReflectionFactoryTest {
 
         public void check() {
             int expectedFoo = 1;
-            Assert.assertEquals(foo, expectedFoo, "foo() constructor not run");
+            ValueAssertions.assertValueEquals(foo, expectedFoo, "foo() constructor not run");
         }
 
         public int foo() { return foo; }
@@ -179,7 +180,7 @@ public class ReflectionFactoryTest {
         public void check() {
             super.check();
             int expectedBar = 0;
-            Assert.assertEquals(bar, expectedBar, "bar() constructor not run");
+            ValueAssertions.assertValueEquals(bar, expectedBar, "bar() constructor not run");
         }
     }
 
@@ -201,7 +202,7 @@ public class ReflectionFactoryTest {
             throws InstantiationException, IllegalAccessException, InvocationTargetException {
         Constructor<?> cons = factory.newConstructorForExternalization(Ext.class);
         Ext ext = (Ext)cons.newInstance();
-        Assert.assertEquals(ext.ext, 1, "Constructor not run");
+        ValueAssertions.assertValueEquals(ext.ext, 1, "Constructor not run");
     }
 
     static class Ext implements Externalizable {
@@ -223,19 +224,19 @@ public class ReflectionFactoryTest {
     @org.junit.jupiter.api.Test
      void testReadWriteObjectForSerialization() throws Throwable {
         MethodHandle readObjectMethod = factory.readObjectForSerialization(Ser.class);
-        Assert.assertNotNull(readObjectMethod, "readObjectMethod not found");
+        Assertions.assertNotNull(readObjectMethod, "readObjectMethod not found");
 
         MethodHandle readObjectNoDataMethod = factory.readObjectNoDataForSerialization(Ser.class);
-        Assert.assertNotNull(readObjectNoDataMethod, "readObjectNoDataMethod not found");
+        Assertions.assertNotNull(readObjectNoDataMethod, "readObjectNoDataMethod not found");
 
         MethodHandle writeObjectMethod = factory.writeObjectForSerialization(Ser.class);
-        Assert.assertNotNull(writeObjectMethod, "writeObjectMethod not found");
+        Assertions.assertNotNull(writeObjectMethod, "writeObjectMethod not found");
 
         MethodHandle readResolveMethod = factory.readResolveForSerialization(Ser.class);
-        Assert.assertNotNull(readResolveMethod, "readResolveMethod not found");
+        Assertions.assertNotNull(readResolveMethod, "readResolveMethod not found");
 
         MethodHandle writeReplaceMethod = factory.writeReplaceForSerialization(Ser.class);
-        Assert.assertNotNull(writeReplaceMethod, "writeReplaceMethod not found");
+        Assertions.assertNotNull(writeReplaceMethod, "writeReplaceMethod not found");
 
         byte[] data = null;
         try (ByteArrayOutputStream baos = new ByteArrayOutputStream();
@@ -243,12 +244,12 @@ public class ReflectionFactoryTest {
             Ser ser = new Ser();
 
             writeReplaceMethod.invoke(ser);
-            Assert.assertTrue(ser.writeReplaceCalled, "writeReplace not called");
-            Assert.assertFalse(ser.writeObjectCalled, "writeObject should not have been called");
+            Assertions.assertTrue(ser.writeReplaceCalled, "writeReplace not called");
+            Assertions.assertFalse(ser.writeObjectCalled, "writeObject should not have been called");
 
             writeObjectMethod.invoke(ser, oos);
-            Assert.assertTrue(ser.writeReplaceCalled, "writeReplace should have been called");
-            Assert.assertTrue(ser.writeObjectCalled, "writeObject not called");
+            Assertions.assertTrue(ser.writeReplaceCalled, "writeReplace should have been called");
+            Assertions.assertTrue(ser.writeObjectCalled, "writeObject not called");
             oos.flush();
             data = baos.toByteArray();
         }
@@ -258,26 +259,26 @@ public class ReflectionFactoryTest {
             Ser ser2 = new Ser();
 
             readObjectMethod.invoke(ser2, ois);
-            Assert.assertTrue(ser2.readObjectCalled, "readObject not called");
-            Assert.assertFalse(ser2.readObjectNoDataCalled, "readObjectNoData should not be called");
-            Assert.assertFalse(ser2.readResolveCalled, "readResolve should not be called");
+            Assertions.assertTrue(ser2.readObjectCalled, "readObject not called");
+            Assertions.assertFalse(ser2.readObjectNoDataCalled, "readObjectNoData should not be called");
+            Assertions.assertFalse(ser2.readResolveCalled, "readResolve should not be called");
 
             readObjectNoDataMethod.invoke(ser2);
-            Assert.assertTrue(ser2.readObjectCalled, "readObject should have been called");
-            Assert.assertTrue(ser2.readObjectNoDataCalled, "readObjectNoData not called");
-            Assert.assertFalse(ser2.readResolveCalled, "readResolve should not be called");
+            Assertions.assertTrue(ser2.readObjectCalled, "readObject should have been called");
+            Assertions.assertTrue(ser2.readObjectNoDataCalled, "readObjectNoData not called");
+            Assertions.assertFalse(ser2.readResolveCalled, "readResolve should not be called");
 
             readResolveMethod.invoke(ser2);
-            Assert.assertTrue(ser2.readObjectCalled, "readObject should have been called");
-            Assert.assertTrue(ser2.readObjectNoDataCalled, "readObjectNoData not called");
-            Assert.assertTrue(ser2.readResolveCalled, "readResolve not called");
+            Assertions.assertTrue(ser2.readObjectCalled, "readObject should have been called");
+            Assertions.assertTrue(ser2.readObjectNoDataCalled, "readObjectNoData not called");
+            Assertions.assertTrue(ser2.readResolveCalled, "readResolve not called");
         }
     }
 
     @org.junit.jupiter.api.Test
      void hasStaticInitializer() {
         boolean actual = factory.hasStaticInitializerForSerialization(Ser.class);
-        Assert.assertTrue(actual, "hasStaticInitializerForSerialization is wrong");
+        Assertions.assertTrue(actual, "hasStaticInitializerForSerialization is wrong");
     }
 
     static class Ser implements Serializable {
@@ -295,29 +296,29 @@ public class ReflectionFactoryTest {
         public Ser() {}
 
         private void readObject(ObjectInputStream ois) throws IOException, ClassNotFoundException {
-            Assert.assertFalse(writeObjectCalled, "readObject called too many times");
+            Assertions.assertFalse(writeObjectCalled, "readObject called too many times");
             readObjectCalled = ois.readBoolean();
         }
 
         private void readObjectNoData() throws ObjectStreamException {
-            Assert.assertFalse(readObjectNoDataCalled, "readObjectNoData called too many times");
+            Assertions.assertFalse(readObjectNoDataCalled, "readObjectNoData called too many times");
             readObjectNoDataCalled = true;
         }
 
         private void writeObject(ObjectOutputStream oos) throws IOException {
-            Assert.assertFalse(writeObjectCalled, "writeObject called too many times");
+            Assertions.assertFalse(writeObjectCalled, "writeObject called too many times");
             writeObjectCalled = true;
             oos.writeBoolean(writeObjectCalled);
         }
 
         private Object writeReplace() throws ObjectStreamException {
-            Assert.assertFalse(writeReplaceCalled, "writeReplace called too many times");
+            Assertions.assertFalse(writeReplaceCalled, "writeReplace called too many times");
             writeReplaceCalled = true;
             return this;
         }
 
         private Object readResolve() throws ObjectStreamException {
-            Assert.assertFalse(readResolveCalled, "readResolve called too many times");
+            Assertions.assertFalse(readResolveCalled, "readResolve called too many times");
             readResolveCalled = true;
             return this;
         }
@@ -329,9 +330,9 @@ public class ReflectionFactoryTest {
     @org.junit.jupiter.api.Test
      void newOptionalDataException() {
         OptionalDataException ode = factory.newOptionalDataExceptionForSerialization(true);
-        Assert.assertTrue(ode.eof, "eof wrong");
+        Assertions.assertTrue(ode.eof, "eof wrong");
         ode = factory.newOptionalDataExceptionForSerialization(false);
-        Assert.assertFalse(ode.eof, "eof wrong");
+        Assertions.assertFalse(ode.eof, "eof wrong");
 
     }
 
@@ -372,7 +373,7 @@ public class ReflectionFactoryTest {
         ser.ser = new Ser3(0x70b030a0);
         // first, ensure that each field gets written
         MethodHandle writeObject = factory.defaultWriteObjectForSerialization(Ser2.class);
-        Assert.assertNotNull(writeObject, "writeObject not created");
+        Assertions.assertNotNull(writeObject, "writeObject not created");
         boolean[] called = new boolean[19];
         @SuppressWarnings("removal")
         ObjectOutputStream oos = new ObjectOutputStream() {
@@ -393,11 +394,11 @@ public class ReflectionFactoryTest {
                     public void put(final String name, final boolean val) {
                         switch (name) {
                             case "boolean_" -> {
-                                Assert.assertFalse(val);
+                                Assertions.assertFalse(val);
                                 called[0] = true;
                             }
                             case "final_boolean" -> {
-                                Assert.assertTrue(val);
+                                Assertions.assertTrue(val);
                                 called[1] = true;
                             }
                             default -> throw new Error("Unexpected field " + name);
@@ -407,11 +408,11 @@ public class ReflectionFactoryTest {
                     public void put(final String name, final byte val) {
                         switch (name) {
                             case "byte_" -> {
-                                Assert.assertEquals(val, (byte) 0x44);
+                                ValueAssertions.assertValueEquals(val, (byte) 0x44);
                                 called[2] = true;
                             }
                             case "final_byte" -> {
-                                Assert.assertEquals(val, (byte) 0x33);
+                                ValueAssertions.assertValueEquals(val, (byte) 0x33);
                                 called[3] = true;
                             }
                             default -> throw new Error("Unexpected field " + name);
@@ -421,11 +422,11 @@ public class ReflectionFactoryTest {
                     public void put(final String name, final char val) {
                         switch (name) {
                             case "char_" -> {
-                                Assert.assertEquals(val, (char) 0x6593);
+                                ValueAssertions.assertValueEquals(val, (char) 0x6593);
                                 called[4] = true;
                             }
                             case "final_char" -> {
-                                Assert.assertEquals(val, (char) 0x5342);
+                                ValueAssertions.assertValueEquals(val, (char) 0x5342);
                                 called[5] = true;
                             }
                             default -> throw new Error("Unexpected field " + name);
@@ -435,11 +436,11 @@ public class ReflectionFactoryTest {
                     public void put(final String name, final short val) {
                         switch (name) {
                             case "short_" -> {
-                                Assert.assertEquals(val, (short) 0x3355);
+                                ValueAssertions.assertValueEquals(val, (short) 0x3355);
                                 called[6] = true;
                             }
                             case "final_short" -> {
-                                Assert.assertEquals(val, (short) 0x2244);
+                                ValueAssertions.assertValueEquals(val, (short) 0x2244);
                                 called[7] = true;
                             }
                             default -> throw new Error("Unexpected field " + name);
@@ -449,11 +450,11 @@ public class ReflectionFactoryTest {
                     public void put(final String name, final int val) {
                         switch (name) {
                             case "int_" -> {
-                                Assert.assertEquals(val, 0x4928a299);
+                                ValueAssertions.assertValueEquals(val, 0x4928a299);
                                 called[8] = true;
                             }
                             case "final_int" -> {
-                                Assert.assertEquals(val, 0x05382716);
+                                ValueAssertions.assertValueEquals(val, 0x05382716);
                                 called[9] = true;
                             }
                             default -> throw new Error("Unexpected field " + name);
@@ -463,11 +464,11 @@ public class ReflectionFactoryTest {
                     public void put(final String name, final long val) {
                         switch (name) {
                             case "long_" -> {
-                                Assert.assertEquals(val, 0x24aa19883f4b9138L);
+                                ValueAssertions.assertValueEquals(val, 0x24aa19883f4b9138L);
                                 called[10] = true;
                             }
                             case "final_long" -> {
-                                Assert.assertEquals(val, 0xf035a73b09113bacL);
+                                ValueAssertions.assertValueEquals(val, 0xf035a73b09113bacL);
                                 called[11] = true;
                             }
                             default -> throw new Error("Unexpected field " + name);
@@ -477,11 +478,11 @@ public class ReflectionFactoryTest {
                     public void put(final String name, final float val) {
                         switch (name) {
                             case "float_" -> {
-                                Assert.assertEquals(val, 4321f);
+                                ValueAssertions.assertValueEquals(val, 4321f);
                                 called[12] = true;
                             }
                             case "final_float" -> {
-                                Assert.assertEquals(val, 1234f);
+                                ValueAssertions.assertValueEquals(val, 1234f);
                                 called[13] = true;
                             }
                             default -> throw new Error("Unexpected field " + name);
@@ -491,11 +492,11 @@ public class ReflectionFactoryTest {
                     public void put(final String name, final double val) {
                         switch (name) {
                             case "double_" -> {
-                                Assert.assertEquals(val, 6543.0);
+                                ValueAssertions.assertValueEquals(val, 6543.0);
                                 called[14] = true;
                             }
                             case "final_double" -> {
-                                Assert.assertEquals(val, 3456.0);
+                                ValueAssertions.assertValueEquals(val, 3456.0);
                                 called[15] = true;
                             }
                             default -> throw new Error("Unexpected field " + name);
@@ -505,11 +506,11 @@ public class ReflectionFactoryTest {
                     public void put(final String name, final Object val) {
                         switch (name) {
                             case "ser" -> {
-                                Assert.assertEquals(val, new Ser3(0x70b030a0));
+                                ValueAssertions.assertValueEquals(val, new Ser3(0x70b030a0));
                                 called[16] = true;
                             }
                             case "final_ser" -> {
-                                Assert.assertEquals(val, new Ser3(0x004917aa));
+                                ValueAssertions.assertValueEquals(val, new Ser3(0x004917aa));
                                 called[17] = true;
                             }
                             default -> throw new Error("Unexpected field " + name);
@@ -525,11 +526,11 @@ public class ReflectionFactoryTest {
         };
         writeObject.invokeExact(ser, oos);
         for (int i = 0; i < 19; i ++) {
-            Assert.assertTrue(called[i], names[i]);
+            Assertions.assertTrue(called[i], names[i]);
         }
         // now, test the read side
         MethodHandle readObject = factory.defaultReadObjectForSerialization(Ser2.class);
-        Assert.assertNotNull(readObject, "readObject not created");
+        Assertions.assertNotNull(readObject, "readObject not created");
         @SuppressWarnings("removal")
         ObjectInputStream ois = new ObjectInputStream() {
             protected Object readObjectOverride() throws IOException {
@@ -681,24 +682,24 @@ public class ReflectionFactoryTest {
         readObject.invokeExact(ser, ois);
         // excluding "writeFields", so 18 instead of 19
         for (int i = 0; i < 18; i ++) {
-            Assert.assertTrue(called[i], names[i]);
+            Assertions.assertTrue(called[i], names[i]);
         }
-        Assert.assertEquals(ser.byte_, (byte)0x11);
-        Assert.assertEquals(ser.final_byte, (byte)0x9f);
-        Assert.assertEquals(ser.char_, (char)0x59a2);
-        Assert.assertEquals(ser.final_char, (char)0xe0d0);
-        Assert.assertEquals(ser.short_, (short)0x0917);
-        Assert.assertEquals(ser.final_short, (short)0x110e);
-        Assert.assertEquals(ser.int_, 0xd0244e19);
-        Assert.assertEquals(ser.final_int, 0x011004da);
-        Assert.assertEquals(ser.long_, 0x0b8101d84aa31711L);
-        Assert.assertEquals(ser.final_long, 0x30558aa7189ed821L);
-        Assert.assertEquals(ser.float_, 0x5.01923ap18f);
-        Assert.assertEquals(ser.final_float, 0x0.882afap1f);
-        Assert.assertEquals(ser.double_, 0x9.4a8fp6);
-        Assert.assertEquals(ser.final_double, 0xf.881a8p4);
-        Assert.assertEquals(ser.ser, new Ser3(0x44cc55dd));
-        Assert.assertEquals(ser.final_ser, new Ser3(0x9a8b7c6d));
+        ValueAssertions.assertValueEquals(ser.byte_, (byte)0x11);
+        ValueAssertions.assertValueEquals(ser.final_byte, (byte)0x9f);
+        ValueAssertions.assertValueEquals(ser.char_, (char)0x59a2);
+        ValueAssertions.assertValueEquals(ser.final_char, (char)0xe0d0);
+        ValueAssertions.assertValueEquals(ser.short_, (short)0x0917);
+        ValueAssertions.assertValueEquals(ser.final_short, (short)0x110e);
+        ValueAssertions.assertValueEquals(ser.int_, 0xd0244e19);
+        ValueAssertions.assertValueEquals(ser.final_int, 0x011004da);
+        ValueAssertions.assertValueEquals(ser.long_, 0x0b8101d84aa31711L);
+        ValueAssertions.assertValueEquals(ser.final_long, 0x30558aa7189ed821L);
+        ValueAssertions.assertValueEquals(ser.float_, 0x5.01923ap18f);
+        ValueAssertions.assertValueEquals(ser.final_float, 0x0.882afap1f);
+        ValueAssertions.assertValueEquals(ser.double_, 0x9.4a8fp6);
+        ValueAssertions.assertValueEquals(ser.final_double, 0xf.881a8p4);
+        ValueAssertions.assertValueEquals(ser.ser, new Ser3(0x44cc55dd));
+        ValueAssertions.assertValueEquals(ser.final_ser, new Ser3(0x9a8b7c6d));
     }
 
     static class Ser2 implements Serializable {
@@ -826,16 +827,16 @@ public class ReflectionFactoryTest {
     // Check our simple accessors
     @org.junit.jupiter.api.Test
      void testAccessors() {
-        Assert.assertEquals(factory.serialPersistentFields(Ser3.class), Ser3.serialPersistentFields);
-        Assert.assertNotSame(factory.serialPersistentFields(Ser3.class), Ser3.serialPersistentFields);
-        Assert.assertNull(factory.serialPersistentFields(SerInvalidFields.class));
+        ValueAssertions.assertValueEquals(factory.serialPersistentFields(Ser3.class), Ser3.serialPersistentFields);
+        Assertions.assertNotSame(factory.serialPersistentFields(Ser3.class), Ser3.serialPersistentFields);
+        Assertions.assertNull(factory.serialPersistentFields(SerInvalidFields.class));
     }
 
     // Ensure that classes with serialPersistentFields do not allow default setting/getting
     @org.junit.jupiter.api.Test
      void testDisallowed() {
-        Assert.assertNull(factory.defaultWriteObjectForSerialization(SerialPersistentFields.class));
-        Assert.assertNull(factory.defaultReadObjectForSerialization(SerialPersistentFields.class));
+        Assertions.assertNull(factory.defaultWriteObjectForSerialization(SerialPersistentFields.class));
+        Assertions.assertNull(factory.defaultReadObjectForSerialization(SerialPersistentFields.class));
     }
 
     

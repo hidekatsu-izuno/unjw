@@ -32,6 +32,7 @@
  * @run testng/othervm FilePublisherTest
  */
 
+import openjdk.ValueAssertions;
 import jdk.test.lib.net.SimpleSSLContext;
 
 
@@ -60,7 +61,6 @@ import static java.lang.System.out;
 import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class FilePublisherTest implements HttpServerAdapters {
@@ -87,7 +87,7 @@ public class FilePublisherTest implements HttpServerAdapters {
             Files.createFile(file);
             Files.writeString(file, DEFAULT_FS_MSG);
         }
-        assertEquals(Files.readString(file), DEFAULT_FS_MSG);
+        ValueAssertions.assertValueEquals(Files.readString(file), DEFAULT_FS_MSG);
         return file;
     }
 
@@ -130,7 +130,7 @@ public class FilePublisherTest implements HttpServerAdapters {
             Files.createFile(file);
             Files.writeString(file, ZIP_FS_MSG);
         }
-        assertEquals(Files.readString(file), ZIP_FS_MSG);
+        ValueAssertions.assertValueEquals(Files.readString(file), ZIP_FS_MSG);
         return file;
     }
 
@@ -181,8 +181,8 @@ public class FilePublisherTest implements HttpServerAdapters {
             var resp = client.send(req, HttpResponse.BodyHandlers.ofString());
             out.println("Got response: " + resp);
             out.println("Got body: " + resp.body());
-            assertEquals(resp.statusCode(), 200);
-            assertEquals(resp.body(), expectedMsg);
+            ValueAssertions.assertValueEquals(resp.statusCode(), 200);
+            ValueAssertions.assertValueEquals(resp.body(), expectedMsg);
         }
     }
 

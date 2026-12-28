@@ -30,8 +30,8 @@
  * @run testng DisplayNameTests
  */
 
-import static org.testng.Assert.assertEquals;
 
+import openjdk.ValueAssertions;
 import java.util.Locale;
 
 
@@ -106,6 +106,6 @@ public class DisplayNameTests {
     @org.junit.jupiter.params.provider.MethodSource("tz")
     public void test_locales(Locale inLocale, Locale testLocale, String expected) {
         String result = testLocale.getDisplayName(inLocale);
-        assertEquals(result, expected);
+        ValueAssertions.assertValueEquals(result, expected);
     }
 }

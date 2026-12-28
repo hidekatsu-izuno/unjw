@@ -23,6 +23,7 @@
 
 package transform;
 
+import org.junit.jupiter.api.Assertions;
 import java.io.StringWriter;
 import javax.xml.XMLConstants;
 import javax.xml.transform.Transformer;
@@ -33,7 +34,6 @@ import javax.xml.transform.stream.StreamSource;
 import static jaxp.library.JAXPTestUtilities.SRC_DIR;
 import static jaxp.library.JAXPTestUtilities.assertDoesNotThrow;
 import static jaxp.library.JAXPTestUtilities.getSystemId;
-import org.testng.Assert;
 
 
 import static transform.XSLTFunctionsTest.SP_ENABLE_EXTENSION_FUNCTION_SPEC;
@@ -104,7 +104,7 @@ public class SecureProcessingTest {
         if (expectedThrow == null) {
             assertDoesNotThrow(() -> runTransform(tf), "Unexpected exception.");
         } else {
-            Assert.assertThrows(expectedThrow, () -> runTransform(tf));
+            Assertions.assertThrows(expectedThrow, () -> runTransform(tf));
         }
     }
 

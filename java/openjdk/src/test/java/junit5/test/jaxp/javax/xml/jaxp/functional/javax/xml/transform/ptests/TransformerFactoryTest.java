@@ -22,15 +22,12 @@
  */
 package javax.xml.transform.ptests;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static javax.xml.transform.ptests.TransformerTestConst.GOLDEN_DIR;
 import static javax.xml.transform.ptests.TransformerTestConst.XML_DIR;
 import static jaxp.library.JAXPTestUtilities.USER_DIR;
 import static jaxp.library.JAXPTestUtilities.compareWithGold;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertNotSame;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertEquals;
 
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -93,10 +90,10 @@ public class TransformerFactoryTest {
     public void testDefaultInstance() throws Exception {
         TransformerFactory tf1 = TransformerFactory.newDefaultInstance();
         TransformerFactory tf2 = TransformerFactory.newInstance();
-        assertNotSame(tf1, tf2, "same instance returned:");
-        assertSame(tf1.getClass(), tf2.getClass(),
+        Assertions.assertNotSame(tf1, tf2, "same instance returned:");
+        Assertions.assertSame(tf1.getClass(), tf2.getClass(),
                   "unexpected class mismatch for newDefaultInstance():");
-        assertEquals(tf1.getClass().getName(), DEFAULT_IMPL_CLASS);
+        ValueAssertions.assertValueEquals(tf1.getClass().getName(), DEFAULT_IMPL_CLASS);
     }
 
     /**
@@ -115,7 +112,7 @@ public class TransformerFactoryTest {
     public void testNewInstance(String factoryClassName, ClassLoader classLoader) throws TransformerConfigurationException {
         TransformerFactory tf = TransformerFactory.newInstance(factoryClassName, classLoader);
         Transformer transformer = tf.newTransformer();
-        assertNotNull(transformer);
+        Assertions.assertNotNull(transformer);
     }
 
     /**
@@ -129,7 +126,7 @@ public class TransformerFactoryTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("new-instance-neg")
     public void testNewInstanceNeg(String factoryClassName, ClassLoader classLoader) {
-        org.junit.jupiter.api.Assertions.assertThrows(TransformerFactoryConfigurationError.class, () -> {
+        Assertions.assertThrows(TransformerFactoryConfigurationError.class, () -> {
             TransformerFactory.newInstance(factoryClassName, classLoader);
         });
     }
@@ -165,6 +162,6 @@ public class TransformerFactoryTest {
             Transformer t = tFactory.newTransformer();
             t.transform(s, streamResult);
         }
-        assertTrue(compareWithGold(goldFile, outputFile));
+        Assertions.assertTrue(compareWithGold(goldFile, outputFile));
     }
 }

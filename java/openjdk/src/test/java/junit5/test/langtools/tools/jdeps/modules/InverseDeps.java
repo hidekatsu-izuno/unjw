@@ -32,6 +32,8 @@
  * @run testng InverseDeps
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,9 +51,6 @@ import com.sun.tools.jdeps.InverseDepsAnalyzer;
 
 
 
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertEquals;
 
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
@@ -76,7 +75,7 @@ public class InverseDeps {
 
         for (String mn : modules) {
             // compile a module
-            assertTrue(CompilerUtils.compileModule(SRC_DIR, MODS_DIR, mn));
+            Assertions.assertTrue(CompilerUtils.compileModule(SRC_DIR, MODS_DIR, mn));
 
             // create JAR files with no module-info.class
             Path root = MODS_DIR.resolve(mn);
@@ -122,7 +121,7 @@ public class InverseDeps {
             .collect(Collectors.toList());
 
         // verify the dependences
-        assertTrue(Arrays.stream(expected)
+        Assertions.assertTrue(Arrays.stream(expected)
                          .map(path -> Arrays.stream(path)
                          .collect(Collectors.joining(" <- ")))
                          .anyMatch(output::contains));
@@ -309,7 +308,7 @@ public class InverseDeps {
     private void runJdeps(JdepsUtil.Command jdeps, String[][] expected)  throws Exception {
         InverseDepsAnalyzer analyzer = jdeps.getInverseDepsAnalyzer();
 
-        assertTrue(analyzer.run());
+        Assertions.assertTrue(analyzer.run());
 
         // get the inverse transitive dependences
         List<String[]> paths = analyzer.inverseDependences().stream()
@@ -323,7 +322,7 @@ public class InverseDeps {
                 .collect(Collectors.joining(" <- "))));
 
         // verify the dependences
-        assertEquals(paths.size(), expected.length);
+        ValueAssertions.assertValueEquals(paths.size(), expected.length);
 
         for (int i=0; i < paths.size(); i++) {
             String[] path = paths.get(i);
@@ -337,7 +336,7 @@ public class InverseDeps {
                                       .collect(Collectors.joining(", ")),
                     Arrays.toString(path));
 
-            assertFalse(noneMatched);
+            Assertions.assertFalse(noneMatched);
         }
     }
 

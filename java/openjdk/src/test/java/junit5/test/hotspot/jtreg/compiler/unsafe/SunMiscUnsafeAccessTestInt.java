@@ -37,9 +37,9 @@ package compiler.unsafe;
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 
-import static org.testng.Assert.*;
 
 public class SunMiscUnsafeAccessTestInt {
     static final int ITERS = Integer.getInteger("iters", 1);
@@ -167,21 +167,21 @@ public class SunMiscUnsafeAccessTestInt {
         {
             UNSAFE.putInt(base, offset, 0x01234567);
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x01234567, "set int value");
+            ValueAssertions.assertValueEquals(x, 0x01234567, "set int value");
         }
 
         // Volatile
         {
             UNSAFE.putIntVolatile(base, offset, 0x89ABCDEF);
             int x = UNSAFE.getIntVolatile(base, offset);
-            assertEquals(x, 0x89ABCDEF, "putVolatile int value");
+            ValueAssertions.assertValueEquals(x, 0x89ABCDEF, "putVolatile int value");
         }
 
         // Lazy
         {
             UNSAFE.putOrderedInt(base, offset, 0x01234567);
             int x = UNSAFE.getIntVolatile(base, offset);
-            assertEquals(x, 0x01234567, "putRelease int value");
+            ValueAssertions.assertValueEquals(x, 0x01234567, "putRelease int value");
         }
 
 
@@ -191,16 +191,16 @@ public class SunMiscUnsafeAccessTestInt {
         // Compare
         {
             boolean r = UNSAFE.compareAndSwapInt(base, offset, 0x01234567, 0x89ABCDEF);
-            assertEquals(r, true, "success compareAndSwap int");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSwap int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x89ABCDEF, "success compareAndSwap int value");
+            ValueAssertions.assertValueEquals(x, 0x89ABCDEF, "success compareAndSwap int value");
         }
 
         {
             boolean r = UNSAFE.compareAndSwapInt(base, offset, 0x01234567, 0xCAFEBABE);
-            assertEquals(r, false, "failing compareAndSwap int");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSwap int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x89ABCDEF, "failing compareAndSwap int value");
+            ValueAssertions.assertValueEquals(x, 0x89ABCDEF, "failing compareAndSwap int value");
         }
 
         UNSAFE.putInt(base, offset, 0x89ABCDEF);
@@ -208,9 +208,9 @@ public class SunMiscUnsafeAccessTestInt {
         // Compare set and get
         {
             int o = UNSAFE.getAndSetInt(base, offset, 0x01234567);
-            assertEquals(o, 0x89ABCDEF, "getAndSet int");
+            ValueAssertions.assertValueEquals(o, 0x89ABCDEF, "getAndSet int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x01234567, "getAndSet int value");
+            ValueAssertions.assertValueEquals(x, 0x01234567, "getAndSet int value");
         }
 
         UNSAFE.putInt(base, offset, 0x01234567);
@@ -218,9 +218,9 @@ public class SunMiscUnsafeAccessTestInt {
         // get and add, add and get
         {
             int o = UNSAFE.getAndAddInt(base, offset, 0x89ABCDEF);
-            assertEquals(o, 0x01234567, "getAndAdd int");
+            ValueAssertions.assertValueEquals(o, 0x01234567, "getAndAdd int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, (int)(0x01234567 + 0x89ABCDEF), "getAndAdd int");
+            ValueAssertions.assertValueEquals(x, (int)(0x01234567 + 0x89ABCDEF), "getAndAdd int");
         }
     }
 
@@ -229,7 +229,7 @@ public class SunMiscUnsafeAccessTestInt {
         {
             UNSAFE.putInt(address, 0x01234567);
             int x = UNSAFE.getInt(address);
-            assertEquals(x, 0x01234567, "set int value");
+            ValueAssertions.assertValueEquals(x, 0x01234567, "set int value");
         }
     }
 }

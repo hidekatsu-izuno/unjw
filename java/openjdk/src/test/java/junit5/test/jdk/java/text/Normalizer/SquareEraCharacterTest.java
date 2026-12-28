@@ -28,8 +28,8 @@
  * @run testng/othervm SquareEraCharacterTest
  */
 
-import static org.testng.Assert.assertEquals;
 
+import openjdk.ValueAssertions;
 import java.text.Normalizer;
 
 
@@ -56,7 +56,7 @@ public class SquareEraCharacterTest {
     @org.junit.jupiter.params.provider.MethodSource("squareEras")
     public void test_normalize(char squareChar, String expected) {
 
-        assertEquals(
+        ValueAssertions.assertValueEquals(
             Normalizer.normalize(Character.toString(squareChar), Normalizer.Form.NFKD),
             expected,
             "decomposing " + Character.getName(squareChar) + ".");

@@ -33,15 +33,14 @@
  * @build KullaTesting TestingInputStream toolbox.ToolBox Compiler
  * @run testng ToolFormatTest
  */
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 
 public class ToolFormatTest extends ReplToolTesting {
@@ -321,18 +320,18 @@ public class ToolFormatTest extends ReplToolTesting {
                     (a) -> assertCommand(a, "Arrays.fill(cs, 'A');", ""),
                     (a) -> assertCommandCheckOutput(a, "String s = new String(cs)",
                             (s) -> {
-                                assertTrue(s.length() < 120, "Result too long (" + s.length() + ") -- " + s);
-                                assertTrue(s.contains("AAAAAAAAAAAAAAAAAA"), "Bad value: " + s);
+                                Assertions.assertTrue(s.length() < 120, "Result too long (" + s.length() + ") -- " + s);
+                                Assertions.assertTrue(s.contains("AAAAAAAAAAAAAAAAAA"), "Bad value: " + s);
                             }),
                     (a) -> assertCommandCheckOutput(a, "s",
                             (s) -> {
-                                assertTrue(s.length() > 300, "Result too short (" + s.length() + ") -- " + s);
-                                assertTrue(s.contains("AAAAAAAAAAAAAAAAAA"), "Bad value: " + s);
+                                Assertions.assertTrue(s.length() > 300, "Result too short (" + s.length() + ") -- " + s);
+                                Assertions.assertTrue(s.contains("AAAAAAAAAAAAAAAAAA"), "Bad value: " + s);
                             }),
                     (a) -> assertCommandCheckOutput(a, "\"X\" + s",
                             (s) -> {
-                                assertTrue(s.length() > 300, "Result too short (" + s.length() + ") -- " + s);
-                                assertTrue(s.contains("XAAAAAAAAAAAAAAAAAA"), "Bad value: " + s);
+                                Assertions.assertTrue(s.length() > 300, "Result too short (" + s.length() + ") -- " + s);
+                                Assertions.assertTrue(s.contains("XAAAAAAAAAAAAAAAAAA"), "Bad value: " + s);
                             })
         );
     }
@@ -354,24 +353,24 @@ public class ToolFormatTest extends ReplToolTesting {
                         (s) -> {
                             try {
                                 BufferedReader rdr = new BufferedReader(new StringReader(s));
-                                assertEquals(rdr.readLine(), "|  /set mode tp -quiet",
+                                ValueAssertions.assertValueEquals(rdr.readLine(), "|  /set mode tp -quiet",
                                         "|  /set mode tp -quiet");
-                                assertEquals(rdr.readLine(), "|  /set prompt tp \"aaa\" \"bbb\"",
+                                ValueAssertions.assertValueEquals(rdr.readLine(), "|  /set prompt tp \"aaa\" \"bbb\"",
                                         "|  /set prompt tp \"aaa\" \"bbb\"");
                                 String l = rdr.readLine();
                                 while (l.startsWith("|  /set format tp ")) {
                                     l = rdr.readLine();
                                 }
-                                assertEquals(l, "|  /set mode -retain tp",
+                                ValueAssertions.assertValueEquals(l, "|  /set mode -retain tp",
                                         "|  /set mode -retain tp");
-                                assertEquals(rdr.readLine(), "|  ",
+                                ValueAssertions.assertValueEquals(rdr.readLine(), "|  ",
                                         "|  ");
-                                assertEquals(rdr.readLine(), "|  /set mode tp -quiet",
+                                ValueAssertions.assertValueEquals(rdr.readLine(), "|  /set mode tp -quiet",
                                         "|  /set mode tp -quiet");
-                                assertEquals(rdr.readLine(), "|  /set prompt tp \"ccc\" \"ddd\"",
+                                ValueAssertions.assertValueEquals(rdr.readLine(), "|  /set prompt tp \"ccc\" \"ddd\"",
                                         "|  /set prompt tp \"ccc\" \"ddd\"");
                             } catch (IOException ex) {
-                                fail("threw " + ex);
+                                Assertions.fail("threw " + ex);
                             }
                         })
         );

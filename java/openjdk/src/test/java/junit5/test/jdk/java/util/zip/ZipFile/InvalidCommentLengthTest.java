@@ -26,6 +26,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -35,7 +37,6 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -301,8 +302,8 @@ public class InvalidCommentLengthTest {
     public  void ZipFileValidCommentLengthTest() throws IOException {
         try (ZipFile jf = new ZipFile(VALID_CEN_COMMENT_LENGTH_JAR.toFile())) {
             ZipEntry ze = jf.getEntry(META_INF_MANIFEST_MF);
-            assertNotNull(ze);
-            assertEquals(ze.getName(), META_INF_MANIFEST_MF);
+            Assertions.assertNotNull(ze);
+            ValueAssertions.assertValueEquals(ze.getName(), META_INF_MANIFEST_MF);
         }
     }
 
@@ -315,8 +316,8 @@ public class InvalidCommentLengthTest {
     public  void JarFileValidCommentLengthTest() throws IOException {
         try (JarFile jf = new JarFile(VALID_CEN_COMMENT_LENGTH_JAR.toFile())) {
             ZipEntry ze = jf.getEntry(META_INF_MANIFEST_MF);
-            assertNotNull(ze);
-            assertEquals(ze.getName(), META_INF_MANIFEST_MF);
+            Assertions.assertNotNull(ze);
+            ValueAssertions.assertValueEquals(ze.getName(), META_INF_MANIFEST_MF);
         }
     }
 
@@ -327,9 +328,9 @@ public class InvalidCommentLengthTest {
      */
     @org.junit.jupiter.api.Test
     public  void ZipFileInValidCommentLengthTest() {
-        var ex= expectThrows(ZipException.class,
+        var ex= Assertions.assertThrows(ZipException.class,
                 () -> new ZipFile(INVALID_CEN_COMMENT_LENGTH_JAR.toFile()));
-        assertEquals(ex.getMessage(), INVALID_CEN_HEADER_BAD_ENTRY_NAME_OR_COMMENT);
+        ValueAssertions.assertValueEquals(ex.getMessage(), INVALID_CEN_HEADER_BAD_ENTRY_NAME_OR_COMMENT);
     }
 
     /**
@@ -339,8 +340,8 @@ public class InvalidCommentLengthTest {
      */
     @org.junit.jupiter.api.Test
     public  void JarFileInValidCommentLengthTest()  {
-        var ex= expectThrows(ZipException.class,
+        var ex= Assertions.assertThrows(ZipException.class,
                 () -> new JarFile(INVALID_CEN_COMMENT_LENGTH_JAR.toFile()));
-        assertEquals(ex.getMessage(), INVALID_CEN_HEADER_BAD_ENTRY_NAME_OR_COMMENT);
+        ValueAssertions.assertValueEquals(ex.getMessage(), INVALID_CEN_HEADER_BAD_ENTRY_NAME_OR_COMMENT);
     }
 }

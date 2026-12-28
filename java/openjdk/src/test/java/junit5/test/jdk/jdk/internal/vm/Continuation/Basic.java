@@ -53,6 +53,8 @@
 * @run testng/othervm -XX:+UnlockDiagnosticVMOptions -XX:+ShowHiddenFrames -XX:+VerifyStack -Xcomp -XX:-TieredCompilation -XX:CompileOnly=jdk.internal.vm.Continuation::*,Basic::* Basic
 */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.internal.vm.Continuation;
 import jdk.internal.vm.ContinuationScope;
 
@@ -69,7 +71,6 @@ import java.lang.management.ManagementFactory;
 
 
 
-import static org.testng.Assert.*;
 
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -96,13 +97,13 @@ public class Basic {
             cont.run();
             System.gc();
 
-            assertEquals(cont.isPreempted(), false);
+            ValueAssertions.assertValueEquals(cont.isPreempted(), false);
 
             List<String> frames = cont.stackWalker().walk(fs -> fs.map(StackWalker.StackFrame::getMethodName).collect(Collectors.toList()));
-            assertEquals(frames, cont.isDone() ? List.of() : Arrays.asList("yield0", "yield", "bar", "foo", "lambda$test1$0", "run", "enter0", "enter"));
+            ValueAssertions.assertValueEquals(frames, cont.isDone() ? List.of() : Arrays.asList("yield0", "yield", "bar", "foo", "lambda$test1$0", "run", "enter0", "enter"));
         }
-        assertEquals(res.get(), 247);
-        assertEquals(cont.isPreempted(), false);
+        ValueAssertions.assertValueEquals(res.get(), 247);
+        ValueAssertions.assertValueEquals(cont.isPreempted(), false);
     }
 
     static double foo(int a) {
@@ -118,7 +119,7 @@ public class Basic {
         String s = "zzz";
         boolean res = Continuation.yield(FOO);
 
-        assertEquals(res, true);
+        ValueAssertions.assertValueEquals(res, true);
 
         deep(DEPTH);
 
@@ -149,7 +150,7 @@ public class Basic {
         List<String> baseFrames = List.of("bar", "foo", "lambda$test1$0", "run", "enter0", "enter", "run", "test1");
         expected0.addAll(baseFrames);
 
-        assertEquals(frames.subList(0, DEPTH + baseFrames.size()), expected0);
+        ValueAssertions.assertValueEquals(frames.subList(0, DEPTH + baseFrames.size()), expected0);
 
         walker = StackWalkerHelper.getInstance(FOO);
         frames = walker.walk(fs -> fs.map(StackWalker.StackFrame::getMethodName).collect(Collectors.toList()));
@@ -158,7 +159,7 @@ public class Basic {
         List<String> expected1 = new ArrayList<>();
         IntStream.range(0, DEPTH).forEach(i -> { expected1.add("deep"); });
         expected1.addAll(List.of("bar", "foo", "lambda$test1$0", "run", "enter0", "enter"));
-        assertEquals(frames, expected1);
+        ValueAssertions.assertValueEquals(frames, expected1);
     }
 
     static class LoomException extends RuntimeException {
@@ -201,12 +202,12 @@ public class Basic {
         cont.run();
         try {
             cont.run();
-            fail("Exception not thrown.");
+            Assertions.fail("Exception not thrown.");
         } catch (LoomException e) {
-            assertEquals(e.getMessage(), "Loom exception!");
+            ValueAssertions.assertValueEquals(e.getMessage(), "Loom exception!");
             // e.printStackTrace();
             StackTraceElement[] stes = e.getStackTrace();
-            assertEquals(stes[0].getMethodName(), "barThrow");
+            ValueAssertions.assertValueEquals(stes[0].getMethodName(), "barThrow");
             int index = -1;
             for (int i=0; i<stes.length; i++) {
                 if (stes[i].getClassName().equals(Continuation.class.getName()) && stes[i].getMethodName().equals("enter")) {
@@ -214,7 +215,7 @@ public class Basic {
                     break;
                 }
             }
-            assertTrue(index >= 0);
+            Assertions.assertTrue(index >= 0);
             StackTraceElement last = stes[index];
         }
     }
@@ -232,7 +233,7 @@ public class Basic {
             cont.run();
             System.gc();
         }
-        assertEquals(res.get(), 247);
+        ValueAssertions.assertValueEquals(res.get(), 247);
     }
 
     static double manyArgsDriver() {
@@ -299,9 +300,9 @@ public class Basic {
         };
 
         cont.run();
-        assertEquals(res.get(), Continuation.Pinned.MONITOR);
+        ValueAssertions.assertValueEquals(res.get(), Continuation.Pinned.MONITOR);
         boolean isDone = cont.isDone();
-        assertEquals(isDone, true);
+        ValueAssertions.assertValueEquals(isDone, true);
     }
 
     static double syncFoo(int a) {
@@ -330,8 +331,8 @@ public class Basic {
 
         cont.run();
         boolean isDone = cont.isDone();
-        assertEquals(res.get(), null);
-        assertEquals(isDone, false);
+        ValueAssertions.assertValueEquals(res.get(), null);
+        ValueAssertions.assertValueEquals(isDone, false);
     }
 
     static double noSyncFoo(int a) {
@@ -359,7 +360,7 @@ public class Basic {
         };
 
         cont.run();
-        assertEquals(res.get(), Continuation.Pinned.CRITICAL_SECTION);
+        ValueAssertions.assertValueEquals(res.get(), Continuation.Pinned.CRITICAL_SECTION);
     }
 
     static double csFoo(int a) {
@@ -391,7 +392,7 @@ public class Basic {
         };
 
         cont.run();
-        assertEquals(res.get(), Continuation.Pinned.NATIVE);
+        ValueAssertions.assertValueEquals(res.get(), Continuation.Pinned.NATIVE);
     }
 
     static double nativeFoo(int a) {

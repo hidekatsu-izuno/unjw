@@ -32,6 +32,8 @@
  * @run testng LegalFilePluginTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.IOException;
@@ -59,7 +61,6 @@ import jdk.test.lib.compiler.CompilerUtils;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class LegalFilePluginTest {
@@ -244,8 +245,8 @@ public class LegalFilePluginTest {
         System.out.println("jlink " + options.stream().collect(Collectors.joining(" ")));
         int rc = JLINK_TOOL.run(pw, pw,
                                 options.toArray(new String[0]));
-        assertTrue(rc != 0);
-        assertTrue(writer.toString().trim()
+        Assertions.assertTrue(rc != 0);
+        Assertions.assertTrue(writer.toString().trim()
                          .matches("Error:.*/m4/legal/m4/test-license .*contain different content"));
     }
 
@@ -253,7 +254,7 @@ public class LegalFilePluginTest {
         try {
             byte[] bytes = Files.readAllBytes(file);
             byte[] expected = String.format("%s%n", content).getBytes();
-            assertEquals(bytes, expected, String.format("%s not matched:%nfile: %s%nexpected:%s%n",
+            ValueAssertions.assertValueEquals(bytes, expected, String.format("%s not matched:%nfile: %s%nexpected:%s%n",
                 file.toString(), new String(bytes), new String(expected)));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -264,7 +265,7 @@ public class LegalFilePluginTest {
         System.out.println("jlink " + options.stream().collect(Collectors.joining(" ")));
         int rc = JLINK_TOOL.run(System.out, System.out,
                                 options.toArray(new String[0]));
-        assertTrue(rc == 0);
+        Assertions.assertTrue(rc == 0);
 
         return IMAGES_DIR.resolve(outputDir);
     }
@@ -353,7 +354,7 @@ public class LegalFilePluginTest {
 
         void compileModule() throws IOException {
             Path msrc = SRC_DIR.resolve(name);
-            assertTrue(CompilerUtils.compile(msrc, MODS_DIR,
+            Assertions.assertTrue(CompilerUtils.compile(msrc, MODS_DIR,
                                              "--module-source-path",
                                              SRC_DIR.toString()));
         }

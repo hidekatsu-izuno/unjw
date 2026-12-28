@@ -22,6 +22,7 @@
  */
 
 
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.util.Map;
 import java.util.UUID;
@@ -29,7 +30,6 @@ import java.util.UUID;
 
 import sun.management.jdp.JdpJmxPacket;
 
-import static org.testng.Assert.assertEquals;
 
 
 /**
@@ -89,13 +89,13 @@ public class PacketTest {
     public void testMagic() throws IOException {
         byte[] rawData = createFullPacket().getPacketData();
         int magic = JdpTestUtil.decode4ByteInt(rawData, 0);
-        assertEquals(MAGIC, magic, "MAGIC does not match!");
+        ValueAssertions.assertValueEquals(MAGIC, magic, "MAGIC does not match!");
     }
 
     @org.junit.jupiter.api.Test
     public void testVersion() throws IOException {
         byte[] rawData = createFullPacket().getPacketData();
-        assertEquals(1, JdpTestUtil.decode2ByteInt(rawData, 4));
+        ValueAssertions.assertValueEquals(1, JdpTestUtil.decode2ByteInt(rawData, 4));
     }
 
     @org.junit.jupiter.api.Test
@@ -103,19 +103,19 @@ public class PacketTest {
         byte[] rawData = createFullPacket().getPacketData();
         Map<String, String> payload = JdpTestUtil.readPayload(rawData);
 
-        assertEquals(4, payload.size());
-        assertEquals(mainClass, payload.get(JdpJmxPacket.MAIN_CLASS_KEY));
-        assertEquals(id.toString(), payload.get(JdpJmxPacket.UUID_KEY));
-        assertEquals(jmxServiceUrl, payload.get(JdpJmxPacket.JMX_SERVICE_URL_KEY));
-        assertEquals(instanceName, payload.get(JdpJmxPacket.INSTANCE_NAME_KEY));
+        ValueAssertions.assertValueEquals(4, payload.size());
+        ValueAssertions.assertValueEquals(mainClass, payload.get(JdpJmxPacket.MAIN_CLASS_KEY));
+        ValueAssertions.assertValueEquals(id.toString(), payload.get(JdpJmxPacket.UUID_KEY));
+        ValueAssertions.assertValueEquals(jmxServiceUrl, payload.get(JdpJmxPacket.JMX_SERVICE_URL_KEY));
+        ValueAssertions.assertValueEquals(instanceName, payload.get(JdpJmxPacket.INSTANCE_NAME_KEY));
     }
 
     public void testDefaultEntries() throws IOException {
         byte[] rawData = createDefaultPacket().getPacketData();
         Map<String, String> payload = JdpTestUtil.readPayload(rawData);
 
-        assertEquals(2, payload.size());
-        assertEquals(id.toString(), payload.get(JdpJmxPacket.UUID_KEY));
-        assertEquals(jmxServiceUrl, payload.get(JdpJmxPacket.JMX_SERVICE_URL_KEY));
+        ValueAssertions.assertValueEquals(2, payload.size());
+        ValueAssertions.assertValueEquals(id.toString(), payload.get(JdpJmxPacket.UUID_KEY));
+        ValueAssertions.assertValueEquals(jmxServiceUrl, payload.get(JdpJmxPacket.JMX_SERVICE_URL_KEY));
     }
 }

@@ -28,6 +28,7 @@
  * @run testng FileAttributes
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.io.File;
 import java.net.*;
@@ -40,9 +41,6 @@ import java.util.Arrays;
 import org.opentest4j.TestAbortedException;
 
 import static java.net.StandardProtocolFamily.UNIX;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 /**
  */
@@ -61,25 +59,25 @@ public class FileAttributes {
             // Check file exists
 
             File f = path.toFile();
-            assertTrue(f.exists(), "File.exists failed");
+            Assertions.assertTrue(f.exists(), "File.exists failed");
 
-            assertTrue(Files.exists(path), "Files.exists failed");
+            Assertions.assertTrue(Files.exists(path), "Files.exists failed");
 
             // Check basic attributes
             BasicFileAttributes attrs = Files.readAttributes(path, BasicFileAttributes.class);
 
-            assertFalse(attrs.isDirectory(), "file is not a directory");
-            assertTrue(attrs.isOther(), "file is other");
-            assertFalse(attrs.isRegularFile(), "file is not a regular file");
-            assertFalse(attrs.isSymbolicLink(), "file is not a symbolic link");
+            Assertions.assertFalse(attrs.isDirectory(), "file is not a directory");
+            Assertions.assertTrue(attrs.isOther(), "file is other");
+            Assertions.assertFalse(attrs.isRegularFile(), "file is not a regular file");
+            Assertions.assertFalse(attrs.isSymbolicLink(), "file is not a symbolic link");
 
             // Check can't copy
             final Path src = path;
             final Path dest = Path.of("bar.sock");
-            assertThrows(IOException.class, () -> Files.copy(src, dest));
+            Assertions.assertThrows(IOException.class, () -> Files.copy(src, dest));
 
             // Check deletion
-            assertTrue(f.delete(), "File.delete failed");
+            Assertions.assertTrue(f.delete(), "File.delete failed");
         } finally {
             Files.deleteIfExists(path);
         }

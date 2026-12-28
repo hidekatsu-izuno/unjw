@@ -27,6 +27,8 @@
  * @run testng/othervm IOExchanges
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.net.*;
 import java.nio.channels.*;
@@ -42,8 +44,6 @@ import static java.net.StandardProtocolFamily.*;
 import static java.nio.channels.SelectionKey.OP_ACCEPT;
 import static java.nio.channels.SelectionKey.OP_READ;
 import static java.nio.channels.SelectionKey.OP_WRITE;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class IOExchanges {
@@ -140,20 +140,20 @@ public class IOExchanges {
 
             TestThread t = TestThread.of("t1", () -> {
                 try (SocketChannel sc = openSocketChannel(family)) {
-                    assertTrue(sc.connect(addr));
+                    Assertions.assertTrue(sc.connect(addr));
                     ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0x01).flip();
-                    assertEquals(sc.write(bb), 1);
+                    ValueAssertions.assertValueEquals(sc.write(bb), 1);
                     out.printf("wrote: 0x%x%n", bb.get(0));
-                    assertEquals(sc.read(bb.clear()), -1);
+                    ValueAssertions.assertValueEquals(sc.read(bb.clear()), -1);
                 }
             });
             t.start();
 
             try (SocketChannel sc = ssc.accept()) {
                 ByteBuffer bb = ByteBuffer.allocate(10);
-                assertEquals(sc.read(bb), 1);
+                ValueAssertions.assertValueEquals(sc.read(bb), 1);
                 out.printf("read:  0x%x%n", bb.get(0));
-                assertEquals(bb.get(0), 0x01);
+                ValueAssertions.assertValueEquals(bb.get(0), 0x01);
             }
             t.awaitCompletion();
             deleteFile(addr);
@@ -170,20 +170,20 @@ public class IOExchanges {
 
             TestThread t = TestThread.of("t2", () -> {
                 try (SocketChannel sc = openSocketChannel(family)) {
-                    assertTrue(sc.connect(addr));
+                    Assertions.assertTrue(sc.connect(addr));
                     ByteBuffer bb = ByteBuffer.allocate(10);
-                    assertEquals(sc.read(bb), 1);
+                    ValueAssertions.assertValueEquals(sc.read(bb), 1);
                     out.printf("read:  0x%x%n", bb.get(0));
-                    assertEquals(bb.get(0), 0x02);
+                    ValueAssertions.assertValueEquals(bb.get(0), 0x02);
                 }
             });
             t.start();
 
             try (SocketChannel sc = ssc.accept()) {
                 ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0x02).flip();
-                assertEquals(sc.write(bb), 1);
+                ValueAssertions.assertValueEquals(sc.write(bb), 1);
                 out.printf("wrote: 0x%x%n", bb.get(0));
-                assertEquals(sc.read(bb.clear()), -1);
+                ValueAssertions.assertValueEquals(sc.read(bb.clear()), -1);
             }
             t.awaitCompletion();
             deleteFile(addr);
@@ -201,23 +201,23 @@ public class IOExchanges {
 
             TestThread t = TestThread.of("t3", () -> {
                 try (SocketChannel sc = openSocketChannel(family)) {
-                    assertTrue(sc.connect(addr));
+                    Assertions.assertTrue(sc.connect(addr));
                     ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0x03).flip();
-                    assertEquals(sc.write(bb), 1);
+                    ValueAssertions.assertValueEquals(sc.write(bb), 1);
                     out.printf("wrote: 0x%x%n", bb.get(0));
-                    assertEquals(sc.read(bb.clear()), -1);
+                    ValueAssertions.assertValueEquals(sc.read(bb.clear()), -1);
                 }
             });
             t.start();
 
             ssc.configureBlocking(false).register(selector, OP_ACCEPT);
-            assertEquals(selector.select(), 1);
+            ValueAssertions.assertValueEquals(selector.select(), 1);
 
             try (SocketChannel sc = ssc.accept()) {
                 ByteBuffer bb = ByteBuffer.allocate(10);
-                assertEquals(sc.read(bb), 1);
+                ValueAssertions.assertValueEquals(sc.read(bb), 1);
                 out.printf("read:  0x%x%n", bb.get(0));
-                assertEquals(bb.get(0), 0x03);
+                ValueAssertions.assertValueEquals(bb.get(0), 0x03);
             }
             t.awaitCompletion();
             deleteFile(addr);
@@ -235,23 +235,23 @@ public class IOExchanges {
 
             TestThread t = TestThread.of("t4", () -> {
                 try (SocketChannel sc = openSocketChannel(family)) {
-                    assertTrue(sc.connect(addr));
+                    Assertions.assertTrue(sc.connect(addr));
                     ByteBuffer bb = ByteBuffer.allocate(10);
-                    assertEquals(sc.read(bb), 1);
+                    ValueAssertions.assertValueEquals(sc.read(bb), 1);
                     out.printf("read:  0x%x%n", bb.get(0));
-                    assertEquals(bb.get(0), 0x04);
+                    ValueAssertions.assertValueEquals(bb.get(0), 0x04);
                 }
             });
             t.start();
 
             ssc.configureBlocking(false).register(selector, OP_ACCEPT);
-            assertEquals(selector.select(), 1);
+            ValueAssertions.assertValueEquals(selector.select(), 1);
 
             try (SocketChannel sc = ssc.accept()) {
                 ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0x04).flip();
-                assertEquals(sc.write(bb), 1);
+                ValueAssertions.assertValueEquals(sc.write(bb), 1);
                 out.printf("wrote: 0x%x%n", bb.get(0));
-                assertEquals(sc.read(bb.clear()), -1);
+                ValueAssertions.assertValueEquals(sc.read(bb.clear()), -1);
 
             }
             t.awaitCompletion();
@@ -269,11 +269,11 @@ public class IOExchanges {
 
             TestThread t = TestThread.of("t5", () -> {
                 try (SocketChannel sc = openSocketChannel(family)) {
-                    assertTrue(sc.connect(addr));
+                    Assertions.assertTrue(sc.connect(addr));
                     ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0x05).flip();
-                    assertEquals(sc.write(bb), 1);
+                    ValueAssertions.assertValueEquals(sc.write(bb), 1);
                     out.printf("wrote: 0x%x%n", bb.get(0));
-                    assertEquals(sc.read(bb.clear()), -1);
+                    ValueAssertions.assertValueEquals(sc.read(bb.clear()), -1);
                 }
             });
             t.start();
@@ -290,9 +290,9 @@ public class IOExchanges {
 
             try (SocketChannel sc = accepted) {
                 ByteBuffer bb = ByteBuffer.allocate(10);
-                assertEquals(sc.read(bb), 1);
+                ValueAssertions.assertValueEquals(sc.read(bb), 1);
                 out.printf("read:  0x%x%n", bb.get(0));
-                assertEquals(bb.get(0), 0x05);
+                ValueAssertions.assertValueEquals(bb.get(0), 0x05);
             }
             t.awaitCompletion();
             deleteFile(addr);
@@ -309,11 +309,11 @@ public class IOExchanges {
 
             TestThread t = TestThread.of("t6", () -> {
                 try (SocketChannel sc = openSocketChannel(family)) {
-                    assertTrue(sc.connect(addr));
+                    Assertions.assertTrue(sc.connect(addr));
                     ByteBuffer bb = ByteBuffer.allocate(10);
-                    assertEquals(sc.read(bb), 1);
+                    ValueAssertions.assertValueEquals(sc.read(bb), 1);
                     out.printf("read:  0x%x%n", bb.get(0));
-                    assertEquals(bb.get(0), 0x06);
+                    ValueAssertions.assertValueEquals(bb.get(0), 0x06);
                 }
             });
             t.start();
@@ -330,9 +330,9 @@ public class IOExchanges {
 
             try (SocketChannel sc = accepted) {
                 ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0x06).flip();
-                assertEquals(sc.write(bb), 1);
+                ValueAssertions.assertValueEquals(sc.write(bb), 1);
                 out.printf("wrote: 0x%x%n", bb.get(0));
-                assertEquals(sc.read(bb.clear()), -1);
+                ValueAssertions.assertValueEquals(sc.read(bb.clear()), -1);
 
             }
             t.awaitCompletion();
@@ -356,20 +356,20 @@ public class IOExchanges {
                 sc.connect(addr);
 
                 try (SocketChannel sc2 = ssc.accept()) {
-                    assertTrue(sc.finishConnect());
+                    Assertions.assertTrue(sc.finishConnect());
                     sc.configureBlocking(true);
                     TestThread t = TestThread.of("t7", () -> {
                         ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0x07).flip();
-                        assertEquals(sc.write(bb), 1);
+                        ValueAssertions.assertValueEquals(sc.write(bb), 1);
                         out.printf("wrote: 0x%x%n", bb.get(0));
-                        assertEquals(sc.read(bb.clear()), -1);
+                        ValueAssertions.assertValueEquals(sc.read(bb.clear()), -1);
                     });
                     t.start();
 
                     ByteBuffer bb = ByteBuffer.allocate(10);
-                    assertEquals(sc2.read(bb), 1);
+                    ValueAssertions.assertValueEquals(sc2.read(bb), 1);
                     out.printf("read:  0x%x%n", bb.get(0));
-                    assertEquals(bb.get(0), 0x07);
+                    ValueAssertions.assertValueEquals(bb.get(0), 0x07);
                     sc2.shutdownOutput();
                     t.awaitCompletion();
                 }
@@ -391,21 +391,21 @@ public class IOExchanges {
                 sc.connect(addr);
 
                 try (SocketChannel sc2 = ssc.accept()) {
-                    assertTrue(sc.finishConnect());
+                    Assertions.assertTrue(sc.finishConnect());
                     sc.configureBlocking(true);
                     TestThread t = TestThread.of("t8", () -> {
                         ByteBuffer bb = ByteBuffer.allocate(10);
-                        assertEquals(sc.read(bb), 1);
+                        ValueAssertions.assertValueEquals(sc.read(bb), 1);
                         out.printf("read:  0x%x%n", bb.get(0));
-                        assertEquals(bb.get(0), 0x08);
+                        ValueAssertions.assertValueEquals(bb.get(0), 0x08);
                         sc.shutdownOutput();
                     });
                     t.start();
 
                     ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0x08).flip();
-                    assertEquals(sc2.write(bb), 1);
+                    ValueAssertions.assertValueEquals(sc2.write(bb), 1);
                     out.printf("wrote: 0x%x%n", bb.get(0));
-                    assertEquals(sc2.read(bb.clear()), -1);
+                    ValueAssertions.assertValueEquals(sc2.read(bb.clear()), -1);
                     t.awaitCompletion();
                 }
             }
@@ -427,23 +427,23 @@ public class IOExchanges {
                 sc.connect(addr);
 
                 ssc.configureBlocking(false).register(selector, OP_ACCEPT);
-                assertEquals(selector.select(), 1);
+                ValueAssertions.assertValueEquals(selector.select(), 1);
 
                 try (SocketChannel sc2 = ssc.accept()) {
-                    assertTrue(sc.finishConnect());
+                    Assertions.assertTrue(sc.finishConnect());
                     sc.configureBlocking(true);
                     TestThread t = TestThread.of("t9", () -> {
                         ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0x09).flip();
-                        assertEquals(sc.write(bb), 1);
+                        ValueAssertions.assertValueEquals(sc.write(bb), 1);
                         out.printf("wrote: 0x%x%n", bb.get(0));
-                        assertEquals(sc.read(bb.clear()), -1);
+                        ValueAssertions.assertValueEquals(sc.read(bb.clear()), -1);
                     });
                     t.start();
 
                     ByteBuffer bb = ByteBuffer.allocate(10);
-                    assertEquals(sc2.read(bb), 1);
+                    ValueAssertions.assertValueEquals(sc2.read(bb), 1);
                     out.printf("read:  0x%x%n", bb.get(0));
-                    assertEquals(bb.get(0), 0x09);
+                    ValueAssertions.assertValueEquals(bb.get(0), 0x09);
                     sc2.shutdownOutput();
                     t.awaitCompletion();
                 }
@@ -466,24 +466,24 @@ public class IOExchanges {
                 sc.connect(addr);
 
                 ssc.configureBlocking(false).register(selector, OP_ACCEPT);
-                assertEquals(selector.select(), 1);
+                ValueAssertions.assertValueEquals(selector.select(), 1);
 
                 try (SocketChannel sc2 = ssc.accept()) {
-                    assertTrue(sc.finishConnect());
+                    Assertions.assertTrue(sc.finishConnect());
                     sc.configureBlocking(true);
                     TestThread t = TestThread.of("t10", () -> {
                         ByteBuffer bb = ByteBuffer.allocate(10);
-                        assertEquals(sc.read(bb), 1);
+                        ValueAssertions.assertValueEquals(sc.read(bb), 1);
                         out.printf("read:  0x%x%n", bb.get(0));
-                        assertEquals(bb.get(0), 0x10);
+                        ValueAssertions.assertValueEquals(bb.get(0), 0x10);
                         sc.shutdownOutput();
                     });
                     t.start();
 
                     ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0x10).flip();
-                    assertEquals(sc2.write(bb), 1);
+                    ValueAssertions.assertValueEquals(sc2.write(bb), 1);
                     out.printf("wrote: 0x%x%n", bb.get(0));
-                    assertEquals(sc2.read(bb.clear()), -1);
+                    ValueAssertions.assertValueEquals(sc2.read(bb.clear()), -1);
                     t.awaitCompletion();
                 }
             }
@@ -514,20 +514,20 @@ public class IOExchanges {
                 }
 
                 try (SocketChannel sc2 = accepted) {
-                    assertTrue(sc.finishConnect());
+                    Assertions.assertTrue(sc.finishConnect());
                     sc.configureBlocking(true);
                     TestThread t = TestThread.of("t11", () -> {
                         ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0x11).flip();
-                        assertEquals(sc.write(bb), 1);
+                        ValueAssertions.assertValueEquals(sc.write(bb), 1);
                         out.printf("wrote: 0x%x%n", bb.get(0));
-                        assertEquals(sc.read(bb.clear()), -1);
+                        ValueAssertions.assertValueEquals(sc.read(bb.clear()), -1);
                     });
                     t.start();
 
                     ByteBuffer bb = ByteBuffer.allocate(10);
-                    assertEquals(sc2.read(bb), 1);
+                    ValueAssertions.assertValueEquals(sc2.read(bb), 1);
                     out.printf("read:  0x%x%n", bb.get(0));
-                    assertEquals(bb.get(0), 0x11);
+                    ValueAssertions.assertValueEquals(bb.get(0), 0x11);
                     sc2.shutdownOutput();
                     t.awaitCompletion();
                 }
@@ -559,21 +559,21 @@ public class IOExchanges {
                 }
 
                 try (SocketChannel sc2 = accepted) {
-                    assertTrue(sc.finishConnect());
+                    Assertions.assertTrue(sc.finishConnect());
                     sc.configureBlocking(true);
                     TestThread t = TestThread.of("t12", () -> {
                         ByteBuffer bb = ByteBuffer.allocate(10);
-                        assertEquals(sc.read(bb), 1);
+                        ValueAssertions.assertValueEquals(sc.read(bb), 1);
                         out.printf("read:  0x%x%n", bb.get(0));
-                        assertEquals(bb.get(0), 0x12);
+                        ValueAssertions.assertValueEquals(bb.get(0), 0x12);
                         sc.shutdownOutput();
                     });
                     t.start();
 
                     ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0x12).flip();
-                    assertEquals(sc2.write(bb), 1);
+                    ValueAssertions.assertValueEquals(sc2.write(bb), 1);
                     out.printf("wrote: 0x%x%n", bb.get(0));
-                    assertEquals(sc2.read(bb.clear()), -1);
+                    ValueAssertions.assertValueEquals(sc2.read(bb.clear()), -1);
                     t.awaitCompletion();
                 }
             }
@@ -596,20 +596,20 @@ public class IOExchanges {
             TestThread t = TestThread.of("t1a", () -> {
                 try (SocketChannel sc = openSocketChannel(family);
                      Selector selector = Selector.open()) {
-                    assertTrue(sc.connect(addr));
+                    Assertions.assertTrue(sc.connect(addr));
                     ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0x1A).flip();
                     sc.configureBlocking(false);
                     SelectionKey k = sc.register(selector, OP_WRITE);
                     selector.select();
                     int c;
                     while ((c = sc.write(bb)) < 1) ;
-                    assertEquals(c, 1);
+                    ValueAssertions.assertValueEquals(c, 1);
                     out.printf("wrote: 0x%x%n", bb.get(0));
                     k.interestOps(OP_READ);
                     selector.select();
                     bb.clear();
                     while ((c = sc.read(bb)) == 0) ;
-                    assertEquals(c, -1);
+                    ValueAssertions.assertValueEquals(c, -1);
                 }
             });
             t.start();
@@ -622,9 +622,9 @@ public class IOExchanges {
                 selector.select();
                 int c;
                 while ((c = sc.read(bb)) == 0) ;
-                assertEquals(c, 1);
+                ValueAssertions.assertValueEquals(c, 1);
                 out.printf("read:  0x%x%n", bb.get(0));
-                assertEquals(bb.get(0), 0x1A);
+                ValueAssertions.assertValueEquals(bb.get(0), 0x1A);
             }
             t.awaitCompletion();
             deleteFile(addr);
@@ -642,16 +642,16 @@ public class IOExchanges {
             TestThread t = TestThread.of("t2a", () -> {
                 try (SocketChannel sc = openSocketChannel(family);
                      Selector selector = Selector.open()) {
-                    assertTrue(sc.connect(addr));
+                    Assertions.assertTrue(sc.connect(addr));
                     ByteBuffer bb = ByteBuffer.allocate(10);
                     sc.configureBlocking(false);
                     sc.register(selector, OP_READ);
                     selector.select();
                     int c;
                     while ((c = sc.read(bb)) == 0) ;
-                    assertEquals(c, 1);
+                    ValueAssertions.assertValueEquals(c, 1);
                     out.printf("read:  0x%x%n", bb.get(0));
-                    assertEquals(bb.get(0), 0x2A);
+                    ValueAssertions.assertValueEquals(bb.get(0), 0x2A);
                 }
             });
             t.start();
@@ -664,13 +664,13 @@ public class IOExchanges {
                 selector.select();
                 int c;
                 while ((c = sc.write(bb)) < 1) ;
-                assertEquals(c, 1);
+                ValueAssertions.assertValueEquals(c, 1);
                 out.printf("wrote: 0x%x%n", bb.get(0));
                 k.interestOps(OP_READ);
                 selector.select();
                 bb.clear();
                 while ((c = sc.read(bb)) == 0) ;
-                assertEquals(c, -1);
+                ValueAssertions.assertValueEquals(c, -1);
             }
             t.awaitCompletion();
             deleteFile(addr);
@@ -689,26 +689,26 @@ public class IOExchanges {
             TestThread t = TestThread.of("t3a", () -> {
                 try (SocketChannel sc = openSocketChannel(family);
                      Selector selector = Selector.open()) {
-                    assertTrue(sc.connect(addr));
+                    Assertions.assertTrue(sc.connect(addr));
                     ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0x3A).flip();
                     sc.configureBlocking(false);
                     SelectionKey k = sc.register(selector, OP_WRITE);
                     selector.select();
                     int c;
                     while ((c = sc.write(bb)) < 1) ;
-                    assertEquals(c, 1);
+                    ValueAssertions.assertValueEquals(c, 1);
                     out.printf("wrote: 0x%x%n", bb.get(0));
                     k.interestOps(OP_READ);
                     selector.select();
                     bb.clear();
                     while ((c = sc.read(bb)) == 0) ;
-                    assertEquals(c, -1);
+                    ValueAssertions.assertValueEquals(c, -1);
                 }
             });
             t.start();
 
             ssc.configureBlocking(false).register(aselector, OP_ACCEPT);
-            assertEquals(aselector.select(), 1);
+            ValueAssertions.assertValueEquals(aselector.select(), 1);
 
             try (SocketChannel sc = ssc.accept();
                  Selector selector = Selector.open()) {
@@ -718,9 +718,9 @@ public class IOExchanges {
                 selector.select();
                 int c;
                 while ((c = sc.read(bb)) == 0) ;
-                assertEquals(c, 1);
+                ValueAssertions.assertValueEquals(c, 1);
                 out.printf("read:  0x%x%n", bb.get(0));
-                assertEquals(bb.get(0), 0x3A);
+                ValueAssertions.assertValueEquals(bb.get(0), 0x3A);
             }
             t.awaitCompletion();
             deleteFile(addr);
@@ -739,22 +739,22 @@ public class IOExchanges {
             TestThread t = TestThread.of("t4a", () -> {
                 try (SocketChannel sc = openSocketChannel(family);
                      Selector selector = Selector.open()) {
-                    assertTrue(sc.connect(addr));
+                    Assertions.assertTrue(sc.connect(addr));
                     ByteBuffer bb = ByteBuffer.allocate(10);
                     sc.configureBlocking(false);
                     sc.register(selector, OP_READ);
                     selector.select();
                     int c;
                     while ((c = sc.read(bb)) == 0) ;
-                    assertEquals(c, 1);
+                    ValueAssertions.assertValueEquals(c, 1);
                     out.printf("read:  0x%x%n", bb.get(0));
-                    assertEquals(bb.get(0), 0x4A);
+                    ValueAssertions.assertValueEquals(bb.get(0), 0x4A);
                 }
             });
             t.start();
 
             ssc.configureBlocking(false).register(aselector, OP_ACCEPT);
-            assertEquals(aselector.select(), 1);
+            ValueAssertions.assertValueEquals(aselector.select(), 1);
 
             try (SocketChannel sc = ssc.accept();
                  Selector selector = Selector.open()) {
@@ -764,13 +764,13 @@ public class IOExchanges {
                 selector.select();
                 int c;
                 while ((c = sc.write(bb)) < 1) ;
-                assertEquals(c, 1);
+                ValueAssertions.assertValueEquals(c, 1);
                 out.printf("wrote: 0x%x%n", bb.get(0));
                 k.interestOps(OP_READ);
                 selector.select();
                 bb.clear();
                 while ((c = sc.read(bb)) == 0) ;
-                assertEquals(c, -1);
+                ValueAssertions.assertValueEquals(c, -1);
             }
             t.awaitCompletion();
             deleteFile(addr);
@@ -788,20 +788,20 @@ public class IOExchanges {
             TestThread t = TestThread.of("t5a", () -> {
                 try (SocketChannel sc = openSocketChannel(family);
                      Selector selector = Selector.open()) {
-                    assertTrue(sc.connect(addr));
+                    Assertions.assertTrue(sc.connect(addr));
                     ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0x5A).flip();
                     sc.configureBlocking(false);
                     SelectionKey k = sc.register(selector, OP_WRITE);
                     selector.select();
                     int c;
                     while ((c = sc.write(bb)) < 1) ;
-                    assertEquals(c, 1);
+                    ValueAssertions.assertValueEquals(c, 1);
                     out.printf("wrote: 0x%x%n", bb.get(0));
                     k.interestOps(OP_READ);
                     selector.select();
                     bb.clear();
                     while ((c = sc.read(bb)) == 0) ;
-                    assertEquals(c, -1);
+                    ValueAssertions.assertValueEquals(c, -1);
                 }
             });
             t.start();
@@ -824,9 +824,9 @@ public class IOExchanges {
                 selector.select();
                 int c;
                 while ((c = sc.read(bb)) == 0) ;
-                assertEquals(c, 1);
+                ValueAssertions.assertValueEquals(c, 1);
                 out.printf("read:  0x%x%n", bb.get(0));
-                assertEquals(bb.get(0), 0x5A);
+                ValueAssertions.assertValueEquals(bb.get(0), 0x5A);
             }
             t.awaitCompletion();
             deleteFile(addr);
@@ -844,16 +844,16 @@ public class IOExchanges {
             TestThread t = TestThread.of("t6a", () -> {
                 try (SocketChannel sc = openSocketChannel(family);
                      Selector selector = Selector.open()) {
-                    assertTrue(sc.connect(addr));
+                    Assertions.assertTrue(sc.connect(addr));
                     ByteBuffer bb = ByteBuffer.allocate(10);
                     sc.configureBlocking(false);
                     sc.register(selector, OP_READ);
                     selector.select();
                     int c;
                     while ((c = sc.read(bb)) == 0) ;
-                    assertEquals(c, 1);
+                    ValueAssertions.assertValueEquals(c, 1);
                     out.printf("read:  0x%x%n", bb.get(0));
-                    assertEquals(bb.get(0), 0x6A);
+                    ValueAssertions.assertValueEquals(bb.get(0), 0x6A);
                 }
             });
             t.start();
@@ -876,13 +876,13 @@ public class IOExchanges {
                 selector.select();
                 int c;
                 while ((c = sc.write(bb)) < 1) ;
-                assertEquals(c, 1);
+                ValueAssertions.assertValueEquals(c, 1);
                 out.printf("wrote: 0x%x%n", bb.get(0));
                 k.interestOps(OP_READ);
                 selector.select();
                 bb.clear();
                 while ((c = sc.read(bb)) == 0) ;
-                assertEquals(c, -1);
+                ValueAssertions.assertValueEquals(c, -1);
 
             }
             t.awaitCompletion();
@@ -906,7 +906,7 @@ public class IOExchanges {
                 sc.connect(addr);
 
                 try (SocketChannel sc2 = ssc.accept()) {
-                    assertTrue(sc.finishConnect());
+                    Assertions.assertTrue(sc.finishConnect());
                     TestThread t = TestThread.of("t7a", () -> {
                         try (Selector selector = Selector.open()) {
                             ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0x7A).flip();
@@ -915,13 +915,13 @@ public class IOExchanges {
                             selector.select();
                             int c;
                             while ((c = sc.write(bb)) < 1) ;
-                            assertEquals(c, 1);
+                            ValueAssertions.assertValueEquals(c, 1);
                             out.printf("wrote: 0x%x%n", bb.get(0));
                             k.interestOps(OP_READ);
                             selector.select();
                             bb.clear();
                             while ((c = sc.read(bb)) == 0) ;
-                            assertEquals(c, -1);
+                            ValueAssertions.assertValueEquals(c, -1);
                         }
                     });
                     t.start();
@@ -933,9 +933,9 @@ public class IOExchanges {
                         selector.select();
                         int c;
                         while ((c = sc2.read(bb)) == 0) ;
-                        assertEquals(c, 1);
+                        ValueAssertions.assertValueEquals(c, 1);
                         out.printf("read:  0x%x%n", bb.get(0));
-                        assertEquals(bb.get(0), 0x7A);
+                        ValueAssertions.assertValueEquals(bb.get(0), 0x7A);
                         sc2.shutdownOutput();
                     }
                     t.awaitCompletion();
@@ -958,7 +958,7 @@ public class IOExchanges {
                 sc.connect(addr);
 
                 try (SocketChannel sc2 = ssc.accept()) {
-                    assertTrue(sc.finishConnect());
+                    Assertions.assertTrue(sc.finishConnect());
                     TestThread t = TestThread.of("t8a", () -> {
                         try (Selector selector = Selector.open()) {
                             ByteBuffer bb = ByteBuffer.allocate(10);
@@ -966,9 +966,9 @@ public class IOExchanges {
                             selector.select();
                             int c;
                             while ((c = sc.read(bb)) == 0) ;
-                            assertEquals(c, 1);
+                            ValueAssertions.assertValueEquals(c, 1);
                             out.printf("read:  0x%x%n", bb.get(0));
-                            assertEquals(bb.get(0), (byte) 0x8A);
+                            ValueAssertions.assertValueEquals(bb.get(0), (byte) 0x8A);
                             sc.shutdownOutput();
                         }
                     });
@@ -981,13 +981,13 @@ public class IOExchanges {
                         selector.select();
                         int c;
                         while ((c = sc2.write(bb)) < 1) ;
-                        assertEquals(c, 1);
+                        ValueAssertions.assertValueEquals(c, 1);
                         out.printf("wrote: 0x%x%n", bb.get(0));
                         k.interestOps(OP_READ);
                         selector.select();
                         bb.clear();
                         while ((c = sc2.read(bb)) == 0) ;
-                        assertEquals(c, -1);
+                        ValueAssertions.assertValueEquals(c, -1);
                     }
                     t.awaitCompletion();
                 }
@@ -1010,10 +1010,10 @@ public class IOExchanges {
 
                 Selector aselector = Selector.open();
                 ssc.configureBlocking(false).register(aselector, OP_ACCEPT);
-                assertEquals(aselector.select(), 1);
+                ValueAssertions.assertValueEquals(aselector.select(), 1);
 
                 try (SocketChannel sc2 = ssc.accept()) {
-                    assertTrue(sc.finishConnect());
+                    Assertions.assertTrue(sc.finishConnect());
                     TestThread t = TestThread.of("t9a", () -> {
                         try (Selector selector = Selector.open()) {
                             ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0x9A).flip();
@@ -1022,13 +1022,13 @@ public class IOExchanges {
                             selector.select();
                             int c;
                             while ((c = sc.write(bb)) < 1) ;
-                            assertEquals(c, 1);
+                            ValueAssertions.assertValueEquals(c, 1);
                             out.printf("wrote: 0x%x%n", bb.get(0));
                             k.interestOps(OP_READ);
                             selector.select();
                             bb.clear();
                             while ((c = sc.read(bb)) == 0) ;
-                            assertEquals(c, -1);
+                            ValueAssertions.assertValueEquals(c, -1);
                         }
                     });
                     t.start();
@@ -1040,9 +1040,9 @@ public class IOExchanges {
                         selector.select();
                         int c;
                         while ((c = sc2.read(bb)) == 0) ;
-                        assertEquals(c, 1);
+                        ValueAssertions.assertValueEquals(c, 1);
                         out.printf("read:  0x%x%n", bb.get(0));
-                        assertEquals(bb.get(0), (byte) 0x9A);
+                        ValueAssertions.assertValueEquals(bb.get(0), (byte) 0x9A);
                         sc2.shutdownOutput();
                     }
                     t.awaitCompletion();
@@ -1066,10 +1066,10 @@ public class IOExchanges {
 
                 Selector aselector = Selector.open();
                 ssc.configureBlocking(false).register(aselector, OP_ACCEPT);
-                assertEquals(aselector.select(), 1);
+                ValueAssertions.assertValueEquals(aselector.select(), 1);
 
                 try (SocketChannel sc2 = ssc.accept()) {
-                    assertTrue(sc.finishConnect());
+                    Assertions.assertTrue(sc.finishConnect());
                     TestThread t = TestThread.of("t10a", () -> {
                         try (Selector selector = Selector.open()) {
                             ByteBuffer bb = ByteBuffer.allocate(10);
@@ -1077,9 +1077,9 @@ public class IOExchanges {
                             selector.select();
                             int c;
                             while ((c = sc.read(bb)) == 0) ;
-                            assertEquals(c, 1);
+                            ValueAssertions.assertValueEquals(c, 1);
                             out.printf("read:  0x%x%n", bb.get(0));
-                            assertEquals(bb.get(0), (byte) 0xAA);
+                            ValueAssertions.assertValueEquals(bb.get(0), (byte) 0xAA);
                             sc.shutdownOutput();
                         }
                     });
@@ -1092,13 +1092,13 @@ public class IOExchanges {
                         selector.select();
                         int c;
                         while ((c = sc2.write(bb)) < 1) ;
-                        assertEquals(c, 1);
+                        ValueAssertions.assertValueEquals(c, 1);
                         out.printf("wrote: 0x%x%n", bb.get(0));
                         k.interestOps(OP_READ);
                         selector.select();
                         bb.clear();
                         while ((c = sc2.read(bb)) == 0) ;
-                        assertEquals(c, -1);
+                        ValueAssertions.assertValueEquals(c, -1);
                     }
                     t.awaitCompletion();
                 }
@@ -1130,7 +1130,7 @@ public class IOExchanges {
                 }
 
                 try (SocketChannel sc2 = accepted) {
-                    assertTrue(sc.finishConnect());
+                    Assertions.assertTrue(sc.finishConnect());
                     TestThread t = TestThread.of("t11a", () -> {
                         try (Selector selector = Selector.open()) {
                             ByteBuffer bb = ByteBuffer.allocate(10).put((byte) 0xBA).flip();
@@ -1139,13 +1139,13 @@ public class IOExchanges {
                             selector.select();
                             int c;
                             while ((c = sc.write(bb)) < 1) ;
-                            assertEquals(c, 1);
+                            ValueAssertions.assertValueEquals(c, 1);
                             out.printf("wrote: 0x%x%n", bb.get(0));
                             k.interestOps(OP_READ);
                             selector.select();
                             bb.clear();
                             while ((c = sc.read(bb)) == 0) ;
-                            assertEquals(c, -1);
+                            ValueAssertions.assertValueEquals(c, -1);
                         }
                     });
                     t.start();
@@ -1157,9 +1157,9 @@ public class IOExchanges {
                         selector.select();
                         int c;
                         while ((c = sc2.read(bb)) == 0) ;
-                        assertEquals(c, 1);
+                        ValueAssertions.assertValueEquals(c, 1);
                         out.printf("read:  0x%x%n", bb.get(0));
-                        assertEquals(bb.get(0), (byte) 0xBA);
+                        ValueAssertions.assertValueEquals(bb.get(0), (byte) 0xBA);
                         sc2.shutdownOutput();
                     }
                     t.awaitCompletion();
@@ -1192,7 +1192,7 @@ public class IOExchanges {
                 }
 
                 try (SocketChannel sc2 = accepted) {
-                    assertTrue(sc.finishConnect());
+                    Assertions.assertTrue(sc.finishConnect());
                     TestThread t = TestThread.of("t10a", () -> {
                         try (Selector selector = Selector.open()) {
                             ByteBuffer bb = ByteBuffer.allocate(10);
@@ -1200,9 +1200,9 @@ public class IOExchanges {
                             selector.select();
                             int c;
                             while ((c = sc.read(bb)) == 0) ;
-                            assertEquals(c, 1);
+                            ValueAssertions.assertValueEquals(c, 1);
                             out.printf("read:  0x%x%n", bb.get(0));
-                            assertEquals(bb.get(0), (byte) 0xCA);
+                            ValueAssertions.assertValueEquals(bb.get(0), (byte) 0xCA);
                             sc.shutdownOutput();
                         }
                     });
@@ -1215,13 +1215,13 @@ public class IOExchanges {
                         selector.select();
                         int c;
                         while ((c = sc2.write(bb)) < 1) ;
-                        assertEquals(c, 1);
+                        ValueAssertions.assertValueEquals(c, 1);
                         out.printf("wrote: 0x%x%n", bb.get(0));
                         k.interestOps(OP_READ);
                         selector.select();
                         bb.clear();
                         while ((c = sc2.read(bb)) == 0) ;
-                        assertEquals(c, -1);
+                        ValueAssertions.assertValueEquals(c, -1);
                     }
                     t.awaitCompletion();
                 }

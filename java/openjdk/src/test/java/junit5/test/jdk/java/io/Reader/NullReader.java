@@ -21,15 +21,15 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.Reader;
 import java.io.IOException;
 import java.io.StringWriter;
 import java.nio.CharBuffer;
 import java.nio.ReadOnlyBufferException;
 
-import org.testng.annotations.*;
 
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -56,73 +56,73 @@ public class NullReader {
 
     @org.junit.jupiter.api.Test
     public  void testOpen() {
-        assertNotNull(openReader, "Reader.nullReader() returned null");
+        Assertions.assertNotNull(openReader, "Reader.nullReader() returned null");
     }
 
     @org.junit.jupiter.api.Test
     public  void testRead() throws IOException {
-        assertEquals(-1, openReader.read(), "read() != -1");
+        ValueAssertions.assertValueEquals(-1, openReader.read(), "read() != -1");
     }
 
     @org.junit.jupiter.api.Test
     public  void testReadBII() throws IOException {
-        assertEquals(-1, openReader.read(new char[1], 0, 1),
+        ValueAssertions.assertValueEquals(-1, openReader.read(new char[1], 0, 1),
                 "read(char[],int,int) != -1");
     }
 
     @org.junit.jupiter.api.Test
     public  void testReadBIILenZero() throws IOException {
-        assertEquals(0, openReader.read(new char[1], 0, 0),
+        ValueAssertions.assertValueEquals(0, openReader.read(new char[1], 0, 0),
                 "read(char[],int,int) != 0");
     }
 
     @org.junit.jupiter.api.Test
     public  void testReadCharBuffer() throws IOException {
         CharBuffer charBuffer = CharBuffer.allocate(1);
-        assertEquals(-1, openReader.read(charBuffer),
+        ValueAssertions.assertValueEquals(-1, openReader.read(charBuffer),
                 "read(CharBuffer) != -1");
     }
 
     @org.junit.jupiter.api.Test
     public  void testReadCharBufferZeroRemaining() throws IOException {
         CharBuffer charBuffer = CharBuffer.allocate(0);
-        assertEquals(0, openReader.read(charBuffer),
+        ValueAssertions.assertValueEquals(0, openReader.read(charBuffer),
                 "read(CharBuffer) != 0");
     }
 
     @org.junit.jupiter.api.Test
     public  void testReady() throws IOException {
-        assertFalse(openReader.ready());
+        Assertions.assertFalse(openReader.ready());
     }
 
     @org.junit.jupiter.api.Test
     public  void testSkip() throws IOException {
-        assertEquals(0, openReader.skip(1), "skip() != 0");
+        ValueAssertions.assertValueEquals(0, openReader.skip(1), "skip() != 0");
     }
 
     @org.junit.jupiter.api.Test
     public  void testTransferTo() throws IOException {
-        assertEquals(0, openReader.transferTo(new StringWriter(7)),
+        ValueAssertions.assertValueEquals(0, openReader.transferTo(new StringWriter(7)),
                 "transferTo() != 0");
     }
 
     @org.junit.jupiter.api.Test
     public  void testReadClosed() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             closedReader.read();
         });
     }
 
     @org.junit.jupiter.api.Test
     public  void testReadBIIClosed() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             closedReader.read(new char[1], 0, 1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public  void testReadCharBufferClosed() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             CharBuffer charBuffer = CharBuffer.allocate(0);
             closedReader.read(charBuffer);
         });
@@ -130,7 +130,7 @@ public class NullReader {
 
     @org.junit.jupiter.api.Test
     public  void testReadCharBufferZeroRemainingClosed() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             CharBuffer charBuffer = CharBuffer.allocate(0);
             closedReader.read(charBuffer);
         });
@@ -138,21 +138,21 @@ public class NullReader {
 
     @org.junit.jupiter.api.Test
     public  void testReadyClosed() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             closedReader.ready();
         });
     }
 
     @org.junit.jupiter.api.Test
     public  void testSkipClosed() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             closedReader.skip(1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public  void testTransferToClosed() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             closedReader.transferTo(new StringWriter(7));
         });
     }

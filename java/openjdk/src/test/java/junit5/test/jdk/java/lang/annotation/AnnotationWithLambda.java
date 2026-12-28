@@ -35,7 +35,6 @@ import java.lang.annotation.Target;
 import java.lang.reflect.Method;
 import java.util.function.Consumer;
 
-import org.testng.annotations.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class AnnotationWithLambda {

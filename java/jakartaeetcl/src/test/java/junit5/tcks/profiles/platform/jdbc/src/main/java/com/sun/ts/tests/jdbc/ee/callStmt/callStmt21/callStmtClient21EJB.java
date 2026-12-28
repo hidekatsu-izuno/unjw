@@ -20,7 +20,6 @@
 
 package com.sun.ts.tests.jdbc.ee.callStmt.callStmt21;
 
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.common.base.ServiceEETest;
 import org.jboss.arquillian.container.test.api.Deployment;
@@ -111,11 +110,6 @@ public class callStmtClient21EJB extends callStmtClient21 implements Serializabl
 	};
 
 	/* Run test in standalone mode */
-	public static void main(String[] args) {
-		callStmtClient21EJB theTests = new callStmtClient21EJB();
-		Status s = theTests.run(args, System.out, System.err);
-		s.exit();
-	}
 
 	/*
 	 * @testName: testRegisterOutParameter29

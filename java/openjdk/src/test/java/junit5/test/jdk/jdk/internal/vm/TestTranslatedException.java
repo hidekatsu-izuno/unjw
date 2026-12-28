@@ -30,13 +30,13 @@
  */
 package jdk.internal.vm.test;
 
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 
-import org.testng.Assert;
 
 
 import jdk.internal.misc.Unsafe;
@@ -102,7 +102,7 @@ public class TestTranslatedException {
             VMSupport.decodeAndThrowThrowable(4, 0L, true, false);
             throw new AssertionError("expected decodeAndThrowThrowable to throw an exception");
         } catch (TranslatedException decoded) {
-            Assert.assertEquals(decoded.getCause().getClass(), OutOfMemoryError.class);
+            ValueAssertions.assertValueEquals(decoded.getCause().getClass(), OutOfMemoryError.class);
         } catch (Throwable decoded) {
             throw new AssertionError("unexpected exception: " + decoded);
         }
@@ -166,28 +166,28 @@ public class TestTranslatedException {
         Throwable original = originalIn;
         Throwable decoded = decodedIn;
         try {
-            Assert.assertEquals(original == null, decoded == null);
+            ValueAssertions.assertValueEquals(original == null, decoded == null);
             while (original != null) {
                 if (Untranslatable.class.equals(original.getClass())) {
-                    Assert.assertEquals(decoded.getClass().getName(), "java.lang.InternalError");
-                    Assert.assertEquals(decoded.toString(), "java.lang.InternalError: test exception [jdk.internal.vm.test.TestTranslatedException$Untranslatable]");
-                    Assert.assertEquals(original.getMessage(), "test exception");
+                    ValueAssertions.assertValueEquals(decoded.getClass().getName(), "java.lang.InternalError");
+                    ValueAssertions.assertValueEquals(decoded.toString(), "java.lang.InternalError: test exception [jdk.internal.vm.test.TestTranslatedException$Untranslatable]");
+                    ValueAssertions.assertValueEquals(original.getMessage(), "test exception");
                 } else {
-                    Assert.assertEquals(decoded.getClass().getName(), original.getClass().getName());
-                    Assert.assertEquals(decoded.getMessage(), original.getMessage());
+                    ValueAssertions.assertValueEquals(decoded.getClass().getName(), original.getClass().getName());
+                    ValueAssertions.assertValueEquals(decoded.getMessage(), original.getMessage());
                 }
                 StackTraceElement[] originalStack = original.getStackTrace();
                 StackTraceElement[] decodedStack = decoded.getStackTrace();
-                Assert.assertEquals(originalStack.length, decodedStack.length);
+                ValueAssertions.assertValueEquals(originalStack.length, decodedStack.length);
                 for (int i = 0, n = originalStack.length; i < n; ++i) {
                     StackTraceElement originalStackElement = originalStack[i];
                     StackTraceElement decodedStackElement = decodedStack[i];
-                    Assert.assertEquals(decodedStackElement.getClassLoaderName(), originalStackElement.getClassLoaderName());
-                    Assert.assertEquals(decodedStackElement.getModuleName(), originalStackElement.getModuleName());
-                    Assert.assertEquals(decodedStackElement.getClassName(), originalStackElement.getClassName());
-                    Assert.assertEquals(decodedStackElement.getMethodName(), originalStackElement.getMethodName());
-                    Assert.assertEquals(decodedStackElement.getFileName(), originalStackElement.getFileName());
-                    Assert.assertEquals(decodedStackElement.getLineNumber(), originalStackElement.getLineNumber());
+                    ValueAssertions.assertValueEquals(decodedStackElement.getClassLoaderName(), originalStackElement.getClassLoaderName());
+                    ValueAssertions.assertValueEquals(decodedStackElement.getModuleName(), originalStackElement.getModuleName());
+                    ValueAssertions.assertValueEquals(decodedStackElement.getClassName(), originalStackElement.getClassName());
+                    ValueAssertions.assertValueEquals(decodedStackElement.getMethodName(), originalStackElement.getMethodName());
+                    ValueAssertions.assertValueEquals(decodedStackElement.getFileName(), originalStackElement.getFileName());
+                    ValueAssertions.assertValueEquals(decodedStackElement.getLineNumber(), originalStackElement.getLineNumber());
                 }
                 original = original.getCause();
                 decoded = decoded.getCause();

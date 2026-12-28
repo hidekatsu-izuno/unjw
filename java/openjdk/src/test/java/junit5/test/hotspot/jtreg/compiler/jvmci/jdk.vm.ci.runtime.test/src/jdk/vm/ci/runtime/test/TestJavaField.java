@@ -43,8 +43,6 @@ import jdk.vm.ci.meta.ResolvedJavaType;
 import java.lang.reflect.Field;
 import java.util.Map;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 /**
  * Tests for {@link JavaField}.
@@ -56,7 +54,7 @@ public class TestJavaField extends FieldUniverse {
         for (Map.Entry<Field, ResolvedJavaField> e : fields.entrySet()) {
             String expected = e.getKey().getName();
             String actual = e.getValue().getName();
-            assertEquals(expected, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
         }
     }
 
@@ -67,7 +65,7 @@ public class TestJavaField extends FieldUniverse {
             ResolvedJavaField rf = e.getValue();
             JavaType expected = metaAccess.lookupJavaType(e.getKey().getType()).resolve(rf.getDeclaringClass());
             JavaType actual = rf.getType().resolve(rf.getDeclaringClass());
-            assertEquals(expected, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
         }
     }
 
@@ -76,7 +74,7 @@ public class TestJavaField extends FieldUniverse {
         for (Map.Entry<Field, ResolvedJavaField> e : fields.entrySet()) {
             JavaKind expected = metaAccess.lookupJavaType(e.getKey().getType()).getJavaKind();
             JavaKind actual = e.getValue().getJavaKind();
-            assertEquals(expected, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
         }
     }
 
@@ -85,7 +83,7 @@ public class TestJavaField extends FieldUniverse {
         for (Map.Entry<Field, ResolvedJavaField> e : fields.entrySet()) {
             Class<?> expected = e.getKey().getDeclaringClass();
             ResolvedJavaType actual = e.getValue().getDeclaringClass();
-            assertTrue(actual.equals(metaAccess.lookupJavaType(expected)));
+            org.junit.jupiter.api.Assertions.assertTrue(actual.equals(metaAccess.lookupJavaType(expected)));
         }
     }
 }

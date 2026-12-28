@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
@@ -64,9 +66,6 @@ import static java.lang.System.out;
 import static java.net.http.HttpResponse.BodyHandlers.ofFileDownload;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.StandardOpenOption.*;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 /*
  * @test
@@ -185,12 +184,12 @@ public class AsFileDownloadTest {
             String fileContents = new String(Files.readAllBytes(response.body()), UTF_8);
             out.println("Got body: " + fileContents);
 
-            assertEquals(response.statusCode(), 200);
-            assertEquals(body.getFileName().toString(), expectedFilename);
-            assertTrue(response.headers().firstValue("Content-Disposition").isPresent());
-            assertEquals(response.headers().firstValue("Content-Disposition").get(),
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(body.getFileName().toString(), expectedFilename);
+            Assertions.assertTrue(response.headers().firstValue("Content-Disposition").isPresent());
+            ValueAssertions.assertValueEquals(response.headers().firstValue("Content-Disposition").get(),
                     contentDispositionValue);
-            assertEquals(fileContents, "May the luck of the Irish be with you!");
+            ValueAssertions.assertValueEquals(fileContents, "May the luck of the Irish be with you!");
 
             if (!body.toAbsolutePath().startsWith(tempDir.toAbsolutePath())) {
                 System.out.println("Tempdir = " + tempDir.toAbsolutePath());
@@ -275,7 +274,7 @@ public class AsFileDownloadTest {
             BodyHandler bh = ofFileDownload(tempDir, CREATE, TRUNCATE_EXISTING, WRITE);
             try {
                 HttpResponse<Path> response = client.send(request, bh);
-                fail("UNEXPECTED response: " + response + ", path:" + response.body());
+                Assertions.fail("UNEXPECTED response: " + response + ", path:" + response.body());
             } catch (UncheckedIOException | IOException ioe) {
                 System.out.println("Caught expected: " + ioe);
             }
@@ -424,12 +423,12 @@ public class AsFileDownloadTest {
 
                 for (String name : List.of(headerName.toUpperCase(Locale.ROOT),
                                            headerName.toLowerCase(Locale.ROOT))) {
-                    assertTrue(headers.firstValue(name).isPresent());
-                    assertEquals(headers.firstValue(name).get(), headerValue.get(0));
-                    assertEquals(headers.allValues(name).size(), headerValue.size());
-                    assertEquals(headers.allValues(name), headerValue);
-                    assertEquals(headers.map().get(name).size(), headerValue.size());
-                    assertEquals(headers.map().get(name), headerValue);
+                    Assertions.assertTrue(headers.firstValue(name).isPresent());
+                    ValueAssertions.assertValueEquals(headers.firstValue(name).get(), headerValue.get(0));
+                    ValueAssertions.assertValueEquals(headers.allValues(name).size(), headerValue.size());
+                    ValueAssertions.assertValueEquals(headers.allValues(name), headerValue);
+                    ValueAssertions.assertValueEquals(headers.map().get(name).size(), headerValue.size());
+                    ValueAssertions.assertValueEquals(headers.map().get(name), headerValue);
                 }
             }
         } catch (Throwable t) {

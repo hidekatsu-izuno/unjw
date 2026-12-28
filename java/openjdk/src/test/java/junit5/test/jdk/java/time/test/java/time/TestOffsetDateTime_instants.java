@@ -59,8 +59,9 @@
  */
 package test.java.time;
 
-import static org.testng.Assert.assertEquals;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -85,14 +86,14 @@ public class TestOffsetDateTime_instants {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_ofInstant_nullInstant() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime.ofInstant((Instant) null, OFFSET_PONE);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_ofInstant_nullOffset() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Instant instant = Instant.ofEpochSecond(0L);
             OffsetDateTime.ofInstant(instant, (ZoneOffset) null);
         });
@@ -103,12 +104,12 @@ public class TestOffsetDateTime_instants {
         for (int i = 0; i < (24 * 60 * 60); i++) {
             Instant instant = Instant.ofEpochSecond(i);
             OffsetDateTime test = OffsetDateTime.ofInstant(instant, OFFSET_PONE);
-            assertEquals(test.getYear(), 1970);
-            assertEquals(test.getMonth(), Month.JANUARY);
-            assertEquals(test.getDayOfMonth(), 1 + (i >= 23 * 60 * 60 ? 1 : 0));
-            assertEquals(test.getHour(), ((i / (60 * 60)) + 1) % 24);
-            assertEquals(test.getMinute(), (i / 60) % 60);
-            assertEquals(test.getSecond(), i % 60);
+            ValueAssertions.assertValueEquals(test.getYear(), 1970);
+            ValueAssertions.assertValueEquals(test.getMonth(), Month.JANUARY);
+            ValueAssertions.assertValueEquals(test.getDayOfMonth(), 1 + (i >= 23 * 60 * 60 ? 1 : 0));
+            ValueAssertions.assertValueEquals(test.getHour(), ((i / (60 * 60)) + 1) % 24);
+            ValueAssertions.assertValueEquals(test.getMinute(), (i / 60) % 60);
+            ValueAssertions.assertValueEquals(test.getSecond(), i % 60);
         }
     }
 
@@ -119,7 +120,7 @@ public class TestOffsetDateTime_instants {
         for (long i = 0; i < 146097; i++) {
             Instant instant = Instant.ofEpochSecond(i * 24L * 60L * 60L);
             OffsetDateTime test = OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
-            assertEquals(test, expected);
+            ValueAssertions.assertValueEquals(test, expected);
             expected = expected.plusDays(1);
         }
     }
@@ -137,7 +138,7 @@ public class TestOffsetDateTime_instants {
 
     @org.junit.jupiter.api.Test
     public void factory_ofInstant_tooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             long days_0000_to_1970 = (146097 * 5) - (30 * 365 + 7);
             int year = Year.MIN_VALUE - 1;
             long days = (year * 365L + (year / 4 - year / 100 + year / 400)) - days_0000_to_1970;
@@ -153,7 +154,7 @@ public class TestOffsetDateTime_instants {
 
     @org.junit.jupiter.api.Test
     public void factory_ofInstant_tooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             long days_0000_to_1970 = (146097 * 5) - (30 * 365 + 7);
             long year = Year.MAX_VALUE + 1L;
             long days = (year * 365L + (year / 4 - year / 100 + year / 400)) - days_0000_to_1970;
@@ -170,14 +171,14 @@ public class TestOffsetDateTime_instants {
         long days = (year * 365L + (year / 4 - year / 100 + year / 400)) - days_0000_to_1970;
         Instant instant = Instant.ofEpochSecond(days * 24L * 60L * 60L - OFFSET_MIN.getTotalSeconds());
         OffsetDateTime test = OffsetDateTime.ofInstant(instant, OFFSET_MIN);
-        assertEquals(test.getYear(), Year.MIN_VALUE);
-        assertEquals(test.getMonth().getValue(), 1);
-        assertEquals(test.getDayOfMonth(), 1);
-        assertEquals(test.getOffset(), OFFSET_MIN);
-        assertEquals(test.getHour(), 0);
-        assertEquals(test.getMinute(), 0);
-        assertEquals(test.getSecond(), 0);
-        assertEquals(test.getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getYear(), Year.MIN_VALUE);
+        ValueAssertions.assertValueEquals(test.getMonth().getValue(), 1);
+        ValueAssertions.assertValueEquals(test.getDayOfMonth(), 1);
+        ValueAssertions.assertValueEquals(test.getOffset(), OFFSET_MIN);
+        ValueAssertions.assertValueEquals(test.getHour(), 0);
+        ValueAssertions.assertValueEquals(test.getMinute(), 0);
+        ValueAssertions.assertValueEquals(test.getSecond(), 0);
+        ValueAssertions.assertValueEquals(test.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
@@ -187,14 +188,14 @@ public class TestOffsetDateTime_instants {
         long days = (year * 365L + (year / 4 - year / 100 + year / 400)) - days_0000_to_1970;
         Instant instant = Instant.ofEpochSecond(days * 24L * 60L * 60L - OFFSET_MAX.getTotalSeconds());
         OffsetDateTime test = OffsetDateTime.ofInstant(instant, OFFSET_MAX);
-        assertEquals(test.getYear(), Year.MIN_VALUE);
-        assertEquals(test.getMonth().getValue(), 1);
-        assertEquals(test.getDayOfMonth(), 1);
-        assertEquals(test.getOffset(), OFFSET_MAX);
-        assertEquals(test.getHour(), 0);
-        assertEquals(test.getMinute(), 0);
-        assertEquals(test.getSecond(), 0);
-        assertEquals(test.getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getYear(), Year.MIN_VALUE);
+        ValueAssertions.assertValueEquals(test.getMonth().getValue(), 1);
+        ValueAssertions.assertValueEquals(test.getDayOfMonth(), 1);
+        ValueAssertions.assertValueEquals(test.getOffset(), OFFSET_MAX);
+        ValueAssertions.assertValueEquals(test.getHour(), 0);
+        ValueAssertions.assertValueEquals(test.getMinute(), 0);
+        ValueAssertions.assertValueEquals(test.getSecond(), 0);
+        ValueAssertions.assertValueEquals(test.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
@@ -204,14 +205,14 @@ public class TestOffsetDateTime_instants {
         long days = (year * 365L + (year / 4 - year / 100 + year / 400)) + 365 - days_0000_to_1970;
         Instant instant = Instant.ofEpochSecond((days + 1) * 24L * 60L * 60L - 1 - OFFSET_MIN.getTotalSeconds());
         OffsetDateTime test = OffsetDateTime.ofInstant(instant, OFFSET_MIN);
-        assertEquals(test.getYear(), Year.MAX_VALUE);
-        assertEquals(test.getMonth().getValue(), 12);
-        assertEquals(test.getDayOfMonth(), 31);
-        assertEquals(test.getOffset(), OFFSET_MIN);
-        assertEquals(test.getHour(), 23);
-        assertEquals(test.getMinute(), 59);
-        assertEquals(test.getSecond(), 59);
-        assertEquals(test.getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getYear(), Year.MAX_VALUE);
+        ValueAssertions.assertValueEquals(test.getMonth().getValue(), 12);
+        ValueAssertions.assertValueEquals(test.getDayOfMonth(), 31);
+        ValueAssertions.assertValueEquals(test.getOffset(), OFFSET_MIN);
+        ValueAssertions.assertValueEquals(test.getHour(), 23);
+        ValueAssertions.assertValueEquals(test.getMinute(), 59);
+        ValueAssertions.assertValueEquals(test.getSecond(), 59);
+        ValueAssertions.assertValueEquals(test.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
@@ -221,20 +222,20 @@ public class TestOffsetDateTime_instants {
         long days = (year * 365L + (year / 4 - year / 100 + year / 400)) + 365 - days_0000_to_1970;
         Instant instant = Instant.ofEpochSecond((days + 1) * 24L * 60L * 60L - 1 - OFFSET_MAX.getTotalSeconds());
         OffsetDateTime test = OffsetDateTime.ofInstant(instant, OFFSET_MAX);
-        assertEquals(test.getYear(), Year.MAX_VALUE);
-        assertEquals(test.getMonth().getValue(), 12);
-        assertEquals(test.getDayOfMonth(), 31);
-        assertEquals(test.getOffset(), OFFSET_MAX);
-        assertEquals(test.getHour(), 23);
-        assertEquals(test.getMinute(), 59);
-        assertEquals(test.getSecond(), 59);
-        assertEquals(test.getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getYear(), Year.MAX_VALUE);
+        ValueAssertions.assertValueEquals(test.getMonth().getValue(), 12);
+        ValueAssertions.assertValueEquals(test.getDayOfMonth(), 31);
+        ValueAssertions.assertValueEquals(test.getOffset(), OFFSET_MAX);
+        ValueAssertions.assertValueEquals(test.getHour(), 23);
+        ValueAssertions.assertValueEquals(test.getMinute(), 59);
+        ValueAssertions.assertValueEquals(test.getSecond(), 59);
+        ValueAssertions.assertValueEquals(test.getNano(), 0);
     }
 
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_ofInstant_maxInstantWithMaxOffset() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant instant = Instant.ofEpochSecond(Long.MAX_VALUE);
             OffsetDateTime.ofInstant(instant, OFFSET_MAX);
         });
@@ -242,7 +243,7 @@ public class TestOffsetDateTime_instants {
 
     @org.junit.jupiter.api.Test
     public void factory_ofInstant_maxInstantWithMinOffset() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant instant = Instant.ofEpochSecond(Long.MAX_VALUE);
             OffsetDateTime.ofInstant(instant, OFFSET_MIN);
         });
@@ -262,7 +263,7 @@ public class TestOffsetDateTime_instants {
             Instant instant = Instant.ofEpochSecond(i * 24L * 60L * 60L);
             try {
                 OffsetDateTime test = OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
-                assertEquals(test, expected);
+                ValueAssertions.assertValueEquals(test, expected);
                 if (expected.toLocalDate().equals(maxDate) == false) {
                     expected = expected.plusDays(1);
                 }
@@ -307,71 +308,71 @@ public class TestOffsetDateTime_instants {
     public void test_toInstant_19700101() {
         OffsetDateTime dt = OffsetDateTime.of(LocalDate.of(1970, 1, 1), LocalTime.of(0, 0, 0, 0), ZoneOffset.UTC);
         Instant test = dt.toInstant();
-        assertEquals(test.getEpochSecond(), 0);
-        assertEquals(test.getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getEpochSecond(), 0);
+        ValueAssertions.assertValueEquals(test.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toInstant_19700101_oneNano() {
         OffsetDateTime dt = OffsetDateTime.of(LocalDate.of(1970, 1, 1), LocalTime.of(0, 0, 0, 1), ZoneOffset.UTC);
         Instant test = dt.toInstant();
-        assertEquals(test.getEpochSecond(), 0);
-        assertEquals(test.getNano(), 1);
+        ValueAssertions.assertValueEquals(test.getEpochSecond(), 0);
+        ValueAssertions.assertValueEquals(test.getNano(), 1);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toInstant_19700101_minusOneNano() {
         OffsetDateTime dt = OffsetDateTime.of(LocalDate.of(1969, 12, 31), LocalTime.of(23, 59, 59, 999999999), ZoneOffset.UTC);
         Instant test = dt.toInstant();
-        assertEquals(test.getEpochSecond(), -1);
-        assertEquals(test.getNano(), 999999999);
+        ValueAssertions.assertValueEquals(test.getEpochSecond(), -1);
+        ValueAssertions.assertValueEquals(test.getNano(), 999999999);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toInstant_19700102() {
         OffsetDateTime dt = OffsetDateTime.of(LocalDate.of(1970, 1, 2), LocalTime.of(0, 0, 0, 0), ZoneOffset.UTC);
         Instant test = dt.toInstant();
-        assertEquals(test.getEpochSecond(), 24L * 60L * 60L);
-        assertEquals(test.getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getEpochSecond(), 24L * 60L * 60L);
+        ValueAssertions.assertValueEquals(test.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toInstant_19691231() {
         OffsetDateTime dt = OffsetDateTime.of(LocalDate.of(1969, 12, 31), LocalTime.of(0, 0, 0, 0), ZoneOffset.UTC);
         Instant test = dt.toInstant();
-        assertEquals(test.getEpochSecond(), -24L * 60L * 60L);
-        assertEquals(test.getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getEpochSecond(), -24L * 60L * 60L);
+        ValueAssertions.assertValueEquals(test.getNano(), 0);
     }
 
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_toEpochSecond_19700101() {
         OffsetDateTime dt = OffsetDateTime.of(LocalDate.of(1970, 1, 1), LocalTime.of(0, 0, 0, 0), ZoneOffset.UTC);
-        assertEquals(dt.toEpochSecond(), 0);
+        ValueAssertions.assertValueEquals(dt.toEpochSecond(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toEpochSecond_19700101_oneNano() {
         OffsetDateTime dt = OffsetDateTime.of(LocalDate.of(1970, 1, 1), LocalTime.of( 0, 0, 0, 1), ZoneOffset.UTC);
-        assertEquals(dt.toEpochSecond(), 0);
+        ValueAssertions.assertValueEquals(dt.toEpochSecond(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toEpochSecond_19700101_minusOneNano() {
         OffsetDateTime dt = OffsetDateTime.of(LocalDate.of(1969, 12, 31), LocalTime.of(23, 59, 59, 999999999), ZoneOffset.UTC);
-        assertEquals(dt.toEpochSecond(), -1);
+        ValueAssertions.assertValueEquals(dt.toEpochSecond(), -1);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toEpochSecond_19700102() {
         OffsetDateTime dt = OffsetDateTime.of(LocalDate.of(1970, 1, 2), LocalTime.of(0, 0, 0, 0), ZoneOffset.UTC);
-        assertEquals(dt.toEpochSecond(), 24L * 60L * 60L);
+        ValueAssertions.assertValueEquals(dt.toEpochSecond(), 24L * 60L * 60L);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toEpochSecond_19691231() {
         OffsetDateTime dt = OffsetDateTime.of(LocalDate.of(1969, 12, 31), LocalTime.of(0, 0, 0, 0), ZoneOffset.UTC);
-        assertEquals(dt.toEpochSecond(), -24L * 60L * 60L);
+        ValueAssertions.assertValueEquals(dt.toEpochSecond(), -24L * 60L * 60L);
     }
 
 }

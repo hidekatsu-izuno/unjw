@@ -28,6 +28,8 @@
  * @run testng Basic
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.InputStream;
 import java.io.IOError;
 import java.io.IOException;
@@ -53,11 +55,6 @@ import java.util.stream.Stream;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertFalse;
 
 /**
  * Basic tests for jrt:/ file system provider.
@@ -108,15 +105,15 @@ public class Basic {
 
     // Checks that the given FileSystem is a jrt file system.
     private void checkFileSystem(FileSystem fs) {
-        assertTrue(fs.provider().getScheme().equalsIgnoreCase("jrt"));
-        assertTrue(fs.isOpen());
-        assertTrue(fs.isReadOnly());
-        assertEquals(fs.getSeparator(), "/");
+        Assertions.assertTrue(fs.provider().getScheme().equalsIgnoreCase("jrt"));
+        Assertions.assertTrue(fs.isOpen());
+        Assertions.assertTrue(fs.isReadOnly());
+        ValueAssertions.assertValueEquals(fs.getSeparator(), "/");
 
         // one root
         Iterator<Path> roots = fs.getRootDirectories().iterator();
-        assertTrue(roots.next().toString().equals("/"));
-        assertFalse(roots.hasNext());
+        Assertions.assertTrue(roots.next().toString().equals("/"));
+        Assertions.assertFalse(roots.hasNext());
     }
 
     @org.junit.jupiter.api.Test
@@ -125,12 +122,12 @@ public class Basic {
         checkFileSystem(fs);
 
         // getFileSystem should return the same object each time
-        assertTrue(fs == FileSystems.getFileSystem(URI.create("jrt:/")));
+        Assertions.assertTrue(fs == FileSystems.getFileSystem(URI.create("jrt:/")));
     }
 
     @org.junit.jupiter.api.Test
     public void testCloseFileSystem() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             FileSystem fs = FileSystems.getFileSystem(URI.create("jrt:/"));
             fs.close(); // should throw UOE
         });
@@ -142,7 +139,7 @@ public class Basic {
         Map<String, ?> env = Collections.emptyMap();
         try (FileSystem fs = FileSystems.newFileSystem(URI.create("jrt:/"), env)) {
             checkFileSystem(fs);
-            assertTrue(fs != theFileSystem);
+            Assertions.assertTrue(fs != theFileSystem);
         }
     }
 
@@ -161,7 +158,7 @@ public class Basic {
         try (FileSystem fs = FileSystems.newFileSystem(URI.create("jrt:/"), env)) {
             checkFileSystem(fs);
             // jrt-fs.jar classes are loaded by another (non-boot) loader in this case
-            assertNotNull(fs.provider().getClass().getClassLoader());
+            Assertions.assertNotNull(fs.provider().getClass().getClassLoader());
         }
     }
 
@@ -186,13 +183,13 @@ public class Basic {
         FileSystem fs = selectFileSystem(theDefault);
         Path classFile = fs.getPath(path);
 
-        assertTrue(Files.isRegularFile(classFile));
-        assertTrue(Files.size(classFile) > 0L);
+        Assertions.assertTrue(Files.isRegularFile(classFile));
+        Assertions.assertTrue(Files.size(classFile) > 0L);
 
         // check magic number
         try (InputStream in = Files.newInputStream(classFile)) {
             int magic = new DataInputStream(in).readInt();
-            assertEquals(magic, 0xCAFEBABE);
+            ValueAssertions.assertValueEquals(magic, 0xCAFEBABE);
         }
     }
 
@@ -239,14 +236,14 @@ public class Basic {
         FileSystem fs = selectFileSystem(theDefault);
         Path dir = fs.getPath(path);
 
-        assertTrue(Files.isDirectory(dir));
+        Assertions.assertTrue(Files.isDirectory(dir));
 
         // directory should not be empty
         try (Stream<Path> stream = Files.list(dir)) {
-            assertTrue(stream.count() > 0L);
+            Assertions.assertTrue(stream.count() > 0L);
         }
         try (Stream<Path> stream = Files.walk(dir)) {
-            assertTrue(stream.count() > 0L);
+            Assertions.assertTrue(stream.count() > 0L);
         }
     }
 
@@ -275,7 +272,7 @@ public class Basic {
         Path dir = fs.getPath(path);
 
         // These directories should not be there at top level
-        assertTrue(Files.notExists(dir));
+        Assertions.assertTrue(Files.notExists(dir));
     }
 
     /**
@@ -292,21 +289,21 @@ public class Basic {
                 try {
                     u = path.toUri();
                 } catch (IOError e) {
-                    assertFalse(pathStr.startsWith("/modules"));
+                    Assertions.assertFalse(pathStr.startsWith("/modules"));
                     return;
                 }
 
-                assertTrue(u.getScheme().equalsIgnoreCase("jrt"));
-                assertFalse(u.isOpaque());
-                assertTrue(u.getAuthority() == null);
+                Assertions.assertTrue(u.getScheme().equalsIgnoreCase("jrt"));
+                Assertions.assertFalse(u.isOpaque());
+                Assertions.assertTrue(u.getAuthority() == null);
 
                 pathStr = pathStr.substring("/modules".length());
                 if (pathStr.isEmpty()) {
                     pathStr = "/";
                 }
-                assertEquals(u.getPath(), pathStr);
+                ValueAssertions.assertValueEquals(u.getPath(), pathStr);
                 Path p = Paths.get(u);
-                assertEquals(p, path);
+                ValueAssertions.assertValueEquals(p, path);
             });
         }
     }
@@ -316,7 +313,7 @@ public class Basic {
     public void testPathToURIConversion() throws Exception {
         var uri = URI.create("jrt:/java.base/module-info.class");
         var path = Path.of(uri);
-        assertTrue(Files.exists(path));
+        Assertions.assertTrue(Files.exists(path));
 
         uri = URI.create("jrt:/java.base/../java.base/module-info.class");
         boolean seenIAE = false;
@@ -325,11 +322,11 @@ public class Basic {
         } catch (IllegalArgumentException iaExp) {
             seenIAE = true;
         }
-        assertTrue(seenIAE);
+        Assertions.assertTrue(seenIAE);
 
         // check round-trip
         var jrtfs = FileSystems.getFileSystem(URI.create("jrt:/"));
-        assertTrue(Files.exists(jrtfs.getPath(path.toString())));
+        Assertions.assertTrue(Files.exists(jrtfs.getPath(path.toString())));
 
         path = jrtfs.getPath("/modules/../modules/java.base/");
         boolean seenIOError = false;
@@ -338,7 +335,7 @@ public class Basic {
         } catch (IOError ioError) {
             seenIOError = true;
         }
-        assertTrue(seenIOError);
+        Assertions.assertTrue(seenIOError);
     }
 
     @org.junit.jupiter.api.Test
@@ -348,7 +345,7 @@ public class Basic {
         // check that directory names do not have trailing '/' char
         try (Stream<Path> stream = Files.walk(top)) {
             stream.skip(1).filter(Files::isDirectory).forEach(path -> {
-                assertFalse(path.toString().endsWith("/"));
+                Assertions.assertFalse(path.toString().endsWith("/"));
             });
         }
     }
@@ -373,7 +370,7 @@ public class Basic {
         Path base = fs.getPath(dir);
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(base)) {
             for (Path entry: stream) {
-                assertTrue( entry.getParent().equals(base),
+                Assertions.assertTrue( entry.getParent().equals(base),
                     base.toString() + "-> " + entry.toString() );
             }
         }
@@ -397,7 +394,7 @@ public class Basic {
         try (DirectoryStream<Path> stream =
                 Files.newDirectoryStream(base, p->!p.toString().endsWith(filter))) {
             for (Path entry: stream) {
-                assertFalse(entry.toString().contains(filter),
+                Assertions.assertFalse(entry.toString().contains(filter),
                     "filtered path seen: " + filter);
             }
         }
@@ -413,7 +410,7 @@ public class Basic {
             }
         }
 
-        assertTrue(seen, "even without filter " + filter + " is missing");
+        Assertions.assertTrue(seen, "even without filter " + filter + " is missing");
     }
 
     
@@ -440,7 +437,7 @@ public class Basic {
         Path base = fs.getPath(dir);
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(base, filter)) {
             for (Path entry: stream) {
-                assertTrue(filter.accept(entry), "filtered path seen: " + name);
+                Assertions.assertTrue(filter.accept(entry), "filtered path seen: " + name);
             }
         }
 
@@ -455,7 +452,7 @@ public class Basic {
             }
         }
 
-        assertTrue(seen, "even without filter " + name + " is missing");
+        Assertions.assertTrue(seen, "even without filter " + name + " is missing");
     }
 
     @org.junit.jupiter.api.Test
@@ -481,7 +478,7 @@ public class Basic {
             Path path1 = itr.next();
             // missing second hasNext call
             Path path2 = itr.next();
-            assertNotEquals(path1, path2);
+            ValueAssertions.assertValueNotEquals(path1, path2);
         }
 
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, filter)) {
@@ -489,7 +486,7 @@ public class Basic {
             // no hasNext calls at all
             Path path1 = itr.next();
             Path path2 = itr.next();
-            assertNotEquals(path1, path2);
+            ValueAssertions.assertValueNotEquals(path1, path2);
         }
 
         int numEntries = 0;
@@ -521,7 +518,7 @@ public class Basic {
                 itr.next();
             }
             // exactly count number of entries!
-            assertFalse(itr.hasNext());
+            Assertions.assertFalse(itr.hasNext());
         }
     }
 
@@ -545,7 +542,7 @@ public class Basic {
     @org.junit.jupiter.params.provider.MethodSource("hiddenPaths")
     public void testHiddenPathsNotExposed(String path) throws Exception {
         FileSystem fs = FileSystems.getFileSystem(URI.create("jrt:/"));
-        assertTrue(Files.notExists(fs.getPath(path)), path + " should not exist");
+        Assertions.assertTrue(Files.notExists(fs.getPath(path)), path + " should not exist");
     }
 
     
@@ -575,8 +572,8 @@ public class Basic {
         FileSystem fs = FileSystems.getFileSystem(URI.create("jrt:/"));
         PathMatcher pm = fs.getPathMatcher("glob:" + pattern);
         Path p = fs.getPath(path);
-        assertTrue(Files.exists(p), path);
-        assertTrue(!(pm.matches(p) ^ expectMatch),
+        Assertions.assertTrue(Files.exists(p), path);
+        Assertions.assertTrue(!(pm.matches(p) ^ expectMatch),
             p + (expectMatch? " should match " : " should not match ") +
             pattern);
     }
@@ -608,8 +605,8 @@ public class Basic {
         FileSystem fs = FileSystems.getFileSystem(URI.create("jrt:/"));
         PathMatcher pm = fs.getPathMatcher("regex:" + pattern);
         Path p = fs.getPath(path);
-        assertTrue(Files.exists(p), path);
-        assertTrue(!(pm.matches(p) ^ expectMatch),
+        Assertions.assertTrue(Files.exists(p), path);
+        Assertions.assertTrue(!(pm.matches(p) ^ expectMatch),
             p + (expectMatch? " should match " : " should not match ") +
             pattern);
     }
@@ -617,8 +614,8 @@ public class Basic {
     @org.junit.jupiter.api.Test
     public void testPackagesAndModules() throws Exception {
         FileSystem fs = FileSystems.getFileSystem(URI.create("jrt:/"));
-        assertTrue(Files.isDirectory(fs.getPath("/packages")));
-        assertTrue(Files.isDirectory(fs.getPath("/modules")));
+        Assertions.assertTrue(Files.isDirectory(fs.getPath("/packages")));
+        Assertions.assertTrue(Files.isDirectory(fs.getPath("/modules")));
     }
 
     
@@ -634,7 +631,7 @@ public class Basic {
     @org.junit.jupiter.params.provider.MethodSource("packagesSubDirs")
     public void testPackagesSubDirs(String pkg) throws Exception {
         FileSystem fs = FileSystems.getFileSystem(URI.create("jrt:/"));
-        assertTrue(Files.isDirectory(fs.getPath("/packages/" + pkg)),
+        Assertions.assertTrue(Files.isDirectory(fs.getPath("/packages/" + pkg)),
             pkg + " missing");
     }
 
@@ -660,10 +657,10 @@ public class Basic {
     public void testPackagesLinks(String link) throws Exception {
         FileSystem fs = FileSystems.getFileSystem(URI.create("jrt:/"));
         Path path = fs.getPath(link);
-        assertTrue(Files.exists(path), link + " missing");
-        assertTrue(Files.isSymbolicLink(path), path + " is not a link");
+        Assertions.assertTrue(Files.exists(path), link + " missing");
+        Assertions.assertTrue(Files.isSymbolicLink(path), path + " is not a link");
         path = Files.readSymbolicLink(path);
-        assertEquals(path.toString(), "/modules" + link.substring(link.lastIndexOf("/")));
+        ValueAssertions.assertValueEquals(path.toString(), "/modules" + link.substring(link.lastIndexOf("/")));
     }
 
     
@@ -679,8 +676,8 @@ public class Basic {
     public void testModulesSubDirs(String module) throws Exception {
         FileSystem fs = FileSystems.getFileSystem(URI.create("jrt:/"));
         Path path = fs.getPath("/modules/" + module);
-        assertTrue(Files.isDirectory(path), module + " missing");
-        assertTrue(!Files.isSymbolicLink(path), path + " is a link");
+        Assertions.assertTrue(Files.isDirectory(path), module + " missing");
+        Assertions.assertTrue(!Files.isSymbolicLink(path), path + " is a link");
     }
 
     
@@ -698,15 +695,15 @@ public class Basic {
     public void testLinkChases(String link) throws Exception {
         FileSystem fs = FileSystems.getFileSystem(URI.create("jrt:/"));
         Path path = fs.getPath(link);
-        assertTrue(Files.exists(path), link);
+        Assertions.assertTrue(Files.exists(path), link);
     }
 
     @org.junit.jupiter.api.Test
     public void testSymlinkDirList() throws Exception {
         FileSystem fs = FileSystems.getFileSystem(URI.create("jrt:/"));
         Path path = fs.getPath("/packages/java.lang/java.base");
-        assertTrue(Files.isSymbolicLink(path));
-        assertTrue(Files.isDirectory(path));
+        Assertions.assertTrue(Files.isSymbolicLink(path));
+        Assertions.assertTrue(Files.isDirectory(path));
 
         boolean javaSeen = false, javaxSeen = false;
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(path)) {
@@ -719,8 +716,8 @@ public class Basic {
                 }
             }
         }
-        assertTrue(javaSeen);
-        assertTrue(javaxSeen);
+        Assertions.assertTrue(javaSeen);
+        Assertions.assertTrue(javaxSeen);
     }
 
     @org.junit.jupiter.api.Test
@@ -729,12 +726,12 @@ public class Basic {
         InvalidPathException ipe = null;
         try {
             boolean res = Files.exists(fs.getPath("/packages/\ud834\udd7b"));
-            assertFalse(res);
+            Assertions.assertFalse(res);
             return;
         } catch (InvalidPathException e) {
             ipe = e;
         }
-        assertTrue(ipe != null);
+        Assertions.assertTrue(ipe != null);
     }
 
     
@@ -769,8 +766,8 @@ public class Basic {
             }
         }
 
-        assertTrue(childCount != 0);
-        assertEquals(dirPrefixOkayCount, childCount);
+        Assertions.assertTrue(childCount != 0);
+        ValueAssertions.assertValueEquals(dirPrefixOkayCount, childCount);
     }
 
     @org.junit.jupiter.api.Test
@@ -779,7 +776,7 @@ public class Basic {
         FileSystem fs = FileSystems.getFileSystem(URI.create("jrt:/"));
         Path classFile = fs.getPath(path);
 
-        assertTrue(Files.size(classFile) > 0L);
+        Assertions.assertTrue(Files.size(classFile) > 0L);
     }
 
     // @bug 8266291: (jrtfs) Calling Files.exists may break the JRT filesystem
@@ -789,7 +786,7 @@ public class Basic {
         boolean wasDirectory = Files.isDirectory(p);
         Path m = p.resolve("modules");
         Files.exists(m);
-        assertTrue(wasDirectory == Files.isDirectory(p));
+        Assertions.assertTrue(wasDirectory == Files.isDirectory(p));
     }
 
     
@@ -802,7 +799,7 @@ public class Basic {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("badSyntaxAndPattern")
     public void badSyntaxAndPatternTest(String syntaxAndPattern) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             FileSystem fs = FileSystems.getFileSystem(URI.create("jrt:/"));
             PathMatcher pm = fs.getPathMatcher(syntaxAndPattern);
         });

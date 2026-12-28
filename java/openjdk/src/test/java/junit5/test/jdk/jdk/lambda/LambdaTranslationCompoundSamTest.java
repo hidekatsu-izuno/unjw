@@ -23,7 +23,6 @@
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /**
  * LambdaTranslationCompoundSamTest
@@ -67,10 +66,10 @@ public class LambdaTranslationCompoundSamTest {
 
         Target<Integer> tb = (Integer i) -> { result[0] = i+1; };
         tb.accept((Integer) 3);
-        assertEquals(4, result[0]);
+        openjdk.ValueAssertions.assertValueEquals(4, result[0]);
 
         Target.OfInt ti = (int i) -> { result[1] = i+1; };
         ti.accept(7);
-        assertEquals(8, result[1]);
+        openjdk.ValueAssertions.assertValueEquals(8, result[1]);
     }
 }

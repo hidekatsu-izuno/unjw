@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -40,7 +42,6 @@ import java.util.concurrent.atomic.AtomicLong;
 
 
 
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -106,7 +107,7 @@ public class HttpResponseInputStreamTest {
 
                 }
                 System.out.println("Calling onError...");
-                isb.onError(new TestException());
+                isb.onError(new AssertionError());
             }
         };
 
@@ -196,22 +197,22 @@ public class HttpResponseInputStreamTest {
         Throwable ex;
 
         // len == 0
-        assertEquals(is.read(new byte[16], 0, 0), 0);
-        assertEquals(is.read(new byte[16], 16, 0), 0);
+        ValueAssertions.assertValueEquals(is.read(new byte[16], 0, 0), 0);
+        ValueAssertions.assertValueEquals(is.read(new byte[16], 16, 0), 0);
 
         // index == -1
-        ex = expectThrows(OOB, () -> is.read(new byte[16], -1, 10));
+        ex = Assertions.assertThrows(OOB, () -> is.read(new byte[16], -1, 10));
         System.out.println("OutOfBoundsException thrown as expected: " + ex);
 
         // large offset
-        ex = expectThrows(OOB, () -> is.read(new byte[16], 17, 10));
+        ex = Assertions.assertThrows(OOB, () -> is.read(new byte[16], 17, 10));
         System.out.println("OutOfBoundsException thrown as expected: " + ex);
 
-        ex = expectThrows(OOB, () -> is.read(new byte[16], 10, 10));
+        ex = Assertions.assertThrows(OOB, () -> is.read(new byte[16], 10, 10));
         System.out.println("OutOfBoundsException thrown as expected: " + ex);
 
         // null value
-        ex = expectThrows(NPE, () -> is.read(null, 0, 10));
+        ex = Assertions.assertThrows(NPE, () -> is.read(null, 0, 10));
         System.out.println("NullPointerException thrown as expected: " + ex);
     }
 

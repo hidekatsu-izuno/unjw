@@ -27,6 +27,8 @@
  * @run testng/othervm -Dtest.map.collisions.shortrun=true Collisions
  * @summary Ensure Maps behave well with lots of hashCode() collisions.
  */
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.BitSet;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
@@ -34,10 +36,6 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
 
 public class Collisions extends MapWithCollisionsProviders {
 
@@ -49,27 +47,27 @@ public class Collisions extends MapWithCollisionsProviders {
 
         BitSet all = new BitSet(mapSize);
         for (Map.Entry<IntKey, IntKey> each : map.entrySet()) {
-            assertFalse(all.get(each.getKey().getValue()), "Iteration: key already seen");
+            Assertions.assertFalse(all.get(each.getKey().getValue()), "Iteration: key already seen");
             all.set(each.getKey().getValue());
         }
 
         all.flip(0, mapSize);
-        assertTrue(all.isEmpty(), "Iteration: some keys not visited");
+        Assertions.assertTrue(all.isEmpty(), "Iteration: some keys not visited");
 
         for (IntKey each : map.keySet()) {
-            assertFalse(all.get(each.getValue()), "Iteration: key already seen");
+            Assertions.assertFalse(all.get(each.getValue()), "Iteration: key already seen");
             all.set(each.getValue());
         }
 
         all.flip(0, mapSize);
-        assertTrue(all.isEmpty(), "Iteration: some keys not visited");
+        Assertions.assertTrue(all.isEmpty(), "Iteration: some keys not visited");
 
         int count = 0;
         for (IntKey each : map.values()) {
             count++;
         }
 
-        assertEquals(map.size(), count,
+        ValueAssertions.assertValueEquals(map.size(), count,
                 String.format("Iteration: value count matches size m%d != c%d", map.size(), count));
     }
 
@@ -84,29 +82,29 @@ public class Collisions extends MapWithCollisionsProviders {
             String key = each.getKey();
             boolean longKey = key.length() > 5;
             int index = key.hashCode() + (longKey ? mapSize / 2 : 0);
-            assertFalse(all.get(index), "key already seen");
+            Assertions.assertFalse(all.get(index), "key already seen");
             all.set(index);
         }
 
         all.flip(0, mapSize);
-        assertTrue(all.isEmpty(), "some keys not visited");
+        Assertions.assertTrue(all.isEmpty(), "some keys not visited");
 
         for (String each : map.keySet()) {
             boolean longKey = each.length() > 5;
             int index = each.hashCode() + (longKey ? mapSize / 2 : 0);
-            assertFalse(all.get(index), "key already seen");
+            Assertions.assertFalse(all.get(index), "key already seen");
             all.set(index);
         }
 
         all.flip(0, mapSize);
-        assertTrue(all.isEmpty(), "some keys not visited");
+        Assertions.assertTrue(all.isEmpty(), "some keys not visited");
 
         int count = 0;
         for (String each : map.values()) {
             count++;
         }
 
-        assertEquals(map.size(), mapSize,
+        ValueAssertions.assertValueEquals(map.size(), mapSize,
                 String.format("value count matches size m%d != k%d", map.size(), mapSize));
     }
 
@@ -118,11 +116,11 @@ public class Collisions extends MapWithCollisionsProviders {
 
         for (int i = 0; i < keys.length; i++) {
             Object each = keys[i];
-            assertNotNull(map.remove(each),
+            Assertions.assertNotNull(map.remove(each),
                     String.format("remove: %s[%d]%s", desc, i, each));
         }
 
-        assertTrue(map.size() == 0 && map.isEmpty(),
+        Assertions.assertTrue(map.size() == 0 && map.isEmpty(),
                 String.format("remove: map empty. size=%d", map.size()));
     }
 
@@ -135,10 +133,10 @@ public class Collisions extends MapWithCollisionsProviders {
         while (each.hasNext()) {
             Object t = each.next();
             each.remove();
-            assertFalse(map.containsKey(t), String.format("not removed: %s", each));
+            Assertions.assertFalse(map.containsKey(t), String.format("not removed: %s", each));
         }
 
-        assertTrue(map.size() == 0 && map.isEmpty(),
+        Assertions.assertTrue(map.size() == 0 && map.isEmpty(),
                 String.format("remove: map empty. size=%d", map.size()));
     }
 
@@ -151,10 +149,10 @@ public class Collisions extends MapWithCollisionsProviders {
         while (each.hasNext()) {
             Object t = each.next();
             each.remove();
-            assertFalse(map.containsValue(t), String.format("not removed: %s", each));
+            Assertions.assertFalse(map.containsValue(t), String.format("not removed: %s", each));
         }
 
-        assertTrue(map.size() == 0 && map.isEmpty(),
+        Assertions.assertTrue(map.size() == 0 && map.isEmpty(),
                 String.format("remove: map empty. size=%d", map.size()));
     }
 
@@ -169,15 +167,15 @@ public class Collisions extends MapWithCollisionsProviders {
             Object key = t.getKey();
             Object value = t.getValue();
             each.remove();
-            assertTrue((map instanceof IdentityHashMap) || !map.entrySet().contains(t),
+            Assertions.assertTrue((map instanceof IdentityHashMap) || !map.entrySet().contains(t),
                     String.format("not removed: %s", each));
-            assertFalse(map.containsKey(key),
+            Assertions.assertFalse(map.containsKey(key),
                     String.format("not removed: %s", each));
-            assertFalse(map.containsValue(value),
+            Assertions.assertFalse(map.containsValue(value),
                     String.format("not removed: %s", each));
         }
 
-        assertTrue(map.size() == 0 && map.isEmpty(),
+        Assertions.assertTrue(map.size() == 0 && map.isEmpty(),
                 String.format("remove: map empty. size=%d", map.size()));
     }
 

@@ -45,7 +45,6 @@ import jdk.vm.ci.hotspot.HotSpotCodeCacheProvider;
 import jdk.vm.ci.meta.JavaKind;
 import jdk.vm.ci.meta.JavaValue;
 import jdk.vm.ci.meta.ResolvedJavaMethod;
-import org.junit.Assert;
 
 
 public class InterpreterFrameSizeTest extends CodeInstallationTest {
@@ -62,7 +61,7 @@ public class InterpreterFrameSizeTest extends CodeInstallationTest {
             // Threw NPE as expected.
             return;
         }
-        Assert.fail("expected NullPointerException");
+        org.junit.jupiter.api.Assertions.fail("expected NullPointerException");
     }
 
     @org.junit.jupiter.api.Test
@@ -77,7 +76,7 @@ public class InterpreterFrameSizeTest extends CodeInstallationTest {
         BytecodeFrame frame = new BytecodeFrame(null, resolvedMethod, bci, false, false, values, slotKinds, numLocals, numStack, 0);
         int size = hotspotCodeCache().interpreterFrameSize(frame);
         if (size <= 0) {
-            Assert.fail("expected non-zero result");
+            org.junit.jupiter.api.Assertions.fail("expected non-zero result");
         }
     }
 }

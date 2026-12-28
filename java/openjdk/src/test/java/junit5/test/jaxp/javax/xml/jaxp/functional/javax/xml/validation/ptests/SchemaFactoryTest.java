@@ -22,15 +22,10 @@
  */
 package javax.xml.validation.ptests;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static javax.xml.XMLConstants.W3C_XML_SCHEMA_NS_URI;
 import static javax.xml.validation.ptests.ValidationTestConst.XML_DIR;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotSame;
-import static org.testng.Assert.assertEquals;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -80,7 +75,7 @@ public class SchemaFactoryTest {
     @org.junit.jupiter.api.BeforeAll
     public void setup() throws SAXException, IOException, ParserConfigurationException {
         sf = newSchemaFactory();
-        assertNotNull(sf);
+        Assertions.assertNotNull(sf);
 
         ifac = XMLInputFactory.newInstance();
 
@@ -112,13 +107,13 @@ public class SchemaFactoryTest {
     public void testDefaultInstance() throws Exception {
         SchemaFactory sf1 = SchemaFactory.newDefaultInstance();
         SchemaFactory sf2 = SchemaFactory.newInstance(W3C_XML_SCHEMA_NS_URI);
-        assertNotSame(sf1, sf2, "same instance returned:");
-        assertSame(sf1.getClass(), sf2.getClass(),
+        Assertions.assertNotSame(sf1, sf2, "same instance returned:");
+        Assertions.assertSame(sf1.getClass(), sf2.getClass(),
                   "unexpected class mismatch for newDefaultInstance():");
-        assertEquals(sf1.getClass().getName(), DEFAULT_IMPL_CLASS);
-        assertTrue(sf1.isSchemaLanguageSupported(W3C_XML_SCHEMA_NS_URI),
+        ValueAssertions.assertValueEquals(sf1.getClass().getName(), DEFAULT_IMPL_CLASS);
+        Assertions.assertTrue(sf1.isSchemaLanguageSupported(W3C_XML_SCHEMA_NS_URI),
                    "isSchemaLanguageSupported(W3C_XML_SCHEMA_NS_URI):");
-        assertFalse(sf1.isSchemaLanguageSupported(UNRECOGNIZED_NAME),
+        Assertions.assertFalse(sf1.isSchemaLanguageSupported(UNRECOGNIZED_NAME),
                    "isSchemaLanguageSupported(UNRECOGNIZED_NAME):");
     }
 
@@ -134,7 +129,7 @@ public class SchemaFactoryTest {
     public void testNewInstance(String schemaLanguage, String factoryClassName, ClassLoader classLoader) throws SAXException {
         SchemaFactory sf = SchemaFactory.newInstance(W3C_XML_SCHEMA_NS_URI, SCHEMA_FACTORY_CLASSNAME, null);
         Schema schema = sf.newSchema();
-        assertNotNull(schema);
+        Assertions.assertNotNull(schema);
     }
 
     /*
@@ -145,7 +140,7 @@ public class SchemaFactoryTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("new-instance-neg")
     public void testNewInstanceWithNullFactoryClassName(String factoryClassName, ClassLoader classLoader) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
     
             SchemaFactory.newInstance(W3C_XML_SCHEMA_NS_URI, factoryClassName, classLoader);
         });
@@ -158,7 +153,7 @@ public class SchemaFactoryTest {
      */
     @org.junit.jupiter.api.Test
     public void testNewInstanceWithNullSchemaLanguage() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             SchemaFactory.newInstance(null, SCHEMA_FACTORY_CLASSNAME, this.getClass().getClassLoader());
         });
     }
@@ -170,7 +165,7 @@ public class SchemaFactoryTest {
      */
     @org.junit.jupiter.api.Test
     public void testNewInstanceWithEmptySchemaLanguage() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             SchemaFactory.newInstance("", SCHEMA_FACTORY_CLASSNAME, this.getClass().getClassLoader());
         });
     }
@@ -178,7 +173,7 @@ public class SchemaFactoryTest {
 
     @org.junit.jupiter.api.Test
     public void testNewSchemaDefault() throws SAXException, IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXParseException.class, () -> {
+        Assertions.assertThrows(SAXParseException.class, () -> {
             validate(sf.newSchema());
         });
     }
@@ -190,7 +185,7 @@ public class SchemaFactoryTest {
 
     @org.junit.jupiter.api.Test
     public void testNewSchemaWithNullFile() throws SAXException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             sf.newSchema((File) null);
         });
     }
@@ -222,14 +217,14 @@ public class SchemaFactoryTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getInvalidSource")
     public void testNewSchemaWithInvalidSource(Source schema) throws SAXException {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXParseException.class, () -> {
+        Assertions.assertThrows(SAXParseException.class, () -> {
             sf.newSchema(schema);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testNewSchemaWithNullSource() throws SAXException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             sf.newSchema((Source)null);
         });
     }
@@ -261,7 +256,7 @@ public class SchemaFactoryTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getInvalidSources")
     public void testNewSchemaWithInvalidSourceArray(Source schema1, Source schema2) throws SAXException {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXParseException.class, () -> {
+        Assertions.assertThrows(SAXParseException.class, () -> {
             sf.newSchema(new Source[] { schema1, schema2 });
         });
     }
@@ -278,14 +273,14 @@ public class SchemaFactoryTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getNullSources")
     public void testNewSchemaWithNullSourceArray(Source[] schemas) throws SAXException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             sf.newSchema(schemas);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testNewSchemaWithNullUrl() throws SAXException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             sf.newSchema((URL) null);
         });
     }
@@ -294,19 +289,19 @@ public class SchemaFactoryTest {
     @org.junit.jupiter.api.Test
     public void testErrorHandler() {
         SchemaFactory sf = newSchemaFactory();
-        assertNull(sf.getErrorHandler(), "When SchemaFactory is created, initially ErrorHandler should not be set.");
+        Assertions.assertNull(sf.getErrorHandler(), "When SchemaFactory is created, initially ErrorHandler should not be set.");
 
         ErrorHandler handler = new MyErrorHandler();
         sf.setErrorHandler(handler);
-        assertSame(sf.getErrorHandler(), handler);
+        Assertions.assertSame(sf.getErrorHandler(), handler);
 
         sf.setErrorHandler(null);
-        assertNull(sf.getErrorHandler());
+        Assertions.assertNull(sf.getErrorHandler());
     }
 
     @org.junit.jupiter.api.Test
     public void testGetUnrecognizedProperty() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
+        Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
             SchemaFactory sf = newSchemaFactory();
             sf.getProperty(UNRECOGNIZED_NAME);
     
@@ -315,7 +310,7 @@ public class SchemaFactoryTest {
 
     @org.junit.jupiter.api.Test
     public void testSetUnrecognizedProperty() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
+        Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
             SchemaFactory sf = newSchemaFactory();
             sf.setProperty(UNRECOGNIZED_NAME, "test");
         });
@@ -323,9 +318,9 @@ public class SchemaFactoryTest {
 
     @org.junit.jupiter.api.Test
     public void testGetNullProperty() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             SchemaFactory sf = newSchemaFactory();
-            assertNotNull(sf);
+            Assertions.assertNotNull(sf);
             sf.getProperty(null);
     
         });
@@ -333,16 +328,16 @@ public class SchemaFactoryTest {
 
     @org.junit.jupiter.api.Test
     public void testSetNullProperty() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             SchemaFactory sf = newSchemaFactory();
-            assertNotNull(sf);
+            Assertions.assertNotNull(sf);
             sf.setProperty(null, "test");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testGetUnrecognizedFeature() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
+        Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
             SchemaFactory sf = newSchemaFactory();
             sf.getFeature(UNRECOGNIZED_NAME);
     
@@ -351,7 +346,7 @@ public class SchemaFactoryTest {
 
     @org.junit.jupiter.api.Test
     public void testSetUnrecognizedFeature() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
+        Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
             SchemaFactory sf = newSchemaFactory();
             sf.setFeature(UNRECOGNIZED_NAME, true);
         });
@@ -359,9 +354,9 @@ public class SchemaFactoryTest {
 
     @org.junit.jupiter.api.Test
     public void testGetNullFeature() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             SchemaFactory sf = newSchemaFactory();
-            assertNotNull(sf);
+            Assertions.assertNotNull(sf);
             sf.getFeature(null);
     
         });
@@ -369,9 +364,9 @@ public class SchemaFactoryTest {
 
     @org.junit.jupiter.api.Test
     public void testSetNullFeature() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             SchemaFactory sf = newSchemaFactory();
-            assertNotNull(sf);
+            Assertions.assertNotNull(sf);
             sf.setFeature(null, true);
         });
     }
@@ -393,7 +388,7 @@ public class SchemaFactoryTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getSourceFeature")
     public void testSourceFeatureGet(String sourceFeature) throws Exception {
-        assertTrue(newSchemaFactory().getFeature(sourceFeature));
+        Assertions.assertTrue(newSchemaFactory().getFeature(sourceFeature));
     }
 
     /*
@@ -403,14 +398,14 @@ public class SchemaFactoryTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getSourceFeature")
     public void testSourceFeatureSet(String sourceFeature) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotSupportedException.class, () -> {
+        Assertions.assertThrows(SAXNotSupportedException.class, () -> {
             newSchemaFactory().setFeature(sourceFeature, false);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testInvalidSchemaLanguage() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             final String INVALID_SCHEMA_LANGUAGE = "http://relaxng.org/ns/structure/1.0";
             SchemaFactory.newInstance(INVALID_SCHEMA_LANGUAGE);
         });
@@ -418,7 +413,7 @@ public class SchemaFactoryTest {
 
     @org.junit.jupiter.api.Test
     public void testNullSchemaLanguage() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             SchemaFactory.newInstance(null);
         });
     }

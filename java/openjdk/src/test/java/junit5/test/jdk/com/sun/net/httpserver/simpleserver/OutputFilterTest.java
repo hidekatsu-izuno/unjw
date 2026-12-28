@@ -30,6 +30,8 @@
  * @run testng/othervm -Djdk.httpclient.redirects.retrylimit=1 OutputFilterTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -59,9 +61,6 @@ import jdk.test.lib.net.URIBuilder;
 import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.nio.charset.StandardCharsets.*;
 import static com.sun.net.httpserver.SimpleFileServer.OutputLevel.*;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class OutputFilterTest {
@@ -87,23 +86,23 @@ public class OutputFilterTest {
 
     @org.junit.jupiter.api.Test
     public void testNull() {
-        assertThrows(NPE, () -> SimpleFileServer.createOutputFilter(null, null));
-        assertThrows(NPE, () -> SimpleFileServer.createOutputFilter(null, VERBOSE));
-        assertThrows(NPE, () -> SimpleFileServer.createOutputFilter(OUT, null));
+        Assertions.assertThrows(NPE, () -> SimpleFileServer.createOutputFilter(null, null));
+        Assertions.assertThrows(NPE, () -> SimpleFileServer.createOutputFilter(null, VERBOSE));
+        Assertions.assertThrows(NPE, () -> SimpleFileServer.createOutputFilter(OUT, null));
     }
 
     @org.junit.jupiter.api.Test
     public void testDescription() {
         var filter = SimpleFileServer.createOutputFilter(OUT, VERBOSE);
-        assertEquals(filter.description(), "HttpExchange OutputFilter (outputLevel: VERBOSE)");
+        ValueAssertions.assertValueEquals(filter.description(), "HttpExchange OutputFilter (outputLevel: VERBOSE)");
 
         filter = SimpleFileServer.createOutputFilter(OUT, INFO);
-        assertEquals(filter.description(), "HttpExchange OutputFilter (outputLevel: INFO)");
+        ValueAssertions.assertValueEquals(filter.description(), "HttpExchange OutputFilter (outputLevel: INFO)");
     }
 
     @org.junit.jupiter.api.Test
     public void testNONE() {
-        assertThrows(IAE, () -> SimpleFileServer.createOutputFilter(OUT, NONE));
+        Assertions.assertThrows(IAE, () -> SimpleFileServer.createOutputFilter(OUT, NONE));
     }
 
     /**
@@ -121,9 +120,9 @@ public class OutputFilterTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().map().size(), 3);
-            assertEquals(response.body(), "hello world");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().map().size(), 3);
+            ValueAssertions.assertValueEquals(response.body(), "hello world");
         } finally {
             server.stop(0);
             baos.flush();
@@ -136,7 +135,7 @@ public class OutputFilterTest {
                     (<[\\s\\S]+:[\\s\\S]+)+
                     <
                     """.replaceAll("\n", System.lineSeparator()));
-            assertTrue(pattern.matcher(filterOutput).matches());
+            Assertions.assertTrue(pattern.matcher(filterOutput).matches());
 
             /*
              * Expected output format:
@@ -173,9 +172,9 @@ public class OutputFilterTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().map().size(), 2);
-            assertEquals(response.body(), "hello world");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().map().size(), 2);
+            ValueAssertions.assertValueEquals(response.body(), "hello world");
         } finally {
             server.stop(0);
             baos.flush();
@@ -187,7 +186,7 @@ public class OutputFilterTest {
                     (<[\\s\\S]+:[\\s\\S]+)+
                     <
                     """.replaceAll("\n", System.lineSeparator()));
-            assertTrue(pattern.matcher(filterOutput).matches());
+            Assertions.assertTrue(pattern.matcher(filterOutput).matches());
 
             /*
              * Expected output:
@@ -241,11 +240,11 @@ public class OutputFilterTest {
         try (baos) {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
-            assertThrows(IOE, () -> client.send(request, HttpResponse.BodyHandlers.ofString()));
+            Assertions.assertThrows(IOE, () -> client.send(request, HttpResponse.BodyHandlers.ofString()));
         } finally {
             server.stop(0);
             baos.flush();
-            assertEquals(baos.toString(UTF_8), expectedOutput);
+            ValueAssertions.assertValueEquals(baos.toString(UTF_8), expectedOutput);
         }
     }
 
@@ -266,8 +265,8 @@ public class OutputFilterTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "aFile\u0000.txt")).build();
             var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().map().size(), 3);
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().map().size(), 3);
         } finally {
             server.stop(0);
             baos.flush();
@@ -280,7 +279,7 @@ public class OutputFilterTest {
                     (<[\\s\\S]+:[\\s\\S]+)+
                     <
                     """.replaceAll("\n", System.lineSeparator()));
-            assertTrue(pattern.matcher(filterOutput).matches());
+            Assertions.assertTrue(pattern.matcher(filterOutput).matches());
         }
     }
 

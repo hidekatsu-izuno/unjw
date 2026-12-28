@@ -29,6 +29,8 @@
  * @run testng/othervm IsRecordTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.classfile.ClassFile;
 import java.lang.constant.ClassDesc;
 import java.lang.reflect.AccessFlag;
@@ -44,9 +46,6 @@ import static java.lang.System.out;
 import static java.lang.classfile.ClassFile.ACC_ABSTRACT;
 import static java.lang.classfile.ClassFile.ACC_FINAL;
 import static java.lang.constant.ConstantDescs.CD_int;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class IsRecordTest {
@@ -94,9 +93,9 @@ public class IsRecordTest {
         Class<?> cls = ByteCodeLoader.load("C", classBytes);
         out.println("cls=%s, Record::isAssignable=%s, isRecord=%s"
                 .formatted(cls, Record.class.isAssignableFrom(cls), cls.isRecord()));
-        assertEquals(cls.isRecord(), expectIsRecord);
+        ValueAssertions.assertValueEquals(cls.isRecord(), expectIsRecord);
         var getRecordComponents = cls.getRecordComponents();
-        assertTrue(expectIsRecord ? getRecordComponents != null : getRecordComponents == null);
+        Assertions.assertTrue(expectIsRecord ? getRecordComponents != null : getRecordComponents == null);
     }
 
     /**
@@ -128,10 +127,10 @@ public class IsRecordTest {
         for (var cls : List.of(supFooCls, subFooCls))
             out.println("cls=%s, Record::isAssignable=%s, isRecord=%s"
                     .formatted(cls, Record.class.isAssignableFrom(cls), cls.isRecord()));
-        assertFalse(supFooCls.isRecord());
-        assertFalse(subFooCls.isRecord());
-        assertEquals(supFooCls.getRecordComponents(), null);
-        assertEquals(subFooCls.getRecordComponents(), null);
+        Assertions.assertFalse(supFooCls.isRecord());
+        Assertions.assertFalse(subFooCls.isRecord());
+        ValueAssertions.assertValueEquals(supFooCls.getRecordComponents(), null);
+        ValueAssertions.assertValueEquals(subFooCls.getRecordComponents(), null);
     }
 
     /** Tests record-ness properties of traditionally compiled classes. */
@@ -139,24 +138,24 @@ public class IsRecordTest {
     public void testBasicRecords() {
         out.println("\n--- testBasicRecords ---");
         record EmptyRecord () { }
-        assertTrue(EmptyRecord.class.isRecord());
-        assertEquals(EmptyRecord.class.getRecordComponents().length, 0);
+        Assertions.assertTrue(EmptyRecord.class.isRecord());
+        ValueAssertions.assertValueEquals(EmptyRecord.class.getRecordComponents().length, 0);
 
         record FooRecord (int x) { }
-        assertTrue(FooRecord.class.isRecord());
-        assertTrue(FooRecord.class.getRecordComponents() != null);
+        Assertions.assertTrue(FooRecord.class.isRecord());
+        Assertions.assertTrue(FooRecord.class.getRecordComponents() != null);
 
         final record FinalFooRecord (int x) { }
-        assertTrue(FinalFooRecord.class.isRecord());
-        assertTrue(FinalFooRecord.class.getRecordComponents() != null);
+        Assertions.assertTrue(FinalFooRecord.class.isRecord());
+        Assertions.assertTrue(FinalFooRecord.class.getRecordComponents() != null);
 
         class A { }
-        assertFalse(A.class.isRecord());
-        assertFalse(A.class.getRecordComponents() != null);
+        Assertions.assertFalse(A.class.isRecord());
+        Assertions.assertFalse(A.class.getRecordComponents() != null);
 
         final class B { }
-        assertFalse(B.class.isRecord());
-        assertFalse(B.class.getRecordComponents() != null);
+        Assertions.assertFalse(B.class.isRecord());
+        Assertions.assertFalse(B.class.getRecordComponents() != null);
     }
 
     // --  infra

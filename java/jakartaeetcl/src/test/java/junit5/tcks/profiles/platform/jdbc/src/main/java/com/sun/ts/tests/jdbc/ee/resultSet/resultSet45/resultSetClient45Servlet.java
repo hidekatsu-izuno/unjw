@@ -33,7 +33,6 @@ import org.jboss.shrinkwrap.api.spec.WebArchive;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.common.base.ServiceEETest;
 
@@ -88,11 +87,6 @@ public class resultSetClient45Servlet extends resultSetClient45 implements Seria
 	};
 
 	/* Run test in standalone mode */
-	public static void main(String[] args) {
-		resultSetClient45Servlet theTests = new resultSetClient45Servlet();
-		Status s = theTests.run(args, System.out, System.err);
-		s.exit();
-	}
 
 	/*
 	 * @testName: testGetString41

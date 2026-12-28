@@ -22,13 +22,13 @@
  */
 package common.config;
 
+import openjdk.ValueAssertions;
 import static common.config.ConfigurationTest.getPath;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathFactory;
 import javax.xml.xpath.XPathFactoryConfigurationException;
 import javax.xml.xpath.XPathFunctionResolver;
 import javax.xml.xpath.XPathVariableResolver;
-import org.testng.Assert;
 
 
 
@@ -59,7 +59,7 @@ public class XPathFactoryTest extends XPathFactory {
 
         XPathFactory xf = XPathFactory.newInstance();
         System.clearProperty(ConfigurationTest.SP_CONFIG);
-        Assert.assertEquals(xf.getClass().getName(), expected);
+        ValueAssertions.assertValueEquals(xf.getClass().getName(), expected);
     }
 
     @Override

@@ -38,10 +38,11 @@
  * @summary White box tests of implementation details
  */
 
-import static org.testng.Assert.*;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
@@ -88,25 +89,25 @@ public class WhiteBox {
     }
 
     void assertIsSelfLinked(Object node) {
-        assertSame(next(node), node);
-        assertNull(item(node));
+        Assertions.assertSame(next(node), node);
+        Assertions.assertNull(item(node));
     }
 
     void assertIsNotSelfLinked(Object node) {
-        assertNotSame(node, next(node));
+        Assertions.assertNotSame(node, next(node));
     }
 
     @org.junit.jupiter.api.Test
     public void addRemove() {
         ConcurrentLinkedQueue q = new ConcurrentLinkedQueue();
         assertInvariants(q);
-        assertNull(item(head(q)));
-        assertEquals(nodeCount(q), 1);
+        Assertions.assertNull(item(head(q)));
+        ValueAssertions.assertValueEquals(nodeCount(q), 1);
         q.add(1);
-        assertEquals(nodeCount(q), 2);
+        ValueAssertions.assertValueEquals(nodeCount(q), 2);
         assertInvariants(q);
         q.remove(1);
-        assertEquals(nodeCount(q), 1);
+        ValueAssertions.assertValueEquals(nodeCount(q), 1);
         assertInvariants(q);
     }
 
@@ -118,12 +119,12 @@ public class WhiteBox {
     public Object[][] traversalActions() {
         return List.<Consumer<ConcurrentLinkedQueue>>of(
             q -> q.forEach(e -> {}),
-            q -> assertFalse(q.contains(new Object())),
-            q -> assertFalse(q.remove(new Object())),
+            q -> Assertions.assertFalse(q.contains(new Object())),
+            q -> Assertions.assertFalse(q.remove(new Object())),
             q -> q.spliterator().forEachRemaining(e -> {}),
             q -> q.stream().collect(toList()),
-            q -> assertFalse(q.removeIf(e -> false)),
-            q -> assertFalse(q.removeAll(List.of())))
+            q -> Assertions.assertFalse(q.removeIf(e -> false)),
+            q -> Assertions.assertFalse(q.removeAll(List.of())))
             .stream().map(x -> new Object[]{ x }).toArray(Object[][]::new);
     }
 
@@ -136,33 +137,33 @@ public class WhiteBox {
         int n = 1 + rnd.nextInt(5);
         for (int i = 0; i < n; i++) q.add(i);
         assertInvariants(q);
-        assertEquals(nodeCount(q), n + 1);
+        ValueAssertions.assertValueEquals(nodeCount(q), n + 1);
         oldHead = head(q);
         traversalAction.accept(q); // collapses head node
         assertIsSelfLinked(oldHead);
         assertInvariants(q);
-        assertEquals(nodeCount(q), n);
+        ValueAssertions.assertValueEquals(nodeCount(q), n);
         // Iterator.remove does not currently try to collapse dead nodes
         for (Iterator it = q.iterator(); it.hasNext(); ) {
             it.next();
             it.remove();
         }
-        assertEquals(nodeCount(q), n);
+        ValueAssertions.assertValueEquals(nodeCount(q), n);
         assertInvariants(q);
         oldHead = head(q);
         traversalAction.accept(q); // collapses all nodes
         if (n > 1) assertIsSelfLinked(oldHead);
-        assertEquals(nodeCount(q), 1);
+        ValueAssertions.assertValueEquals(nodeCount(q), 1);
         assertInvariants(q);
 
         for (int i = 0; i < n + 1; i++) q.add(i);
-        assertEquals(nodeCount(q), n + 2);
+        ValueAssertions.assertValueEquals(nodeCount(q), n + 2);
         oldHead = head(q);
-        assertEquals(0, q.poll()); // 2 leading nodes collapsed
+        ValueAssertions.assertValueEquals(0, q.poll()); // 2 leading nodes collapsed
         assertIsSelfLinked(oldHead);
-        assertEquals(nodeCount(q), n);
-        assertTrue(q.remove(n));
-        assertEquals(nodeCount(q), n);
+        ValueAssertions.assertValueEquals(nodeCount(q), n);
+        Assertions.assertTrue(q.remove(n));
+        ValueAssertions.assertValueEquals(nodeCount(q), n);
         traversalAction.accept(q); // trailing node is never collapsed
     }
 
@@ -174,11 +175,11 @@ public class WhiteBox {
         Object oldHead;
         int n = 1 + rnd.nextInt(5);
         for (int i = 0; i < n; i++) q.add(i);
-        assertEquals(nodeCount(q), n + 1);
+        ValueAssertions.assertValueEquals(nodeCount(q), n + 1);
         oldHead = head(q);
         traversalAction.accept(q);
         assertInvariants(q);
-        assertEquals(nodeCount(q), n);
+        ValueAssertions.assertValueEquals(nodeCount(q), n);
         assertIsSelfLinked(oldHead);
     }
 
@@ -199,14 +200,14 @@ public class WhiteBox {
         c = nodeCount(q);
         for (Iterator it = q.iterator(); it.hasNext(); )
             if (it.next().equals(1)) it.remove();
-        assertEquals(nodeCount(q), c - 1); // iterator detached head!
-        assertNull(item(oneNode));
-        assertSame(next, next(oneNode));
+        ValueAssertions.assertValueEquals(nodeCount(q), c - 1); // iterator detached head!
+        Assertions.assertNull(item(oneNode));
+        Assertions.assertSame(next, next(oneNode));
         assertInvariants(q);
         c = nodeCount(q);
         traversalAction.accept(q);
-        assertEquals(nodeCount(q), c - 1);
-        assertSame(next, next(oneNode)); // un-linked, but not self-linked
+        ValueAssertions.assertValueEquals(nodeCount(q), c - 1);
+        Assertions.assertSame(next, next(oneNode)); // un-linked, but not self-linked
     }
 
     /**
@@ -228,9 +229,9 @@ public class WhiteBox {
             }
         traversalAction.accept(q);
         int c = nodeCount(q);
-        assertEquals(q.size(), c - (q.contains(n - 1) ? 0 : 1));
+        ValueAssertions.assertValueEquals(q.size(), c - (q.contains(n - 1) ? 0 : 1));
         for (int i = 0; i < n; i++)
-            assertTrue(nulledOut.contains(i) ^ q.contains(i));
+            Assertions.assertTrue(nulledOut.contains(i) ^ q.contains(i));
     }
 
     /**
@@ -241,8 +242,8 @@ public class WhiteBox {
     public Object[][] bulkRemovalActions() {
         return List.<Consumer<ConcurrentLinkedQueue>>of(
             q -> q.clear(),
-            q -> assertTrue(q.removeIf(e -> true)),
-            q -> assertTrue(q.retainAll(List.of())))
+            q -> Assertions.assertTrue(q.removeIf(e -> true)),
+            q -> Assertions.assertTrue(q.retainAll(List.of())))
             .stream().map(x -> new Object[]{ x }).toArray(Object[][]::new);
     }
 
@@ -254,7 +255,7 @@ public class WhiteBox {
         int n = 1 + rnd.nextInt(5);
         for (int i = 0; i < n; i++) q.add(i);
         bulkRemovalAction.accept(q);
-        assertEquals(nodeCount(q), 1);
+        ValueAssertions.assertValueEquals(nodeCount(q), 1);
         assertInvariants(q);
     }
 
@@ -265,8 +266,8 @@ public class WhiteBox {
     
     public Object[][] pollActions() {
         return List.<Consumer<ConcurrentLinkedQueue>>of(
-            q -> assertNotNull(q.poll()),
-            q -> assertNotNull(q.remove()))
+            q -> Assertions.assertNotNull(q.poll()),
+            q -> Assertions.assertNotNull(q.remove()))
             .stream().map(x -> new Object[]{ x }).toArray(Object[][]::new);
     }
 
@@ -277,13 +278,13 @@ public class WhiteBox {
         ConcurrentLinkedQueue q = new ConcurrentLinkedQueue();
         int n = 1 + rnd.nextInt(5);
         for (int i = 0; i < n; i++) q.add(i);
-        assertEquals(nodeCount(q), n + 1);
+        ValueAssertions.assertValueEquals(nodeCount(q), n + 1);
         for (int i = 0; i < n; i++) {
             int c = nodeCount(q);
             boolean slack = item(head(q)) == null;
-            if (slack) assertNotNull(item(next(head(q))));
+            if (slack) Assertions.assertNotNull(item(next(head(q))));
             pollAction.accept(q);
-            assertEquals(nodeCount(q), q.isEmpty() ? 1 : c - (slack ? 2 : 0));
+            ValueAssertions.assertValueEquals(nodeCount(q), q.isEmpty() ? 1 : c - (slack ? 2 : 0));
         }
         assertInvariants(q);
     }
@@ -307,8 +308,8 @@ public class WhiteBox {
             ObjectInputStream ois = new ObjectInputStream
                 (new ByteArrayInputStream(serialBytes(o)));
             T clone = (T) ois.readObject();
-            assertNotSame(o, clone);
-            assertSame(o.getClass(), clone.getClass());
+            Assertions.assertNotSame(o, clone);
+            Assertions.assertSame(o.getClass(), clone.getClass());
             return clone;
         } catch (Exception fail) {
             throw new AssertionError(fail);
@@ -323,10 +324,10 @@ public class WhiteBox {
 
     /** Checks conditions which should always be true. */
     void assertInvariants(ConcurrentLinkedQueue q) {
-        assertNotNull(head(q));
-        assertNotNull(tail(q));
+        Assertions.assertNotNull(head(q));
+        Assertions.assertNotNull(tail(q));
         // head is never self-linked (but tail may!)
         for (Object h; next(h = head(q)) == h; )
-            assertNotSame(h, head(q)); // must be update race
+            Assertions.assertNotSame(h, head(q)); // must be update race
     }
 }

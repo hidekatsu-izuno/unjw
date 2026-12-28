@@ -37,9 +37,9 @@ package compiler.unsafe;
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 
-import static org.testng.Assert.*;
 
 public class JdkInternalMiscUnsafeAccessTestLong {
     static final int ITERS = Integer.getInteger("iters", 1);
@@ -167,14 +167,14 @@ public class JdkInternalMiscUnsafeAccessTestLong {
         {
             UNSAFE.putLong(base, offset, 0x0123456789ABCDEFL);
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0x0123456789ABCDEFL, "set long value");
+            ValueAssertions.assertValueEquals(x, 0x0123456789ABCDEFL, "set long value");
         }
 
         // Volatile
         {
             UNSAFE.putLongVolatile(base, offset, 0xCAFEBABECAFEBABEL);
             long x = UNSAFE.getLongVolatile(base, offset);
-            assertEquals(x, 0xCAFEBABECAFEBABEL, "putVolatile long value");
+            ValueAssertions.assertValueEquals(x, 0xCAFEBABECAFEBABEL, "putVolatile long value");
         }
 
 
@@ -182,33 +182,33 @@ public class JdkInternalMiscUnsafeAccessTestLong {
         {
             UNSAFE.putLongRelease(base, offset, 0x0123456789ABCDEFL);
             long x = UNSAFE.getLongAcquire(base, offset);
-            assertEquals(x, 0x0123456789ABCDEFL, "putRelease long value");
+            ValueAssertions.assertValueEquals(x, 0x0123456789ABCDEFL, "putRelease long value");
         }
 
         // Opaque
         {
             UNSAFE.putLongOpaque(base, offset, 0xCAFEBABECAFEBABEL);
             long x = UNSAFE.getLongOpaque(base, offset);
-            assertEquals(x, 0xCAFEBABECAFEBABEL, "putOpaque long value");
+            ValueAssertions.assertValueEquals(x, 0xCAFEBABECAFEBABEL, "putOpaque long value");
         }
 
         // Unaligned
         {
             UNSAFE.putLongUnaligned(base, offset, 0xCAFEBABECAFEBABEL);
             long x = UNSAFE.getLongUnaligned(base, offset);
-            assertEquals(x, 0xCAFEBABECAFEBABEL, "putUnaligned long value");
+            ValueAssertions.assertValueEquals(x, 0xCAFEBABECAFEBABEL, "putUnaligned long value");
         }
 
         {
             UNSAFE.putLongUnaligned(base, offset, 0x0123456789ABCDEFL, true);
             long x = UNSAFE.getLongUnaligned(base, offset, true);
-            assertEquals(x, 0x0123456789ABCDEFL, "putUnaligned big endian long value");
+            ValueAssertions.assertValueEquals(x, 0x0123456789ABCDEFL, "putUnaligned big endian long value");
         }
 
         {
             UNSAFE.putLongUnaligned(base, offset, 0xCAFEBABECAFEBABEL, false);
             long x = UNSAFE.getLongUnaligned(base, offset, false);
-            assertEquals(x, 0xCAFEBABECAFEBABEL, "putUnaligned little endian long value");
+            ValueAssertions.assertValueEquals(x, 0xCAFEBABECAFEBABEL, "putUnaligned little endian long value");
         }
 
         UNSAFE.putLong(base, offset, 0x0123456789ABCDEFL);
@@ -216,59 +216,59 @@ public class JdkInternalMiscUnsafeAccessTestLong {
         // Compare
         {
             boolean r = UNSAFE.compareAndSetLong(base, offset, 0x0123456789ABCDEFL, 0xCAFEBABECAFEBABEL);
-            assertEquals(r, true, "success compareAndSet long");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSet long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0xCAFEBABECAFEBABEL, "success compareAndSet long value");
+            ValueAssertions.assertValueEquals(x, 0xCAFEBABECAFEBABEL, "success compareAndSet long value");
         }
 
         {
             boolean r = UNSAFE.compareAndSetLong(base, offset, 0x0123456789ABCDEFL, 0xDEADBEEFDEADBEEFL);
-            assertEquals(r, false, "failing compareAndSet long");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSet long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0xCAFEBABECAFEBABEL, "failing compareAndSet long value");
+            ValueAssertions.assertValueEquals(x, 0xCAFEBABECAFEBABEL, "failing compareAndSet long value");
         }
 
         // Advanced compare
         {
             long r = UNSAFE.compareAndExchangeLong(base, offset, 0xCAFEBABECAFEBABEL, 0x0123456789ABCDEFL);
-            assertEquals(r, 0xCAFEBABECAFEBABEL, "success compareAndExchange long");
+            ValueAssertions.assertValueEquals(r, 0xCAFEBABECAFEBABEL, "success compareAndExchange long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0x0123456789ABCDEFL, "success compareAndExchange long value");
+            ValueAssertions.assertValueEquals(x, 0x0123456789ABCDEFL, "success compareAndExchange long value");
         }
 
         {
             long r = UNSAFE.compareAndExchangeLong(base, offset, 0xCAFEBABECAFEBABEL, 0xDEADBEEFDEADBEEFL);
-            assertEquals(r, 0x0123456789ABCDEFL, "failing compareAndExchange long");
+            ValueAssertions.assertValueEquals(r, 0x0123456789ABCDEFL, "failing compareAndExchange long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0x0123456789ABCDEFL, "failing compareAndExchange long value");
+            ValueAssertions.assertValueEquals(x, 0x0123456789ABCDEFL, "failing compareAndExchange long value");
         }
 
         {
             long r = UNSAFE.compareAndExchangeLongAcquire(base, offset, 0x0123456789ABCDEFL, 0xCAFEBABECAFEBABEL);
-            assertEquals(r, 0x0123456789ABCDEFL, "success compareAndExchangeAcquire long");
+            ValueAssertions.assertValueEquals(r, 0x0123456789ABCDEFL, "success compareAndExchangeAcquire long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0xCAFEBABECAFEBABEL, "success compareAndExchangeAcquire long value");
+            ValueAssertions.assertValueEquals(x, 0xCAFEBABECAFEBABEL, "success compareAndExchangeAcquire long value");
         }
 
         {
             long r = UNSAFE.compareAndExchangeLongAcquire(base, offset, 0x0123456789ABCDEFL, 0xDEADBEEFDEADBEEFL);
-            assertEquals(r, 0xCAFEBABECAFEBABEL, "failing compareAndExchangeAcquire long");
+            ValueAssertions.assertValueEquals(r, 0xCAFEBABECAFEBABEL, "failing compareAndExchangeAcquire long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0xCAFEBABECAFEBABEL, "failing compareAndExchangeAcquire long value");
+            ValueAssertions.assertValueEquals(x, 0xCAFEBABECAFEBABEL, "failing compareAndExchangeAcquire long value");
         }
 
         {
             long r = UNSAFE.compareAndExchangeLongRelease(base, offset, 0xCAFEBABECAFEBABEL, 0x0123456789ABCDEFL);
-            assertEquals(r, 0xCAFEBABECAFEBABEL, "success compareAndExchangeRelease long");
+            ValueAssertions.assertValueEquals(r, 0xCAFEBABECAFEBABEL, "success compareAndExchangeRelease long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0x0123456789ABCDEFL, "success compareAndExchangeRelease long value");
+            ValueAssertions.assertValueEquals(x, 0x0123456789ABCDEFL, "success compareAndExchangeRelease long value");
         }
 
         {
             long r = UNSAFE.compareAndExchangeLongRelease(base, offset, 0xCAFEBABECAFEBABEL, 0xDEADBEEFDEADBEEFL);
-            assertEquals(r, 0x0123456789ABCDEFL, "failing compareAndExchangeRelease long");
+            ValueAssertions.assertValueEquals(r, 0x0123456789ABCDEFL, "failing compareAndExchangeRelease long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0x0123456789ABCDEFL, "failing compareAndExchangeRelease long value");
+            ValueAssertions.assertValueEquals(x, 0x0123456789ABCDEFL, "failing compareAndExchangeRelease long value");
         }
 
         {
@@ -277,16 +277,16 @@ public class JdkInternalMiscUnsafeAccessTestLong {
                 success = UNSAFE.weakCompareAndSetLongPlain(base, offset, 0x0123456789ABCDEFL, 0xCAFEBABECAFEBABEL);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetPlain long");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0xCAFEBABECAFEBABEL, "success weakCompareAndSetPlain long value");
+            ValueAssertions.assertValueEquals(x, 0xCAFEBABECAFEBABEL, "success weakCompareAndSetPlain long value");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetLongPlain(base, offset, 0x0123456789ABCDEFL, 0xDEADBEEFDEADBEEFL);
-            assertEquals(success, false, "failing weakCompareAndSetPlain long");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0xCAFEBABECAFEBABEL, "failing weakCompareAndSetPlain long value");
+            ValueAssertions.assertValueEquals(x, 0xCAFEBABECAFEBABEL, "failing weakCompareAndSetPlain long value");
         }
 
         {
@@ -295,16 +295,16 @@ public class JdkInternalMiscUnsafeAccessTestLong {
                 success = UNSAFE.weakCompareAndSetLongAcquire(base, offset, 0xCAFEBABECAFEBABEL, 0x0123456789ABCDEFL);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetAcquire long");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0x0123456789ABCDEFL, "success weakCompareAndSetAcquire long");
+            ValueAssertions.assertValueEquals(x, 0x0123456789ABCDEFL, "success weakCompareAndSetAcquire long");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetLongAcquire(base, offset, 0xCAFEBABECAFEBABEL, 0xDEADBEEFDEADBEEFL);
-            assertEquals(success, false, "failing weakCompareAndSetAcquire long");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0x0123456789ABCDEFL, "failing weakCompareAndSetAcquire long value");
+            ValueAssertions.assertValueEquals(x, 0x0123456789ABCDEFL, "failing weakCompareAndSetAcquire long value");
         }
 
         {
@@ -313,16 +313,16 @@ public class JdkInternalMiscUnsafeAccessTestLong {
                 success = UNSAFE.weakCompareAndSetLongRelease(base, offset, 0x0123456789ABCDEFL, 0xCAFEBABECAFEBABEL);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetRelease long");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0xCAFEBABECAFEBABEL, "success weakCompareAndSetRelease long");
+            ValueAssertions.assertValueEquals(x, 0xCAFEBABECAFEBABEL, "success weakCompareAndSetRelease long");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetLongRelease(base, offset, 0x0123456789ABCDEFL, 0xDEADBEEFDEADBEEFL);
-            assertEquals(success, false, "failing weakCompareAndSetRelease long");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0xCAFEBABECAFEBABEL, "failing weakCompareAndSetRelease long value");
+            ValueAssertions.assertValueEquals(x, 0xCAFEBABECAFEBABEL, "failing weakCompareAndSetRelease long value");
         }
 
         {
@@ -331,16 +331,16 @@ public class JdkInternalMiscUnsafeAccessTestLong {
                 success = UNSAFE.weakCompareAndSetLong(base, offset, 0xCAFEBABECAFEBABEL, 0x0123456789ABCDEFL);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSet long");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0x0123456789ABCDEFL, "success weakCompareAndSet long");
+            ValueAssertions.assertValueEquals(x, 0x0123456789ABCDEFL, "success weakCompareAndSet long");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetLong(base, offset, 0xCAFEBABECAFEBABEL, 0xDEADBEEFDEADBEEFL);
-            assertEquals(success, false, "failing weakCompareAndSet long");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0x0123456789ABCDEFL, "failing weakCompareAndSet long value");
+            ValueAssertions.assertValueEquals(x, 0x0123456789ABCDEFL, "failing weakCompareAndSet long value");
         }
 
         UNSAFE.putLong(base, offset, 0xCAFEBABECAFEBABEL);
@@ -348,9 +348,9 @@ public class JdkInternalMiscUnsafeAccessTestLong {
         // Compare set and get
         {
             long o = UNSAFE.getAndSetLong(base, offset, 0x0123456789ABCDEFL);
-            assertEquals(o, 0xCAFEBABECAFEBABEL, "getAndSet long");
+            ValueAssertions.assertValueEquals(o, 0xCAFEBABECAFEBABEL, "getAndSet long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0x0123456789ABCDEFL, "getAndSet long value");
+            ValueAssertions.assertValueEquals(x, 0x0123456789ABCDEFL, "getAndSet long value");
         }
 
         UNSAFE.putLong(base, offset, 0x0123456789ABCDEFL);
@@ -358,9 +358,9 @@ public class JdkInternalMiscUnsafeAccessTestLong {
         // get and add, add and get
         {
             long o = UNSAFE.getAndAddLong(base, offset, 0xCAFEBABECAFEBABEL);
-            assertEquals(o, 0x0123456789ABCDEFL, "getAndAdd long");
+            ValueAssertions.assertValueEquals(o, 0x0123456789ABCDEFL, "getAndAdd long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, (long)(0x0123456789ABCDEFL + 0xCAFEBABECAFEBABEL), "getAndAdd long");
+            ValueAssertions.assertValueEquals(x, (long)(0x0123456789ABCDEFL + 0xCAFEBABECAFEBABEL), "getAndAdd long");
         }
     }
 
@@ -369,7 +369,7 @@ public class JdkInternalMiscUnsafeAccessTestLong {
         {
             UNSAFE.putLong(address, 0x0123456789ABCDEFL);
             long x = UNSAFE.getLong(address);
-            assertEquals(x, 0x0123456789ABCDEFL, "set long value");
+            ValueAssertions.assertValueEquals(x, 0x0123456789ABCDEFL, "set long value");
         }
     }
 }

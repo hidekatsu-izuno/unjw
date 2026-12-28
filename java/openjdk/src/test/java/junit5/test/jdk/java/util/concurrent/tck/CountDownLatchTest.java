@@ -33,21 +33,15 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ThreadLocalRandom;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 public class CountDownLatchTest extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-    public static Test suite() {
-        return new TestSuite(CountDownLatchTest.class);
-    }
 
     /**
      * negative constructor argument throws IllegalArgumentException

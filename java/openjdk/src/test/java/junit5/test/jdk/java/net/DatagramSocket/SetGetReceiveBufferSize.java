@@ -32,14 +32,14 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.net.DatagramSocket;
 import java.net.MulticastSocket;
 import java.net.SocketException;
 import java.nio.channels.DatagramChannel;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.expectThrows;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class SetGetReceiveBufferSize {
@@ -68,7 +68,7 @@ public class SetGetReceiveBufferSize {
 
         try (var socket = supplier.open()) {
             for (int i : invalidArgs) {
-                Exception ex = expectThrows(IAE, () -> socket.setReceiveBufferSize(i));
+                Exception ex = Assertions.assertThrows(IAE, () -> socket.setReceiveBufferSize(i));
                 System.out.println(name + " got expected exception: " + ex);
             }
         }
@@ -82,7 +82,7 @@ public class SetGetReceiveBufferSize {
         try (var socket = supplier.open()) {
             for (int i : validArgs) {
                 socket.setReceiveBufferSize(i);
-                assertEquals(socket.getReceiveBufferSize(), i, name);
+                ValueAssertions.assertValueEquals(socket.getReceiveBufferSize(), i, name);
             }
         }
     }
@@ -93,10 +93,10 @@ public class SetGetReceiveBufferSize {
         var socket = supplier.open();
         socket.close();
 
-        Exception setException = expectThrows(SE, () -> socket.setReceiveBufferSize(2345));
+        Exception setException = Assertions.assertThrows(SE, () -> socket.setReceiveBufferSize(2345));
         System.out.println(name + " got expected exception: " + setException);
 
-        Exception getException = expectThrows(SE, () -> socket.getReceiveBufferSize());
+        Exception getException = Assertions.assertThrows(SE, () -> socket.getReceiveBufferSize());
         System.out.println(name + " got expected exception: " + getException);
     }
 }

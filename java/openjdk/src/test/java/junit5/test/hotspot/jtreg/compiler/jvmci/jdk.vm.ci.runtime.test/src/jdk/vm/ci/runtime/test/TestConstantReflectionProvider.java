@@ -41,7 +41,6 @@ import jdk.vm.ci.meta.JavaKind;
 import java.lang.reflect.Array;
 import java.util.List;
 
-import static org.junit.Assert.*;
 
 /**
  * Tests for {@link ConstantReflectionProvider}. It assumes an implementation of the interface that
@@ -55,9 +54,9 @@ public class TestConstantReflectionProvider extends TypeUniverse {
         for (ConstantValue c1 : constants()) {
             for (ConstantValue c2 : constants()) {
                 // test symmetry
-                assertEquals(constantReflection.constantEquals(c1.value, c2.value), constantReflection.constantEquals(c2.value, c1.value));
+                org.junit.jupiter.api.Assertions.assertEquals(constantReflection.constantEquals(c1.value, c2.value), constantReflection.constantEquals(c2.value, c1.value));
                 if (c1.value.getJavaKind() != JavaKind.Object && c2.value.getJavaKind() != JavaKind.Object) {
-                    assertEquals(c1.value.equals(c2.value), constantReflection.constantEquals(c2.value, c1.value));
+                    org.junit.jupiter.api.Assertions.assertEquals(c1.value.equals(c2.value), constantReflection.constantEquals(c2.value, c1.value));
                 }
             }
         }
@@ -69,11 +68,11 @@ public class TestConstantReflectionProvider extends TypeUniverse {
             JavaConstant c = cv.value;
             Integer actual = constantReflection.readArrayLength(c);
             if (c.getJavaKind() != JavaKind.Object || c.isNull() || !cv.boxed.getClass().isArray()) {
-                assertNull(actual);
+                org.junit.jupiter.api.Assertions.assertNull(actual);
             } else {
-                assertNotNull(actual);
+                org.junit.jupiter.api.Assertions.assertNotNull(actual);
                 int actualInt = actual;
-                assertEquals(Array.getLength(cv.boxed), actualInt);
+                org.junit.jupiter.api.Assertions.assertEquals(Array.getLength(cv.boxed), actualInt);
             }
         }
     }
@@ -98,8 +97,8 @@ public class TestConstantReflectionProvider extends TypeUniverse {
             JavaConstant c = cv.value;
             JavaConstant boxed = constantReflection.boxPrimitive(c);
             if (boxed != null && c.getJavaKind().isPrimitive()) {
-                assertTrue(boxed.getJavaKind().isObject());
-                assertFalse(boxed.isNull());
+                org.junit.jupiter.api.Assertions.assertTrue(boxed.getJavaKind().isObject());
+                org.junit.jupiter.api.Assertions.assertFalse(boxed.isNull());
             }
         }
 
@@ -108,10 +107,10 @@ public class TestConstantReflectionProvider extends TypeUniverse {
         for (int i = 0; i < primitiveConstants.size(); i++) {
             ConstantValue prim = primitiveConstants.get(i);
             ConstantValue box = boxedConstants.get(i);
-            assertEquals(box.value, constantReflection.boxPrimitive(prim.value));
+            org.junit.jupiter.api.Assertions.assertEquals(box.value, constantReflection.boxPrimitive(prim.value));
         }
 
-        assertNull(constantReflection.boxPrimitive(JavaConstant.NULL_POINTER));
+        org.junit.jupiter.api.Assertions.assertNull(constantReflection.boxPrimitive(JavaConstant.NULL_POINTER));
     }
 
     @org.junit.jupiter.api.Test
@@ -120,7 +119,7 @@ public class TestConstantReflectionProvider extends TypeUniverse {
             JavaConstant c = cv.value;
             JavaConstant unboxed = c.isNull() ? null : constantReflection.unboxPrimitive(c);
             if (unboxed != null) {
-                assertFalse(unboxed.getJavaKind().isObject());
+                org.junit.jupiter.api.Assertions.assertFalse(unboxed.getJavaKind().isObject());
             }
         }
         List<ConstantValue> primitiveConstants = readConstants(PrimitiveConstants.class);
@@ -129,10 +128,10 @@ public class TestConstantReflectionProvider extends TypeUniverse {
             ConstantValue prim = primitiveConstants.get(i);
             ConstantValue box = boxedConstants.get(i);
             assert prim.getSimpleName().equals(box.getSimpleName());
-            assertEquals(prim.value, constantReflection.unboxPrimitive(box.value));
+            org.junit.jupiter.api.Assertions.assertEquals(prim.value, constantReflection.unboxPrimitive(box.value));
         }
 
-        assertNull(constantReflection.unboxPrimitive(JavaConstant.NULL_POINTER));
+        org.junit.jupiter.api.Assertions.assertNull(constantReflection.unboxPrimitive(JavaConstant.NULL_POINTER));
     }
 
     static class ArrayConstants {
@@ -147,7 +146,7 @@ public class TestConstantReflectionProvider extends TypeUniverse {
                 JavaKind kind = metaAccess.lookupJavaType(cv.value).getComponentType().getJavaKind();
                 long offset = metaAccess.getArrayBaseOffset(kind) + (long) metaAccess.getArrayIndexScale(kind) * Array.getLength(cv.boxed);
                 // read array[array.length]
-                assertThrows(IllegalArgumentException.class, () -> {
+                org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
                     if (kind == JavaKind.Object) {
                         constantReflection.getMemoryAccessProvider().readObjectConstant(cv.value, offset);
                     } else {
@@ -169,7 +168,7 @@ public class TestConstantReflectionProvider extends TypeUniverse {
             long offset = metaAccess.getArrayBaseOffset(kind) + (long) metaAccess.getArrayIndexScale(kind) * (Array.getLength(cv.boxed) - 1);
             // read a long from array[array.length - 1], which is partially out of bounds
             JavaKind accessKind = JavaKind.Long;
-            assertThrows(IllegalArgumentException.class, () -> constantReflection.getMemoryAccessProvider().readPrimitiveConstant(accessKind, cv.value, offset, accessKind.getBitCount()));
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> constantReflection.getMemoryAccessProvider().readPrimitiveConstant(accessKind, cv.value, offset, accessKind.getBitCount()));
         }
     }
 }

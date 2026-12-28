@@ -21,12 +21,11 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.UncheckedIOException;
 import java.net.http.HttpClient;
 import java.security.NoSuchAlgorithmException;
 
-import static org.testng.Assert.expectThrows;
-import static org.testng.Assert.fail;
 
 /*
  * @test
@@ -47,15 +46,15 @@ public class SSLExceptionTest  {
     @org.junit.jupiter.api.Test
     public void testHttpClientsslException() {
         for (int i = 0; i < ITERATIONS; i++) {
-            excp = expectThrows(UncheckedIOException.class, HttpClient.newBuilder()::build);
+            excp = Assertions.assertThrows(UncheckedIOException.class, HttpClient.newBuilder()::build);
             noSuchAlgo = excp.getCause().getCause();
             if ( !(noSuchAlgo instanceof NoSuchAlgorithmException) ) {
-                fail("Test failed due to wrong exception cause : " + noSuchAlgo);
+                Assertions.fail("Test failed due to wrong exception cause : " + noSuchAlgo);
             }
-            excp = expectThrows(UncheckedIOException.class, HttpClient::newHttpClient);
+            excp = Assertions.assertThrows(UncheckedIOException.class, HttpClient::newHttpClient);
             noSuchAlgo = excp.getCause().getCause();
             if ( !(noSuchAlgo instanceof NoSuchAlgorithmException) ) {
-                fail("Test failed due to wrong exception cause : " + noSuchAlgo);
+                Assertions.fail("Test failed due to wrong exception cause : " + noSuchAlgo);
             }
         }
     }

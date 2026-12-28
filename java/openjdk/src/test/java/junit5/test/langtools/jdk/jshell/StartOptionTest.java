@@ -34,6 +34,8 @@
  * @build Compiler toolbox.ToolBox
  * @run testng/othervm --patch-module jdk.jshell=${test.src}/StartOptionTest-module-patch StartOptionTest
  */
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -56,10 +58,6 @@ import jdk.jshell.JShell;
 
 
 import jdk.jshell.tool.JavaShellToolBuilder;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 
 public class StartOptionTest {
@@ -101,7 +99,7 @@ public class StartOptionTest {
             return builder()
                     .start(Presets.addExecutionIfMissing(args));
         } catch (Exception ex) {
-            fail("Repl tool died with exception", ex);
+            Assertions.fail("Repl tool died with exception", ex);
         }
         return -1; // for compiler
     }
@@ -116,7 +114,7 @@ public class StartOptionTest {
             if (checkOut != null) {
                 checkOut.accept(out);
             } else {
-                assertEquals(out, "", label + ": Expected empty -- ");
+                ValueAssertions.assertValueEquals(out, "", label + ": Expected empty -- ");
             }
         } catch (Throwable t) {
             logOutput("cmdout", cmdout);
@@ -139,7 +137,7 @@ public class StartOptionTest {
         if (checkCode != null) {
             checkCode.accept(ec);
         } else {
-            assertEquals(ec, 0, "Expected standard exit code (0), but found: " + ec);
+            ValueAssertions.assertValueEquals(ec, 0, "Expected standard exit code (0), but found: " + ec);
         }
     }
 
@@ -189,7 +187,7 @@ public class StartOptionTest {
     // Start with an exit code and command error check
     protected void startExCe(int eec, Consumer<String> checkError, String... args) {
         StartOptionTest.this.startExCoUoCeCn(
-                (Integer ec) -> assertEquals((int) ec, eec,
+                (Integer ec) -> ValueAssertions.assertValueEquals((int) ec, eec,
                         "Expected error exit code (" + eec + "), but found: " + ec),
                 null, null, checkError, null, args);
     }
@@ -202,7 +200,7 @@ public class StartOptionTest {
     private Consumer<String> assertOrNull(String expected, String label) {
         return expected == null
                 ? null
-                : s -> assertEquals(s.replaceAll("\\r\\n?", "\n").trim(), expected.trim(), label);
+                : s -> ValueAssertions.assertValueEquals(s.replaceAll("\\r\\n?", "\n").trim(), expected.trim(), label);
     }
 
     // Start and check the resultant: exit code (Ex), command output (Co),
@@ -216,7 +214,7 @@ public class StartOptionTest {
         startExCoUoCeCn(
                 expectedExitCode == 0
                         ? null
-                        : (Integer i) -> assertEquals((int) i, expectedExitCode,
+                        : (Integer i) -> ValueAssertions.assertValueEquals((int) i, expectedExitCode,
                         "Expected exit code (" + expectedExitCode + "), but found: " + i),
                 assertOrNull(expectedCmdOutput, "cmdout: "),
                 assertOrNull(expectedUserOutput, "userout: "),
@@ -286,10 +284,10 @@ public class StartOptionTest {
     public void testUsage() {
         for (String opt : new String[]{"-?", "-h", "--help"}) {
             startCo(s -> {
-                assertTrue(s.split("\n").length >= 7, "Not enough usage lines: " + s);
-                assertTrue(s.startsWith("Usage:   jshell <option>..."), "Unexpect usage start: " + s);
-                assertTrue(s.contains("--show-version"), "Expected help: " + s);
-                assertFalse(s.contains("Welcome"), "Unexpected start: " + s);
+                Assertions.assertTrue(s.split("\n").length >= 7, "Not enough usage lines: " + s);
+                Assertions.assertTrue(s.startsWith("Usage:   jshell <option>..."), "Unexpect usage start: " + s);
+                Assertions.assertTrue(s.contains("--show-version"), "Expected help: " + s);
+                Assertions.assertFalse(s.contains("Welcome"), "Unexpected start: " + s);
             }, opt);
         }
     }
@@ -299,10 +297,10 @@ public class StartOptionTest {
     public void testHelpExtra() {
         for (String opt : new String[]{"-X", "--help-extra"}) {
             startCo(s -> {
-                assertTrue(s.split("\n").length >= 5, "Not enough help-extra lines: " + s);
-                assertTrue(s.contains("--add-exports"), "Expected --add-exports: " + s);
-                assertTrue(s.contains("--execution"), "Expected --execution: " + s);
-                assertFalse(s.contains("Welcome"), "Unexpected start: " + s);
+                Assertions.assertTrue(s.split("\n").length >= 5, "Not enough help-extra lines: " + s);
+                Assertions.assertTrue(s.contains("--add-exports"), "Expected --add-exports: " + s);
+                Assertions.assertTrue(s.contains("--execution"), "Expected --execution: " + s);
+                Assertions.assertFalse(s.contains("Welcome"), "Unexpected start: " + s);
             }, opt);
         }
     }
@@ -326,7 +324,7 @@ public class StartOptionTest {
         startUo("===Hello===", fn, "-", fn);
         // check that errors go to standard error
         setIn(") Foobar");
-        startExCe(0, s -> assertTrue(s.contains("illegal start of expression"),
+        startExCe(0, s -> Assertions.assertTrue(s.contains("illegal start of expression"),
                 "cmderr: illegal start of expression"),
                 "-");
     }
@@ -365,7 +363,7 @@ public class StartOptionTest {
     // Test an option that causes the back-end to fail is propagated
     @org.junit.jupiter.api.Test
     public void testStartupFailedOption() {
-        startExCe(1, s -> assertTrue(s.contains("Unrecognized option: -hoge-foo-bar"), "cmderr: " + s),
+        startExCe(1, s -> Assertions.assertTrue(s.contains("Unrecognized option: -hoge-foo-bar"), "cmderr: " + s),
                 "-R-hoge-foo-bar");
     }
 
@@ -388,7 +386,7 @@ public class StartOptionTest {
     // Test bogus module on --add-modules option
     @org.junit.jupiter.api.Test
     public void testUnknownModule() {
-        startExCe(1, s -> assertTrue(s.contains("rror") && s.contains("unKnown"), "cmderr: " + s),
+        startExCe(1, s -> Assertions.assertTrue(s.contains("rror") && s.contains("unKnown"), "cmderr: " + s),
                 "--add-modules", "unKnown");
     }
 
@@ -418,8 +416,8 @@ public class StartOptionTest {
     @org.junit.jupiter.api.Test
     public void testVersion() {
         startCo(s -> {
-            assertTrue(s.startsWith("jshell"), "unexpected version: " + s);
-            assertFalse(s.contains("Welcome"), "Unexpected start: " + s);
+            Assertions.assertTrue(s.startsWith("jshell"), "unexpected version: " + s);
+            Assertions.assertFalse(s.contains("Welcome"), "Unexpected start: " + s);
         },
                 "--version");
     }
@@ -429,12 +427,12 @@ public class StartOptionTest {
     public void testShowVersion() {
         startExCoUoCeCn(null,
                 s -> {
-                    assertTrue(s.startsWith("jshell"), "unexpected version: " + s);
-                    assertTrue(s.contains("Welcome"), "Expected start (but got no welcome): " + s);
+                    Assertions.assertTrue(s.startsWith("jshell"), "unexpected version: " + s);
+                    Assertions.assertTrue(s.contains("Welcome"), "Expected start (but got no welcome): " + s);
                 },
                 null,
                 null,
-                s -> assertTrue(s.trim().startsWith("jshell>"), "Expected prompt, got: " + s),
+                s -> Assertions.assertTrue(s.trim().startsWith("jshell>"), "Expected prompt, got: " + s),
                 "--show-version");
     }
 
@@ -447,18 +445,18 @@ public class StartOptionTest {
                 System.out.println(\"suffix\");
                 /exit
                 """);
-        startCheckUserOutput(s -> assertEquals(s, "prefix\njava.lang.invoke.MethodHandle\nsuffix\n"),
+        startCheckUserOutput(s -> ValueAssertions.assertValueEquals(s, "prefix\njava.lang.invoke.MethodHandle\nsuffix\n"),
                              fn);
         String fn24 = writeToFile(
                 """
                 System.out.println(\"test\");
                 /exit
                 """);
-        startCheckUserOutput(s -> assertEquals(s, "test\n"),
+        startCheckUserOutput(s -> ValueAssertions.assertValueEquals(s, "test\n"),
                              "-C--release", "-C24", fn24);
-        startCheckUserOutput(s -> assertEquals(s, "test\n"),
+        startCheckUserOutput(s -> ValueAssertions.assertValueEquals(s, "test\n"),
                              "-C--source", "-C24", fn24);
-        startCheckUserOutput(s -> assertEquals(s, "test\n"),
+        startCheckUserOutput(s -> ValueAssertions.assertValueEquals(s, "test\n"),
                              "-C-source", "-C24", fn24);
         //JDK-8341631:
         String fn2 = writeToFile(
@@ -468,7 +466,7 @@ public class StartOptionTest {
                 System.out.println(\"suffix\");
                 /exit
                 """);
-        startCheckUserOutput(s -> assertEquals(s, "prefix\ntest\nsuffix\n"),
+        startCheckUserOutput(s -> ValueAssertions.assertValueEquals(s, "prefix\ntest\nsuffix\n"),
                              fn2);
         //verify the correct resource is selected when --enable-preview, relies on
         //--patch-module jdk.jshell=${test.src}/StartOptionTest-module-patch
@@ -479,7 +477,7 @@ public class StartOptionTest {
                 System.out.println(\"suffix\");
                 /exit
                 """);
-        startCheckUserOutput(s -> assertEquals(s, "prefix\nHello!\nsuffix\n"),
+        startCheckUserOutput(s -> ValueAssertions.assertValueEquals(s, "prefix\nHello!\nsuffix\n"),
                              "--enable-preview", fn2Preview,
                              "-");
 
@@ -499,7 +497,7 @@ public class StartOptionTest {
                 """
                 /exit
                 """);
-        startCheckUserOutput(s -> assertEquals(s, "Custom start script\n"),
+        startCheckUserOutput(s -> ValueAssertions.assertValueEquals(s, "Custom start script\n"),
                              exit);
         String clearStartup = writeToFile(
                 """
@@ -515,16 +513,16 @@ public class StartOptionTest {
                 System.out.println(\"suffix\");
                 /exit
                 """);
-        startCheckCommandUserOutput(s -> assertEquals(s, "/set start -retain -default\n"),
-                                    s -> assertEquals(s, "prefix\njava.lang.invoke.MethodHandle\nsuffix\n"),
-                                    s -> assertEquals(s, "/set start -retain -default\nprefix\njava.lang.invoke.MethodHandle\nsuffix\n"),
+        startCheckCommandUserOutput(s -> ValueAssertions.assertValueEquals(s, "/set start -retain -default\n"),
+                                    s -> ValueAssertions.assertValueEquals(s, "prefix\njava.lang.invoke.MethodHandle\nsuffix\n"),
+                                    s -> ValueAssertions.assertValueEquals(s, "/set start -retain -default\nprefix\njava.lang.invoke.MethodHandle\nsuffix\n"),
                                     retainTest);
         String retainTest24 = writeToFile(
                 """
                 System.out.println(\"test\");
                 /exit
                 """);
-        startCheckUserOutput(s -> assertEquals(s, "test\n"),
+        startCheckUserOutput(s -> ValueAssertions.assertValueEquals(s, "test\n"),
                              "-C--release", "-C24", retainTest24);
 
         String set24DefaultTest = writeToFile(
@@ -543,9 +541,9 @@ public class StartOptionTest {
                 System.out.println(\"suffix\");
                 /exit
                 """);
-        startCheckCommandUserOutput(s -> assertEquals(s, "/set start -retain -default\n"),
-                                    s -> assertEquals(s, "prefix\njava.lang.invoke.MethodHandle\nsuffix\n"),
-                                    s -> assertEquals(s, "/set start -retain -default\nprefix\njava.lang.invoke.MethodHandle\nsuffix\n"),
+        startCheckCommandUserOutput(s -> ValueAssertions.assertValueEquals(s, "/set start -retain -default\n"),
+                                    s -> ValueAssertions.assertValueEquals(s, "prefix\njava.lang.invoke.MethodHandle\nsuffix\n"),
+                                    s -> ValueAssertions.assertValueEquals(s, "/set start -retain -default\nprefix\njava.lang.invoke.MethodHandle\nsuffix\n"),
                                     checkDefaultAfterSet24Test);
     }
 
@@ -558,7 +556,7 @@ public class StartOptionTest {
                 System.out.println(v);
                 /exit
                 """);
-        startCheckUserOutput(s -> assertEquals(s, "prompt: null\n"),
+        startCheckUserOutput(s -> ValueAssertions.assertValueEquals(s, "prompt: null\n"),
                              readLinePrompt);
         //readPassword(String):
         String readPasswordPrompt = writeToFile(
@@ -567,7 +565,7 @@ public class StartOptionTest {
                 System.out.println(java.util.Arrays.toString(v));
                 /exit
                 """);
-        startCheckUserOutput(s -> assertEquals(s, "prompt: null\n"),
+        startCheckUserOutput(s -> ValueAssertions.assertValueEquals(s, "prompt: null\n"),
                              readPasswordPrompt);
     }
 
@@ -586,7 +584,7 @@ public class StartOptionTest {
                               .getString("jshell.err.incomplete.input");
         String expectedError =
                 new MessageFormat(expectedErrorFormat).format(new Object[] {code});
-        startCheckError(s -> assertEquals(s, expectedError),
+        startCheckError(s -> ValueAssertions.assertValueEquals(s, expectedError),
                         readLinePrompt);
     }
 

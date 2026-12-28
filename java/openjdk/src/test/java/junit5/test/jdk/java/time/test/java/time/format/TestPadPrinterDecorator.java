@@ -59,8 +59,9 @@
  */
 package test.java.time.format;
 
-import static org.testng.Assert.assertEquals;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 
@@ -77,14 +78,14 @@ public class TestPadPrinterDecorator extends AbstractTestPrinterParser {
     public void test_print_emptyCalendrical() throws Exception {
         builder.padNext(3, '-').appendLiteral('Z');
         getFormatter().formatTo(EMPTY_DTA, buf);
-        assertEquals(buf.toString(), "--Z");
+        ValueAssertions.assertValueEquals(buf.toString(), "--Z");
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_fullDateTime() throws Exception {
         builder.padNext(3, '-').appendLiteral('Z');
         getFormatter().formatTo(LocalDate.of(2008, 12, 3), buf);
-        assertEquals(buf.toString(), "--Z");
+        ValueAssertions.assertValueEquals(buf.toString(), "--Z");
     }
 
     @org.junit.jupiter.api.Test
@@ -92,7 +93,7 @@ public class TestPadPrinterDecorator extends AbstractTestPrinterParser {
         buf.append("EXISTING");
         builder.padNext(3, '-').appendLiteral('Z');
         getFormatter().formatTo(EMPTY_DTA, buf);
-        assertEquals(buf.toString(), "EXISTING--Z");
+        ValueAssertions.assertValueEquals(buf.toString(), "EXISTING--Z");
     }
 
     //-----------------------------------------------------------------------
@@ -100,33 +101,33 @@ public class TestPadPrinterDecorator extends AbstractTestPrinterParser {
     public void test_print_noPadRequiredSingle() throws Exception {
         builder.padNext(1, '-').appendLiteral('Z');
         getFormatter().formatTo(EMPTY_DTA, buf);
-        assertEquals(buf.toString(), "Z");
+        ValueAssertions.assertValueEquals(buf.toString(), "Z");
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_padRequiredSingle() throws Exception {
         builder.padNext(5, '-').appendLiteral('Z');
         getFormatter().formatTo(EMPTY_DTA, buf);
-        assertEquals(buf.toString(), "----Z");
+        ValueAssertions.assertValueEquals(buf.toString(), "----Z");
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_noPadRequiredMultiple() throws Exception {
         builder.padNext(4, '-').appendLiteral("WXYZ");
         getFormatter().formatTo(EMPTY_DTA, buf);
-        assertEquals(buf.toString(), "WXYZ");
+        ValueAssertions.assertValueEquals(buf.toString(), "WXYZ");
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_padRequiredMultiple() throws Exception {
         builder.padNext(5, '-').appendLiteral("WXYZ");
         getFormatter().formatTo(EMPTY_DTA, buf);
-        assertEquals(buf.toString(), "-WXYZ");
+        ValueAssertions.assertValueEquals(buf.toString(), "-WXYZ");
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_overPad() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             builder.padNext(3, '-').appendLiteral("WXYZ");
             getFormatter().formatTo(EMPTY_DTA, buf);
         });
@@ -136,13 +137,13 @@ public class TestPadPrinterDecorator extends AbstractTestPrinterParser {
     @org.junit.jupiter.api.Test
     public void test_toString1() throws Exception {
         builder.padNext(5, ' ').appendLiteral('Y');
-        assertEquals(getFormatter().toString(), "Pad('Y',5)");
+        ValueAssertions.assertValueEquals(getFormatter().toString(), "Pad('Y',5)");
     }
 
     @org.junit.jupiter.api.Test
     public void test_toString2() throws Exception {
         builder.padNext(5, '-').appendLiteral('Y');
-        assertEquals(getFormatter().toString(), "Pad('Y',5,'-')");
+        ValueAssertions.assertValueEquals(getFormatter().toString(), "Pad('Y',5,'-')");
     }
 
 }

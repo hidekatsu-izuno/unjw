@@ -28,6 +28,7 @@
  * @run testng AfterClose
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -52,7 +53,6 @@ import java.util.stream.Collectors;
 
 import static java.lang.Boolean.*;
 import static java.net.StandardSocketOptions.*;
-import static org.testng.Assert.expectThrows;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class AfterClose {
@@ -135,8 +135,8 @@ public class AfterClose {
         Socket socket = createClosedSocketImplUncreated();
         for (int i=0; i<3; i++); {
             for (T value : values) {
-                expectThrows(IOE, () -> socket.setOption(option, value));
-                expectThrows(IOE, () -> socket.getOption(option));
+                Assertions.assertThrows(IOE, () -> socket.setOption(option, value));
+                Assertions.assertThrows(IOE, () -> socket.getOption(option));
             }
         }
     }
@@ -149,8 +149,8 @@ public class AfterClose {
         Socket socket = createClosedSocketImplCreated();
         for (int i=0; i<3; i++); {
             for (T value : values) {
-                expectThrows(IOE, () -> socket.setOption(option, value));
-                expectThrows(IOE, () -> socket.getOption(option));
+                Assertions.assertThrows(IOE, () -> socket.setOption(option, value));
+                Assertions.assertThrows(IOE, () -> socket.getOption(option));
             }
         }
     }
@@ -163,8 +163,8 @@ public class AfterClose {
         Socket socket = createClosedSocketFromAdapter();
         for (int i=0; i<3; i++); {
             for (T value : values) {
-                if (!RO.equals(value)) expectThrows(IOE, () -> socket.setOption(option, value));
-                expectThrows(IOE, () -> socket.getOption(option));
+                if (!RO.equals(value)) Assertions.assertThrows(IOE, () -> socket.setOption(option, value));
+                Assertions.assertThrows(IOE, () -> socket.getOption(option));
             }
         }
     }
@@ -188,8 +188,8 @@ public class AfterClose {
         ServerSocket serverSocket = createClosedServerSocketImplUncreated();
         for (int i=0; i<3; i++); {
             for (T value : values) {
-                expectThrows(IOE, () -> serverSocket.setOption(option, value));
-                expectThrows(IOE, () -> serverSocket.getOption(option));
+                Assertions.assertThrows(IOE, () -> serverSocket.setOption(option, value));
+                Assertions.assertThrows(IOE, () -> serverSocket.getOption(option));
             }
         }
     }
@@ -202,8 +202,8 @@ public class AfterClose {
         ServerSocket serverSocket = createClosedServerSocketImplCreated();
         for (int i=0; i<3; i++); {
             for (T value : values) {
-                expectThrows(IOE, () -> serverSocket.setOption(option, value));
-                expectThrows(IOE, () -> serverSocket.getOption(option));
+                Assertions.assertThrows(IOE, () -> serverSocket.setOption(option, value));
+                Assertions.assertThrows(IOE, () -> serverSocket.getOption(option));
             }
         }
     }
@@ -219,8 +219,8 @@ public class AfterClose {
         ServerSocket serverSocket = createClosedServerSocketFromAdapter();
         for (int i=0; i<3; i++); {
             for (T value : values) {
-                if (!RO.equals(value)) expectThrows(IOE, () -> serverSocket.setOption(option, value));
-                expectThrows(IOE, () -> serverSocket.getOption(option));
+                if (!RO.equals(value)) Assertions.assertThrows(IOE, () -> serverSocket.setOption(option, value));
+                Assertions.assertThrows(IOE, () -> serverSocket.getOption(option));
             }
         }
     }
@@ -244,8 +244,8 @@ public class AfterClose {
         DatagramSocket datagramSocket = createClosedUnboundDatagramSocket();
         for (int i=0; i<3; i++); {
             for (T value : values) {
-                if (!RO.equals(value)) expectThrows(IOE, () -> datagramSocket.setOption(option, value));
-                expectThrows(IOE, () -> datagramSocket.getOption(option));
+                if (!RO.equals(value)) Assertions.assertThrows(IOE, () -> datagramSocket.setOption(option, value));
+                Assertions.assertThrows(IOE, () -> datagramSocket.getOption(option));
             }
         }
     }
@@ -258,8 +258,8 @@ public class AfterClose {
         DatagramSocket datagramSocket = createClosedBoundDatagramSocket();
         for (int i=0; i<3; i++); {
             for (T value : values) {
-                if (!RO.equals(value)) expectThrows(IOE, () -> datagramSocket.setOption(option, value));
-                expectThrows(IOE, () -> datagramSocket.getOption(option));
+                if (!RO.equals(value)) Assertions.assertThrows(IOE, () -> datagramSocket.setOption(option, value));
+                Assertions.assertThrows(IOE, () -> datagramSocket.getOption(option));
             }
         }
     }
@@ -272,8 +272,8 @@ public class AfterClose {
         DatagramSocket datagramSocket = createClosedBoundDatagramSocket();
         for (int i=0; i<3; i++); {
             for (T value : values) {
-                if (!RO.equals(value)) expectThrows(IOE, () -> datagramSocket.setOption(option, value));
-                expectThrows(IOE, () -> datagramSocket.getOption(option));
+                if (!RO.equals(value)) Assertions.assertThrows(IOE, () -> datagramSocket.setOption(option, value));
+                Assertions.assertThrows(IOE, () -> datagramSocket.getOption(option));
             }
         }
     }
@@ -297,8 +297,8 @@ public class AfterClose {
         MulticastSocket multicastSocket = createClosedUnboundMulticastSocket();
         for (int i=0; i<3; i++); {
             for (T value : values) {
-                if (!RO.equals(value)) expectThrows(IOE, () -> multicastSocket.setOption(option, value));
-                expectThrows(IOE, () -> multicastSocket.getOption(option));
+                if (!RO.equals(value)) Assertions.assertThrows(IOE, () -> multicastSocket.setOption(option, value));
+                Assertions.assertThrows(IOE, () -> multicastSocket.getOption(option));
             }
         }
     }
@@ -311,8 +311,8 @@ public class AfterClose {
         MulticastSocket multicastSocket = createClosedBoundMulticastSocket();
         for (int i=0; i<3; i++); {
             for (T value : values) {
-                if (!RO.equals(value)) expectThrows(IOE, () -> multicastSocket.setOption(option, value));
-                expectThrows(IOE, () -> multicastSocket.getOption(option));
+                if (!RO.equals(value)) Assertions.assertThrows(IOE, () -> multicastSocket.setOption(option, value));
+                Assertions.assertThrows(IOE, () -> multicastSocket.getOption(option));
             }
         }
     }

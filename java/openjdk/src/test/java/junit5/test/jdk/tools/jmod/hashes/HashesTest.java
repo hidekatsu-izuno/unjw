@@ -36,6 +36,8 @@
  * @run testng HashesTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -70,7 +72,6 @@ import jdk.test.lib.compiler.ModuleInfoMaker;
 
 
 
-import static org.testng.Assert.*;
 import static java.lang.module.ModuleDescriptor.Requires.Modifier.*;
 
 public class HashesTest {
@@ -121,9 +122,9 @@ public class HashesTest {
         jmodHashModules("m1", ".*");
 
         // no hash is recorded in m1, m2, m3
-        assertNull(hashes("m1"));
-        assertNull(hashes("m2"));
-        assertNull(hashes("m3"));
+        Assertions.assertNull(hashes("m1"));
+        Assertions.assertNull(hashes("m2"));
+        Assertions.assertNull(hashes("m3"));
 
         // hash m1 in m2
         jmodHashModules("m2",  "m1");
@@ -189,7 +190,7 @@ public class HashesTest {
         checkHashes("z1", Set.of("z2", "z3", "y2"));
         Stream.concat(ys.stream(), zs.stream())
               .filter(mn -> !mn.equals("y1") && !mn.equals("z1"))
-              .forEach(mn -> assertNull(hashes(mn)));
+              .forEach(mn -> Assertions.assertNull(hashes(mn)));
     }
 
     @org.junit.jupiter.api.Test
@@ -231,7 +232,7 @@ public class HashesTest {
         checkHashes("j1", Set.of("m1", "m2", "m3", "j3"));
         Stream.concat(jars.stream(), jmods.stream())
               .filter(mn -> !mn.equals("j1") && !mn.equals("j2"))
-              .forEach(mn -> assertNull(hashes(mn)));
+              .forEach(mn -> Assertions.assertNull(hashes(mn)));
     }
 
     @org.junit.jupiter.api.Test
@@ -315,7 +316,7 @@ public class HashesTest {
         Map<String, ModuleHashes> hashes2 = runJmodHash();
 
         // hashes should be equal
-        assertEquals(hashes1, hashes2);
+        ValueAssertions.assertValueEquals(hashes1, hashes2);
     }
 
     @org.junit.jupiter.api.Test
@@ -333,21 +334,21 @@ public class HashesTest {
         runJmod("hash",
                 "--module-path", lib.toString(),
                 "--hash-modules", "m2", jmod.toString());
-        assertEquals(moduleHashes().keySet(), Set.of("m1"));
+        ValueAssertions.assertValueEquals(moduleHashes().keySet(), Set.of("m1"));
         checkHashes("m1", Set.of("m2"));
 
         // 2) --hash-module "m2|m4"
         runJmod("hash",
                 "--module-path", lib.toString(),
                 "--hash-modules", "m2|m4", jmod.toString());
-        assertEquals(moduleHashes().keySet(), Set.of("m1"));
+        ValueAssertions.assertValueEquals(moduleHashes().keySet(), Set.of("m1"));
         checkHashes("m1", Set.of("m2", "m4"));
 
         // 3) --hash-module ".*"
         runJmod("hash",
                 "--module-path", lib.toString(),
                 "--hash-modules", ".*", jmod.toString());
-        assertEquals(moduleHashes().keySet(), Set.of("m1"));
+        ValueAssertions.assertValueEquals(moduleHashes().keySet(), Set.of("m1"));
         checkHashes("m1", Set.of("m2", "m4"));
 
         // target jmod is not specified
@@ -355,7 +356,7 @@ public class HashesTest {
         runJmod("hash",
                 "--module-path", lib.toString(),
                 "--hash-modules", ".*");
-        assertEquals(moduleHashes().keySet(), Set.of("m1", "m3"));
+        ValueAssertions.assertValueEquals(moduleHashes().keySet(), Set.of("m1", "m3"));
         checkHashes("m1", Set.of("m2", "m4"));
         checkHashes("m3", Set.of("m4"));
     }
@@ -365,17 +366,17 @@ public class HashesTest {
     {
         // hash is recorded in m1 and not any other packaged modules on module path
         checkHashes("m1", Set.of("m2"));
-        assertNull(hashes("m2"));
+        Assertions.assertNull(hashes("m2"));
 
         // should not override any JDK packaged modules
         ModuleFinder finder = ModulePath.of(Runtime.version(), true, mpath);
-        assertNull(hashes(finder, "jdk.compiler"));
-        assertNull(hashes(finder, "jdk.attach"));
+        Assertions.assertNull(hashes(finder, "jdk.compiler"));
+        Assertions.assertNull(hashes(finder, "jdk.attach"));
     }
 
     private void checkHashes(String mn, Set<String> hashModules) {
         ModuleHashes hashes = hashes(mn);
-        assertEquals(hashModules, hashes.names());
+        ValueAssertions.assertValueEquals(hashModules, hashes.names());
     }
 
     private ModuleHashes hashes(String name) {

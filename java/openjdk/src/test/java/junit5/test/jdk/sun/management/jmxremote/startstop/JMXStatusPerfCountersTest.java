@@ -21,11 +21,12 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.net.BindException;
 import java.util.Properties;
 import java.util.function.Predicate;
-import static org.testng.Assert.*;
 
 
 
@@ -94,7 +95,7 @@ public class JMXStatusPerfCountersTest {
      */
     @org.junit.jupiter.api.Test
     public void testNotInitializedRemote() throws Exception {
-        assertFalse(
+        Assertions.assertFalse(
             getCounters().containsKey(REMOTE_STATUS_KEY),
             "Unexpected occurrence of " + REMOTE_STATUS_KEY + " in perf counters"
         );
@@ -117,8 +118,8 @@ public class JMXStatusPerfCountersTest {
                     "jmxremote.ssl=false"
                 );
                 String v = getCounters().getProperty(REMOTE_STATUS_KEY);
-                assertNotNull(v);
-                assertEquals("0", v);
+                Assertions.assertNotNull(v);
+                ValueAssertions.assertValueEquals("0", v);
                 return;
             } catch (BindException e) {
                 System.out.println("Failed to allocate ports. Retrying ...");
@@ -143,8 +144,8 @@ public class JMXStatusPerfCountersTest {
                 );
                 jcmd.stop();
                 String v = getCounters().getProperty(REMOTE_STATUS_KEY);
-                assertNotNull(v);
-                assertEquals("-1", v);
+                Assertions.assertNotNull(v);
+                ValueAssertions.assertValueEquals("-1", v);
                 return;
             } catch (BindException e) {
                 System.out.println("Failed to allocate ports. Retrying ...");
@@ -176,8 +177,8 @@ public class JMXStatusPerfCountersTest {
                 );
 
                 String v = getCounters().getProperty(REMOTE_STATUS_KEY);
-                assertNotNull(v);
-                assertEquals("1", v);
+                Assertions.assertNotNull(v);
+                ValueAssertions.assertValueEquals("1", v);
                 return;
             } catch (BindException e) {
                 System.out.println("Failed to allocate ports. Retrying ...");

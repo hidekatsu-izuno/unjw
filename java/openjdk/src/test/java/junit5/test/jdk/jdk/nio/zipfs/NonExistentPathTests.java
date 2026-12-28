@@ -24,6 +24,7 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.FileSystemNotFoundException;
@@ -31,7 +32,6 @@ import java.nio.file.FileSystems;
 import java.nio.file.Path;
 import java.util.Map;
 
-import static org.testng.Assert.assertThrows;
 
 /**
  * @test
@@ -55,13 +55,13 @@ public class NonExistentPathTests {
      */
     @org.junit.jupiter.api.Test
     public void testNewFileSystemWithPath() {
-        assertThrows(testException, () ->
+        Assertions.assertThrows(testException, () ->
                 FileSystems.newFileSystem(INVALID_JAR_FILE));
-        assertThrows(testException, () ->
+        Assertions.assertThrows(testException, () ->
                 FileSystems.newFileSystem(INVALID_JAR_FILE, Map.of()));
-        assertThrows(testException, () ->
+        Assertions.assertThrows(testException, () ->
                 FileSystems.newFileSystem(INVALID_JAR_FILE, CLASS_LOADER));
-        assertThrows(testException, () ->
+        Assertions.assertThrows(testException, () ->
                 FileSystems.newFileSystem(INVALID_JAR_FILE, Map.of(), CLASS_LOADER));
     }
 
@@ -74,10 +74,10 @@ public class NonExistentPathTests {
         var jarURI = new URI(ZIPFS_SCHEME,
                 INVALID_JAR_FILE.toUri().toString(), null);
 
-        assertThrows(testException, () ->
+        Assertions.assertThrows(testException, () ->
                 FileSystems.newFileSystem(jarURI, Map.of()));
 
-        assertThrows(testException, () ->
+        Assertions.assertThrows(testException, () ->
                 FileSystems.newFileSystem(jarURI, Map.of(), CLASS_LOADER));
     }
 }

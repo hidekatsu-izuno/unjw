@@ -59,10 +59,9 @@
  */
 package test.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.YEAR;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.text.ParsePosition;
 import java.time.temporal.TemporalAccessor;
@@ -112,12 +111,12 @@ public class TestStringLiteralParser extends AbstractTestPrinterParser {
         ParsePosition ppos = new ParsePosition(pos);
         TemporalAccessor parsed = getFormatter(s).parseUnresolved(text, ppos);
         if (ppos.getErrorIndex() != -1) {
-            assertEquals(ppos.getIndex(), expectedPos);
+            ValueAssertions.assertValueEquals(ppos.getIndex(), expectedPos);
         } else {
-            assertEquals(ppos.getIndex(), expectedPos);
-            assertEquals(parsed.isSupported(YEAR), false);
-            assertEquals(parsed.query(TemporalQueries.chronology()), null);
-            assertEquals(parsed.query(TemporalQueries.zoneId()), null);
+            ValueAssertions.assertValueEquals(ppos.getIndex(), expectedPos);
+            ValueAssertions.assertValueEquals(parsed.isSupported(YEAR), false);
+            ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.chronology()), null);
+            ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.zoneId()), null);
         }
     }
 
@@ -136,9 +135,9 @@ public class TestStringLiteralParser extends AbstractTestPrinterParser {
         try {
             ParsePosition ppos = new ParsePosition(pos);
             getFormatter(s).parseUnresolved(text, ppos);
-            fail();
+            Assertions.fail();
         } catch (RuntimeException ex) {
-            assertTrue(expected.isInstance(ex));
+            Assertions.assertTrue(expected.isInstance(ex));
         }
     }
 }

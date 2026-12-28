@@ -31,16 +31,15 @@ package test.java.lang.invoke;
 
 import static java.lang.invoke.MethodHandles.*;
 
-import static org.testng.AssertJUnit.*;
 
 public class TestLookup {
 
     @org.junit.jupiter.api.Test
     public void testClassLoaderChange() {
         Lookup lookup = lookup();
-        assertNotNull(lookup.lookupClass().getClassLoader());
+        org.junit.jupiter.api.Assertions.assertNotNull(lookup.lookupClass().getClassLoader());
         Lookup lookup2 = lookup.in(Object.class);
-        assertNull(lookup2.lookupClass().getClassLoader());
+        org.junit.jupiter.api.Assertions.assertNull(lookup2.lookupClass().getClassLoader());
     }
 
     @org.junit.jupiter.api.Test
@@ -64,7 +63,7 @@ public class TestLookup {
         // "publicLookup changed so that the lookup class is in an unnamed module"
         //assertNull(lookup.lookupClass().getClassLoader());
         Lookup lookup2 = lookup.in(TestCls.class);
-        assertNotNull(lookup2.lookupClass().getClassLoader());
+        org.junit.jupiter.api.Assertions.assertNotNull(lookup2.lookupClass().getClassLoader());
     }
 
 }

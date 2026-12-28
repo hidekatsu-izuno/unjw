@@ -30,7 +30,6 @@ import javax.swing.ButtonModel;
 import javax.swing.JButton;
 import javax.swing.UIManager;
 import javax.swing.event.ChangeEvent;
-import static org.testng.AssertJUnit.*;
 
 import org.jemmy2ext.JemmyExt.ByToolTipChooser;
 import static org.jemmy2ext.JemmyExt.EXACT_STRING_COMPARATOR;
@@ -110,7 +109,7 @@ public class ButtonDemoTest {
 
             JButtonOperator button = new JButtonOperator(mainFrame, new ByToolTipChooser(tooltip));
 
-            assertEquals(BUTTON_TEXT_BEFORE[i], button.getText());
+            org.junit.jupiter.api.Assertions.assertEquals(BUTTON_TEXT_BEFORE[i], button.getText());
 
             // Two buttons are hyperlinks, we don't want to click them
             if (!button.getSource().getClass().equals(JHyperlink.class)) {
@@ -118,9 +117,9 @@ public class ButtonDemoTest {
             }
 
             if (BUTTON_TEXT_AFTER.length > i) {
-                assertEquals(BUTTON_TEXT_AFTER[i], button.getText());
+                org.junit.jupiter.api.Assertions.assertEquals(BUTTON_TEXT_AFTER[i], button.getText());
             } else {
-                assertEquals(BUTTON_TEXT_BEFORE[i], button.getText());
+                org.junit.jupiter.api.Assertions.assertEquals(BUTTON_TEXT_BEFORE[i], button.getText());
             }
         }
     }
@@ -156,12 +155,12 @@ public class ButtonDemoTest {
                 }
             });
 
-            assertEquals("Initial state check", GOLDEN[0], modelStateChanges.take());
+            org.junit.jupiter.api.Assertions.assertEquals(GOLDEN[0], modelStateChanges.take(), "Initial state check");
 
             button.clickMouse();
 
             for (int state = 1; state < GOLDEN.length; state++) {
-                assertEquals(GOLDEN[state], modelStateChanges.take());
+                org.junit.jupiter.api.Assertions.assertEquals(GOLDEN[state], modelStateChanges.take());
             }
         } catch (RuntimeException | Error | InterruptedException t) {
             tryCatch.registerRoot(t);

@@ -26,6 +26,8 @@ package jdk.internal.net.http.websocket;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
@@ -46,10 +48,6 @@ import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 
 import static jdk.internal.net.http.websocket.MessageQueue.effectiveCapacityOf;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 /*
  * A unit test for MessageQueue. The test is aware of the details of the queue
@@ -73,13 +71,13 @@ public class MessageQueueTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("illegalCapacities")
     public void illegalCapacity(int n) {
-        assertThrows(IllegalArgumentException.class, () -> new MessageQueue(n));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new MessageQueue(n));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("capacities")
     public void emptiness(int n) {
-        assertTrue(new MessageQueue(n).isEmpty());
+        Assertions.assertTrue(new MessageQueue(n).isEmpty());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -96,12 +94,12 @@ public class MessageQueueTest {
         }
         for (int i = 0; i < cap + 1; i++) {
             Message m = createRandomMessage();
-            assertThrows(IOException.class, () -> adder.add(q, m));
+            Assertions.assertThrows(IOException.class, () -> adder.add(q, m));
         }
         for (int i = 0; i < cap; i++) {
             Message expected = referenceQueue.remove();
             Message actual = new Remover().removeFrom(q);
-            assertEquals(actual, expected);
+            ValueAssertions.assertValueEquals(actual, expected);
         }
     }
 
@@ -169,9 +167,9 @@ public class MessageQueueTest {
                 for (int i = 0; i < p; i++) {
                     Message expected = referenceQueue.remove();
                     Message actual = remover.removeFrom(q);
-                    assertEquals(actual, expected);
+                    ValueAssertions.assertValueEquals(actual, expected);
                 }
-                assertTrue(q.isEmpty());
+                Assertions.assertTrue(q.isEmpty());
             }
         }
     }
@@ -248,12 +246,12 @@ public class MessageQueueTest {
                     f.get();    // Just to check for exceptions
                 }
                 consumer.get(); // Waiting for consumer to collect all the messages
-                assertEquals(actualList.size(), expectedList.size());
+                ValueAssertions.assertValueEquals(actualList.size(), expectedList.size());
                 for (Message m : expectedList) {
-                    assertTrue(actualList.remove(m));
+                    Assertions.assertTrue(actualList.remove(m));
                 }
-                assertTrue(actualList.isEmpty());
-                assertTrue(q.isEmpty());
+                Assertions.assertTrue(actualList.isEmpty());
+                Assertions.assertTrue(q.isEmpty());
                 expectedList.clear();
                 futures.clear();
             }
@@ -277,9 +275,9 @@ public class MessageQueueTest {
         for (int i = 0; i < cap; i++) {
             Message expected = referenceQueue.remove();
             Message actual = new Remover().removeFrom(q);
-            assertEquals(actual, expected);
+            ValueAssertions.assertValueEquals(actual, expected);
         }
-        assertTrue(q.isEmpty());
+        Assertions.assertTrue(q.isEmpty());
     }
 
     
@@ -344,7 +342,7 @@ public class MessageQueueTest {
                                           T attachment,
                                           BiConsumer<? super T, ? super Throwable> action,
                                           CompletableFuture<? super T> future) {
-                    assertFalse(called);
+                    Assertions.assertFalse(called);
                     called = true;
                     return new Message(Message.Type.TEXT, null, null, message, isLast,
                                        -1, attachment, action, future);
@@ -356,7 +354,7 @@ public class MessageQueueTest {
                                             T attachment,
                                             BiConsumer<? super T, ? super Throwable> action,
                                             CompletableFuture<? super T> future) {
-                    assertFalse(called);
+                    Assertions.assertFalse(called);
                     called = true;
                     return new Message(Message.Type.BINARY, null, message, null, isLast,
                                        -1, attachment, action, future);
@@ -367,7 +365,7 @@ public class MessageQueueTest {
                                           T attachment,
                                           BiConsumer<? super T, ? super Throwable> action,
                                           CompletableFuture<? super T> future) {
-                    assertFalse(called);
+                    Assertions.assertFalse(called);
                     called = true;
                     return new Message(Message.Type.PING, null, message, null, false,
                                        -1, attachment, action, future);
@@ -378,7 +376,7 @@ public class MessageQueueTest {
                                           T attachment,
                                           BiConsumer<? super T, ? super Throwable> action,
                                           CompletableFuture<? super T> future) {
-                    assertFalse(called);
+                    Assertions.assertFalse(called);
                     called = true;
                     return new Message(Message.Type.PONG, null, message, null, false,
                                        -1, attachment, action, future);
@@ -389,7 +387,7 @@ public class MessageQueueTest {
                                           T attachment,
                                           BiConsumer<? super T, ? super Throwable> action,
                                           CompletableFuture<? super T> future) {
-                    assertFalse(called);
+                    Assertions.assertFalse(called);
                     called = true;
                     return new Message(Message.Type.PONG, message, null, null, false,
                                        -1, attachment, action, future);
@@ -401,7 +399,7 @@ public class MessageQueueTest {
                                            T attachment,
                                            BiConsumer<? super T, ? super Throwable> action,
                                            CompletableFuture<? super T> future) {
-                    assertFalse(called);
+                    Assertions.assertFalse(called);
                     called = true;
                     return new Message(Message.Type.CLOSE, null, null, reason, false,
                                        statusCode, attachment, action, future);

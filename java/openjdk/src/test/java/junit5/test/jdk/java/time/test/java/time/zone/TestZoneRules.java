@@ -23,6 +23,8 @@
 
 package test.java.time.zone;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.Instant;
@@ -42,8 +44,6 @@ import java.util.List;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 /**
  * @summary Tests for ZoneRules class.
@@ -150,9 +150,9 @@ public class TestZoneRules {
     public void test_NegativeDST(ZoneId zid, LocalDate ld, ZoneOffset offset, ZoneOffset stdOffset, boolean isDST) {
         Instant i = Instant.from(ZonedDateTime.of(ld, LocalTime.MIN, zid));
         ZoneRules zr = zid.getRules();
-        assertEquals(zr.getOffset(i), offset);
-        assertEquals(zr.getStandardOffset(i), stdOffset);
-        assertEquals(zr.isDaylightSavings(i), isDST);
+        ValueAssertions.assertValueEquals(zr.getOffset(i), offset);
+        ValueAssertions.assertValueEquals(zr.getStandardOffset(i), stdOffset);
+        ValueAssertions.assertValueEquals(zr.isDaylightSavings(i), isDST);
     }
 
     /**
@@ -164,7 +164,7 @@ public class TestZoneRules {
     public void test_TransitionBeyondDay(ZoneId zid, LocalDateTime ldt, ZoneOffset before, ZoneOffset after) {
         ZoneOffsetTransition zot = ZoneOffsetTransition.of(ldt, before, after);
         ZoneRules zr = zid.getRules();
-        assertTrue(zr.getTransitions().contains(zot));
+        Assertions.assertTrue(zr.getTransitions().contains(zot));
     }
 
     /**
@@ -201,7 +201,7 @@ public class TestZoneRules {
                 Collections.singletonList(transitionRule));
         ZoneOffset offsetA = zoneRulesA.getOffset(maxLocalDateTime);
         ZoneOffset offsetB = zoneRulesB.getOffset(maxLocalDateTime);
-        assertEquals(offsetA, offsetB);
+        ValueAssertions.assertValueEquals(offsetA, offsetB);
     }
 
     /**
@@ -221,10 +221,10 @@ public class TestZoneRules {
             Collections.singletonList(trans),
             Collections.emptyList(), Collections.emptyList());
 
-        assertEquals(rules.getOffset(testDay), ZoneOffset.ofHours(offset));
-        assertEquals(rules.getStandardOffset(testDay), ZoneOffset.ofHours(stdOffset));
-        assertEquals(rules.getDaylightSavings(testDay), Duration.ofHours(savings));
-        assertEquals(rules.isDaylightSavings(testDay), isDST);
+        ValueAssertions.assertValueEquals(rules.getOffset(testDay), ZoneOffset.ofHours(offset));
+        ValueAssertions.assertValueEquals(rules.getStandardOffset(testDay), ZoneOffset.ofHours(stdOffset));
+        ValueAssertions.assertValueEquals(rules.getDaylightSavings(testDay), Duration.ofHours(savings));
+        ValueAssertions.assertValueEquals(rules.isDaylightSavings(testDay), isDST);
     }
 
     /**
@@ -234,6 +234,6 @@ public class TestZoneRules {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("isFixedOffset")
     public void test_IsFixedOffset(ZoneRules zr, boolean expected) {
-        assertEquals(zr.isFixedOffset(), expected);
+        ValueAssertions.assertValueEquals(zr.isFixedOffset(), expected);
     }
 }

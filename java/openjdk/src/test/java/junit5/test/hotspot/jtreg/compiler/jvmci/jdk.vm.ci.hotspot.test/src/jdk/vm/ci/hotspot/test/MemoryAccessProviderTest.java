@@ -42,13 +42,14 @@
 
 package jdk.vm.ci.hotspot.test;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.test.whitebox.WhiteBox;
 
 import jdk.vm.ci.meta.Constant;
 import jdk.vm.ci.meta.JavaKind;
 import jdk.vm.ci.meta.MemoryAccessProvider;
 import jdk.vm.ci.runtime.JVMCI;
-import org.testng.Assert;
 
 
 public class MemoryAccessProviderTest {
@@ -57,21 +58,21 @@ public class MemoryAccessProviderTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("positivePrimitive")
     public void testPositiveReadPrimitiveConstant(JavaKind kind, Constant base, Long offset, Object expected, int bitsCount) {
-        Assert.assertEquals(PROVIDER.readPrimitiveConstant(kind, base, offset, bitsCount), expected, "Failed to read constant");
+        ValueAssertions.assertValueEquals(PROVIDER.readPrimitiveConstant(kind, base, offset, bitsCount), expected, "Failed to read constant");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("positivePrimitive")
     public void testReadPrimitiveConstantNullBase(JavaKind kind, Constant base, Long offset, Object expected, int bitsCount) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
-            Assert.assertNull(PROVIDER.readPrimitiveConstant(kind, null, offset, bitsCount), "Unexpected value for null base");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
+            Assertions.assertNull(PROVIDER.readPrimitiveConstant(kind, null, offset, bitsCount), "Unexpected value for null base");
         });
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("unalignedPrimitive")
     public void testReadUnalignedConstantConstant(JavaKind kind, Constant base, Long offset, Object expected, int bitsCount) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             PROVIDER.readPrimitiveConstant(kind, null, offset, bitsCount);
         });
     }
@@ -79,7 +80,7 @@ public class MemoryAccessProviderTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("negative")
     public void testNegativeReadPrimitiveConstant(JavaKind kind, Constant base) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             PROVIDER.readPrimitiveConstant(kind, base, 0L, kind == null ? 0 : kind.getByteCount() / 8);
         });
     }
@@ -89,9 +90,9 @@ public class MemoryAccessProviderTest {
     public void testReadPrimitiveInstanceFieldOutOfBounds(JavaKind kind, Constant base, Long offset, boolean isOutOfBounds) {
         try {
             PROVIDER.readPrimitiveConstant(kind, base, offset, kind.getByteCount() * 8);
-            Assert.assertFalse(isOutOfBounds);
+            Assertions.assertFalse(isOutOfBounds);
         } catch (IllegalArgumentException iae) {
-            Assert.assertTrue(isOutOfBounds, iae.getMessage());
+            Assertions.assertTrue(isOutOfBounds, iae.getMessage());
         }
     }
 
@@ -100,9 +101,9 @@ public class MemoryAccessProviderTest {
     public void testReadPrimitiveStaticFieldOutOFBounds(JavaKind kind, Constant base, Long offset, boolean isOutOfBounds) {
         try {
             PROVIDER.readPrimitiveConstant(kind, base, offset, kind.getByteCount() * 8);
-            Assert.assertFalse(isOutOfBounds);
+            Assertions.assertFalse(isOutOfBounds);
         } catch (IllegalArgumentException iae) {
-            Assert.assertTrue(isOutOfBounds, iae.getMessage());
+            Assertions.assertTrue(isOutOfBounds, iae.getMessage());
         }
     }
 
@@ -111,16 +112,16 @@ public class MemoryAccessProviderTest {
     public void testReadObjectOutOfBoundsObjectArray(JavaKind kind, Constant base, Long offset, boolean isOutOfBounds) {
         try {
             PROVIDER.readObjectConstant(base, offset);
-            Assert.assertFalse(isOutOfBounds);
+            Assertions.assertFalse(isOutOfBounds);
         } catch (IllegalArgumentException iae) {
-            Assert.assertTrue(isOutOfBounds, iae.getMessage());
+            Assertions.assertTrue(isOutOfBounds, iae.getMessage());
         }
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("positiveObject")
     public void testObjectReadPrimitiveConstant(JavaKind kind, Constant base, Long offset, Object expected, int bitsCount) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             PROVIDER.readPrimitiveConstant(kind, base, 0L, bitsCount);
         });
     }
@@ -128,7 +129,7 @@ public class MemoryAccessProviderTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("positivePrimitive")
     public void testReadPrimitiveConstantLessBits(JavaKind kind, Constant base, Long offset, Object expected, int bitsCount) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             PROVIDER.readPrimitiveConstant(kind, base, offset, bitsCount - 1);
         });
     }
@@ -136,26 +137,26 @@ public class MemoryAccessProviderTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("positiveObject")
     public void testPositiveReadObjectConstant(JavaKind kind, Constant base, Long offset, Object expected, int bitsCount) {
-        Assert.assertEquals(PROVIDER.readObjectConstant(base, offset), expected, "Unexpected result");
+        ValueAssertions.assertValueEquals(PROVIDER.readObjectConstant(base, offset), expected, "Unexpected result");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("positiveObject")
     public void testNegativeReadObjectConstantNullBase(JavaKind kind, Constant base, Long offset, Object expected, int bitsCount) {
-        Assert.assertNull(PROVIDER.readObjectConstant(null, offset), "Unexpected return");
+        Assertions.assertNull(PROVIDER.readObjectConstant(null, offset), "Unexpected return");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("positiveObject")
     public void testNegativeReadObjectConstantWrongOffset(JavaKind kind, Constant base, Long offset, Object expected, int bitsCount) {
-        Assert.assertNull(PROVIDER.readObjectConstant(base, offset + 1), "Expected null");
+        Assertions.assertNull(PROVIDER.readObjectConstant(base, offset + 1), "Expected null");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("positivePrimitive")
     public void testNegativeReadObjectConstantPrimitiveBase(JavaKind kind, Constant base, Long offset, Object expected, int bitsCount) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
-            Assert.assertNull(PROVIDER.readObjectConstant(base, offset), "Expected null");
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
+            Assertions.assertNull(PROVIDER.readObjectConstant(base, offset), "Expected null");
         });
     }
 }

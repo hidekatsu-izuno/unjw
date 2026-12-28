@@ -9,7 +9,7 @@ class Compile04347dfca6b2Test extends openjdk.CompilerCase {
                 "BrokenConstantValue.java:7:21: compiler.err.cant.access: HasBrokenConstantValue, (compiler.misc.bad.class.file.header: HasBrokenConstantValue.class, (compiler.misc.bad.constant.value.type: java.lang.Object))\n1 error\n");
         fixture("BrokenConstantValue.java",
                 "\n\n\n\npublic class BrokenConstantValue {\n     void t() {\n         String s = HasBrokenConstantValue.VALUE;\n     }\n}\n");
-        checkCompile(false, null, "HasBrokenConstantValue.jcod");
+        assemble("jcoder", "HasBrokenConstantValue.jcod");
         checkCompile(true, "BrokenConstantValue.out", "-XDrawDiagnostics", "BrokenConstantValue.java");
     }
 }

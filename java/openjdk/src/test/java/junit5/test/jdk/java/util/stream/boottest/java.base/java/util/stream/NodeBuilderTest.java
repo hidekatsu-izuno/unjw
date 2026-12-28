@@ -22,6 +22,7 @@
  */
 package java.util.stream;
 
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -35,7 +36,6 @@ import java.util.function.LongConsumer;
 
 import static java.util.stream.LambdaTestHelpers.assertContents;
 import static java.util.stream.LambdaTestHelpers.countTo;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -80,7 +80,7 @@ public class NodeBuilderTest {
         nb.end();
 
         Node<Integer> n = nb.build();
-        assertEquals(n.count(), l.size());
+        ValueAssertions.assertValueEquals(n.count(), l.size());
 
         {
             List<Integer> _l = new ArrayList<>();
@@ -126,7 +126,7 @@ public class NodeBuilderTest {
         nb.end();
 
         Node.OfInt n = nb.build();
-        assertEquals(n.count(), l.size());
+        ValueAssertions.assertValueEquals(n.count(), l.size());
 
         {
             List<Integer> _l = new ArrayList<>();
@@ -177,7 +177,7 @@ public class NodeBuilderTest {
         nb.end();
 
         Node.OfLong n = nb.build();
-        assertEquals(n.count(), l.size());
+        ValueAssertions.assertValueEquals(n.count(), l.size());
 
         {
             List<Long> _l = new ArrayList<>();
@@ -228,7 +228,7 @@ public class NodeBuilderTest {
         nb.end();
 
         Node.OfDouble n = nb.build();
-        assertEquals(n.count(), l.size());
+        ValueAssertions.assertValueEquals(n.count(), l.size());
 
         {
             List<Double> _l = new ArrayList<>();

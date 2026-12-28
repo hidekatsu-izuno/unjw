@@ -26,6 +26,8 @@
  * @run testng TestLayouts
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.*;
 
 import java.lang.invoke.VarHandle;
@@ -36,10 +38,8 @@ import java.util.Locale;
 import java.util.function.LongFunction;
 import java.util.stream.Stream;
 
-import org.testng.annotations.*;
 
 import static java.lang.foreign.ValueLayout.*;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestLayouts {
@@ -47,7 +47,7 @@ public class TestLayouts {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("layoutsAndBadAlignments")
     public void testBadLayoutAlignment(MemoryLayout layout, long alignment) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             layout.withByteAlignment(alignment);
         });
     }
@@ -58,41 +58,41 @@ public class TestLayouts {
 
         // Use another Type
         MemoryLayout differentType = MemoryLayout.paddingLayout(1);
-        assertFalse(layout.equals(differentType));
+        Assertions.assertFalse(layout.equals(differentType));
 
         // Use another name
         MemoryLayout differentName = layout.withName("CustomName");
-        assertFalse(layout.equals(differentName));
+        Assertions.assertFalse(layout.equals(differentName));
 
         // Use another alignment
         MemoryLayout differentAlignment = layout.withByteAlignment(layout.byteAlignment() * 2);
-        assertFalse(layout.equals(differentAlignment));
+        Assertions.assertFalse(layout.equals(differentAlignment));
 
         // Swap endian
         MemoryLayout differentOrder = JAVA_INT.withOrder(JAVA_INT.order() == ByteOrder.BIG_ENDIAN ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
-        assertFalse(layout.equals(differentOrder));
+        Assertions.assertFalse(layout.equals(differentOrder));
 
         // Something totally different
-        assertFalse(layout.equals("A"));
+        Assertions.assertFalse(layout.equals("A"));
 
         // Null
-        assertFalse(layout.equals(null));
+        Assertions.assertFalse(layout.equals(null));
 
         // Identity
-        assertTrue(layout.equals(layout));
+        Assertions.assertTrue(layout.equals(layout));
 
-        assertFalse(layout.equals(MemoryLayout.sequenceLayout(13, JAVA_LONG)));
+        Assertions.assertFalse(layout.equals(MemoryLayout.sequenceLayout(13, JAVA_LONG)));
 
         MemoryLayout other = layout.withByteAlignment(16).withByteAlignment(layout.byteAlignment());
-        assertTrue(layout.equals(other));
+        Assertions.assertTrue(layout.equals(other));
 
     }
 
     public void testTargetLayoutEquals() {
         MemoryLayout differentTargetLayout = ADDRESS.withTargetLayout(JAVA_CHAR);
-        assertFalse(ADDRESS.equals(differentTargetLayout));
+        Assertions.assertFalse(ADDRESS.equals(differentTargetLayout));
         var equalButNotSame = ADDRESS.withTargetLayout(JAVA_INT).withTargetLayout(JAVA_CHAR);
-        assertTrue(differentTargetLayout.equals(equalButNotSame));
+        Assertions.assertTrue(differentTargetLayout.equals(equalButNotSame));
     }
 
     @org.junit.jupiter.api.Test
@@ -110,14 +110,14 @@ public class TestLayouts {
                 VarHandle preindexHandle = seq.varHandle(MemoryLayout.PathElement.sequenceElement(i));
                 int expected = (int)indexHandle.get(segment, 0L, (long)i);
                 int found = (int)preindexHandle.get(segment, 0L);
-                assertEquals(expected, found);
+                ValueAssertions.assertValueEquals(expected, found);
             }
         }
     }
 
     @org.junit.jupiter.api.Test
     public void testBadBoundSequenceLayoutResize() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             SequenceLayout seq = MemoryLayout.sequenceLayout(10, ValueLayout.JAVA_INT);
             seq.withElementCount(-1);
         });
@@ -125,7 +125,7 @@ public class TestLayouts {
 
     @org.junit.jupiter.api.Test
     public void testReshape() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             SequenceLayout layout = MemoryLayout.sequenceLayout(10, JAVA_INT);
             layout.reshape();
         });
@@ -134,7 +134,7 @@ public class TestLayouts {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("basicLayoutsAndAddressAndGroups")
     public void testGroupIllegalAlignmentNotPowerOfTwo(MemoryLayout layout) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             layout.withByteAlignment(9);
         });
     }
@@ -142,7 +142,7 @@ public class TestLayouts {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("basicLayoutsAndAddressAndGroups")
     public void testGroupIllegalAlignmentNotGreaterOrEqualTo1(MemoryLayout layout) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             layout.withByteAlignment(0);
         });
     }
@@ -152,18 +152,18 @@ public class TestLayouts {
         PaddingLayout paddingLayout = MemoryLayout.paddingLayout(2);
         testEqualities(paddingLayout);
         PaddingLayout paddingLayout2 = MemoryLayout.paddingLayout(4);
-        assertNotEquals(paddingLayout, paddingLayout2);
+        ValueAssertions.assertValueNotEquals(paddingLayout, paddingLayout2);
     }
 
     @org.junit.jupiter.api.Test
     public void testEmptyGroup() {
         MemoryLayout struct = MemoryLayout.structLayout();
-        assertEquals(struct.byteSize(), 0);
-        assertEquals(struct.byteAlignment(), 1);
+        ValueAssertions.assertValueEquals(struct.byteSize(), 0);
+        ValueAssertions.assertValueEquals(struct.byteAlignment(), 1);
 
         MemoryLayout union = MemoryLayout.unionLayout();
-        assertEquals(union.byteSize(), 0);
-        assertEquals(union.byteAlignment(), 1);
+        ValueAssertions.assertValueEquals(union.byteSize(), 0);
+        ValueAssertions.assertValueEquals(union.byteAlignment(), 1);
     }
 
     @org.junit.jupiter.api.Test
@@ -175,14 +175,14 @@ public class TestLayouts {
                 ValueLayout.JAVA_INT,
                 ValueLayout.JAVA_LONG
         );
-        assertEquals(struct.byteSize(), 1 + 1 + 2 + 4 + 8);
-        assertEquals(struct.byteAlignment(), 8);
+        ValueAssertions.assertValueEquals(struct.byteSize(), 1 + 1 + 2 + 4 + 8);
+        ValueAssertions.assertValueEquals(struct.byteAlignment(), 8);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("basicLayouts")
     public void testPaddingNoAlign(MemoryLayout layout) {
-        assertEquals(MemoryLayout.paddingLayout(layout.byteSize()).byteAlignment(), 1);
+        ValueAssertions.assertValueEquals(MemoryLayout.paddingLayout(layout.byteSize()).byteAlignment(), 1);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -190,7 +190,7 @@ public class TestLayouts {
     public void testStructPaddingAndAlign(MemoryLayout layout) {
         MemoryLayout struct = MemoryLayout.structLayout(
                 layout, MemoryLayout.paddingLayout(16 - layout.byteSize()));
-        assertEquals(struct.byteAlignment(), layout.byteAlignment());
+        ValueAssertions.assertValueEquals(struct.byteAlignment(), layout.byteAlignment());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -198,7 +198,7 @@ public class TestLayouts {
     public void testUnionPaddingAndAlign(MemoryLayout layout) {
         MemoryLayout struct = MemoryLayout.unionLayout(
                 layout, MemoryLayout.paddingLayout(16 - layout.byteSize()));
-        assertEquals(struct.byteAlignment(), layout.byteAlignment());
+        ValueAssertions.assertValueEquals(struct.byteAlignment(), layout.byteAlignment());
     }
 
     @org.junit.jupiter.api.Test
@@ -209,53 +209,53 @@ public class TestLayouts {
                 ValueLayout.JAVA_INT,
                 ValueLayout.JAVA_LONG
         );
-        assertEquals(struct.byteSize(), 8);
-        assertEquals(struct.byteAlignment(), 8);
+        ValueAssertions.assertValueEquals(struct.byteSize(), 8);
+        ValueAssertions.assertValueEquals(struct.byteAlignment(), 8);
     }
 
     @org.junit.jupiter.api.Test
     public void testSequenceBadCount() {
-        assertThrows(IllegalArgumentException.class, // negative
+        Assertions.assertThrows(IllegalArgumentException.class, // negative
                 () -> MemoryLayout.sequenceLayout(-2, JAVA_SHORT));
     }
 
     @org.junit.jupiter.api.Test
     public void testSequenceNegativeElementCount() {
-        assertThrows(IllegalArgumentException.class, // negative
+        Assertions.assertThrows(IllegalArgumentException.class, // negative
                 () -> MemoryLayout.sequenceLayout(-1, JAVA_SHORT));
     }
 
     @org.junit.jupiter.api.Test
     public void testSequenceOverflow() {
-        assertThrows(IllegalArgumentException.class, // negative
+        Assertions.assertThrows(IllegalArgumentException.class, // negative
                 () -> MemoryLayout.sequenceLayout(Long.MAX_VALUE, JAVA_SHORT));
-        assertThrows(IllegalArgumentException.class, // flip back to positive
+        Assertions.assertThrows(IllegalArgumentException.class, // flip back to positive
                 () -> MemoryLayout.sequenceLayout(Long.MAX_VALUE/3, JAVA_LONG));
-        assertThrows(IllegalArgumentException.class, // flip back to positive
+        Assertions.assertThrows(IllegalArgumentException.class, // flip back to positive
                 () -> MemoryLayout.sequenceLayout(0, JAVA_LONG).withElementCount(Long.MAX_VALUE));
     }
 
     @org.junit.jupiter.api.Test
     public void testSequenceLayoutWithZeroLength() {
         SequenceLayout layout = MemoryLayout.sequenceLayout(0, JAVA_INT);
-        assertEquals(layout.toString().toLowerCase(Locale.ROOT), "[0:i4]");
+        ValueAssertions.assertValueEquals(layout.toString().toLowerCase(Locale.ROOT), "[0:i4]");
 
         SequenceLayout nested = MemoryLayout.sequenceLayout(0, layout);
-        assertEquals(nested.toString().toLowerCase(Locale.ROOT), "[0:[0:i4]]");
+        ValueAssertions.assertValueEquals(nested.toString().toLowerCase(Locale.ROOT), "[0:[0:i4]]");
 
         SequenceLayout layout2 = MemoryLayout.sequenceLayout(0, JAVA_INT);
-        assertEquals(layout, layout2);
+        ValueAssertions.assertValueEquals(layout, layout2);
 
         SequenceLayout nested2 = MemoryLayout.sequenceLayout(0, layout2);
-        assertEquals(nested, nested2);
+        ValueAssertions.assertValueEquals(nested, nested2);
     }
 
     @org.junit.jupiter.api.Test
     public void testStructOverflow() {
-        assertThrows(IllegalArgumentException.class, // negative
+        Assertions.assertThrows(IllegalArgumentException.class, // negative
                 () -> MemoryLayout.structLayout(MemoryLayout.sequenceLayout(Long.MAX_VALUE, JAVA_BYTE),
                                                 MemoryLayout.sequenceLayout(Long.MAX_VALUE, JAVA_BYTE)));
-        assertThrows(IllegalArgumentException.class, // flip back to positive
+        Assertions.assertThrows(IllegalArgumentException.class, // flip back to positive
                 () -> MemoryLayout.structLayout(MemoryLayout.sequenceLayout(Long.MAX_VALUE, JAVA_BYTE),
                                                 MemoryLayout.sequenceLayout(Long.MAX_VALUE, JAVA_BYTE),
                                                 MemoryLayout.sequenceLayout(Long.MAX_VALUE, JAVA_BYTE)));
@@ -264,14 +264,14 @@ public class TestLayouts {
     @org.junit.jupiter.api.Test
     public void testPadding() {
         var padding = MemoryLayout.paddingLayout(1);
-        assertEquals(padding.byteAlignment(), 1);
+        ValueAssertions.assertValueEquals(padding.byteAlignment(), 1);
     }
 
     @org.junit.jupiter.api.Test
     public void testPaddingInStruct() {
         var padding = MemoryLayout.paddingLayout(1);
         var struct = MemoryLayout.structLayout(padding);
-        assertEquals(struct.byteAlignment(), 1);
+        ValueAssertions.assertValueEquals(struct.byteAlignment(), 1);
     }
 
     @org.junit.jupiter.api.Test
@@ -279,7 +279,7 @@ public class TestLayouts {
         for (long byteSize : List.of(-1L, 0L)) {
             try {
                 MemoryLayout.paddingLayout(byteSize);
-                fail("byte size cannot be " + byteSize);
+                Assertions.fail("byte size cannot be " + byteSize);
             } catch (IllegalArgumentException ignore) {
                 // Happy path
             }
@@ -291,16 +291,16 @@ public class TestLayouts {
         for (ByteOrder order : List.of(ByteOrder.LITTLE_ENDIAN, ByteOrder.BIG_ENDIAN)) {
             String intRepresentation = (order == ByteOrder.LITTLE_ENDIAN ? "i" : "I");
             StructLayout padding = MemoryLayout.structLayout(JAVA_INT.withOrder(order)).withName("struct");
-            assertEquals(padding.toString(), "[" + intRepresentation + "4](struct)");
+            ValueAssertions.assertValueEquals(padding.toString(), "[" + intRepresentation + "4](struct)");
             var toStringUnaligned = padding.withByteAlignment(8).toString();
-            assertEquals(toStringUnaligned, "8%[" + intRepresentation + "4](struct)");
+            ValueAssertions.assertValueEquals(toStringUnaligned, "8%[" + intRepresentation + "4](struct)");
         }
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("layoutsKinds")
     public void testPadding(LayoutKind kind) {
-        assertEquals(kind == LayoutKind.PADDING, kind.layout instanceof PaddingLayout);
+        ValueAssertions.assertValueEquals(kind == LayoutKind.PADDING, kind.layout instanceof PaddingLayout);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -309,9 +309,9 @@ public class TestLayouts {
         long[] alignments = { 1, 2, 4, 8, 16 };
         for (long a : alignments) {
             if (layout.byteAlignment() == byteAlign) {
-                assertFalse(layout.toString().contains("%"));
+                Assertions.assertFalse(layout.toString().contains("%"));
                 if (a >= layout.byteAlignment()) {
-                    assertEquals(layout.withByteAlignment(a).toString().contains("%"), a != byteAlign);
+                    ValueAssertions.assertValueEquals(layout.withByteAlignment(a).toString().contains("%"), a != byteAlign);
                 }
             }
         }
@@ -323,7 +323,7 @@ public class TestLayouts {
         long[] alignments = { 1, 2, 4, 8, 16 };
         for (long a : alignments) {
             if (a < byteAlign && !(layout instanceof ValueLayout)) {
-                assertThrows(IllegalArgumentException.class, () -> layout.withByteAlignment(a));
+                Assertions.assertThrows(IllegalArgumentException.class, () -> layout.withByteAlignment(a));
             }
         }
     }
@@ -331,7 +331,7 @@ public class TestLayouts {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("layoutsAndAlignments")
     public void testBadSequenceElementAlignmentTooBig(MemoryLayout layout, long byteAlign) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             layout = layout.withByteAlignment(layout.byteSize() * 2); // hyper-align
             MemoryLayout.sequenceLayout(1, layout);
         });
@@ -343,9 +343,9 @@ public class TestLayouts {
         boolean shouldFail = layout.byteSize() % layout.byteAlignment() != 0;
         try {
             MemoryLayout.sequenceLayout(1, layout);
-            assertFalse(shouldFail);
+            Assertions.assertFalse(shouldFail);
         } catch (IllegalArgumentException ex) {
-            assertTrue(shouldFail);
+            Assertions.assertTrue(shouldFail);
         }
     }
 
@@ -356,9 +356,9 @@ public class TestLayouts {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment segment = arena.allocate(layout);
             segment.spliterator(layout);
-            assertFalse(shouldFail);
+            Assertions.assertFalse(shouldFail);
         } catch (IllegalArgumentException ex) {
-            assertTrue(shouldFail);
+            Assertions.assertTrue(shouldFail);
         }
     }
 
@@ -369,16 +369,16 @@ public class TestLayouts {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment segment = arena.allocate(layout);
             segment.elements(layout);
-            assertFalse(shouldFail);
+            Assertions.assertFalse(shouldFail);
         } catch (IllegalArgumentException ex) {
-            assertTrue(shouldFail);
+            Assertions.assertTrue(shouldFail);
         }
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("layoutsAndAlignments")
     public void testBadStruct(MemoryLayout layout, long byteAlign) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             layout = layout.withByteAlignment(layout.byteSize() * 2); // hyper-align
             MemoryLayout.structLayout(layout, layout);
         });
@@ -386,7 +386,7 @@ public class TestLayouts {
 
     @org.junit.jupiter.api.Test
     public void testSequenceElement() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             SequenceLayout layout = MemoryLayout.sequenceLayout(10, JAVA_INT);
             // Step must be != 0
             PathElement.sequenceElement(3, 0);
@@ -395,37 +395,37 @@ public class TestLayouts {
 
     @org.junit.jupiter.api.Test
     public void testVarHandleCaching() {
-        assertSame(JAVA_INT.varHandle(), JAVA_INT.varHandle());
-        assertSame(JAVA_INT.withName("foo").varHandle(), JAVA_INT.varHandle());
+        Assertions.assertSame(JAVA_INT.varHandle(), JAVA_INT.varHandle());
+        Assertions.assertSame(JAVA_INT.withName("foo").varHandle(), JAVA_INT.varHandle());
 
-        assertNotSame(JAVA_INT_UNALIGNED.varHandle(), JAVA_INT.varHandle());
-        assertNotSame(ADDRESS.withTargetLayout(JAVA_INT).varHandle(), ADDRESS.varHandle());
+        Assertions.assertNotSame(JAVA_INT_UNALIGNED.varHandle(), JAVA_INT.varHandle());
+        Assertions.assertNotSame(ADDRESS.withTargetLayout(JAVA_INT).varHandle(), ADDRESS.varHandle());
     }
 
     @org.junit.jupiter.api.Test
     public void testScaleNegativeOffset() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             JAVA_INT.scale(-1, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testScaleNegativeIndex() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             JAVA_INT.scale(0, -1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testScaleAddOverflow() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             JAVA_INT.scale(Long.MAX_VALUE, 1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testScaleMultiplyOverflow() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             JAVA_INT.scale(0, Long.MAX_VALUE);
         });
     }

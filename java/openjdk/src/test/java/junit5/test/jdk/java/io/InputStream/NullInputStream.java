@@ -25,12 +25,13 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -50,7 +51,7 @@ public class NullInputStream {
         try {
            closedStream.close();
         } catch (IOException e) {
-            fail("Unexpected IOException");
+            Assertions.fail("Unexpected IOException");
         }
     }
 
@@ -59,89 +60,89 @@ public class NullInputStream {
         try {
             openStream.close();
         } catch (IOException e) {
-            fail("Unexpected IOException");
+            Assertions.fail("Unexpected IOException");
         }
     }
 
     @org.junit.jupiter.api.Test
     public  void testOpen() {
-        assertNotNull(openStream, "InputStream.nullInputStream() returned null");
+        Assertions.assertNotNull(openStream, "InputStream.nullInputStream() returned null");
     }
 
     @org.junit.jupiter.api.Test
     public  void testAvailable() {
         try {
-            assertEquals(0, openStream.available(), "available() != 0");
+            ValueAssertions.assertValueEquals(0, openStream.available(), "available() != 0");
         } catch (IOException ioe) {
-            fail("Unexpected IOException");
+            Assertions.fail("Unexpected IOException");
         }
     }
 
     @org.junit.jupiter.api.Test
     public  void testRead() {
         try {
-            assertEquals(-1, openStream.read(), "read() != -1");
+            ValueAssertions.assertValueEquals(-1, openStream.read(), "read() != -1");
         } catch (IOException ioe) {
-            fail("Unexpected IOException");
+            Assertions.fail("Unexpected IOException");
         }
     }
 
     @org.junit.jupiter.api.Test
     public  void testReadBII() {
         try {
-            assertEquals(-1, openStream.read(new byte[1], 0, 1),
+            ValueAssertions.assertValueEquals(-1, openStream.read(new byte[1], 0, 1),
                 "read(byte[],int,int) != -1");
         } catch (IOException ioe) {
-            fail("Unexpected IOException");
+            Assertions.fail("Unexpected IOException");
         }
     }
 
     @org.junit.jupiter.api.Test
     public  void testReadAllBytes() {
         try {
-            assertEquals(0, openStream.readAllBytes().length,
+            ValueAssertions.assertValueEquals(0, openStream.readAllBytes().length,
                 "readAllBytes().length != 0");
         } catch (IOException ioe) {
-            fail("Unexpected IOException");
+            Assertions.fail("Unexpected IOException");
         }
     }
 
     @org.junit.jupiter.api.Test
     public  void testReadNBytes() {
         try {
-            assertEquals(0, openStream.readNBytes(new byte[1], 0, 1),
+            ValueAssertions.assertValueEquals(0, openStream.readNBytes(new byte[1], 0, 1),
                 "readNBytes(byte[],int,int) != 0");
         } catch (IOException ioe) {
-            fail("Unexpected IOException");
+            Assertions.fail("Unexpected IOException");
         }
     }
 
     @org.junit.jupiter.api.Test
     public  void testReadNBytesWithLength() {
         try {
-            assertEquals(0, openStream.readNBytes(-1).length,
+            ValueAssertions.assertValueEquals(0, openStream.readNBytes(-1).length,
                 "readNBytes(-1) != 0");
-            fail("Expected IllegalArgumentException not thrown");
+            Assertions.fail("Expected IllegalArgumentException not thrown");
         } catch (IllegalArgumentException iae) {
         } catch (IOException ioe) {
-            fail("Unexpected IOException");
+            Assertions.fail("Unexpected IOException");
         }
         try {
-            assertEquals(0, openStream.readNBytes(0).length,
+            ValueAssertions.assertValueEquals(0, openStream.readNBytes(0).length,
                 "readNBytes(0, false) != 0");
-            assertEquals(0, openStream.readNBytes(1).length,
+            ValueAssertions.assertValueEquals(0, openStream.readNBytes(1).length,
                 "readNBytes(1, false) != 0");
         } catch (IOException ioe) {
-            fail("Unexpected IOException");
+            Assertions.fail("Unexpected IOException");
         }
     }
 
     @org.junit.jupiter.api.Test
     public  void testSkip() {
         try {
-            assertEquals(0, openStream.skip(1), "skip() != 0");
+            ValueAssertions.assertValueEquals(0, openStream.skip(1), "skip() != 0");
         } catch (IOException ioe) {
-            fail("Unexpected IOException");
+            Assertions.fail("Unexpected IOException");
         }
     }
 
@@ -151,13 +152,13 @@ public class NullInputStream {
             openStream.skipNBytes(-1);
             openStream.skipNBytes(0);
         } catch (IOException ioe) {
-            fail("Unexpected IOException");
+            Assertions.fail("Unexpected IOException");
         }
     }
 
     @org.junit.jupiter.api.Test
     public  void testSkipNBytesEOF() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(EOFException.class, () -> {
+        Assertions.assertThrows(EOFException.class, () -> {
             openStream.skipNBytes(1);
         });
     }
@@ -165,10 +166,10 @@ public class NullInputStream {
     @org.junit.jupiter.api.Test
     public  void testTransferTo() {
         try {
-            assertEquals(0, openStream.transferTo(new ByteArrayOutputStream(7)),
+            ValueAssertions.assertValueEquals(0, openStream.transferTo(new ByteArrayOutputStream(7)),
                 "transferTo() != 0");
         } catch (IOException ioe) {
-            fail("Unexpected IOException");
+            Assertions.fail("Unexpected IOException");
         }
     }
 
@@ -176,7 +177,7 @@ public class NullInputStream {
     public  void testAvailableClosed() {
         try {
             closedStream.available();
-            fail("Expected IOException not thrown");
+            Assertions.fail("Expected IOException not thrown");
         } catch (IOException e) {
         }
     }
@@ -185,7 +186,7 @@ public class NullInputStream {
     public  void testReadClosed() {
         try {
             closedStream.read();
-            fail("Expected IOException not thrown");
+            Assertions.fail("Expected IOException not thrown");
         } catch (IOException e) {
         }
     }
@@ -194,7 +195,7 @@ public class NullInputStream {
     public  void testReadBIIClosed() {
         try {
             closedStream.read(new byte[1], 0, 1);
-            fail("Expected IOException not thrown");
+            Assertions.fail("Expected IOException not thrown");
         } catch (IOException e) {
         }
     }
@@ -203,7 +204,7 @@ public class NullInputStream {
     public  void testReadAllBytesClosed() {
         try {
             closedStream.readAllBytes();
-            fail("Expected IOException not thrown");
+            Assertions.fail("Expected IOException not thrown");
         } catch (IOException e) {
         }
     }
@@ -212,7 +213,7 @@ public class NullInputStream {
     public  void testReadNBytesClosed() {
         try {
             closedStream.readNBytes(new byte[1], 0, 1);
-            fail("Expected IOException not thrown");
+            Assertions.fail("Expected IOException not thrown");
         } catch (IOException e) {
         }
     }
@@ -221,7 +222,7 @@ public class NullInputStream {
     public  void testReadNBytesWithLengthClosed() {
         try {
             closedStream.readNBytes(1);
-            fail("Expected IOException not thrown");
+            Assertions.fail("Expected IOException not thrown");
         } catch (IOException e) {
         }
     }
@@ -230,7 +231,7 @@ public class NullInputStream {
     public  void testSkipClosed() {
         try {
             closedStream.skip(1);
-            fail("Expected IOException not thrown");
+            Assertions.fail("Expected IOException not thrown");
         } catch (IOException e) {
         }
     }
@@ -239,7 +240,7 @@ public class NullInputStream {
     public  void testSkipNBytesClosed() {
         try {
             closedStream.skipNBytes(1);
-            fail("Expected IOException not thrown");
+            Assertions.fail("Expected IOException not thrown");
         } catch (IOException e) {
         }
     }
@@ -248,7 +249,7 @@ public class NullInputStream {
     public  void testTransferToClosed() {
         try {
             closedStream.transferTo(new ByteArrayOutputStream(7));
-            fail("Expected IOException not thrown");
+            Assertions.fail("Expected IOException not thrown");
         } catch (IOException e) {
         }
     }

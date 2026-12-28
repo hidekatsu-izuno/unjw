@@ -54,9 +54,9 @@
  */
 package tck.java.time.chrono;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -97,12 +97,12 @@ public class TCKIsoChronology {
 
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAccessor_dateWithChronlogy() {
-        assertEquals(Chronology.from(LocalDate.of(2012, 6, 30)), IsoChronology.INSTANCE);
+        ValueAssertions.assertValueEquals(Chronology.from(LocalDate.of(2012, 6, 30)), IsoChronology.INSTANCE);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAccessor_chronology() {
-        assertEquals(Chronology.from(new TemporalAccessor() {
+        ValueAssertions.assertValueEquals(Chronology.from(new TemporalAccessor() {
             @Override
             public boolean isSupported(TemporalField field) {
                 throw new UnsupportedOperationException();
@@ -126,7 +126,7 @@ public class TCKIsoChronology {
 
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAccessor_noChronology() {
-        assertEquals(Chronology.from(new TemporalAccessor() {
+        ValueAssertions.assertValueEquals(Chronology.from(new TemporalAccessor() {
             @Override
             public boolean isSupported(TemporalField field) {
                 throw new UnsupportedOperationException();
@@ -149,7 +149,7 @@ public class TCKIsoChronology {
 
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAccessor_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Chronology.from(null);
         });
     }
@@ -157,7 +157,7 @@ public class TCKIsoChronology {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_date_TemporalAccessor() {
-        assertEquals(IsoChronology.INSTANCE.date(new TemporalAccessor() {
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.date(new TemporalAccessor() {
             @Override
             public boolean isSupported(TemporalField field) {
                 if (field == ChronoField.EPOCH_DAY) {
@@ -187,7 +187,7 @@ public class TCKIsoChronology {
 
     @org.junit.jupiter.api.Test
     public void test_date_TemporalAccessor_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             IsoChronology.INSTANCE.date(null);
         });
     }
@@ -195,7 +195,7 @@ public class TCKIsoChronology {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_localDateTime_TemporalAccessor() {
-        assertEquals(IsoChronology.INSTANCE.localDateTime(new TemporalAccessor() {
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.localDateTime(new TemporalAccessor() {
             @Override
             public boolean isSupported(TemporalField field) {
                 if (field == ChronoField.EPOCH_DAY || field == ChronoField.NANO_OF_DAY) {
@@ -231,7 +231,7 @@ public class TCKIsoChronology {
 
     @org.junit.jupiter.api.Test
     public void test_localDateTime_TemporalAccessor_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             IsoChronology.INSTANCE.localDateTime(null);
         });
     }
@@ -239,7 +239,7 @@ public class TCKIsoChronology {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_zonedDateTime_TemporalAccessor() {
-        assertEquals(IsoChronology.INSTANCE.zonedDateTime(new TemporalAccessor() {
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.zonedDateTime(new TemporalAccessor() {
             @Override
             public boolean isSupported(TemporalField field) {
                 if (field == ChronoField.EPOCH_DAY || field == ChronoField.NANO_OF_DAY ||
@@ -285,7 +285,7 @@ public class TCKIsoChronology {
 
     @org.junit.jupiter.api.Test
     public void test_zonedDateTime_TemporalAccessor_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             IsoChronology.INSTANCE.zonedDateTime(null);
         });
     }
@@ -372,13 +372,13 @@ public class TCKIsoChronology {
         }
         if (field != null) {
             LocalDate date = IsoChronology.INSTANCE.resolveDate(fieldValues, style);
-            assertEquals(date, null);
-            assertEquals(fieldValues.get(field), (Long) expected.longValue());
-            assertEquals(fieldValues.size(), 1);
+            ValueAssertions.assertValueEquals(date, null);
+            ValueAssertions.assertValueEquals(fieldValues.get(field), (Long) expected.longValue());
+            ValueAssertions.assertValueEquals(fieldValues.size(), 1);
         } else {
             try {
                 IsoChronology.INSTANCE.resolveDate(fieldValues, style);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -454,8 +454,8 @@ public class TCKIsoChronology {
         fieldValues.put(ChronoField.MONTH_OF_YEAR, (long) m);
         fieldValues.put(ChronoField.DAY_OF_MONTH, (long) d);
         LocalDate date = IsoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.LENIENT);
-        assertEquals(date, expected);
-        assertEquals(fieldValues.size(), 0);
+        ValueAssertions.assertValueEquals(date, expected);
+        ValueAssertions.assertValueEquals(fieldValues.size(), 0);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -467,15 +467,15 @@ public class TCKIsoChronology {
         fieldValues.put(ChronoField.DAY_OF_MONTH, (long) d);
         if (Boolean.TRUE.equals(smart)) {
             LocalDate date = IsoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else if (smart instanceof LocalDate) {
             LocalDate date = IsoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-            assertEquals(date, smart);
+            ValueAssertions.assertValueEquals(date, smart);
         } else {
             try {
                 IsoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -491,12 +491,12 @@ public class TCKIsoChronology {
         fieldValues.put(ChronoField.DAY_OF_MONTH, (long) d);
         if (strict) {
             LocalDate date = IsoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 IsoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -540,8 +540,8 @@ public class TCKIsoChronology {
         fieldValues.put(ChronoField.YEAR, (long) y);
         fieldValues.put(ChronoField.DAY_OF_YEAR, (long) d);
         LocalDate date = IsoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.LENIENT);
-        assertEquals(date, expected);
-        assertEquals(fieldValues.size(), 0);
+        ValueAssertions.assertValueEquals(date, expected);
+        ValueAssertions.assertValueEquals(fieldValues.size(), 0);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -552,12 +552,12 @@ public class TCKIsoChronology {
         fieldValues.put(ChronoField.DAY_OF_YEAR, (long) d);
         if (smart) {
             LocalDate date = IsoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 IsoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -572,12 +572,12 @@ public class TCKIsoChronology {
         fieldValues.put(ChronoField.DAY_OF_YEAR, (long) d);
         if (strict) {
             LocalDate date = IsoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 IsoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -652,8 +652,8 @@ public class TCKIsoChronology {
         fieldValues.put(ChronoField.ALIGNED_WEEK_OF_MONTH, (long) w);
         fieldValues.put(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH, (long) d);
         LocalDate date = IsoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.LENIENT);
-        assertEquals(date, expected);
-        assertEquals(fieldValues.size(), 0);
+        ValueAssertions.assertValueEquals(date, expected);
+        ValueAssertions.assertValueEquals(fieldValues.size(), 0);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -666,12 +666,12 @@ public class TCKIsoChronology {
         fieldValues.put(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH, (long) d);
         if (smart) {
             LocalDate date = IsoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 IsoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -688,12 +688,12 @@ public class TCKIsoChronology {
         fieldValues.put(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH, (long) d);
         if (strict) {
             LocalDate date = IsoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 IsoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -725,27 +725,27 @@ public class TCKIsoChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_epochSecond")
     public void test_epochSecond_1(int y, int m, int d, int h , int min, int s, ZoneOffset offset) {
-        assertEquals(IsoChronology.INSTANCE.epochSecond(y, m, d, h, min, s, offset),
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.epochSecond(y, m, d, h, min, s, offset),
                      OffsetDateTime.of(y, m, d, h, min, s, 0, offset).toEpochSecond());
     }
 
     @org.junit.jupiter.api.Test
     public void test_epochSecond_2() {
-        assertEquals(IsoChronology.INSTANCE.epochSecond(2008, 3, 3, 1, 2, 2, OFFSET_P0100),
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.epochSecond(2008, 3, 3, 1, 2, 2, OFFSET_P0100),
                      ZonedDateTime.of(2008, 3, 3, 1, 2, 2, 0, ZoneId.of("+01:00")).toEpochSecond());
-        assertEquals(IsoChronology.INSTANCE.epochSecond(1969, 3, 3, 1, 2, 2, OFFSET_P0100),
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.epochSecond(1969, 3, 3, 1, 2, 2, OFFSET_P0100),
                      ZonedDateTime.of(1969, 3, 3, 1, 2, 2, 0, ZoneId.of("+01:00")).toEpochSecond());
     }
 
     @org.junit.jupiter.api.Test
     public void test_epochSecond_max() {
-        assertEquals(IsoChronology.INSTANCE.epochSecond(Year.MAX_VALUE, 12, 31, 23, 59, 59, ZoneOffset.MIN),
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.epochSecond(Year.MAX_VALUE, 12, 31, 23, 59, 59, ZoneOffset.MIN),
                      OffsetDateTime.of(Year.MAX_VALUE, 12, 31, 23, 59, 59, 0, ZoneOffset.MIN).toEpochSecond());
     }
 
     @org.junit.jupiter.api.Test
     public void test_epochSecond_min() {
-        assertEquals(IsoChronology.INSTANCE.epochSecond(Year.MIN_VALUE, 1, 1, 0, 0, 0, ZoneOffset.MAX),
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.epochSecond(Year.MIN_VALUE, 1, 1, 0, 0, 0, ZoneOffset.MAX),
                      OffsetDateTime.of(Year.MIN_VALUE, 1, 1, 0, 0, 0, 0, ZoneOffset.MAX).toEpochSecond());
     }
 
@@ -762,7 +762,7 @@ public class TCKIsoChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("bad_data_epochSecond")
     public void test_epochSecond_bad(int y, int m, int d, int h , int min, int s, ZoneOffset offset) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             IsoChronology.INSTANCE.epochSecond(y, m, d, h, min, s, offset);
         });
     }
@@ -792,22 +792,22 @@ public class TCKIsoChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_era_epochSecond")
     public void test_era_epochSecond_1(Era era, int y, int m, int d, int h , int min, int s, ZoneOffset offset) {
-        assertEquals(IsoChronology.INSTANCE.epochSecond(era, y, m, d, h, min, s, offset),
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.epochSecond(era, y, m, d, h, min, s, offset),
                      OffsetDateTime.of(IsoChronology.INSTANCE.date(era, y, m, d), LocalTime.of(h, min, s), offset)
                                    .toEpochSecond());
     }
 
     @org.junit.jupiter.api.Test
     public void test_era_epochSecond_2() {
-        assertEquals(IsoChronology.INSTANCE.epochSecond(IsoEra.CE, 2008, 3, 3, 1, 2, 2, OFFSET_P0100),
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.epochSecond(IsoEra.CE, 2008, 3, 3, 1, 2, 2, OFFSET_P0100),
                      ZonedDateTime.of(2008, 3, 3, 1, 2, 2, 0, ZoneId.of("+01:00")).toEpochSecond());
-        assertEquals(IsoChronology.INSTANCE.epochSecond(IsoEra.CE, 1969, 3, 3, 1, 2, 2, OFFSET_P0100),
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.epochSecond(IsoEra.CE, 1969, 3, 3, 1, 2, 2, OFFSET_P0100),
                      ZonedDateTime.of(1969, 3, 3, 1, 2, 2, 0, ZoneId.of("+01:00")).toEpochSecond());
     }
 
     @org.junit.jupiter.api.Test
     public void test_era_epochSecond_bad() {
-        org.junit.jupiter.api.Assertions.assertThrows(ClassCastException.class, () -> {
+        Assertions.assertThrows(ClassCastException.class, () -> {
             IsoChronology.INSTANCE.epochSecond(HijrahEra.AH, 2009, 2, 29, 1, 2, 2, OFFSET_P0100);
         });
     }

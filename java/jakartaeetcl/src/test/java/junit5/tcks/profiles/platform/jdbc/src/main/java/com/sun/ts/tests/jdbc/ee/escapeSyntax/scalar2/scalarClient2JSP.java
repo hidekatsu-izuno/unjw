@@ -34,7 +34,6 @@ import org.jboss.shrinkwrap.api.spec.WebArchive;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.common.base.ServiceEETest;import tck.arquillian.porting.lib.spi.TestArchiveProcessor;
 import tck.arquillian.protocol.common.TargetVehicle;
@@ -92,11 +91,6 @@ public class scalarClient2JSP extends scalarClient2 {
 	};
 
 	/* Run test in standalone mode */
-	public static void main(String[] args) {
-		scalarClient2JSP theTests = new scalarClient2JSP();
-		Status s = theTests.run(args, System.out, System.err);
-		s.exit();
-	}
 
 	/*
 	 * @testName: testAbs

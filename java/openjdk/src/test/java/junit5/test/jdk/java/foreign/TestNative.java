@@ -27,6 +27,8 @@
  * @run testng/othervm/native --enable-native-access=ALL-UNNAMED TestNative
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.*;
 import java.lang.foreign.MemoryLayout.PathElement;
 
@@ -49,7 +51,6 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestNative extends NativeTestHelper {
@@ -109,13 +110,13 @@ public class TestNative extends NativeTestHelper {
             Object bufferValue = nativeBufferExtractor.apply(z, (int)i);
             Object rawValue = nativeRawExtractor.apply(base.address(), (int)i);
             if (handleValue instanceof Number) {
-                assertEquals(((Number)handleValue).longValue(), i);
-                assertEquals(((Number)bufferValue).longValue(), i);
-                assertEquals(((Number)rawValue).longValue(), i);
+                ValueAssertions.assertValueEquals(((Number)handleValue).longValue(), i);
+                ValueAssertions.assertValueEquals(((Number)bufferValue).longValue(), i);
+                ValueAssertions.assertValueEquals(((Number)rawValue).longValue(), i);
             } else {
-                assertEquals((long)(char)handleValue, i);
-                assertEquals((long)(char)bufferValue, i);
-                assertEquals((long)(char)rawValue, i);
+                ValueAssertions.assertValueEquals((long)(char)handleValue, i);
+                ValueAssertions.assertValueEquals((long)(char)bufferValue, i);
+                ValueAssertions.assertValueEquals((long)(char)rawValue, i);
             }
         }
     }
@@ -157,8 +158,8 @@ public class TestNative extends NativeTestHelper {
             ByteBuffer bb = segment.asByteBuffer();
             Buffer buf = bufferFunction.apply(bb);
             int expected = capacity / elemSize;
-            assertEquals(buf.capacity(), expected);
-            assertEquals(getCapacity(buf), expected);
+            ValueAssertions.assertValueEquals(buf.capacity(), expected);
+            ValueAssertions.assertValueEquals(getCapacity(buf), expected);
         }
     }
 
@@ -168,7 +169,7 @@ public class TestNative extends NativeTestHelper {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment mallocSegment = addr.asSlice(0, 12)
                     .reinterpret(arena, TestNative::freeMemory);
-            assertFalse(mallocSegment.isReadOnly());
+            Assertions.assertFalse(mallocSegment.isReadOnly());
         }
     }
 
@@ -179,17 +180,17 @@ public class TestNative extends NativeTestHelper {
         try (Arena arena = Arena.ofConfined()) {
             mallocSegment = addr.asSlice(0, 12)
                     .reinterpret(arena, TestNative::freeMemory);
-            assertEquals(mallocSegment.byteSize(), 12);
+            ValueAssertions.assertValueEquals(mallocSegment.byteSize(), 12);
             //free here
         }
-        assertTrue(!mallocSegment.scope().isAlive());
+        Assertions.assertTrue(!mallocSegment.scope().isAlive());
     }
 
     @org.junit.jupiter.api.Test
     public void testAddressAccess() {
         MemorySegment addr = allocateMemory(4);
         addr.set(JAVA_INT, 0, 42);
-        assertEquals(addr.get(JAVA_INT, 0), 42);
+        ValueAssertions.assertValueEquals(addr.get(JAVA_INT, 0), 42);
         freeMemory(addr);
     }
 
@@ -197,8 +198,8 @@ public class TestNative extends NativeTestHelper {
     public void testBadResize() {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment segment = arena.allocate(4, 1);
-            assertThrows(IllegalArgumentException.class, () -> segment.reinterpret(-1));
-            assertThrows(IllegalArgumentException.class, () -> segment.reinterpret(-1, Arena.ofAuto(), null));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> segment.reinterpret(-1));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> segment.reinterpret(-1, Arena.ofAuto(), null));
         }
     }
 

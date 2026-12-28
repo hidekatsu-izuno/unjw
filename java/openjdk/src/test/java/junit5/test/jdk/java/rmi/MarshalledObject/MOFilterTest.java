@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -34,7 +36,6 @@ import java.rmi.MarshalledObject;
 import java.util.Objects;
 
 
-import org.testng.Assert;
 
 
 
@@ -71,7 +72,7 @@ public class MOFilterTest {
         try {
             Serializable testobj = Integer.valueOf(5);
             MarshalledObject<Serializable> mo = new MarshalledObject<>(testobj);
-            Assert.assertEquals(mo.get(), testobj, "MarshalledObject.get returned a non-equals test object");
+            ValueAssertions.assertValueEquals(mo.get(), testobj, "MarshalledObject.get returned a non-equals test object");
 
             byte[] bytes = writeObjects(mo);
 
@@ -86,12 +87,12 @@ public class MOFilterTest {
                 actualMO.get();
                 int expectedCount = withFilter ? count + 2 : count;
                 int actualCount = filter1.getCount();
-                Assert.assertEquals(actualCount, expectedCount, "filter called wrong number of times during get()");
+                ValueAssertions.assertValueEquals(actualCount, expectedCount, "filter called wrong number of times during get()");
             }
         } catch (IOException ioe) {
-            Assert.fail("Unexpected IOException", ioe);
+            Assertions.fail("Unexpected IOException", ioe);
         } catch (ClassNotFoundException cnf) {
-            Assert.fail("Deserializing", cnf);
+            Assertions.fail("Deserializing", cnf);
         }
     }
 

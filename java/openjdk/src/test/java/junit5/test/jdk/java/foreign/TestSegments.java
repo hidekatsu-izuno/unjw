@@ -28,6 +28,8 @@
  * @run testng/othervm -Xmx4G -XX:MaxDirectMemorySize=1M --enable-native-access=ALL-UNNAMED TestSegments
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.*;
 
 
@@ -45,7 +47,6 @@ import java.util.function.Supplier;
 
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestSegments {
@@ -53,7 +54,7 @@ public class TestSegments {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("sizesAndAlignments")
     public void testBadAllocateAlign(long size, long align) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Arena.ofAuto().allocate(size, align);
         });
     }
@@ -62,23 +63,23 @@ public class TestSegments {
     public void testZeroLengthNativeSegment() {
         try (Arena arena = Arena.ofConfined()) {
             var segment = arena.allocate(0, 1);
-            assertEquals(segment.byteSize(), 0);
+            ValueAssertions.assertValueEquals(segment.byteSize(), 0);
             if (segment.address() == 0) {
-                fail("Segment address is zero");
+                Assertions.fail("Segment address is zero");
             }
             if (segment.address() == arena.allocate(0, 1).address()) {
-                fail("Segment address was not distinct");
+                Assertions.fail("Segment address was not distinct");
             }
             MemoryLayout seq = MemoryLayout.sequenceLayout(0, JAVA_INT);
             segment = arena.allocate(seq);
-            assertEquals(segment.byteSize(), 0);
-            assertEquals(segment.address() % seq.byteAlignment(), 0);
+            ValueAssertions.assertValueEquals(segment.byteSize(), 0);
+            ValueAssertions.assertValueEquals(segment.address() % seq.byteAlignment(), 0);
             segment = arena.allocate(0, 4);
-            assertEquals(segment.byteSize(), 0);
-            assertEquals(segment.address() % 4, 0);
+            ValueAssertions.assertValueEquals(segment.byteSize(), 0);
+            ValueAssertions.assertValueEquals(segment.address() % 4, 0);
             MemorySegment rawAddress = MemorySegment.ofAddress(segment.address());
-            assertEquals(rawAddress.byteSize(), 0);
-            assertEquals(rawAddress.address() % 4, 0);
+            ValueAssertions.assertValueEquals(rawAddress.byteSize(), 0);
+            ValueAssertions.assertValueEquals(rawAddress.address() % 4, 0);
         }
     }
 
@@ -87,26 +88,26 @@ public class TestSegments {
         long byteAlignment = 1024;
         try (Arena arena = Arena.ofConfined()) {
             var segment = arena.allocate(0, byteAlignment);
-            assertEquals(segment.byteSize(), 0);
+            ValueAssertions.assertValueEquals(segment.byteSize(), 0);
             if (segment.address() == 0) {
-                fail("Segment address is zero");
+                Assertions.fail("Segment address is zero");
             }
-            assertTrue(segment.maxByteAlignment() >= byteAlignment);
+            Assertions.assertTrue(segment.maxByteAlignment() >= byteAlignment);
         }
     }
 
 
     @org.junit.jupiter.api.Test
     public void testAllocateTooBig() {
-        Throwable thrown = org.junit.jupiter.api.Assertions.assertThrows(Throwable.class, () -> {
+        Throwable thrown = Assertions.assertThrows(Throwable.class, () -> {
             Arena.ofAuto().allocate(Long.MAX_VALUE, 1);
         });
-        org.junit.jupiter.api.Assertions.assertTrue(OutOfMemoryError.class.isInstance(thrown) || IllegalArgumentException.class.isInstance(thrown));
+        Assertions.assertTrue(OutOfMemoryError.class.isInstance(thrown) || IllegalArgumentException.class.isInstance(thrown));
     }
 
     @org.junit.jupiter.api.Test
     public void testNativeAllocationTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(OutOfMemoryError.class, () -> {
+        Assertions.assertThrows(OutOfMemoryError.class, () -> {
             Arena scope = Arena.ofAuto();
             MemorySegment segment = scope.allocate(1024L * 1024 * 8 * 2, 1); // 2M
         });
@@ -118,7 +119,7 @@ public class TestSegments {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment segment = arena.allocate(1000, 1);
             for (long i = 0 ; i < segment.byteSize() ; i++) {
-                assertEquals(0, (byte)byteHandle.get(segment, i));
+                ValueAssertions.assertValueEquals(0, (byte)byteHandle.get(segment, i));
             }
         }
     }
@@ -135,7 +136,7 @@ public class TestSegments {
             for (int offset = 0 ; offset < 10 ; offset++) {
                 MemorySegment slice = segment.asSlice(offset);
                 for (long i = offset ; i < 10 ; i++) {
-                    assertEquals(
+                    ValueAssertions.assertValueEquals(
                             byteHandle.get(segment, i),
                             byteHandle.get(slice, i - offset)
                     );
@@ -148,65 +149,65 @@ public class TestSegments {
     @org.junit.jupiter.params.provider.MethodSource("segmentFactories")
     public void testDerivedScopes(Supplier<MemorySegment> segmentSupplier) {
         MemorySegment segment = segmentSupplier.get();
-        assertEquals(segment.scope(), segment.scope());
+        ValueAssertions.assertValueEquals(segment.scope(), segment.scope());
         // one level
-        assertEquals(segment.asSlice(0).scope(), segment.scope());
-        assertEquals(segment.asReadOnly().scope(), segment.scope());
+        ValueAssertions.assertValueEquals(segment.asSlice(0).scope(), segment.scope());
+        ValueAssertions.assertValueEquals(segment.asReadOnly().scope(), segment.scope());
         // two levels
-        assertEquals(segment.asSlice(0).asReadOnly().scope(), segment.scope());
-        assertEquals(segment.asReadOnly().asSlice(0).scope(), segment.scope());
+        ValueAssertions.assertValueEquals(segment.asSlice(0).asReadOnly().scope(), segment.scope());
+        ValueAssertions.assertValueEquals(segment.asReadOnly().asSlice(0).scope(), segment.scope());
         // check fresh every time
         MemorySegment another = segmentSupplier.get();
-        assertNotEquals(segment.scope(), another.scope());
+        ValueAssertions.assertValueNotEquals(segment.scope(), another.scope());
     }
 
     @org.junit.jupiter.api.Test
     public void testEqualsOffHeap() {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment segment = arena.allocate(100, 1);
-            assertEquals(segment, segment.asReadOnly());
-            assertEquals(segment, segment.asSlice(0, 100));
-            assertNotEquals(segment, segment.asSlice(10, 90));
-            assertEquals(segment, segment.asSlice(0, 90));
-            assertEquals(segment, MemorySegment.ofAddress(segment.address()));
+            ValueAssertions.assertValueEquals(segment, segment.asReadOnly());
+            ValueAssertions.assertValueEquals(segment, segment.asSlice(0, 100));
+            ValueAssertions.assertValueNotEquals(segment, segment.asSlice(10, 90));
+            ValueAssertions.assertValueEquals(segment, segment.asSlice(0, 90));
+            ValueAssertions.assertValueEquals(segment, MemorySegment.ofAddress(segment.address()));
             MemorySegment segment2 = arena.allocate(100, 1);
-            assertNotEquals(segment, segment2);
+            ValueAssertions.assertValueNotEquals(segment, segment2);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void testEqualsOnHeap() {
         MemorySegment segment = MemorySegment.ofArray(new byte[100]);
-        assertEquals(segment, segment.asReadOnly());
-        assertEquals(segment, segment.asSlice(0, 100));
-        assertNotEquals(segment, segment.asSlice(10, 90));
-        assertEquals(segment, segment.asSlice(0, 90));
+        ValueAssertions.assertValueEquals(segment, segment.asReadOnly());
+        ValueAssertions.assertValueEquals(segment, segment.asSlice(0, 100));
+        ValueAssertions.assertValueNotEquals(segment, segment.asSlice(10, 90));
+        ValueAssertions.assertValueEquals(segment, segment.asSlice(0, 90));
         MemorySegment segment2 = MemorySegment.ofArray(new byte[100]);
-        assertNotEquals(segment, segment2);
+        ValueAssertions.assertValueNotEquals(segment, segment2);
     }
 
     @org.junit.jupiter.api.Test
     public void testHashCodeOffHeap() {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment segment = arena.allocate(100, 1);
-            assertEquals(segment.hashCode(), segment.asReadOnly().hashCode());
-            assertEquals(segment.hashCode(), segment.asSlice(0, 100).hashCode());
-            assertEquals(segment.hashCode(), segment.asSlice(0, 90).hashCode());
-            assertEquals(segment.hashCode(), MemorySegment.ofAddress(segment.address()).hashCode());
+            ValueAssertions.assertValueEquals(segment.hashCode(), segment.asReadOnly().hashCode());
+            ValueAssertions.assertValueEquals(segment.hashCode(), segment.asSlice(0, 100).hashCode());
+            ValueAssertions.assertValueEquals(segment.hashCode(), segment.asSlice(0, 90).hashCode());
+            ValueAssertions.assertValueEquals(segment.hashCode(), MemorySegment.ofAddress(segment.address()).hashCode());
         }
     }
 
     @org.junit.jupiter.api.Test
     public void testHashCodeOnHeap() {
         MemorySegment segment = MemorySegment.ofArray(new byte[100]);
-        assertEquals(segment.hashCode(), segment.asReadOnly().hashCode());
-        assertEquals(segment.hashCode(), segment.asSlice(0, 100).hashCode());
-        assertEquals(segment.hashCode(), segment.asSlice(0, 90).hashCode());
+        ValueAssertions.assertValueEquals(segment.hashCode(), segment.asReadOnly().hashCode());
+        ValueAssertions.assertValueEquals(segment.hashCode(), segment.asSlice(0, 100).hashCode());
+        ValueAssertions.assertValueEquals(segment.hashCode(), segment.asSlice(0, 90).hashCode());
     }
 
     @org.junit.jupiter.api.Test
     public void testSmallSegmentMax() {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             long offset = (long)Integer.MAX_VALUE + (long)Integer.MAX_VALUE + 2L + 6L; // overflows to 6 when cast to int
             Arena scope = Arena.ofAuto();
             MemorySegment memorySegment = scope.allocate(10, 1);
@@ -216,7 +217,7 @@ public class TestSegments {
 
     @org.junit.jupiter.api.Test
     public void testSmallSegmentMin() {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             long offset = ((long)Integer.MIN_VALUE * 2L) + 6L; // underflows to 6 when cast to int
             Arena scope = Arena.ofAuto();
             MemorySegment memorySegment = scope.allocate(10L, 1);
@@ -230,9 +231,9 @@ public class TestSegments {
             var segment = Arena.global().allocate(10, 1);
             segment.getAtIndex(ValueLayout.JAVA_INT, 2);
         } catch (IndexOutOfBoundsException ex) {
-            assertTrue(ex.getMessage().contains("Out of bound access"));
-            assertTrue(ex.getMessage().contains("offset = 8"));
-            assertTrue(ex.getMessage().contains("length = 4"));
+            Assertions.assertTrue(ex.getMessage().contains("Out of bound access"));
+            Assertions.assertTrue(ex.getMessage().contains("offset = 8"));
+            Assertions.assertTrue(ex.getMessage().contains("length = 4"));
         }
     }
 
@@ -240,7 +241,7 @@ public class TestSegments {
     @org.junit.jupiter.params.provider.MethodSource("segmentFactories")
     public void testAccessModesOfFactories(Supplier<MemorySegment> segmentSupplier) {
         MemorySegment segment = segmentSupplier.get();
-        assertFalse(segment.isReadOnly());
+        Assertions.assertFalse(segment.isReadOnly());
     }
 
     
@@ -257,8 +258,8 @@ public class TestSegments {
     @org.junit.jupiter.params.provider.MethodSource("scopes")
     public void testIsAccessibleBy(Arena arena, boolean isConfined) {
         MemorySegment segment = MemorySegment.NULL.reinterpret(arena, null);
-        assertTrue(segment.isAccessibleBy(Thread.currentThread()));
-        assertTrue(segment.isAccessibleBy(new Thread()) != isConfined);
+        Assertions.assertTrue(segment.isAccessibleBy(Thread.currentThread()));
+        Assertions.assertTrue(segment.isAccessibleBy(new Thread()) != isConfined);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -266,17 +267,17 @@ public class TestSegments {
     public void testToString(Supplier<MemorySegment> segmentSupplier) {
         var segment = segmentSupplier.get();
         String s = segment.toString();
-        assertTrue(s.startsWith("MemorySegment{"));
-        assertTrue(s.contains("address: 0x"));
-        assertTrue(s.contains("byteSize: "));
+        Assertions.assertTrue(s.startsWith("MemorySegment{"));
+        Assertions.assertTrue(s.contains("address: 0x"));
+        Assertions.assertTrue(s.contains("byteSize: "));
         if (segment.heapBase().isPresent()) {
-            assertTrue(s.contains("heapBase: ["));
-            assertFalse(s.contains("native"));
+            Assertions.assertTrue(s.contains("heapBase: ["));
+            Assertions.assertFalse(s.contains("native"));
         } else {
-            assertFalse(s.contains("heapBase: "));
-            assertTrue(s.contains("native"));
+            Assertions.assertFalse(s.contains("heapBase: "));
+            Assertions.assertTrue(s.contains("native"));
         }
-        assertFalse(s.contains("Optional"));
+        Assertions.assertFalse(s.contains("Optional"));
     }
 
     
@@ -309,20 +310,20 @@ public class TestSegments {
             MemorySegment segment = segmentSupplier.get();
             segment.fill(value);
             for (long l = 0; l < segment.byteSize(); l++) {
-                assertEquals((byte) byteHandle.get(segment, l), value);
+                ValueAssertions.assertValueEquals((byte) byteHandle.get(segment, l), value);
             }
 
             // fill a slice
             var sliceSegment = segment.asSlice(1, segment.byteSize() - 2).fill((byte) ~value);
             for (long l = 0; l < sliceSegment.byteSize(); l++) {
-                assertEquals((byte) byteHandle.get(sliceSegment, l), ~value);
+                ValueAssertions.assertValueEquals((byte) byteHandle.get(sliceSegment, l), ~value);
             }
             // assert enclosing slice
-            assertEquals((byte) byteHandle.get(segment, 0L), value);
+            ValueAssertions.assertValueEquals((byte) byteHandle.get(segment, 0L), value);
             for (long l = 1; l < segment.byteSize() - 2; l++) {
-                assertEquals((byte) byteHandle.get(segment, l), (byte) ~value);
+                ValueAssertions.assertValueEquals((byte) byteHandle.get(segment, l), (byte) ~value);
             }
-            assertEquals((byte) byteHandle.get(segment, segment.byteSize() - 1L), value);
+            ValueAssertions.assertValueEquals((byte) byteHandle.get(segment, segment.byteSize() - 1L), value);
         }
     }
 
@@ -330,16 +331,16 @@ public class TestSegments {
     @org.junit.jupiter.params.provider.MethodSource("segmentFactories")
     public void testHeapBase(Supplier<MemorySegment> segmentSupplier) {
         MemorySegment segment = segmentSupplier.get();
-        assertEquals(segment.isNative(), !segment.heapBase().isPresent());
+        ValueAssertions.assertValueEquals(segment.isNative(), !segment.heapBase().isPresent());
         segment = segment.asReadOnly();
-        assertTrue(segment.heapBase().isEmpty());
+        Assertions.assertTrue(segment.heapBase().isEmpty());
     }
 
     @org.junit.jupiter.api.Test
     public void testScopeConfinedArena() {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment segment = arena.allocate(100);
-            assertEquals(segment.scope(), arena.scope());
+            ValueAssertions.assertValueEquals(segment.scope(), arena.scope());
         }
     }
 
@@ -347,7 +348,7 @@ public class TestSegments {
     public void testScopeSharedArena() {
         try (Arena arena = Arena.ofShared()) {
             MemorySegment segment = arena.allocate(100);
-            assertEquals(segment.scope(), arena.scope());
+            ValueAssertions.assertValueEquals(segment.scope(), arena.scope());
         }
     }
 
@@ -355,20 +356,20 @@ public class TestSegments {
     public void testScopeAutoArena() {
         Arena arena = Arena.ofAuto();
         MemorySegment segment = arena.allocate(100);
-        assertEquals(segment.scope(), arena.scope());
+        ValueAssertions.assertValueEquals(segment.scope(), arena.scope());
     }
 
     @org.junit.jupiter.api.Test
     public void testScopeGlobalArena() {
         Arena arena = Arena.global();
         MemorySegment segment = arena.allocate(100);
-        assertEquals(segment.scope(), arena.scope());
+        ValueAssertions.assertValueEquals(segment.scope(), arena.scope());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("segmentFactories")
     public void testFillIllegalAccessMode(Supplier<MemorySegment> segmentSupplier) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MemorySegment segment = segmentSupplier.get();
             segment.asReadOnly().fill((byte) 0xFF);
         });
@@ -377,7 +378,7 @@ public class TestSegments {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("segmentFactories")
     public void testFromStringIllegalAccessMode(Supplier<MemorySegment> segmentSupplier) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MemorySegment segment = segmentSupplier.get();
             segment.asReadOnly().setString(0, "a");
         });
@@ -403,7 +404,7 @@ public class TestSegments {
             RuntimeException e = exception.get();
             throw e;
         } else {
-            assertNull(exception.get());
+            Assertions.assertNull(exception.get());
         }
     }
 
@@ -418,9 +419,9 @@ public class TestSegments {
     @org.junit.jupiter.params.provider.MethodSource("heapFactories")
     public void testVirtualizedBaseAddress(IntFunction<MemorySegment> heapSegmentFactory, int factor) {
         MemorySegment segment = heapSegmentFactory.apply(10);
-        assertEquals(segment.address(), 0); // base address should be zero (no leaking of impl details)
+        ValueAssertions.assertValueEquals(segment.address(), 0); // base address should be zero (no leaking of impl details)
         MemorySegment end = segment.asSlice(segment.byteSize(), 0);
-        assertEquals(end.address(), segment.byteSize()); // end address should be equal to segment byte size
+        ValueAssertions.assertValueEquals(end.address(), segment.byteSize()); // end address should be equal to segment byte size
     }
 
     @org.junit.jupiter.api.Test
@@ -428,18 +429,18 @@ public class TestSegments {
         AtomicInteger counter = new AtomicInteger();
         try (Arena arena = Arena.ofConfined()){
             // check size
-            assertEquals(MemorySegment.ofAddress(42).reinterpret(100).byteSize(), 100);
-            assertEquals(MemorySegment.ofAddress(42).reinterpret(100, Arena.ofAuto(), null).byteSize(), 100);
+            ValueAssertions.assertValueEquals(MemorySegment.ofAddress(42).reinterpret(100).byteSize(), 100);
+            ValueAssertions.assertValueEquals(MemorySegment.ofAddress(42).reinterpret(100, Arena.ofAuto(), null).byteSize(), 100);
             // check scope and cleanup
-            assertEquals(MemorySegment.ofAddress(42).reinterpret(100, arena, s -> counter.incrementAndGet()).scope(), arena.scope());
-            assertEquals(MemorySegment.ofAddress(42).reinterpret(arena, _ -> counter.incrementAndGet()).scope(), arena.scope());
+            ValueAssertions.assertValueEquals(MemorySegment.ofAddress(42).reinterpret(100, arena, s -> counter.incrementAndGet()).scope(), arena.scope());
+            ValueAssertions.assertValueEquals(MemorySegment.ofAddress(42).reinterpret(arena, _ -> counter.incrementAndGet()).scope(), arena.scope());
             // check read-only state
-            assertFalse(MemorySegment.ofAddress(42).reinterpret(100).isReadOnly());
-            assertTrue(MemorySegment.ofAddress(42).asReadOnly().reinterpret(100).isReadOnly());
-            assertTrue(MemorySegment.ofAddress(42).asReadOnly().reinterpret(100, Arena.ofAuto(), null).isReadOnly());
-            assertTrue(MemorySegment.ofAddress(42).asReadOnly().reinterpret(arena, _ -> counter.incrementAndGet()).isReadOnly());
+            Assertions.assertFalse(MemorySegment.ofAddress(42).reinterpret(100).isReadOnly());
+            Assertions.assertTrue(MemorySegment.ofAddress(42).asReadOnly().reinterpret(100).isReadOnly());
+            Assertions.assertTrue(MemorySegment.ofAddress(42).asReadOnly().reinterpret(100, Arena.ofAuto(), null).isReadOnly());
+            Assertions.assertTrue(MemorySegment.ofAddress(42).asReadOnly().reinterpret(arena, _ -> counter.incrementAndGet()).isReadOnly());
         }
-        assertEquals(counter.get(), 3);
+        ValueAssertions.assertValueEquals(counter.get(), 3);
     }
 
     @org.junit.jupiter.api.Test
@@ -451,13 +452,13 @@ public class TestSegments {
                 segment = segment.reinterpret(otherArena, null);
             }
             final MemorySegment sOther = segment;
-            assertThrows(IllegalStateException.class, () -> sOther.get(JAVA_BYTE, 0));
+            Assertions.assertThrows(IllegalStateException.class, () -> sOther.get(JAVA_BYTE, 0));
             segment = segment.reinterpret(arena, null);
             final MemorySegment sOriginal = segment;
             sOriginal.get(JAVA_BYTE, 0);
         }
         final MemorySegment closed = segment;
-        assertThrows(IllegalStateException.class, () -> closed.get(JAVA_BYTE, 0));
+        Assertions.assertThrows(IllegalStateException.class, () -> closed.get(JAVA_BYTE, 0));
     }
 
     @org.junit.jupiter.api.Test
@@ -484,20 +485,20 @@ public class TestSegments {
         } catch (RuntimeException ex) {
             thrown = ex;
         }
-        assertNotNull(thrown);
-        assertEquals(counter.get(), 1);
-        assertEquals(thrown.getSuppressed().length, 19);
+        Assertions.assertNotNull(thrown);
+        ValueAssertions.assertValueEquals(counter.get(), 1);
+        ValueAssertions.assertValueEquals(thrown.getSuppressed().length, 19);
         Throwable[] errors = new IllegalArgumentException[20];
-        assertTrue(thrown instanceof IllegalArgumentException);
+        Assertions.assertTrue(thrown instanceof IllegalArgumentException);
         errors[0] = thrown;
         for (int i = 0 ; i < 19 ; i++) {
-            assertTrue(thrown.getSuppressed()[i] instanceof IllegalArgumentException);
+            Assertions.assertTrue(thrown.getSuppressed()[i] instanceof IllegalArgumentException);
             errors[i + 1] = thrown.getSuppressed()[i];
         }
         for (Throwable t : errors) {
-            assertTrue(expected.remove(t.getMessage()));
+            Assertions.assertTrue(expected.remove(t.getMessage()));
         }
-        assertTrue(expected.isEmpty());
+        Assertions.assertTrue(expected.isEmpty());
     }
 
     @org.junit.jupiter.api.Test
@@ -520,9 +521,9 @@ public class TestSegments {
         } catch (RuntimeException ex) {
             thrown = ex;
         }
-        assertEquals(thrown, iae);
-        assertEquals(counter.get(), 1);
-        assertEquals(thrown.getSuppressed().length, 0);
+        ValueAssertions.assertValueEquals(thrown, iae);
+        ValueAssertions.assertValueEquals(counter.get(), 1);
+        ValueAssertions.assertValueEquals(thrown.getSuppressed().length, 0);
     }
 
     

@@ -29,6 +29,8 @@
  * @run testng ConsoleTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOError;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -46,7 +48,6 @@ import jdk.jshell.JShellConsole;
 import jdk.jshell.Snippet.Status;
 
 
-import static org.testng.Assert.*;
 
 public class ConsoleTest extends KullaTesting {
 
@@ -62,7 +63,7 @@ public class ConsoleTest extends KullaTesting {
         console = new ThrowingJShellConsole() {
             @Override
             public String readLine(String prompt) throws IOError {
-                assertEquals(prompt, "expected");
+                ValueAssertions.assertValueEquals(prompt, "expected");
                 return "AB";
             }
         };
@@ -70,7 +71,7 @@ public class ConsoleTest extends KullaTesting {
         console = new ThrowingJShellConsole() {
             @Override
             public char[] readPassword(String prompt) throws IOError {
-                assertEquals(prompt, "expected");
+                ValueAssertions.assertValueEquals(prompt, "expected");
                 return "AB".toCharArray();
             }
         };
@@ -99,12 +100,12 @@ public class ConsoleTest extends KullaTesting {
             }
         };
         assertEval("System.console().writer().write(65)");
-        assertEquals("A", output.toString());
+        ValueAssertions.assertValueEquals("A", output.toString());
         assertEval("System.console().writer().print(\"out\")");
-        assertEquals("Aout", output.toString());
-        assertFalse(flushed.get());
+        ValueAssertions.assertValueEquals("Aout", output.toString());
+        Assertions.assertFalse(flushed.get());
         assertEval("System.console().writer().flush()");
-        assertTrue(flushed.get());
+        Assertions.assertTrue(flushed.get());
         flushed.set(false);
         console = new ThrowingJShellConsole() {
             @Override
@@ -113,12 +114,12 @@ public class ConsoleTest extends KullaTesting {
             }
         };
         assertEval("System.console().flush()");
-        assertTrue(flushed.get());
+        Assertions.assertTrue(flushed.get());
         //double check the receive queue is cleared for flush:
         console = new ThrowingJShellConsole() {
             @Override
             public String readLine(String prompt) throws IOError {
-                assertEquals(prompt, "expected");
+                ValueAssertions.assertValueEquals(prompt, "expected");
                 return "AB";
             }
         };
@@ -146,7 +147,7 @@ public class ConsoleTest extends KullaTesting {
         int count = 1_000;
         assertEval("for (int i = 0; i < " + count + "; i++) System.console().writer().write(\"A\");");
         String expected = "A".repeat(count);
-        assertEquals(sb.toString(), expected);
+        ValueAssertions.assertValueEquals(sb.toString(), expected);
     }
 
     @org.junit.jupiter.api.Test
@@ -171,7 +172,7 @@ public class ConsoleTest extends KullaTesting {
         String testStr = "\u30A2"; // Japanese katakana (A2 >= 80) (JDK-8354910)
         assertEval("System.console().writer().write(\"" + testStr + "\".repeat(" + count + "))");
         String expected = testStr.repeat(count);
-        assertEquals(sb.toString(), expected);
+        ValueAssertions.assertValueEquals(sb.toString(), expected);
     }
 
     @org.junit.jupiter.api.Test
@@ -207,7 +208,7 @@ public class ConsoleTest extends KullaTesting {
                    """.replace("${repeats}", "" + repeats)
                       .replace("${output}", "" + output));
         String expected = "A".repeat(repeats * output);
-        assertEquals(sb.toString(), expected);
+        ValueAssertions.assertValueEquals(sb.toString(), expected);
     }
 
     @org.junit.jupiter.api.Test

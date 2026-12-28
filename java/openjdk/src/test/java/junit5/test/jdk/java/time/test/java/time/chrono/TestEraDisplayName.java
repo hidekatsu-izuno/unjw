@@ -23,6 +23,8 @@
 
 package test.java.time.chrono;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.*;
 import java.time.chrono.*;
 import java.time.format.*;
@@ -32,8 +34,6 @@ import java.util.stream.Stream;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
 
 /**
  * Tests Era.getDisplayName() correctly returns the name based on each
@@ -166,14 +166,14 @@ public class TestEraDisplayName {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("eraDisplayName")
     public void test_eraDisplayName(Era era, TextStyle style, Locale locale, String expected) {
-        assertEquals(era.getDisplayName(style, locale), expected);
+        ValueAssertions.assertValueEquals(era.getDisplayName(style, locale), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("allLocales")
     public void test_reiwaNames(Locale locale) throws DateTimeParseException {
         DateTimeFormatter f = JAPANESE_FORMATTER.withLocale(locale);
-        assertEquals(LocalDate.parse(REIWA_1ST.format(f), f), REIWA_1ST);
+        ValueAssertions.assertValueEquals(LocalDate.parse(REIWA_1ST.format(f), f), REIWA_1ST);
     }
 
     // Make sure era display names aren't empty
@@ -185,7 +185,7 @@ public class TestEraDisplayName {
             .forEach(l -> {
                 Arrays.stream(TextStyle.values())
                     .forEach(s -> {
-                        assertFalse(era.getDisplayName(s, l).isEmpty(),
+                        Assertions.assertFalse(era.getDisplayName(s, l).isEmpty(),
                             "getDisplayName() returns empty display name for era: " + era
                             + ", style: " + s + ", locale: " + l);
                     });

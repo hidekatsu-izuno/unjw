@@ -30,6 +30,8 @@
  * @run testng GenOpenModule
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.module.ModuleDescriptor;
@@ -43,8 +45,6 @@ import java.util.stream.Stream;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class GenOpenModule extends GenModuleInfo {
@@ -78,7 +78,7 @@ public class GenOpenModule extends GenModuleInfo {
         // check file exists
         MODULES.stream()
              .map(mn -> dest.resolve(mn).resolve("module-info.java"))
-             .forEach(f -> assertTrue(Files.exists(f)));
+             .forEach(f -> Assertions.assertTrue(Files.exists(f)));
 
         // copy classes to a temporary directory
         // and then compile new module-info.java
@@ -101,11 +101,11 @@ public class GenOpenModule extends GenModuleInfo {
      */
     private void verify(ModuleDescriptor openModule, ModuleDescriptor md) {
         System.out.println("verifying: " + openModule.name());
-        assertTrue(openModule.isOpen());
-        assertTrue(!md.isOpen());
-        assertEquals(openModule.name(), md.name());
-        assertEquals(openModule.requires(), md.requires());
-        assertTrue(openModule.exports().isEmpty());
-        assertEquals(openModule.provides(), md.provides());
+        Assertions.assertTrue(openModule.isOpen());
+        Assertions.assertTrue(!md.isOpen());
+        ValueAssertions.assertValueEquals(openModule.name(), md.name());
+        ValueAssertions.assertValueEquals(openModule.requires(), md.requires());
+        Assertions.assertTrue(openModule.exports().isEmpty());
+        ValueAssertions.assertValueEquals(openModule.provides(), md.provides());
     }
 }

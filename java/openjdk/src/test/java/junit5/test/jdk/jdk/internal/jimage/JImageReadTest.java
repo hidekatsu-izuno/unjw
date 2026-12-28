@@ -28,6 +28,8 @@
  * @run testng JImageReadTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
@@ -46,7 +48,6 @@ import jdk.internal.jimage.ImageLocation;
 
 
 
-import org.testng.Assert;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -86,7 +87,7 @@ public class JImageReadTest {
         }
 
         BasicImageReader reader = BasicImageReader.open(imageFile);
-        Assert.assertTrue(reader != null, "JIMAGE_Open failed: " + imageFile);
+        Assertions.assertTrue(reader != null, "JIMAGE_Open failed: " + imageFile);
 
         ImageLocation location = reader.findLocation(moduleName, className);
 
@@ -99,23 +100,23 @@ public class JImageReadTest {
         System.out.printf("reading: module: %s, path: %s, size: %d%n",
                 moduleName, className, size);
         if (moduleName.contains("NOSUCH") || className.contains("NOSUCH")) {
-            Assert.assertTrue(location == null,
+            Assertions.assertTrue(location == null,
                     "location found for non-existing module: "
                     + moduleName
                     + ", or class: " + className);
             return;         // no more to test for non-existing class
         } else {
-            Assert.assertTrue(location != null, "location not found: " + className);
-            Assert.assertTrue(size > 0, "size of should be > 0: " + className);
+            Assertions.assertTrue(location != null, "location not found: " + className);
+            Assertions.assertTrue(size > 0, "size of should be > 0: " + className);
         }
 
         // positive: read whole class
         ByteBuffer buffer = reader.getResourceBuffer(location);
-        Assert.assertTrue(buffer != null, "bytes read not equal bytes requested");
+        Assertions.assertTrue(buffer != null, "bytes read not equal bytes requested");
 
         if (className.endsWith(".class")) {
             int m = buffer.getInt();
-            Assert.assertEquals(m, classMagic, "Classfile has bad magic number");
+            ValueAssertions.assertValueEquals(m, classMagic, "Classfile has bad magic number");
         }
 
         reader.close();
@@ -134,7 +135,7 @@ public class JImageReadTest {
         }
 
         BasicImageReader reader = BasicImageReader.open(imageFile);
-        Assert.assertTrue(reader != null, "JIMAGE_Open failed: " + imageFile);
+        Assertions.assertTrue(reader != null, "JIMAGE_Open failed: " + imageFile);
 
         String[] names = reader.getEntryNames();
 
@@ -144,7 +145,7 @@ public class JImageReadTest {
         System.out.printf(" count: %d, a class: %s\n", count, names[0]);
 
         int minEntryCount = 16000;
-        Assert.assertTrue(minEntryCount < count,
+        Assertions.assertTrue(minEntryCount < count,
                 "unexpected count of entries, count: " + count
                         + ", min: " + minEntryCount);
         for (int i = 0; i < count; i++) {
@@ -182,8 +183,8 @@ public class JImageReadTest {
         } else {
             b = path.substring(next);
         }
-        Assert.assertNotNull(m, "module must be non-empty");
-        Assert.assertNotNull(b, "base name must be non-empty");
+        Assertions.assertNotNull(m, "module must be non-empty");
+        Assertions.assertNotNull(b, "base name must be non-empty");
     }
 
     /**
@@ -248,10 +249,10 @@ public class JImageReadTest {
                 String which = (ndx >= 0) ? "java BasicImageReader" : "native JIMAGE_Resources";
                 System.out.printf("Missing Resource: %s found only via %s%n", s, which);
             }
-            Assert.assertEquals(missing, 0, "Resources missing");
+            ValueAssertions.assertValueEquals(missing, 0, "Resources missing");
 
         } catch (IOException ioe) {
-            Assert.fail("I/O exception", ioe);
+            Assertions.fail("I/O exception", ioe);
         }
     }
 
@@ -276,7 +277,7 @@ public class JImageReadTest {
         try (BasicImageReader reader = BasicImageReader.open(imageFile)) {
             names = reader.getEntryNames();
         } catch (IOException ioe) {
-            Assert.fail("I/O exception", ioe);
+            Assertions.fail("I/O exception", ioe);
         }
         return names;
     }
@@ -287,7 +288,7 @@ public class JImageReadTest {
     static String[] JIMAGE_Names() throws IOException {
 
         BasicImageReader reader = BasicImageReader.open(imageFile);
-        Assert.assertNotNull(reader, "JIMAGE_Open failed: " + imageFile);
+        Assertions.assertNotNull(reader, "JIMAGE_Open failed: " + imageFile);
 
         String[] names = reader.getEntryNames();
 
@@ -315,7 +316,7 @@ public class JImageReadTest {
         String className = String.format("A%09999d", 1);
 
         BasicImageReader reader = BasicImageReader.open(imageFile);
-        Assert.assertNotNull(reader, "JIMAGE_Open failed: " + imageFile);
+        Assertions.assertNotNull(reader, "JIMAGE_Open failed: " + imageFile);
 
         String name = "/" + moduleName + "/" + className;
         ImageLocation location = reader.findLocation(name);
@@ -323,7 +324,7 @@ public class JImageReadTest {
         if (location != null && !location.verify(name)) {
             location = null;
         }
-        Assert.assertTrue(location == null, "Too long name should have failed");
+        Assertions.assertTrue(location == null, "Too long name should have failed");
 
         reader.close();
     }
@@ -335,24 +336,24 @@ public class JImageReadTest {
     @org.junit.jupiter.api.Test
      void test5_imageReaderEndianness() throws IOException {
         ImageReader nativeReader = ImageReader.open(imageFile);
-        Assert.assertEquals(nativeReader.getByteOrder(), ByteOrder.nativeOrder());
+        ValueAssertions.assertValueEquals(nativeReader.getByteOrder(), ByteOrder.nativeOrder());
 
         try {
             ImageReader leReader = ImageReader.open(imageFile, ByteOrder.LITTLE_ENDIAN);
-            Assert.assertEquals(leReader.getByteOrder(), ByteOrder.LITTLE_ENDIAN);
+            ValueAssertions.assertValueEquals(leReader.getByteOrder(), ByteOrder.LITTLE_ENDIAN);
             leReader.close();
         } catch (IOException io) {
             // IOException expected if LITTLE_ENDIAN not the nativeOrder()
-            Assert.assertNotEquals(ByteOrder.nativeOrder(), ByteOrder.LITTLE_ENDIAN);
+            ValueAssertions.assertValueNotEquals(ByteOrder.nativeOrder(), ByteOrder.LITTLE_ENDIAN);
         }
 
         try {
             ImageReader beReader = ImageReader.open(imageFile, ByteOrder.BIG_ENDIAN);
-            Assert.assertEquals(beReader.getByteOrder(), ByteOrder.BIG_ENDIAN);
+            ValueAssertions.assertValueEquals(beReader.getByteOrder(), ByteOrder.BIG_ENDIAN);
             beReader.close();
         } catch (IOException io) {
             // IOException expected if LITTLE_ENDIAN not the nativeOrder()
-            Assert.assertNotEquals(ByteOrder.nativeOrder(), ByteOrder.BIG_ENDIAN);
+            ValueAssertions.assertValueNotEquals(ByteOrder.nativeOrder(), ByteOrder.BIG_ENDIAN);
         }
 
         nativeReader.close();

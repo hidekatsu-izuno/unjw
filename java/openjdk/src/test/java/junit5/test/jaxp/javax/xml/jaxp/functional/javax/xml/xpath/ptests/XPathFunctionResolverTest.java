@@ -23,8 +23,9 @@
 
 package javax.xml.xpath.ptests;
 
-import static org.testng.Assert.assertEquals;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathExpressionException;
 import javax.xml.xpath.XPathFactory;
@@ -66,7 +67,7 @@ public class XPathFunctionResolverTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPathFunctionResolver01() throws XPathExpressionException {
-        assertEquals(xpath.evaluate("round(1.7)", (Object)null), "2");
+        ValueAssertions.assertValueEquals(xpath.evaluate("round(1.7)", (Object)null), "2");
     }
 
     /**
@@ -77,8 +78,8 @@ public class XPathFunctionResolverTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPathFunctionResolver02() throws XPathExpressionException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
-            assertEquals(xpath.evaluate(null, "5"), "2");
+        Assertions.assertThrows(NullPointerException.class, () -> {
+            ValueAssertions.assertValueEquals(xpath.evaluate(null, "5"), "2");
         });
     }
 }

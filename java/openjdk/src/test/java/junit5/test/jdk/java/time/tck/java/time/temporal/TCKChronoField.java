@@ -54,6 +54,7 @@
  */
 package tck.java.time.temporal;
 
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH;
 import static java.time.temporal.ChronoField.ALIGNED_DAY_OF_WEEK_IN_YEAR;
 import static java.time.temporal.ChronoField.ALIGNED_WEEK_OF_MONTH;
@@ -93,9 +94,6 @@ import static java.time.temporal.ChronoUnit.NANOS;
 import static java.time.temporal.ChronoUnit.SECONDS;
 import static java.time.temporal.ChronoUnit.WEEKS;
 import static java.time.temporal.ChronoUnit.YEARS;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -145,8 +143,8 @@ public class TCKChronoField {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_fieldUnit")
     public void test_getBaseUnit(ChronoField field, ChronoUnit baseUnit, ChronoUnit rangeUnit) {
-        assertEquals(field.getBaseUnit(), baseUnit);
-        assertEquals(field.getRangeUnit(), rangeUnit);
+        ValueAssertions.assertValueEquals(field.getBaseUnit(), baseUnit);
+        ValueAssertions.assertValueEquals(field.getRangeUnit(), rangeUnit);
     }
 
     //-----------------------------------------------------------------------
@@ -190,8 +188,8 @@ public class TCKChronoField {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_fieldBased")
     public void test_isDateBased(ChronoField field, boolean isDateBased, boolean isTimeBased) {
-        assertEquals(field.isDateBased(), isDateBased);
-        assertEquals(field.isTimeBased(), isTimeBased);
+        ValueAssertions.assertValueEquals(field.isDateBased(), isDateBased);
+        ValueAssertions.assertValueEquals(field.isTimeBased(), isTimeBased);
     }
 
     //-----------------------------------------------------------------------
@@ -241,9 +239,9 @@ public class TCKChronoField {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_fieldAndAccessor")
     public void test_supportedAccessor(ChronoField field, TemporalAccessor accessor, boolean isSupported, long value) {
-        assertEquals(field.isSupportedBy(accessor), isSupported);
+        ValueAssertions.assertValueEquals(field.isSupportedBy(accessor), isSupported);
         if (isSupported) {
-            assertEquals(field.getFrom(accessor), value);
+            ValueAssertions.assertValueEquals(field.getFrom(accessor), value);
         }
     }
 
@@ -252,11 +250,11 @@ public class TCKChronoField {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_range() {
-        assertEquals(MONTH_OF_YEAR.range(), ValueRange.of(1, 12));
-        assertEquals(MONTH_OF_YEAR.rangeRefinedBy(LocalDate.of(2000, 2, 29)), ValueRange.of(1, 12));
+        ValueAssertions.assertValueEquals(MONTH_OF_YEAR.range(), ValueRange.of(1, 12));
+        ValueAssertions.assertValueEquals(MONTH_OF_YEAR.rangeRefinedBy(LocalDate.of(2000, 2, 29)), ValueRange.of(1, 12));
 
-        assertEquals(DAY_OF_MONTH.range(), ValueRange.of(1, 28, 31));
-        assertEquals(DAY_OF_MONTH.rangeRefinedBy(LocalDate.of(2000, 2, 29)), ValueRange.of(1, 29));
+        ValueAssertions.assertValueEquals(DAY_OF_MONTH.range(), ValueRange.of(1, 28, 31));
+        ValueAssertions.assertValueEquals(DAY_OF_MONTH.rangeRefinedBy(LocalDate.of(2000, 2, 29)), ValueRange.of(1, 29));
     }
 
     //-----------------------------------------------------------------------
@@ -265,7 +263,7 @@ public class TCKChronoField {
     @org.junit.jupiter.api.Test
     public void test_valueOf() {
         for (ChronoField field : ChronoField.values()) {
-            assertEquals(ChronoField.valueOf(field.name()), field);
+            ValueAssertions.assertValueEquals(ChronoField.valueOf(field.name()), field);
         }
     }
 
@@ -273,9 +271,9 @@ public class TCKChronoField {
     // matches the minimum and maximum supported epoch second by Instant.
     @org.junit.jupiter.api.Test
     public void testMinMaxInstantSeconds() {
-        assertEquals(ChronoField.INSTANT_SECONDS.range().getMinimum(),
+        ValueAssertions.assertValueEquals(ChronoField.INSTANT_SECONDS.range().getMinimum(),
                 Instant.MIN.getLong(ChronoField.INSTANT_SECONDS));
-        assertEquals(ChronoField.INSTANT_SECONDS.range().getMaximum(),
+        ValueAssertions.assertValueEquals(ChronoField.INSTANT_SECONDS.range().getMaximum(),
                 Instant.MAX.getLong(ChronoField.INSTANT_SECONDS));
     }
 }

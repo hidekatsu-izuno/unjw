@@ -12,6 +12,7 @@ class Compile936cd232962dTest extends openjdk.CompilerCase {
         fixture("T6437894.java",
                 "\n\n\n\n\n\n\n\n\n\n\npublic class T6437894 {\n    public static void meth() {\n        b.B m;\n        a.A.X x = null;\n        Long.parseLong(x.toString());\n    }\n}\n");
         checkCompile(false, null, "A.java", "B.java");
+        cleanClass("a.A");
         checkCompile(true, "T6437894.out", "-XDrawDiagnostics", "T6437894.java");
     }
 }

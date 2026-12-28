@@ -28,6 +28,7 @@
  * @run testng TestDefaultBehavior
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
@@ -37,7 +38,6 @@ import java.net.URLConnection;
 import java.net.URLStreamHandler;
 
 import static java.net.Proxy.*;
-import static org.testng.Assert.expectThrows;
 
 public class TestDefaultBehavior {
 
@@ -51,15 +51,15 @@ public class TestDefaultBehavior {
     public void testDefaultBehavior() {
         CustomURLStreamHandler handler = new CustomURLStreamHandler();
 
-        expectThrows(IAE, () -> handler.openConnection(null, null));
-        expectThrows(IAE, () -> handler.openConnection(null, NO_PROXY));
-        expectThrows(IAE, () -> handler.openConnection(null, new Proxy(Type.SOCKS, ADDR)));
-        expectThrows(IAE, () -> handler.openConnection(null, new Proxy(Type.HTTP, ADDR)));
-        expectThrows(IAE, () -> handler.openConnection(uri.toURL(), null));
+        Assertions.assertThrows(IAE, () -> handler.openConnection(null, null));
+        Assertions.assertThrows(IAE, () -> handler.openConnection(null, NO_PROXY));
+        Assertions.assertThrows(IAE, () -> handler.openConnection(null, new Proxy(Type.SOCKS, ADDR)));
+        Assertions.assertThrows(IAE, () -> handler.openConnection(null, new Proxy(Type.HTTP, ADDR)));
+        Assertions.assertThrows(IAE, () -> handler.openConnection(uri.toURL(), null));
 
-        expectThrows(UOE, () -> handler.openConnection(uri.toURL(), NO_PROXY));
-        expectThrows(UOE, () -> handler.openConnection(uri.toURL(), new Proxy(Type.SOCKS, ADDR)));
-        expectThrows(UOE, () -> handler.openConnection(uri.toURL(), new Proxy(Type.HTTP, ADDR)));
+        Assertions.assertThrows(UOE, () -> handler.openConnection(uri.toURL(), NO_PROXY));
+        Assertions.assertThrows(UOE, () -> handler.openConnection(uri.toURL(), new Proxy(Type.SOCKS, ADDR)));
+        Assertions.assertThrows(UOE, () -> handler.openConnection(uri.toURL(), new Proxy(Type.HTTP, ADDR)));
     }
 
     // A URLStreamHandler that delegates the overloaded openConnection that

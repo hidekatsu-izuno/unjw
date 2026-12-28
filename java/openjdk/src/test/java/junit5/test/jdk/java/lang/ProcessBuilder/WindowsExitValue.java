@@ -31,8 +31,7 @@
 
 import java.io.IOException;
 
-import org.junit.*;
-import static org.junit.Assert.*;
+import org.junit.jupiter.api.*;
 
 public class WindowsExitValue {
 
@@ -40,6 +39,6 @@ public class WindowsExitValue {
     public void checkExit259() throws IOException, InterruptedException {
         Process process = new ProcessBuilder("cmd", "/c", "exit /b 259").start();
         int exitValue = process.waitFor();
-        assertEquals(exitValue, 259);
+        org.junit.jupiter.api.Assertions.assertEquals(exitValue, 259);
     }
 }

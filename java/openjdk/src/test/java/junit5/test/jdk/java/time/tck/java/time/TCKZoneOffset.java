@@ -59,11 +59,9 @@
  */
 package tck.java.time;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.OFFSET_SECONDS;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -155,7 +153,7 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
         };
         for (int i = 0; i < values.length; i++) {
             ZoneOffset test = ZoneOffset.of(values[i]);
-            assertSame(test, ZoneOffset.UTC);
+            Assertions.assertSame(test, ZoneOffset.UTC);
         }
     }
 
@@ -179,7 +177,7 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
         for (int i = 0; i < values.length; i++) {
             try {
                 ZoneOffset.of(values[i]);
-                fail("Should have failed:" + values[i]);
+                Assertions.fail("Should have failed:" + values[i]);
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -188,7 +186,7 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_string_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ZoneOffset.of((String) null);
         });
     }
@@ -307,14 +305,14 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_tooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHours(19);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_tooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHours(-19);
         });
     }
@@ -338,14 +336,14 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_minutes_tooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHoursMinutes(19, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_minutes_tooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHoursMinutes(-19, 0);
         });
     }
@@ -372,105 +370,105 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_minutes_seconds_plusHoursMinusMinutes() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHoursMinutesSeconds(1, -1, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_minutes_seconds_plusHoursMinusSeconds() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHoursMinutesSeconds(1, 0, -1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_minutes_seconds_minusHoursPlusMinutes() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHoursMinutesSeconds(-1, 1, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_minutes_seconds_minusHoursPlusSeconds() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHoursMinutesSeconds(-1, 0, 1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_minutes_seconds_zeroHoursMinusMinutesPlusSeconds() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHoursMinutesSeconds(0, -1, 1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_minutes_seconds_zeroHoursPlusMinutesMinusSeconds() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHoursMinutesSeconds(0, 1, -1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_minutes_seconds_minutesTooLarge() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHoursMinutesSeconds(0, 60, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_minutes_seconds_minutesTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHoursMinutesSeconds(0, -60, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_minutes_seconds_secondsTooLarge() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHoursMinutesSeconds(0, 0, 60);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_minutes_seconds_secondsTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHoursMinutesSeconds(0, 0, 60);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_minutes_seconds_hoursTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHoursMinutesSeconds(19, 0, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_minutes_seconds_hoursTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHoursMinutesSeconds(-19, 0, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_minutes_seconds_minutesMinValue() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHoursMinutesSeconds(0, Integer.MIN_VALUE, -1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_minutes_seconds_secondsMinValue() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHoursMinutesSeconds(0, 0, Integer.MIN_VALUE);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_hours_minutes_seconds_minutesAndSecondsMinValue() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofHoursMinutesSeconds(0, Integer.MIN_VALUE, Integer.MIN_VALUE);
         });
     }
@@ -478,28 +476,28 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_factory_ofTotalSeconds() {
-        assertEquals(ZoneOffset.ofTotalSeconds(60 * 60 + 1), ZoneOffset.ofHoursMinutesSeconds(1, 0, 1));
-        assertEquals(ZoneOffset.ofTotalSeconds(18 * 60 * 60), ZoneOffset.ofHours(18));
-        assertEquals(ZoneOffset.ofTotalSeconds(-18 * 60 * 60), ZoneOffset.ofHours(-18));
+        ValueAssertions.assertValueEquals(ZoneOffset.ofTotalSeconds(60 * 60 + 1), ZoneOffset.ofHoursMinutesSeconds(1, 0, 1));
+        ValueAssertions.assertValueEquals(ZoneOffset.ofTotalSeconds(18 * 60 * 60), ZoneOffset.ofHours(18));
+        ValueAssertions.assertValueEquals(ZoneOffset.ofTotalSeconds(-18 * 60 * 60), ZoneOffset.ofHours(-18));
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_ofTotalSeconds_tooLarge() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofTotalSeconds(18 * 60 * 60 + 1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_ofTotalSeconds_tooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofTotalSeconds(-18 * 60 * 60 - 1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_ofTotalSeconds_minValue() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.ofTotalSeconds(Integer.MIN_VALUE);
         });
     }
@@ -509,20 +507,20 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_factory_CalendricalObject() {
-        assertEquals(ZoneOffset.from(ZonedDateTime.of(LocalDateTime.of(LocalDate.of(2007, 7, 15),
+        ValueAssertions.assertValueEquals(ZoneOffset.from(ZonedDateTime.of(LocalDateTime.of(LocalDate.of(2007, 7, 15),
                 LocalTime.of(17, 30)), ZoneOffset.ofHours(2))), ZoneOffset.ofHours(2));
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_CalendricalObject_invalid_noDerive() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset.from(LocalTime.of(12, 30));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_CalendricalObject_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ZoneOffset.from((TemporalAccessor) null);
         });
     }
@@ -533,7 +531,7 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_getTotalSeconds() {
         ZoneOffset offset = ZoneOffset.ofTotalSeconds(60 * 60 + 1);
-        assertEquals(offset.getTotalSeconds(), 60 * 60 + 1);
+        ValueAssertions.assertValueEquals(offset.getTotalSeconds(), 60 * 60 + 1);
     }
 
     //-----------------------------------------------------------------------
@@ -542,11 +540,11 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_getId() {
         ZoneOffset offset = ZoneOffset.ofHoursMinutesSeconds(1, 0, 0);
-        assertEquals(offset.getId(), "+01:00");
+        ValueAssertions.assertValueEquals(offset.getId(), "+01:00");
         offset = ZoneOffset.ofHoursMinutesSeconds(1, 2, 3);
-        assertEquals(offset.getId(), "+01:02:03");
+        ValueAssertions.assertValueEquals(offset.getId(), "+01:02:03");
         offset = ZoneOffset.UTC;
-        assertEquals(offset.getId(), "Z");
+        ValueAssertions.assertValueEquals(offset.getId(), "Z");
     }
 
     //-----------------------------------------------------------------------
@@ -555,21 +553,21 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_getRules() {
         ZoneOffset offset = ZoneOffset.ofHoursMinutesSeconds(1, 2, 3);
-        assertEquals(offset.getRules().isFixedOffset(), true);
-        assertEquals(offset.getRules().getOffset((Instant) null), offset);
-        assertEquals(offset.getRules().getDaylightSavings((Instant) null), Duration.ZERO);
-        assertEquals(offset.getRules().getStandardOffset((Instant) null), offset);
-        assertEquals(offset.getRules().nextTransition((Instant) null), null);
-        assertEquals(offset.getRules().previousTransition((Instant) null), null);
+        ValueAssertions.assertValueEquals(offset.getRules().isFixedOffset(), true);
+        ValueAssertions.assertValueEquals(offset.getRules().getOffset((Instant) null), offset);
+        ValueAssertions.assertValueEquals(offset.getRules().getDaylightSavings((Instant) null), Duration.ZERO);
+        ValueAssertions.assertValueEquals(offset.getRules().getStandardOffset((Instant) null), offset);
+        ValueAssertions.assertValueEquals(offset.getRules().nextTransition((Instant) null), null);
+        ValueAssertions.assertValueEquals(offset.getRules().previousTransition((Instant) null), null);
 
-        assertEquals(offset.getRules().isValidOffset((LocalDateTime) null, offset), true);
-        assertEquals(offset.getRules().isValidOffset((LocalDateTime) null, ZoneOffset.UTC), false);
-        assertEquals(offset.getRules().isValidOffset((LocalDateTime) null, null), false);
-        assertEquals(offset.getRules().getOffset((LocalDateTime) null), offset);
-        assertEquals(offset.getRules().getValidOffsets((LocalDateTime) null), Arrays.asList(offset));
-        assertEquals(offset.getRules().getTransition((LocalDateTime) null), null);
-        assertEquals(offset.getRules().getTransitions().size(), 0);
-        assertEquals(offset.getRules().getTransitionRules().size(), 0);
+        ValueAssertions.assertValueEquals(offset.getRules().isValidOffset((LocalDateTime) null, offset), true);
+        ValueAssertions.assertValueEquals(offset.getRules().isValidOffset((LocalDateTime) null, ZoneOffset.UTC), false);
+        ValueAssertions.assertValueEquals(offset.getRules().isValidOffset((LocalDateTime) null, null), false);
+        ValueAssertions.assertValueEquals(offset.getRules().getOffset((LocalDateTime) null), offset);
+        ValueAssertions.assertValueEquals(offset.getRules().getValidOffsets((LocalDateTime) null), Arrays.asList(offset));
+        ValueAssertions.assertValueEquals(offset.getRules().getTransition((LocalDateTime) null), null);
+        ValueAssertions.assertValueEquals(offset.getRules().getTransitions().size(), 0);
+        ValueAssertions.assertValueEquals(offset.getRules().getTransitionRules().size(), 0);
     }
 
     //-----------------------------------------------------------------------
@@ -577,16 +575,16 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_get_TemporalField() {
-        assertEquals(ZoneOffset.UTC.get(OFFSET_SECONDS), 0);
-        assertEquals(ZoneOffset.ofHours(-2).get(OFFSET_SECONDS), -7200);
-        assertEquals(ZoneOffset.ofHoursMinutesSeconds(0, 1, 5).get(OFFSET_SECONDS), 65);
+        ValueAssertions.assertValueEquals(ZoneOffset.UTC.get(OFFSET_SECONDS), 0);
+        ValueAssertions.assertValueEquals(ZoneOffset.ofHours(-2).get(OFFSET_SECONDS), -7200);
+        ValueAssertions.assertValueEquals(ZoneOffset.ofHoursMinutesSeconds(0, 1, 5).get(OFFSET_SECONDS), 65);
     }
 
     @org.junit.jupiter.api.Test
     public void test_getLong_TemporalField() {
-        assertEquals(ZoneOffset.UTC.getLong(OFFSET_SECONDS), 0);
-        assertEquals(ZoneOffset.ofHours(-2).getLong(OFFSET_SECONDS), -7200);
-        assertEquals(ZoneOffset.ofHoursMinutesSeconds(0, 1, 5).getLong(OFFSET_SECONDS), 65);
+        ValueAssertions.assertValueEquals(ZoneOffset.UTC.getLong(OFFSET_SECONDS), 0);
+        ValueAssertions.assertValueEquals(ZoneOffset.ofHours(-2).getLong(OFFSET_SECONDS), -7200);
+        ValueAssertions.assertValueEquals(ZoneOffset.ofHoursMinutesSeconds(0, 1, 5).getLong(OFFSET_SECONDS), 65);
     }
 
     //-----------------------------------------------------------------------
@@ -608,18 +606,18 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_query")
     public <T> void test_query(TemporalAccessor temporal, TemporalQuery<T> query, T expected) {
-        assertEquals(temporal.query(query), expected);
+        ValueAssertions.assertValueEquals(temporal.query(query), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_query")
     public <T> void test_queryFrom(TemporalAccessor temporal, TemporalQuery<T> query, T expected) {
-        assertEquals(query.queryFrom(temporal), expected);
+        ValueAssertions.assertValueEquals(query.queryFrom(temporal), expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_query_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ZoneOffset.UTC.query(null);
         });
     }
@@ -631,10 +629,10 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
     public void test_compareTo() {
         ZoneOffset offset1 = ZoneOffset.ofHoursMinutesSeconds(1, 2, 3);
         ZoneOffset offset2 = ZoneOffset.ofHoursMinutesSeconds(2, 3, 4);
-        assertTrue(offset1.compareTo(offset2) > 0);
-        assertTrue(offset2.compareTo(offset1) < 0);
-        assertTrue(offset1.compareTo(offset1) == 0);
-        assertTrue(offset2.compareTo(offset2) == 0);
+        Assertions.assertTrue(offset1.compareTo(offset2) > 0);
+        Assertions.assertTrue(offset2.compareTo(offset1) < 0);
+        Assertions.assertTrue(offset1.compareTo(offset1) == 0);
+        Assertions.assertTrue(offset2.compareTo(offset2) == 0);
     }
 
     //-----------------------------------------------------------------------
@@ -645,16 +643,16 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
         ZoneOffset offset1 = ZoneOffset.ofHoursMinutesSeconds(1, 2, 3);
         ZoneOffset offset2 = ZoneOffset.ofHoursMinutesSeconds(2, 3, 4);
         ZoneOffset offset2b = ZoneOffset.ofHoursMinutesSeconds(2, 3, 4);
-        assertEquals(offset1.equals(offset2), false);
-        assertEquals(offset2.equals(offset1), false);
+        ValueAssertions.assertValueEquals(offset1.equals(offset2), false);
+        ValueAssertions.assertValueEquals(offset2.equals(offset1), false);
 
-        assertEquals(offset1.equals(offset1), true);
-        assertEquals(offset2.equals(offset2), true);
-        assertEquals(offset2.equals(offset2b), true);
+        ValueAssertions.assertValueEquals(offset1.equals(offset1), true);
+        ValueAssertions.assertValueEquals(offset2.equals(offset2), true);
+        ValueAssertions.assertValueEquals(offset2.equals(offset2b), true);
 
-        assertEquals(offset1.hashCode() == offset1.hashCode(), true);
-        assertEquals(offset2.hashCode() == offset2.hashCode(), true);
-        assertEquals(offset2.hashCode() == offset2b.hashCode(), true);
+        ValueAssertions.assertValueEquals(offset1.hashCode() == offset1.hashCode(), true);
+        ValueAssertions.assertValueEquals(offset2.hashCode() == offset2.hashCode(), true);
+        ValueAssertions.assertValueEquals(offset2.hashCode() == offset2b.hashCode(), true);
     }
 
     //-----------------------------------------------------------------------
@@ -667,11 +665,11 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
             //Do not change offset of ZonedDateTime after adjustInto()
             ZonedDateTime zonedDateTime_target = ZonedDateTime.of(LocalDate.of(1909, 2, 2), LocalTime.of(10, 10, 10), ZoneId.of(zoneId));
             ZonedDateTime zonedDateTime_result = (ZonedDateTime)(base.adjustInto(zonedDateTime_target));
-            assertEquals(zonedDateTime_target.getOffset(), zonedDateTime_result.getOffset());
+            ValueAssertions.assertValueEquals(zonedDateTime_target.getOffset(), zonedDateTime_result.getOffset());
 
             OffsetDateTime offsetDateTime_target = zonedDateTime_target.toOffsetDateTime();
             OffsetDateTime offsetDateTime_result = (OffsetDateTime)(base.adjustInto(offsetDateTime_target));
-            assertEquals(base, offsetDateTime_result.getOffset());
+            ValueAssertions.assertValueEquals(base, offsetDateTime_result.getOffset());
         }
     }
 
@@ -681,18 +679,18 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
         for (int i=-18; i<=18; i++) {
             OffsetDateTime offsetDateTime_target = OffsetDateTime.of(LocalDate.of(1909, 2, 2), LocalTime.of(10, 10, 10), ZoneOffset.ofHours(i));
             OffsetDateTime offsetDateTime_result = (OffsetDateTime)base.adjustInto(offsetDateTime_target);
-            assertEquals(base, offsetDateTime_result.getOffset());
+            ValueAssertions.assertValueEquals(base, offsetDateTime_result.getOffset());
 
             //Do not change offset of ZonedDateTime after adjustInto()
             ZonedDateTime zonedDateTime_target = offsetDateTime_target.toZonedDateTime();
             ZonedDateTime zonedDateTime_result = (ZonedDateTime)(base.adjustInto(zonedDateTime_target));
-            assertEquals(zonedDateTime_target.getOffset(), zonedDateTime_result.getOffset());
+            ValueAssertions.assertValueEquals(zonedDateTime_target.getOffset(), zonedDateTime_result.getOffset());
         }
     }
 
     @org.junit.jupiter.api.Test
     public void test_adjustInto_dateOnly() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneOffset base = ZoneOffset.ofHoursMinutesSeconds(1, 1, 1);
             base.adjustInto((LocalDate.of(1909, 2, 2)));
         });
@@ -704,18 +702,18 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_toString() {
         ZoneOffset offset = ZoneOffset.ofHoursMinutesSeconds(1, 0, 0);
-        assertEquals(offset.toString(), "+01:00");
+        ValueAssertions.assertValueEquals(offset.toString(), "+01:00");
         offset = ZoneOffset.ofHoursMinutesSeconds(1, 2, 3);
-        assertEquals(offset.toString(), "+01:02:03");
+        ValueAssertions.assertValueEquals(offset.toString(), "+01:02:03");
         offset = ZoneOffset.UTC;
-        assertEquals(offset.toString(), "Z");
+        ValueAssertions.assertValueEquals(offset.toString(), "Z");
     }
 
     //-----------------------------------------------------------------------
     //-----------------------------------------------------------------------
     //-----------------------------------------------------------------------
     private void doTestOffset(ZoneOffset offset, int hours, int minutes, int seconds) {
-        assertEquals(offset.getTotalSeconds(), hours * 60 * 60 + minutes * 60 + seconds);
+        ValueAssertions.assertValueEquals(offset.getTotalSeconds(), hours * 60 * 60 + minutes * 60 + seconds);
         final String id;
         if (hours == 0 && minutes == 0 && seconds == 0) {
             id = "Z";
@@ -730,16 +728,16 @@ public class TCKZoneOffset extends AbstractDateTimeTest {
             }
             id = str;
         }
-        assertEquals(offset.getId(), id);
-        assertEquals(offset, ZoneOffset.ofHoursMinutesSeconds(hours, minutes, seconds));
+        ValueAssertions.assertValueEquals(offset.getId(), id);
+        ValueAssertions.assertValueEquals(offset, ZoneOffset.ofHoursMinutesSeconds(hours, minutes, seconds));
         if (seconds == 0) {
-            assertEquals(offset, ZoneOffset.ofHoursMinutes(hours, minutes));
+            ValueAssertions.assertValueEquals(offset, ZoneOffset.ofHoursMinutes(hours, minutes));
             if (minutes == 0) {
-                assertEquals(offset, ZoneOffset.ofHours(hours));
+                ValueAssertions.assertValueEquals(offset, ZoneOffset.ofHours(hours));
             }
         }
-        assertEquals(ZoneOffset.of(id), offset);
-        assertEquals(offset.toString(), id);
+        ValueAssertions.assertValueEquals(ZoneOffset.of(id), offset);
+        ValueAssertions.assertValueEquals(offset.toString(), id);
     }
 
 }

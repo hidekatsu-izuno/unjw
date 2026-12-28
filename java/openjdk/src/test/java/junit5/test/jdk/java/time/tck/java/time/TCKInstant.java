@@ -59,6 +59,8 @@
  */
 package tck.java.time;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.INSTANT_SECONDS;
 import static java.time.temporal.ChronoField.MICRO_OF_SECOND;
 import static java.time.temporal.ChronoField.MILLI_OF_SECOND;
@@ -73,9 +75,6 @@ import static java.time.temporal.ChronoUnit.NANOS;
 import static java.time.temporal.ChronoUnit.SECONDS;
 import static java.time.temporal.ChronoUnit.WEEKS;
 import static java.time.temporal.ChronoUnit.YEARS;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -161,10 +160,10 @@ public class TCKInstant extends AbstractDateTimeTest {
 
     //-----------------------------------------------------------------------
     private void check(Instant instant, long epochSecs, int nos) {
-        assertEquals(instant.getEpochSecond(), epochSecs);
-        assertEquals(instant.getNano(), nos);
-        assertEquals(instant, instant);
-        assertEquals(instant.hashCode(), instant.hashCode());
+        ValueAssertions.assertValueEquals(instant.getEpochSecond(), epochSecs);
+        ValueAssertions.assertValueEquals(instant.getNano(), nos);
+        ValueAssertions.assertValueEquals(instant, instant);
+        ValueAssertions.assertValueEquals(instant.hashCode(), instant.hashCode());
     }
 
     //-----------------------------------------------------------------------
@@ -202,7 +201,7 @@ public class TCKInstant extends AbstractDateTimeTest {
                         + afterMillis + "]");
             }
         } while (diff > 100 && --retryRemaining > 0);  // retry if diff more than 0.1 sec
-        assertTrue(retryRemaining > 0);
+        Assertions.assertTrue(retryRemaining > 0);
     }
 
     //-----------------------------------------------------------------------
@@ -210,7 +209,7 @@ public class TCKInstant extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void now_Clock_nullClock() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Instant.now(null);
         });
     }
@@ -221,7 +220,7 @@ public class TCKInstant extends AbstractDateTimeTest {
             Instant expected = Instant.ofEpochSecond(i).plusNanos(123456789L);
             Clock clock = Clock.fixed(expected, ZoneOffset.UTC);
             Instant test = Instant.now(clock);
-            assertEquals(test, expected);
+            ValueAssertions.assertValueEquals(test, expected);
         }
     }
 
@@ -231,7 +230,7 @@ public class TCKInstant extends AbstractDateTimeTest {
             Instant expected = Instant.ofEpochSecond(i).plusNanos(123456789L);
             Clock clock = Clock.fixed(expected, ZoneOffset.UTC);
             Instant test = Instant.now(clock);
-            assertEquals(test, expected);
+            ValueAssertions.assertValueEquals(test, expected);
         }
     }
 
@@ -242,8 +241,8 @@ public class TCKInstant extends AbstractDateTimeTest {
     public void factory_seconds_long() {
         for (long i = -2; i <= 2; i++) {
             Instant t = Instant.ofEpochSecond(i);
-            assertEquals(t.getEpochSecond(), i);
-            assertEquals(t.getNano(), 0);
+            ValueAssertions.assertValueEquals(t.getEpochSecond(), i);
+            ValueAssertions.assertValueEquals(t.getNano(), 0);
         }
     }
 
@@ -255,18 +254,18 @@ public class TCKInstant extends AbstractDateTimeTest {
         for (long i = -2; i <= 2; i++) {
             for (int j = 0; j < 10; j++) {
                 Instant t = Instant.ofEpochSecond(i, j);
-                assertEquals(t.getEpochSecond(), i);
-                assertEquals(t.getNano(), j);
+                ValueAssertions.assertValueEquals(t.getEpochSecond(), i);
+                ValueAssertions.assertValueEquals(t.getNano(), j);
             }
             for (int j = -10; j < 0; j++) {
                 Instant t = Instant.ofEpochSecond(i, j);
-                assertEquals(t.getEpochSecond(), i - 1);
-                assertEquals(t.getNano(), j + 1000000000);
+                ValueAssertions.assertValueEquals(t.getEpochSecond(), i - 1);
+                ValueAssertions.assertValueEquals(t.getNano(), j + 1000000000);
             }
             for (int j = 999999990; j < 1000000000; j++) {
                 Instant t = Instant.ofEpochSecond(i, j);
-                assertEquals(t.getEpochSecond(), i);
-                assertEquals(t.getNano(), j);
+                ValueAssertions.assertValueEquals(t.getEpochSecond(), i);
+                ValueAssertions.assertValueEquals(t.getNano(), j);
             }
         }
     }
@@ -274,20 +273,20 @@ public class TCKInstant extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void factory_seconds_long_long_nanosNegativeAdjusted() {
         Instant test = Instant.ofEpochSecond(2L, -1);
-        assertEquals(test.getEpochSecond(), 1);
-        assertEquals(test.getNano(), 999999999);
+        ValueAssertions.assertValueEquals(test.getEpochSecond(), 1);
+        ValueAssertions.assertValueEquals(test.getNano(), 999999999);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_seconds_long_long_tooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant.ofEpochSecond(MAX_SECOND, 1000000000);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_seconds_long_long_tooBigBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Instant.ofEpochSecond(Long.MAX_VALUE, Long.MAX_VALUE);
         });
     }
@@ -316,8 +315,8 @@ public class TCKInstant extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_factory_millis_long")
     public void factory_millis_long(long millis, long expectedSeconds, int expectedNanoOfSecond) {
         Instant t = Instant.ofEpochMilli(millis);
-        assertEquals(t.getEpochSecond(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getEpochSecond(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     //-----------------------------------------------------------------------
@@ -349,16 +348,16 @@ public class TCKInstant extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_factory_parse")
     public void factory_parse(String text, long expectedEpochSeconds, int expectedNanoOfSecond) {
         Instant t = Instant.parse(text);
-        assertEquals(t.getEpochSecond(), expectedEpochSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getEpochSecond(), expectedEpochSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_factory_parse")
     public void factory_parseLowercase(String text, long expectedEpochSeconds, int expectedNanoOfSecond) {
         Instant t = Instant.parse(text.toLowerCase(Locale.ENGLISH));
-        assertEquals(t.getEpochSecond(), expectedEpochSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getEpochSecond(), expectedEpochSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
 // TODO: should comma be accepted?
@@ -386,7 +385,7 @@ public class TCKInstant extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_factory_parseFailures")
     public void factory_parseFailures(String text) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             Instant.parse(text);
         });
     }
@@ -394,7 +393,7 @@ public class TCKInstant extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_factory_parseFailures")
     public void factory_parseFailures_comma(String text) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             text = text.replace('.', ',');
             Instant.parse(text);
         });
@@ -402,7 +401,7 @@ public class TCKInstant extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void factory_parse_nullText() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Instant.parse(null);
         });
     }
@@ -413,18 +412,18 @@ public class TCKInstant extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_get_TemporalField() {
         Instant test = TEST_12345_123456789;
-        assertEquals(test.get(ChronoField.NANO_OF_SECOND), 123456789);
-        assertEquals(test.get(ChronoField.MICRO_OF_SECOND), 123456);
-        assertEquals(test.get(ChronoField.MILLI_OF_SECOND), 123);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.NANO_OF_SECOND), 123456789);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.MICRO_OF_SECOND), 123456);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.MILLI_OF_SECOND), 123);
     }
 
     @org.junit.jupiter.api.Test
     public void test_getLong_TemporalField() {
         Instant test = TEST_12345_123456789;
-        assertEquals(test.getLong(ChronoField.NANO_OF_SECOND), 123456789);
-        assertEquals(test.getLong(ChronoField.MICRO_OF_SECOND), 123456);
-        assertEquals(test.getLong(ChronoField.MILLI_OF_SECOND), 123);
-        assertEquals(test.getLong(ChronoField.INSTANT_SECONDS), 12345);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.NANO_OF_SECOND), 123456789);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.MICRO_OF_SECOND), 123456);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.MILLI_OF_SECOND), 123);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.INSTANT_SECONDS), 12345);
     }
 
     //-----------------------------------------------------------------------
@@ -446,18 +445,18 @@ public class TCKInstant extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_query")
     public <T> void test_query(TemporalAccessor temporal, TemporalQuery<T> query, T expected) {
-        assertEquals(temporal.query(query), expected);
+        ValueAssertions.assertValueEquals(temporal.query(query), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_query")
     public <T> void test_queryFrom(TemporalAccessor temporal, TemporalQuery<T> query, T expected) {
-        assertEquals(query.queryFrom(temporal), expected);
+        ValueAssertions.assertValueEquals(query.queryFrom(temporal), expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_query_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12345_123456789.query(null);
         });
     }
@@ -490,13 +489,13 @@ public class TCKInstant extends AbstractDateTimeTest {
     public void test_adjustInto(Instant test, Temporal temporal, Temporal expected, Class<?> expectedEx) {
         if (expectedEx == null) {
             Temporal result = test.adjustInto(temporal);
-            assertEquals(result, expected);
+            ValueAssertions.assertValueEquals(result, expected);
         } else {
             try {
                 Temporal result = test.adjustInto(temporal);
-                fail();
+                Assertions.fail();
             } catch (Exception ex) {
-                assertTrue(expectedEx.isInstance(ex));
+                Assertions.assertTrue(expectedEx.isInstance(ex));
             }
         }
     }
@@ -527,13 +526,13 @@ public class TCKInstant extends AbstractDateTimeTest {
     public void test_with_temporalAdjuster(Instant test, TemporalAdjuster adjuster, Instant expected, Class<?> expectedEx) {
         if (expectedEx == null) {
             Instant result = test.with(adjuster);
-            assertEquals(result, expected);
+            ValueAssertions.assertValueEquals(result, expected);
         } else {
             try {
                 Instant result = test.with(adjuster);
-                fail();
+                Assertions.fail();
             } catch (Exception ex) {
-                assertTrue(expectedEx.isInstance(ex));
+                Assertions.assertTrue(expectedEx.isInstance(ex));
             }
         }
     }
@@ -576,13 +575,13 @@ public class TCKInstant extends AbstractDateTimeTest {
     public void test_with_longTemporalField(Instant test, TemporalField field, long value, Instant expected, Class<?> expectedEx) {
         if (expectedEx == null) {
             Instant result = test.with(field, value);
-            assertEquals(result, expected);
+            ValueAssertions.assertValueEquals(result, expected);
         } else {
             try {
                 Instant result = test.with(field, value);
-                fail();
+                Assertions.fail();
             } catch (Exception ex) {
-                assertTrue(expectedEx.isInstance(ex));
+                Assertions.assertTrue(expectedEx.isInstance(ex));
             }
         }
     }
@@ -685,7 +684,7 @@ public class TCKInstant extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_truncatedToValid")
     public void test_truncatedTo_valid(Instant input, TemporalUnit unit, Instant expected) {
-        assertEquals(input.truncatedTo(unit), expected);
+        ValueAssertions.assertValueEquals(input.truncatedTo(unit), expected);
     }
 
     
@@ -701,14 +700,14 @@ public class TCKInstant extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_truncatedToInvalid")
     public void test_truncatedTo_invalid(Instant input, TemporalUnit unit) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             input.truncatedTo(unit);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_truncatedTo_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12345_123456789.truncatedTo(null);
         });
     }
@@ -740,7 +739,7 @@ public class TCKInstant extends AbstractDateTimeTest {
         Instant inst = Instant.ofEpochMilli(1000);
         Instant actual = inst.plus(amount);
         Instant expected = Instant.ofEpochSecond(seconds, nanos);
-        assertEquals(actual, expected, "plus(TemporalAmount) failed");
+        ValueAssertions.assertValueEquals(actual, expected, "plus(TemporalAmount) failed");
     }
 
     
@@ -754,7 +753,7 @@ public class TCKInstant extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_badPlusTemporalAmount")
     public void test_badPlusTemporalAmount(TemporalAmount amount) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant inst = Instant.ofEpochMilli(1000);
             inst.plus(amount);
         });
@@ -966,13 +965,13 @@ public class TCKInstant extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_plus")
     public void plus_Duration(long seconds, int nanos, long otherSeconds, int otherNanos, long expectedSeconds, int expectedNanoOfSecond) {
         Instant i = Instant.ofEpochSecond(seconds, nanos).plus(Duration.ofSeconds(otherSeconds, otherNanos));
-        assertEquals(i.getEpochSecond(), expectedSeconds);
-        assertEquals(i.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(i.getEpochSecond(), expectedSeconds);
+        ValueAssertions.assertValueEquals(i.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void plus_Duration_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant i = Instant.ofEpochSecond(MAX_SECOND, 999999999);
             i.plus(Duration.ofSeconds(0, 1));
         });
@@ -980,7 +979,7 @@ public class TCKInstant extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void plus_Duration_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant i = Instant.ofEpochSecond(MIN_SECOND);
             i.plus(Duration.ofSeconds(-1, 999999999));
         });
@@ -991,13 +990,13 @@ public class TCKInstant extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_plus")
     public void plus_longTemporalUnit(long seconds, int nanos, long otherSeconds, int otherNanos, long expectedSeconds, int expectedNanoOfSecond) {
         Instant i = Instant.ofEpochSecond(seconds, nanos).plus(otherSeconds, SECONDS).plus(otherNanos, NANOS);
-        assertEquals(i.getEpochSecond(), expectedSeconds);
-        assertEquals(i.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(i.getEpochSecond(), expectedSeconds);
+        ValueAssertions.assertValueEquals(i.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void plus_longTemporalUnit_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant i = Instant.ofEpochSecond(MAX_SECOND, 999999999);
             i.plus(1, NANOS);
         });
@@ -1005,7 +1004,7 @@ public class TCKInstant extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void plus_longTemporalUnit_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant i = Instant.ofEpochSecond(MIN_SECOND);
             i.plus(999999999, NANOS);
             i.plus(-1, SECONDS);
@@ -1047,13 +1046,13 @@ public class TCKInstant extends AbstractDateTimeTest {
     public void plusSeconds_long(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Instant t = Instant.ofEpochSecond(seconds, nanos);
         t = t.plusSeconds(amount);
-        assertEquals(t.getEpochSecond(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getEpochSecond(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void plusSeconds_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Instant t = Instant.ofEpochSecond(1, 0);
             t.plusSeconds(Long.MAX_VALUE);
         });
@@ -1061,7 +1060,7 @@ public class TCKInstant extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void plusSeconds_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Instant t = Instant.ofEpochSecond(-1, 0);
             t.plusSeconds(Long.MIN_VALUE);
         });
@@ -1131,37 +1130,37 @@ public class TCKInstant extends AbstractDateTimeTest {
     public void plusMillis_long(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Instant t = Instant.ofEpochSecond(seconds, nanos);
         t = t.plusMillis(amount);
-        assertEquals(t.getEpochSecond(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getEpochSecond(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_plusMillis_long")
     public void plusMillis_long_oneMore(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Instant t = Instant.ofEpochSecond(seconds + 1, nanos);
         t = t.plusMillis(amount);
-        assertEquals(t.getEpochSecond(), expectedSeconds + 1);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getEpochSecond(), expectedSeconds + 1);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_plusMillis_long")
     public void plusMillis_long_minusOneLess(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Instant t = Instant.ofEpochSecond(seconds - 1, nanos);
         t = t.plusMillis(amount);
-        assertEquals(t.getEpochSecond(), expectedSeconds - 1);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getEpochSecond(), expectedSeconds - 1);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void plusMillis_long_max() {
         Instant t = Instant.ofEpochSecond(MAX_SECOND, 998999999);
         t = t.plusMillis(1);
-        assertEquals(t.getEpochSecond(), MAX_SECOND);
-        assertEquals(t.getNano(), 999999999);
+        ValueAssertions.assertValueEquals(t.getEpochSecond(), MAX_SECOND);
+        ValueAssertions.assertValueEquals(t.getNano(), 999999999);
     }
 
     @org.junit.jupiter.api.Test
     public void plusMillis_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant t = Instant.ofEpochSecond(MAX_SECOND, 999000000);
             t.plusMillis(1);
         });
@@ -1171,13 +1170,13 @@ public class TCKInstant extends AbstractDateTimeTest {
     public void plusMillis_long_min() {
         Instant t = Instant.ofEpochSecond(MIN_SECOND, 1000000);
         t = t.plusMillis(-1);
-        assertEquals(t.getEpochSecond(), MIN_SECOND);
-        assertEquals(t.getNano(), 0);
+        ValueAssertions.assertValueEquals(t.getEpochSecond(), MIN_SECOND);
+        ValueAssertions.assertValueEquals(t.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void plusMillis_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant t = Instant.ofEpochSecond(MIN_SECOND, 0);
             t.plusMillis(-1);
         });
@@ -1267,13 +1266,13 @@ public class TCKInstant extends AbstractDateTimeTest {
     public void plusNanos_long(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Instant t = Instant.ofEpochSecond(seconds, nanos);
         t = t.plusNanos(amount);
-        assertEquals(t.getEpochSecond(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getEpochSecond(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void plusNanos_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant t = Instant.ofEpochSecond(MAX_SECOND, 999999999);
             t.plusNanos(1);
         });
@@ -1281,7 +1280,7 @@ public class TCKInstant extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void plusNanos_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant t = Instant.ofEpochSecond(MIN_SECOND, 0);
             t.plusNanos(-1);
         });
@@ -1493,13 +1492,13 @@ public class TCKInstant extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_minus")
     public void minus_Duration(long seconds, int nanos, long otherSeconds, int otherNanos, long expectedSeconds, int expectedNanoOfSecond) {
         Instant i = Instant.ofEpochSecond(seconds, nanos).minus(Duration.ofSeconds(otherSeconds, otherNanos));
-        assertEquals(i.getEpochSecond(), expectedSeconds);
-        assertEquals(i.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(i.getEpochSecond(), expectedSeconds);
+        ValueAssertions.assertValueEquals(i.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void minus_Duration_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant i = Instant.ofEpochSecond(MIN_SECOND);
             i.minus(Duration.ofSeconds(0, 1));
         });
@@ -1507,7 +1506,7 @@ public class TCKInstant extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void minus_Duration_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant i = Instant.ofEpochSecond(MAX_SECOND, 999999999);
             i.minus(Duration.ofSeconds(-1, 999999999));
         });
@@ -1518,13 +1517,13 @@ public class TCKInstant extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_minus")
     public void minus_longTemporalUnit(long seconds, int nanos, long otherSeconds, int otherNanos, long expectedSeconds, int expectedNanoOfSecond) {
         Instant i = Instant.ofEpochSecond(seconds, nanos).minus(otherSeconds, SECONDS).minus(otherNanos, NANOS);
-        assertEquals(i.getEpochSecond(), expectedSeconds);
-        assertEquals(i.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(i.getEpochSecond(), expectedSeconds);
+        ValueAssertions.assertValueEquals(i.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void minus_longTemporalUnit_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant i = Instant.ofEpochSecond(MIN_SECOND);
             i.minus(1, NANOS);
         });
@@ -1532,7 +1531,7 @@ public class TCKInstant extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void minus_longTemporalUnit_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant i = Instant.ofEpochSecond(MAX_SECOND, 999999999);
             i.minus(999999999, NANOS);
             i.minus(-1, SECONDS);
@@ -1574,13 +1573,13 @@ public class TCKInstant extends AbstractDateTimeTest {
     public void minusSeconds_long(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Instant i = Instant.ofEpochSecond(seconds, nanos);
         i = i.minusSeconds(amount);
-        assertEquals(i.getEpochSecond(), expectedSeconds);
-        assertEquals(i.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(i.getEpochSecond(), expectedSeconds);
+        ValueAssertions.assertValueEquals(i.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void minusSeconds_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Instant i = Instant.ofEpochSecond(1, 0);
             i.minusSeconds(Long.MIN_VALUE + 1);
         });
@@ -1588,7 +1587,7 @@ public class TCKInstant extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void minusSeconds_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Instant i = Instant.ofEpochSecond(-2, 0);
             i.minusSeconds(Long.MAX_VALUE);
         });
@@ -1658,8 +1657,8 @@ public class TCKInstant extends AbstractDateTimeTest {
     public void minusMillis_long(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Instant i = Instant.ofEpochSecond(seconds, nanos);
         i = i.minusMillis(amount);
-        assertEquals(i.getEpochSecond(), expectedSeconds);
-        assertEquals(i.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(i.getEpochSecond(), expectedSeconds);
+        ValueAssertions.assertValueEquals(i.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -1667,8 +1666,8 @@ public class TCKInstant extends AbstractDateTimeTest {
     public void minusMillis_long_oneMore(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Instant i = Instant.ofEpochSecond(seconds + 1, nanos);
         i = i.minusMillis(amount);
-        assertEquals(i.getEpochSecond(), expectedSeconds + 1);
-        assertEquals(i.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(i.getEpochSecond(), expectedSeconds + 1);
+        ValueAssertions.assertValueEquals(i.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -1676,21 +1675,21 @@ public class TCKInstant extends AbstractDateTimeTest {
     public void minusMillis_long_minusOneLess(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Instant i = Instant.ofEpochSecond(seconds - 1, nanos);
         i = i.minusMillis(amount);
-        assertEquals(i.getEpochSecond(), expectedSeconds - 1);
-        assertEquals(i.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(i.getEpochSecond(), expectedSeconds - 1);
+        ValueAssertions.assertValueEquals(i.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void minusMillis_long_max() {
         Instant i = Instant.ofEpochSecond(MAX_SECOND, 998999999);
         i = i.minusMillis(-1);
-        assertEquals(i.getEpochSecond(), MAX_SECOND);
-        assertEquals(i.getNano(), 999999999);
+        ValueAssertions.assertValueEquals(i.getEpochSecond(), MAX_SECOND);
+        ValueAssertions.assertValueEquals(i.getNano(), 999999999);
     }
 
     @org.junit.jupiter.api.Test
     public void minusMillis_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant i = Instant.ofEpochSecond(MAX_SECOND, 999000000);
             i.minusMillis(-1);
         });
@@ -1700,13 +1699,13 @@ public class TCKInstant extends AbstractDateTimeTest {
     public void minusMillis_long_min() {
         Instant i = Instant.ofEpochSecond(MIN_SECOND, 1000000);
         i = i.minusMillis(1);
-        assertEquals(i.getEpochSecond(), MIN_SECOND);
-        assertEquals(i.getNano(), 0);
+        ValueAssertions.assertValueEquals(i.getEpochSecond(), MIN_SECOND);
+        ValueAssertions.assertValueEquals(i.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void minusMillis_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant i = Instant.ofEpochSecond(MIN_SECOND, 0);
             i.minusMillis(1);
         });
@@ -1796,13 +1795,13 @@ public class TCKInstant extends AbstractDateTimeTest {
     public void minusNanos_long(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Instant i = Instant.ofEpochSecond(seconds, nanos);
         i = i.minusNanos(amount);
-        assertEquals(i.getEpochSecond(), expectedSeconds);
-        assertEquals(i.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(i.getEpochSecond(), expectedSeconds);
+        ValueAssertions.assertValueEquals(i.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void minusNanos_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant i = Instant.ofEpochSecond(MAX_SECOND, 999999999);
             i.minusNanos(-1);
         });
@@ -1810,7 +1809,7 @@ public class TCKInstant extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void minusNanos_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant i = Instant.ofEpochSecond(MIN_SECOND, 0);
             i.minusNanos(1);
         });
@@ -1975,7 +1974,7 @@ public class TCKInstant extends AbstractDateTimeTest {
         Instant i1 = Instant.ofEpochSecond(seconds1, nanos1);
         Instant i2 = Instant.ofEpochSecond(seconds2, nanos2);
         long amount = i1.until(i2, unit);
-        assertEquals(amount, expected);
+        ValueAssertions.assertValueEquals(amount, expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -1984,7 +1983,7 @@ public class TCKInstant extends AbstractDateTimeTest {
         Instant i1 = Instant.ofEpochSecond(seconds1, nanos1);
         Instant i2 = Instant.ofEpochSecond(seconds2, nanos2);
         long amount = i2.until(i1, unit);
-        assertEquals(amount, -expected);
+        ValueAssertions.assertValueEquals(amount, -expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -1993,19 +1992,19 @@ public class TCKInstant extends AbstractDateTimeTest {
         Instant i1 = Instant.ofEpochSecond(seconds1, nanos1);
         Instant i2 = Instant.ofEpochSecond(seconds2, nanos2);
         long amount = unit.between(i1, i2);
-        assertEquals(amount, expected);
+        ValueAssertions.assertValueEquals(amount, expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_until_convertedType() {
         Instant start = Instant.ofEpochSecond(12, 3000);
         OffsetDateTime end = start.plusSeconds(2).atOffset(ZoneOffset.ofHours(2));
-        assertEquals(start.until(end, SECONDS), 2);
+        ValueAssertions.assertValueEquals(start.until(end, SECONDS), 2);
     }
 
     @org.junit.jupiter.api.Test
     public void test_until_invalidType() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant start = Instant.ofEpochSecond(12, 3000);
             start.until(LocalTime.of(11, 30), SECONDS);
         });
@@ -2013,21 +2012,21 @@ public class TCKInstant extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_until_TemporalUnit_unsupportedUnit() {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedTemporalTypeException.class, () -> {
+        Assertions.assertThrows(UnsupportedTemporalTypeException.class, () -> {
             TEST_12345_123456789.until(TEST_12345_123456789, MONTHS);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_until_TemporalUnit_nullEnd() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12345_123456789.until(null, HOURS);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_until_TemporalUnit_nullUnit() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12345_123456789.until(TEST_12345_123456789, null);
         });
     }
@@ -2040,18 +2039,18 @@ public class TCKInstant extends AbstractDateTimeTest {
         for (int i = 0; i < (24 * 60 * 60); i++) {
             Instant instant = Instant.ofEpochSecond(i);
             OffsetDateTime test = instant.atOffset(ZoneOffset.ofHours(1));
-            assertEquals(test.getYear(), 1970);
-            assertEquals(test.getMonthValue(), 1);
-            assertEquals(test.getDayOfMonth(), 1 + (i >= 23 * 60 * 60 ? 1 : 0));
-            assertEquals(test.getHour(), ((i / (60 * 60)) + 1) % 24);
-            assertEquals(test.getMinute(), (i / 60) % 60);
-            assertEquals(test.getSecond(), i % 60);
+            ValueAssertions.assertValueEquals(test.getYear(), 1970);
+            ValueAssertions.assertValueEquals(test.getMonthValue(), 1);
+            ValueAssertions.assertValueEquals(test.getDayOfMonth(), 1 + (i >= 23 * 60 * 60 ? 1 : 0));
+            ValueAssertions.assertValueEquals(test.getHour(), ((i / (60 * 60)) + 1) % 24);
+            ValueAssertions.assertValueEquals(test.getMinute(), (i / 60) % 60);
+            ValueAssertions.assertValueEquals(test.getSecond(), i % 60);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void test_atOffset_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12345_123456789.atOffset(null);
         });
     }
@@ -2064,18 +2063,18 @@ public class TCKInstant extends AbstractDateTimeTest {
         for (int i = 0; i < (24 * 60 * 60); i++) {
             Instant instant = Instant.ofEpochSecond(i);
             ZonedDateTime test = instant.atZone(ZoneOffset.ofHours(1));
-            assertEquals(test.getYear(), 1970);
-            assertEquals(test.getMonthValue(), 1);
-            assertEquals(test.getDayOfMonth(), 1 + (i >= 23 * 60 * 60 ? 1 : 0));
-            assertEquals(test.getHour(), ((i / (60 * 60)) + 1) % 24);
-            assertEquals(test.getMinute(), (i / 60) % 60);
-            assertEquals(test.getSecond(), i % 60);
+            ValueAssertions.assertValueEquals(test.getYear(), 1970);
+            ValueAssertions.assertValueEquals(test.getMonthValue(), 1);
+            ValueAssertions.assertValueEquals(test.getDayOfMonth(), 1 + (i >= 23 * 60 * 60 ? 1 : 0));
+            ValueAssertions.assertValueEquals(test.getHour(), ((i / (60 * 60)) + 1) % 24);
+            ValueAssertions.assertValueEquals(test.getMinute(), (i / 60) % 60);
+            ValueAssertions.assertValueEquals(test.getSecond(), i % 60);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void test_atZone_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12345_123456789.atZone(null);
         });
     }
@@ -2085,46 +2084,46 @@ public class TCKInstant extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_toEpochMilli() {
-        assertEquals(Instant.ofEpochSecond(1L, 1000000).toEpochMilli(), 1001L);
-        assertEquals(Instant.ofEpochSecond(1L, 2000000).toEpochMilli(), 1002L);
-        assertEquals(Instant.ofEpochSecond(1L, 567).toEpochMilli(), 1000L);
-        assertEquals(Instant.ofEpochSecond(Long.MAX_VALUE / 1000).toEpochMilli(), (Long.MAX_VALUE / 1000) * 1000);
-        assertEquals(Instant.ofEpochSecond(Long.MIN_VALUE / 1000).toEpochMilli(), (Long.MIN_VALUE / 1000) * 1000);
-        assertEquals(Instant.ofEpochSecond(0L, -1000000).toEpochMilli(), -1L);
-        assertEquals(Instant.ofEpochSecond(0L, 1000000).toEpochMilli(), 1);
-        assertEquals(Instant.ofEpochSecond(0L, 999999).toEpochMilli(), 0);
-        assertEquals(Instant.ofEpochSecond(0L, 1).toEpochMilli(), 0);
-        assertEquals(Instant.ofEpochSecond(0L, 0).toEpochMilli(), 0);
-        assertEquals(Instant.ofEpochSecond(0L, -1).toEpochMilli(), -1L);
-        assertEquals(Instant.ofEpochSecond(0L, -999999).toEpochMilli(), -1L);
-        assertEquals(Instant.ofEpochSecond(0L, -1000000).toEpochMilli(), -1L);
-        assertEquals(Instant.ofEpochSecond(0L, -1000001).toEpochMilli(), -2L);
+        ValueAssertions.assertValueEquals(Instant.ofEpochSecond(1L, 1000000).toEpochMilli(), 1001L);
+        ValueAssertions.assertValueEquals(Instant.ofEpochSecond(1L, 2000000).toEpochMilli(), 1002L);
+        ValueAssertions.assertValueEquals(Instant.ofEpochSecond(1L, 567).toEpochMilli(), 1000L);
+        ValueAssertions.assertValueEquals(Instant.ofEpochSecond(Long.MAX_VALUE / 1000).toEpochMilli(), (Long.MAX_VALUE / 1000) * 1000);
+        ValueAssertions.assertValueEquals(Instant.ofEpochSecond(Long.MIN_VALUE / 1000).toEpochMilli(), (Long.MIN_VALUE / 1000) * 1000);
+        ValueAssertions.assertValueEquals(Instant.ofEpochSecond(0L, -1000000).toEpochMilli(), -1L);
+        ValueAssertions.assertValueEquals(Instant.ofEpochSecond(0L, 1000000).toEpochMilli(), 1);
+        ValueAssertions.assertValueEquals(Instant.ofEpochSecond(0L, 999999).toEpochMilli(), 0);
+        ValueAssertions.assertValueEquals(Instant.ofEpochSecond(0L, 1).toEpochMilli(), 0);
+        ValueAssertions.assertValueEquals(Instant.ofEpochSecond(0L, 0).toEpochMilli(), 0);
+        ValueAssertions.assertValueEquals(Instant.ofEpochSecond(0L, -1).toEpochMilli(), -1L);
+        ValueAssertions.assertValueEquals(Instant.ofEpochSecond(0L, -999999).toEpochMilli(), -1L);
+        ValueAssertions.assertValueEquals(Instant.ofEpochSecond(0L, -1000000).toEpochMilli(), -1L);
+        ValueAssertions.assertValueEquals(Instant.ofEpochSecond(0L, -1000001).toEpochMilli(), -2L);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toEpochMilli_tooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Instant.ofEpochSecond(Long.MAX_VALUE / 1000 + 1).toEpochMilli();
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_toEpochMilli_tooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Instant.ofEpochSecond(Long.MIN_VALUE / 1000 - 1).toEpochMilli();
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_toEpochMillis_overflow() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Instant.ofEpochSecond(Long.MAX_VALUE / 1000, 809_000_000).toEpochMilli();
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_toEpochMillis_overflow2() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Instant.ofEpochSecond(-9223372036854776L, 1).toEpochMilli();
         });
     }
@@ -2157,20 +2156,20 @@ public class TCKInstant extends AbstractDateTimeTest {
             for (int j = 0; j < instants.length; j++) {
                 Instant b = instants[j];
                 if (i < j) {
-                    assertEquals(a.compareTo(b) < 0, true, a + " <=> " + b);
-                    assertEquals(a.isBefore(b), true, a + " <=> " + b);
-                    assertEquals(a.isAfter(b), false, a + " <=> " + b);
-                    assertEquals(a.equals(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.compareTo(b) < 0, true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isBefore(b), true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isAfter(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), false, a + " <=> " + b);
                 } else if (i > j) {
-                    assertEquals(a.compareTo(b) > 0, true, a + " <=> " + b);
-                    assertEquals(a.isBefore(b), false, a + " <=> " + b);
-                    assertEquals(a.isAfter(b), true, a + " <=> " + b);
-                    assertEquals(a.equals(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.compareTo(b) > 0, true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isBefore(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isAfter(b), true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), false, a + " <=> " + b);
                 } else {
-                    assertEquals(a.compareTo(b), 0, a + " <=> " + b);
-                    assertEquals(a.isBefore(b), false, a + " <=> " + b);
-                    assertEquals(a.isAfter(b), false, a + " <=> " + b);
-                    assertEquals(a.equals(b), true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.compareTo(b), 0, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isBefore(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isAfter(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), true, a + " <=> " + b);
                 }
             }
         }
@@ -2178,7 +2177,7 @@ public class TCKInstant extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_compareTo_ObjectNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Instant a = Instant.ofEpochSecond(0L, 0);
             a.compareTo(null);
         });
@@ -2186,7 +2185,7 @@ public class TCKInstant extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_isBefore_ObjectNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Instant a = Instant.ofEpochSecond(0L, 0);
             a.isBefore(null);
         });
@@ -2194,7 +2193,7 @@ public class TCKInstant extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_isAfter_ObjectNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Instant a = Instant.ofEpochSecond(0L, 0);
             a.isAfter(null);
         });
@@ -2203,7 +2202,7 @@ public class TCKInstant extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void compareToNonInstant() {
-        org.junit.jupiter.api.Assertions.assertThrows(ClassCastException.class, () -> {
+        Assertions.assertThrows(ClassCastException.class, () -> {
             Comparable c = Instant.ofEpochSecond(0L);
             c.compareTo(new Object());
         });
@@ -2219,37 +2218,37 @@ public class TCKInstant extends AbstractDateTimeTest {
         Instant test5n = Instant.ofEpochSecond(5L, 30);
         Instant test6 = Instant.ofEpochSecond(6L, 20);
 
-        assertEquals(test5a.equals(test5a), true);
-        assertEquals(test5a.equals(test5b), true);
-        assertEquals(test5a.equals(test5n), false);
-        assertEquals(test5a.equals(test6), false);
+        ValueAssertions.assertValueEquals(test5a.equals(test5a), true);
+        ValueAssertions.assertValueEquals(test5a.equals(test5b), true);
+        ValueAssertions.assertValueEquals(test5a.equals(test5n), false);
+        ValueAssertions.assertValueEquals(test5a.equals(test6), false);
 
-        assertEquals(test5b.equals(test5a), true);
-        assertEquals(test5b.equals(test5b), true);
-        assertEquals(test5b.equals(test5n), false);
-        assertEquals(test5b.equals(test6), false);
+        ValueAssertions.assertValueEquals(test5b.equals(test5a), true);
+        ValueAssertions.assertValueEquals(test5b.equals(test5b), true);
+        ValueAssertions.assertValueEquals(test5b.equals(test5n), false);
+        ValueAssertions.assertValueEquals(test5b.equals(test6), false);
 
-        assertEquals(test5n.equals(test5a), false);
-        assertEquals(test5n.equals(test5b), false);
-        assertEquals(test5n.equals(test5n), true);
-        assertEquals(test5n.equals(test6), false);
+        ValueAssertions.assertValueEquals(test5n.equals(test5a), false);
+        ValueAssertions.assertValueEquals(test5n.equals(test5b), false);
+        ValueAssertions.assertValueEquals(test5n.equals(test5n), true);
+        ValueAssertions.assertValueEquals(test5n.equals(test6), false);
 
-        assertEquals(test6.equals(test5a), false);
-        assertEquals(test6.equals(test5b), false);
-        assertEquals(test6.equals(test5n), false);
-        assertEquals(test6.equals(test6), true);
+        ValueAssertions.assertValueEquals(test6.equals(test5a), false);
+        ValueAssertions.assertValueEquals(test6.equals(test5b), false);
+        ValueAssertions.assertValueEquals(test6.equals(test5n), false);
+        ValueAssertions.assertValueEquals(test6.equals(test6), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_null() {
         Instant test5 = Instant.ofEpochSecond(5L, 20);
-        assertEquals(test5.equals(null), false);
+        ValueAssertions.assertValueEquals(test5.equals(null), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_otherClass() {
         Instant test5 = Instant.ofEpochSecond(5L, 20);
-        assertEquals(test5.equals(""), false);
+        ValueAssertions.assertValueEquals(test5.equals(""), false);
     }
 
     //-----------------------------------------------------------------------
@@ -2262,12 +2261,12 @@ public class TCKInstant extends AbstractDateTimeTest {
         Instant test5n = Instant.ofEpochSecond(5L, 30);
         Instant test6 = Instant.ofEpochSecond(6L, 20);
 
-        assertEquals(test5a.hashCode() == test5a.hashCode(), true);
-        assertEquals(test5a.hashCode() == test5b.hashCode(), true);
-        assertEquals(test5b.hashCode() == test5b.hashCode(), true);
+        ValueAssertions.assertValueEquals(test5a.hashCode() == test5a.hashCode(), true);
+        ValueAssertions.assertValueEquals(test5a.hashCode() == test5b.hashCode(), true);
+        ValueAssertions.assertValueEquals(test5b.hashCode() == test5b.hashCode(), true);
 
-        assertEquals(test5a.hashCode() == test5n.hashCode(), false);
-        assertEquals(test5a.hashCode() == test6.hashCode(), false);
+        ValueAssertions.assertValueEquals(test5a.hashCode() == test5n.hashCode(), false);
+        ValueAssertions.assertValueEquals(test5a.hashCode() == test6.hashCode(), false);
     }
 
     //-----------------------------------------------------------------------
@@ -2342,19 +2341,19 @@ public class TCKInstant extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_toString")
     public void test_toString(Instant instant, String expected) {
-        assertEquals(instant.toString(), expected);
+        ValueAssertions.assertValueEquals(instant.toString(), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_toString")
     public void test_parse(Instant instant, String text) {
-        assertEquals(Instant.parse(text), instant);
+        ValueAssertions.assertValueEquals(Instant.parse(text), instant);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_toString")
     public void test_parseLowercase(Instant instant, String text) {
-        assertEquals(Instant.parse(text.toLowerCase(Locale.ENGLISH)), instant);
+        ValueAssertions.assertValueEquals(Instant.parse(text.toLowerCase(Locale.ENGLISH)), instant);
     }
 
 }

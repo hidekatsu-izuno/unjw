@@ -41,7 +41,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.sun.ts.tests.common.base.EETest;
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.lib.util.TSNamingContext;
 import com.sun.ts.lib.util.TestUtil;
 import com.sun.ts.tests.assembly.util.shared.resref.single.appclient.TestCode;
@@ -58,11 +57,6 @@ public class Client extends EETest {
 
 	private TSNamingContext nctx = null;
 
-	public static void main(String[] args) {
-		Client theTests = new Client();
-		Status s = theTests.run(args, System.out, System.err);
-		s.exit();
-	}
 
 	@TargetsContainer("tck-appclient")
 	@OverProtocol("appclient")

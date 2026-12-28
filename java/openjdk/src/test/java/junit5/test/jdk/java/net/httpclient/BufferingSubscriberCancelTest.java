@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.concurrent.CompletionStage;
@@ -40,7 +42,6 @@ import static java.lang.System.out;
 import static java.nio.ByteBuffer.wrap;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.net.http.HttpResponse.BodySubscribers.buffering;
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -128,7 +129,7 @@ public class BufferingSubscriberCancelTest {
         IntStream.range(0, ITERATION_TIMES+1).forEach(x -> publisher.submit(items));
 
         assertEqualsWithRetry(publisher::getNumberOfSubscribers, 0);
-        assertEquals(exposingSubscriber.onNextInvocations, ITERATION_TIMES);
+        ValueAssertions.assertValueEquals(exposingSubscriber.onNextInvocations, ITERATION_TIMES);
         executor.shutdown();
     }
 
@@ -155,7 +156,7 @@ public class BufferingSubscriberCancelTest {
         IntStream.range(0, ITERATION_TIMES+1).forEach(x -> publisher.submit(items));
 
         int onNextInvocations = exposingSubscriber.onNextInvocations;
-        assertTrue(onNextInvocations <= ITERATION_TIMES,
+        Assertions.assertTrue(onNextInvocations <= ITERATION_TIMES,
                    "Expected <= " + ITERATION_TIMES + ", got " + onNextInvocations);
         executor.shutdown();
     }
@@ -216,6 +217,6 @@ public class BufferingSubscriberCancelTest {
                 return;
             Thread.sleep(100);
         }
-        assertEquals(actual, expected); // will fail with the usual testng message
+        ValueAssertions.assertValueEquals(actual, expected); // will fail with the usual testng message
     }
 }

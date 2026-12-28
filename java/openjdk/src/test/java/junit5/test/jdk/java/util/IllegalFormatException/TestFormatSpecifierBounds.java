@@ -27,49 +27,50 @@
  * @run testng TestFormatSpecifierBounds
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.*;
 
-import static org.testng.Assert.*;
 
 
 public class TestFormatSpecifierBounds {
 
     @org.junit.jupiter.api.Test
     public void testZeroIndex() {
-        IllegalFormatException e = expectThrows(IllegalFormatException.class, () -> {
+        IllegalFormatException e = Assertions.assertThrows(IllegalFormatException.class, () -> {
             String r = String.format("%0$s", "A", "B");
         });
-        assertEquals(e.getMessage(), "Illegal format argument index = 0");
+        ValueAssertions.assertValueEquals(e.getMessage(), "Illegal format argument index = 0");
     }
 
     @org.junit.jupiter.api.Test
     public void testNonRepresentableIntIndex() {
-        IllegalFormatException e = expectThrows(IllegalFormatException.class, () -> {
+        IllegalFormatException e = Assertions.assertThrows(IllegalFormatException.class, () -> {
             String r = String.format("%2147483648$s", "A", "B");
         });
-        assertEquals(e.getMessage(), "Format argument index: (not representable as int)");
+        ValueAssertions.assertValueEquals(e.getMessage(), "Format argument index: (not representable as int)");
     }
 
     @org.junit.jupiter.api.Test
     public void testZeroWidth() {
-        assertThrows(IllegalFormatException.class, () -> {
+        Assertions.assertThrows(IllegalFormatException.class, () -> {
             String r = String.format("%0s", "A", "B");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testNonRepresentableWidth() {
-        IllegalFormatException e = expectThrows(IllegalFormatException.class, () -> {
+        IllegalFormatException e = Assertions.assertThrows(IllegalFormatException.class, () -> {
             String r = String.format("%2147483648s", "A", "B");
         });
-        assertEquals(e.getMessage(), Integer.toString(Integer.MIN_VALUE));
+        ValueAssertions.assertValueEquals(e.getMessage(), Integer.toString(Integer.MIN_VALUE));
     }
 
     @org.junit.jupiter.api.Test
     public void testNonRepresentablePrecision() {
-        IllegalFormatException e = expectThrows(IllegalFormatException.class, () -> {
+        IllegalFormatException e = Assertions.assertThrows(IllegalFormatException.class, () -> {
             String r = String.format("%.2147483648s", "A", "B");
         });
-        assertEquals(e.getMessage(), Integer.toString(Integer.MIN_VALUE));
+        ValueAssertions.assertValueEquals(e.getMessage(), Integer.toString(Integer.MIN_VALUE));
     }
 }

@@ -33,14 +33,13 @@
 
 package test.java.lang.invoke;
 
-import org.junit.*;
+import org.junit.jupiter.api.*;
 import test.java.lang.invoke.lib.CodeCacheOverflowProcessor;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 
-import static org.junit.Assert.*;
 
 public class MethodHandlesCastFailureTest extends MethodHandlesTest {
 
@@ -129,29 +128,29 @@ public class MethodHandlesCastFailureTest extends MethodHandlesTest {
                 identity = MethodHandles.filterArguments(callee, 0, identity);
             }
         }
-        assertNotSame(mode, surprise, surprise0);
+        org.junit.jupiter.api.Assertions.assertNotSame(surprise, surprise0, mode);
         identity = identity.asType(MethodType.genericMethodType(1));
         surprise = surprise.asType(MethodType.genericMethodType(1));
         Object x = 42;
         for (int i = 0; i < okCount; i++) {
             Object y = identity.invokeExact(x);
-            assertEquals(x, y);
+            org.junit.jupiter.api.Assertions.assertEquals(x, y);
             Object z = surprise.invokeExact(x);
-            assertEquals(x, z);
+            org.junit.jupiter.api.Assertions.assertEquals(x, z);
         }
         boo.boo("Boo!");
         Object y = identity.invokeExact(x);
-        assertEquals(x, y);
+        org.junit.jupiter.api.Assertions.assertEquals(x, y);
         try {
             Object z = surprise.invokeExact(x);
             System.out.println("Failed to throw; got z="+z);
-            assertTrue(false);
+            org.junit.jupiter.api.Assertions.assertTrue(false);
         } catch (ClassCastException ex) {
             if (verbosity > 2)
                 System.out.println("caught "+ex);
             if (verbosity > 3)
                 ex.printStackTrace(System.out);
-            assertTrue(true);  // all is well
+            org.junit.jupiter.api.Assertions.assertTrue(true);  // all is well
         }
     }
 }

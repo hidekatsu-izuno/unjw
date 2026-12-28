@@ -31,8 +31,8 @@
  * @run testng/othervm CalendarTests
  */
 
-import static org.testng.Assert.assertEquals;
 
+import openjdk.ValueAssertions;
 import java.text.DateFormat;
 import java.util.Calendar;
 import java.util.Locale;
@@ -131,32 +131,32 @@ public class CalendarTests {
     @org.junit.jupiter.params.provider.MethodSource("tz")
     public void test_tz(Locale locale, TimeZone zoneExpected) {
         DateFormat df = DateFormat.getTimeInstance(DateFormat.FULL, locale);
-        assertEquals(df.getTimeZone(), zoneExpected);
+        ValueAssertions.assertValueEquals(df.getTimeZone(), zoneExpected);
 
         Calendar c = Calendar.getInstance(locale);
-        assertEquals(c.getTimeZone(), zoneExpected);
+        ValueAssertions.assertValueEquals(c.getTimeZone(), zoneExpected);
 
         c = new Calendar.Builder().setLocale(locale).build();
-        assertEquals(c.getTimeZone(), zoneExpected);
+        ValueAssertions.assertValueEquals(c.getTimeZone(), zoneExpected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("firstDayOfWeek")
     public void test_firstDayOfWeek(Locale locale, int dowExpected) {
         Calendar c = Calendar.getInstance(locale);
-        assertEquals(c.getFirstDayOfWeek(), dowExpected);
+        ValueAssertions.assertValueEquals(c.getFirstDayOfWeek(), dowExpected);
 
         c = new Calendar.Builder().setLocale(locale).build();
-        assertEquals(c.getFirstDayOfWeek(), dowExpected);
+        ValueAssertions.assertValueEquals(c.getFirstDayOfWeek(), dowExpected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("minDaysInFrstWeek")
     public void test_minDaysInFirstWeek(Locale locale, int minDaysExpected) {
         Calendar c = Calendar.getInstance(locale);
-        assertEquals(c.getMinimalDaysInFirstWeek(), minDaysExpected);
+        ValueAssertions.assertValueEquals(c.getMinimalDaysInFirstWeek(), minDaysExpected);
 
         c = new Calendar.Builder().setLocale(locale).build();
-        assertEquals(c.getMinimalDaysInFirstWeek(), minDaysExpected);
+        ValueAssertions.assertValueEquals(c.getMinimalDaysInFirstWeek(), minDaysExpected);
     }
 }

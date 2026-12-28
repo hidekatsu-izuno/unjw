@@ -31,6 +31,7 @@
  * @run testng/othervm ExpectContinue
  */
 
+import openjdk.ValueAssertions;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
@@ -56,7 +57,6 @@ import jdk.test.lib.net.SimpleSSLContext;
 
 
 import static java.lang.System.out;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ExpectContinue {
@@ -96,14 +96,14 @@ public class ExpectContinue {
         HttpResponse<String> response = client.send(request,
                                                     BodyHandlers.ofString());
         System.out.println("First response: " + response);
-        assertEquals(response.statusCode(), 200);
-        assertEquals(response.body(), data);
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        ValueAssertions.assertValueEquals(response.body(), data);
 
         // again with the same request, to ensure no Expect header duplication
         response = client.send(request, BodyHandlers.ofString());
         System.out.println("Second response: " + response);
-        assertEquals(response.statusCode(), 200);
-        assertEquals(response.body(), data);
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        ValueAssertions.assertValueEquals(response.body(), data);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -123,14 +123,14 @@ public class ExpectContinue {
         HttpResponse<String> response = client.sendAsync(request,
                 BodyHandlers.ofString()).join();
         System.out.println("First response: " + response);
-        assertEquals(response.statusCode(), 200);
-        assertEquals(response.body(), data);
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        ValueAssertions.assertValueEquals(response.body(), data);
 
         // again with the same request, to ensure no Expect header duplication
         response = client.sendAsync(request, BodyHandlers.ofString()).join();
         System.out.println("Second response: " + response);
-        assertEquals(response.statusCode(), 200);
-        assertEquals(response.body(), data);
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        ValueAssertions.assertValueEquals(response.body(), data);
     }
 
     // -- Infrastructure

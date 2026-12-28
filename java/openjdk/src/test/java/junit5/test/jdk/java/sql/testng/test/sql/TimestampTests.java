@@ -22,6 +22,8 @@
  */
 package test.sql;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.sql.Date;
 import java.sql.Time;
 import java.sql.Timestamp;
@@ -30,7 +32,6 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Calendar;
 import java.util.TimeZone;
-import static org.testng.Assert.*;
 
 
 
@@ -50,7 +51,7 @@ public class TimestampTests extends BaseTest {
     public static void setUpClass() throws Exception {
         defaultTimeZone = TimeZone.getDefault();
         TimeZone tzone = TimeZone.getTimeZone("GMT+01");
-        assertFalse(tzone.observesDaylightTime());
+        Assertions.assertFalse(tzone.observesDaylightTime());
         TimeZone.setDefault(tzone);
     }
 
@@ -68,7 +69,7 @@ public class TimestampTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidTimestampValues")
     public void test(String ts) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Timestamp.valueOf(ts);
         });
     }
@@ -83,7 +84,7 @@ public class TimestampTests extends BaseTest {
         String ExpectedTS = "2009-01-01 10:50:0";
         Timestamp ts = Timestamp.valueOf(testTS);
         Timestamp ts2 = Timestamp.valueOf(ExpectedTS);
-        assertEquals(ts, ts2, "Error ts1 != ts2");
+        ValueAssertions.assertValueEquals(ts, ts2, "Error ts1 != ts2");
     }
 
     /*
@@ -94,7 +95,7 @@ public class TimestampTests extends BaseTest {
         String testTS = "2009-01-01 10:50:0";
         Timestamp ts = Timestamp.valueOf(testTS);
         Timestamp ts2 = Timestamp.valueOf(testTS);
-        assertEquals(ts, ts2, "Error ts1 != ts2");
+        ValueAssertions.assertValueEquals(ts, ts2, "Error ts1 != ts2");
     }
 
     /*
@@ -107,7 +108,7 @@ public class TimestampTests extends BaseTest {
         String ExpectedTS = "2009-01-01 10:50:0";
         Timestamp ts = Timestamp.valueOf(testTS);
         Timestamp ts2 = Timestamp.valueOf(ExpectedTS);
-        assertEquals(ts, ts2, "Error ts1 != ts2");
+        ValueAssertions.assertValueEquals(ts, ts2, "Error ts1 != ts2");
     }
 
     /*
@@ -120,7 +121,7 @@ public class TimestampTests extends BaseTest {
         String ExpectedTS = "2009-01-01 10:50:0";
         Timestamp ts = Timestamp.valueOf(testTS);
         Timestamp ts2 = Timestamp.valueOf(ExpectedTS);
-        assertEquals(ts, ts2, "Error ts1 != ts2");
+        ValueAssertions.assertValueEquals(ts, ts2, "Error ts1 != ts2");
     }
 
     /*
@@ -133,7 +134,7 @@ public class TimestampTests extends BaseTest {
         String ExpectedTS = "2009-01-01 10:50:0";
         Timestamp ts = Timestamp.valueOf(testTS);
         Timestamp ts2 = Timestamp.valueOf(ExpectedTS);
-        assertEquals(ts, ts2, "Error ts1 != ts2");
+        ValueAssertions.assertValueEquals(ts, ts2, "Error ts1 != ts2");
     }
 
     /*
@@ -145,7 +146,7 @@ public class TimestampTests extends BaseTest {
         String ExpectedTS = "2005-01-01 10:20:50.00";
         Timestamp ts = Timestamp.valueOf(testTS);
         Timestamp ts2 = Timestamp.valueOf(ExpectedTS);
-        assertEquals(ts, ts2, "Error ts1 != ts2");
+        ValueAssertions.assertValueEquals(ts, ts2, "Error ts1 != ts2");
     }
 
     /*
@@ -157,7 +158,7 @@ public class TimestampTests extends BaseTest {
 
         Timestamp ts1 = Timestamp.valueOf("1996-12-13 14:15:25.001");
         Timestamp ts2 = new Timestamp(96, 11, 13, 14, 15, 25, 1000000);
-        assertTrue(ts1.equals(ts2), "Error ts1 != ts2");
+        Assertions.assertTrue(ts1.equals(ts2), "Error ts1 != ts2");
     }
 
     /*
@@ -168,7 +169,7 @@ public class TimestampTests extends BaseTest {
     public void test08() {
         Timestamp ts1 = Timestamp.valueOf("1996-12-13 14:15:25.001");
         Timestamp ts2 = new Timestamp(ts1.getTime());
-        assertTrue(ts1.equals(ts2), "Error ts1 != ts2");
+        Assertions.assertTrue(ts1.equals(ts2), "Error ts1 != ts2");
     }
 
     /*
@@ -180,7 +181,7 @@ public class TimestampTests extends BaseTest {
 
         Timestamp ts1 = Timestamp.valueOf("1996-12-13 14:15:25.0");
         Timestamp ts2 = new Timestamp(96, 11, 13, 14, 15, 25, 0);
-        assertTrue(ts1.equals(ts2), "Error ts1 != ts2");
+        Assertions.assertTrue(ts1.equals(ts2), "Error ts1 != ts2");
     }
 
     /*
@@ -191,7 +192,7 @@ public class TimestampTests extends BaseTest {
 
         Timestamp ts1 = Timestamp.valueOf("1961-08-30 14:15:25.745634");
         Timestamp ts2 = null;
-        assertFalse(ts1.equals(ts2), "Error ts1 == null");
+        Assertions.assertFalse(ts1.equals(ts2), "Error ts1 == null");
     }
 
     /*
@@ -204,8 +205,8 @@ public class TimestampTests extends BaseTest {
         Timestamp ts1 = Timestamp.valueOf("1996-12-10 12:26:19.12");
         Timestamp ts2 = Timestamp.valueOf("1996-12-10 12:26:19.12");
         Timestamp ts3 = Timestamp.valueOf("1996-12-11 12:24:19.12");
-        assertTrue(ts1.equals(ts2) && ts2.equals(ts1), "Error ts1 != ts2");
-        assertFalse(ts1.equals(ts3) && ts3.equals(ts1), "Error ts1 == ts3");
+        Assertions.assertTrue(ts1.equals(ts2) && ts2.equals(ts1), "Error ts1 != ts2");
+        Assertions.assertFalse(ts1.equals(ts3) && ts3.equals(ts1), "Error ts1 == ts3");
 
     }
 
@@ -215,7 +216,7 @@ public class TimestampTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test12() {
         Timestamp ts1 = Timestamp.valueOf("1996-10-15 12:26:19.12");
-        assertTrue(ts1.equals(ts1), "Error ts1 != ts1");
+        Assertions.assertTrue(ts1.equals(ts1), "Error ts1 != ts1");
     }
 
     /*
@@ -227,7 +228,7 @@ public class TimestampTests extends BaseTest {
     public void test13(String ts, String expectedTS) {
         Timestamp ts1 = Timestamp.valueOf(ts);
         Timestamp ts2 = Timestamp.valueOf(ts1.toString());
-        assertTrue(ts1.equals(ts2) && ts2.equals(ts1)
+        Assertions.assertTrue(ts1.equals(ts2) && ts2.equals(ts1)
                 && ts1.toString().equals(expectedTS), "Error ts1 != ts2");
     }
 
@@ -239,7 +240,7 @@ public class TimestampTests extends BaseTest {
     public void test14() {
         Timestamp ts1 = Timestamp.valueOf("1996-12-13 14:15:25.745634");
         Timestamp ts2 = Timestamp.valueOf("1996-12-13 15:15:25.645634");
-        assertTrue(ts1.before(ts2), "Error ts1 not before ts2");
+        Assertions.assertTrue(ts1.before(ts2), "Error ts1 not before ts2");
     }
 
     /*
@@ -249,7 +250,7 @@ public class TimestampTests extends BaseTest {
     public void test15() {
         Timestamp ts1 = Timestamp.valueOf("1961-08-30 14:15:25");
         Timestamp ts2 = Timestamp.valueOf("1999-12-13 15:15:25");
-        assertTrue(ts1.before(ts2), "Error ts1 not before ts2");
+        Assertions.assertTrue(ts1.before(ts2), "Error ts1 not before ts2");
     }
 
     /*
@@ -260,7 +261,7 @@ public class TimestampTests extends BaseTest {
 
         Timestamp ts1 = Timestamp.valueOf("1999-12-13 14:15:25.745634");
         Timestamp ts2 = Timestamp.valueOf("1999-11-13 15:15:25.645634");
-        assertFalse(ts1.before(ts2), "Error ts1 before ts2");
+        Assertions.assertFalse(ts1.before(ts2), "Error ts1 before ts2");
     }
 
     /*
@@ -269,7 +270,7 @@ public class TimestampTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test17() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Timestamp ts1 = Timestamp.valueOf("1996-12-13 14:15:25.745634");
             ts1.before(null);
         });
@@ -281,7 +282,7 @@ public class TimestampTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test18() {
         Timestamp ts1 = Timestamp.valueOf("1999-11-10 12:26:19.3456543");
-        assertFalse(ts1.before(ts1), "Error ts1 before ts1!");
+        Assertions.assertFalse(ts1.before(ts1), "Error ts1 before ts1!");
     }
 
     /*
@@ -294,7 +295,7 @@ public class TimestampTests extends BaseTest {
         Timestamp ts1 = new Timestamp(1234560000);
         Timestamp ts2 = new Timestamp(1234567000);
         Timestamp ts3 = new Timestamp(1234569000);
-        assertTrue(ts1.before(ts2) && ts2.before(ts3) && ts1.before(ts3));
+        Assertions.assertTrue(ts1.before(ts2) && ts2.before(ts3) && ts1.before(ts3));
     }
 
     /*
@@ -304,7 +305,7 @@ public class TimestampTests extends BaseTest {
     public void test20() {
         Timestamp ts1 = Timestamp.valueOf("1999-12-13 14:15:25.745634");
         Timestamp ts2 = Timestamp.valueOf("1999-12-13 15:15:25.645634");
-        assertFalse(ts1.after(ts2), "Error ts1 is after ts2");
+        Assertions.assertFalse(ts1.after(ts2), "Error ts1 is after ts2");
 
     }
 
@@ -315,7 +316,7 @@ public class TimestampTests extends BaseTest {
     public void test21() {
         Timestamp ts1 = Timestamp.valueOf("1996-12-13 14:15:25.745634");
         Timestamp ts2 = Timestamp.valueOf("1996-11-13 15:15:25.645634");
-        assertTrue(ts1.after(ts2), "Error ts1 not after ts2");
+        Assertions.assertTrue(ts1.after(ts2), "Error ts1 not after ts2");
     }
 
     /*
@@ -324,7 +325,7 @@ public class TimestampTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test22() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Timestamp ts1 = Timestamp.valueOf("1966-08-30 08:08:08");
             ts1.after(null);
         });
@@ -336,7 +337,7 @@ public class TimestampTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test23() {
         Timestamp ts1 = Timestamp.valueOf("1999-11-10 12:26:19.3456543");
-        assertFalse(ts1.after(ts1), "Error ts1 is after itself");
+        Assertions.assertFalse(ts1.after(ts1), "Error ts1 is after itself");
     }
 
     /*
@@ -349,7 +350,7 @@ public class TimestampTests extends BaseTest {
         Timestamp ts1 = new Timestamp(1234568000);
         Timestamp ts2 = new Timestamp(1234565000);
         Timestamp ts3 = new Timestamp(1234562000);
-        assertTrue(ts1.after(ts2) && ts2.after(ts3) && ts1.after(ts3));
+        Assertions.assertTrue(ts1.after(ts2) && ts2.after(ts3) && ts1.after(ts3));
     }
 
     /*
@@ -359,7 +360,7 @@ public class TimestampTests extends BaseTest {
     public void test25() {
         Timestamp ts1 = Timestamp.valueOf("1966-08-30 08:08:08");
         Timestamp ts2 = new Timestamp(ts1.getTime());
-        assertTrue(ts1.compareTo(ts2) == 0, "Error ts1 != ts2");
+        Assertions.assertTrue(ts1.compareTo(ts2) == 0, "Error ts1 != ts2");
     }
 
     /*
@@ -370,8 +371,8 @@ public class TimestampTests extends BaseTest {
     public void test26() {
         Timestamp ts1 = Timestamp.valueOf("1966-08-30 08:08:08");
         Timestamp ts2 = new Timestamp(ts1.getTime() + 1000);
-        assertTrue(ts1.compareTo(ts2) == -1, "Error ts1 not before ts2");
-        assertTrue(ts2.compareTo(ts1) == 1, "Error ts1 is not before ts2");
+        Assertions.assertTrue(ts1.compareTo(ts2) == -1, "Error ts1 not before ts2");
+        Assertions.assertTrue(ts2.compareTo(ts1) == 1, "Error ts1 is not before ts2");
     }
 
     /*
@@ -382,8 +383,8 @@ public class TimestampTests extends BaseTest {
     public void test27() {
         Timestamp ts1 = Timestamp.valueOf("1966-08-30 08:08:08");
         Timestamp ts2 = new Timestamp(ts1.getTime() - 1000);
-        assertTrue(ts1.compareTo(ts2) == 1, "Error ts1 not after ts2");
-        assertTrue(ts2.compareTo(ts1) == -1, "Error ts1 not after ts2");
+        Assertions.assertTrue(ts1.compareTo(ts2) == 1, "Error ts1 not after ts2");
+        Assertions.assertTrue(ts2.compareTo(ts1) == -1, "Error ts1 not after ts2");
     }
 
     /*
@@ -393,7 +394,7 @@ public class TimestampTests extends BaseTest {
     public void test28() {
         Timestamp ts1 = Timestamp.valueOf("1966-08-30 08:08:08");
         java.util.Date ts2 = new java.util.Date(ts1.getTime());
-        assertTrue(ts1.compareTo(ts2) == 0, "Error ts1 != ts2");
+        Assertions.assertTrue(ts1.compareTo(ts2) == 0, "Error ts1 != ts2");
     }
 
     /*
@@ -403,7 +404,7 @@ public class TimestampTests extends BaseTest {
     public void test29() {
         Timestamp ts1 = Timestamp.valueOf("1966-08-30 08:08:08");
         java.util.Date d = new java.util.Date(ts1.getTime());
-        assertFalse(ts1.equals(d), "Error ts1 == d");
+        Assertions.assertFalse(ts1.equals(d), "Error ts1 == d");
     }
 
     /*
@@ -413,7 +414,7 @@ public class TimestampTests extends BaseTest {
     public void test30() {
         Timestamp ts1 = Timestamp.valueOf("1966-08-30 08:08:08");
         java.util.Date d = new Timestamp(ts1.getTime());
-        assertTrue(ts1.equals(d), "Error ts1 != d");
+        Assertions.assertTrue(ts1.equals(d), "Error ts1 != d");
     }
 
     /*
@@ -423,7 +424,7 @@ public class TimestampTests extends BaseTest {
     public void test31() {
         Timestamp ts1 = Timestamp.valueOf("1966-08-30 08:08:08");
         Date d = new Date(ts1.getTime());
-        assertFalse(ts1.equals(d), "Error ts1 != d");
+        Assertions.assertFalse(ts1.equals(d), "Error ts1 != d");
     }
 
     /*
@@ -433,7 +434,7 @@ public class TimestampTests extends BaseTest {
     public void test32() {
         Timestamp ts1 = Timestamp.valueOf("1966-08-30 08:08:08");
         java.util.Date d = new Date(ts1.getTime());
-        assertFalse(ts1.equals(d), "Error ts1 != d");
+        Assertions.assertFalse(ts1.equals(d), "Error ts1 != d");
     }
 
     /*
@@ -443,7 +444,7 @@ public class TimestampTests extends BaseTest {
     public void test33() {
         Timestamp ts1 = Timestamp.valueOf("1966-08-30 08:08:08");
         Time t1 = new Time(ts1.getTime());
-        assertFalse(ts1.equals(t1), "Error ts1 == t1");
+        Assertions.assertFalse(ts1.equals(t1), "Error ts1 == t1");
     }
 
     /*
@@ -452,7 +453,7 @@ public class TimestampTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test34() {
         Timestamp ts1 = Timestamp.valueOf("1966-08-30 08:08:08");
-        assertFalse(ts1.equals("1966-08-30 08:08:08"), "Error ts1 == a String");
+        Assertions.assertFalse(ts1.equals("1966-08-30 08:08:08"), "Error ts1 == a String");
     }
 
     /*
@@ -462,9 +463,9 @@ public class TimestampTests extends BaseTest {
     public void test35() {
         Timestamp ts1 = Timestamp.valueOf("1966-08-30 08:08:08");
         Timestamp ts2 = Timestamp.valueOf("1966-08-30 08:08:08");
-        assertTrue(ts2.getTime() == ts1.getTime(),
+        Assertions.assertTrue(ts2.getTime() == ts1.getTime(),
                 "ts1.getTime() != ts2.getTime()");
-        assertTrue(ts1.equals(ts2), "Error ts1 != ts2");
+        Assertions.assertTrue(ts1.equals(ts2), "Error ts1 != ts2");
     }
 
     /*
@@ -476,9 +477,9 @@ public class TimestampTests extends BaseTest {
         Timestamp ts1 = Timestamp.valueOf("1966-08-30 08:08:08");
         Timestamp ts2 = Timestamp.valueOf("1961-08-30 00:00:00");
         ts2.setTime(ts1.getTime());
-        assertTrue(ts2.getTime() == ts1.getTime(),
+        Assertions.assertTrue(ts2.getTime() == ts1.getTime(),
                 "ts1.getTime() != ts2.getTime()");
-        assertTrue(ts1.equals(ts2), "Error ts1 != ts2");
+        Assertions.assertTrue(ts1.equals(ts2), "Error ts1 != ts2");
     }
 
     /*
@@ -486,7 +487,7 @@ public class TimestampTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test38() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Timestamp ts1 = Timestamp.valueOf("1961-08-30 00:00:00");
             ts1.setNanos(-1);
     
@@ -498,7 +499,7 @@ public class TimestampTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test39() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             int nanos = 999999999;
             Timestamp ts1 = Timestamp.valueOf("1961-08-30 00:00:00");
             ts1.setNanos(nanos + 1);
@@ -513,7 +514,7 @@ public class TimestampTests extends BaseTest {
         int nanos = 999999999;
         Timestamp ts1 = Timestamp.valueOf("1961-08-30 00:00:00");
         ts1.setNanos(nanos);
-        assertTrue(ts1.getNanos() == nanos, "Error Invalid Nanos value");
+        Assertions.assertTrue(ts1.getNanos() == nanos, "Error Invalid Nanos value");
     }
 
     /*
@@ -524,7 +525,7 @@ public class TimestampTests extends BaseTest {
         int nanos = 0;
         Timestamp ts1 = Timestamp.valueOf("1961-08-30 00:00:00");
         ts1.setNanos(nanos);
-        assertTrue(ts1.getNanos() == nanos, "Error Invalid Nanos value");
+        Assertions.assertTrue(ts1.getNanos() == nanos, "Error Invalid Nanos value");
     }
 
     /*
@@ -535,7 +536,7 @@ public class TimestampTests extends BaseTest {
         Timestamp ts1 = Timestamp.valueOf("1961-08-30 00:00:00");
         LocalDateTime ldt = ts1.toLocalDateTime();
         Timestamp ts2 = Timestamp.valueOf(ldt);
-        assertTrue(ts1.equals(ts2), "Error ts1 != ts2");
+        Assertions.assertTrue(ts1.equals(ts2), "Error ts1 != ts2");
     }
 
     /*
@@ -546,7 +547,7 @@ public class TimestampTests extends BaseTest {
     public void test43() throws Exception {
         LocalDateTime ldt = LocalDateTime.now();
         Timestamp ts2 = Timestamp.valueOf(ldt);
-        assertTrue(ldt.equals(ts2.toLocalDateTime()),
+        Assertions.assertTrue(ldt.equals(ts2.toLocalDateTime()),
                 "Error LocalDateTime values are not equal");
     }
 
@@ -555,7 +556,7 @@ public class TimestampTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test44() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             LocalDateTime ldt = null;
             Timestamp.valueOf(ldt);
         });
@@ -569,7 +570,7 @@ public class TimestampTests extends BaseTest {
         Timestamp ts1 = Timestamp.valueOf("1961-08-30 00:00:00");
         Instant instant = ts1.toInstant();
         Timestamp ts2 = Timestamp.from(instant);
-        assertTrue(ts1.equals(ts2), "Error ts1 != ts2");
+        Assertions.assertTrue(ts1.equals(ts2), "Error ts1 != ts2");
     }
 
     /*
@@ -579,7 +580,7 @@ public class TimestampTests extends BaseTest {
     public void test46() throws Exception {
         Instant instant = Instant.now();
         Timestamp ts2 = Timestamp.from(instant);
-        assertTrue(instant.equals(ts2.toInstant()),
+        Assertions.assertTrue(instant.equals(ts2.toInstant()),
                 "Error Instant values do not match");
     }
 
@@ -588,7 +589,7 @@ public class TimestampTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test47() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Instant instant = null;
             Timestamp.from(instant);
         });
@@ -607,7 +608,7 @@ public class TimestampTests extends BaseTest {
         cal.add(Calendar.MONTH, -1);
         cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH));
         Timestamp ts2 = new Timestamp(cal.getTimeInMillis());
-        assertFalse(ts1.before(ts2) || ts2.after(ts1));
+        Assertions.assertFalse(ts1.before(ts2) || ts2.after(ts1));
     }
 
     /*
@@ -622,7 +623,7 @@ public class TimestampTests extends BaseTest {
         cal.add(Calendar.MONTH, -1);
         cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH));
         Timestamp ts2 = new Timestamp(cal.getTimeInMillis());
-        assertTrue(ts1.compareTo(ts2) == 1);
+        Assertions.assertTrue(ts1.compareTo(ts2) == 1);
     }
 
     /*
@@ -637,7 +638,7 @@ public class TimestampTests extends BaseTest {
         cal.add(Calendar.MONTH, -1);
         cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH));
         Timestamp ts2 = new Timestamp(cal.getTimeInMillis());
-        assertTrue(!ts1.equals(ts2) && ts1.equals(ts1));
+        Assertions.assertTrue(!ts1.equals(ts2) && ts1.equals(ts1));
     }
 
     /*
@@ -649,7 +650,7 @@ public class TimestampTests extends BaseTest {
     public void test51(String ts, int nanos) {
         Timestamp ts1 = Timestamp.valueOf(ts);
         Timestamp ts2 = Timestamp.valueOf(ts1.toString());
-        assertTrue(ts1.getNanos() == nanos && ts1.equals(ts2),
+        Assertions.assertTrue(ts1.getNanos() == nanos && ts1.equals(ts2),
                 "Error with Nanos");
     }
 
@@ -657,32 +658,32 @@ public class TimestampTests extends BaseTest {
     @org.junit.jupiter.params.provider.MethodSource("validTimestampLongValues")
     public void test52(long value, String ts) {
         Timestamp ts1 = new Timestamp(value);
-        assertEquals(ts1.toString(), ts, "ts1.toString() != ts");
+        ValueAssertions.assertValueEquals(ts1.toString(), ts, "ts1.toString() != ts");
     }
 
     @org.junit.jupiter.api.Test
     public void test53() {
         // The latest Instant that can be converted to a Timestamp.
         Instant instant1 = Instant.ofEpochSecond(Long.MAX_VALUE / 1000, 999_999_999);
-        assertEquals(Timestamp.from(instant1).toInstant(), instant1);
+        ValueAssertions.assertValueEquals(Timestamp.from(instant1).toInstant(), instant1);
 
         // One nanosecond more, and converting it gets an overflow.
         Instant instant2 = instant1.plusNanos(1);
-        expectThrows(IllegalArgumentException.class, () -> Timestamp.from(instant2));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> Timestamp.from(instant2));
 
         // The earliest Instant that can be converted to a Timestamp.
         Instant instant3 = Instant.ofEpochSecond(Long.MIN_VALUE / 1000, 0);
-        assertEquals(Timestamp.from(instant3).toInstant(), instant3);
+        ValueAssertions.assertValueEquals(Timestamp.from(instant3).toInstant(), instant3);
 
         // One nanosecond less, and converting it gets an overflow.
         Instant instant4 = instant3.minusNanos(1);
-        expectThrows(IllegalArgumentException.class, () -> Timestamp.from(instant4));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> Timestamp.from(instant4));
 
         // The latest possible Instant will certainly overflow.
-        expectThrows(IllegalArgumentException.class, () -> Timestamp.from(Instant.MAX));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> Timestamp.from(Instant.MAX));
 
         // The earliest possible Instant will certainly overflow.
-        expectThrows(IllegalArgumentException.class, () -> Timestamp.from(Instant.MIN));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> Timestamp.from(Instant.MIN));
     }
 
     /*

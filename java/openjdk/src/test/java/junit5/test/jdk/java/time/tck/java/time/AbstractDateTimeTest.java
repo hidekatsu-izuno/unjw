@@ -59,9 +59,9 @@
  */
 package tck.java.time;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.DateTimeException;
 import java.time.temporal.TemporalAccessor;
 import java.time.temporal.TemporalField;
@@ -101,7 +101,7 @@ public abstract class AbstractDateTimeTest extends AbstractTCKTest {
     public void basicTest_isSupported_TemporalField_supported() {
         for (TemporalAccessor sample : samples()) {
             for (TemporalField field : validFields()) {
-                assertEquals(sample.isSupported(field), true, "Failed on " + sample + " " + field);
+                ValueAssertions.assertValueEquals(sample.isSupported(field), true, "Failed on " + sample + " " + field);
             }
         }
     }
@@ -110,7 +110,7 @@ public abstract class AbstractDateTimeTest extends AbstractTCKTest {
     public void basicTest_isSupported_TemporalField_unsupported() {
         for (TemporalAccessor sample : samples()) {
             for (TemporalField field : invalidFields()) {
-                assertEquals(sample.isSupported(field), false, "Failed on " + sample + " " + field);
+                ValueAssertions.assertValueEquals(sample.isSupported(field), false, "Failed on " + sample + " " + field);
             }
         }
     }
@@ -118,7 +118,7 @@ public abstract class AbstractDateTimeTest extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     public void basicTest_isSupported_TemporalField_null() {
         for (TemporalAccessor sample : samples()) {
-            assertEquals(sample.isSupported(null), false, "Failed on " + sample);
+            ValueAssertions.assertValueEquals(sample.isSupported(null), false, "Failed on " + sample);
         }
     }
 
@@ -140,7 +140,7 @@ public abstract class AbstractDateTimeTest extends AbstractTCKTest {
             for (TemporalField field : invalidFields()) {
                 try {
                     sample.range(field);
-                    fail("Failed on " + sample + " " + field);
+                    Assertions.fail("Failed on " + sample + " " + field);
                 } catch (DateTimeException ex) {
                     // expected
                 }
@@ -153,7 +153,7 @@ public abstract class AbstractDateTimeTest extends AbstractTCKTest {
         for (TemporalAccessor sample : samples()) {
             try {
                 sample.range(null);
-                fail("Failed on " + sample);
+                Assertions.fail("Failed on " + sample);
             } catch (NullPointerException ex) {
                 // expected
             }
@@ -172,7 +172,7 @@ public abstract class AbstractDateTimeTest extends AbstractTCKTest {
                 } else {
                     try {
                         sample.get(field);
-                        fail("Failed on " + sample + " " + field);
+                        Assertions.fail("Failed on " + sample + " " + field);
                     } catch (DateTimeException ex) {
                         // expected
                     }
@@ -187,7 +187,7 @@ public abstract class AbstractDateTimeTest extends AbstractTCKTest {
             for (TemporalField field : invalidFields()) {
                 try {
                     sample.get(field);
-                    fail("Failed on " + sample + " " + field);
+                    Assertions.fail("Failed on " + sample + " " + field);
                 } catch (DateTimeException ex) {
                     // expected
                 }
@@ -197,7 +197,7 @@ public abstract class AbstractDateTimeTest extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_get_TemporalField_invalidField() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             for (TemporalAccessor sample : samples()) {
                 sample.get(MockFieldNoValue.INSTANCE);
             }
@@ -209,7 +209,7 @@ public abstract class AbstractDateTimeTest extends AbstractTCKTest {
         for (TemporalAccessor sample : samples()) {
             try {
                 sample.get(null);
-                fail("Failed on " + sample);
+                Assertions.fail("Failed on " + sample);
             } catch (NullPointerException ex) {
                 // expected
             }
@@ -234,7 +234,7 @@ public abstract class AbstractDateTimeTest extends AbstractTCKTest {
             for (TemporalField field : invalidFields()) {
                 try {
                     sample.getLong(field);
-                    fail("Failed on " + sample + " " + field);
+                    Assertions.fail("Failed on " + sample + " " + field);
                 } catch (DateTimeException ex) {
                     // expected
                 }
@@ -244,7 +244,7 @@ public abstract class AbstractDateTimeTest extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_getLong_TemporalField_invalidField() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             for (TemporalAccessor sample : samples()) {
                 sample.getLong(MockFieldNoValue.INSTANCE);
             }
@@ -256,7 +256,7 @@ public abstract class AbstractDateTimeTest extends AbstractTCKTest {
         for (TemporalAccessor sample : samples()) {
             try {
                 sample.getLong(null);
-                fail("Failed on " + sample);
+                Assertions.fail("Failed on " + sample);
             } catch (NullPointerException ex) {
                 // expected
             }
@@ -267,7 +267,7 @@ public abstract class AbstractDateTimeTest extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     public void basicTest_query() {
         for (TemporalAccessor sample : samples()) {
-            assertEquals(sample.query(new TemporalQuery<String>() {
+            ValueAssertions.assertValueEquals(sample.query(new TemporalQuery<String>() {
                 @Override
                 public String queryFrom(TemporalAccessor temporal) {
                     return "foo";

@@ -33,11 +33,12 @@
  * @run testng/othervm -Djava.net.preferIPv4Stack=true SendReceiveMaxSize
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.test.lib.RandomFactory;
 import jdk.test.lib.NetworkConfiguration;
 import jdk.test.lib.Platform;
 import jdk.test.lib.net.IPSupport;
-import org.testng.Assert;
 
 
 
@@ -61,9 +62,6 @@ import static java.net.StandardSocketOptions.SO_RCVBUF;
 import static jdk.test.lib.net.IPSupport.hasIPv4;
 import static jdk.test.lib.net.IPSupport.hasIPv6;
 import static jdk.test.lib.net.IPSupport.preferIPv4Stack;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class SendReceiveMaxSize {
@@ -125,7 +123,7 @@ public class SendReceiveMaxSize {
             throws IOException {
         if (Platform.isOSX()) {
             try (var dc = supplier.open()){
-                assertTrue(dc.getOption(SO_SNDBUF) >= capacity);
+                Assertions.assertTrue(dc.getOption(SO_SNDBUF) >= capacity);
             }
         }
     }
@@ -136,7 +134,7 @@ public class SendReceiveMaxSize {
             throws IOException {
         try (var receiver = DatagramChannel.open()) {
             receiver.bind(new InetSocketAddress(host, 0));
-            assertTrue(receiver.getOption(SO_RCVBUF) >= capacity,
+            Assertions.assertTrue(receiver.getOption(SO_RCVBUF) >= capacity,
                        receiver.getOption(SO_RCVBUF) +
                        " for UDP receive buffer too small to hold capacity " +
                        capacity);
@@ -176,8 +174,8 @@ public class SendReceiveMaxSize {
                 // check that data has been fragmented and re-assembled correctly at receiver
                 System.out.println("sendBuf:    " + sendBuf);
                 System.out.println("receiveBuf: " + receiveBuf);
-                assertEquals(sendBuf, receiveBuf);
-                assertEquals(sendBuf.compareTo(receiveBuf), 0);
+                ValueAssertions.assertValueEquals(sendBuf, receiveBuf);
+                ValueAssertions.assertValueEquals(sendBuf.compareTo(receiveBuf), 0);
 
                 testData = new byte[capacity - 1];
                 random.nextBytes(testData);
@@ -203,11 +201,11 @@ public class SendReceiveMaxSize {
                 // check that data has been fragmented and re-assembled correctly at receiver
                 System.out.println("sendBuf:    " + sendBuf);
                 System.out.println("receiveBuf: " + receiveBuf);
-                assertEquals(sendBuf, receiveBuf);
-                assertEquals(sendBuf.compareTo(receiveBuf), 0);
+                ValueAssertions.assertValueEquals(sendBuf, receiveBuf);
+                ValueAssertions.assertValueEquals(sendBuf.compareTo(receiveBuf), 0);
 
                 var failSendBuf = ByteBuffer.allocate(capacity + 1);
-                assertThrows(IOE, () ->  sender.send(failSendBuf, addr));
+                Assertions.assertThrows(IOE, () ->  sender.send(failSendBuf, addr));
             }
         }
     }

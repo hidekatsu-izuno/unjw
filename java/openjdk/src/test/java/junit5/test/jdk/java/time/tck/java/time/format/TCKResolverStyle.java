@@ -54,6 +54,8 @@
  */
 package tck.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -64,9 +66,6 @@ import java.time.format.ResolverStyle;
 import java.time.temporal.ChronoField;
 import java.time.temporal.TemporalAccessor;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 
 
@@ -84,7 +83,7 @@ public class TCKResolverStyle {
     @org.junit.jupiter.api.Test
     public void test_valueOf() {
         for (ResolverStyle style : ResolverStyle.values()) {
-            assertEquals(ResolverStyle.valueOf(style.name()), style);
+            ValueAssertions.assertValueEquals(ResolverStyle.valueOf(style.name()), style);
         }
     }
 
@@ -124,15 +123,15 @@ public class TCKResolverStyle {
         formatter = formatter.withResolverStyle(style);
         if (expectedEx == null) {
             TemporalAccessor accessor = formatter.parse(str);
-            assertEquals(accessor.get(ChronoField.YEAR_OF_ERA), year);
-            assertEquals(accessor.get(ChronoField.MONTH_OF_YEAR), month);
-            assertEquals(accessor.get(ChronoField.DAY_OF_MONTH), day);
+            ValueAssertions.assertValueEquals(accessor.get(ChronoField.YEAR_OF_ERA), year);
+            ValueAssertions.assertValueEquals(accessor.get(ChronoField.MONTH_OF_YEAR), month);
+            ValueAssertions.assertValueEquals(accessor.get(ChronoField.DAY_OF_MONTH), day);
         } else {
             try {
                 formatter.parse(str);
-                fail();
+                Assertions.fail();
             } catch (Exception ex) {
-                assertTrue(expectedEx.isInstance(ex));
+                Assertions.assertTrue(expectedEx.isInstance(ex));
             }
         }
     }

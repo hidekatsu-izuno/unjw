@@ -30,6 +30,8 @@
  * @run testng TimeZoneNamesTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.text.DateFormatSymbols;
 import java.time.ZoneId;
 import java.time.format.TextStyle;
@@ -38,8 +40,6 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.TimeZone;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
 
 
 
@@ -222,22 +222,22 @@ public class TimeZoneNamesTest {
     @org.junit.jupiter.params.provider.MethodSource("sampleTZs")
     public void test_tzNames(String tzid, Locale locale, String lstd, String sstd, String ldst, String sdst, String lgen, String sgen) {
         // Standard time
-        assertEquals(TimeZone.getTimeZone(tzid).getDisplayName(false, TimeZone.LONG, locale), lstd);
-        assertEquals(TimeZone.getTimeZone(tzid).getDisplayName(false, TimeZone.SHORT, locale), sstd);
+        ValueAssertions.assertValueEquals(TimeZone.getTimeZone(tzid).getDisplayName(false, TimeZone.LONG, locale), lstd);
+        ValueAssertions.assertValueEquals(TimeZone.getTimeZone(tzid).getDisplayName(false, TimeZone.SHORT, locale), sstd);
 
         // daylight saving time
-        assertEquals(TimeZone.getTimeZone(tzid).getDisplayName(true, TimeZone.LONG, locale), ldst);
-        assertEquals(TimeZone.getTimeZone(tzid).getDisplayName(true, TimeZone.SHORT, locale), sdst);
+        ValueAssertions.assertValueEquals(TimeZone.getTimeZone(tzid).getDisplayName(true, TimeZone.LONG, locale), ldst);
+        ValueAssertions.assertValueEquals(TimeZone.getTimeZone(tzid).getDisplayName(true, TimeZone.SHORT, locale), sdst);
 
         // generic name
-        assertEquals(ZoneId.of(tzid).getDisplayName(TextStyle.FULL, locale), lgen);
-        assertEquals(ZoneId.of(tzid).getDisplayName(TextStyle.SHORT, locale), sgen);
+        ValueAssertions.assertValueEquals(ZoneId.of(tzid).getDisplayName(TextStyle.FULL, locale), lgen);
+        ValueAssertions.assertValueEquals(ZoneId.of(tzid).getDisplayName(TextStyle.SHORT, locale), sgen);
     }
 
     // Make sure getZoneStrings() returns non-empty string array
     @org.junit.jupiter.api.Test
     public void test_getZoneStrings() {
-        assertFalse(
+        Assertions.assertFalse(
             Locale.availableLocales()
                 .limit(30)
                 .peek(l -> System.out.println("Locale: " + l))

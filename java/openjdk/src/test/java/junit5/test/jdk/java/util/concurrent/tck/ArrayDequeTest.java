@@ -32,6 +32,8 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Collection;
@@ -42,23 +44,20 @@ import java.util.Queue;
 import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
 
-import junit.framework.Test;
 
 public class ArrayDequeTest extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
+
+    static class Implementation implements CollectionImplementation {
+        public Class<?> klazz() { return ArrayDeque.class; }
+        public Collection emptyCollection() { return populatedDeque(0); }
+        public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
+        public boolean isConcurrent() { return false; }
+        public boolean permitsNulls() { return false; }
     }
 
-    public static Test suite() {
-        class Implementation implements CollectionImplementation {
-            public Class<?> klazz() { return ArrayDeque.class; }
-            public Collection emptyCollection() { return populatedDeque(0); }
-            public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
-            public boolean isConcurrent() { return false; }
-            public boolean permitsNulls() { return false; }
-        }
-        return newTestSuite(ArrayDequeTest.class,
-                            CollectionTest.testSuite(new Implementation()));
+    @org.junit.jupiter.api.Nested
+    class ImplementationContract extends Collection8Test {
+        ImplementationContract() { super(new Implementation()); }
     }
 
     /**

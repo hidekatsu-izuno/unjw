@@ -26,6 +26,8 @@
  * @run testng TestSpliterator
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.*;
 
 import java.lang.invoke.VarHandle;
@@ -37,9 +39,7 @@ import java.util.concurrent.RecursiveTask;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.LongStream;
 
-import org.testng.annotations.*;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestSpliterator {
@@ -60,17 +60,17 @@ public class TestSpliterator {
             long expected = LongStream.range(0, layout.elementCount()).sum();
             //serial
             long serial = sum(0, segment);
-            assertEquals(serial, expected);
+            ValueAssertions.assertValueEquals(serial, expected);
             //parallel counted completer
             long parallelCounted = new SumSegmentCounted(null, segment.spliterator(layout.elementLayout()), threshold).invoke();
-            assertEquals(parallelCounted, expected);
+            ValueAssertions.assertValueEquals(parallelCounted, expected);
             //parallel recursive action
             long parallelRecursive = new SumSegmentRecursive(segment.spliterator(layout.elementLayout()), threshold).invoke();
-            assertEquals(parallelRecursive, expected);
+            ValueAssertions.assertValueEquals(parallelRecursive, expected);
             //parallel stream
             long streamParallel = segment.elements(layout.elementLayout()).parallel()
                     .reduce(0L, TestSpliterator::sumSingle, Long::sum);
-            assertEquals(streamParallel, expected);
+            ValueAssertions.assertValueEquals(streamParallel, expected);
         }
     }
 
@@ -90,12 +90,12 @@ public class TestSpliterator {
         AtomicLong spliteratorSum = new AtomicLong();
         segment.spliterator(layout.elementLayout())
                 .forEachRemaining(s -> spliteratorSum.addAndGet(sumSingle(0L, s)));
-        assertEquals(spliteratorSum.get(), expected);
+        ValueAssertions.assertValueEquals(spliteratorSum.get(), expected);
     }
 
     @org.junit.jupiter.api.Test
     public void testBadSpliteratorElementSizeTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Arena scope = Arena.ofAuto();
             scope.allocate(2, 1)
                     .spliterator(ValueLayout.JAVA_INT);
@@ -104,7 +104,7 @@ public class TestSpliterator {
 
     @org.junit.jupiter.api.Test
     public void testBadStreamElementSizeTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Arena scope = Arena.ofAuto();
             scope.allocate(2, 1)
                     .elements(ValueLayout.JAVA_INT);
@@ -113,7 +113,7 @@ public class TestSpliterator {
 
     @org.junit.jupiter.api.Test
     public void testBadSpliteratorElementSizeNotMultiple() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Arena scope = Arena.ofAuto();
             scope.allocate(7, 1)
                     .spliterator(ValueLayout.JAVA_INT);
@@ -122,7 +122,7 @@ public class TestSpliterator {
 
     @org.junit.jupiter.api.Test
     public void testBadStreamElementSizeNotMultiple() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Arena scope = Arena.ofAuto();
             scope.allocate(7, 1)
                     .elements(ValueLayout.JAVA_INT);
@@ -145,7 +145,7 @@ public class TestSpliterator {
 
     @org.junit.jupiter.api.Test
     public void testBadSpliteratorElementSizeZero() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Arena scope = Arena.ofAuto();
             scope.allocate(7, 1)
                     .spliterator(MemoryLayout.sequenceLayout(0, ValueLayout.JAVA_INT));
@@ -154,7 +154,7 @@ public class TestSpliterator {
 
     @org.junit.jupiter.api.Test
     public void testBadStreamElementSizeZero() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Arena scope = Arena.ofAuto();
             scope.allocate(7, 1)
                     .elements(MemoryLayout.sequenceLayout(0, ValueLayout.JAVA_INT));
@@ -163,7 +163,7 @@ public class TestSpliterator {
 
     @org.junit.jupiter.api.Test
     public void testHyperAligned() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Arena scope = Arena.ofAuto();
             MemorySegment segment = scope.allocate(8, 1);
             // compute an alignment constraint (in bytes) which exceed that of the native segment

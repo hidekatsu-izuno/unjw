@@ -29,6 +29,8 @@
  * @run testng DatagramTimeout
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.MulticastSocket;
@@ -41,8 +43,6 @@ import java.nio.channels.DatagramChannel;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class DatagramTimeout {
@@ -74,7 +74,7 @@ public class DatagramTimeout {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("variants")
     public void testSetNegTimeout(DatagramSocket ds)  {
-        assertThrows(IAE, () -> ds.setSoTimeout(-1));
+        Assertions.assertThrows(IAE, () -> ds.setSoTimeout(-1));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -83,14 +83,14 @@ public class DatagramTimeout {
         byte[] buffer = new byte[50];
         DatagramPacket pkt = new DatagramPacket(buffer, buffer.length);
         ds.setSoTimeout(2);
-        assertThrows(STE, () -> ds.receive(pkt));
+        Assertions.assertThrows(STE, () -> ds.receive(pkt));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("variants")
     public void testGetTimeout(DatagramSocket ds) throws Exception {
         ds.setSoTimeout(10);
-        assertEquals(10, ds.getSoTimeout());
+        ValueAssertions.assertValueEquals(10, ds.getSoTimeout());
     }
 
     @org.junit.jupiter.api.AfterAll
@@ -109,11 +109,11 @@ public class DatagramTimeout {
         ds.close();
         ms.close();
         dsa.close();
-        assertThrows(SE, () -> ds.setSoTimeout(10));
-        assertThrows(SE, () -> ds.getSoTimeout());
-        assertThrows(SE, () -> ms.setSoTimeout(10));
-        assertThrows(SE, () -> ms.getSoTimeout());
-        assertThrows(SE, () -> dsa.setSoTimeout(10));
-        assertThrows(SE, () -> dsa.getSoTimeout());
+        Assertions.assertThrows(SE, () -> ds.setSoTimeout(10));
+        Assertions.assertThrows(SE, () -> ds.getSoTimeout());
+        Assertions.assertThrows(SE, () -> ms.setSoTimeout(10));
+        Assertions.assertThrows(SE, () -> ms.getSoTimeout());
+        Assertions.assertThrows(SE, () -> dsa.setSoTimeout(10));
+        Assertions.assertThrows(SE, () -> dsa.getSoTimeout());
     }
 }

@@ -28,6 +28,8 @@
  * @summary Test invoking Files methods with the interrupt status set
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.IOException;
@@ -39,7 +41,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 
-import static org.testng.Assert.*;
 
 public class CallWithInterruptSet {
 
@@ -49,9 +50,9 @@ public class CallWithInterruptSet {
         Thread.currentThread().interrupt();
         try {
             byte[] bytes = Files.readAllBytes(file);
-            assertTrue(bytes.length == 100);
+            Assertions.assertTrue(bytes.length == 100);
         } finally {
-            assertTrue(Thread.interrupted());  // clear interrupt
+            Assertions.assertTrue(Thread.interrupted());  // clear interrupt
         }
     }
 
@@ -61,9 +62,9 @@ public class CallWithInterruptSet {
         Thread.currentThread().interrupt();
         try (InputStream in = Files.newInputStream(file)) {
             int n = in.read(new byte[10]);
-            assertTrue(n > 0);
+            Assertions.assertTrue(n > 0);
         } finally {
-            assertTrue(Thread.interrupted());  // clear interrupt
+            Assertions.assertTrue(Thread.interrupted());  // clear interrupt
         }
     }
 
@@ -74,9 +75,9 @@ public class CallWithInterruptSet {
             Thread.currentThread().interrupt();
             out.write(new byte[10]);
         } finally {
-            assertTrue(Thread.interrupted());  // clear interrupt
+            Assertions.assertTrue(Thread.interrupted());  // clear interrupt
         }
-        assertTrue(Files.size(file) == 10);
+        Assertions.assertTrue(Files.size(file) == 10);
     }
 
     @org.junit.jupiter.api.Test
@@ -86,9 +87,9 @@ public class CallWithInterruptSet {
         Thread.currentThread().interrupt();
         try {
             String msg = Files.readString(file);
-            assertEquals(msg, "hello");
+            ValueAssertions.assertValueEquals(msg, "hello");
         } finally {
-            assertTrue(Thread.interrupted());  // clear interrupt
+            Assertions.assertTrue(Thread.interrupted());  // clear interrupt
         }
     }
 
@@ -99,10 +100,10 @@ public class CallWithInterruptSet {
         try {
             Files.writeString(file, "hello");
         } finally {
-            assertTrue(Thread.interrupted());  // clear interrupt
+            Assertions.assertTrue(Thread.interrupted());  // clear interrupt
         }
         String msg = Files.readString(file);
-        assertEquals(msg, "hello");
+        ValueAssertions.assertValueEquals(msg, "hello");
     }
 
     @org.junit.jupiter.api.Test
@@ -112,9 +113,9 @@ public class CallWithInterruptSet {
         Thread.currentThread().interrupt();
         try (BufferedReader reader = Files.newBufferedReader(file)) {
             String msg = reader.readLine();
-            assertEquals(msg, "hello");
+            ValueAssertions.assertValueEquals(msg, "hello");
         } finally {
-            assertTrue(Thread.interrupted());  // clear interrupt
+            Assertions.assertTrue(Thread.interrupted());  // clear interrupt
         }
     }
 
@@ -125,10 +126,10 @@ public class CallWithInterruptSet {
         try (BufferedWriter writer = Files.newBufferedWriter(file)) {
             writer.write("hello");
         } finally {
-            assertTrue(Thread.interrupted());  // clear interrupt
+            Assertions.assertTrue(Thread.interrupted());  // clear interrupt
         }
         String msg = Files.readString(file);
-        assertEquals(msg, "hello");
+        ValueAssertions.assertValueEquals(msg, "hello");
     }
 
     private Path mkfile() throws IOException {

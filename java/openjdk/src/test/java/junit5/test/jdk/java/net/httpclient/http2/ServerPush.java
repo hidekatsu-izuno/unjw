@@ -34,6 +34,7 @@
  *      ServerPush
  */
 
+import openjdk.ValueAssertions;
 import java.io.*;
 import java.net.*;
 import java.nio.ByteBuffer;
@@ -54,7 +55,6 @@ import jdk.httpclient.test.lib.http2.PushHandler;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static jdk.test.lib.Utils.createTempFileOfSize;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ServerPush {
@@ -110,10 +110,10 @@ public class ServerPush {
         System.err.println("results.size: " + resultMap.size());
         for (HttpRequest r : resultMap.keySet()) {
             HttpResponse<String> response = resultMap.get(r).join();
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.body(), tempFileAsString);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.body(), tempFileAsString);
         }
-        assertEquals(resultMap.size(), LOOPS + 1);
+        ValueAssertions.assertValueEquals(resultMap.size(), LOOPS + 1);
     }
 
     // Test 2 - of(...) populating the given Map, everything as a String
@@ -136,10 +136,10 @@ public class ServerPush {
         System.err.println("results.size: " + resultMap.size());
         for (HttpRequest r : resultMap.keySet()) {
             HttpResponse<String> response = resultMap.get(r).join();
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.body(), tempFileAsString);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.body(), tempFileAsString);
         }
-        assertEquals(resultMap.size(), LOOPS + 1);
+        ValueAssertions.assertValueEquals(resultMap.size(), LOOPS + 1);
     }
 
     // --- Path ---
@@ -178,11 +178,11 @@ public class ServerPush {
 
         for (HttpRequest r : resultsMap.keySet()) {
             HttpResponse<Path> response = resultsMap.get(r).join();
-            assertEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
             String fileAsString = new String(Files.readAllBytes(response.body()), UTF_8);
-            assertEquals(fileAsString, tempFileAsString);
+            ValueAssertions.assertValueEquals(fileAsString, tempFileAsString);
         }
-        assertEquals(resultsMap.size(),  LOOPS + 1);
+        ValueAssertions.assertValueEquals(resultsMap.size(),  LOOPS + 1);
     }
 
     // Test 4 - of(...) populating the given Map, everything as a Path
@@ -205,11 +205,11 @@ public class ServerPush {
 
         for (HttpRequest r : resultsMap.keySet()) {
             HttpResponse<Path> response = resultsMap.get(r).join();
-            assertEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
             String fileAsString = new String(Files.readAllBytes(response.body()), UTF_8);
-            assertEquals(fileAsString, tempFileAsString);
+            ValueAssertions.assertValueEquals(fileAsString, tempFileAsString);
         }
-        assertEquals(resultsMap.size(),  LOOPS + 1);
+        ValueAssertions.assertValueEquals(resultsMap.size(),  LOOPS + 1);
     }
 
     // ---  Consumer<byte[]> ---
@@ -264,12 +264,12 @@ public class ServerPush {
 
         for (HttpRequest r : resultsMap.keySet()) {
             HttpResponse<Void> response = resultsMap.get(r).join();
-            assertEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
             byte[] ba = byteArrayConsumerMap.get(r).getAccumulatedBytes();
             String result = new String(ba, UTF_8);
-            assertEquals(result, tempFileAsString);
+            ValueAssertions.assertValueEquals(result, tempFileAsString);
         }
-        assertEquals(resultsMap.size(), LOOPS + 1);
+        ValueAssertions.assertValueEquals(resultsMap.size(), LOOPS + 1);
     }
 
     // Test 6 - of(...) populating the given Map, everything as a consumer of optional byte[]
@@ -302,11 +302,11 @@ public class ServerPush {
 
         for (HttpRequest r : resultsMap.keySet()) {
             HttpResponse<Void> response = resultsMap.get(r).join();
-            assertEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
             byte[] ba = byteArrayConsumerMap.get(r).getAccumulatedBytes();
             String result = new String(ba, UTF_8);
-            assertEquals(result, tempFileAsString);
+            ValueAssertions.assertValueEquals(result, tempFileAsString);
         }
-        assertEquals(resultsMap.size(), LOOPS + 1);
+        ValueAssertions.assertValueEquals(resultsMap.size(), LOOPS + 1);
     }
 }

@@ -39,7 +39,6 @@ import org.jboss.shrinkwrap.api.spec.JavaArchive;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.common.base.ServiceEETest;import tck.arquillian.porting.lib.spi.TestArchiveProcessor;
 import tck.arquillian.protocol.common.TargetVehicle;
@@ -115,11 +114,6 @@ public class callStmtClient11EJB extends callStmtClient11 implements Serializabl
 	};
 
 	/* Run test in standalone mode */
-	public static void main(String[] args) {
-		callStmtClient11EJB theTests = new callStmtClient11EJB();
-		Status s = theTests.run(args, System.out, System.err);
-		s.exit();
-	}
 
 	/*
 	 * @testName: testSetObject61

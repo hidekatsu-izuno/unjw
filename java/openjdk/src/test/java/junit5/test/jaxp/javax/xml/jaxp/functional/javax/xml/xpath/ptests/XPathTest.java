@@ -29,9 +29,6 @@ import static javax.xml.xpath.XPathConstants.NODESET;
 import static javax.xml.xpath.XPathConstants.NUMBER;
 import static javax.xml.xpath.XPathConstants.STRING;
 import static javax.xml.xpath.ptests.XPathTestConst.XML_DIR;
-import static org.testng.AssertJUnit.assertEquals;
-import static org.testng.AssertJUnit.assertNotNull;
-import static org.testng.AssertJUnit.assertNull;
 
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -112,7 +109,7 @@ public class XPathTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPath01() throws XPathExpressionException {
-        assertEquals(xpath.evaluate(EXPRESSION_NAME_A, document, STRING), "6");
+        org.junit.jupiter.api.Assertions.assertEquals(xpath.evaluate(EXPRESSION_NAME_A, document, STRING), "6");
     }
 
 
@@ -124,7 +121,7 @@ public class XPathTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPath02() throws XPathExpressionException {
-        assertEquals(xpath.compile(EXPRESSION_NAME_A).evaluate(document, STRING), "6");
+        org.junit.jupiter.api.Assertions.assertEquals(xpath.compile(EXPRESSION_NAME_A).evaluate(document, STRING), "6");
     }
 
     /**
@@ -136,7 +133,7 @@ public class XPathTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPath03() throws XPathExpressionException {
-        assertEquals(xpath.evaluate(EXPRESSION_NAME_A, document), "6");
+        org.junit.jupiter.api.Assertions.assertEquals(xpath.evaluate(EXPRESSION_NAME_A, document), "6");
     }
 
     /**
@@ -186,7 +183,7 @@ public class XPathTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPath07() throws XPathExpressionException {
-        assertEquals(xpath.compile(EXPRESSION_NAME_B).evaluate(document, STRING), "");
+        org.junit.jupiter.api.Assertions.assertEquals(xpath.compile(EXPRESSION_NAME_B).evaluate(document, STRING), "");
     }
 
 
@@ -239,7 +236,7 @@ public class XPathTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPath11() throws XPathExpressionException {
-        assertEquals(xpath.evaluate("1+1", document, STRING), "2");
+        org.junit.jupiter.api.Assertions.assertEquals(xpath.evaluate("1+1", document, STRING), "2");
     }
 
     /**
@@ -278,7 +275,7 @@ public class XPathTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPath14() throws XPathExpressionException {
-        assertEquals(xpath.evaluate(EXPRESSION_NAME_A, document, BOOLEAN), true);
+        org.junit.jupiter.api.Assertions.assertEquals(xpath.evaluate(EXPRESSION_NAME_A, document, BOOLEAN), true);
     }
 
     /**
@@ -290,7 +287,7 @@ public class XPathTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPath15() throws XPathExpressionException {
-        assertEquals(xpath.evaluate(EXPRESSION_NAME_B, document, BOOLEAN), false);
+        org.junit.jupiter.api.Assertions.assertEquals(xpath.evaluate(EXPRESSION_NAME_B, document, BOOLEAN), false);
     }
 
     /**
@@ -301,7 +298,7 @@ public class XPathTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPath16() throws XPathExpressionException {
-        assertEquals(xpath.evaluate(EXPRESSION_NAME_A, document, NUMBER), 6d);
+        org.junit.jupiter.api.Assertions.assertEquals(xpath.evaluate(EXPRESSION_NAME_A, document, NUMBER), 6d);
     }
 
 
@@ -313,7 +310,7 @@ public class XPathTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPath17() throws XPathExpressionException {
-        assertEquals(((Attr)xpath.evaluate(EXPRESSION_NAME_A, document, NODE)).getValue(), "6");
+        org.junit.jupiter.api.Assertions.assertEquals(((Attr)xpath.evaluate(EXPRESSION_NAME_A, document, NODE)).getValue(), "6");
     }
 
     /**
@@ -326,7 +323,7 @@ public class XPathTest {
     @org.junit.jupiter.api.Test
     public void testCheckXPath18() throws XPathExpressionException {
         NodeList nodeList = (NodeList)xpath.evaluate(EXPRESSION_NAME_A, document, NODESET);
-        assertEquals(((Attr) nodeList.item(0)).getValue(), "6");
+        org.junit.jupiter.api.Assertions.assertEquals(((Attr) nodeList.item(0)).getValue(), "6");
     }
 
     /**
@@ -351,7 +348,7 @@ public class XPathTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPath20() throws XPathExpressionException {
-        assertEquals(xpath.evaluate("1+1", document), "2");
+        org.junit.jupiter.api.Assertions.assertEquals(xpath.evaluate("1+1", document), "2");
     }
 
     /**
@@ -376,7 +373,7 @@ public class XPathTest {
     @org.junit.jupiter.api.Test
     public void testCheckXPath22() throws Exception {
         try (InputStream is = Files.newInputStream(XML_PATH)) {
-            assertEquals(xpath.evaluate(EXPRESSION_NAME_A, new InputSource(is)), "6");
+            org.junit.jupiter.api.Assertions.assertEquals(xpath.evaluate(EXPRESSION_NAME_A, new InputSource(is)), "6");
         }
     }
 
@@ -448,7 +445,7 @@ public class XPathTest {
     @org.junit.jupiter.api.Test
     public void testCheckXPath27() throws Exception {
         try (InputStream is = Files.newInputStream(XML_PATH)) {
-            assertEquals(xpath.evaluate(EXPRESSION_NAME_A, new InputSource(is), STRING), "6");
+            org.junit.jupiter.api.Assertions.assertEquals(xpath.evaluate(EXPRESSION_NAME_A, new InputSource(is), STRING), "6");
         }
     }
 
@@ -550,7 +547,7 @@ public class XPathTest {
     @org.junit.jupiter.api.Test
     public void testCheckXPath34() throws Exception {
         try (InputStream is = Files.newInputStream(XML_PATH)) {
-            assertEquals(xpath.evaluate(EXPRESSION_NAME_A, new InputSource(is),
+            org.junit.jupiter.api.Assertions.assertEquals(xpath.evaluate(EXPRESSION_NAME_A, new InputSource(is),
                 BOOLEAN), true);
         }
     }
@@ -564,7 +561,7 @@ public class XPathTest {
     @org.junit.jupiter.api.Test
     public void testCheckXPath35() throws Exception {
         try (InputStream is = Files.newInputStream(XML_PATH)) {
-            assertEquals(xpath.evaluate(EXPRESSION_NAME_B, new InputSource(is),
+            org.junit.jupiter.api.Assertions.assertEquals(xpath.evaluate(EXPRESSION_NAME_B, new InputSource(is),
                 BOOLEAN), false);
         }
     }
@@ -578,7 +575,7 @@ public class XPathTest {
     @org.junit.jupiter.api.Test
     public void testCheckXPath36() throws Exception {
         try (InputStream is = Files.newInputStream(XML_PATH)) {
-            assertEquals(xpath.evaluate(EXPRESSION_NAME_A, new InputSource(is),
+            org.junit.jupiter.api.Assertions.assertEquals(xpath.evaluate(EXPRESSION_NAME_A, new InputSource(is),
                 NUMBER), 6d);
         }
     }
@@ -592,7 +589,7 @@ public class XPathTest {
     @org.junit.jupiter.api.Test
     public void testCheckXPath37() throws Exception {
         try (InputStream is = Files.newInputStream(XML_PATH)) {
-            assertEquals(((Attr)xpath.evaluate(EXPRESSION_NAME_A,
+            org.junit.jupiter.api.Assertions.assertEquals(((Attr)xpath.evaluate(EXPRESSION_NAME_A,
                 new InputSource(is), NODE)).getValue(), "6");
         }
     }
@@ -608,7 +605,7 @@ public class XPathTest {
         try (InputStream is = Files.newInputStream(XML_PATH)) {
             NodeList nodeList = (NodeList)xpath.evaluate(EXPRESSION_NAME_A,
                 new InputSource(is), NODESET);
-            assertEquals(((Attr) nodeList.item(0)).getValue(), "6");
+            org.junit.jupiter.api.Assertions.assertEquals(((Attr) nodeList.item(0)).getValue(), "6");
         }
     }
 
@@ -622,7 +619,7 @@ public class XPathTest {
     @org.junit.jupiter.api.Test
     public void testCheckXPath52() throws Exception {
         try (InputStream is = Files.newInputStream(XML_PATH)) {
-            assertEquals(xpath.evaluate(EXPRESSION_NAME_B, new InputSource(is),
+            org.junit.jupiter.api.Assertions.assertEquals(xpath.evaluate(EXPRESSION_NAME_B, new InputSource(is),
                 BOOLEAN), false);
         }
     }
@@ -636,7 +633,7 @@ public class XPathTest {
     @org.junit.jupiter.api.Test
     public void testCheckXPath53() throws Exception {
         try (InputStream is = Files.newInputStream(XML_PATH)) {
-            assertEquals(xpath.evaluate(EXPRESSION_NAME_A, new InputSource(is),
+            org.junit.jupiter.api.Assertions.assertEquals(xpath.evaluate(EXPRESSION_NAME_A, new InputSource(is),
                 NUMBER), 6d);
         }
     }
@@ -650,7 +647,7 @@ public class XPathTest {
     @org.junit.jupiter.api.Test
     public void testCheckXPath54() throws Exception {
         try (InputStream is = Files.newInputStream(XML_PATH)) {
-            assertEquals(((Attr)xpath.evaluate(EXPRESSION_NAME_A,
+            org.junit.jupiter.api.Assertions.assertEquals(((Attr)xpath.evaluate(EXPRESSION_NAME_A,
                 new InputSource(is), NODE)).getValue(), "6");
         }
     }
@@ -666,7 +663,7 @@ public class XPathTest {
         try (InputStream is = Files.newInputStream(XML_PATH)) {
             NodeList nodeList = (NodeList)xpath.evaluate(EXPRESSION_NAME_A,
                 new InputSource(is), NODESET);
-            assertEquals(((Attr) nodeList.item(0)).getValue(), "6");
+            org.junit.jupiter.api.Assertions.assertEquals(((Attr) nodeList.item(0)).getValue(), "6");
         }
     }
 
@@ -678,7 +675,7 @@ public class XPathTest {
     public void testCheckXPath56() {
         // CR 6376058 says that an impl will be provided, but by
         // default we still return null here
-        assertNull(xpath.getNamespaceContext());
+        org.junit.jupiter.api.Assertions.assertNull(xpath.getNamespaceContext());
     }
 
     /**
@@ -690,7 +687,7 @@ public class XPathTest {
     public void testCheckXPath57() {
         MyNamespaceContext myNamespaceContext = new MyNamespaceContext();
         xpath.setNamespaceContext(myNamespaceContext);
-        assertEquals(xpath.getNamespaceContext(), myNamespaceContext);
+        org.junit.jupiter.api.Assertions.assertEquals(xpath.getNamespaceContext(), myNamespaceContext);
     }
 
     /**
@@ -710,7 +707,7 @@ public class XPathTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPath59() {
-        assertNull(xpath.getXPathFunctionResolver());
+        org.junit.jupiter.api.Assertions.assertNull(xpath.getXPathFunctionResolver());
     }
 
     /**
@@ -721,7 +718,7 @@ public class XPathTest {
     @org.junit.jupiter.api.Test
     public void testCheckXPath60() {
         xpath.setXPathFunctionResolver((functionName, arity) -> null);
-        assertNotNull(xpath.getXPathFunctionResolver());
+        org.junit.jupiter.api.Assertions.assertNotNull(xpath.getXPathFunctionResolver());
     }
 
     /**
@@ -741,7 +738,7 @@ public class XPathTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckXPath62() {
-        assertNull(xpath.getXPathVariableResolver());
+        org.junit.jupiter.api.Assertions.assertNull(xpath.getXPathVariableResolver());
     }
 
     /**
@@ -752,7 +749,7 @@ public class XPathTest {
     @org.junit.jupiter.api.Test
     public void testCheckXPath63() {
         xpath.setXPathVariableResolver(qname -> null);
-        assertNotNull(xpath.getXPathVariableResolver());
+        org.junit.jupiter.api.Assertions.assertNotNull(xpath.getXPathVariableResolver());
     }
 
     /**

@@ -33,7 +33,7 @@
 
 package test.java.lang.invoke;
 
-import org.junit.*;
+import org.junit.jupiter.api.*;
 import test.java.lang.invoke.lib.CodeCacheOverflowProcessor;
 
 import java.lang.invoke.MethodHandle;
@@ -44,7 +44,6 @@ import java.util.List;
 
 import static java.lang.invoke.MethodType.methodType;
 
-import static org.junit.Assert.*;
 
 public class MethodHandlesInsertArgumentsTest extends MethodHandlesTest {
 
@@ -88,7 +87,7 @@ public class MethodHandlesInsertArgumentsTest extends MethodHandlesTest {
         Object res2List = Arrays.asList((Object[])res2);
         if (verbosity >= 3)
             System.out.println("result: "+res2List);
-        assertEquals(resList, res2List);
+        org.junit.jupiter.api.Assertions.assertEquals(resList, res2List);
     }
 
     private static MethodHandle methodHandle = null;

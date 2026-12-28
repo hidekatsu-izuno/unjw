@@ -29,13 +29,12 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.net.SocketAddress;
 
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 public class Constructor {
     private static final InetAddress LOOPBACK = InetAddress.getLoopbackAddress();
@@ -49,7 +48,7 @@ public class Constructor {
     @org.junit.jupiter.api.Test
     public void testBindAddress() {
         var addr = new TestSocketAddress();
-        assertThrows(IllegalArgumentException.class,
+        Assertions.assertThrows(IllegalArgumentException.class,
                 () -> new DatagramSocket(addr));
     }
 
@@ -57,23 +56,23 @@ public class Constructor {
     public void testInvalidPortRange() {
         var invalidPortValues = new int[]{-1, 65536, Integer.MAX_VALUE};
         for (int i : invalidPortValues) {
-            assertThrows(IAE, () -> new DatagramSocket(i));
-            assertThrows(IAE, () -> new DatagramSocket(i, LOOPBACK));
+            Assertions.assertThrows(IAE, () -> new DatagramSocket(i));
+            Assertions.assertThrows(IAE, () -> new DatagramSocket(i, LOOPBACK));
         }
     }
 
     @org.junit.jupiter.api.Test
     public void testDSNullAddress() throws IOException {
         try (var ds = new DatagramSocket()) {
-            assertTrue(ds.getLocalAddress().isAnyLocalAddress());
+            Assertions.assertTrue(ds.getLocalAddress().isAnyLocalAddress());
         }
 
         try (var ds1 = new DatagramSocket(null)) {
-            assertTrue(ds1.getLocalAddress().isAnyLocalAddress());
+            Assertions.assertTrue(ds1.getLocalAddress().isAnyLocalAddress());
         }
 
         try (var ds2 = new DatagramSocket(0, null)) {
-            assertTrue(ds2.getLocalAddress().isAnyLocalAddress());
+            Assertions.assertTrue(ds2.getLocalAddress().isAnyLocalAddress());
         }
     }
 }

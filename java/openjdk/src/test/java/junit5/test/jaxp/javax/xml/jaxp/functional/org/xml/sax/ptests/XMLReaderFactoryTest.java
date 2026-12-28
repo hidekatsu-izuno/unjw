@@ -22,9 +22,9 @@
  */
 package org.xml.sax.ptests;
 
+import org.junit.jupiter.api.Assertions;
 import static jaxp.library.JAXPTestUtilities.setSystemProperty;
 
-import static org.testng.Assert.assertNotNull;
 
 
 import org.xml.sax.SAXException;
@@ -45,7 +45,7 @@ public class XMLReaderFactoryTest {
      */
     @org.junit.jupiter.api.Test
     public void createReader01() throws SAXException {
-        assertNotNull(XMLReaderFactory.createXMLReader());
+        Assertions.assertNotNull(XMLReaderFactory.createXMLReader());
     }
 
     /**
@@ -58,7 +58,7 @@ public class XMLReaderFactoryTest {
     public void createReader02() throws SAXException {
         setSystemProperty("org.xml.sax.driver",
             "com.sun.org.apache.xerces.internal.parsers.SAXParser");
-        assertNotNull(XMLReaderFactory.
+        Assertions.assertNotNull(XMLReaderFactory.
             createXMLReader("com.sun.org.apache.xerces.internal.parsers.SAXParser"));
     }
 
@@ -68,7 +68,7 @@ public class XMLReaderFactoryTest {
      */
     @org.junit.jupiter.api.Test
     public void createReader03() throws SAXException{
-        org.junit.jupiter.api.Assertions.assertThrows(SAXException.class, () -> {
+        Assertions.assertThrows(SAXException.class, () -> {
             XMLReaderFactory.createXMLReader("org.apache.crimson.parser.ABCD");
         });
     }

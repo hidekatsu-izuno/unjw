@@ -35,8 +35,7 @@ import static java.lang.invoke.MethodType.*;
 import java.lang.reflect.*;
 import java.util.ArrayList;
 import java.util.Arrays;
-import org.junit.*;
-import static org.junit.Assert.*;
+import org.junit.jupiter.api.*;
 
 public class PrivateInvokeTest {
     // Utility functions
@@ -336,7 +335,7 @@ public class PrivateInvokeTest {
             System.out.println("m"+Arrays.asList(args)+" => "+res1);
         // res2 comes from java.lang.invoke.MethodHandle::invoke
         Object res2 = invokeWithArguments(mh, args);
-        assertEquals(res1, res2);
+        org.junit.jupiter.api.Assertions.assertEquals(res1, res2);
         MethodType mtype = mh.type();
         testInvokeVia("DMH invoker", refKind, directInvoker(refKind, mtype), mh, res1, args);
         MethodType etype = mtype.erase();
@@ -366,6 +365,6 @@ public class PrivateInvokeTest {
             System.out.println(kind+" invoker="+invoker+" mh="+debugString(mh)+" args="+Arrays.asList(args1));
         }
         Object res3 = invokeWithArguments(invoker, args1);
-        assertEquals(res1, res3);
+        org.junit.jupiter.api.Assertions.assertEquals(res1, res3);
     }
 }

@@ -22,6 +22,8 @@
  */
 package jdk.internal.net.http.hpack;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.internal.net.http.hpack.Huffman.Reader;
 import jdk.internal.net.http.hpack.Huffman.Writer;
 
@@ -39,8 +41,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static jdk.internal.net.http.hpack.HPACK.bytesForBits;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 public final class HuffmanTest {
 
@@ -412,8 +412,8 @@ public final class HuffmanTest {
             // might not be printable/visible)
             int expected = code.sym;
             int actual = (int) output.charAt(0);
-            assertEquals(output.length(), 1); // exactly 1 character
-            assertEquals(actual, expected);
+            ValueAssertions.assertValueEquals(output.length(), 1); // exactly 1 character
+            ValueAssertions.assertValueEquals(actual, expected);
         }
     }
 
@@ -653,7 +653,7 @@ public final class HuffmanTest {
                 w.from(str, 0, str.length()).write(buffer);
                 Reader r = READER.get();
                 r.read(buffer.flip(), b, true);
-                assertEquals(b.toString(), str);
+                ValueAssertions.assertValueEquals(b.toString(), str);
             }
 
             private void roundTrip(int... lengths) throws IOException {
@@ -765,7 +765,7 @@ public final class HuffmanTest {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        assertEquals(actual.toString(), decoded);
+        ValueAssertions.assertValueEquals(actual.toString(), decoded);
     }
 
     private static void readExhaustively(String hexdump, String decoded) {
@@ -782,7 +782,7 @@ public final class HuffmanTest {
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
-            assertEquals(actual.toString(), decoded);
+            ValueAssertions.assertValueEquals(actual.toString(), decoded);
             reader.reset();
             actual.setLength(0);
         });
@@ -794,9 +794,9 @@ public final class HuffmanTest {
         ByteBuffer destination = ByteBuffer.allocateDirect(n);
         writer.from(decoded, 0, decoded.length());
         boolean written = writer.write(destination);
-        assertTrue(written);
+        Assertions.assertTrue(written);
         String actual = SpecHelper.toHexdump(destination.flip());
-        assertEquals(actual, hexdump);
+        ValueAssertions.assertValueEquals(actual, hexdump);
         writer.reset();
     }
 
@@ -812,10 +812,10 @@ public final class HuffmanTest {
                 written = writer.write(b);
                 b.position(pos); // "flip" to the saved position, for reading
             }
-            assertTrue(written);
+            Assertions.assertTrue(written);
             ByteBuffer concated = BuffersTestingKit.concat(byteBuffers);
             String actual = SpecHelper.toHexdump(concated);
-            assertEquals(actual, hexdump);
+            ValueAssertions.assertValueEquals(actual, hexdump);
             writer.reset();
         });
     }

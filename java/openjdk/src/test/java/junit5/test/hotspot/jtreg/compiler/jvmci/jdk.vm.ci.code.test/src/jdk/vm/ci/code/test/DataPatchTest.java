@@ -44,7 +44,7 @@ import jdk.vm.ci.code.Register;
 import jdk.vm.ci.code.site.DataSectionReference;
 import jdk.vm.ci.hotspot.HotSpotConstant;
 import jdk.vm.ci.meta.ResolvedJavaType;
-import org.junit.Assume;
+import org.junit.jupiter.api.Assumptions;
 
 
 /**
@@ -72,7 +72,7 @@ public class DataPatchTest extends CodeInstallationTest {
 
     @org.junit.jupiter.api.Test
     public void testInlineNarrowObject() {
-        Assume.assumeTrue(config.useCompressedOops);
+        Assumptions.assumeTrue(config.useCompressedOops);
         test(asm -> {
             ResolvedJavaType type = metaAccess.lookupJavaType(getConstClass());
             HotSpotConstant c = (HotSpotConstant) constantReflection.asJavaClass(type);
@@ -95,7 +95,7 @@ public class DataPatchTest extends CodeInstallationTest {
 
     @org.junit.jupiter.api.Test
     public void testNarrowDataSectionReference() {
-        Assume.assumeTrue(config.useCompressedOops);
+        Assumptions.assumeTrue(config.useCompressedOops);
         test(asm -> {
             ResolvedJavaType type = metaAccess.lookupJavaType(getConstClass());
             HotSpotConstant c = (HotSpotConstant) constantReflection.asJavaClass(type);
@@ -119,7 +119,7 @@ public class DataPatchTest extends CodeInstallationTest {
 
     @org.junit.jupiter.api.Test
     public void testInlineNarrowMetadata() {
-        Assume.assumeTrue(config.useCompressedClassPointers);
+        Assumptions.assumeTrue(config.useCompressedClassPointers);
         test(asm -> {
             ResolvedJavaType type = metaAccess.lookupJavaType(getConstClass());
             HotSpotConstant hub = (HotSpotConstant) constantReflection.asObjectHub(type);
@@ -144,7 +144,7 @@ public class DataPatchTest extends CodeInstallationTest {
 
     @org.junit.jupiter.api.Test
     public void testNarrowMetadataInDataSection() {
-        Assume.assumeTrue(config.useCompressedClassPointers);
+        Assumptions.assumeTrue(config.useCompressedClassPointers);
         test(asm -> {
             ResolvedJavaType type = metaAccess.lookupJavaType(getConstClass());
             HotSpotConstant hub = (HotSpotConstant) constantReflection.asObjectHub(type);

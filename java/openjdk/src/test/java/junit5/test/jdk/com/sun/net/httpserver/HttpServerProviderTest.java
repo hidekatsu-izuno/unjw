@@ -42,6 +42,8 @@
  *      HttpServerProviderTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.reflect.InvocationTargetException;
 import java.net.InetSocketAddress;
 import java.util.ServiceConfigurationError;
@@ -49,9 +51,6 @@ import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsServer;
 import com.sun.net.httpserver.spi.HttpServerProvider;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.expectThrows;
 
 public class HttpServerProviderTest {
     public final static String PROPERTY_KEY = "com.sun.net.httpserver.HttpServerProvider";
@@ -70,48 +69,48 @@ public class HttpServerProviderTest {
 
     private void testPublic() throws Exception {
         var n = ProviderP.class.getName();
-        assertEquals(System.getProperty(PROPERTY_KEY), n);
+        ValueAssertions.assertValueEquals(System.getProperty(PROPERTY_KEY), n);
 
         var p = HttpServerProvider.provider();
-        assertNull(p.createHttpServer(null, 0));
-        assertNull(p.createHttpsServer(null, 0));
+        Assertions.assertNull(p.createHttpServer(null, 0));
+        Assertions.assertNull(p.createHttpsServer(null, 0));
     }
 
     private void testPublicNonPublicConstructor() {
         var n = ProviderPNPC.class.getName();
-        assertEquals(System.getProperty(PROPERTY_KEY), n);
+        ValueAssertions.assertValueEquals(System.getProperty(PROPERTY_KEY), n);
 
-        var e = expectThrows(ServiceConfigurationError.class, HttpServerProvider::provider);
-        assertEquals(e.getClass(), ServiceConfigurationError.class);
-        assertEquals(e.getCause().getClass(), IllegalAccessException.class);
+        var e = Assertions.assertThrows(ServiceConfigurationError.class, HttpServerProvider::provider);
+        ValueAssertions.assertValueEquals(e.getClass(), ServiceConfigurationError.class);
+        ValueAssertions.assertValueEquals(e.getCause().getClass(), IllegalAccessException.class);
     }
 
     private void testNonPublic() {
         var n = ProviderNP.class.getName();
-        assertEquals(System.getProperty(PROPERTY_KEY), n);
+        ValueAssertions.assertValueEquals(System.getProperty(PROPERTY_KEY), n);
 
-        var e = expectThrows(ServiceConfigurationError.class, HttpServerProvider::provider);
-        assertEquals(e.getClass(), ServiceConfigurationError.class);
-        assertEquals(e.getCause().getClass(), IllegalAccessException.class);
+        var e = Assertions.assertThrows(ServiceConfigurationError.class, HttpServerProvider::provider);
+        ValueAssertions.assertValueEquals(e.getClass(), ServiceConfigurationError.class);
+        ValueAssertions.assertValueEquals(e.getCause().getClass(), IllegalAccessException.class);
     }
 
     private void testThrowingConstructor() {
         var cn = ProviderT.class.getName();
-        assertEquals(System.getProperty(PROPERTY_KEY), cn);
+        ValueAssertions.assertValueEquals(System.getProperty(PROPERTY_KEY), cn);
 
-        var e = expectThrows(ServiceConfigurationError.class, HttpServerProvider::provider);
-        assertEquals(e.getClass(), ServiceConfigurationError.class);
-        assertEquals(e.getCause().getClass(), InvocationTargetException.class);
-        assertEquals(e.getCause().getCause().getMessage(), "throwing constructor");
+        var e = Assertions.assertThrows(ServiceConfigurationError.class, HttpServerProvider::provider);
+        ValueAssertions.assertValueEquals(e.getClass(), ServiceConfigurationError.class);
+        ValueAssertions.assertValueEquals(e.getCause().getClass(), InvocationTargetException.class);
+        ValueAssertions.assertValueEquals(e.getCause().getCause().getMessage(), "throwing constructor");
     }
 
     private void testBadData() {
         var cn = "DoesNotExist";
-        assertEquals(System.getProperty(PROPERTY_KEY), cn);
+        ValueAssertions.assertValueEquals(System.getProperty(PROPERTY_KEY), cn);
 
-        var e = expectThrows(ServiceConfigurationError.class, HttpServerProvider::provider);
-        assertEquals(e.getClass(), ServiceConfigurationError.class);
-        assertEquals(e.getCause().getClass(), ClassNotFoundException.class);
+        var e = Assertions.assertThrows(ServiceConfigurationError.class, HttpServerProvider::provider);
+        ValueAssertions.assertValueEquals(e.getClass(), ServiceConfigurationError.class);
+        ValueAssertions.assertValueEquals(e.getCause().getClass(), ClassNotFoundException.class);
     }
 
     /**

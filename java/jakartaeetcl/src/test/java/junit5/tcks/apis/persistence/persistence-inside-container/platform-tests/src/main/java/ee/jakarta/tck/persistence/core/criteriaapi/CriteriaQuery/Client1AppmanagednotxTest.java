@@ -35,11 +35,6 @@ import java.util.Properties;
 public class Client1AppmanagednotxTest extends ee.jakarta.tck.persistence.core.criteriaapi.CriteriaQuery.Client1 {
     static final String VEHICLE_ARCHIVE = "jpa_core_criteriaapi_CriteriaQuery_appmanagedNoTx_vehicle";
 
-    public static void main(String[] args) {
-      Client1AppmanagednotxTest theTests = new Client1AppmanagednotxTest();
-      Status s = theTests.run(args, System.out, System.err);
-      s.exit();
-    }
 
     public void setup(String[] args, Properties p) throws Exception {
         super.setup(args, p);

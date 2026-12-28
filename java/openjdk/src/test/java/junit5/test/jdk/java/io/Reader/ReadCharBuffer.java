@@ -32,6 +32,7 @@
 
 
 
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.BufferedReader;
 import java.io.CharArrayReader;
@@ -42,7 +43,6 @@ import java.nio.CharBuffer;
 import java.util.Arrays;
 import java.util.Objects;
 
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -76,21 +76,21 @@ public class ReadCharBuffer {
             int limit = 1 + 6;
             buffer.limit(limit);
             buffer.position(1);
-            assertEquals(reader.read(buffer), 6);
-            assertEquals(buffer.position(), limit);
-            assertEquals(buffer.limit(), limit);
+            ValueAssertions.assertValueEquals(reader.read(buffer), 6);
+            ValueAssertions.assertValueEquals(buffer.position(), limit);
+            ValueAssertions.assertValueEquals(buffer.limit(), limit);
 
             // read the full temporary buffer
             // and then accurately reduce the next #read call
             limit = 8 + 8192 + 1;
             buffer.limit(8 + 8192 + 1);
             buffer.position(8);
-            assertEquals(reader.read(buffer), 8192 + 1);
-            assertEquals(buffer.position(), limit);
-            assertEquals(buffer.limit(), limit);
+            ValueAssertions.assertValueEquals(reader.read(buffer), 8192 + 1);
+            ValueAssertions.assertValueEquals(buffer.position(), limit);
+            ValueAssertions.assertValueEquals(buffer.limit(), limit);
 
-            assertEquals(reader.read(), 'H');
-            assertEquals(reader.read(), -1);
+            ValueAssertions.assertValueEquals(reader.read(), 'H');
+            ValueAssertions.assertValueEquals(reader.read(), -1);
         }
 
         buffer.clear();
@@ -100,7 +100,7 @@ public class ReadCharBuffer {
             expected.append('y');
         }
         expected.append("Gx");
-        assertEquals(buffer.toString(), expected.toString());
+        ValueAssertions.assertValueEquals(buffer.toString(), expected.toString());
     }
 
     @org.junit.jupiter.api.Test
@@ -113,7 +113,7 @@ public class ReadCharBuffer {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        assertEquals(n, 0);
+        ValueAssertions.assertValueEquals(n, 0);
     }
 
     private void fillBuffer(CharBuffer buffer) {

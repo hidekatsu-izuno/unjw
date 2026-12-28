@@ -22,12 +22,13 @@
  */
 package dom;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
-import org.testng.Assert;
 
 
 import org.w3c.dom.Document;
@@ -54,14 +55,14 @@ public class ElementTraversal {
         DOMImplementation di = doc.getImplementation();
 
         //return false if feasure == null
-        Assert.assertFalse(di.hasFeature(null, null));
+        Assertions.assertFalse(di.hasFeature(null, null));
 
         //A feature is supported without specifying version
-        Assert.assertTrue(di.hasFeature("ElementTraversal", null));
-        Assert.assertTrue(di.hasFeature("ElementTraversal", ""));
+        Assertions.assertTrue(di.hasFeature("ElementTraversal", null));
+        Assertions.assertTrue(di.hasFeature("ElementTraversal", ""));
 
         //ElementTraversal Version 1.0 is supported
-        Assert.assertTrue(di.hasFeature("ElementTraversal", "1.0"));
+        Assertions.assertTrue(di.hasFeature("ElementTraversal", "1.0"));
     }
 
     /*
@@ -73,7 +74,7 @@ public class ElementTraversal {
     public void test(Document doc) {
         org.w3c.dom.ElementTraversal et = (org.w3c.dom.ElementTraversal)doc.getDocumentElement();
         //4 toys are listed
-        Assert.assertEquals(et.getChildElementCount(), 4);
+        ValueAssertions.assertValueEquals(et.getChildElementCount(), 4);
 
         //The 1st is the Martian
         Element toy1 = et.getFirstElementChild();
@@ -81,7 +82,7 @@ public class ElementTraversal {
 
         //toy1 has no previous element
         Element noE = ((org.w3c.dom.ElementTraversal)toy1).getPreviousElementSibling();
-        Assert.assertEquals(noE, null);
+        ValueAssertions.assertValueEquals(noE, null);
 
         //The 1st toy's next element is toy2, the Doll
         Element toy2 = ((org.w3c.dom.ElementTraversal)toy1).getNextElementSibling();
@@ -93,7 +94,7 @@ public class ElementTraversal {
 
         //toy4 has no next element
         noE = ((org.w3c.dom.ElementTraversal)toy4).getNextElementSibling();
-        Assert.assertEquals(noE, null);
+        ValueAssertions.assertValueEquals(noE, null);
 
         //toy4's previous element is toy3, Transformer X
         //toy3 is also an EntityReference
@@ -107,9 +108,9 @@ public class ElementTraversal {
      * @param name the value of its name element
      */
     void verify(Element e, String id, String name) {
-        Assert.assertEquals(e.getAttribute("id"), id);
+        ValueAssertions.assertValueEquals(e.getAttribute("id"), id);
         Element toyName = ((org.w3c.dom.ElementTraversal)e).getFirstElementChild();
-        Assert.assertEquals(toyName.getTextContent(), name);
+        ValueAssertions.assertValueEquals(toyName.getTextContent(), name);
     }
 
 

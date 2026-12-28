@@ -32,6 +32,8 @@
  *      MappingResponseSubscriber
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -71,8 +73,6 @@ import jdk.test.lib.net.SimpleSSLContext;
 
 import static java.lang.System.out;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class MappingResponseSubscriber {
@@ -140,7 +140,7 @@ public class MappingResponseSubscriber {
             BodyHandler<byte[]> handler = new CRSBodyHandler();
             HttpResponse<byte[]> response = client.send(req, handler);
             byte[] body = response.body();
-            assertEquals(body, bytes);
+            ValueAssertions.assertValueEquals(body, bytes);
 
             // if sameClient we will reuse the client for the next
             // operation, so there's nothing more to do.
@@ -166,7 +166,7 @@ public class MappingResponseSubscriber {
     static class CRSBodyHandler implements BodyHandler<byte[]> {
         @Override
         public BodySubscriber<byte[]> apply(HttpResponse.ResponseInfo rinfo) {
-            assertEquals(rinfo.statusCode(), 200);
+            ValueAssertions.assertValueEquals(rinfo.statusCode(), 200);
             return BodySubscribers.mapping(
                 new CRSBodySubscriber(), (s) -> s.getBytes(UTF_8)
             );
@@ -187,21 +187,21 @@ public class MappingResponseSubscriber {
         @Override
         public void onNext(List<ByteBuffer> item) {
            // out.println("onNext " + item);
-            assertTrue(onSubscribeCalled);
+            Assertions.assertTrue(onSubscribeCalled);
             ofString.onNext(item);
         }
 
         @Override
         public void onError(Throwable throwable) {
             //out.println("onError");
-            assertTrue(onSubscribeCalled);
+            Assertions.assertTrue(onSubscribeCalled);
             ofString.onError(throwable);
         }
 
         @Override
         public void onComplete() {
             //out.println("onComplete");
-            assertTrue(onSubscribeCalled, "onComplete called before onSubscribe");
+            Assertions.assertTrue(onSubscribeCalled, "onComplete called before onSubscribe");
             ofString.onComplete();
         }
 

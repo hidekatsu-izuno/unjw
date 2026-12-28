@@ -59,15 +59,14 @@
  */
 package test.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.DAY_OF_MONTH;
 import static java.time.temporal.ChronoField.DAY_OF_YEAR;
 import static java.time.temporal.ChronoField.MONTH_OF_YEAR;
 import static java.time.temporal.ChronoField.YEAR;
 import static java.time.temporal.ChronoField.YEAR_OF_ERA;
 import static java.time.temporal.ChronoUnit.YEARS;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertNotNull;
 
 import java.text.ParsePosition;
 import java.time.LocalDate;
@@ -124,7 +123,7 @@ public class TestReducedParser extends AbstractTestPrinterParser {
         try {
             getFormatter0(field, width, baseValue).parseUnresolved(text, new ParsePosition(pos));
         } catch (RuntimeException ex) {
-            assertTrue(expected.isInstance(ex));
+            Assertions.assertTrue(expected.isInstance(ex));
         }
     }
 
@@ -133,7 +132,7 @@ public class TestReducedParser extends AbstractTestPrinterParser {
     public void test_parse_fieldRangeIgnored() throws Exception {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter0(DAY_OF_YEAR, 3, 10).parseUnresolved("456", pos);
-        assertEquals(pos.getIndex(), 3);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 3);
         assertParsed(parsed, DAY_OF_YEAR, 456L);  // parsed dayOfYear=456
     }
 
@@ -192,10 +191,10 @@ public class TestReducedParser extends AbstractTestPrinterParser {
         setStrict(true);
         TemporalAccessor parsed = getFormatter0(field, width, baseValue).parseUnresolved(input, ppos);
         if (ppos.getErrorIndex() != -1) {
-            assertEquals(ppos.getErrorIndex(), parseLen, "error case parse position");
-            assertEquals(parsed, parseVal, "unexpected parse result");
+            ValueAssertions.assertValueEquals(ppos.getErrorIndex(), parseLen, "error case parse position");
+            ValueAssertions.assertValueEquals(parsed, parseVal, "unexpected parse result");
         } else {
-            assertEquals(ppos.getIndex(), parseLen, "parse position");
+            ValueAssertions.assertValueEquals(ppos.getIndex(), parseLen, "parse position");
             assertParsed(parsed, YEAR, parseVal != null ? (long) parseVal : null);
         }
     }
@@ -207,10 +206,10 @@ public class TestReducedParser extends AbstractTestPrinterParser {
         setStrict(false);
         TemporalAccessor parsed = getFormatter0(field, width, baseValue).parseUnresolved(input, ppos);
         if (ppos.getErrorIndex() != -1) {
-            assertEquals(ppos.getErrorIndex(), parseLen, "error case parse position");
-            assertEquals(parsed, parseVal, "unexpected parse result");
+            ValueAssertions.assertValueEquals(ppos.getErrorIndex(), parseLen, "error case parse position");
+            ValueAssertions.assertValueEquals(parsed, parseVal, "unexpected parse result");
         } else {
-            assertEquals(ppos.getIndex(), parseLen, "parse position");
+            ValueAssertions.assertValueEquals(ppos.getIndex(), parseLen, "parse position");
             assertParsed(parsed, YEAR, parseVal != null ? (long) parseVal : null);
         }
     }
@@ -281,10 +280,10 @@ public class TestReducedParser extends AbstractTestPrinterParser {
         setStrict(true);
         TemporalAccessor parsed = getFormatter0(field, minWidth, maxWidth, baseValue).parseUnresolved(input, ppos);
         if (ppos.getErrorIndex() != -1) {
-            assertEquals(ppos.getErrorIndex(), strict.parseLen, "error case parse position");
-            assertEquals(parsed, strict.parseVal, "unexpected parse result");
+            ValueAssertions.assertValueEquals(ppos.getErrorIndex(), strict.parseLen, "error case parse position");
+            ValueAssertions.assertValueEquals(parsed, strict.parseVal, "unexpected parse result");
         } else {
-            assertEquals(ppos.getIndex(), strict.parseLen, "parse position");
+            ValueAssertions.assertValueEquals(ppos.getIndex(), strict.parseLen, "parse position");
             assertParsed(parsed, YEAR, strict.parseVal != null ? (long) strict.parseVal : null);
         }
     }
@@ -297,10 +296,10 @@ public class TestReducedParser extends AbstractTestPrinterParser {
         setStrict(true);
         TemporalAccessor parsed = getFormatterBaseDate(field, minWidth, maxWidth, baseValue).parseUnresolved(input, ppos);
         if (ppos.getErrorIndex() != -1) {
-            assertEquals(ppos.getErrorIndex(), strict.parseLen, "error case parse position");
-            assertEquals(parsed, strict.parseVal, "unexpected parse result");
+            ValueAssertions.assertValueEquals(ppos.getErrorIndex(), strict.parseLen, "error case parse position");
+            ValueAssertions.assertValueEquals(parsed, strict.parseVal, "unexpected parse result");
         } else {
-            assertEquals(ppos.getIndex(), strict.parseLen, "parse position");
+            ValueAssertions.assertValueEquals(ppos.getIndex(), strict.parseLen, "parse position");
             assertParsed(parsed, YEAR, strict.parseVal != null ? (long) strict.parseVal : null);
         }
     }
@@ -316,10 +315,10 @@ public class TestReducedParser extends AbstractTestPrinterParser {
         setStrict(false);
         TemporalAccessor parsed = getFormatter0(field, minWidth, maxWidth, baseValue).parseUnresolved(input, ppos);
         if (ppos.getErrorIndex() != -1) {
-            assertEquals(ppos.getErrorIndex(), lenient.parseLen, "error case parse position");
-            assertEquals(parsed, lenient.parseVal, "unexpected parse result");
+            ValueAssertions.assertValueEquals(ppos.getErrorIndex(), lenient.parseLen, "error case parse position");
+            ValueAssertions.assertValueEquals(parsed, lenient.parseVal, "unexpected parse result");
         } else {
-            assertEquals(ppos.getIndex(), lenient.parseLen, "parse position");
+            ValueAssertions.assertValueEquals(ppos.getIndex(), lenient.parseLen, "parse position");
             assertParsed(parsed, YEAR, lenient.parseVal != null ? (long) lenient.parseVal : null);
         }
     }
@@ -332,20 +331,20 @@ public class TestReducedParser extends AbstractTestPrinterParser {
         setStrict(false);
         TemporalAccessor parsed = getFormatterBaseDate(field, minWidth, maxWidth, baseValue).parseUnresolved(input, ppos);
         if (ppos.getErrorIndex() != -1) {
-            assertEquals(ppos.getErrorIndex(), lenient.parseLen, "error case parse position");
-            assertEquals(parsed, lenient.parseVal, "unexpected parse result");
+            ValueAssertions.assertValueEquals(ppos.getErrorIndex(), lenient.parseLen, "error case parse position");
+            ValueAssertions.assertValueEquals(parsed, lenient.parseVal, "unexpected parse result");
         } else {
-            assertEquals(ppos.getIndex(), lenient.parseLen, "parse position");
+            ValueAssertions.assertValueEquals(ppos.getIndex(), lenient.parseLen, "parse position");
             assertParsed(parsed, YEAR, lenient.parseVal != null ? (long) lenient.parseVal : null);
         }
     }
 
     private void assertParsed(TemporalAccessor parsed, TemporalField field, Long value) {
         if (value == null) {
-            assertEquals(parsed, null, "Parsed Value");
+            ValueAssertions.assertValueEquals(parsed, null, "Parsed Value");
         } else {
-            assertEquals(parsed.isSupported(field), true, "isSupported: " + field);
-            assertEquals(parsed.getLong(field), (long) value, "Temporal.getLong: " + field);
+            ValueAssertions.assertValueEquals(parsed.isSupported(field), true, "isSupported: " + field);
+            ValueAssertions.assertValueEquals(parsed.getLong(field), (long) value, "Temporal.getLong: " + field);
         }
     }
 
@@ -382,11 +381,11 @@ public class TestReducedParser extends AbstractTestPrinterParser {
         DateTimeFormatter dtf = builder.toFormatter();
 
         TemporalAccessor parsed = dtf.parseUnresolved(input, ppos);
-        assertNotNull(parsed, String.format("parse failed: ppos: %s, formatter: %s%n", ppos.toString(), dtf));
+        Assertions.assertNotNull(parsed, String.format("parse failed: ppos: %s, formatter: %s%n", ppos.toString(), dtf));
         if (ppos.getErrorIndex() != -1) {
-            assertEquals(ppos.getErrorIndex(), parseLen, "error case parse position");
+            ValueAssertions.assertValueEquals(ppos.getErrorIndex(), parseLen, "error case parse position");
         } else {
-            assertEquals(ppos.getIndex(), parseLen, "parse position");
+            ValueAssertions.assertValueEquals(ppos.getIndex(), parseLen, "parse position");
             assertParsed(parsed, YEAR_OF_ERA, Long.valueOf(year));
             assertParsed(parsed, MONTH_OF_YEAR, Long.valueOf(month));
             assertParsed(parsed, DAY_OF_MONTH, Long.valueOf(day));
@@ -432,7 +431,7 @@ public class TestReducedParser extends AbstractTestPrinterParser {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = df.parseUnresolved(input, pos);
         int actual = parsed.get(YEAR);
-        assertEquals(actual, expected,
+        ValueAssertions.assertValueEquals(actual, expected,
                 String.format("Wrong date parsed, chrono: %s, input: %s",
                 chrono, input));
 
@@ -451,7 +450,7 @@ public class TestReducedParser extends AbstractTestPrinterParser {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = df.parseUnresolved(input, pos);
         int actual = parsed.get(YEAR_OF_ERA);
-        assertEquals(actual, expected,
+        ValueAssertions.assertValueEquals(actual, expected,
                 String.format("Wrong date parsed, chrono: %s, input: %s",
                 chrono, input));
 
@@ -471,10 +470,10 @@ public class TestReducedParser extends AbstractTestPrinterParser {
 
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = df.parseUnresolved(input, pos);
-        assertEquals(pos.getIndex(), input.length(), "Input not parsed completely");
-        assertEquals(pos.getErrorIndex(), -1, "Error index should be -1 (no-error)");
+        ValueAssertions.assertValueEquals(pos.getIndex(), input.length(), "Input not parsed completely");
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), -1, "Error index should be -1 (no-error)");
         int actual = parsed.get(YEAR);
-        assertEquals(actual, expected,
+        ValueAssertions.assertValueEquals(actual, expected,
                 String.format("Wrong date parsed, chrono: %s, input: %s",
                 parsed.query(TemporalQueries.chronology()), input));
 
@@ -494,10 +493,10 @@ public class TestReducedParser extends AbstractTestPrinterParser {
         String input = "44 ThaiBuddhist ISO";
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = df.parseUnresolved(input, pos);
-        assertEquals(pos.getIndex(), input.length(), "Input not parsed completely: " + pos);
-        assertEquals(pos.getErrorIndex(), -1, "Error index should be -1 (no-error)");
+        ValueAssertions.assertValueEquals(pos.getIndex(), input.length(), "Input not parsed completely: " + pos);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), -1, "Error index should be -1 (no-error)");
         int actual = parsed.get(YEAR);
-        assertEquals(actual, expected,
+        ValueAssertions.assertValueEquals(actual, expected,
                 String.format("Wrong date parsed, chrono: %s, input: %s",
                 parsed.query(TemporalQueries.chronology()), input));
 

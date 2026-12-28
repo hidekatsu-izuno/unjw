@@ -33,7 +33,7 @@
 
 package test.java.lang.invoke;
 
-import org.junit.*;
+import org.junit.jupiter.api.*;
 import test.java.lang.invoke.lib.CodeCacheOverflowProcessor;
 
 import java.lang.invoke.CallSite;
@@ -47,7 +47,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-import static org.junit.Assert.*;
 
 public class MethodHandlesInvokersTest extends MethodHandlesTest {
 
@@ -99,14 +98,14 @@ public class MethodHandlesInvokersTest extends MethodHandlesTest {
         boolean testRetCode = type.returnType() != void.class;
         MethodHandle target = PRIVATE.findStatic(MethodHandlesTest.class, "invokee",
                                                  MethodType.genericMethodType(0, true));
-        assertTrue(target.isVarargsCollector());
+        org.junit.jupiter.api.Assertions.assertTrue(target.isVarargsCollector());
         target = target.asType(type);
         Object[] args = randomArgs(type.parameterArray());
         List<Object> targetPlusArgs = new ArrayList<>(Arrays.asList(args));
         targetPlusArgs.add(0, target);
         int code = (Integer) invokee(args);
         Object log = logEntry("invokee", args);
-        assertEquals(log.hashCode(), code);
+        org.junit.jupiter.api.Assertions.assertEquals(log.hashCode(), code);
         assertCalled("invokee", args);
         MethodHandle inv;
         Object result;
@@ -115,7 +114,7 @@ public class MethodHandlesInvokersTest extends MethodHandlesTest {
         calledLog.clear();
         inv = MethodHandles.exactInvoker(type);
         result = inv.invokeWithArguments(targetPlusArgs);
-        if (testRetCode)  assertEquals(code, result);
+        if (testRetCode)  org.junit.jupiter.api.Assertions.assertEquals(code, result);
         assertCalled("invokee", args);
         // generic invoker
         countTest();
@@ -136,12 +135,12 @@ public class MethodHandlesInvokersTest extends MethodHandlesTest {
                 result = inv.invokeExact(target, args[0], args[1], args[2]);
                 break;
             }
-            if (testRetCode)  assertEquals(code, result);
+            if (testRetCode)  org.junit.jupiter.api.Assertions.assertEquals(code, result);
             assertCalled("invokee", args);
         }
         calledLog.clear();
         result = inv.invokeWithArguments(targetPlusArgs);
-        if (testRetCode)  assertEquals(code, result);
+        if (testRetCode)  org.junit.jupiter.api.Assertions.assertEquals(code, result);
         assertCalled("invokee", args);
         // varargs invoker #0
         calledLog.clear();
@@ -153,14 +152,14 @@ public class MethodHandlesInvokersTest extends MethodHandlesTest {
         } else {
             result = inv.invokeWithArguments(target, (Object) args);
         }
-        if (testRetCode)  assertEquals(code, result);
+        if (testRetCode)  org.junit.jupiter.api.Assertions.assertEquals(code, result);
         assertCalled("invokee", args);
         if (nargs >= 1 && type == type.generic()) {
             // varargs invoker #1
             calledLog.clear();
             inv = MethodHandles.spreadInvoker(type, 1);
             result = inv.invokeExact(target, args[0], Arrays.copyOfRange(args, 1, nargs));
-            if (testRetCode)  assertEquals(code, result);
+            if (testRetCode)  org.junit.jupiter.api.Assertions.assertEquals(code, result);
             assertCalled("invokee", args);
         }
         if (nargs >= 2 && type == type.generic()) {
@@ -168,7 +167,7 @@ public class MethodHandlesInvokersTest extends MethodHandlesTest {
             calledLog.clear();
             inv = MethodHandles.spreadInvoker(type, 2);
             result = inv.invokeExact(target, args[0], args[1], Arrays.copyOfRange(args, 2, nargs));
-            if (testRetCode)  assertEquals(code, result);
+            if (testRetCode)  org.junit.jupiter.api.Assertions.assertEquals(code, result);
             assertCalled("invokee", args);
         }
         if (nargs >= 3 && type == type.generic()) {
@@ -176,7 +175,7 @@ public class MethodHandlesInvokersTest extends MethodHandlesTest {
             calledLog.clear();
             inv = MethodHandles.spreadInvoker(type, 3);
             result = inv.invokeExact(target, args[0], args[1], args[2], Arrays.copyOfRange(args, 3, nargs));
-            if (testRetCode)  assertEquals(code, result);
+            if (testRetCode)  org.junit.jupiter.api.Assertions.assertEquals(code, result);
             assertCalled("invokee", args);
         }
         for (int k = 0; k <= nargs; k++) {
@@ -188,13 +187,13 @@ public class MethodHandlesInvokersTest extends MethodHandlesTest {
             MethodType expType = (type.dropParameterTypes(k, nargs)
                                  .appendParameterTypes(Object[].class)
                                  .insertParameterTypes(0, MethodHandle.class));
-            assertEquals(expType, inv.type());
+            org.junit.jupiter.api.Assertions.assertEquals(expType, inv.type());
             List<Object> targetPlusVarArgs = new ArrayList<>(targetPlusArgs);
             List<Object> tailList = targetPlusVarArgs.subList(1+k, 1+nargs);
             Object[] tail = tailList.toArray();
             tailList.clear(); tailList.add(tail);
             result = inv.invokeWithArguments(targetPlusVarArgs);
-            if (testRetCode)  assertEquals(code, result);
+            if (testRetCode)  org.junit.jupiter.api.Assertions.assertEquals(code, result);
             assertCalled("invokee", args);
         }
 
@@ -206,17 +205,17 @@ public class MethodHandlesInvokersTest extends MethodHandlesTest {
         // see if we get the result of the original target:
         try {
             result = inv.invokeWithArguments(args);
-            assertTrue("should not reach here", false);
+            org.junit.jupiter.api.Assertions.assertTrue(false, "should not reach here");
         } catch (IllegalStateException ex) {
             String msg = ex.getMessage();
-            assertTrue(msg, msg.contains("site"));
+            org.junit.jupiter.api.Assertions.assertTrue(msg.contains("site"), msg);
         }
 
         // set new target after invoker is created, to make sure we track target
         site.setTarget(target);
         calledLog.clear();
         result = inv.invokeWithArguments(args);
-        if (testRetCode)  assertEquals(code, result);
+        if (testRetCode)  org.junit.jupiter.api.Assertions.assertEquals(code, result);
         assertCalled("invokee", args);
     }
 }

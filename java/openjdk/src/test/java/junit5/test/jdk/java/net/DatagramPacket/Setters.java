@@ -29,13 +29,12 @@
  */
 
 
+import org.junit.jupiter.api.Assertions;
 import java.net.DatagramPacket;
 
 
 
 
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class Setters {
@@ -51,7 +50,7 @@ public class Setters {
 
         // No Exception expected for null addresses
         pkt.setAddress(null);
-        assertTrue(pkt.getAddress() == null);
+        Assertions.assertTrue(pkt.getAddress() == null);
     }
 
     
@@ -76,9 +75,9 @@ public class Setters {
         DatagramPacket pkt = new DatagramPacket(new byte[8], 8);
 
         if (exception != null) {
-            expectThrows(exception, () -> pkt.setData(buf, offset, length));
+            Assertions.assertThrows(exception, () -> pkt.setData(buf, offset, length));
         } else if (buf == null) {
-            expectThrows(exception, () -> pkt.setData(buf));
+            Assertions.assertThrows(exception, () -> pkt.setData(buf));
         } else {
             pkt.setData(buf, offset, length);
         }
@@ -103,7 +102,7 @@ public class Setters {
         DatagramPacket pkt = new DatagramPacket(new byte[8], offset, 0);
 
         if (exception != null) {
-            expectThrows(exception, () -> pkt.setLength(length));
+            Assertions.assertThrows(exception, () -> pkt.setLength(length));
         } else {
             pkt.setLength(length);
         }
@@ -131,7 +130,7 @@ public class Setters {
         DatagramPacket pkt = new DatagramPacket(new byte[8], 0);
 
         if (exception != null) {
-            expectThrows(exception, () -> pkt.setPort(port));
+            Assertions.assertThrows(exception, () -> pkt.setPort(port));
         } else {
             pkt.setPort(port);
         }

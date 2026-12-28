@@ -32,6 +32,8 @@
  * @summary Tests for java.lang.ModuleLayer@defineModulesWithXXX methods
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -60,7 +62,6 @@ import jdk.test.lib.util.ModuleUtils;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -74,7 +75,7 @@ public class LayerAndLoadersTest {
     @org.junit.jupiter.api.BeforeAll
     public void setup() throws Exception {
         // javac -d mods --module-source-path src src/**
-        assertTrue(CompilerUtils.compile(SRC_DIR, MODS_DIR,
+        Assertions.assertTrue(CompilerUtils.compile(SRC_DIR, MODS_DIR,
                 "--module-source-path", SRC_DIR.toString()));
     }
 
@@ -99,9 +100,9 @@ public class LayerAndLoadersTest {
         ClassLoader cl2 = layer.findLoader("m2");
         ClassLoader cl3 = layer.findLoader("m3");
 
-        assertTrue(cl1.getParent() == scl);
-        assertTrue(cl2 == cl1);
-        assertTrue(cl3 == cl1);
+        Assertions.assertTrue(cl1.getParent() == scl);
+        Assertions.assertTrue(cl2 == cl1);
+        Assertions.assertTrue(cl3 == cl1);
 
         invoke(layer, "m1", "p.Main");
     }
@@ -127,12 +128,12 @@ public class LayerAndLoadersTest {
         ClassLoader cl2 = layer.findLoader("m2");
         ClassLoader cl3 = layer.findLoader("m3");
 
-        assertTrue(cl1.getParent() == scl);
-        assertTrue(cl2.getParent() == scl);
-        assertTrue(cl3.getParent() == scl);
-        assertTrue(cl2 != cl1);
-        assertTrue(cl3 != cl1);
-        assertTrue(cl3 != cl2);
+        Assertions.assertTrue(cl1.getParent() == scl);
+        Assertions.assertTrue(cl2.getParent() == scl);
+        Assertions.assertTrue(cl3.getParent() == scl);
+        Assertions.assertTrue(cl2 != cl1);
+        Assertions.assertTrue(cl3 != cl1);
+        Assertions.assertTrue(cl3 != cl2);
 
         invoke(layer, "m1", "p.Main");
     }
@@ -162,19 +163,19 @@ public class LayerAndLoadersTest {
         ClassLoader cl3 = layer.findLoader("m3");
         ClassLoader cl4 = layer.findLoader("m4");
 
-        assertTrue(cl1.getParent() == scl);
-        assertTrue(cl2 == cl1);
-        assertTrue(cl3 == cl1);
-        assertTrue(cl4 == cl1);
+        Assertions.assertTrue(cl1.getParent() == scl);
+        Assertions.assertTrue(cl2 == cl1);
+        Assertions.assertTrue(cl3 == cl1);
+        Assertions.assertTrue(cl4 == cl1);
 
         Class<?> serviceType = cl1.loadClass("p.Service");
-        assertTrue(serviceType.getClassLoader() == cl1);
+        Assertions.assertTrue(serviceType.getClassLoader() == cl1);
 
         Iterator<?> iter = ServiceLoader.load(serviceType, cl1).iterator();
         Object provider = iter.next();
-        assertTrue(serviceType.isInstance(provider));
-        assertTrue(provider.getClass().getClassLoader() == cl1);
-        assertFalse(iter.hasNext());
+        Assertions.assertTrue(serviceType.isInstance(provider));
+        Assertions.assertTrue(provider.getClass().getClassLoader() == cl1);
+        Assertions.assertFalse(iter.hasNext());
     }
 
 
@@ -202,19 +203,19 @@ public class LayerAndLoadersTest {
         ClassLoader cl3 = layer.findLoader("m3");
         ClassLoader cl4 = layer.findLoader("m4");
 
-        assertTrue(cl1.getParent() == scl);
-        assertTrue(cl2.getParent() == scl);
-        assertTrue(cl3.getParent() == scl);
-        assertTrue(cl4.getParent() == scl);
-        assertTrue(cl2 != cl1);
-        assertTrue(cl3 != cl1);
-        assertTrue(cl3 != cl2);
-        assertTrue(cl4 != cl1);
-        assertTrue(cl4 != cl2);
-        assertTrue(cl4 != cl3);
+        Assertions.assertTrue(cl1.getParent() == scl);
+        Assertions.assertTrue(cl2.getParent() == scl);
+        Assertions.assertTrue(cl3.getParent() == scl);
+        Assertions.assertTrue(cl4.getParent() == scl);
+        Assertions.assertTrue(cl2 != cl1);
+        Assertions.assertTrue(cl3 != cl1);
+        Assertions.assertTrue(cl3 != cl2);
+        Assertions.assertTrue(cl4 != cl1);
+        Assertions.assertTrue(cl4 != cl2);
+        Assertions.assertTrue(cl4 != cl3);
 
         Class<?> serviceType = cl1.loadClass("p.Service");
-        assertTrue(serviceType.getClassLoader() == cl1);
+        Assertions.assertTrue(serviceType.getClassLoader() == cl1);
 
         // Test that the service provider can be located via any of
         // the class loaders in the layer
@@ -222,9 +223,9 @@ public class LayerAndLoadersTest {
             ClassLoader loader = m.getClassLoader();
             Iterator<?> iter = ServiceLoader.load(serviceType, loader).iterator();
             Object provider = iter.next();
-            assertTrue(serviceType.isInstance(provider));
-            assertTrue(provider.getClass().getClassLoader() == cl4);
-            assertFalse(iter.hasNext());
+            Assertions.assertTrue(serviceType.isInstance(provider));
+            Assertions.assertTrue(provider.getClass().getClassLoader() == cl4);
+            Assertions.assertFalse(iter.hasNext());
         }
     }
 
@@ -282,7 +283,7 @@ public class LayerAndLoadersTest {
         // cannot define both module m1 and m2 to the same class loader
         try {
             ModuleLayer.boot().defineModulesWithOneLoader(cf, null);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (LayerInstantiationException expected) { }
 
         // should be okay to have one module per class loader
@@ -329,7 +330,7 @@ public class LayerAndLoadersTest {
         // package p cannot be supplied by two class loaders
         try {
             layer1.defineModulesWithOneLoader(cf2, null);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (LayerInstantiationException expected) { }
 
         // no split delegation when modules have their own class loader
@@ -369,20 +370,20 @@ public class LayerAndLoadersTest {
         ClassLoader loader5 = layer2.findLoader("m2");
         ClassLoader loader6 = layer2.findLoader("m3");
 
-        assertTrue(loader1 == loader2);
-        assertTrue(loader1 == loader3);
+        Assertions.assertTrue(loader1 == loader2);
+        Assertions.assertTrue(loader1 == loader3);
 
-        assertTrue(loader4 == loader5);
-        assertTrue(loader4 == loader6);
-        assertTrue(loader4 != loader1);
+        Assertions.assertTrue(loader4 == loader5);
+        Assertions.assertTrue(loader4 == loader6);
+        Assertions.assertTrue(loader4 != loader1);
 
-        assertTrue(loader1.loadClass("p.Main").getClassLoader() == loader1);
-        assertTrue(loader1.loadClass("q.Hello").getClassLoader() == loader1);
-        assertTrue(loader1.loadClass("w.Hello").getClassLoader() == loader1);
+        Assertions.assertTrue(loader1.loadClass("p.Main").getClassLoader() == loader1);
+        Assertions.assertTrue(loader1.loadClass("q.Hello").getClassLoader() == loader1);
+        Assertions.assertTrue(loader1.loadClass("w.Hello").getClassLoader() == loader1);
 
-        assertTrue(loader4.loadClass("p.Main").getClassLoader() == loader4);
-        assertTrue(loader4.loadClass("q.Hello").getClassLoader() == loader4);
-        assertTrue(loader4.loadClass("w.Hello").getClassLoader() == loader4);
+        Assertions.assertTrue(loader4.loadClass("p.Main").getClassLoader() == loader4);
+        Assertions.assertTrue(loader4.loadClass("q.Hello").getClassLoader() == loader4);
+        Assertions.assertTrue(loader4.loadClass("w.Hello").getClassLoader() == loader4);
     }
 
 
@@ -417,65 +418,65 @@ public class LayerAndLoadersTest {
         ClassLoader loader5 = layer2.findLoader("m2");
         ClassLoader loader6 = layer2.findLoader("m3");
 
-        assertTrue(loader4 != loader1);
-        assertTrue(loader5 != loader2);
-        assertTrue(loader6 != loader3);
+        Assertions.assertTrue(loader4 != loader1);
+        Assertions.assertTrue(loader5 != loader2);
+        Assertions.assertTrue(loader6 != loader3);
 
-        assertTrue(loader1.loadClass("p.Main").getClassLoader() == loader1);
-        assertTrue(loader1.loadClass("q.Hello").getClassLoader() == loader2);
-        assertTrue(loader1.loadClass("w.Hello").getClassLoader() == loader3);
+        Assertions.assertTrue(loader1.loadClass("p.Main").getClassLoader() == loader1);
+        Assertions.assertTrue(loader1.loadClass("q.Hello").getClassLoader() == loader2);
+        Assertions.assertTrue(loader1.loadClass("w.Hello").getClassLoader() == loader3);
 
         // p.Main is not visible via loader2
         try {
             loader2.loadClass("p.Main");
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (ClassNotFoundException expected) { }
 
         // w.Hello is not visible via loader2
         try {
             loader2.loadClass("w.Hello");
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (ClassNotFoundException expected) { }
 
         // p.Main is not visible via loader3
         try {
             loader3.loadClass("p.Main");
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (ClassNotFoundException expected) { }
 
         // q.Hello is not visible via loader3
         try {
             loader3.loadClass("q.Hello");
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (ClassNotFoundException expected) { }
 
 
-        assertTrue(loader4.loadClass("p.Main").getClassLoader() == loader4);
-        assertTrue(loader5.loadClass("q.Hello").getClassLoader() == loader5);
-        assertTrue(loader6.loadClass("w.Hello").getClassLoader() == loader6);
+        Assertions.assertTrue(loader4.loadClass("p.Main").getClassLoader() == loader4);
+        Assertions.assertTrue(loader5.loadClass("q.Hello").getClassLoader() == loader5);
+        Assertions.assertTrue(loader6.loadClass("w.Hello").getClassLoader() == loader6);
 
         // p.Main is not visible via loader5
         try {
             loader5.loadClass("p.Main");
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (ClassNotFoundException expected) { }
 
         // w.Hello is not visible via loader5
         try {
             loader5.loadClass("w.Hello");
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (ClassNotFoundException expected) { }
 
         // p.Main is not visible via loader6
         try {
             loader6.loadClass("p.Main");
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (ClassNotFoundException expected) { }
 
         // q.Hello is not visible via loader6
         try {
             loader6.loadClass("q.Hello");
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (ClassNotFoundException expected) { }
     }
 
@@ -506,13 +507,13 @@ public class LayerAndLoadersTest {
         ClassLoader loader1 = layer1.findLoader("m1");
         ClassLoader loader2 = layer2.findLoader("m1");
 
-        assertTrue(loader1.loadClass("p.Main").getClassLoader() == loader1);
-        assertTrue(loader1.loadClass("q.Hello").getClassLoader() == loader1);
-        assertTrue(loader1.loadClass("w.Hello").getClassLoader() == loader1);
+        Assertions.assertTrue(loader1.loadClass("p.Main").getClassLoader() == loader1);
+        Assertions.assertTrue(loader1.loadClass("q.Hello").getClassLoader() == loader1);
+        Assertions.assertTrue(loader1.loadClass("w.Hello").getClassLoader() == loader1);
 
-        assertTrue(loader2.loadClass("p.Main").getClassLoader() == loader2);
-        assertTrue(loader2.loadClass("q.Hello").getClassLoader() == loader1);
-        assertTrue(loader2.loadClass("w.Hello").getClassLoader() == loader2);
+        Assertions.assertTrue(loader2.loadClass("p.Main").getClassLoader() == loader2);
+        Assertions.assertTrue(loader2.loadClass("q.Hello").getClassLoader() == loader1);
+        Assertions.assertTrue(loader2.loadClass("w.Hello").getClassLoader() == loader2);
     }
 
 
@@ -547,23 +548,23 @@ public class LayerAndLoadersTest {
         ClassLoader loader5 = layer2.findLoader("m2");
         ClassLoader loader6 = layer2.findLoader("m3");
 
-        assertTrue(loader4 != loader1);
-        assertTrue(loader5 == loader2);  // m2 not overridden
-        assertTrue(loader6 != loader3);
+        Assertions.assertTrue(loader4 != loader1);
+        Assertions.assertTrue(loader5 == loader2);  // m2 not overridden
+        Assertions.assertTrue(loader6 != loader3);
 
-        assertTrue(loader1.loadClass("p.Main").getClassLoader() == loader1);
-        assertTrue(loader1.loadClass("q.Hello").getClassLoader() == loader2);
-        assertTrue(loader1.loadClass("w.Hello").getClassLoader() == loader3);
+        Assertions.assertTrue(loader1.loadClass("p.Main").getClassLoader() == loader1);
+        Assertions.assertTrue(loader1.loadClass("q.Hello").getClassLoader() == loader2);
+        Assertions.assertTrue(loader1.loadClass("w.Hello").getClassLoader() == loader3);
 
-        assertTrue(loader2.loadClass("q.Hello").getClassLoader() == loader2);
+        Assertions.assertTrue(loader2.loadClass("q.Hello").getClassLoader() == loader2);
 
-        assertTrue(loader3.loadClass("w.Hello").getClassLoader() == loader3);
+        Assertions.assertTrue(loader3.loadClass("w.Hello").getClassLoader() == loader3);
 
-        assertTrue(loader4.loadClass("p.Main").getClassLoader() == loader4);
-        assertTrue(loader4.loadClass("q.Hello").getClassLoader() == loader2);
-        assertTrue(loader4.loadClass("w.Hello").getClassLoader() == loader6);
+        Assertions.assertTrue(loader4.loadClass("p.Main").getClassLoader() == loader4);
+        Assertions.assertTrue(loader4.loadClass("q.Hello").getClassLoader() == loader2);
+        Assertions.assertTrue(loader4.loadClass("w.Hello").getClassLoader() == loader6);
 
-        assertTrue(loader6.loadClass("w.Hello").getClassLoader() == loader6);
+        Assertions.assertTrue(loader6.loadClass("w.Hello").getClassLoader() == loader6);
     }
 
     /**
@@ -586,13 +587,13 @@ public class LayerAndLoadersTest {
         ModuleLayer layer = ModuleLayer.boot().defineModulesWithOneLoader(cf, parent);
 
         ClassLoader loader = layer.findLoader("m1");
-        assertNotNull(loader);
-        assertTrue(loader.getParent() == parent);
+        Assertions.assertNotNull(loader);
+        Assertions.assertTrue(loader.getParent() == parent);
 
         // check that getResource and getResources are consistent
         URL url1 = loader.getResource("module-info.class");
         URL url2 = loader.getResources("module-info.class").nextElement();
-        assertEquals(url1.toURI(), url2.toURI());
+        ValueAssertions.assertValueEquals(url1.toURI(), url2.toURI());
 
         // use getResources to find module-info.class resources
         Enumeration<URL> urls = loader.getResources("module-info.class");
@@ -602,29 +603,29 @@ public class LayerAndLoadersTest {
         int count = cf.modules().size();
         cf.modules().stream()
                 .map(ResolvedModule::name)
-                .forEach(mn -> assertTrue(list.indexOf(mn) < count));
+                .forEach(mn -> Assertions.assertTrue(list.indexOf(mn) < count));
 
         // java.base should be after m1, m2, ...
-        assertTrue(list.indexOf("java.base") >= count);
+        Assertions.assertTrue(list.indexOf("java.base") >= count);
 
         // check resources(String)
         List<String> list2 = loader.resources("module-info.class")
                 .map(this::readModuleName)
                 .collect(Collectors.toList());
-        assertEquals(list2, list);
+        ValueAssertions.assertValueEquals(list2, list);
 
         // check nulls
         try {
             loader.getResource(null);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException e) { }
         try {
             loader.getResources(null);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException e) { }
         try {
             loader.resources(null);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException e) { }
     }
 
@@ -650,48 +651,48 @@ public class LayerAndLoadersTest {
         for (Module m : layer.modules()) {
             String name = m.getName();
             ClassLoader loader = m.getClassLoader();
-            assertNotNull(loader);
-            assertTrue(loader.getParent() == parent);
+            Assertions.assertNotNull(loader);
+            Assertions.assertTrue(loader.getParent() == parent);
 
             // getResource should find the module-info.class for the module
             URL url = loader.getResource("module-info.class");
-            assertEquals(readModuleName(url), name);
+            ValueAssertions.assertValueEquals(readModuleName(url), name);
 
             // list of modules names read from module-info.class
             Enumeration<URL> urls = loader.getResources("module-info.class");
             List<String> list = readModuleNames(urls);
 
             // module should be the first element
-            assertTrue(list.indexOf(name) == 0);
+            Assertions.assertTrue(list.indexOf(name) == 0);
 
             // the module-info.class for the other modules in the layer
             // should not be found
             layer.modules().stream()
                     .map(Module::getName)
                     .filter(mn -> !mn.equals(name))
-                    .forEach(mn -> assertTrue(list.indexOf(mn) < 0));
+                    .forEach(mn -> Assertions.assertTrue(list.indexOf(mn) < 0));
 
             // java.base cannot be the first element
-            assertTrue(list.indexOf("java.base") > 0);
+            Assertions.assertTrue(list.indexOf("java.base") > 0);
 
             // check resources(String)
             List<String> list2 = loader.resources("module-info.class")
                     .map(this::readModuleName)
                     .collect(Collectors.toList());
-            assertEquals(list2, list);
+            ValueAssertions.assertValueEquals(list2, list);
 
             // check nulls
             try {
                 loader.getResource(null);
-                assertTrue(false);
+                Assertions.assertTrue(false);
             } catch (NullPointerException e) { }
             try {
                 loader.getResources(null);
-                assertTrue(false);
+                Assertions.assertTrue(false);
             } catch (NullPointerException e) { }
             try {
                 loader.resources(null);
-                assertTrue(false);
+                Assertions.assertTrue(false);
             } catch (NullPointerException e) { }
         }
     }
@@ -761,9 +762,9 @@ public class LayerAndLoadersTest {
         Set<String> names = layer.modules().stream()
                 .map(Module::getName)
                 .collect(Collectors.toSet());
-        assertTrue(names.size() == expected.length);
+        Assertions.assertTrue(names.size() == expected.length);
         for (String name : expected) {
-            assertTrue(names.contains(name));
+            Assertions.assertTrue(names.contains(name));
         }
     }
 
@@ -789,7 +790,7 @@ public class LayerAndLoadersTest {
             ClassLoader l = m.getClassLoader();
             try {
                 l.loadClass(cn);
-                assertTrue(false);
+                Assertions.assertTrue(false);
             } catch (ClassNotFoundException expected) { }
         }
     }

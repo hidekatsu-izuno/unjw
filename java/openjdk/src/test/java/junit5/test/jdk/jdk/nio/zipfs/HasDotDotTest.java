@@ -24,6 +24,7 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystem;
@@ -37,8 +38,6 @@ import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 /**
  * @test
  * @bug 8251329
@@ -120,7 +119,7 @@ public class HasDotDotTest {
         }
         Files.deleteIfExists(ZIPFILE);
         createZip(ZIPFILE, path);
-        assertThrows(IOException.class, () ->
+        Assertions.assertThrows(IOException.class, () ->
                 FileSystems.newFileSystem(ZIPFILE, Map.of()));
         Files.deleteIfExists(ZIPFILE);
     }
@@ -149,7 +148,7 @@ public class HasDotDotTest {
                     }
                 }
                 Arrays.sort(EXPECTED_PATHS);
-                assertTrue(Arrays.equals(entries, EXPECTED_PATHS));
+                Assertions.assertTrue(Arrays.equals(entries, EXPECTED_PATHS));
             }
         }
         Files.deleteIfExists(ZIPFILE);

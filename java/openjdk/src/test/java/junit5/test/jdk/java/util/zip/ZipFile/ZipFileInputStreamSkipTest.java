@@ -26,6 +26,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -39,7 +41,6 @@ import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -115,33 +116,33 @@ public class ZipFileInputStreamSkipTest {
                 var entrySize = entry.getSize();
                 long midpoint = entrySize / 2;
                 Entry expected = STORED_ZIP_ENTRIES.get(entry.getName());
-                assertNotNull(expected);
+                Assertions.assertNotNull(expected);
                 try (InputStream in = zf.getInputStream(entry)) {
 
                     // Check that if we specify 0, that we return the correct
                     // skip value value
-                    assertEquals(in.skip(0), 0);
+                    ValueAssertions.assertValueEquals(in.skip(0), 0);
 
                     // Try to skip past EOF and should return remaining bytes
-                    assertEquals(in.skip(entrySize + 100), entrySize);
+                    ValueAssertions.assertValueEquals(in.skip(entrySize + 100), entrySize);
 
                     // Return to BOF and then specify a value which would
                     // overflow the projected skip value and return the
                     // number of bytes moved to reach EOF
-                    assertEquals(in.skip(-entrySize), -entrySize);
-                    assertEquals(in.skip(Long.MAX_VALUE), entrySize);
+                    ValueAssertions.assertValueEquals(in.skip(-entrySize), -entrySize);
+                    ValueAssertions.assertValueEquals(in.skip(Long.MAX_VALUE), entrySize);
 
                     // From midpoint, try to skip past EOF and then skip back
                     // to BOF
-                    assertEquals(in.skip(-entrySize), -entrySize);
-                    assertEquals(in.skip(midpoint), midpoint);
-                    assertEquals(in.skip(1000), entrySize - midpoint);
-                    assertEquals(in.skip(-entrySize), -entrySize);
+                    ValueAssertions.assertValueEquals(in.skip(-entrySize), -entrySize);
+                    ValueAssertions.assertValueEquals(in.skip(midpoint), midpoint);
+                    ValueAssertions.assertValueEquals(in.skip(1000), entrySize - midpoint);
+                    ValueAssertions.assertValueEquals(in.skip(-entrySize), -entrySize);
 
                     // Read remaining bytes and validate against expected bytes
                     byte[] bytes = in.readAllBytes();
-                    assertEquals(bytes, expected.bytes);
-                    assertEquals(bytes.length, expected.bytes.length);
+                    ValueAssertions.assertValueEquals(bytes, expected.bytes);
+                    ValueAssertions.assertValueEquals(bytes.length, expected.bytes.length);
                 }
             }
         }
@@ -163,30 +164,30 @@ public class ZipFileInputStreamSkipTest {
                 var entrySize = entry.getSize();
                 var midpoint = entrySize / 2;
                 Entry expected = STORED_ZIP_ENTRIES.get(entry.getName());
-                assertNotNull(expected);
+                Assertions.assertNotNull(expected);
                 try (InputStream in = zf.getInputStream(entry)) {
 
                     // Check that if you try to move past BOF
                     // that we return the correct value
-                    assertEquals(in.skip(-1), 0);
-                    assertEquals(in.skip(-100), 0);
-                    assertEquals(in.skip(Long.MIN_VALUE), 0);
+                    ValueAssertions.assertValueEquals(in.skip(-1), 0);
+                    ValueAssertions.assertValueEquals(in.skip(-100), 0);
+                    ValueAssertions.assertValueEquals(in.skip(Long.MIN_VALUE), 0);
 
                     // Go to midpoint in file; then specify a value before
                     // BOF which should result in the number of
                     // bytes to BOF returned
-                    assertEquals(in.skip(midpoint), midpoint);
-                    assertEquals(in.skip(-(midpoint + 10)), -midpoint);
+                    ValueAssertions.assertValueEquals(in.skip(midpoint), midpoint);
+                    ValueAssertions.assertValueEquals(in.skip(-(midpoint + 10)), -midpoint);
 
                     // From midpoint, move back a couple of bytes
-                    assertEquals(in.skip(midpoint), midpoint);
-                    assertEquals(in.skip(-2), -2);
+                    ValueAssertions.assertValueEquals(in.skip(midpoint), midpoint);
+                    ValueAssertions.assertValueEquals(in.skip(-2), -2);
 
                     // Read the remaining bytes and compare to the expected bytes
                     byte[] bytes = in.readAllBytes();
-                    assertEquals(bytes, Arrays.copyOfRange(expected.bytes,
+                    ValueAssertions.assertValueEquals(bytes, Arrays.copyOfRange(expected.bytes,
                             (int)midpoint - 2, (int) entrySize));
-                    assertEquals(bytes.length, entrySize - midpoint + 2);
+                    ValueAssertions.assertValueEquals(bytes.length, entrySize - midpoint + 2);
                 }
             }
         }
@@ -206,14 +207,14 @@ public class ZipFileInputStreamSkipTest {
             while (entries.hasMoreElements()) {
                 var entry = entries.nextElement();
                 Entry expected = DEFLATED_ZIP_ENTRIES.get(entry.getName());
-                assertNotNull(expected);
+                Assertions.assertNotNull(expected);
                 try (InputStream in = zf.getInputStream(entry)) {
-                    assertEquals(in.skip(toSkip), toSkip);
+                    ValueAssertions.assertValueEquals(in.skip(toSkip), toSkip);
                     byte[] bytes = in.readAllBytes();
                     var ebytes = Arrays.copyOfRange(expected.bytes,
                             toSkip, expected.bytes.length);
-                    assertEquals(bytes, ebytes);
-                    assertEquals(bytes.length, expected.bytes.length - toSkip);
+                    ValueAssertions.assertValueEquals(bytes, ebytes);
+                    ValueAssertions.assertValueEquals(bytes.length, expected.bytes.length - toSkip);
                 }
             }
         }
@@ -231,10 +232,10 @@ public class ZipFileInputStreamSkipTest {
             var entries = zf.entries();
             while (entries.hasMoreElements()) {
                 var entry = entries.nextElement();
-                assertNotNull(entry);
+                Assertions.assertNotNull(entry);
                 try (InputStream in = zf.getInputStream(entry)) {
                     // Cannot specify a negative value
-                    assertThrows(IllegalArgumentException.class, () -> in.skip((-1)));
+                    Assertions.assertThrows(IllegalArgumentException.class, () -> in.skip((-1)));
                 }
             }
         }

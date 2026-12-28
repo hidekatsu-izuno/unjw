@@ -32,6 +32,8 @@
 
 package p;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import q.I;
 import q.J;
 
@@ -48,7 +50,6 @@ import java.nio.file.Paths;
 import java.util.function.Function;
 
 
-import static org.testng.Assert.*;
 
 public class ProtectedMethodInOtherPackage  {
     @org.junit.jupiter.api.Test
@@ -81,9 +82,9 @@ public class ProtectedMethodInOtherPackage  {
         ClassLoader loader = new Loader("loader-B", parent, B.class);
         Class<?> aClass = Class.forName(A.class.getName(), false, loader);
         Class<?> bClass = Class.forName(B.class.getName(), false, loader);
-        assertTrue(aClass.getClassLoader() == parent);
-        assertTrue(bClass.getClassLoader() == loader);
-        assertEquals(aClass.getPackageName(), bClass.getPackageName());
+        Assertions.assertTrue(aClass.getClassLoader() == parent);
+        Assertions.assertTrue(bClass.getClassLoader() == loader);
+        ValueAssertions.assertValueEquals(aClass.getPackageName(), bClass.getPackageName());
 
         Object b = bClass.getDeclaredConstructor().newInstance();
 
@@ -107,9 +108,9 @@ public class ProtectedMethodInOtherPackage  {
         ClassLoader loader = new Loader("loader-B1", parent, B1.class);
         Class<?> aClass1 = Class.forName(A1.class.getName(), false, loader);
         Class<?> bClass1 = Class.forName(B1.class.getName(), false, loader);
-        assertTrue(aClass1.getClassLoader() == parent);
-        assertTrue(bClass1.getClassLoader() == loader);
-        assertEquals(aClass1.getPackageName(), bClass1.getPackageName());
+        Assertions.assertTrue(aClass1.getClassLoader() == parent);
+        Assertions.assertTrue(bClass1.getClassLoader() == loader);
+        ValueAssertions.assertValueEquals(aClass1.getPackageName(), bClass1.getPackageName());
 
         // verify subclass can access a static protected method inherited from
         // its superclass in a split package

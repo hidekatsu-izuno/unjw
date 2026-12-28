@@ -22,7 +22,7 @@
  */
 package org.w3c.dom.ptests;
 
-import static org.testng.Assert.assertEquals;
+import openjdk.ValueAssertions;
 import static org.w3c.dom.ptests.DOMTestUtil.createNewDocument;
 
 import javax.xml.parsers.ParserConfigurationException;
@@ -51,8 +51,8 @@ public class DomImplementationTest {
         final String name = "document:localName";
         DOMImplementation domImpl = getDOMImplementation();
         Document document = domImpl.createDocument(nsURI, name, null);
-        assertEquals(document.getDocumentElement().getNamespaceURI(), nsURI);
-        assertEquals(document.getDocumentElement().getNodeName(), name);
+        ValueAssertions.assertValueEquals(document.getDocumentElement().getNamespaceURI(), nsURI);
+        ValueAssertions.assertValueEquals(document.getDocumentElement().getNodeName(), name);
     }
 
     /*
@@ -113,7 +113,7 @@ public class DomImplementationTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getFeatureSupportedList")
     public void testHasFeature(DOMImplementation impl, String feature, String version, boolean isSupported) {
-        assertEquals(impl.hasFeature(feature,version), isSupported);
+        ValueAssertions.assertValueEquals(impl.hasFeature(feature,version), isSupported);
     }
 
 
@@ -123,8 +123,8 @@ public class DomImplementationTest {
 
 
     private void verifyDocumentType(DocumentType documentType, String name, String publicId, String systemId) {
-        assertEquals(documentType.getPublicId(), publicId);
-        assertEquals(documentType.getSystemId(), systemId);
-        assertEquals(documentType.getName(), name);
+        ValueAssertions.assertValueEquals(documentType.getPublicId(), publicId);
+        ValueAssertions.assertValueEquals(documentType.getSystemId(), systemId);
+        ValueAssertions.assertValueEquals(documentType.getName(), name);
     }
 }

@@ -59,9 +59,9 @@
  */
 package tck.java.time;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -82,7 +82,7 @@ public class TCKClock_System extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     public void test_instant() {
         Clock system = Clock.systemUTC();
-        assertEquals(system.getZone(), ZoneOffset.UTC);
+        ValueAssertions.assertValueEquals(system.getZone(), ZoneOffset.UTC);
         for (int i = 0; i < 10000; i++) {
             // assume can eventually get these within 10 milliseconds
             Instant instant = system.instant();
@@ -91,13 +91,13 @@ public class TCKClock_System extends AbstractTCKTest {
                 return;  // success
             }
         }
-        fail();
+        Assertions.fail();
     }
 
     @org.junit.jupiter.api.Test
     public void test_millis() {
         Clock system = Clock.systemUTC();
-        assertEquals(system.getZone(), ZoneOffset.UTC);
+        ValueAssertions.assertValueEquals(system.getZone(), ZoneOffset.UTC);
         for (int i = 0; i < 10000; i++) {
             // assume can eventually get these within 10 milliseconds
             long instant = system.millis();
@@ -106,33 +106,33 @@ public class TCKClock_System extends AbstractTCKTest {
                 return;  // success
             }
         }
-        fail();
+        Assertions.fail();
     }
 
     //-------------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_systemUTC() {
         Clock test = Clock.systemUTC();
-        assertEquals(test.getZone(), ZoneOffset.UTC);
-        assertEquals(test, Clock.system(ZoneOffset.UTC));
+        ValueAssertions.assertValueEquals(test.getZone(), ZoneOffset.UTC);
+        ValueAssertions.assertValueEquals(test, Clock.system(ZoneOffset.UTC));
     }
 
     @org.junit.jupiter.api.Test
     public void test_systemDefaultZone() {
         Clock test = Clock.systemDefaultZone();
-        assertEquals(test.getZone(), ZoneId.systemDefault());
-        assertEquals(test, Clock.system(ZoneId.systemDefault()));
+        ValueAssertions.assertValueEquals(test.getZone(), ZoneId.systemDefault());
+        ValueAssertions.assertValueEquals(test, Clock.system(ZoneId.systemDefault()));
     }
 
     @org.junit.jupiter.api.Test
     public void test_system_ZoneId() {
         Clock test = Clock.system(PARIS);
-        assertEquals(test.getZone(), PARIS);
+        ValueAssertions.assertValueEquals(test.getZone(), PARIS);
     }
 
     @org.junit.jupiter.api.Test
     public void test_zoneId_nullZoneId() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Clock.system(null);
         });
     }
@@ -142,27 +142,27 @@ public class TCKClock_System extends AbstractTCKTest {
     public void test_withZone() {
         Clock test = Clock.system(PARIS);
         Clock changed = test.withZone(MOSCOW);
-        assertEquals(test.getZone(), PARIS);
-        assertEquals(changed.getZone(), MOSCOW);
+        ValueAssertions.assertValueEquals(test.getZone(), PARIS);
+        ValueAssertions.assertValueEquals(changed.getZone(), MOSCOW);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withZone_equal() {
         Clock test = Clock.system(PARIS);
         Clock changed = test.withZone(PARIS);
-        assertEquals(changed.getZone(), PARIS);
+        ValueAssertions.assertValueEquals(changed.getZone(), PARIS);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withZone_fromUTC() {
         Clock test = Clock.systemUTC();
         Clock changed = test.withZone(PARIS);
-        assertEquals(changed.getZone(), PARIS);
+        ValueAssertions.assertValueEquals(changed.getZone(), PARIS);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withZone_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Clock.systemUTC().withZone(null);
         });
     }
@@ -172,35 +172,35 @@ public class TCKClock_System extends AbstractTCKTest {
     public void test_equals() {
         Clock a = Clock.systemUTC();
         Clock b = Clock.systemUTC();
-        assertEquals(a.equals(a), true);
-        assertEquals(a.equals(b), true);
-        assertEquals(b.equals(a), true);
-        assertEquals(b.equals(b), true);
+        ValueAssertions.assertValueEquals(a.equals(a), true);
+        ValueAssertions.assertValueEquals(a.equals(b), true);
+        ValueAssertions.assertValueEquals(b.equals(a), true);
+        ValueAssertions.assertValueEquals(b.equals(b), true);
 
         Clock c = Clock.system(PARIS);
         Clock d = Clock.system(PARIS);
-        assertEquals(c.equals(c), true);
-        assertEquals(c.equals(d), true);
-        assertEquals(d.equals(c), true);
-        assertEquals(d.equals(d), true);
+        ValueAssertions.assertValueEquals(c.equals(c), true);
+        ValueAssertions.assertValueEquals(c.equals(d), true);
+        ValueAssertions.assertValueEquals(d.equals(c), true);
+        ValueAssertions.assertValueEquals(d.equals(d), true);
 
-        assertEquals(a.equals(c), false);
-        assertEquals(c.equals(a), false);
+        ValueAssertions.assertValueEquals(a.equals(c), false);
+        ValueAssertions.assertValueEquals(c.equals(a), false);
 
-        assertEquals(a.equals(null), false);
-        assertEquals(a.equals("other type"), false);
-        assertEquals(a.equals(Clock.fixed(Instant.now(), ZoneOffset.UTC)), false);
+        ValueAssertions.assertValueEquals(a.equals(null), false);
+        ValueAssertions.assertValueEquals(a.equals("other type"), false);
+        ValueAssertions.assertValueEquals(a.equals(Clock.fixed(Instant.now(), ZoneOffset.UTC)), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_hashCode() {
         Clock a = Clock.system(ZoneOffset.UTC);
         Clock b = Clock.system(ZoneOffset.UTC);
-        assertEquals(a.hashCode(), a.hashCode());
-        assertEquals(a.hashCode(), b.hashCode());
+        ValueAssertions.assertValueEquals(a.hashCode(), a.hashCode());
+        ValueAssertions.assertValueEquals(a.hashCode(), b.hashCode());
 
         Clock c = Clock.system(PARIS);
-        assertEquals(a.hashCode() == c.hashCode(), false);
+        ValueAssertions.assertValueEquals(a.hashCode() == c.hashCode(), false);
     }
 
 }

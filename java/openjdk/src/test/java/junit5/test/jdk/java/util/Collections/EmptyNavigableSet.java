@@ -28,11 +28,10 @@
  * @run testng EmptyNavigableSet
  */
 
-import org.testng.Assert;
-import org.testng.Assert.ThrowingRunnable;
 
 
 
+import org.junit.jupiter.api.Assertions;
 import java.math.BigInteger;
 import java.util.Arrays;
 import java.util.Collection;
@@ -44,10 +43,6 @@ import java.util.NoSuchElementException;
 import java.util.SortedSet;
 import java.util.TreeSet;
 
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class EmptyNavigableSet {
@@ -57,45 +52,45 @@ public class EmptyNavigableSet {
     }
 
     public static <T> void assertInstance(T actual, Class<? extends T> expected, String message) {
-        assertTrue(expected.isInstance(actual), ((null != message) ? message : "")
+        Assertions.assertTrue(expected.isInstance(actual), ((null != message) ? message : "")
             + " " + (actual == null ? "<null>" : actual.getClass().getSimpleName()) + " != " + expected.getSimpleName() + ". ");
     }
 
     public static <T extends Throwable> void assertEmptyNavigableSet(Object obj) {
         assertInstance(obj, NavigableSet.class);
-        assertTrue(((NavigableSet)obj).isEmpty() && (((NavigableSet)obj).size() == 0));
+        Assertions.assertTrue(((NavigableSet)obj).isEmpty() && (((NavigableSet)obj).size() == 0));
     }
 
     public static <T extends Throwable> void assertEmptyNavigableSet(Object obj, String message) {
         assertInstance(obj, NavigableSet.class, message);
-        assertTrue(((NavigableSet)obj).isEmpty() && (((NavigableSet)obj).size() == 0),
+        Assertions.assertTrue(((NavigableSet)obj).isEmpty() && (((NavigableSet)obj).size() == 0),
             ((null != message) ? message : "") + " Not empty. ");
     }
 
     private <T extends Throwable> void assertThrows(Class<T> throwableClass,
-                                                    ThrowingRunnable runnable,
+                                                    org.junit.jupiter.api.function.Executable runnable,
                                                     String message) {
         try {
-            Assert.assertThrows(throwableClass, runnable);
+            Assertions.assertThrows(throwableClass, runnable);
         } catch (AssertionError e) {
             throw new AssertionError(String.format("%s%n%s",
                     ((null != message) ? message : ""), e.getMessage()), e);
         }
     }
 
-    private void assertThrowsCCE(ThrowingRunnable r, String s) {
+    private void assertThrowsCCE(org.junit.jupiter.api.function.Executable r, String s) {
         assertThrows(ClassCastException.class, r, s);
     }
 
-    private void assertThrowsNPE(ThrowingRunnable r, String s) {
+    private void assertThrowsNPE(org.junit.jupiter.api.function.Executable r, String s) {
         assertThrows(NullPointerException.class, r, s);
     }
 
-    private void assertThrowsIAE(ThrowingRunnable r, String s) {
+    private void assertThrowsIAE(org.junit.jupiter.api.function.Executable r, String s) {
         assertThrows(IllegalArgumentException.class, r, s);
     }
 
-    private void assertThrowsNSEE(ThrowingRunnable r, String s) {
+    private void assertThrowsNSEE(org.junit.jupiter.api.function.Executable r, String s) {
         assertThrows(NoSuchElementException.class, r, s);
     }
 
@@ -126,7 +121,7 @@ public class EmptyNavigableSet {
     public void testComparatorIsNull(String description, NavigableSet<?> navigableSet) {
         Comparator comparator = navigableSet.comparator();
 
-        assertTrue(comparator == null || comparator == Collections.reverseOrder(), description + ": Comparator (" + comparator + ") is not null.");
+        Assertions.assertTrue(comparator == null || comparator == Collections.reverseOrder(), description + ": Comparator (" + comparator + ") is not null.");
     }
 
     /**
@@ -146,7 +141,7 @@ public class EmptyNavigableSet {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("navigableSetsProvider")
     public void testContains(String description, NavigableSet<?> navigableSet) {
-        assertFalse(navigableSet.contains(new Integer(1)),
+        Assertions.assertFalse(navigableSet.contains(new Integer(1)),
             description + ": Should not contain any elements.");
     }
 
@@ -161,7 +156,7 @@ public class EmptyNavigableSet {
         treeSet.add("2");
         treeSet.add("3");
 
-        assertFalse(navigableSet.containsAll(treeSet), "Should not contain any elements.");
+        Assertions.assertFalse(navigableSet.containsAll(treeSet), "Should not contain any elements.");
     }
 
     /**
@@ -170,7 +165,7 @@ public class EmptyNavigableSet {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("navigableSetsProvider")
     public void testEmptyIterator(String description, NavigableSet<?> navigableSet) {
-        assertFalse(navigableSet.iterator().hasNext(), "The iterator is not empty.");
+        Assertions.assertFalse(navigableSet.iterator().hasNext(), "The iterator is not empty.");
     }
 
     /**
@@ -179,7 +174,7 @@ public class EmptyNavigableSet {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("navigableSetsProvider")
     public void testIsEmpty(String description, NavigableSet<?> navigableSet) {
-        assertTrue(navigableSet.isEmpty(), "The set is not empty.");
+        Assertions.assertTrue(navigableSet.isEmpty(), "The set is not empty.");
     }
 
     /**
@@ -225,7 +220,7 @@ public class EmptyNavigableSet {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("navigableSetsProvider")
     public void testSizeIsZero(String description, NavigableSet<?> navigableSet) {
-        assertTrue(0 == navigableSet.size(), "The size of the set is not 0.");
+        Assertions.assertTrue(0 == navigableSet.size(), "The size of the set is not 0.");
     }
 
     /**
@@ -379,15 +374,15 @@ public class EmptyNavigableSet {
     public void testToArray(String description, NavigableSet<?> navigableSet) {
         Object[] emptyNavigableSetArray = navigableSet.toArray();
 
-        assertTrue(emptyNavigableSetArray.length == 0, "Returned non-empty Array.");
+        Assertions.assertTrue(emptyNavigableSetArray.length == 0, "Returned non-empty Array.");
 
         emptyNavigableSetArray = new Object[20];
 
         Object[] result = navigableSet.toArray(emptyNavigableSetArray);
 
-        assertSame(emptyNavigableSetArray, result);
+        Assertions.assertSame(emptyNavigableSetArray, result);
 
-        assertNull(result[0]);
+        Assertions.assertNull(result[0]);
     }
 
     

@@ -23,11 +23,11 @@
 
 package javax.xml.transform.ptests;
 
+import org.junit.jupiter.api.Assertions;
 import static javax.xml.transform.ptests.TransformerTestConst.GOLDEN_DIR;
 import static javax.xml.transform.ptests.TransformerTestConst.XML_DIR;
 import static jaxp.library.JAXPTestUtilities.USER_DIR;
 import static jaxp.library.JAXPTestUtilities.compareWithGold;
-import static org.testng.Assert.assertTrue;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -102,7 +102,7 @@ public class SAXTFactoryTest {
             reader.setContentHandler(handler);
             reader.parse(XML_FILE);
         }
-        assertTrue(compareWithGold(goldFile, outputFile));
+        Assertions.assertTrue(compareWithGold(goldFile, outputFile));
     }
 
     /**
@@ -132,7 +132,7 @@ public class SAXTFactoryTest {
             reader.setContentHandler(handler);
             reader.parse(XML_FILE);
         }
-        assertTrue(compareWithGold(goldFile, outputFile));
+        Assertions.assertTrue(compareWithGold(goldFile, outputFile));
     }
 
     /**
@@ -164,7 +164,7 @@ public class SAXTFactoryTest {
             reader.setContentHandler(handler);
             reader.parse(XML_FILE);
         }
-        assertTrue(compareWithGold(goldFile, outputFile));
+        Assertions.assertTrue(compareWithGold(goldFile, outputFile));
     }
 
     /**
@@ -174,7 +174,7 @@ public class SAXTFactoryTest {
      */
     @org.junit.jupiter.api.Test
     public void transformerHandlerTest04() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(TransformerConfigurationException.class, () -> {
+        Assertions.assertThrows(TransformerConfigurationException.class, () -> {
             DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
             dbf.setNamespaceAware(true);
             DocumentBuilder docBuilder = dbf.newDocumentBuilder();
@@ -218,7 +218,7 @@ public class SAXTFactoryTest {
             reader.setContentHandler(handler);
             reader.parse(XML_FILE);
         }
-        assertTrue(compareWithGold(goldFile, outputFile));
+        Assertions.assertTrue(compareWithGold(goldFile, outputFile));
     }
 
     /**
@@ -250,7 +250,7 @@ public class SAXTFactoryTest {
             reader.setContentHandler(handler);
             reader.parse(XML_FILE);
         }
-        assertTrue(compareWithGold(goldFile, outputFile));
+        Assertions.assertTrue(compareWithGold(goldFile, outputFile));
     }
 
     /**
@@ -279,7 +279,7 @@ public class SAXTFactoryTest {
             reader.setContentHandler(tfhandler);
             reader.parse(XML_FILE);
         }
-        assertTrue(compareWithGold(goldFile, outputFile));
+        Assertions.assertTrue(compareWithGold(goldFile, outputFile));
     }
 
     /**
@@ -309,7 +309,7 @@ public class SAXTFactoryTest {
             reader.setContentHandler(tfhandler);
             reader.parse(XML_FILE);
         }
-        assertTrue(compareWithGold(goldFile, outputFile));
+        Assertions.assertTrue(compareWithGold(goldFile, outputFile));
     }
 
     /**
@@ -335,7 +335,7 @@ public class SAXTFactoryTest {
         // the content handler for the parser object (it's "parent"), and
         // will then call the parse method on the parser.
         filter.parse(new InputSource(XML_FILE));
-        assertTrue(compareWithGold(goldFile, outputFile));
+        Assertions.assertTrue(compareWithGold(goldFile, outputFile));
     }
 
     /**
@@ -367,7 +367,7 @@ public class SAXTFactoryTest {
         // the content handler for the parser object (it's "parent"), and
         // will then call the parse method on the parser.
         filter.parse(new InputSource(XML_FILE));
-        assertTrue(compareWithGold(goldFile, outputFile));
+        Assertions.assertTrue(compareWithGold(goldFile, outputFile));
     }
 
     /**
@@ -396,7 +396,7 @@ public class SAXTFactoryTest {
         // the content handler for the parser object (it's "parent"), and
         // will then call the parse method on the parser.
         filter.parse(new InputSource(XML_FILE));
-        assertTrue(compareWithGold(goldFile, outputFile));
+        Assertions.assertTrue(compareWithGold(goldFile, outputFile));
     }
 
     /**
@@ -427,6 +427,6 @@ public class SAXTFactoryTest {
             filter.setContentHandler(new MyContentHandler(outputFile));
             filter.parse(new InputSource(fis));
         }
-        assertTrue(compareWithGold(goldFile, outputFile));
+        Assertions.assertTrue(compareWithGold(goldFile, outputFile));
     }
 }

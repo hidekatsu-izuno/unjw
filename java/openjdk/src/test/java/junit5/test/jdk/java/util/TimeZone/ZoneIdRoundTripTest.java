@@ -21,13 +21,13 @@
  * questions.
  */
 
+import openjdk.ValueAssertions;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.TimeZone;
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /**
  * @test
@@ -65,8 +65,8 @@ public class ZoneIdRoundTripTest {
     @org.junit.jupiter.params.provider.MethodSource("testZoneIds")
     public void test_ZoneIdRoundTrip(ZoneId zid, int offset) {
         var tz = TimeZone.getTimeZone(zid);
-        assertEquals(tz.getRawOffset(), offset);
-        assertEquals(tz.toZoneId().normalized(), zid.normalized());
+        ValueAssertions.assertValueEquals(tz.getRawOffset(), offset);
+        ValueAssertions.assertValueEquals(tz.toZoneId().normalized(), zid.normalized());
     }
 }
 

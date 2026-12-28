@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 
@@ -28,7 +30,6 @@ import impl.ThrowingLookupsProviderImpl;
 
 import static impl.ThrowingLookupsProviderImpl.RUNTIME_EXCEPTION_MESSAGE;
 
-import org.testng.Assert;
 
 
 /*
@@ -68,7 +69,7 @@ public class ResolutionWithExceptionTest {
 
     private void runGetByNameTest() {
         // InetAddress.getByName() is expected to throw UnknownHostException in all cases
-        UnknownHostException uhe = Assert.expectThrows(UnknownHostException.class,
+        UnknownHostException uhe = Assertions.assertThrows(UnknownHostException.class,
                 () -> InetAddress.getByName("doesnt.matter.com"));
         // If provider is expected to throw RuntimeException - check that UnknownHostException
         // is set as its cause
@@ -76,10 +77,10 @@ public class ResolutionWithExceptionTest {
             Throwable cause = uhe.getCause();
             if (cause instanceof RuntimeException re) {
                 // Check RuntimeException message
-                Assert.assertEquals(re.getMessage(), RUNTIME_EXCEPTION_MESSAGE,
+                ValueAssertions.assertValueEquals(re.getMessage(), RUNTIME_EXCEPTION_MESSAGE,
                         "incorrect exception message");
             } else {
-                Assert.fail("UnknownHostException cause is not RuntimeException");
+                Assertions.fail("UnknownHostException cause is not RuntimeException");
             }
         }
     }
@@ -89,6 +90,6 @@ public class ResolutionWithExceptionTest {
         // if there is an error during reverse lookup operation the literal IP
         // address String will be returned.
         String literalIP = InetAddress.getByAddress(new byte[]{1, 2, 3, 4}).getCanonicalHostName();
-        Assert.assertEquals(literalIP, "1.2.3.4");
+        ValueAssertions.assertValueEquals(literalIP, "1.2.3.4");
     }
 }

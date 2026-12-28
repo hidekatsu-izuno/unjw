@@ -28,6 +28,8 @@
  * @run testng ArrayManagement
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 import java.util.AbstractList;
 import java.util.Vector;
@@ -36,7 +38,6 @@ import java.util.List;
 import java.util.SplittableRandom;
 
 
-import static org.testng.Assert.*;
 
 public class ArrayManagement {
 
@@ -59,11 +60,11 @@ public class ArrayManagement {
             int oldCapacity = capacity();
             int oldModCount = modCount();
             super.ensureCapacity(minCapacity);
-            assertTrue(capacity() >= minCapacity);
+            Assertions.assertTrue(capacity() >= minCapacity);
             if (minCapacity <= oldCapacity)
-                assertEquals(capacity(), oldCapacity);
+                ValueAssertions.assertValueEquals(capacity(), oldCapacity);
             if (minCapacity > 0)
-                assertEquals(modCount(), oldModCount + 1);
+                ValueAssertions.assertValueEquals(modCount(), oldModCount + 1);
         }
     }
 
@@ -83,127 +84,127 @@ public class ArrayManagement {
         int size = list.size();
         int modCount = list.modCount();
         switch (rnd.nextInt(4)) {
-        case 0: assertTrue(list.add(Boolean.TRUE)); break;
+        case 0: Assertions.assertTrue(list.add(Boolean.TRUE)); break;
         case 1: list.add(size, Boolean.TRUE); break;
-        case 2: assertTrue(list.addAll(singletonList())); break;
-        case 3: assertTrue(list.addAll(size, singletonList())); break;
+        case 2: Assertions.assertTrue(list.addAll(singletonList())); break;
+        case 3: Assertions.assertTrue(list.addAll(size, singletonList())); break;
         default: throw new AssertionError();
         }
-        assertEquals(list.modCount(), modCount + 1);
-        assertEquals(list.size(), size + 1);
+        ValueAssertions.assertValueEquals(list.modCount(), modCount + 1);
+        ValueAssertions.assertValueEquals(list.size(), size + 1);
     }
 
     @org.junit.jupiter.api.Test public void defaultCapacity() {
         PublicVector<Object> list = new PublicVector<>();
-        assertEquals(new PublicVector<Object>().capacity(), DEFAULT_CAPACITY);
+        ValueAssertions.assertValueEquals(new PublicVector<Object>().capacity(), DEFAULT_CAPACITY);
         for (int i = 0; i < DEFAULT_CAPACITY; i++) {
             addOneElement(list);
-            assertEquals(list.capacity(), DEFAULT_CAPACITY);
+            ValueAssertions.assertValueEquals(list.capacity(), DEFAULT_CAPACITY);
         }
         addOneElement(list);
-        assertEquals(list.capacity(), newCapacity(DEFAULT_CAPACITY));
+        ValueAssertions.assertValueEquals(list.capacity(), newCapacity(DEFAULT_CAPACITY));
     }
 
     @org.junit.jupiter.api.Test public void defaultCapacityEnsureCapacity() {
         PublicVector<Object> list = new PublicVector<>();
         for (int i = 0; i <= DEFAULT_CAPACITY; i++) {
             list.ensureCapacity(i);     // no-op!
-            assertEquals(list.capacity(), DEFAULT_CAPACITY);
+            ValueAssertions.assertValueEquals(list.capacity(), DEFAULT_CAPACITY);
         }
         for (int i = 0; i < DEFAULT_CAPACITY; i++) {
             addOneElement(list);
-            assertEquals(list.capacity(), DEFAULT_CAPACITY);
+            ValueAssertions.assertValueEquals(list.capacity(), DEFAULT_CAPACITY);
         }
         addOneElement(list);
-        assertEquals(list.capacity(), newCapacity(DEFAULT_CAPACITY));
+        ValueAssertions.assertValueEquals(list.capacity(), newCapacity(DEFAULT_CAPACITY));
         {
             int capacity = list.capacity();
             list.ensureCapacity(capacity + 1);
-            assertEquals(list.capacity(), newCapacity(capacity));
+            ValueAssertions.assertValueEquals(list.capacity(), newCapacity(capacity));
         }
         {
             int capacity = list.capacity();
             list.ensureCapacity(3 * capacity);
-            assertEquals(list.capacity(), 3 * capacity);
+            ValueAssertions.assertValueEquals(list.capacity(), 3 * capacity);
         }
     }
 
     @org.junit.jupiter.api.Test public void ensureCapacityBeyondDefaultCapacity() {
         PublicVector<Object> list = new PublicVector<>();
         list.ensureCapacity(DEFAULT_CAPACITY + 1);
-        assertEquals(list.capacity(), newCapacity(DEFAULT_CAPACITY));
+        ValueAssertions.assertValueEquals(list.capacity(), newCapacity(DEFAULT_CAPACITY));
     }
 
     @org.junit.jupiter.api.Test public void explicitZeroCapacity() {
         PublicVector<Object> list = new PublicVector<>(0);
-        assertEquals(list.capacity(), 0);
+        ValueAssertions.assertValueEquals(list.capacity(), 0);
         addOneElement(list);
-        assertEquals(list.capacity(), 1);
+        ValueAssertions.assertValueEquals(list.capacity(), 1);
         addOneElement(list);
-        assertEquals(list.capacity(), 2);
+        ValueAssertions.assertValueEquals(list.capacity(), 2);
         addOneElement(list);
-        assertEquals(list.capacity(), 4);
+        ValueAssertions.assertValueEquals(list.capacity(), 4);
         addOneElement(list);
-        assertEquals(list.capacity(), 4);
+        ValueAssertions.assertValueEquals(list.capacity(), 4);
         addOneElement(list);
-        assertEquals(list.capacity(), 8);
+        ValueAssertions.assertValueEquals(list.capacity(), 8);
         addOneElement(list);
-        assertEquals(list.capacity(), 8);
+        ValueAssertions.assertValueEquals(list.capacity(), 8);
         addOneElement(list);
-        assertEquals(list.capacity(), 8);
+        ValueAssertions.assertValueEquals(list.capacity(), 8);
         list.clear();
-        assertEquals(list.capacity(), 8);
+        ValueAssertions.assertValueEquals(list.capacity(), 8);
     }
 
     @org.junit.jupiter.api.Test public void explicitZeroCapacityWithCapacityIncrement() {
         PublicVector<Object> list = new PublicVector<>(0, 2);
-        assertEquals(list.capacity(), 0);
+        ValueAssertions.assertValueEquals(list.capacity(), 0);
         addOneElement(list);
-        assertEquals(list.capacity(), 2);
+        ValueAssertions.assertValueEquals(list.capacity(), 2);
         addOneElement(list);
-        assertEquals(list.capacity(), 2);
+        ValueAssertions.assertValueEquals(list.capacity(), 2);
         addOneElement(list);
-        assertEquals(list.capacity(), 4);
+        ValueAssertions.assertValueEquals(list.capacity(), 4);
         addOneElement(list);
-        assertEquals(list.capacity(), 4);
+        ValueAssertions.assertValueEquals(list.capacity(), 4);
         addOneElement(list);
-        assertEquals(list.capacity(), 6);
+        ValueAssertions.assertValueEquals(list.capacity(), 6);
         addOneElement(list);
-        assertEquals(list.capacity(), 6);
+        ValueAssertions.assertValueEquals(list.capacity(), 6);
         addOneElement(list);
-        assertEquals(list.capacity(), 8);
+        ValueAssertions.assertValueEquals(list.capacity(), 8);
         list.clear();
-        assertEquals(list.capacity(), 8);
+        ValueAssertions.assertValueEquals(list.capacity(), 8);
     }
 
     @org.junit.jupiter.api.Test public void explicitLargeCapacity() {
         int n = DEFAULT_CAPACITY * 3;
         PublicVector<Object> list = new PublicVector<>(n);
-        assertEquals(list.capacity(), n);
+        ValueAssertions.assertValueEquals(list.capacity(), n);
         list.ensureCapacity(0);
         list.ensureCapacity(n);
         for (int i = 0; i < n; i++) addOneElement(list);
-        assertEquals(list.capacity(), n);
+        ValueAssertions.assertValueEquals(list.capacity(), n);
 
         addOneElement(list);
-        assertEquals(list.capacity(), newCapacity(n));
+        ValueAssertions.assertValueEquals(list.capacity(), newCapacity(n));
     }
 
     @org.junit.jupiter.api.Test public void explicitLargeCapacityWithCapacityIncrement() {
         int n = DEFAULT_CAPACITY * 3;
         PublicVector<Object> list = new PublicVector<>(n, 2);
-        assertEquals(list.capacity(), n);
+        ValueAssertions.assertValueEquals(list.capacity(), n);
         list.ensureCapacity(0);
         list.ensureCapacity(n);
         for (int i = 0; i < n; i++) addOneElement(list);
-        assertEquals(list.capacity(), n);
+        ValueAssertions.assertValueEquals(list.capacity(), n);
 
         addOneElement(list);
-        assertEquals(list.capacity(), n + 2);
+        ValueAssertions.assertValueEquals(list.capacity(), n + 2);
     }
 
     @org.junit.jupiter.api.Test public void emptyArraysAreNotShared() {
-        assertNotSame(new PublicVector<Object>(0).elementData(),
+        Assertions.assertNotSame(new PublicVector<Object>(0).elementData(),
                       new PublicVector<Object>(0).elementData());
     }
 
@@ -211,7 +212,7 @@ public class ArrayManagement {
         for (int capacity : new int[] { -1, Integer.MIN_VALUE }) {
             try {
                 new Vector<Object>(capacity);
-                fail("should throw");
+                Assertions.fail("should throw");
             } catch (IllegalArgumentException success) {}
         }
     }

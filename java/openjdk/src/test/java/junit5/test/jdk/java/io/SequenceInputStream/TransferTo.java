@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -39,10 +41,6 @@ import jdk.test.lib.RandomFactory;
 
 import static java.lang.String.format;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotEquals;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 /*
  * @test
@@ -72,15 +70,15 @@ public class TransferTo {
         InputStreamProvider inputStreamProvider = byteArrayInput();
 
         // tests empty input stream
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                 () -> inputStreamProvider.input().transferTo(null));
 
         // tests single-byte input stream
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                 () -> inputStreamProvider.input((byte) 1).transferTo(null));
 
         // tests dual-byte input stream
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                 () -> inputStreamProvider.input((byte) 1, (byte) 2).transferTo(null));
     }
 
@@ -136,13 +134,13 @@ public class TransferTo {
     public void testHugeStream() throws Exception {
         InputStream is1 = repeat(0, Long.MAX_VALUE);
         InputStream is2 = repeat(0, 1);
-        assertNotEquals(is1.available(), 0);
-        assertNotEquals(is2.available(), 0);
+        ValueAssertions.assertValueNotEquals(is1.available(), 0);
+        ValueAssertions.assertValueNotEquals(is2.available(), 0);
         SequenceInputStream sis = new SequenceInputStream(is1, is2);
         OutputStream nos = OutputStream.nullOutputStream();
         sis.transferTo(nos);
-        assertEquals(is1.available(), 0);
-        assertEquals(is2.available(), 0);
+        ValueAssertions.assertValueEquals(is1.available(), 0);
+        ValueAssertions.assertValueEquals(is2.available(), 0);
     }
 
     /*
@@ -200,11 +198,11 @@ public class TransferTo {
             long reported = in.transferTo(out);
             int count = inBytes.length - posIn;
 
-            assertEquals(reported, count,
+            ValueAssertions.assertValueEquals(reported, count,
                     format("reported %d bytes but should report %d", reported, count));
 
             byte[] outBytes = recorder.get().get();
-            assertTrue(Arrays.equals(inBytes, posIn, posIn + count,
+            Assertions.assertTrue(Arrays.equals(inBytes, posIn, posIn + count,
                     outBytes, posOut, posOut + count),
                     format("inBytes.length=%d, outBytes.length=%d", count, outBytes.length));
         }

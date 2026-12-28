@@ -38,6 +38,8 @@
  */
 // -Djdk.internal.httpclient.debug=true
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
@@ -82,10 +84,6 @@ import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class HttpClientClose implements HttpServerAdapters {
@@ -171,7 +169,7 @@ public class HttpClientClose implements HttpServerAdapters {
         ExchangeResult<T> assertResponseState() {
             try {
                 out.println(step + ":  Got response: " + response);
-                assertEquals(response.statusCode(), 200);
+                ValueAssertions.assertValueEquals(response.statusCode(), 200);
             } catch (AssertionError error) {
                 out.printf("%s:  Closing body due to assertion - %s", error);
                 ensureClosed(this);
@@ -212,7 +210,7 @@ public class HttpClientClose implements HttpServerAdapters {
                 bodyCF = responseCF.thenApplyAsync(HttpResponse::body, readerService)
                         .thenApply(HttpClientClose::readBody)
                         .thenApply((s) -> {
-                            assertEquals(s, MESSAGE);
+                            ValueAssertions.assertValueEquals(s, MESSAGE);
                             return s;
                         });
                 long sleep = RANDOM.nextLong(5);
@@ -224,7 +222,7 @@ public class HttpClientClose implements HttpServerAdapters {
                 bodies.add(cf);
             }
         }
-        assertTrue(toCheck.isTerminated());
+        Assertions.assertTrue(toCheck.isTerminated());
         // assert all operations eventually terminate
         CompletableFuture.allOf(bodies.toArray(new CompletableFuture<?>[0])).get();
     }
@@ -259,7 +257,7 @@ public class HttpClientClose implements HttpServerAdapters {
                 bodyCF = responseCF.thenApplyAsync(HttpResponse::body, readerService)
                         .thenApply(HttpClientClose::readBody)
                         .thenApply((s) -> {
-                            assertEquals(s, MESSAGE);
+                            ValueAssertions.assertValueEquals(s, MESSAGE);
                             return s;
                         })
                         .thenApply((s) -> {
@@ -274,7 +272,7 @@ public class HttpClientClose implements HttpServerAdapters {
                 bodyCF.get();
             }
         }
-        assertTrue(toCheck.isTerminated());
+        Assertions.assertTrue(toCheck.isTerminated());
     }
 
     // -- Infrastructure

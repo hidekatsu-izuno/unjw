@@ -32,10 +32,10 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
 import javax.smartcardio.*;
 import java.security.Permission;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestCardPermission {
@@ -91,7 +91,7 @@ public class TestCardPermission {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getInvalidActions")
     public void testInvalidActions(String actions) {
-        assertThrows(IllegalArgumentException.class, () -> new CardPermission("*", actions));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> new CardPermission("*", actions));
     }
 
     // Should return false since p2 is not a CardPermission instance
@@ -105,7 +105,7 @@ public class TestCardPermission {
             @Override public int hashCode() { return 0; }
             @Override public String getActions() { return null; }
         };
-        assertFalse(p1.implies(p2));
+        Assertions.assertFalse(p1.implies(p2));
     }
 
     // Should return false since p2 actions are not a subset of p1
@@ -113,7 +113,7 @@ public class TestCardPermission {
     public void testImpliesNotSubsetCardPermission() {
         CardPermission p1 = new CardPermission("*", "connect,reset");
         CardPermission p2 = new CardPermission("*", "transmitControl");
-        assertFalse(p1.implies(p2));
+        Assertions.assertFalse(p1.implies(p2));
     }
 
     // Should return true since p1 name is * and p2 actions are a subset of p1
@@ -121,7 +121,7 @@ public class TestCardPermission {
     public void testImpliesNameEqualsAll() {
         CardPermission p1 = new CardPermission("*", "connect,reset");
         CardPermission p2 = new CardPermission("None", "reset");
-        assertTrue(p1.implies(p2));
+        Assertions.assertTrue(p1.implies(p2));
     }
 
     // Should return true since p1 and p2 names are equal
@@ -129,7 +129,7 @@ public class TestCardPermission {
     public void testImpliesBothSameNameNotAll() {
         CardPermission p1 = new CardPermission("None", "connect,reset");
         CardPermission p2 = new CardPermission("None", "reset");
-        assertTrue(p1.implies(p2));
+        Assertions.assertTrue(p1.implies(p2));
     }
 
     // Should return false since p1 and p2 names are not equal
@@ -137,7 +137,7 @@ public class TestCardPermission {
     public void testImpliesNameNotSameNotAll() {
         CardPermission p1 = new CardPermission("None", "connect,reset");
         CardPermission p2 = new CardPermission("Other", "reset");
-        assertFalse(p1.implies(p2));
+        Assertions.assertFalse(p1.implies(p2));
     }
 
     private void testActions(String actions, String canon) throws Exception {

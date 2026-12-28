@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.LongAdder;
@@ -31,7 +33,6 @@ import java.util.Collections;
 
 
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -77,7 +78,7 @@ public class RandomTest {
         int i = 0;
         while (i < NCALLS && r.nextInt() == f)
             ++i;
-        assertTrue(i < NCALLS);
+        Assertions.assertTrue(i < NCALLS);
     }
 
     /**
@@ -90,7 +91,7 @@ public class RandomTest {
         int i = 0;
         while (i < NCALLS && r.nextLong() == f)
             ++i;
-        assertTrue(i < NCALLS);
+        Assertions.assertTrue(i < NCALLS);
     }
 
     /**
@@ -103,7 +104,7 @@ public class RandomTest {
         int i = 0;
         while (i < NCALLS && r.nextBoolean() == f)
             ++i;
-        assertTrue(i < NCALLS);
+        Assertions.assertTrue(i < NCALLS);
     }
 
     /**
@@ -116,7 +117,7 @@ public class RandomTest {
         int i = 0;
         while (i < NCALLS && r.nextFloat() == f)
             ++i;
-        assertTrue(i < NCALLS);
+        Assertions.assertTrue(i < NCALLS);
     }
 
     /**
@@ -129,7 +130,7 @@ public class RandomTest {
         int i = 0;
         while (i < NCALLS && r.nextDouble() == f)
             ++i;
-        assertTrue(i < NCALLS);
+        Assertions.assertTrue(i < NCALLS);
     }
 
     /**
@@ -142,7 +143,7 @@ public class RandomTest {
         int i = 0;
         while (i < NCALLS && r.nextGaussian() == f)
             ++i;
-        assertTrue(i < NCALLS);
+        Assertions.assertTrue(i < NCALLS);
     }
 
     /**
@@ -150,7 +151,7 @@ public class RandomTest {
      */
     @org.junit.jupiter.api.Test
     public void testNextIntBoundedNeg() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Random r = new Random();
             int f = r.nextInt(-17);
         });
@@ -166,15 +167,15 @@ public class RandomTest {
         // sample bound space across prime number increments
         for (int bound = 2; bound < MAX_INT_BOUND; bound += 524959) {
             int f = r.nextInt(bound);
-            assertTrue(0 <= f && f < bound);
+            Assertions.assertTrue(0 <= f && f < bound);
             int i = 0;
             int j;
             while (i < NCALLS &&
                    (j = r.nextInt(bound)) == f) {
-                assertTrue(0 <= j && j < bound);
+                Assertions.assertTrue(0 <= j && j < bound);
                 ++i;
             }
-            assertTrue(i < NCALLS);
+            Assertions.assertTrue(i < NCALLS);
         }
     }
 
@@ -232,8 +233,8 @@ public class RandomTest {
         assertThrowsIAE(() -> bi.accept(Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY));
     }
 
-    private void assertThrowsIAE(ThrowingRunnable r) {
-        assertThrows(IllegalArgumentException.class, r);
+    private void assertThrowsIAE(org.junit.jupiter.api.function.Executable r) {
+        Assertions.assertThrows(IllegalArgumentException.class, r);
     }
 
     /**
@@ -249,7 +250,7 @@ public class RandomTest {
             r.ints(size).forEach(x -> {
                 counter.increment();
             });
-            assertEquals(counter.sum(), size);
+            ValueAssertions.assertValueEquals(counter.sum(), size);
             size += 524959;
         }
     }
@@ -267,7 +268,7 @@ public class RandomTest {
             r.longs(size).forEach(x -> {
                 counter.increment();
             });
-            assertEquals(counter.sum(), size);
+            ValueAssertions.assertValueEquals(counter.sum(), size);
             size += 524959;
         }
     }
@@ -285,7 +286,7 @@ public class RandomTest {
             r.doubles(size).forEach(x -> {
                 counter.increment();
             });
-            assertEquals(counter.sum(), size);
+            ValueAssertions.assertValueEquals(counter.sum(), size);
             size += 524959;
         }
     }
@@ -308,7 +309,7 @@ public class RandomTest {
                         });
             }
         }
-        assertEquals(fails.get(), 0);
+        ValueAssertions.assertValueEquals(fails.get(), 0);
     }
 
     /**
@@ -329,7 +330,7 @@ public class RandomTest {
                         });
             }
         }
-        assertEquals(fails.get(), 0);
+        ValueAssertions.assertValueEquals(fails.get(), 0);
     }
 
     /**
@@ -350,7 +351,7 @@ public class RandomTest {
                         });
             }
         }
-        assertEquals(fails.get(), 0);
+        ValueAssertions.assertValueEquals(fails.get(), 0);
     }
 
     /**
@@ -364,7 +365,7 @@ public class RandomTest {
         r.ints().limit(size).parallel().forEach(x -> {
             counter.increment();
         });
-        assertEquals(counter.sum(), size);
+        ValueAssertions.assertValueEquals(counter.sum(), size);
     }
 
     /**
@@ -378,7 +379,7 @@ public class RandomTest {
         r.longs().limit(size).parallel().forEach(x -> {
             counter.increment();
         });
-        assertEquals(counter.sum(), size);
+        ValueAssertions.assertValueEquals(counter.sum(), size);
     }
 
     /**
@@ -392,7 +393,7 @@ public class RandomTest {
         r.doubles().limit(size).parallel().forEach(x -> {
             counter.increment();
         });
-        assertEquals(counter.sum(), size);
+        ValueAssertions.assertValueEquals(counter.sum(), size);
     }
 
     /**
@@ -406,7 +407,7 @@ public class RandomTest {
         r.ints().limit(size).forEach(x -> {
             counter.increment();
         });
-        assertEquals(counter.sum(), size);
+        ValueAssertions.assertValueEquals(counter.sum(), size);
     }
 
     /**
@@ -420,7 +421,7 @@ public class RandomTest {
         r.longs().limit(size).forEach(x -> {
             counter.increment();
         });
-        assertEquals(counter.sum(), size);
+        ValueAssertions.assertValueEquals(counter.sum(), size);
     }
 
     /**
@@ -434,7 +435,7 @@ public class RandomTest {
         r.doubles().limit(size).forEach(x -> {
             counter.increment();
         });
-        assertEquals(counter.sum(), size);
+        ValueAssertions.assertValueEquals(counter.sum(), size);
     }
 
     /**
@@ -453,7 +454,7 @@ public class RandomTest {
 
         Collections.shuffle(listCopy, random);
 
-        assertFalse(listCopy.equals(listTest));
+        Assertions.assertFalse(listCopy.equals(listTest));
     }
 
     /**
@@ -468,7 +469,7 @@ public class RandomTest {
         // we wrap the same instance again
         final Random randomInstanceCopy = Random.from(randomInstance);
 
-        assertSame(randomInstance, randomInstanceCopy);
+        Assertions.assertSame(randomInstance, randomInstanceCopy);
     }
 
     private int delegationCount;
@@ -515,7 +516,7 @@ public class RandomTest {
         r.nextFloat();  // not implemented in RandomGen, does not count
         r.nextDouble(1_000.0);
         r.nextDouble();  // not implemented in RandomGen, does not count
-        assertEquals(delegationCount, 3);
+        ValueAssertions.assertValueEquals(delegationCount, 3);
     }
 
 }

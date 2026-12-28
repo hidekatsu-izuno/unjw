@@ -37,9 +37,9 @@ package compiler.unsafe;
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 
-import static org.testng.Assert.*;
 
 public class SunMiscUnsafeAccessTestObject {
     static final int ITERS = Integer.getInteger("iters", 1);
@@ -138,21 +138,21 @@ public class SunMiscUnsafeAccessTestObject {
         {
             UNSAFE.putObject(base, offset, "foo");
             Object x = UNSAFE.getObject(base, offset);
-            assertEquals(x, "foo", "set Object value");
+            ValueAssertions.assertValueEquals(x, "foo", "set Object value");
         }
 
         // Volatile
         {
             UNSAFE.putObjectVolatile(base, offset, "bar");
             Object x = UNSAFE.getObjectVolatile(base, offset);
-            assertEquals(x, "bar", "putVolatile Object value");
+            ValueAssertions.assertValueEquals(x, "bar", "putVolatile Object value");
         }
 
         // Lazy
         {
             UNSAFE.putOrderedObject(base, offset, "foo");
             Object x = UNSAFE.getObjectVolatile(base, offset);
-            assertEquals(x, "foo", "putRelease Object value");
+            ValueAssertions.assertValueEquals(x, "foo", "putRelease Object value");
         }
 
 
@@ -162,16 +162,16 @@ public class SunMiscUnsafeAccessTestObject {
         // Compare
         {
             boolean r = UNSAFE.compareAndSwapObject(base, offset, "foo", "bar");
-            assertEquals(r, true, "success compareAndSwap Object");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSwap Object");
             Object x = UNSAFE.getObject(base, offset);
-            assertEquals(x, "bar", "success compareAndSwap Object value");
+            ValueAssertions.assertValueEquals(x, "bar", "success compareAndSwap Object value");
         }
 
         {
             boolean r = UNSAFE.compareAndSwapObject(base, offset, "foo", "baz");
-            assertEquals(r, false, "failing compareAndSwap Object");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSwap Object");
             Object x = UNSAFE.getObject(base, offset);
-            assertEquals(x, "bar", "failing compareAndSwap Object value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing compareAndSwap Object value");
         }
 
         UNSAFE.putObject(base, offset, "bar");
@@ -179,9 +179,9 @@ public class SunMiscUnsafeAccessTestObject {
         // Compare set and get
         {
             Object o = UNSAFE.getAndSetObject(base, offset, "foo");
-            assertEquals(o, "bar", "getAndSet Object");
+            ValueAssertions.assertValueEquals(o, "bar", "getAndSet Object");
             Object x = UNSAFE.getObject(base, offset);
-            assertEquals(x, "foo", "getAndSet Object value");
+            ValueAssertions.assertValueEquals(x, "foo", "getAndSet Object value");
         }
 
     }

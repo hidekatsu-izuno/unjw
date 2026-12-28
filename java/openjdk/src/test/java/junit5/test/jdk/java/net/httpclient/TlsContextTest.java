@@ -21,6 +21,7 @@
  * questions.
  */
 
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -43,7 +44,6 @@ import static java.net.http.HttpClient.Version;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.net.http.HttpResponse.BodyHandlers.ofString;
-import static org.testng.Assert.assertEquals;
 import jdk.test.lib.security.SecurityUtils;
 
 /*
@@ -121,9 +121,9 @@ public class TlsContextTest implements HttpServerAdapters {
         Version version = response.version();
         out.println("Got Body " + response.body());
         out.println("The protocol negotiated is :" + protocol);
-        assertEquals(statusCode, 200);
-        assertEquals(protocol, expectedProtocol);
-        assertEquals(version, expectedProtocol.equals("TLSv1.1") ? HTTP_1_1 : HTTP_2);
+        ValueAssertions.assertValueEquals(statusCode, 200);
+        ValueAssertions.assertValueEquals(protocol, expectedProtocol);
+        ValueAssertions.assertValueEquals(version, expectedProtocol.equals("TLSv1.1") ? HTTP_1_1 : HTTP_2);
     }
 
     @org.junit.jupiter.api.AfterAll

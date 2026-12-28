@@ -21,6 +21,7 @@
  * questions.
  */
 
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -30,7 +31,6 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.Formatter;
 import java.util.Locale;
-import org.testng.Assert;
 
 
 
@@ -89,7 +89,7 @@ public class EncodingTest {
             String csn, Charset charset) throws Exception {
         format(getFormatter(type, file1.getPath(), csn, null));
         format(getFormatter(type, file2.getPath(), null, charset));
-        Assert.assertEquals(Files.readAllLines(Paths.get(file1.getPath()), charset),
+        ValueAssertions.assertValueEquals(Files.readAllLines(Paths.get(file1.getPath()), charset),
                 Files.readAllLines(Paths.get(file2.getPath()), charset));
     }
 

@@ -29,6 +29,8 @@
  * @run testng ClassesTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -51,8 +53,6 @@ import static jdk.jshell.Snippet.Status.REJECTED;
 import static jdk.jshell.Snippet.Status.OVERWRITTEN;
 import static jdk.jshell.Snippet.Status.NONEXISTENT;
 import static jdk.jshell.Snippet.SubKind.*;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -232,10 +232,10 @@ public class ClassesTest extends KullaTesting {
             diags = diagsB;
         } else {
             diags = diagsA;
-            assertTrue(diagsB.isEmpty());
+            Assertions.assertTrue(diagsB.isEmpty());
         }
-        assertEquals(diags.size(), 1, "Expected one error");
-        assertEquals(diags.get(0).getCode(), "compiler.err.cyclic.inheritance", "Expected cyclic inheritance error");
+        ValueAssertions.assertValueEquals(diags.size(), 1, "Expected one error");
+        ValueAssertions.assertValueEquals(diags.get(0).getCode(), "compiler.err.cyclic.inheritance", "Expected cyclic inheritance error");
         assertActiveKeys();
     }
 
@@ -333,17 +333,17 @@ public class ClassesTest extends KullaTesting {
     @org.junit.jupiter.api.Test
     public void testInnerClassesCrash1() {
         assertEval("class A { class B extends A {} B getB() { return new B();} }");
-        assertEquals(varKey(assertEval("A a = new A();")).name(), "a");
+        ValueAssertions.assertValueEquals(varKey(assertEval("A a = new A();")).name(), "a");
         VarSnippet variableKey = varKey(assertEval("a.getB();"));
-        assertEquals(variableKey.typeName(), "A.B");
+        ValueAssertions.assertValueEquals(variableKey.typeName(), "A.B");
     }
 
     @org.junit.jupiter.api.Test
     public void testInnerClassesCrash2() {
         assertEval("class A { interface I1 extends I2 {} interface I2 {} I1 x; }");
-        assertEquals(varKey(assertEval("A a = new A();")).name(), "a");
+        ValueAssertions.assertValueEquals(varKey(assertEval("A a = new A();")).name(), "a");
         VarSnippet variableKey = varKey(assertEval("a.x;"));
-        assertEquals(variableKey.typeName(), "A.I1");
+        ValueAssertions.assertValueEquals(variableKey.typeName(), "A.I1");
     }
 
     @org.junit.jupiter.api.Test

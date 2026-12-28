@@ -28,6 +28,8 @@
  * @run testng/othervm ClassDataTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
@@ -60,7 +62,6 @@ import java.util.stream.Stream;
 import static java.lang.classfile.ClassFile.*;
 import static java.lang.constant.ConstantDescs.*;
 import static java.lang.invoke.MethodHandles.Lookup.*;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ClassDataTest {
@@ -70,13 +71,13 @@ public class ClassDataTest {
     @org.junit.jupiter.api.Test
     public void testOriginalAccess() throws IllegalAccessException {
         Lookup lookup = hiddenClass(20);
-        assertTrue(lookup.hasFullPrivilegeAccess());
+        Assertions.assertTrue(lookup.hasFullPrivilegeAccess());
 
         int value = MethodHandles.classData(lookup, "_", int.class);
-        assertEquals(value, 20);
+        ValueAssertions.assertValueEquals(value, 20);
 
         Integer i = MethodHandles.classData(lookup, "_", Integer.class);
-        assertEquals(i.intValue(), 20);
+        ValueAssertions.assertValueEquals(i.intValue(), 20);
     }
 
     /*
@@ -84,7 +85,7 @@ public class ClassDataTest {
      */
     @org.junit.jupiter.api.Test
     public void noClassData() throws IllegalAccessException {
-        assertNull(MethodHandles.classData(LOOKUP, "_", Object.class));
+        Assertions.assertNull(MethodHandles.classData(LOOKUP, "_", Object.class));
     }
 
     
@@ -104,17 +105,17 @@ public class ClassDataTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("teleportedLookup")
     public void illegalAccess(Lookup lookup, int access) throws IllegalAccessException {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalAccessException.class, () -> {
+        Assertions.assertThrows(IllegalAccessException.class, () -> {
             int lookupModes = lookup.lookupModes();
-            assertTrue((lookupModes & ORIGINAL) == 0);
-            assertEquals(lookupModes, access);
+            Assertions.assertTrue((lookupModes & ORIGINAL) == 0);
+            ValueAssertions.assertValueEquals(lookupModes, access);
             MethodHandles.classData(lookup, "_", int.class);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void incorrectType() throws IllegalAccessException {
-        org.junit.jupiter.api.Assertions.assertThrows(ClassCastException.class, () -> {
+        Assertions.assertThrows(ClassCastException.class, () -> {
             Lookup lookup = hiddenClass(20);
             MethodHandles.classData(lookup, "_", Long.class);
         });
@@ -122,7 +123,7 @@ public class ClassDataTest {
 
     @org.junit.jupiter.api.Test
     public void invalidIndex() throws IllegalAccessException {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             Lookup lookup = hiddenClass(List.of());
             MethodHandles.classDataAt(lookup, "_", Object.class, 0);
         });
@@ -130,7 +131,7 @@ public class ClassDataTest {
 
     @org.junit.jupiter.api.Test
     public void unboxNull() throws IllegalAccessException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             List<Integer> list = new ArrayList<>();
             list.add(null);
             Lookup lookup = hiddenClass(list);
@@ -143,7 +144,7 @@ public class ClassDataTest {
         List<Object> list = new ArrayList<>();
         list.add(null);
         Lookup lookup = hiddenClass(list);
-        assertTrue(MethodHandles.classDataAt(lookup, "_", Object.class, 0) == null);
+        Assertions.assertTrue(MethodHandles.classDataAt(lookup, "_", Object.class, 0) == null);
     }
 
     @org.junit.jupiter.api.Test
@@ -152,7 +153,7 @@ public class ClassDataTest {
         byte[] bytes = builder.classData(ACC_PUBLIC|ACC_STATIC, int.class).build();
         Lookup lookup = LOOKUP.defineHiddenClassWithClassData(bytes, 100, true);
         int value = MethodHandles.classData(lookup, "_", int.class);
-        assertEquals(value, 100);
+        ValueAssertions.assertValueEquals(value, 100);
         // call through condy
         assertClassData(lookup, 100);
     }
@@ -163,7 +164,7 @@ public class ClassDataTest {
         byte[] bytes = builder.classData(ACC_PUBLIC|ACC_STATIC, float.class).build();
         Lookup lookup = LOOKUP.defineHiddenClassWithClassData(bytes, 0.1234f, true);
         float value = MethodHandles.classData(lookup, "_", float.class);
-        assertEquals(value, 0.1234f);
+        ValueAssertions.assertValueEquals(value, 0.1234f);
         // call through condy
         assertClassData(lookup, 0.1234f);
     }
@@ -175,7 +176,7 @@ public class ClassDataTest {
         byte[] bytes = builder.classData(ACC_PUBLIC|ACC_STATIC, Class.class).build();
         Lookup lookup = LOOKUP.defineHiddenClassWithClassData(bytes, hc, true);
         Class<?> value = MethodHandles.classData(lookup, "_", Class.class);
-        assertEquals(value, hc);
+        ValueAssertions.assertValueEquals(value, hc);
         // call through condy
         assertClassData(lookup, hc);
     }
@@ -191,7 +192,7 @@ public class ClassDataTest {
         colors[0] = "black";
         // it will get back the modified class data
         String[] value = MethodHandles.classData(lookup, "_", String[].class);
-        assertEquals(value, colors);
+        ValueAssertions.assertValueEquals(value, colors);
         // even call through condy as it's not a constant
         assertClassData(lookup, colors);
     }
@@ -204,7 +205,7 @@ public class ClassDataTest {
         int expected = 102;  // element at index=2
         Lookup lookup = LOOKUP.defineHiddenClassWithClassData(bytes, cd, true);
         int value = MethodHandles.classDataAt(lookup, "_", int.class, 2);
-        assertEquals(value, expected);
+        ValueAssertions.assertValueEquals(value, expected);
         // call through condy
         assertClassData(lookup, expected);
     }
@@ -218,7 +219,7 @@ public class ClassDataTest {
         int expected = 101;  // element at index=1
         Lookup lookup = LOOKUP.defineHiddenClassWithClassData(bytes, cd, true);
         int value = MethodHandles.classDataAt(lookup, "_", int.class, 1);
-        assertEquals(value, expected);
+        ValueAssertions.assertValueEquals(value, expected);
         // call through condy
         assertClassData(lookup, expected);
     }
@@ -252,7 +253,7 @@ public class ClassDataTest {
         Class<?> hc = hcLookup.lookupClass();
         Lookup lookup = LOOKUP.defineHiddenClassWithClassData(bytes, hc, true);
         Class<?> value = MethodHandles.classData(lookup, "_", Class.class);
-        assertEquals(value, hc);
+        ValueAssertions.assertValueEquals(value, hc);
         // call through condy
         Class<?> c = lookup.lookupClass();
         assertClassData(lookup, c.newInstance(), hc);
@@ -267,7 +268,7 @@ public class ClassDataTest {
         int expected = 102;  // element at index=2
         Lookup lookup = LOOKUP.defineHiddenClassWithClassData(bytes, cd, true);
         int value = MethodHandles.classDataAt(lookup, "_", int.class, 2);
-        assertEquals(value, expected);
+        ValueAssertions.assertValueEquals(value, expected);
         // call through condy
         Class<?> c = lookup.lookupClass();
         assertClassData(lookup, c.newInstance() ,expected);
@@ -295,13 +296,13 @@ public class ClassDataTest {
         Class<?> c = lookup.lookupClass();
         assertClassData(lookup, c.newInstance(), mtype);
         // modify the class data
-        assertTrue(cd.remove(0) == mtype);
+        Assertions.assertTrue(cd.remove(0) == mtype);
         cd.add(0,  MethodType.methodType(void.class));
         MethodType newMType = cd.get(0);
         // loading the element using condy returns the original value
         assertClassData(lookup, c.newInstance(), mtype);
         // direct invocation of MethodHandles.classDataAt returns the modified value
-        assertEquals(MethodHandles.classDataAt(lookup, "_", MethodType.class, 0), newMType);
+        ValueAssertions.assertValueEquals(MethodHandles.classDataAt(lookup, "_", MethodType.class, 0), newMType);
     }
 
     // helper method to extract from a class data map
@@ -337,16 +338,16 @@ public class ClassDataTest {
         Class<?> c = lookup.lookupClass();
         Method m = c.getMethod("getClass");
         Class<?> v = (Class<?>)m.invoke(null);
-        assertEquals(hc, v);
+        ValueAssertions.assertValueEquals(hc, v);
 
         Method m1 = c.getMethod("getMethod");
         MethodHandle v1 = (MethodHandle) m1.invoke(null);
-        assertEquals(mh, v1);
+        ValueAssertions.assertValueEquals(mh, v1);
     }
 
     @org.junit.jupiter.api.Test
     public void nonDefaultName() throws ReflectiveOperationException {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ClassByteBuilder builder = new ClassByteBuilder("nonDefaultName");
             byte[] bytes = builder.classData(ACC_PUBLIC|ACC_STATIC, Class.class)
                                   .build();
@@ -444,7 +445,7 @@ public class ClassDataTest {
         Class<?> c = lookup.lookupClass();
         Method m = c.getMethod("classData");
         int v = (int) m.invoke(null);
-        assertEquals(value, v);
+        ValueAssertions.assertValueEquals(value, v);
     }
 
     /*
@@ -455,7 +456,7 @@ public class ClassDataTest {
         Class<?> c = lookup.lookupClass();
         Method m = c.getMethod("classData");
         int v = (int) m.invoke(o);
-        assertEquals(value, v);
+        ValueAssertions.assertValueEquals(value, v);
     }
 
     /*
@@ -466,7 +467,7 @@ public class ClassDataTest {
         Class<?> c = lookup.lookupClass();
         Method m = c.getMethod("classData");
         float v = (float) m.invoke(null);
-        assertEquals(value, v);
+        ValueAssertions.assertValueEquals(value, v);
     }
 
     /*
@@ -477,7 +478,7 @@ public class ClassDataTest {
         Class<?> c = lookup.lookupClass();
         Method m = c.getMethod("classData");
         Class<?> v = (Class<?>)m.invoke(null);
-        assertEquals(value, v);
+        ValueAssertions.assertValueEquals(value, v);
     }
 
     /*
@@ -488,7 +489,7 @@ public class ClassDataTest {
         Class<?> c = lookup.lookupClass();
         Method m = c.getMethod("classData");
         Object v = m.invoke(o);
-        assertEquals(value, v);
+        ValueAssertions.assertValueEquals(value, v);
     }
 
     /*
@@ -499,7 +500,7 @@ public class ClassDataTest {
         Class<?> c = lookup.lookupClass();
         Method m = c.getMethod("classData");
         Object v = m.invoke(null);
-        assertEquals(value, v);
+        ValueAssertions.assertValueEquals(value, v);
     }
 
     /*
@@ -510,7 +511,7 @@ public class ClassDataTest {
         Class<?> c = lookup.lookupClass();
         Method m = c.getMethod("classData");
         Object v = m.invoke(o);
-        assertEquals(value, v);
+        ValueAssertions.assertValueEquals(value, v);
     }
 }
 

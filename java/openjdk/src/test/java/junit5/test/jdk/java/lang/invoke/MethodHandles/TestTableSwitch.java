@@ -29,6 +29,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import javax.management.ObjectName;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -38,7 +40,6 @@ import java.util.List;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestTableSwitch {
@@ -127,7 +128,7 @@ public class TestTableSwitch {
     }
 
     private static void check(List<Object> testValues, Object[] collectedValues) {
-        assertEquals(collectedValues, testValues.toArray());
+        ValueAssertions.assertValueEquals(collectedValues, testValues.toArray());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -160,19 +161,19 @@ public class TestTableSwitch {
             testArguments.add(testValue(additionalType));
         }
 
-        assertEquals(mhSwitch.invokeWithArguments(testArguments(-1, testArguments)), defaultReturnValue);
+        ValueAssertions.assertValueEquals(mhSwitch.invokeWithArguments(testArguments(-1, testArguments)), defaultReturnValue);
 
         for (int i = 0; i < numCases; i++) {
-            assertEquals(mhSwitch.invokeWithArguments(testArguments(i, testArguments)), returnValues[i]);
+            ValueAssertions.assertValueEquals(mhSwitch.invokeWithArguments(testArguments(i, testArguments)), returnValues[i]);
         }
 
-        assertEquals(mhSwitch.invokeWithArguments(testArguments(numCases, testArguments)), defaultReturnValue);
+        ValueAssertions.assertValueEquals(mhSwitch.invokeWithArguments(testArguments(numCases, testArguments)), defaultReturnValue);
     }
 
     @org.junit.jupiter.api.Test
     public void testVoidHandles() throws Throwable {
         IntFunction<MethodHandle> makeTestCase = expectedIndex -> {
-            IntConsumer test = actualIndex -> assertEquals(actualIndex, expectedIndex);
+            IntConsumer test = actualIndex -> ValueAssertions.assertValueEquals(actualIndex, expectedIndex);
             return MH_IntConsumer_accept.bindTo(test);
         };
 
@@ -191,14 +192,14 @@ public class TestTableSwitch {
 
     @org.junit.jupiter.api.Test
     public void testNullDefaultHandle() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             MethodHandles.tableSwitch(null, simpleTestCase("test"));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testNullCases() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             MethodHandle[] cases = null;
             MethodHandles.tableSwitch(simpleTestCase("default"), cases);
         });
@@ -206,21 +207,21 @@ public class TestTableSwitch {
 
     @org.junit.jupiter.api.Test
     public void testNullCase() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             MethodHandles.tableSwitch(simpleTestCase("default"), simpleTestCase("case"), null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testNotEnoughCases() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.tableSwitch(simpleTestCase("default"));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testNotEnoughParameters() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandle empty = MethodHandles.empty(MethodType.methodType(void.class));
             MethodHandles.tableSwitch(empty, empty, empty);
         });
@@ -228,7 +229,7 @@ public class TestTableSwitch {
 
     @org.junit.jupiter.api.Test
     public void testNoLeadingIntParameter() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandle empty = MethodHandles.empty(MethodType.methodType(void.class, double.class));
             MethodHandles.tableSwitch(empty, empty, empty);
         });
@@ -236,7 +237,7 @@ public class TestTableSwitch {
 
     @org.junit.jupiter.api.Test
     public void testWrongCaseType() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             // doesn't return a String
             MethodHandle wrongType = MethodHandles.empty(MethodType.methodType(void.class, int.class));
             MethodHandles.tableSwitch(simpleTestCase("default"), simpleTestCase("case"), wrongType);

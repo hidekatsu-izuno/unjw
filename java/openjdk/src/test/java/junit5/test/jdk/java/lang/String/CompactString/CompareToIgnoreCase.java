@@ -24,7 +24,6 @@
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -81,7 +80,7 @@ public class CompareToIgnoreCase extends CompactString {
         map.get(str)
                 .forEach(
                         (source, data) -> {
-                            assertEquals(
+                            openjdk.ValueAssertions.assertValueEquals(
                                     data.compareToIgnoreCase(anotherString),
                                     expected,
                                     String.format(

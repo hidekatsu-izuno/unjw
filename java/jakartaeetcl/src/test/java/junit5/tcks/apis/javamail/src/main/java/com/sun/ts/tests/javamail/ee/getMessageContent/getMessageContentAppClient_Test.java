@@ -30,7 +30,6 @@ import org.jboss.shrinkwrap.api.spec.JavaArchive;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import com.sun.ts.lib.harness.Status;
 
 import tck.arquillian.porting.lib.spi.TestArchiveProcessor;
 import tck.arquillian.protocol.common.TargetVehicle;
@@ -78,11 +77,6 @@ public class getMessageContentAppClient_Test extends getMessageContent_Test {
 	};
 	
 
-  public static void main(String[] args) {
-    getMessageContentAppClient_Test theTests = new getMessageContentAppClient_Test();
-    Status s = theTests.run(args, System.out, System.err);
-    s.exit();
-  }
 
   /*
    * @testName: test1

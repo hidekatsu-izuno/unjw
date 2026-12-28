@@ -32,6 +32,8 @@
  * @summary Basic tests for java.lang.ModuleLayer
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.module.Configuration;
 import java.lang.module.ModuleDescriptor;
 import java.lang.module.ModuleDescriptor.Requires;
@@ -47,7 +49,6 @@ import jdk.internal.access.SharedSecrets;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -69,17 +70,17 @@ public class BasicLayerTest {
     public void testEmpty() {
         ModuleLayer emptyLayer = ModuleLayer.empty();
 
-        assertTrue(emptyLayer.parents().isEmpty());
+        Assertions.assertTrue(emptyLayer.parents().isEmpty());
 
-        assertTrue(emptyLayer.configuration() == Configuration.empty());
+        Assertions.assertTrue(emptyLayer.configuration() == Configuration.empty());
 
-        assertTrue(emptyLayer.modules().isEmpty());
+        Assertions.assertTrue(emptyLayer.modules().isEmpty());
 
-        assertFalse(emptyLayer.findModule("java.base").isPresent());
+        Assertions.assertFalse(emptyLayer.findModule("java.base").isPresent());
 
         try {
             emptyLayer.findLoader("java.base");
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (IllegalArgumentException expected) { }
     }
 
@@ -93,7 +94,7 @@ public class BasicLayerTest {
 
         // configuration
         Configuration cf = bootLayer.configuration();
-        assertTrue(cf.findModule("java.base").get()
+        Assertions.assertTrue(cf.findModule("java.base").get()
                 .reference()
                 .descriptor()
                 .exports()
@@ -102,21 +103,21 @@ public class BasicLayerTest {
 
         // modules
         Set<Module> modules = bootLayer.modules();
-        assertTrue(modules.contains(Object.class.getModule()));
+        Assertions.assertTrue(modules.contains(Object.class.getModule()));
         int count = (int) modules.stream().map(Module::getName).count();
-        assertEquals(count, modules.size()); // module names are unique
+        ValueAssertions.assertValueEquals(count, modules.size()); // module names are unique
 
         // findModule
         Module base = Object.class.getModule();
-        assertTrue(bootLayer.findModule("java.base").get() == base);
-        assertTrue(base.getLayer() == bootLayer);
+        Assertions.assertTrue(bootLayer.findModule("java.base").get() == base);
+        Assertions.assertTrue(base.getLayer() == bootLayer);
 
         // findLoader
-        assertTrue(bootLayer.findLoader("java.base") == null);
+        Assertions.assertTrue(bootLayer.findLoader("java.base") == null);
 
         // parents
-        assertTrue(bootLayer.parents().size() == 1);
-        assertTrue(bootLayer.parents().get(0) == ModuleLayer.empty());
+        Assertions.assertTrue(bootLayer.parents().size() == 1);
+        Assertions.assertTrue(bootLayer.parents().get(0) == ModuleLayer.empty());
     }
 
 
@@ -154,49 +155,49 @@ public class BasicLayerTest {
         ModuleLayer layer = ModuleLayer.empty().defineModules(cf, map::get);
 
         // configuration
-        assertTrue(layer.configuration() == cf);
-        assertTrue(layer.configuration().modules().size() == 3);
+        Assertions.assertTrue(layer.configuration() == cf);
+        Assertions.assertTrue(layer.configuration().modules().size() == 3);
 
         // modules
         Set<Module> modules = layer.modules();
-        assertTrue(modules.size() == 3);
+        Assertions.assertTrue(modules.size() == 3);
         Set<String> names = modules.stream()
             .map(Module::getName)
             .collect(Collectors.toSet());
-        assertTrue(names.contains("m1"));
-        assertTrue(names.contains("m2"));
-        assertTrue(names.contains("m3"));
+        Assertions.assertTrue(names.contains("m1"));
+        Assertions.assertTrue(names.contains("m2"));
+        Assertions.assertTrue(names.contains("m3"));
 
         // findModule
         Module m1 = layer.findModule("m1").get();
         Module m2 = layer.findModule("m2").get();
         Module m3 = layer.findModule("m3").get();
-        assertEquals(m1.getName(), "m1");
-        assertEquals(m2.getName(), "m2");
-        assertEquals(m3.getName(), "m3");
-        assertTrue(m1.getDescriptor() == descriptor1);
-        assertTrue(m2.getDescriptor() == descriptor2);
-        assertTrue(m3.getDescriptor() == descriptor3);
-        assertTrue(m1.getLayer() == layer);
-        assertTrue(m2.getLayer() == layer);
-        assertTrue(m3.getLayer() == layer);
-        assertTrue(modules.contains(m1));
-        assertTrue(modules.contains(m2));
-        assertTrue(modules.contains(m3));
-        assertFalse(layer.findModule("godot").isPresent());
+        ValueAssertions.assertValueEquals(m1.getName(), "m1");
+        ValueAssertions.assertValueEquals(m2.getName(), "m2");
+        ValueAssertions.assertValueEquals(m3.getName(), "m3");
+        Assertions.assertTrue(m1.getDescriptor() == descriptor1);
+        Assertions.assertTrue(m2.getDescriptor() == descriptor2);
+        Assertions.assertTrue(m3.getDescriptor() == descriptor3);
+        Assertions.assertTrue(m1.getLayer() == layer);
+        Assertions.assertTrue(m2.getLayer() == layer);
+        Assertions.assertTrue(m3.getLayer() == layer);
+        Assertions.assertTrue(modules.contains(m1));
+        Assertions.assertTrue(modules.contains(m2));
+        Assertions.assertTrue(modules.contains(m3));
+        Assertions.assertFalse(layer.findModule("godot").isPresent());
 
         // findLoader
-        assertTrue(layer.findLoader("m1") == loader1);
-        assertTrue(layer.findLoader("m2") == loader2);
-        assertTrue(layer.findLoader("m3") == loader3);
+        Assertions.assertTrue(layer.findLoader("m1") == loader1);
+        Assertions.assertTrue(layer.findLoader("m2") == loader2);
+        Assertions.assertTrue(layer.findLoader("m3") == loader3);
         try {
             ClassLoader loader = layer.findLoader("godot");
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (IllegalArgumentException ignore) { }
 
         // parents
-        assertTrue(layer.parents().size() == 1);
-        assertTrue(layer.parents().get(0) == ModuleLayer.empty());
+        Assertions.assertTrue(layer.parents().size() == 1);
+        Assertions.assertTrue(layer.parents().get(0) == ModuleLayer.empty());
     }
 
 
@@ -226,40 +227,40 @@ public class BasicLayerTest {
         ModuleLayer layer = ModuleLayer.boot().defineModules(cf, mn -> loader);
 
         // configuration
-        assertTrue(layer.configuration() == cf);
-        assertTrue(layer.configuration().modules().size() == 2);
+        Assertions.assertTrue(layer.configuration() == cf);
+        Assertions.assertTrue(layer.configuration().modules().size() == 2);
 
         // modules
         Set<Module> modules = layer.modules();
-        assertTrue(modules.size() == 2);
+        Assertions.assertTrue(modules.size() == 2);
         Set<String> names = modules.stream()
             .map(Module::getName)
             .collect(Collectors.toSet());
-        assertTrue(names.contains("m1"));
-        assertTrue(names.contains("m2"));
+        Assertions.assertTrue(names.contains("m1"));
+        Assertions.assertTrue(names.contains("m2"));
 
         // findModule
         Module m1 = layer.findModule("m1").get();
         Module m2 = layer.findModule("m2").get();
-        assertEquals(m1.getName(), "m1");
-        assertEquals(m2.getName(), "m2");
-        assertTrue(m1.getDescriptor() == descriptor1);
-        assertTrue(m2.getDescriptor() == descriptor2);
-        assertTrue(m1.getLayer() == layer);
-        assertTrue(m2.getLayer() == layer);
-        assertTrue(modules.contains(m1));
-        assertTrue(modules.contains(m2));
-        assertTrue(layer.findModule("java.base").get() == Object.class.getModule());
-        assertFalse(layer.findModule("godot").isPresent());
+        ValueAssertions.assertValueEquals(m1.getName(), "m1");
+        ValueAssertions.assertValueEquals(m2.getName(), "m2");
+        Assertions.assertTrue(m1.getDescriptor() == descriptor1);
+        Assertions.assertTrue(m2.getDescriptor() == descriptor2);
+        Assertions.assertTrue(m1.getLayer() == layer);
+        Assertions.assertTrue(m2.getLayer() == layer);
+        Assertions.assertTrue(modules.contains(m1));
+        Assertions.assertTrue(modules.contains(m2));
+        Assertions.assertTrue(layer.findModule("java.base").get() == Object.class.getModule());
+        Assertions.assertFalse(layer.findModule("godot").isPresent());
 
         // findLoader
-        assertTrue(layer.findLoader("m1") == loader);
-        assertTrue(layer.findLoader("m2") == loader);
-        assertTrue(layer.findLoader("java.base") == null);
+        Assertions.assertTrue(layer.findLoader("m1") == loader);
+        Assertions.assertTrue(layer.findLoader("m2") == loader);
+        Assertions.assertTrue(layer.findLoader("java.base") == null);
 
         // parents
-        assertTrue(layer.parents().size() == 1);
-        assertTrue(layer.parents().get(0) == ModuleLayer.boot());
+        Assertions.assertTrue(layer.parents().size() == 1);
+        Assertions.assertTrue(layer.parents().get(0) == ModuleLayer.boot());
     }
 
 
@@ -282,7 +283,7 @@ public class BasicLayerTest {
             = ModuleUtils.finderOf(descriptor1, descriptor2);
 
         Configuration cf = resolve(finder, "m1");
-        assertTrue(cf.modules().size() == 2);
+        Assertions.assertTrue(cf.modules().size() == 2);
 
         // one loader per module, should be okay
         ModuleLayer.empty().defineModules(cf, mn -> new ClassLoader() { });
@@ -291,7 +292,7 @@ public class BasicLayerTest {
         try {
             ClassLoader loader = new ClassLoader() { };
             ModuleLayer.empty().defineModules(cf, mn -> loader);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (LayerInstantiationException expected) { }
     }
 
@@ -326,7 +327,7 @@ public class BasicLayerTest {
                                    descriptor4);
 
         Configuration cf = resolve(finder, "m1", "m3");
-        assertTrue(cf.modules().size() == 4);
+        Assertions.assertTrue(cf.modules().size() == 4);
 
         // one loader per module
         ModuleLayer.empty().defineModules(cf, mn -> new ClassLoader() { });
@@ -345,7 +346,7 @@ public class BasicLayerTest {
         try {
             ClassLoader loader = new ClassLoader() { };
             ModuleLayer.empty().defineModules(cf, mn -> loader);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (LayerInstantiationException expected) { }
     }
 
@@ -360,7 +361,7 @@ public class BasicLayerTest {
 
         // check assumption that java.base contains sun.launcher
         ModuleDescriptor base = Object.class.getModule().getDescriptor();
-        assertTrue(base.packages().contains("sun.launcher"));
+        Assertions.assertTrue(base.packages().contains("sun.launcher"));
 
         ModuleDescriptor descriptor = newBuilder("m1")
                .requires("java.base")
@@ -371,11 +372,11 @@ public class BasicLayerTest {
 
         Configuration parent = ModuleLayer.boot().configuration();
         Configuration cf = parent.resolve(finder, ModuleFinder.of(), Set.of("m1"));
-        assertTrue(cf.modules().size() == 1);
+        Assertions.assertTrue(cf.modules().size() == 1);
 
         ClassLoader loader = new ClassLoader() { };
         ModuleLayer layer = ModuleLayer.boot().defineModules(cf, mn -> loader);
-        assertTrue(layer.modules().size() == 1);
+        Assertions.assertTrue(layer.modules().size() == 1);
    }
 
 
@@ -419,35 +420,35 @@ public class BasicLayerTest {
         ClassLoader cl2 = new ClassLoader() { };
         ModuleLayer layer2 = layer1.defineModules(cf2, mn -> cl2);
 
-        assertTrue(layer1.parents().size() == 1);
-        assertTrue(layer1.parents().get(0) == ModuleLayer.empty());
+        Assertions.assertTrue(layer1.parents().size() == 1);
+        Assertions.assertTrue(layer1.parents().get(0) == ModuleLayer.empty());
 
-        assertTrue(layer2.parents().size() == 1);
-        assertTrue(layer2.parents().get(0) == layer1);
+        Assertions.assertTrue(layer2.parents().size() == 1);
+        Assertions.assertTrue(layer2.parents().get(0) == layer1);
 
         Module m1 = layer2.findModule("m1").get();
         Module m2 = layer2.findModule("m2").get();
         Module m3 = layer2.findModule("m3").get();
 
-        assertTrue(m1.getLayer() == layer1);
-        assertTrue(m2.getLayer() == layer1);
-        assertTrue(m3.getLayer() == layer2);
+        Assertions.assertTrue(m1.getLayer() == layer1);
+        Assertions.assertTrue(m2.getLayer() == layer1);
+        Assertions.assertTrue(m3.getLayer() == layer2);
 
-        assertTrue(m1.getClassLoader() == cl1);
-        assertTrue(m2.getClassLoader() == cl1);
-        assertTrue(m3.getClassLoader() == cl2);
+        Assertions.assertTrue(m1.getClassLoader() == cl1);
+        Assertions.assertTrue(m2.getClassLoader() == cl1);
+        Assertions.assertTrue(m3.getClassLoader() == cl2);
 
-        assertTrue(m1.canRead(m1));
-        assertFalse(m1.canRead(m2));
-        assertFalse(m1.canRead(m3));
+        Assertions.assertTrue(m1.canRead(m1));
+        Assertions.assertFalse(m1.canRead(m2));
+        Assertions.assertFalse(m1.canRead(m3));
 
-        assertTrue(m2.canRead(m1));
-        assertTrue(m2.canRead(m2));
-        assertFalse(m2.canRead(m3));
+        Assertions.assertTrue(m2.canRead(m1));
+        Assertions.assertTrue(m2.canRead(m2));
+        Assertions.assertFalse(m2.canRead(m3));
 
-        assertTrue(m3.canRead(m1));
-        assertTrue(m3.canRead(m2));
-        assertTrue(m3.canRead(m3));
+        Assertions.assertTrue(m3.canRead(m1));
+        Assertions.assertTrue(m3.canRead(m2));
+        Assertions.assertTrue(m3.canRead(m3));
     }
 
 
@@ -490,31 +491,31 @@ public class BasicLayerTest {
         ClassLoader cl2 = new ClassLoader() { };
         ModuleLayer layer2 = layer1.defineModules(cf2, mn -> cl2);
 
-        assertTrue(layer1.parents().size() == 1);
-        assertTrue(layer1.parents().get(0) == ModuleLayer.empty());
+        Assertions.assertTrue(layer1.parents().size() == 1);
+        Assertions.assertTrue(layer1.parents().get(0) == ModuleLayer.empty());
 
-        assertTrue(layer2.parents().size() == 1);
-        assertTrue(layer2.parents().get(0) == layer1);
+        Assertions.assertTrue(layer2.parents().size() == 1);
+        Assertions.assertTrue(layer2.parents().get(0) == layer1);
 
         Module m1 = layer2.findModule("m1").get();
         Module m2 = layer2.findModule("m2").get();
         Module m3 = layer2.findModule("m3").get();
 
-        assertTrue(m1.getLayer() == layer1);
-        assertTrue(m2.getLayer() == layer2);
-        assertTrue(m3.getLayer() == layer2);
+        Assertions.assertTrue(m1.getLayer() == layer1);
+        Assertions.assertTrue(m2.getLayer() == layer2);
+        Assertions.assertTrue(m3.getLayer() == layer2);
 
-        assertTrue(m1.canRead(m1));
-        assertFalse(m1.canRead(m2));
-        assertFalse(m1.canRead(m3));
+        Assertions.assertTrue(m1.canRead(m1));
+        Assertions.assertFalse(m1.canRead(m2));
+        Assertions.assertFalse(m1.canRead(m3));
 
-        assertTrue(m2.canRead(m1));
-        assertTrue(m2.canRead(m2));
-        assertFalse(m2.canRead(m3));
+        Assertions.assertTrue(m2.canRead(m1));
+        Assertions.assertTrue(m2.canRead(m2));
+        Assertions.assertFalse(m2.canRead(m3));
 
-        assertTrue(m3.canRead(m1));
-        assertTrue(m3.canRead(m2));
-        assertTrue(m3.canRead(m3));
+        Assertions.assertTrue(m3.canRead(m1));
+        Assertions.assertTrue(m3.canRead(m2));
+        Assertions.assertTrue(m3.canRead(m3));
     }
 
 
@@ -568,34 +569,34 @@ public class BasicLayerTest {
         ClassLoader cl3 = new ClassLoader() { };
         ModuleLayer layer3 = layer2.defineModules(cf3, mn -> cl3);
 
-        assertTrue(layer1.parents().size() == 1);
-        assertTrue(layer1.parents().get(0) == ModuleLayer.empty());
+        Assertions.assertTrue(layer1.parents().size() == 1);
+        Assertions.assertTrue(layer1.parents().get(0) == ModuleLayer.empty());
 
-        assertTrue(layer2.parents().size() == 1);
-        assertTrue(layer2.parents().get(0) == layer1);
+        Assertions.assertTrue(layer2.parents().size() == 1);
+        Assertions.assertTrue(layer2.parents().get(0) == layer1);
 
-        assertTrue(layer3.parents().size() == 1);
-        assertTrue(layer3.parents().get(0) == layer2);
+        Assertions.assertTrue(layer3.parents().size() == 1);
+        Assertions.assertTrue(layer3.parents().get(0) == layer2);
 
         Module m1 = layer3.findModule("m1").get();
         Module m2 = layer3.findModule("m2").get();
         Module m3 = layer3.findModule("m3").get();
 
-        assertTrue(m1.getLayer() == layer1);
-        assertTrue(m2.getLayer() == layer2);
-        assertTrue(m3.getLayer() == layer3);
+        Assertions.assertTrue(m1.getLayer() == layer1);
+        Assertions.assertTrue(m2.getLayer() == layer2);
+        Assertions.assertTrue(m3.getLayer() == layer3);
 
-        assertTrue(m1.canRead(m1));
-        assertFalse(m1.canRead(m2));
-        assertFalse(m1.canRead(m3));
+        Assertions.assertTrue(m1.canRead(m1));
+        Assertions.assertFalse(m1.canRead(m2));
+        Assertions.assertFalse(m1.canRead(m3));
 
-        assertTrue(m2.canRead(m1));
-        assertTrue(m2.canRead(m2));
-        assertFalse(m2.canRead(m3));
+        Assertions.assertTrue(m2.canRead(m1));
+        Assertions.assertTrue(m2.canRead(m2));
+        Assertions.assertFalse(m2.canRead(m3));
 
-        assertTrue(m3.canRead(m1));
-        assertTrue(m3.canRead(m2));
-        assertTrue(m3.canRead(m3));
+        Assertions.assertTrue(m3.canRead(m1));
+        Assertions.assertTrue(m3.canRead(m2));
+        Assertions.assertTrue(m3.canRead(m3));
     }
 
 
@@ -644,41 +645,41 @@ public class BasicLayerTest {
         ClassLoader cl2 = new ClassLoader() { };
         ModuleLayer layer2 = layer1.defineModules(cf2, mn -> cl2);
 
-        assertTrue(layer1.parents().size() == 1);
-        assertTrue(layer1.parents().get(0) == ModuleLayer.empty());
+        Assertions.assertTrue(layer1.parents().size() == 1);
+        Assertions.assertTrue(layer1.parents().get(0) == ModuleLayer.empty());
 
-        assertTrue(layer2.parents().size() == 1);
-        assertTrue(layer2.parents().get(0) == layer1);
+        Assertions.assertTrue(layer2.parents().size() == 1);
+        Assertions.assertTrue(layer2.parents().get(0) == layer1);
 
         Module m1 = layer2.findModule("m1").get();
         Module m2 = layer2.findModule("m2").get();
         Module m3 = layer2.findModule("m3").get();
         Module m4 = layer2.findModule("m4").get();
 
-        assertTrue(m1.getLayer() == layer1);
-        assertTrue(m2.getLayer() == layer1);
-        assertTrue(m3.getLayer() == layer2);
-        assertTrue(m4.getLayer() == layer2);
+        Assertions.assertTrue(m1.getLayer() == layer1);
+        Assertions.assertTrue(m2.getLayer() == layer1);
+        Assertions.assertTrue(m3.getLayer() == layer2);
+        Assertions.assertTrue(m4.getLayer() == layer2);
 
-        assertTrue(m1.canRead(m1));
-        assertFalse(m1.canRead(m2));
-        assertFalse(m1.canRead(m3));
-        assertFalse(m1.canRead(m4));
+        Assertions.assertTrue(m1.canRead(m1));
+        Assertions.assertFalse(m1.canRead(m2));
+        Assertions.assertFalse(m1.canRead(m3));
+        Assertions.assertFalse(m1.canRead(m4));
 
-        assertTrue(m2.canRead(m1));
-        assertTrue(m2.canRead(m2));
-        assertFalse(m1.canRead(m3));
-        assertFalse(m1.canRead(m4));
+        Assertions.assertTrue(m2.canRead(m1));
+        Assertions.assertTrue(m2.canRead(m2));
+        Assertions.assertFalse(m1.canRead(m3));
+        Assertions.assertFalse(m1.canRead(m4));
 
-        assertTrue(m3.canRead(m1));
-        assertTrue(m3.canRead(m2));
-        assertTrue(m3.canRead(m3));
-        assertFalse(m3.canRead(m4));
+        Assertions.assertTrue(m3.canRead(m1));
+        Assertions.assertTrue(m3.canRead(m2));
+        Assertions.assertTrue(m3.canRead(m3));
+        Assertions.assertFalse(m3.canRead(m4));
 
-        assertTrue(m4.canRead(m1));
-        assertTrue(m4.canRead(m2));
-        assertTrue(m4.canRead(m3));
-        assertTrue(m4.canRead(m4));
+        Assertions.assertTrue(m4.canRead(m1));
+        Assertions.assertTrue(m4.canRead(m2));
+        Assertions.assertTrue(m4.canRead(m3));
+        Assertions.assertTrue(m4.canRead(m4));
     }
 
 
@@ -704,15 +705,15 @@ public class BasicLayerTest {
 
         ClassLoader cl = new ClassLoader() { };
         ModuleLayer layer = ModuleLayer.empty().defineModules(cf, mn -> cl);
-        assertTrue(layer.modules().size() == 2);
+        Assertions.assertTrue(layer.modules().size() == 2);
 
         Module m1 = layer.findModule("m1").get();
         Module m2 = layer.findModule("m2").get();
 
         // check m1 exports p to m2
-        assertFalse(m1.isExported("p"));
-        assertTrue(m1.isExported("p", m2));
-        assertFalse(m1.isOpen("p", m2));
+        Assertions.assertFalse(m1.isExported("p"));
+        Assertions.assertTrue(m1.isExported("p", m2));
+        Assertions.assertFalse(m1.isOpen("p", m2));
     }
 
 
@@ -738,15 +739,15 @@ public class BasicLayerTest {
         Configuration cf = resolve(finder1, "m2");
         ClassLoader cl = new ClassLoader() { };
         ModuleLayer layer = ModuleLayer.empty().defineModules(cf, mn -> cl);
-        assertTrue(layer.modules().size() == 2);
+        Assertions.assertTrue(layer.modules().size() == 2);
 
         Module m1 = layer.findModule("m1").get();
         Module m2 = layer.findModule("m2").get();
 
         // check m1 exports p to m2
-        assertFalse(m1.isExported("p"));
-        assertTrue(m1.isExported("p", m2));
-        assertFalse(m1.isOpen("p", m2));
+        Assertions.assertFalse(m1.isExported("p"));
+        Assertions.assertTrue(m1.isExported("p", m2));
+        Assertions.assertFalse(m1.isOpen("p", m2));
     }
 
 
@@ -765,7 +766,7 @@ public class BasicLayerTest {
         Configuration cf1 = resolve(finder1, "m1");
         ClassLoader cl1 = new ClassLoader() { };
         ModuleLayer layer1 = ModuleLayer.empty().defineModules(cf1, mn -> cl1);
-        assertTrue(layer1.modules().size() == 1);
+        Assertions.assertTrue(layer1.modules().size() == 1);
 
         // create layer2 with m2
         ModuleDescriptor descriptor2 = newBuilder("m2")
@@ -775,15 +776,15 @@ public class BasicLayerTest {
         Configuration cf2 = resolve(cf1, finder2, "m2");
         ClassLoader cl2 = new ClassLoader() { };
         ModuleLayer layer2 = layer1.defineModules(cf2, mn -> cl2);
-        assertTrue(layer2.modules().size() == 1);
+        Assertions.assertTrue(layer2.modules().size() == 1);
 
         Module m1 = layer1.findModule("m1").get();
         Module m2 = layer2.findModule("m2").get();
 
         // check m2 exports p to layer1/m1
-        assertFalse(m2.isExported("p"));
-        assertTrue(m2.isExported("p", m1));
-        assertFalse(m2.isOpen("p", m1));
+        Assertions.assertFalse(m2.isExported("p"));
+        Assertions.assertTrue(m2.isExported("p", m1));
+        Assertions.assertFalse(m2.isOpen("p", m1));
     }
 
 
@@ -802,7 +803,7 @@ public class BasicLayerTest {
         Configuration cf1 = resolve(finder1, "m1");
         ClassLoader cl1 = new ClassLoader() { };
         ModuleLayer layer1 = ModuleLayer.empty().defineModules(cf1, mn -> cl1);
-        assertTrue(layer1.modules().size() == 1);
+        Assertions.assertTrue(layer1.modules().size() == 1);
 
         // create layer2 with m2
         ModuleDescriptor descriptor2 = newBuilder("m2")
@@ -813,15 +814,15 @@ public class BasicLayerTest {
         Configuration cf2 = resolve(cf1, finder2, "m2");
         ClassLoader cl2 = new ClassLoader() { };
         ModuleLayer layer2 = layer1.defineModules(cf2, mn -> cl2);
-        assertTrue(layer2.modules().size() == 1);
+        Assertions.assertTrue(layer2.modules().size() == 1);
 
         Module m1 = layer1.findModule("m1").get();
         Module m2 = layer2.findModule("m2").get();
 
         // check m2 exports p to layer1/m1
-        assertFalse(m2.isExported("p"));
-        assertTrue(m2.isExported("p", m1));
-        assertFalse(m2.isOpen("p", m1));
+        Assertions.assertFalse(m2.isExported("p"));
+        Assertions.assertTrue(m2.isExported("p", m1));
+        Assertions.assertFalse(m2.isOpen("p", m1));
     }
 
     /**
@@ -839,7 +840,7 @@ public class BasicLayerTest {
         Configuration cf1 = resolve(finder1, "m1");
         ClassLoader cl1 = new ClassLoader() { };
         ModuleLayer layer1 = ModuleLayer.empty().defineModules(cf1, mn -> cl1);
-        assertTrue(layer1.modules().size() == 1);
+        Assertions.assertTrue(layer1.modules().size() == 1);
 
         // create layer2 with m1 and m2
         ModuleDescriptor descriptor2 = newBuilder("m2").exports("p", Set.of("m1")).build();
@@ -847,16 +848,16 @@ public class BasicLayerTest {
         Configuration cf2 = resolve(cf1, finder2, "m1", "m2");
         ClassLoader cl2 = new ClassLoader() { };
         ModuleLayer layer2 = layer1.defineModules(cf2, mn -> cl2);
-        assertTrue(layer2.modules().size() == 2);
+        Assertions.assertTrue(layer2.modules().size() == 2);
 
         Module m1_v1 = layer1.findModule("m1").get();
         Module m1_v2 = layer2.findModule("m1").get();
         Module m2 = layer2.findModule("m2").get();
 
         // check m2 exports p to layer2/m2
-        assertFalse(m2.isExported("p"));
-        assertTrue(m2.isExported("p", m1_v2));
-        assertFalse(m2.isExported("p", m1_v1));
+        Assertions.assertFalse(m2.isExported("p"));
+        Assertions.assertTrue(m2.isExported("p", m1_v2));
+        Assertions.assertFalse(m2.isExported("p", m1_v1));
     }
 
 
@@ -878,7 +879,7 @@ public class BasicLayerTest {
         Configuration cf1 = resolve(finder1, "m2");
         ClassLoader loader1 = new ClassLoader() { };
         ModuleLayer layer1 = ModuleLayer.empty().defineModules(cf1, mn -> loader1);
-        assertTrue(layer1.modules().size() == 2);
+        Assertions.assertTrue(layer1.modules().size() == 2);
 
         // create layer2 with m1 and m3
         ModuleDescriptor descriptor3 = newBuilder("m3")
@@ -889,7 +890,7 @@ public class BasicLayerTest {
         Configuration cf2 = resolve(cf1, finder2, "m1", "m3");
         ClassLoader loader2 = new ClassLoader() { };
         ModuleLayer layer2 = layer1.defineModules(cf2, mn -> loader2);
-        assertTrue(layer2.modules().size() == 2);
+        Assertions.assertTrue(layer2.modules().size() == 2);
 
         Module m1_v1 = layer1.findModule("m1").get();
         Module m2 = layer1.findModule("m2").get();
@@ -897,13 +898,13 @@ public class BasicLayerTest {
         Module m1_v2 = layer2.findModule("m1").get();
         Module m3 = layer2.findModule("m3").get();
 
-        assertTrue(m3.canRead(m1_v1));
-        assertFalse(m3.canRead(m1_v2));
+        Assertions.assertTrue(m3.canRead(m1_v1));
+        Assertions.assertFalse(m3.canRead(m1_v2));
 
-        assertFalse(m3.isExported("p"));
-        assertTrue(m3.isExported("p", m1_v1));
-        assertFalse(m3.isExported("p", m1_v2));
-        assertFalse(m3.isExported("p", m2));
+        Assertions.assertFalse(m3.isExported("p"));
+        Assertions.assertTrue(m3.isExported("p", m1_v1));
+        Assertions.assertFalse(m3.isExported("p", m1_v2));
+        Assertions.assertFalse(m3.isExported("p", m2));
     }
 
 
@@ -921,7 +922,7 @@ public class BasicLayerTest {
         Configuration cf1 = resolve(finder1, "m1");
         ClassLoader cl1 = new ClassLoader() { };
         ModuleLayer layer1 = ModuleLayer.empty().defineModules(cf1, mn -> cl1);
-        assertTrue(layer1.modules().size() == 1);
+        Assertions.assertTrue(layer1.modules().size() == 1);
 
         // create layer2 with m2
         ModuleDescriptor descriptor2 = newBuilder("m2")
@@ -931,14 +932,14 @@ public class BasicLayerTest {
         Configuration cf2 = resolve(cf1, finder2, "m2");
         ClassLoader cl2 = new ClassLoader() { };
         ModuleLayer layer2 = layer1.defineModules(cf2, mn -> cl2);
-        assertTrue(layer2.modules().size() == 1);
+        Assertions.assertTrue(layer2.modules().size() == 1);
 
         Module m1 = layer1.findModule("m1").get();
         Module m2 = layer2.findModule("m2").get();
 
         // check m2 does not export p to anyone
-        assertFalse(m2.isExported("p"));
-        assertFalse(m2.isExported("p", m1));
+        Assertions.assertFalse(m2.isExported("p"));
+        Assertions.assertFalse(m2.isExported("p", m1));
     }
 
     /**
@@ -948,7 +949,7 @@ public class BasicLayerTest {
      */
     @org.junit.jupiter.api.Test
     public void testModuleAlreadyDefinedToLoader() {
-        org.junit.jupiter.api.Assertions.assertThrows(LayerInstantiationException.class, () -> {
+        Assertions.assertThrows(LayerInstantiationException.class, () -> {
     
             ModuleDescriptor md = newBuilder("m")
                     .requires("java.base")
@@ -978,7 +979,7 @@ public class BasicLayerTest {
      */
     @org.junit.jupiter.api.Test
     public void testPackageAlreadyInNamedModule() {
-        org.junit.jupiter.api.Assertions.assertThrows(LayerInstantiationException.class, () -> {
+        Assertions.assertThrows(LayerInstantiationException.class, () -> {
     
             ModuleDescriptor md1 = newBuilder("m1")
                     .packages(Set.of("p"))
@@ -1020,10 +1021,10 @@ public class BasicLayerTest {
      */
     @org.junit.jupiter.api.Test
     public void testPackageAlreadyInUnnamedModule() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(LayerInstantiationException.class, () -> {
+        Assertions.assertThrows(LayerInstantiationException.class, () -> {
     
             Class<?> c = layertest.Test.class;
-            assertFalse(c.getModule().isNamed());  // in unnamed module
+            Assertions.assertFalse(c.getModule().isNamed());  // in unnamed module
     
             ModuleDescriptor md = newBuilder("m")
                     .packages(Set.of(c.getPackageName()))
@@ -1054,23 +1055,23 @@ public class BasicLayerTest {
         Configuration cf = ModuleLayer.boot()
             .configuration()
             .resolve(finder, ModuleFinder.of(), Set.of("java.base"));
-        assertTrue(cf.modules().size() == 1);
+        Assertions.assertTrue(cf.modules().size() == 1);
 
         ClassLoader scl = ClassLoader.getSystemClassLoader();
 
         try {
             ModuleLayer.boot().defineModules(cf, mn -> new ClassLoader() { });
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (LayerInstantiationException e) { }
 
         try {
             ModuleLayer.boot().defineModulesWithOneLoader(cf, scl);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (LayerInstantiationException e) { }
 
         try {
             ModuleLayer.boot().defineModulesWithManyLoaders(cf, scl);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (LayerInstantiationException e) { }
     }
 
@@ -1092,23 +1093,23 @@ public class BasicLayerTest {
         Configuration cf = ModuleLayer.boot()
                 .configuration()
                 .resolve(finder, ModuleFinder.of(), Set.of(mn));
-        assertTrue(cf.modules().size() == 1);
+        Assertions.assertTrue(cf.modules().size() == 1);
 
         ClassLoader scl = ClassLoader.getSystemClassLoader();
 
         try {
             ModuleLayer.boot().defineModules(cf, _mn -> new ClassLoader() { });
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (LayerInstantiationException e) { }
 
         try {
             ModuleLayer.boot().defineModulesWithOneLoader(cf, scl);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (LayerInstantiationException e) { }
 
         try {
             ModuleLayer.boot().defineModulesWithManyLoaders(cf, scl);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (LayerInstantiationException e) { }
     }
 
@@ -1118,7 +1119,7 @@ public class BasicLayerTest {
      */
     @org.junit.jupiter.api.Test
     public void testLayerWithBootLoader() {
-        org.junit.jupiter.api.Assertions.assertThrows(LayerInstantiationException.class, () -> {
+        Assertions.assertThrows(LayerInstantiationException.class, () -> {
             ModuleDescriptor descriptor = newBuilder("m1").build();
     
             ModuleFinder finder = ModuleUtils.finderOf(descriptor);
@@ -1126,7 +1127,7 @@ public class BasicLayerTest {
             Configuration cf = ModuleLayer.boot()
                 .configuration()
                 .resolve(finder, ModuleFinder.of(), Set.of("m1"));
-            assertTrue(cf.modules().size() == 1);
+            Assertions.assertTrue(cf.modules().size() == 1);
     
             ModuleLayer.boot().defineModules(cf, mn -> null );
         });
@@ -1138,7 +1139,7 @@ public class BasicLayerTest {
      */
     @org.junit.jupiter.api.Test
     public void testLayerWithPlatformLoader() {
-        org.junit.jupiter.api.Assertions.assertThrows(LayerInstantiationException.class, () -> {
+        Assertions.assertThrows(LayerInstantiationException.class, () -> {
             ModuleDescriptor descriptor = newBuilder("m1").build();
     
             ModuleFinder finder = ModuleUtils.finderOf(descriptor);
@@ -1146,7 +1147,7 @@ public class BasicLayerTest {
             Configuration cf = ModuleLayer.boot()
                     .configuration()
                     .resolve(finder, ModuleFinder.of(), Set.of("m1"));
-            assertTrue(cf.modules().size() == 1);
+            Assertions.assertTrue(cf.modules().size() == 1);
     
             ClassLoader cl = ClassLoader.getPlatformClassLoader();
             ModuleLayer.boot().defineModules(cf, mn -> cl );
@@ -1159,7 +1160,7 @@ public class BasicLayerTest {
      */
     @org.junit.jupiter.api.Test
     public void testIncorrectParent1() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ModuleDescriptor descriptor1 = newBuilder("m1")
                     .requires("java.base")
                     .build();
@@ -1180,7 +1181,7 @@ public class BasicLayerTest {
      */
     @org.junit.jupiter.api.Test
     public void testIncorrectParent2() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ModuleDescriptor descriptor1 = newBuilder("m1").build();
     
             ModuleFinder finder = ModuleUtils.finderOf(descriptor1);
@@ -1197,7 +1198,7 @@ public class BasicLayerTest {
 
     @org.junit.jupiter.api.Test
     public void testCreateWithNull1() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ClassLoader loader = new ClassLoader() { };
             ModuleLayer.empty().defineModules(null, mn -> loader);
         });
@@ -1205,7 +1206,7 @@ public class BasicLayerTest {
 
     @org.junit.jupiter.api.Test
     public void testCreateWithNull2() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Configuration cf = resolve(ModuleLayer.boot().configuration(), ModuleFinder.of());
             ModuleLayer.boot().defineModules(cf, null);
         });
@@ -1213,7 +1214,7 @@ public class BasicLayerTest {
 
     @org.junit.jupiter.api.Test
     public void testCreateWithNull3() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ClassLoader scl = ClassLoader.getSystemClassLoader();
             ModuleLayer.empty().defineModulesWithOneLoader(null, scl);
         });
@@ -1221,7 +1222,7 @@ public class BasicLayerTest {
 
     @org.junit.jupiter.api.Test
     public void testCreateWithNull4() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ClassLoader scl = ClassLoader.getSystemClassLoader();
             ModuleLayer.empty().defineModulesWithManyLoaders(null, scl);
         });
@@ -1229,14 +1230,14 @@ public class BasicLayerTest {
 
     @org.junit.jupiter.api.Test
     public void testFindModuleWithNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ModuleLayer.boot().findModule(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testFindLoaderWithNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ModuleLayer.boot().findLoader(null);
         });
     }
@@ -1264,7 +1265,7 @@ public class BasicLayerTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("layers")
     public void testUnmodifiableParents1(ModuleLayer layer, Object ignore) {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             layer.parents().add(ModuleLayer.empty());
         });
     }
@@ -1272,7 +1273,7 @@ public class BasicLayerTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("layers")
     public void testUnmodifiableParents2(ModuleLayer layer, Object ignore) {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             layer.parents().remove(ModuleLayer.empty());
         });
     }
@@ -1280,7 +1281,7 @@ public class BasicLayerTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("layers")
     public void testUnmodifiableModules1(ModuleLayer layer, Object ignore) {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             layer.modules().add(Object.class.getModule());
         });
     }
@@ -1288,7 +1289,7 @@ public class BasicLayerTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("layers")
     public void testUnmodifiableModules2(ModuleLayer layer, Object ignore) {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             layer.modules().remove(Object.class.getModule());
         });
     }

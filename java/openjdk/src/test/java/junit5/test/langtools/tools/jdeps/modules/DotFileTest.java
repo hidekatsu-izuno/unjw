@@ -34,6 +34,8 @@
  * @run testng DotFileTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -48,8 +50,6 @@ import java.util.spi.ToolProvider;
 
 
 
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class DotFileTest {
@@ -66,7 +66,7 @@ public class DotFileTest {
 
     @org.junit.jupiter.api.BeforeAll
     public void setup() throws Exception {
-        assertTrue(CompilerUtils.compile(Paths.get(TEST_SRC, "src", "unsafe"), MODS));
+        Assertions.assertTrue(CompilerUtils.compile(Paths.get(TEST_SRC, "src", "unsafe"), MODS));
     }
 
     
@@ -114,15 +114,15 @@ public class DotFileTest {
             "-dotoutput", DOTS_DIR.toString(),
             "-s", "-m", name
         };
-        assertTrue(JDEPS.run(System.out, System.out, options) == 0);
+        Assertions.assertTrue(JDEPS.run(System.out, System.out, options) == 0);
 
         Path path = DOTS_DIR.resolve(name + ".dot");
-        assertTrue(Files.exists(path));
+        Assertions.assertTrue(Files.exists(path));
         List<String> lines = Files.readAllLines(path).stream()
                                  .filter(l -> l.contains(" -> "))
                                  .map(this::split)
                                  .toList();
-        assertEquals(lines, edges);
+        ValueAssertions.assertValueEquals(lines, edges);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -133,15 +133,15 @@ public class DotFileTest {
             "-s", "-apionly",
             "-m", name
         };
-        assertTrue(JDEPS.run(System.out, System.out, options) == 0);
+        Assertions.assertTrue(JDEPS.run(System.out, System.out, options) == 0);
 
         Path path = SPEC_DIR.resolve(name + ".dot");
-        assertTrue(Files.exists(path));
+        Assertions.assertTrue(Files.exists(path));
         List<String> lines = Files.readAllLines(path).stream()
                                  .filter(l -> l.contains(" -> "))
                                  .map(this::split)
                                  .toList();
-        assertEquals(lines, edges);
+        ValueAssertions.assertValueEquals(lines, edges);
     }
 
     /*
@@ -150,18 +150,18 @@ public class DotFileTest {
     @org.junit.jupiter.api.Test
     public void testModularJar() throws Exception {
         String filename = "org.unsafe-v1.0.jar";
-        assertTrue(JAR.run(System.out, System.out, "cf", filename,
+        Assertions.assertTrue(JAR.run(System.out, System.out, "cf", filename,
                            "-C", MODS.toString(), ".") == 0);
 
         // assertTrue(JDEPS.run(System.out, System.out,
         //              "--dot-output", DOTS_DIR.toString(), filename) == 0);
-        assertTrue(JDEPS.run(System.out, System.out,
+        Assertions.assertTrue(JDEPS.run(System.out, System.out,
                              "--dot-output", DOTS_DIR.toString(),
                              "--module-path", filename,
                              "-m", "unsafe") == 0);
 
         Path path = DOTS_DIR.resolve(filename + ".dot");
-        assertTrue(Files.exists(path));
+        Assertions.assertTrue(Files.exists(path));
 
         // package dependences
         List<String> expected = List.of(
@@ -184,7 +184,7 @@ public class DotFileTest {
                 lines.add(origin + " -> " + target);
             }
         }
-        assertEquals(lines, expected);
+        ValueAssertions.assertValueEquals(lines, expected);
     }
 
     /*
@@ -193,16 +193,16 @@ public class DotFileTest {
     @org.junit.jupiter.api.Test
     public void testModuleSummary() throws Exception {
         String filename = "org.unsafe-v2.0.jar";
-        assertTrue(JAR.run(System.out, System.out, "cf", filename,
+        Assertions.assertTrue(JAR.run(System.out, System.out, "cf", filename,
                            "-C", MODS.toString(), ".") == 0);
 
-        assertTrue(JDEPS.run(System.out, System.out, "-s",
+        Assertions.assertTrue(JDEPS.run(System.out, System.out, "-s",
                              "--dot-output", DOTS_DIR.toString(),
                              "--module-path", filename,
                              "-m", "unsafe") == 0);
 
         Path path = DOTS_DIR.resolve(filename + ".dot");
-        assertTrue(Files.exists(path));
+        Assertions.assertTrue(Files.exists(path));
 
         // module dependences
         List<String> expected = List.of(
@@ -214,13 +214,13 @@ public class DotFileTest {
                                  .filter(l -> l.contains(" -> "))
                                  .map(this::split)
                                  .toList();
-        assertEquals(lines, expected);
+        ValueAssertions.assertValueEquals(lines, expected);
     }
 
     static Pattern PATTERN = Pattern.compile(" *\"(\\S+)\" -> \"(\\S+)\" .*");
     String split(String line) {
         Matcher pm = PATTERN.matcher(line);
-        assertTrue(pm.find());
+        Assertions.assertTrue(pm.find());
         return String.format("%s -> %s", pm.group(1), pm.group(2));
     }
 }

@@ -30,6 +30,7 @@
  * @run testng JapaneseEraNameTest
  */
 
+import openjdk.ValueAssertions;
 import static java.util.Calendar.*;
 import static java.util.Locale.*;
 import java.util.Calendar;
@@ -37,7 +38,6 @@ import java.util.Locale;
 
 
 
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -63,6 +63,6 @@ public class JapaneseEraNameTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("names")
     public void testJapaneseNewEraName(int type, Locale locale, String expected) {
-        assertEquals(c.getDisplayName(ERA, type, locale), expected);
+        ValueAssertions.assertValueEquals(c.getDisplayName(ERA, type, locale), expected);
     }
 }

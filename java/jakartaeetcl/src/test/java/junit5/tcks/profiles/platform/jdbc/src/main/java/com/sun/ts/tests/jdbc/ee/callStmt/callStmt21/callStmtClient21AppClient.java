@@ -20,7 +20,6 @@
 
 package com.sun.ts.tests.jdbc.ee.callStmt.callStmt21;
 
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.common.base.ServiceEETest;
 
@@ -93,11 +92,6 @@ public class callStmtClient21AppClient extends callStmtClient21 implements Seria
 	};
 
 	/* Run test in standalone mode */
-	public static void main(String[] args) {
-		callStmtClient21AppClient theTests = new callStmtClient21AppClient();
-		Status s = theTests.run(args, System.out, System.err);
-		s.exit();
-	}
 
 	/*
 	 * @testName: testRegisterOutParameter29

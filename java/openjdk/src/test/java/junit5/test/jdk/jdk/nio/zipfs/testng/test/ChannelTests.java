@@ -24,6 +24,8 @@
 package test;
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import util.ZipFsBaseTest;
 
 import java.io.ByteArrayOutputStream;
@@ -42,7 +44,6 @@ import java.util.zip.ZipEntry;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.StandardOpenOption.*;
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -126,8 +127,8 @@ public class ChannelTests extends ZipFsBaseTest {
             sbcCopy(zipfs.getPath(e0.name), osFile);
         }
         // Check to see if the file exists and the bytes match
-        assertTrue(Files.isRegularFile(osFile));
-        assertEquals(Files.readAllBytes(osFile), e0.bytes);
+        Assertions.assertTrue(Files.isRegularFile(osFile));
+        ValueAssertions.assertValueEquals(Files.readAllBytes(osFile), e0.bytes);
         Files.deleteIfExists(zipFile);
         Files.deleteIfExists(osFile);
     }
@@ -227,7 +228,7 @@ public class ChannelTests extends ZipFsBaseTest {
             int bytesRead = sbc.read(buf);
             // Check to see if the expected bytes were read
             byte[] result = Arrays.copyOfRange(buf.array(), 0, bytesRead);
-            assertEquals(THE_SLAMS.getBytes(UTF_8), result);
+            ValueAssertions.assertValueEquals(THE_SLAMS.getBytes(UTF_8), result);
         }
         Files.deleteIfExists(zipFile);
     }
@@ -310,7 +311,7 @@ public class ChannelTests extends ZipFsBaseTest {
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env);
              SeekableByteChannel sbc =
                      Files.newByteChannel(zipfs.getPath(e0.name), Set.of(WRITE))) {
-            assertThrows(UnsupportedOperationException.class, () ->
+            Assertions.assertThrows(UnsupportedOperationException.class, () ->
                     sbc.truncate(GRAND_SLAMS_HEADER.length()));
         }
         Files.deleteIfExists(zipFile);
@@ -335,10 +336,10 @@ public class ChannelTests extends ZipFsBaseTest {
         zip(zipFile, env, e0);
         // Validate that a FileAlreadyExistsException is thrown
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env)) {
-            assertThrows(FileAlreadyExistsException.class, () ->
+            Assertions.assertThrows(FileAlreadyExistsException.class, () ->
                     Files.newByteChannel(zipfs.getPath(e0.name),
                             Set.of(CREATE_NEW, WRITE)));
-            assertThrows(FileAlreadyExistsException.class, () ->
+            Assertions.assertThrows(FileAlreadyExistsException.class, () ->
                     Files.newByteChannel(zipfs.getPath(e0.name),
                             Set.of(CREATE_NEW, APPEND)));
         }
@@ -366,7 +367,7 @@ public class ChannelTests extends ZipFsBaseTest {
                     Set.of(READ, WRITE));
             sbc.close();
             sbc.close();
-            assertFalse(sbc.isOpen());
+            Assertions.assertFalse(sbc.isOpen());
         }
         Files.deleteIfExists(zipFile);
     }
@@ -393,12 +394,12 @@ public class ChannelTests extends ZipFsBaseTest {
             SeekableByteChannel sbc = Files.newByteChannel(zipfs.getPath(e0.name),
                     Set.of(READ, WRITE));
             sbc.close();
-            assertThrows(ClosedChannelException.class, sbc::position);
-            assertThrows(ClosedChannelException.class, () -> sbc.position(1));
-            assertThrows(ClosedChannelException.class, () -> sbc.read(bb));
-            assertThrows(ClosedChannelException.class, sbc::size);
-            assertThrows(ClosedChannelException.class, () -> sbc.truncate(2));
-            assertThrows(ClosedChannelException.class, () -> sbc.write(bb));
+            Assertions.assertThrows(ClosedChannelException.class, sbc::position);
+            Assertions.assertThrows(ClosedChannelException.class, () -> sbc.position(1));
+            Assertions.assertThrows(ClosedChannelException.class, () -> sbc.read(bb));
+            Assertions.assertThrows(ClosedChannelException.class, sbc::size);
+            Assertions.assertThrows(ClosedChannelException.class, () -> sbc.truncate(2));
+            Assertions.assertThrows(ClosedChannelException.class, () -> sbc.write(bb));
         }
         Files.deleteIfExists(zipFile);
     }
@@ -424,17 +425,17 @@ public class ChannelTests extends ZipFsBaseTest {
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env);
              SeekableByteChannel sbc = Files.newByteChannel(
                      zipfs.getPath(e0.name), Set.of(READ))) {
-            assertEquals(sbc.size(), THE_SLAMS.length());
+            ValueAssertions.assertValueEquals(sbc.size(), THE_SLAMS.length());
         }
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env);
              SeekableByteChannel sbc = Files.newByteChannel(zipfs.getPath(e0.name))) {
-            assertEquals(sbc.size(), THE_SLAMS.length());
+            ValueAssertions.assertValueEquals(sbc.size(), THE_SLAMS.length());
         }
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env);
              SeekableByteChannel sbc = Files.newByteChannel(zipfs.getPath("Entry-01")
                      , Set.of(CREATE, WRITE))) {
             sbc.write(ByteBuffer.wrap(FIFTH_MAJOR.getBytes(UTF_8)));
-            assertEquals(sbc.size(), FIFTH_MAJOR.length());
+            ValueAssertions.assertValueEquals(sbc.size(), FIFTH_MAJOR.length());
         }
         Files.deleteIfExists(zipFile);
     }
@@ -459,9 +460,9 @@ public class ChannelTests extends ZipFsBaseTest {
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env);
              SeekableByteChannel sbc = Files.newByteChannel(zipfs.getPath(e0.name),
                      Set.of(READ))) {
-            assertTrue(sbc.isOpen());
+            Assertions.assertTrue(sbc.isOpen());
             sbc.close();
-            assertFalse(sbc.isOpen());
+            Assertions.assertFalse(sbc.isOpen());
         }
         Files.deleteIfExists(zipFile);
     }
@@ -494,7 +495,7 @@ public class ChannelTests extends ZipFsBaseTest {
             for (var i = 0; i < fSize; i++) {
                 long pos = RANDOM.nextInt(seed);
                 sbc.position(pos);
-                assertEquals(sbc.position(), pos);
+                ValueAssertions.assertValueEquals(sbc.position(), pos);
             }
         }
         Files.deleteIfExists(zipFile);
@@ -553,8 +554,8 @@ public class ChannelTests extends ZipFsBaseTest {
             fcCopy(zipfs.getPath(e0.name), osFile);
         }
         // Check to see if the file exists and the bytes match
-        assertTrue(Files.isRegularFile(osFile));
-        assertEquals(Files.readAllBytes(osFile), e0.bytes);
+        Assertions.assertTrue(Files.isRegularFile(osFile));
+        ValueAssertions.assertValueEquals(Files.readAllBytes(osFile), e0.bytes);
         Files.deleteIfExists(zipFile);
         Files.deleteIfExists(osFile);
     }
@@ -704,11 +705,11 @@ public class ChannelTests extends ZipFsBaseTest {
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env);
              FileChannel fc = FileChannel.open(zipfs.getPath(e0.name),
                      Set.of(READ))) {
-            assertThrows(UnsupportedOperationException.class, () ->
+            Assertions.assertThrows(UnsupportedOperationException.class, () ->
                     fc.map(FileChannel.MapMode.READ_ONLY, 0, fc.size()));
-            assertThrows(UnsupportedOperationException.class, () ->
+            Assertions.assertThrows(UnsupportedOperationException.class, () ->
                     fc.map(FileChannel.MapMode.READ_WRITE, 0, fc.size()));
-            assertThrows(UnsupportedOperationException.class, () ->
+            Assertions.assertThrows(UnsupportedOperationException.class, () ->
                     fc.map(FileChannel.MapMode.PRIVATE, 0, fc.size()));
         }
         Files.deleteIfExists(zipFile);
@@ -734,9 +735,9 @@ public class ChannelTests extends ZipFsBaseTest {
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env);
              FileChannel fc = FileChannel.open(zipfs.getPath(e0.name),
                      Set.of(READ))) {
-            assertTrue(fc.isOpen());
+            Assertions.assertTrue(fc.isOpen());
             fc.close();
-            assertFalse(fc.isOpen());
+            Assertions.assertFalse(fc.isOpen());
         }
         Files.deleteIfExists(zipFile);
     }
@@ -760,7 +761,7 @@ public class ChannelTests extends ZipFsBaseTest {
         zip(zipFile, env, e0);
         // Check FileAlreadyExistsException is thrown
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env)) {
-            assertThrows(FileAlreadyExistsException.class, () ->
+            Assertions.assertThrows(FileAlreadyExistsException.class, () ->
                     FileChannel.open(zipfs.getPath(e0.name), Set.of(CREATE_NEW, WRITE)));
         }
         Files.deleteIfExists(zipFile);
@@ -788,7 +789,7 @@ public class ChannelTests extends ZipFsBaseTest {
                     Set.of(READ, WRITE));
             fc.close();
             fc.close();
-            assertFalse(fc.isOpen());
+            Assertions.assertFalse(fc.isOpen());
         }
         Files.deleteIfExists(zipFile);
     }
@@ -821,35 +822,35 @@ public class ChannelTests extends ZipFsBaseTest {
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env);
              FileChannel fc = FileChannel.open(zipfs.getPath(e0.name), Set.of(READ, WRITE))) {
             fc.close();
-            assertThrows(ClosedChannelException.class, () -> fc.force(false));
-            assertThrows(ClosedChannelException.class, fc::lock);
-            assertThrows(ClosedChannelException.class, () -> fc.lock(0, 0, false));
-            assertThrows(ClosedChannelException.class, fc::position);
-            assertThrows(ClosedChannelException.class, () -> fc.position(1));
-            assertThrows(ClosedChannelException.class, () -> fc.read(bb));
-            assertThrows(ClosedChannelException.class, () -> fc.read(bb, 1, 2));
-            assertThrows(ClosedChannelException.class, () -> fc.read(bb[0]));
-            assertThrows(ClosedChannelException.class, () -> fc.read(bb[0], 1));
-            assertThrows(ClosedChannelException.class, fc::size);
-            assertThrows(ClosedChannelException.class, fc::tryLock);
-            assertThrows(ClosedChannelException.class, () ->
+            Assertions.assertThrows(ClosedChannelException.class, () -> fc.force(false));
+            Assertions.assertThrows(ClosedChannelException.class, fc::lock);
+            Assertions.assertThrows(ClosedChannelException.class, () -> fc.lock(0, 0, false));
+            Assertions.assertThrows(ClosedChannelException.class, fc::position);
+            Assertions.assertThrows(ClosedChannelException.class, () -> fc.position(1));
+            Assertions.assertThrows(ClosedChannelException.class, () -> fc.read(bb));
+            Assertions.assertThrows(ClosedChannelException.class, () -> fc.read(bb, 1, 2));
+            Assertions.assertThrows(ClosedChannelException.class, () -> fc.read(bb[0]));
+            Assertions.assertThrows(ClosedChannelException.class, () -> fc.read(bb[0], 1));
+            Assertions.assertThrows(ClosedChannelException.class, fc::size);
+            Assertions.assertThrows(ClosedChannelException.class, fc::tryLock);
+            Assertions.assertThrows(ClosedChannelException.class, () ->
                     fc.tryLock(0, 1, false));
-            assertThrows(ClosedChannelException.class, () -> fc.truncate(2));
-            assertThrows(ClosedChannelException.class, () -> fc.write(bb));
-            assertThrows(ClosedChannelException.class, () -> fc.write(bb[0]));
+            Assertions.assertThrows(ClosedChannelException.class, () -> fc.truncate(2));
+            Assertions.assertThrows(ClosedChannelException.class, () -> fc.write(bb));
+            Assertions.assertThrows(ClosedChannelException.class, () -> fc.write(bb[0]));
             // Note does not check closed 1st when file not opened with "WRITE"
-            assertThrows(ClosedChannelException.class, () -> fc.write(bb[0], 1));
-            assertThrows(ClosedChannelException.class, () -> fc.write(bb, 1, 2));
+            Assertions.assertThrows(ClosedChannelException.class, () -> fc.write(bb[0], 1));
+            Assertions.assertThrows(ClosedChannelException.class, () -> fc.write(bb, 1, 2));
             try (
                     FileChannel out = FileChannel.open(osFile, Set.of(CREATE_NEW, WRITE))) {
-                assertThrows(ClosedChannelException.class, () ->
+                Assertions.assertThrows(ClosedChannelException.class, () ->
                         fc.transferTo(0, fc.size(), out));
                 // Check when 'fc' is closed
-                assertThrows(ClosedChannelException.class, () ->
+                Assertions.assertThrows(ClosedChannelException.class, () ->
                         out.transferFrom(fc, 0, fc.size()));
                 fc.close();
                 // Check when 'out' is closed
-                assertThrows(ClosedChannelException.class, () ->
+                Assertions.assertThrows(ClosedChannelException.class, () ->
                         out.transferFrom(fc, 0, fc.size()));
             }
         }
@@ -880,7 +881,7 @@ public class ChannelTests extends ZipFsBaseTest {
             int bytesRead = fc.read(buf);
             // Check to see if the expected bytes were read
             byte[] result = Arrays.copyOfRange(buf.array(), 0, bytesRead);
-            assertEquals(THE_SLAMS.getBytes(UTF_8), result);
+            ValueAssertions.assertValueEquals(THE_SLAMS.getBytes(UTF_8), result);
         }
         Files.deleteIfExists(zipFile);
     }
@@ -909,7 +910,7 @@ public class ChannelTests extends ZipFsBaseTest {
             int bytesRead = fc.read(buf, GRAND_SLAMS_HEADER.length());
             // Check to see if the expected bytes were read
             byte[] result = Arrays.copyOfRange(buf.array(), 0, bytesRead);
-            assertEquals(GRAND_SLAMS.getBytes(UTF_8), result);
+            ValueAssertions.assertValueEquals(GRAND_SLAMS.getBytes(UTF_8), result);
         }
         Files.deleteIfExists(zipFile);
     }
@@ -949,7 +950,7 @@ public class ChannelTests extends ZipFsBaseTest {
                 bos.write(b.array());
             }
             // Check to see if the returned byte array is what is expected
-            assertEquals(e0.bytes, bos.toByteArray());
+            ValueAssertions.assertValueEquals(e0.bytes, bos.toByteArray());
         }
         Files.deleteIfExists(zipFile);
     }
@@ -998,7 +999,7 @@ public class ChannelTests extends ZipFsBaseTest {
             bos.write(b.array());
         }
         // Check to see if the returned byte array is what is expected
-        assertEquals(GRAND_SLAMS.getBytes(UTF_8), bos.toByteArray());
+        ValueAssertions.assertValueEquals(GRAND_SLAMS.getBytes(UTF_8), bos.toByteArray());
         Files.deleteIfExists(zipFile);
     }
 
@@ -1025,7 +1026,7 @@ public class ChannelTests extends ZipFsBaseTest {
         }
         // Verify the entry was copied
         verify(zipFile, e00);
-        assertEquals(Files.readAllBytes(osFile), e00.bytes);
+        ValueAssertions.assertValueEquals(Files.readAllBytes(osFile), e00.bytes);
         Files.deleteIfExists(osFile);
         Files.deleteIfExists(zipFile);
     }
@@ -1052,7 +1053,7 @@ public class ChannelTests extends ZipFsBaseTest {
             fcTransferTo(zipfs.getPath(e00.name), osFile);
         }
         // Verify the entry was copied
-        assertEquals(Files.readAllBytes(osFile), e00.bytes);
+        ValueAssertions.assertValueEquals(Files.readAllBytes(osFile), e00.bytes);
         Files.deleteIfExists(osFile);
         Files.deleteIfExists(zipFile);
     }
@@ -1112,7 +1113,7 @@ public class ChannelTests extends ZipFsBaseTest {
         }
         // Verify the entry was copied
         zip(zipFile, env, e00);
-        assertEquals(Files.readAllBytes(osFile), e00.bytes);
+        ValueAssertions.assertValueEquals(Files.readAllBytes(osFile), e00.bytes);
         Files.deleteIfExists(osFile);
         Files.deleteIfExists(zipFile);
     }
@@ -1139,7 +1140,7 @@ public class ChannelTests extends ZipFsBaseTest {
             fcTransferFrom(zipfs.getPath(e00.name), osFile);
         }
         // Verify the bytes match
-        assertEquals(Files.readAllBytes(osFile), e00.bytes);
+        ValueAssertions.assertValueEquals(Files.readAllBytes(osFile), e00.bytes);
         Files.deleteIfExists(osFile);
         Files.deleteIfExists(zipFile);
     }
@@ -1265,7 +1266,7 @@ public class ChannelTests extends ZipFsBaseTest {
              FileChannel fc = FileChannel.open(zipfs.getPath(e0.name),
                      Set.of(CREATE, WRITE))) {
             fc.write(bb);
-            assertEquals(fc.size(), GRAND_SLAMS.length());
+            ValueAssertions.assertValueEquals(fc.size(), GRAND_SLAMS.length());
         }
         // Verify the entry was created
         verify(zipFile, e0);
@@ -1315,7 +1316,7 @@ public class ChannelTests extends ZipFsBaseTest {
             fc.position(GRAND_SLAMS_HEADER.length());
             // Replace the original values
             fc.write(bb, 0, 2);
-            assertEquals(fc.size(), THE_SLAMS.length());
+            ValueAssertions.assertValueEquals(fc.size(), THE_SLAMS.length());
         }
         // Verify the entry was updated
         verify(zipFile, e0.content(updatedFile));
@@ -1375,7 +1376,7 @@ public class ChannelTests extends ZipFsBaseTest {
             for (var i = 0; i < fSize; i++) {
                 long pos = RANDOM.nextInt(seed);
                 fc.position(pos);
-                assertEquals(fc.position(), pos);
+                ValueAssertions.assertValueEquals(fc.position(), pos);
             }
         }
         Files.deleteIfExists(zipFile);
@@ -1402,29 +1403,29 @@ public class ChannelTests extends ZipFsBaseTest {
         // Validate the file sizes match
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env);
              FileChannel fc = FileChannel.open(zipfs.getPath(e0.name))) {
-            assertEquals(fc.size(), THE_SLAMS.length());
+            ValueAssertions.assertValueEquals(fc.size(), THE_SLAMS.length());
         }
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env);
              FileChannel fc = FileChannel.open(zipfs.getPath(e0.name), Set.of(READ))) {
-            assertEquals(fc.size(), THE_SLAMS.length());
+            ValueAssertions.assertValueEquals(fc.size(), THE_SLAMS.length());
         }
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env);
              FileChannel fc = FileChannel.open(zipfs.getPath(e0.name), Set.of(READ, WRITE))) {
-            assertEquals(fc.size(), THE_SLAMS.length());
+            ValueAssertions.assertValueEquals(fc.size(), THE_SLAMS.length());
         }
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env);
              FileChannel fc = FileChannel.open(zipfs.getPath(e0.name), Set.of(WRITE))) {
-            assertEquals(fc.size(), THE_SLAMS.length());
+            ValueAssertions.assertValueEquals(fc.size(), THE_SLAMS.length());
         }
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env);
              FileChannel fc = FileChannel.open(zipfs.getPath(e0.name), Set.of(APPEND))) {
-            assertEquals(fc.size(), THE_SLAMS.length());
+            ValueAssertions.assertValueEquals(fc.size(), THE_SLAMS.length());
         }
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env);
              FileChannel fc = FileChannel.open(zipfs.getPath("Entry-01"),
                      Set.of(CREATE, WRITE))) {
             fc.write(ByteBuffer.wrap(FIFTH_MAJOR.getBytes(UTF_8)));
-            assertEquals(fc.size(), FIFTH_MAJOR.length());
+            ValueAssertions.assertValueEquals(fc.size(), FIFTH_MAJOR.length());
         }
         Files.deleteIfExists(zipFile);
         Files.deleteIfExists(osFile);
@@ -1448,16 +1449,16 @@ public class ChannelTests extends ZipFsBaseTest {
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env);
              FileChannel in = FileChannel.open(zipfs.getPath(e0.name), Set.of(READ, WRITE))) {
             FileLock lock = in.lock();
-            assertNotNull(lock);
-            assertTrue(lock.isValid());
+            Assertions.assertNotNull(lock);
+            Assertions.assertTrue(lock.isValid());
             lock.close();
-            assertFalse(lock.isValid());
+            Assertions.assertFalse(lock.isValid());
             // Acquire another lock specifying an offset and size
             lock = in.lock(0, 10, false);
-            assertNotNull(lock);
-            assertTrue(lock.isValid());
+            Assertions.assertNotNull(lock);
+            Assertions.assertTrue(lock.isValid());
             lock.close();
-            assertFalse(lock.isValid());
+            Assertions.assertFalse(lock.isValid());
         }
         Files.deleteIfExists(zipFile);
     }
@@ -1480,16 +1481,16 @@ public class ChannelTests extends ZipFsBaseTest {
         try (FileSystem zipfs = FileSystems.newFileSystem(zipFile, env);
              FileChannel in = FileChannel.open(zipfs.getPath(e0.name), Set.of(READ, WRITE))) {
             FileLock lock = in.tryLock();
-            assertNotNull(lock);
-            assertTrue(lock.isValid());
+            Assertions.assertNotNull(lock);
+            Assertions.assertTrue(lock.isValid());
             lock.close();
-            assertFalse(lock.isValid());
+            Assertions.assertFalse(lock.isValid());
             // Acquire another lock specifying an offset and size
             lock = in.tryLock(0, 10, false);
-            assertNotNull(lock);
-            assertTrue(lock.isValid());
+            Assertions.assertNotNull(lock);
+            Assertions.assertTrue(lock.isValid());
             lock.close();
-            assertFalse(lock.isValid());
+            Assertions.assertFalse(lock.isValid());
         }
         Files.deleteIfExists(zipFile);
     }

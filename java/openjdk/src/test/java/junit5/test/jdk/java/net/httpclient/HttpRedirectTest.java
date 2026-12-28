@@ -20,6 +20,7 @@
  * or visit www.oracle.com if you need additional information or have any
  * questions.
  */
+import openjdk.ValueAssertions;
 import com.sun.net.httpserver.HttpsServer;
 import jdk.httpclient.test.lib.common.TestServerConfigurator;
 import jdk.test.lib.net.SimpleSSLContext;
@@ -29,7 +30,6 @@ import jdk.test.lib.net.SimpleSSLContext;
 
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
-import static org.testng.Assert.*;
 
 import javax.net.ssl.SSLContext;
 import java.io.IOException;
@@ -216,19 +216,19 @@ public class HttpRedirectTest implements HttpServerAdapters {
                 client.sendAsync(request, HttpResponse.BodyHandlers.ofString());
         HttpResponse<String> resp = respCf.join();
         if (method.equals("DO_NOT_FOLLOW")) {
-            assertEquals(resp.statusCode(), code, u + ": status code");
+            ValueAssertions.assertValueEquals(resp.statusCode(), code, u + ": status code");
         } else {
-            assertEquals(resp.statusCode(), 200, u + ": status code");
+            ValueAssertions.assertValueEquals(resp.statusCode(), 200, u + ": status code");
         }
         if (method.equals("POST")) {
-            assertEquals(resp.body(), REQUEST_BODY, u + ": body");
+            ValueAssertions.assertValueEquals(resp.body(), REQUEST_BODY, u + ": body");
         } else if (code == 304) {
-            assertEquals(resp.body(), "", u + ": body");
+            ValueAssertions.assertValueEquals(resp.body(), "", u + ": body");
         } else if (method.equals("DO_NOT_FOLLOW")) {
-            assertNotEquals(resp.body(), GET_RESPONSE_BODY, u + ": body");
-            assertNotEquals(resp.body(), REQUEST_BODY, u + ": body");
+            ValueAssertions.assertValueNotEquals(resp.body(), GET_RESPONSE_BODY, u + ": body");
+            ValueAssertions.assertValueNotEquals(resp.body(), REQUEST_BODY, u + ": body");
         } else {
-            assertEquals(resp.body(), GET_RESPONSE_BODY, u + ": body");
+            ValueAssertions.assertValueEquals(resp.body(), GET_RESPONSE_BODY, u + ": body");
         }
     }
 
@@ -238,21 +238,21 @@ public class HttpRedirectTest implements HttpServerAdapters {
                 client.sendAsync(request, HttpResponse.BodyHandlers.ofString());
         HttpResponse<String> resp = respCf.join();
         if (method.equals("DO_NOT_FOLLOW")) {
-            assertEquals(resp.statusCode(), code, u + ": status code");
+            ValueAssertions.assertValueEquals(resp.statusCode(), code, u + ": status code");
         } else {
-            assertEquals(resp.statusCode(), 200, u + ": status code");
+            ValueAssertions.assertValueEquals(resp.statusCode(), 200, u + ": status code");
         }
         if (method.equals("POST")) {
-            assertEquals(resp.body(), REQUEST_BODY, u + ": body");
+            ValueAssertions.assertValueEquals(resp.body(), REQUEST_BODY, u + ": body");
         } else if (code == 304) {
-            assertEquals(resp.body(), "", u + ": body");
+            ValueAssertions.assertValueEquals(resp.body(), "", u + ": body");
         } else if (method.equals("DO_NOT_FOLLOW")) {
-            assertNotEquals(resp.body(), GET_RESPONSE_BODY, u + ": body");
-            assertNotEquals(resp.body(), REQUEST_BODY, u + ": body");
+            ValueAssertions.assertValueNotEquals(resp.body(), GET_RESPONSE_BODY, u + ": body");
+            ValueAssertions.assertValueNotEquals(resp.body(), REQUEST_BODY, u + ": body");
         } else if (code == 303) {
-            assertEquals(resp.body(), GET_RESPONSE_BODY, u + ": body");
+            ValueAssertions.assertValueEquals(resp.body(), GET_RESPONSE_BODY, u + ": body");
         } else {
-            assertEquals(resp.body(), REQUEST_BODY, u + ": body");
+            ValueAssertions.assertValueEquals(resp.body(), REQUEST_BODY, u + ": body");
         }
     }
 
@@ -302,19 +302,19 @@ public class HttpRedirectTest implements HttpServerAdapters {
         HttpResponse<String> resp = respCf.join();
         // body will be preserved except for 304 and 303: this is a GET.
         if (method.equals("DO_NOT_FOLLOW")) {
-            assertEquals(resp.statusCode(), code, u + ": status code");
+            ValueAssertions.assertValueEquals(resp.statusCode(), code, u + ": status code");
         } else {
-            assertEquals(resp.statusCode(), 200, u + ": status code");
+            ValueAssertions.assertValueEquals(resp.statusCode(), 200, u + ": status code");
         }
         if (code == 304) {
-            assertEquals(resp.body(), "", u + ": body");
+            ValueAssertions.assertValueEquals(resp.body(), "", u + ": body");
         } else if (method.equals("DO_NOT_FOLLOW")) {
-            assertNotEquals(resp.body(), GET_RESPONSE_BODY, u + ": body");
-            assertNotEquals(resp.body(), REQUEST_BODY, u + ": body");
+            ValueAssertions.assertValueNotEquals(resp.body(), GET_RESPONSE_BODY, u + ": body");
+            ValueAssertions.assertValueNotEquals(resp.body(), REQUEST_BODY, u + ": body");
         } else if (code == 303) {
-            assertEquals(resp.body(), GET_RESPONSE_BODY, u + ": body");
+            ValueAssertions.assertValueEquals(resp.body(), GET_RESPONSE_BODY, u + ": body");
         } else {
-            assertEquals(resp.body(), REQUEST_BODY, u + ": body");
+            ValueAssertions.assertValueEquals(resp.body(), REQUEST_BODY, u + ": body");
         }
     }
 

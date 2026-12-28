@@ -31,12 +31,12 @@
  * @run testng/othervm -Djdk.httpclient.HttpClient.log=all TrailingHeadersTest
  */
 
+import openjdk.ValueAssertions;
 import jdk.httpclient.test.lib.http2.OutgoingPushPromise;
 import jdk.internal.net.http.common.HttpHeadersBuilder;
 import jdk.internal.net.http.frame.DataFrame;
 import jdk.internal.net.http.frame.HeaderFrame;
 import jdk.internal.net.http.frame.HeadersFrame;
-import org.testng.TestException;
 
 
 
@@ -76,7 +76,6 @@ import jdk.httpclient.test.lib.http2.BodyOutputStream;
 
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TrailingHeadersTest {
@@ -138,7 +137,7 @@ public class TrailingHeadersTest {
         testLog.println("testTrailingHeaders(): Performing request: " + hRequest);
         HttpResponse<String> resp = cf.join();
 
-        assertEquals(resp.statusCode(), 200, "Status code of response should be 200");
+        ValueAssertions.assertValueEquals(resp.statusCode(), 200, "Status code of response should be 200");
 
         // Verify Push Promise was successful if necessary
         if (pph != null)
@@ -148,14 +147,14 @@ public class TrailingHeadersTest {
     }
 
     private void verifyPushPromise()  {
-        assertEquals(pushPromiseMap.size(), 1, "Push Promise should not be greater than 1");
+        ValueAssertions.assertValueEquals(pushPromiseMap.size(), 1, "Push Promise should not be greater than 1");
         // This will only iterate once
         for (HttpRequest r : pushPromiseMap.keySet()) {
             CompletableFuture<HttpResponse<String>> serverPushResp = pushPromiseMap.get(r);
             // Get the push promise HttpResponse result if present
             HttpResponse<String> resp = serverPushResp.join();
-            assertEquals(resp.body(), "Sample_Push_Data", "Unexpected Push Promise response body");
-            assertEquals(resp.statusCode(), 200, "Status code of Push Promise response should be 200");
+            ValueAssertions.assertValueEquals(resp.body(), "Sample_Push_Data", "Unexpected Push Promise response body");
+            ValueAssertions.assertValueEquals(resp.statusCode(), 200, "Status code of Push Promise response should be 200");
         }
     }
 

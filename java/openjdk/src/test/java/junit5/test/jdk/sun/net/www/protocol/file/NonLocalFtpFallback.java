@@ -40,7 +40,6 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import static org.junit.Assert.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -180,7 +179,7 @@ public class NonLocalFtpFallback {
     @Test
     public void verifyFtpUnknownHost() throws IOException {
         URL url = new URL("file://nonexistinghost/not-exist.txt");
-        assertThrows(UnknownHostException.class, () -> {
+        org.junit.jupiter.api.Assertions.assertThrows(UnknownHostException.class, () -> {
             InputStream in = url.openConnection(Proxy.NO_PROXY).getInputStream();
         });
     }

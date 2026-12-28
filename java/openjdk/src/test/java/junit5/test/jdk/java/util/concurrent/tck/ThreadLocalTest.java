@@ -33,17 +33,11 @@
  * Pat Fisher, Mike Judd.
  */
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 public class ThreadLocalTest extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
 
-    public static Test suite() {
-        return new TestSuite(ThreadLocalTest.class);
-    }
 
     static ThreadLocal<Item> tl = new ThreadLocal<>() {
             public Item initialValue() {

@@ -38,6 +38,8 @@
  * @run testng/othervm -Djava.net.preferIPv6Addresses=true SendReceiveMaxSize
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.test.lib.RandomFactory;
 import jdk.test.lib.Platform;
 import jdk.test.lib.net.IPSupport;
@@ -55,8 +57,6 @@ import java.net.MulticastSocket;
 import java.nio.channels.DatagramChannel;
 import java.util.Random;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.expectThrows;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class SendReceiveMaxSize {
@@ -116,7 +116,7 @@ public class SendReceiveMaxSize {
                 var sendPkt = new DatagramPacket(testData, capacity, addr);
 
                 if (exception != null) {
-                    Exception ex = expectThrows(IOE, () -> sender.send(sendPkt));
+                    Exception ex = Assertions.assertThrows(IOE, () -> sender.send(sendPkt));
                     System.out.println(name + " got expected exception: " + ex);
                 } else {
                     sender.send(sendPkt);
@@ -124,8 +124,8 @@ public class SendReceiveMaxSize {
                     receiver.receive(receivePkt);
 
                     // check packet data has been fragmented and re-assembled correctly at receiver
-                    assertEquals(receivePkt.getLength(), capacity);
-                    assertEquals(receivePkt.getData(), testData);
+                    ValueAssertions.assertValueEquals(receivePkt.getLength(), capacity);
+                    ValueAssertions.assertValueEquals(receivePkt.getData(), testData);
                 }
             }
         }

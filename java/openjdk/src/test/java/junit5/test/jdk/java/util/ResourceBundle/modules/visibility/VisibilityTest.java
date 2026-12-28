@@ -37,6 +37,7 @@
  * @run testng VisibilityTest
  */
 
+import openjdk.ValueAssertions;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
@@ -50,7 +51,6 @@ import jdk.test.lib.process.ProcessTools;
 
 
 
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -305,7 +305,7 @@ public class VisibilityTest {
     @org.junit.jupiter.params.provider.MethodSource("RunWithTestResData")
     public void RunWithTestRes(List<String> argsList) throws Throwable {
         int exitCode = runCmd(argsList);
-        assertEquals(exitCode, 0, "Execution of the tests with "
+        ValueAssertions.assertValueEquals(exitCode, 0, "Execution of the tests with "
                 + "jdk.test.resources.* failed. "
                 + "Unexpected exit code: " + exitCode);
     }
@@ -317,7 +317,7 @@ public class VisibilityTest {
     @org.junit.jupiter.params.provider.MethodSource("RunWithExportedResData")
     public void RunWithExportedRes(List<String> argsList) throws Throwable {
         int exitCode = runCmd(argsList);
-        assertEquals(exitCode, 0, "Execution of the tests with "
+        ValueAssertions.assertValueEquals(exitCode, 0, "Execution of the tests with "
                 + "jdk.test.resources.exported.* failed. "
                 + "Unexpected exit code: " + exitCode);
     }
@@ -329,7 +329,7 @@ public class VisibilityTest {
     @org.junit.jupiter.params.provider.MethodSource("RunWithPkgResData")
     public void RunWithPkgRes(List<String> argsList) throws Throwable {
         int exitCode = runCmd(argsList);
-        assertEquals(exitCode, 0, "Execution of the tests with "
+        ValueAssertions.assertValueEquals(exitCode, 0, "Execution of the tests with "
                 + "jdk.pkg.resources.* failed. "
                 + "Unexpected exit code: " + exitCode);
     }

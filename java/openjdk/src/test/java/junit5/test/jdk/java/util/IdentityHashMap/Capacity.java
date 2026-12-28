@@ -21,6 +21,7 @@
  * questions.
  */
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -31,7 +32,6 @@ import java.util.Random;
 
 
 
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -86,7 +86,7 @@ public class Capacity {
 
     static void assertCapacity(IdentityHashMap<?,?> map,
                                int expectedCapacity) {
-        assertEquals(capacity(map), expectedCapacity);
+        ValueAssertions.assertValueEquals(capacity(map), expectedCapacity);
     }
 
     static void growUsingPut(IdentityHashMap<Object,Object> map,

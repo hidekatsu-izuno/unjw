@@ -22,9 +22,9 @@
  */
 package common.config;
 
+import openjdk.ValueAssertions;
 import static common.config.ConfigurationTest.getPath;
 import javax.xml.transform.TransformerFactory;
-import org.testng.Assert;
 
 
 
@@ -55,6 +55,6 @@ public class TransformerFactoryTest0 {
 
         TransformerFactory tf = TransformerFactory.newInstance();
         System.clearProperty(ConfigurationTest.SP_CONFIG);
-        Assert.assertEquals(tf.getClass().getName(), expected);
+        ValueAssertions.assertValueEquals(tf.getClass().getName(), expected);
     }
 }

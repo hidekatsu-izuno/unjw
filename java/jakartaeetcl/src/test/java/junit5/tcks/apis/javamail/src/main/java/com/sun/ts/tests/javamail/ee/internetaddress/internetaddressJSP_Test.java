@@ -34,7 +34,6 @@ import org.jboss.shrinkwrap.api.spec.WebArchive;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.javamail.ee.getMessageContent.getMessageContentJSP_Test;
 
 import tck.arquillian.porting.lib.spi.TestArchiveProcessor;
@@ -87,11 +86,6 @@ public class internetaddressJSP_Test extends internetaddress_Test
   // Harness requirements
 
   /* Run test in standalone mode */
-  public static void main(String[] args) {
-    internetaddressJSP_Test theTests = new internetaddressJSP_Test();
-    Status s = theTests.run(args, System.out, System.err);
-    s.exit();
-  }
 
   /*
    * @testName: testUtilMethods1

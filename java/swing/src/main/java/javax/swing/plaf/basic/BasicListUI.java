@@ -658,7 +658,9 @@ public class BasicListUI extends ListUI
         }
 
         Insets insets = list.getInsets();
-        int width = cellWidth * columnCount + insets.left + insets.right;
+        // A virtual list can be taller or wider than the integer coordinate space.
+        int width = Math.clamp((long) cellWidth * columnCount + insets.left + insets.right,
+                               0, Integer.MAX_VALUE);
         int height;
 
         if (layoutOrientation != JList.VERTICAL) {
@@ -668,7 +670,8 @@ public class BasicListUI extends ListUI
             Rectangle bounds = getCellBounds(list, lastRow);
 
             if (bounds != null) {
-                height = bounds.y + bounds.height + insets.bottom;
+                height = Math.clamp((long) bounds.y + bounds.height + insets.bottom,
+                                    0, Integer.MAX_VALUE);
             }
             else {
                 height = 0;
@@ -1083,25 +1086,25 @@ public class BasicListUI extends ListUI
         }
 
         Insets insets = list.getInsets();
-        int x;
+        long x;
         int w = cellWidth;
-        int y = insets.top;
+        long y = insets.top;
         int h;
         switch (layoutOrientation) {
         case JList.VERTICAL_WRAP:
         case JList.HORIZONTAL_WRAP:
             if (isLeftToRight) {
-                x = insets.left + column * cellWidth;
+                x = insets.left + (long) column * cellWidth;
             } else {
-                x = list.getWidth() - insets.right - (column+1) * cellWidth;
+                x = (long) list.getWidth() - insets.right - (column + 1L) * cellWidth;
             }
-            y += cellHeight * row;
+            y += (long) cellHeight * row;
             h = cellHeight;
             break;
         default:
             x = insets.left;
             if (cellHeights == null) {
-                y += (cellHeight * row);
+                y += (long) cellHeight * row;
             }
             else if (row >= cellHeights.length) {
                 y = 0;
@@ -1115,7 +1118,8 @@ public class BasicListUI extends ListUI
             h = getRowHeight(index);
             break;
         }
-        return new Rectangle(x, y, w, h);
+        return new Rectangle(Math.clamp(x, Integer.MIN_VALUE, Integer.MAX_VALUE),
+                             Math.clamp(y, Integer.MIN_VALUE, Integer.MAX_VALUE), w, h);
     }
 
     /**
@@ -1549,8 +1553,8 @@ public class BasicListUI extends ListUI
                 rowsPerColumn++;
             }
         }
-        preferredHeight = rowsPerColumn * cellHeight + insets.top +
-                              insets.bottom;
+        preferredHeight = Math.clamp((long) rowsPerColumn * cellHeight + insets.top + insets.bottom,
+                                     0, Integer.MAX_VALUE);
     }
 
     private Handler getHandler() {

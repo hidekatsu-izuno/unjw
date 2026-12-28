@@ -22,6 +22,8 @@
  */
 package common.jdkcatalog;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.StringReader;
 import java.net.URI;
 import java.nio.file.Files;
@@ -37,8 +39,6 @@ import javax.xml.transform.sax.SAXSource;
 import javax.xml.validation.SchemaFactory;
 import javax.xml.validation.Validator;
 import jaxp.library.JAXPTestUtilities;
-import org.testng.Assert;
-import org.testng.Assert.ThrowingRunnable;
 
 
 import org.xml.sax.InputSource;
@@ -139,7 +139,7 @@ public class JDKCatalogTest {
     public void testDTDsInJDKCatalog(String publicId, String systemId) {
         String matchingPubId = catalog.matchPublic(publicId);
         String matchingSysId = catalog.matchSystem(systemId);
-        Assert.assertEquals(matchingPubId, matchingSysId);
+        ValueAssertions.assertValueEquals(matchingPubId, matchingSysId);
     }
 
     /**
@@ -161,7 +161,7 @@ public class JDKCatalogTest {
             assertDoesNotThrow(() -> parseWithResolveStrict(xmlString),
                     "JDKCatalog shall resolve " + systemId + " but exception is thrown.");
         } else {
-            Assert.assertThrows(expectedThrow,
+            Assertions.assertThrows(expectedThrow,
                 () -> parseWithResolveStrict(xmlString));
         }
     }
@@ -195,7 +195,7 @@ public class JDKCatalogTest {
             assertDoesNotThrow(() -> validateWithResolveStrict(xmlString, xmlSrcId, customCatalog),
                     "JDKCatalog shall resolve " + xsdLocation + " but exception is thrown.");
         } else {
-            Assert.assertThrows(expectedThrow,
+            Assertions.assertThrows(expectedThrow,
                 () -> validateWithResolveStrict(xmlString, xmlSrcId, customCatalog));
         }
     }
@@ -299,11 +299,11 @@ public class JDKCatalogTest {
      * @param runnable the runnable
      * @param message the message if the test fails
      */
-    private void assertDoesNotThrow(ThrowingRunnable runnable, String message) {
+    private void assertDoesNotThrow(org.junit.jupiter.api.function.Executable runnable, String message) {
         try {
-            runnable.run();
+            runnable.execute();
         } catch (Throwable t) {
-            Assert.fail(message + "\n Exception thrown: " + t.getMessage());
+            Assertions.fail(message + "\n Exception thrown: " + t.getMessage());
         }
     }
 }

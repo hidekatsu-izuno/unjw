@@ -47,6 +47,8 @@
 
 // Run with `trustedHosts` to exercise the native code, nothing more.
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
@@ -64,8 +66,6 @@ import org.opentest4j.TestAbortedException;
 import static java.lang.System.out;
 import static java.net.Proxy.NO_PROXY;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestTransparentNTLM {
@@ -82,11 +82,11 @@ public class TestTransparentNTLM {
         out.println("received: " + respCode);
 
         if (succeed) {
-            assertEquals(respCode, HttpURLConnection.HTTP_OK);
+            ValueAssertions.assertValueEquals(respCode, HttpURLConnection.HTTP_OK);
             String body = new String(uc.getInputStream().readAllBytes(), UTF_8);
             out.println("received body: " + body);
         } else {
-            assertEquals(respCode, HttpURLConnection.HTTP_UNAUTHORIZED);
+            ValueAssertions.assertValueEquals(respCode, HttpURLConnection.HTTP_UNAUTHORIZED);
         }
     }
 
@@ -143,7 +143,7 @@ public class TestTransparentNTLM {
                     }
                 }
             } catch (IOException e) {
-                fail("Unexpected exception", e);
+                Assertions.fail("Unexpected exception", e);
             }
         }
 

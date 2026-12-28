@@ -29,6 +29,7 @@
  * @summary Checks format/parse round trip in case-insensitive manner.
  */
 
+import openjdk.ValueAssertions;
 import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -37,7 +38,6 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.stream.Stream;
 
-import static org.testng.Assert.assertEquals;
 
 
 
@@ -60,7 +60,7 @@ public class CaseInsensitiveParseTest {
     public void testUpperCase(Locale loc) throws ParseException {
         SimpleDateFormat sdf = new SimpleDateFormat(PATTERN, loc);
         String formatted = sdf.format(EPOCH);
-        assertEquals(sdf.parse(formatted.toUpperCase(Locale.ROOT)), EPOCH,
+        ValueAssertions.assertValueEquals(sdf.parse(formatted.toUpperCase(Locale.ROOT)), EPOCH,
                 "roundtrip failed for string '" + formatted + "', locale: " + loc);
     }
 
@@ -69,7 +69,7 @@ public class CaseInsensitiveParseTest {
     public void testLowerCase(Locale loc) throws ParseException {
         SimpleDateFormat sdf = new SimpleDateFormat(PATTERN, loc);
         String formatted = sdf.format(EPOCH);
-        assertEquals(sdf.parse(formatted.toLowerCase(Locale.ROOT)), EPOCH,
+        ValueAssertions.assertValueEquals(sdf.parse(formatted.toLowerCase(Locale.ROOT)), EPOCH,
                 "roundtrip failed for string '" + formatted + "', locale: " + loc);
     }
 }

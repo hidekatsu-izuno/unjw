@@ -22,7 +22,6 @@ package com.sun.ts.tests.jsonb.cdi.customizedmapping.adapters;
 
 import com.sun.ts.lib.harness.Fault;
 import com.sun.ts.lib.harness.SetupException;
-import com.sun.ts.lib.harness.Status;
 
 import java.lang.System.Logger;
 import java.net.URL;
@@ -62,11 +61,6 @@ public class AdaptersCustomizationCDIServletTest extends AdaptersCustomizationCD
 
     static final String VEHICLE_ARCHIVE = "jsonb_cdi_customizedmapping_adapters_servlet_vehicle";
 
-    public static void main(String[] args) {
-        AdaptersCustomizationCDIServletTest t = new AdaptersCustomizationCDIServletTest();
-        Status s = t.run(args, System.out, System.err);
-        s.exit();
-    }
 
     private static final Logger logger = System.getLogger(AdaptersCustomizationCDIServletTest.class.getName());
 

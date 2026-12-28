@@ -38,9 +38,10 @@
  * @summary White box tests of implementation details
  */
 
-import static org.testng.Assert.*;
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
@@ -69,20 +70,20 @@ public class WhiteBox {
     int tail(ArrayDeque d) { return (int) TAIL.get(d); }
 
     void checkCapacity(ArrayDeque d, int capacity) {
-        assertTrue(d.isEmpty());
-        assertEquals(0, head(d));
-        assertEquals(0, tail(d));
+        Assertions.assertTrue(d.isEmpty());
+        ValueAssertions.assertValueEquals(0, head(d));
+        ValueAssertions.assertValueEquals(0, tail(d));
         Object[] initialElements = elements(d);
 
         assertInvariants(d);
         for (int i = capacity; i--> 0; ) {
             d.add(rnd.nextInt(42));
-            assertSame(elements(d), initialElements);
+            Assertions.assertSame(elements(d), initialElements);
             assertInvariants(d);
         }
 
         d.add(rnd.nextInt(42));
-        assertNotSame(elements(d), initialElements);
+        Assertions.assertNotSame(elements(d), initialElements);
         assertInvariants(d);
     }
 
@@ -116,8 +117,8 @@ public class WhiteBox {
             ObjectInputStream ois = new ObjectInputStream
                 (new ByteArrayInputStream(serialBytes(o)));
             T clone = (T) ois.readObject();
-            assertNotSame(o, clone);
-            assertSame(o.getClass(), clone.getClass());
+            Assertions.assertNotSame(o, clone);
+            Assertions.assertSame(o.getClass(), clone.getClass());
             return clone;
         } catch (Exception fail) {
             throw new AssertionError(fail);
@@ -131,8 +132,8 @@ public class WhiteBox {
             if (rnd.nextBoolean()) d.add(99);
             ArrayDeque clone = serialClone(d);
             assertInvariants(clone);
-            assertNotSame(elements(d), elements(clone));
-            assertEquals(d, clone);
+            Assertions.assertNotSame(elements(d), elements(clone));
+            ValueAssertions.assertValueEquals(d, clone);
         }
     }
 
@@ -142,12 +143,12 @@ public class WhiteBox {
         final int head = head(d);
         final int tail = tail(d);
         final int capacity = elements.length;
-        assertTrue(0 <= head && head < capacity);
-        assertTrue(0 <= tail && tail < capacity);
-        assertTrue(capacity > 0);
-        assertTrue(d.size() < capacity);
-        assertTrue((head == tail) ^ (elements[head] != null));
-        assertNull(elements[tail]);
-        assertTrue((head == tail) ^ (elements[Math.floorMod(tail - 1, capacity)] != null));
+        Assertions.assertTrue(0 <= head && head < capacity);
+        Assertions.assertTrue(0 <= tail && tail < capacity);
+        Assertions.assertTrue(capacity > 0);
+        Assertions.assertTrue(d.size() < capacity);
+        Assertions.assertTrue((head == tail) ^ (elements[head] != null));
+        Assertions.assertNull(elements[tail]);
+        Assertions.assertTrue((head == tail) ^ (elements[Math.floorMod(tail - 1, capacity)] != null));
     }
 }

@@ -37,9 +37,9 @@ package compiler.unsafe;
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 
-import static org.testng.Assert.*;
 
 public class JdkInternalMiscUnsafeAccessTestObject {
     static final int ITERS = Integer.getInteger("iters", 1);
@@ -138,14 +138,14 @@ public class JdkInternalMiscUnsafeAccessTestObject {
         {
             UNSAFE.putReference(base, offset, "foo");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "foo", "set Object value");
+            ValueAssertions.assertValueEquals(x, "foo", "set Object value");
         }
 
         // Volatile
         {
             UNSAFE.putReferenceVolatile(base, offset, "bar");
             Object x = UNSAFE.getReferenceVolatile(base, offset);
-            assertEquals(x, "bar", "putVolatile Object value");
+            ValueAssertions.assertValueEquals(x, "bar", "putVolatile Object value");
         }
 
 
@@ -153,14 +153,14 @@ public class JdkInternalMiscUnsafeAccessTestObject {
         {
             UNSAFE.putReferenceRelease(base, offset, "foo");
             Object x = UNSAFE.getReferenceAcquire(base, offset);
-            assertEquals(x, "foo", "putRelease Object value");
+            ValueAssertions.assertValueEquals(x, "foo", "putRelease Object value");
         }
 
         // Opaque
         {
             UNSAFE.putReferenceOpaque(base, offset, "bar");
             Object x = UNSAFE.getReferenceOpaque(base, offset);
-            assertEquals(x, "bar", "putOpaque Object value");
+            ValueAssertions.assertValueEquals(x, "bar", "putOpaque Object value");
         }
 
 
@@ -169,59 +169,59 @@ public class JdkInternalMiscUnsafeAccessTestObject {
         // Compare
         {
             boolean r = UNSAFE.compareAndSetReference(base, offset, "foo", "bar");
-            assertEquals(r, true, "success compareAndSet Object");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSet Object");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "bar", "success compareAndSet Object value");
+            ValueAssertions.assertValueEquals(x, "bar", "success compareAndSet Object value");
         }
 
         {
             boolean r = UNSAFE.compareAndSetReference(base, offset, "foo", "baz");
-            assertEquals(r, false, "failing compareAndSet Object");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSet Object");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "bar", "failing compareAndSet Object value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing compareAndSet Object value");
         }
 
         // Advanced compare
         {
             Object r = UNSAFE.compareAndExchangeReference(base, offset, "bar", "foo");
-            assertEquals(r, "bar", "success compareAndExchange Object");
+            ValueAssertions.assertValueEquals(r, "bar", "success compareAndExchange Object");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "foo", "success compareAndExchange Object value");
+            ValueAssertions.assertValueEquals(x, "foo", "success compareAndExchange Object value");
         }
 
         {
             Object r = UNSAFE.compareAndExchangeReference(base, offset, "bar", "baz");
-            assertEquals(r, "foo", "failing compareAndExchange Object");
+            ValueAssertions.assertValueEquals(r, "foo", "failing compareAndExchange Object");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "foo", "failing compareAndExchange Object value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing compareAndExchange Object value");
         }
 
         {
             Object r = UNSAFE.compareAndExchangeReferenceAcquire(base, offset, "foo", "bar");
-            assertEquals(r, "foo", "success compareAndExchangeAcquire Object");
+            ValueAssertions.assertValueEquals(r, "foo", "success compareAndExchangeAcquire Object");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "bar", "success compareAndExchangeAcquire Object value");
+            ValueAssertions.assertValueEquals(x, "bar", "success compareAndExchangeAcquire Object value");
         }
 
         {
             Object r = UNSAFE.compareAndExchangeReferenceAcquire(base, offset, "foo", "baz");
-            assertEquals(r, "bar", "failing compareAndExchangeAcquire Object");
+            ValueAssertions.assertValueEquals(r, "bar", "failing compareAndExchangeAcquire Object");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "bar", "failing compareAndExchangeAcquire Object value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing compareAndExchangeAcquire Object value");
         }
 
         {
             Object r = UNSAFE.compareAndExchangeReferenceRelease(base, offset, "bar", "foo");
-            assertEquals(r, "bar", "success compareAndExchangeRelease Object");
+            ValueAssertions.assertValueEquals(r, "bar", "success compareAndExchangeRelease Object");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "foo", "success compareAndExchangeRelease Object value");
+            ValueAssertions.assertValueEquals(x, "foo", "success compareAndExchangeRelease Object value");
         }
 
         {
             Object r = UNSAFE.compareAndExchangeReferenceRelease(base, offset, "bar", "baz");
-            assertEquals(r, "foo", "failing compareAndExchangeRelease Object");
+            ValueAssertions.assertValueEquals(r, "foo", "failing compareAndExchangeRelease Object");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "foo", "failing compareAndExchangeRelease Object value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing compareAndExchangeRelease Object value");
         }
 
         {
@@ -230,16 +230,16 @@ public class JdkInternalMiscUnsafeAccessTestObject {
                 success = UNSAFE.weakCompareAndSetReferencePlain(base, offset, "foo", "bar");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetPlain Object");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain Object");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "bar", "success weakCompareAndSetPlain Object value");
+            ValueAssertions.assertValueEquals(x, "bar", "success weakCompareAndSetPlain Object value");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetReferencePlain(base, offset, "foo", "baz");
-            assertEquals(success, false, "failing weakCompareAndSetPlain Object");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain Object");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "bar", "failing weakCompareAndSetPlain Object value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing weakCompareAndSetPlain Object value");
         }
 
         {
@@ -248,16 +248,16 @@ public class JdkInternalMiscUnsafeAccessTestObject {
                 success = UNSAFE.weakCompareAndSetReferenceAcquire(base, offset, "bar", "foo");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetAcquire Object");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire Object");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "foo", "success weakCompareAndSetAcquire Object");
+            ValueAssertions.assertValueEquals(x, "foo", "success weakCompareAndSetAcquire Object");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetReferenceAcquire(base, offset, "bar", "baz");
-            assertEquals(success, false, "failing weakCompareAndSetAcquire Object");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire Object");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "foo", "failing weakCompareAndSetAcquire Object value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing weakCompareAndSetAcquire Object value");
         }
 
         {
@@ -266,16 +266,16 @@ public class JdkInternalMiscUnsafeAccessTestObject {
                 success = UNSAFE.weakCompareAndSetReferenceRelease(base, offset, "foo", "bar");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetRelease Object");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease Object");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "bar", "success weakCompareAndSetRelease Object");
+            ValueAssertions.assertValueEquals(x, "bar", "success weakCompareAndSetRelease Object");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetReferenceRelease(base, offset, "foo", "baz");
-            assertEquals(success, false, "failing weakCompareAndSetRelease Object");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease Object");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "bar", "failing weakCompareAndSetRelease Object value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing weakCompareAndSetRelease Object value");
         }
 
         {
@@ -284,16 +284,16 @@ public class JdkInternalMiscUnsafeAccessTestObject {
                 success = UNSAFE.weakCompareAndSetReference(base, offset, "bar", "foo");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSet Object");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet Object");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "foo", "success weakCompareAndSet Object");
+            ValueAssertions.assertValueEquals(x, "foo", "success weakCompareAndSet Object");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetReference(base, offset, "bar", "baz");
-            assertEquals(success, false, "failing weakCompareAndSet Object");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet Object");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "foo", "failing weakCompareAndSet Object value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing weakCompareAndSet Object value");
         }
 
         UNSAFE.putReference(base, offset, "bar");
@@ -301,9 +301,9 @@ public class JdkInternalMiscUnsafeAccessTestObject {
         // Compare set and get
         {
             Object o = UNSAFE.getAndSetReference(base, offset, "foo");
-            assertEquals(o, "bar", "getAndSet Object");
+            ValueAssertions.assertValueEquals(o, "bar", "getAndSet Object");
             Object x = UNSAFE.getReference(base, offset);
-            assertEquals(x, "foo", "getAndSet Object value");
+            ValueAssertions.assertValueEquals(x, "foo", "getAndSet Object value");
         }
 
     }

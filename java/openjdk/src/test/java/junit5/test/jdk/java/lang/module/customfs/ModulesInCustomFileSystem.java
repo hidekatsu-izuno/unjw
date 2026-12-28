@@ -32,6 +32,8 @@
  * @summary Test ModuleFinder to find modules in a custom file system
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.lang.module.Configuration;
 import java.lang.module.ModuleFinder;
@@ -49,7 +51,6 @@ import java.util.stream.Stream;
 import jdk.test.lib.util.JarUtils;
 
 
-import static org.testng.Assert.*;
 
 
 public class ModulesInCustomFileSystem {
@@ -63,7 +64,7 @@ public class ModulesInCustomFileSystem {
         Path m1 = findModuleDirectory("m1");
         Path m2 = findModuleDirectory("m2");
         Path mlib = m1.getParent();
-        assertEquals(mlib, m2.getParent());
+        ValueAssertions.assertValueEquals(mlib, m2.getParent());
 
         // create JAR file containing m1/** and m2/**
         Path jar = Files.createTempDirectory(HERE, "mlib").resolve("modules.jar");
@@ -144,7 +145,7 @@ public class ModulesInCustomFileSystem {
                 return dir;
             }
         }
-        assertFalse(true);
+        Assertions.assertFalse(true);
         return null;
     }
 }

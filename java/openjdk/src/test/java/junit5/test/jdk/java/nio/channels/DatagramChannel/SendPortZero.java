@@ -26,6 +26,7 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -39,7 +40,6 @@ import static java.net.StandardProtocolFamily.INET;
 import static java.net.StandardProtocolFamily.INET6;
 import static jdk.test.lib.net.IPSupport.hasIPv4;
 import static jdk.test.lib.net.IPSupport.hasIPv6;
-import static org.testng.Assert.assertThrows;
 
 /*
  * @test
@@ -89,8 +89,8 @@ public class SendPortZero {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("variants")
     public void testChannelSend(DatagramChannel dc) {
-        assertThrows(SE, () -> dc.send(buf, loopbackZeroAddr));
-        assertThrows(SE, () -> dc.send(buf, wildcardZeroAddr));
+        Assertions.assertThrows(SE, () -> dc.send(buf, loopbackZeroAddr));
+        Assertions.assertThrows(SE, () -> dc.send(buf, wildcardZeroAddr));
     }
 
     @org.junit.jupiter.api.AfterAll

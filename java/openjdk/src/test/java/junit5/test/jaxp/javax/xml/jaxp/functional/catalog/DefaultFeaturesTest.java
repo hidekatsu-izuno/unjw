@@ -23,10 +23,11 @@
 
 package catalog;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import javax.xml.catalog.CatalogFeatures;
 import javax.xml.catalog.CatalogFeatures.Feature;
 
-import org.testng.Assert;
 
 
 
@@ -53,9 +54,9 @@ public class DefaultFeaturesTest {
     public void testDefaultFeatures(Feature feature, String expected) {
         String featureValue = defaultFeature.get(feature);
         if (expected != null) {
-            Assert.assertEquals(featureValue, expected);
+            ValueAssertions.assertValueEquals(featureValue, expected);
         } else {
-            Assert.assertNull(featureValue);
+            Assertions.assertNull(featureValue);
         }
     }
 

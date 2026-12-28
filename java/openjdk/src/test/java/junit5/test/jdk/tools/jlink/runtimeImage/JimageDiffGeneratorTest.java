@@ -21,9 +21,9 @@
  * questions.
  */
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.util.List;
@@ -66,10 +66,10 @@ public class JimageDiffGeneratorTest {
         ImageResource base = new BasicImageResource(entriesBase, bytesBase);
         JimageDiffGenerator gen = new JimageDiffGenerator();
         List<ResourceDiff> result = gen.generateDiff(base, opt);
-        assertEquals(result.size(), 1);
-        assertEquals(result.get(0).getKind(), ResourceDiff.Kind.REMOVED);
-        assertEquals(result.get(0).getName(), "b");
-        assertEquals(result.get(0).getResourceBytes(), bytesBase[1]);
+        ValueAssertions.assertValueEquals(result.size(), 1);
+        ValueAssertions.assertValueEquals(result.get(0).getKind(), ResourceDiff.Kind.REMOVED);
+        ValueAssertions.assertValueEquals(result.get(0).getName(), "b");
+        ValueAssertions.assertValueEquals(result.get(0).getResourceBytes(), bytesBase[1]);
     }
 
     /*
@@ -88,7 +88,7 @@ public class JimageDiffGeneratorTest {
         ImageResource opt = new BasicImageResource(entriesBase, bytesBase);
         JimageDiffGenerator gen = new JimageDiffGenerator();
         List<ResourceDiff> result = gen.generateDiff(base, opt);
-        assertTrue(result.isEmpty());
+        Assertions.assertTrue(result.isEmpty());
     }
 
     /*
@@ -114,10 +114,10 @@ public class JimageDiffGeneratorTest {
         ImageResource opt = new BasicImageResource(entriesOpt, bytesOpt);
         JimageDiffGenerator gen = new JimageDiffGenerator();
         List<ResourceDiff> result = gen.generateDiff(base, opt);
-        assertEquals(result.size(), 1);
-        assertEquals(result.get(0).getKind(), ResourceDiff.Kind.ADDED);
-        assertEquals(result.get(0).getName(), "b");
-        assertEquals(result.get(0).getResourceBytes(), null, "Added entries in opt don't have resource bytes");
+        ValueAssertions.assertValueEquals(result.size(), 1);
+        ValueAssertions.assertValueEquals(result.get(0).getKind(), ResourceDiff.Kind.ADDED);
+        ValueAssertions.assertValueEquals(result.get(0).getName(), "b");
+        ValueAssertions.assertValueEquals(result.get(0).getResourceBytes(), null, "Added entries in opt don't have resource bytes");
     }
 
     /*
@@ -144,10 +144,10 @@ public class JimageDiffGeneratorTest {
         ImageResource opt = new BasicImageResource(entriesOpt, bytesOpt);
         JimageDiffGenerator gen = new JimageDiffGenerator();
         List<ResourceDiff> result = gen.generateDiff(base, opt);
-        assertEquals(result.size(), 1);
-        assertEquals(result.get(0).getKind(), ResourceDiff.Kind.MODIFIED);
-        assertEquals(result.get(0).getName(), "d");
-        assertEquals(result.get(0).getResourceBytes(), bytesBase[3]);
+        ValueAssertions.assertValueEquals(result.size(), 1);
+        ValueAssertions.assertValueEquals(result.get(0).getKind(), ResourceDiff.Kind.MODIFIED);
+        ValueAssertions.assertValueEquals(result.get(0).getName(), "d");
+        ValueAssertions.assertValueEquals(result.get(0).getResourceBytes(), bytesBase[3]);
     }
 
     /*
@@ -177,21 +177,21 @@ public class JimageDiffGeneratorTest {
         // Change the first byte of 'c' in the opt bytes
         bytesOpt[2][0] = -1;
         // assert pre-condition
-        assertTrue(bytesOpt[2][0] != bytesBase[2][0]);
+        Assertions.assertTrue(bytesOpt[2][0] != bytesBase[2][0]);
 
         ImageResource opt = new BasicImageResource(entriesOpt, bytesOpt);
         JimageDiffGenerator gen = new JimageDiffGenerator();
         List<ResourceDiff> result = gen.generateDiff(base, opt);
-        assertEquals(result.size(), 2);
+        ValueAssertions.assertValueEquals(result.size(), 2);
         // assertions for 'c' differences
-        assertEquals(result.get(0).getKind(), ResourceDiff.Kind.MODIFIED);
-        assertEquals(result.get(0).getName(), "c");
-        assertEquals(result.get(0).getResourceBytes(), bytesBase[2]);
+        ValueAssertions.assertValueEquals(result.get(0).getKind(), ResourceDiff.Kind.MODIFIED);
+        ValueAssertions.assertValueEquals(result.get(0).getName(), "c");
+        ValueAssertions.assertValueEquals(result.get(0).getResourceBytes(), bytesBase[2]);
 
         // assertion for 'd' differences
-        assertEquals(result.get(1).getKind(), ResourceDiff.Kind.MODIFIED);
-        assertEquals(result.get(1).getName(), "d");
-        assertEquals(result.get(1).getResourceBytes(), bytesBase[3]);
+        ValueAssertions.assertValueEquals(result.get(1).getKind(), ResourceDiff.Kind.MODIFIED);
+        ValueAssertions.assertValueEquals(result.get(1).getName(), "d");
+        ValueAssertions.assertValueEquals(result.get(1).getResourceBytes(), bytesBase[3]);
     }
 
     /*
@@ -210,7 +210,7 @@ public class JimageDiffGeneratorTest {
         ImageResource opt = new BasicImageResource(entriesBase, bytesBase);
         JimageDiffGenerator gen = new JimageDiffGenerator();
         List<ResourceDiff> result = gen.generateDiff(base, opt);
-        assertTrue(result.isEmpty());
+        Assertions.assertTrue(result.isEmpty());
     }
 
     /*
@@ -235,10 +235,10 @@ public class JimageDiffGeneratorTest {
         ImageResource opt = new BasicImageResource(entriesBase, bytesOpt);
         JimageDiffGenerator gen = new JimageDiffGenerator();
         List<ResourceDiff> result = gen.generateDiff(base, opt);
-        assertEquals(result.size(), 1);
-        assertEquals(result.get(0).getKind(), ResourceDiff.Kind.MODIFIED);
-        assertEquals(result.get(0).getName(), "a");
-        assertEquals(result.get(0).getResourceBytes(), bytesBase[0]);
+        ValueAssertions.assertValueEquals(result.size(), 1);
+        ValueAssertions.assertValueEquals(result.get(0).getKind(), ResourceDiff.Kind.MODIFIED);
+        ValueAssertions.assertValueEquals(result.get(0).getName(), "a");
+        ValueAssertions.assertValueEquals(result.get(0).getResourceBytes(), bytesBase[0]);
     }
 
     /*
@@ -267,10 +267,10 @@ public class JimageDiffGeneratorTest {
         ImageResource opt = new BasicImageResource(entriesBase, bytesOpt);
         JimageDiffGenerator gen = new JimageDiffGenerator();
         List<ResourceDiff> result = gen.generateDiff(base, opt);
-        assertEquals(result.size(), 1);
-        assertEquals(result.get(0).getKind(), ResourceDiff.Kind.MODIFIED);
-        assertEquals(result.get(0).getName(), "a");
-        assertEquals(result.get(0).getResourceBytes(), bytesBase[0]);
+        ValueAssertions.assertValueEquals(result.size(), 1);
+        ValueAssertions.assertValueEquals(result.get(0).getKind(), ResourceDiff.Kind.MODIFIED);
+        ValueAssertions.assertValueEquals(result.get(0).getName(), "a");
+        ValueAssertions.assertValueEquals(result.get(0).getResourceBytes(), bytesBase[0]);
     }
 
     private byte[] generateBytes() {

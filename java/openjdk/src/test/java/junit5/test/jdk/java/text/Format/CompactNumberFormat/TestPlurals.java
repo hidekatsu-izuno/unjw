@@ -27,11 +27,12 @@
  * @run testng/othervm TestPlurals
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.text.CompactNumberFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 
-import static org.testng.Assert.*;
 
 
 
@@ -95,7 +96,7 @@ public class TestPlurals {
 
     @org.junit.jupiter.api.Test
     public void testNullPluralRules() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             String[] pattern = {""};
             new CompactNumberFormat("#", DFS, PATTERN, null);
         });
@@ -105,20 +106,20 @@ public class TestPlurals {
     @org.junit.jupiter.params.provider.MethodSource("pluralRules")
     public void testPluralRules(String rules, Number n, String expected) {
         var cnp = new CompactNumberFormat("#", DFS, PATTERN, rules);
-        assertEquals(cnp.format(n), expected);
+        ValueAssertions.assertValueEquals(cnp.format(n), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidRules")
     public void testInvalidRules(String rules) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             new CompactNumberFormat("#", DFS, PATTERN, rules);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testLimitExceedingRules() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             String andCond = " and n = 1";
             String invalid = "one: n = 1" + andCond.repeat(2_048 / andCond.length());
             new CompactNumberFormat("#", DFS, PATTERN, invalid);

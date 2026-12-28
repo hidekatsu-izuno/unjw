@@ -23,6 +23,8 @@
 
 package transform;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.StringReader;
@@ -33,7 +35,6 @@ import javax.xml.transform.TransformerException;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
-import org.testng.Assert;
 
 import java.util.Random;
 import javax.xml.transform.OutputKeys;
@@ -171,7 +172,7 @@ public class JDK8207760 {
                 new ByteArrayInputStream(xsl8349699.getBytes(StandardCharsets.UTF_8)));
         StringWriter sw = new StringWriter();
         t.transform(new StreamSource(new StringReader(xml)), new StreamResult(sw));
-        Assert.assertEquals(sw.toString(), expected);
+        ValueAssertions.assertValueEquals(sw.toString(), expected);
     }
 
     /*
@@ -181,7 +182,7 @@ public class JDK8207760 {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getDataFor8349699N")
     public final void testBug8349699N(String xml) throws Exception {
-        Assert.assertThrows(TransformerException.class, () -> {
+        Assertions.assertThrows(TransformerException.class, () -> {
             Transformer t = createTransformerFromInputstream(
                     new ByteArrayInputStream(xsl8349699.getBytes(StandardCharsets.UTF_8)));
             StringWriter sw = new StringWriter();
@@ -236,7 +237,7 @@ public class JDK8207760 {
         t.setOutputProperty(OutputKeys.ENCODING, StandardCharsets.UTF_8.name());
         StringWriter sw = new StringWriter();
         t.transform(new StreamSource(new StringReader(xmls[0])), new StreamResult(sw));
-        Assert.assertEquals(sw.toString().replaceAll(System.lineSeparator(), "\n"), xmls[1]);
+        ValueAssertions.assertValueEquals(sw.toString().replaceAll(System.lineSeparator(), "\n"), xmls[1]);
     }
 
     /*
@@ -253,7 +254,7 @@ public class JDK8207760 {
         t.setOutputProperty(OutputKeys.ENCODING, StandardCharsets.UTF_8.name());
         StringWriter sw = new StringWriter();
         t.transform(new StreamSource(new StringReader(xmls[0])), new StreamResult(sw));
-        Assert.assertEquals(sw.toString().replaceAll(System.lineSeparator(), "\n"), xmls[1]);
+        ValueAssertions.assertValueEquals(sw.toString().replaceAll(System.lineSeparator(), "\n"), xmls[1]);
     }
 
     private String[] prepareXML(boolean cdata) {

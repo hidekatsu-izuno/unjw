@@ -30,9 +30,10 @@
  * @run testng/othervm TestFieldLookupAccessibility
  */
 
-import org.testng.Assert;
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import pkg.B_extends_A;
 
 import java.lang.invoke.MethodHandles;
@@ -228,15 +229,15 @@ public class TestFieldLookupAccessibility {
                 collect(Collectors.toSet());
         if (!actualFieldNames.equals(expected)) {
             if (actualFieldNames.isEmpty()) {
-                Assert.assertEquals(actualFieldNames, expected, "No accessibility failures:");
+                ValueAssertions.assertValueEquals(actualFieldNames, expected, "No accessibility failures:");
             }
             else {
-                Assert.assertEquals(actualFieldNames, expected, "Accessibility failures differ:");
+                ValueAssertions.assertValueEquals(actualFieldNames, expected, "Accessibility failures differ:");
             }
         }
         else {
             if (!actual.values().stream().allMatch(IllegalAccessException.class::isInstance)) {
-                Assert.fail("Expecting an IllegalArgumentException for all failures " + actual);
+                Assertions.fail("Expecting an IllegalArgumentException for all failures " + actual);
             }
         }
     }

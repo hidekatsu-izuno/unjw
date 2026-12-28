@@ -20,10 +20,11 @@
  * or visit www.oracle.com if you need additional information or have any
  * questions.
  */
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.MemorySegment;
 import jdk.incubator.vector.*;
 import jdk.internal.vm.annotation.ForceInline;
-import org.testng.Assert;
 
 
 
@@ -418,7 +419,7 @@ public class VectorReshapeTests {
                            ", origin=" + origin);
         System.out.println("expect: "+Arrays.toString(expected));
         System.out.println("output: "+Arrays.toString(output));
-        Assert.assertEquals(output, expected);
+        ValueAssertions.assertValueEquals(output, expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -1109,10 +1110,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (float)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (float)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (float)0);
+            ValueAssertions.assertValueEquals(output[i], (float)0);
         }
     }
 
@@ -1124,7 +1125,7 @@ public class VectorReshapeTests {
         ByteVector av = ByteVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1142,10 +1143,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (float)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (float)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (float)0);
+            ValueAssertions.assertValueEquals(output[i], (float)0);
         }
     }
 
@@ -1157,7 +1158,7 @@ public class VectorReshapeTests {
         ShortVector av = ShortVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1175,10 +1176,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (float)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (float)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (float)0);
+            ValueAssertions.assertValueEquals(output[i], (float)0);
         }
     }
 
@@ -1190,7 +1191,7 @@ public class VectorReshapeTests {
         IntVector av = IntVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1208,10 +1209,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (float)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (float)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (float)0);
+            ValueAssertions.assertValueEquals(output[i], (float)0);
         }
     }
 
@@ -1223,7 +1224,7 @@ public class VectorReshapeTests {
         LongVector av = LongVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1241,10 +1242,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (float)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (float)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (float)0);
+            ValueAssertions.assertValueEquals(output[i], (float)0);
         }
     }
 
@@ -1256,7 +1257,7 @@ public class VectorReshapeTests {
         FloatVector av = FloatVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1274,10 +1275,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (float)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (float)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (float)0);
+            ValueAssertions.assertValueEquals(output[i], (float)0);
         }
     }
 
@@ -1289,7 +1290,7 @@ public class VectorReshapeTests {
         DoubleVector av = DoubleVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1307,10 +1308,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (byte)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (byte)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (byte)0);
+            ValueAssertions.assertValueEquals(output[i], (byte)0);
         }
     }
 
@@ -1322,7 +1323,7 @@ public class VectorReshapeTests {
         ByteVector av = ByteVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1340,10 +1341,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (byte)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (byte)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (byte)0);
+            ValueAssertions.assertValueEquals(output[i], (byte)0);
         }
     }
 
@@ -1355,7 +1356,7 @@ public class VectorReshapeTests {
         ShortVector av = ShortVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1373,10 +1374,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (byte)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (byte)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (byte)0);
+            ValueAssertions.assertValueEquals(output[i], (byte)0);
         }
     }
 
@@ -1388,7 +1389,7 @@ public class VectorReshapeTests {
         IntVector av = IntVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1406,10 +1407,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (byte)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (byte)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (byte)0);
+            ValueAssertions.assertValueEquals(output[i], (byte)0);
         }
     }
 
@@ -1421,7 +1422,7 @@ public class VectorReshapeTests {
         LongVector av = LongVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1439,10 +1440,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (byte)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (byte)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (byte)0);
+            ValueAssertions.assertValueEquals(output[i], (byte)0);
         }
     }
 
@@ -1454,7 +1455,7 @@ public class VectorReshapeTests {
         FloatVector av = FloatVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1472,10 +1473,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (byte)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (byte)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (byte)0);
+            ValueAssertions.assertValueEquals(output[i], (byte)0);
         }
     }
 
@@ -1487,7 +1488,7 @@ public class VectorReshapeTests {
         DoubleVector av = DoubleVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1505,10 +1506,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (short)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (short)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (short)0);
+            ValueAssertions.assertValueEquals(output[i], (short)0);
         }
     }
 
@@ -1520,7 +1521,7 @@ public class VectorReshapeTests {
         ByteVector av = ByteVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1538,10 +1539,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (short)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (short)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (short)0);
+            ValueAssertions.assertValueEquals(output[i], (short)0);
         }
     }
 
@@ -1553,7 +1554,7 @@ public class VectorReshapeTests {
         ShortVector av = ShortVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1571,10 +1572,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (short)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (short)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (short)0);
+            ValueAssertions.assertValueEquals(output[i], (short)0);
         }
     }
 
@@ -1586,7 +1587,7 @@ public class VectorReshapeTests {
         IntVector av = IntVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1604,10 +1605,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (short)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (short)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (short)0);
+            ValueAssertions.assertValueEquals(output[i], (short)0);
         }
     }
 
@@ -1619,7 +1620,7 @@ public class VectorReshapeTests {
         LongVector av = LongVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1637,10 +1638,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (short)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (short)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (short)0);
+            ValueAssertions.assertValueEquals(output[i], (short)0);
         }
     }
 
@@ -1652,7 +1653,7 @@ public class VectorReshapeTests {
         FloatVector av = FloatVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1670,10 +1671,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (short)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (short)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (short)0);
+            ValueAssertions.assertValueEquals(output[i], (short)0);
         }
     }
 
@@ -1685,7 +1686,7 @@ public class VectorReshapeTests {
         DoubleVector av = DoubleVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1703,10 +1704,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (int)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (int)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (int)0);
+            ValueAssertions.assertValueEquals(output[i], (int)0);
         }
     }
 
@@ -1718,7 +1719,7 @@ public class VectorReshapeTests {
         ByteVector av = ByteVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1736,10 +1737,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (int)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (int)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (int)0);
+            ValueAssertions.assertValueEquals(output[i], (int)0);
         }
     }
 
@@ -1751,7 +1752,7 @@ public class VectorReshapeTests {
         ShortVector av = ShortVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1769,10 +1770,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (int)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (int)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (int)0);
+            ValueAssertions.assertValueEquals(output[i], (int)0);
         }
     }
 
@@ -1784,7 +1785,7 @@ public class VectorReshapeTests {
         IntVector av = IntVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1802,10 +1803,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (int)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (int)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (int)0);
+            ValueAssertions.assertValueEquals(output[i], (int)0);
         }
     }
 
@@ -1817,7 +1818,7 @@ public class VectorReshapeTests {
         LongVector av = LongVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1835,10 +1836,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (int)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (int)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (int)0);
+            ValueAssertions.assertValueEquals(output[i], (int)0);
         }
     }
 
@@ -1850,7 +1851,7 @@ public class VectorReshapeTests {
         FloatVector av = FloatVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1868,10 +1869,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (int)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (int)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (int)0);
+            ValueAssertions.assertValueEquals(output[i], (int)0);
         }
     }
 
@@ -1883,7 +1884,7 @@ public class VectorReshapeTests {
         DoubleVector av = DoubleVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1901,10 +1902,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (long)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (long)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (long)0);
+            ValueAssertions.assertValueEquals(output[i], (long)0);
         }
     }
 
@@ -1916,7 +1917,7 @@ public class VectorReshapeTests {
         ByteVector av = ByteVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1934,10 +1935,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (long)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (long)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (long)0);
+            ValueAssertions.assertValueEquals(output[i], (long)0);
         }
     }
 
@@ -1949,7 +1950,7 @@ public class VectorReshapeTests {
         ShortVector av = ShortVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -1967,10 +1968,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (long)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (long)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (long)0);
+            ValueAssertions.assertValueEquals(output[i], (long)0);
         }
     }
 
@@ -1982,7 +1983,7 @@ public class VectorReshapeTests {
         IntVector av = IntVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -2000,10 +2001,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (long)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (long)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (long)0);
+            ValueAssertions.assertValueEquals(output[i], (long)0);
         }
     }
 
@@ -2015,7 +2016,7 @@ public class VectorReshapeTests {
         LongVector av = LongVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -2033,10 +2034,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (long)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (long)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (long)0);
+            ValueAssertions.assertValueEquals(output[i], (long)0);
         }
     }
 
@@ -2048,7 +2049,7 @@ public class VectorReshapeTests {
         FloatVector av = FloatVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -2066,10 +2067,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (long)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (long)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (long)0);
+            ValueAssertions.assertValueEquals(output[i], (long)0);
         }
     }
 
@@ -2081,7 +2082,7 @@ public class VectorReshapeTests {
         DoubleVector av = DoubleVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -2099,10 +2100,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (double)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (double)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (double)0);
+            ValueAssertions.assertValueEquals(output[i], (double)0);
         }
     }
 
@@ -2114,7 +2115,7 @@ public class VectorReshapeTests {
         ByteVector av = ByteVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -2132,10 +2133,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (double)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (double)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (double)0);
+            ValueAssertions.assertValueEquals(output[i], (double)0);
         }
     }
 
@@ -2147,7 +2148,7 @@ public class VectorReshapeTests {
         ShortVector av = ShortVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -2165,10 +2166,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (double)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (double)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (double)0);
+            ValueAssertions.assertValueEquals(output[i], (double)0);
         }
     }
 
@@ -2180,7 +2181,7 @@ public class VectorReshapeTests {
         IntVector av = IntVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -2198,10 +2199,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (double)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (double)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (double)0);
+            ValueAssertions.assertValueEquals(output[i], (double)0);
         }
     }
 
@@ -2213,7 +2214,7 @@ public class VectorReshapeTests {
         LongVector av = LongVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -2231,10 +2232,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (double)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (double)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (double)0);
+            ValueAssertions.assertValueEquals(output[i], (double)0);
         }
     }
 
@@ -2246,7 +2247,7 @@ public class VectorReshapeTests {
         FloatVector av = FloatVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -2264,10 +2265,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], (double)input[i]);
+            ValueAssertions.assertValueEquals(output[i], (double)input[i]);
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (double)0);
+            ValueAssertions.assertValueEquals(output[i], (double)0);
         }
     }
 
@@ -2279,7 +2280,7 @@ public class VectorReshapeTests {
         DoubleVector av = DoubleVector.fromArray(a, input, 0);
         try {
             av.castShape(b, 0);
-            Assert.fail(String.format(
+            Assertions.fail(String.format(
                     "Cast failed to throw ClassCastException for differing species lengths for %s and %s",
                     a, b));
         } catch (ClassCastException e) {
@@ -3366,10 +3367,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], Byte.toUnsignedLong(input[i]));
+            ValueAssertions.assertValueEquals(output[i], Byte.toUnsignedLong(input[i]));
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (short)0);
+            ValueAssertions.assertValueEquals(output[i], (short)0);
         }
     }
 
@@ -3384,10 +3385,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], Byte.toUnsignedLong(input[i]));
+            ValueAssertions.assertValueEquals(output[i], Byte.toUnsignedLong(input[i]));
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (int)0);
+            ValueAssertions.assertValueEquals(output[i], (int)0);
         }
     }
 
@@ -3402,10 +3403,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], Byte.toUnsignedLong(input[i]));
+            ValueAssertions.assertValueEquals(output[i], Byte.toUnsignedLong(input[i]));
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (long)0);
+            ValueAssertions.assertValueEquals(output[i], (long)0);
         }
     }
 
@@ -3420,10 +3421,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], Short.toUnsignedLong(input[i]));
+            ValueAssertions.assertValueEquals(output[i], Short.toUnsignedLong(input[i]));
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (int)0);
+            ValueAssertions.assertValueEquals(output[i], (int)0);
         }
     }
 
@@ -3438,10 +3439,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], Short.toUnsignedLong(input[i]));
+            ValueAssertions.assertValueEquals(output[i], Short.toUnsignedLong(input[i]));
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (long)0);
+            ValueAssertions.assertValueEquals(output[i], (long)0);
         }
     }
 
@@ -3456,10 +3457,10 @@ public class VectorReshapeTests {
         bv.intoArray(output, 0);
 
         for (int i = 0; i < Math.min(input.length, output.length); i++) {
-            Assert.assertEquals(output[i], Integer.toUnsignedLong(input[i]));
+            ValueAssertions.assertValueEquals(output[i], Integer.toUnsignedLong(input[i]));
         }
         for(int i = input.length; i < output.length; i++) {
-            Assert.assertEquals(output[i], (long)0);
+            ValueAssertions.assertValueEquals(output[i], (long)0);
         }
     }
 

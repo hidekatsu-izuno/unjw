@@ -23,6 +23,7 @@
 
 package datatype;
 
+import org.junit.jupiter.api.Assertions;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Calendar;
@@ -36,8 +37,6 @@ import javax.xml.datatype.DatatypeFactory;
 import javax.xml.datatype.Duration;
 import javax.xml.namespace.QName;
 
-import org.testng.Assert;
-import org.testng.AssertJUnit;
 
 
 
@@ -62,7 +61,7 @@ public class DurationTest {
             duration = DatatypeFactory.newInstance().newDuration(100);
         } catch (DatatypeConfigurationException dce) {
             dce.printStackTrace();
-            Assert.fail("Failed to create instance of DatatypeFactory " + dce.getMessage());
+            Assertions.fail("Failed to create instance of DatatypeFactory " + dce.getMessage());
         }
     }
 
@@ -106,7 +105,7 @@ public class DurationTest {
 
         Duration result = dt1.subtract(dt2);
         Duration expected = factory.newDuration(e);
-        Assert.assertTrue(result.equals(expected), "The result should be " + e);
+        Assertions.assertTrue(result.equals(expected), "The result should be " + e);
 
     }
 
@@ -117,7 +116,7 @@ public class DurationTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getSubtract2")
     public void testDurationSubtract2(String t1, String t2) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             DatatypeFactory factory = DatatypeFactory.newInstance();
             Duration dt1 = factory.newDuration(t1);
             Duration dt2 = factory.newDuration(t2);
@@ -131,13 +130,13 @@ public class DurationTest {
             Duration bigDur = DatatypeFactory.newInstance().newDuration(20000);
             Duration smallDur = DatatypeFactory.newInstance().newDuration(10000);
             if (smallDur.subtract(bigDur).getSign() != -1) {
-                Assert.fail("smallDur.subtract(bigDur).getSign() is not -1");
+                Assertions.fail("smallDur.subtract(bigDur).getSign() is not -1");
             }
             if (bigDur.subtract(smallDur).getSign() != 1) {
-                Assert.fail("bigDur.subtract(smallDur).getSign() is not 1");
+                Assertions.fail("bigDur.subtract(smallDur).getSign() is not 1");
             }
             if (smallDur.subtract(smallDur).getSign() != 0) {
-                Assert.fail("smallDur.subtract(smallDur).getSign() is not 0");
+                Assertions.fail("smallDur.subtract(smallDur).getSign() is not 0");
             }
         } catch (DatatypeConfigurationException e) {
             e.printStackTrace();
@@ -151,14 +150,14 @@ public class DurationTest {
         try {
             Duration dur = DatatypeFactory.newInstance().newDuration(num);
             if (dur.multiply(factor).getSeconds() != 10) {
-                Assert.fail("duration.multiply() return wrong value");
+                Assertions.fail("duration.multiply() return wrong value");
             }
             // factor is 2*10^(-1)
             if (dur.multiply(new BigDecimal(new BigInteger("2"), 1)).getSeconds() != 1) {
-                Assert.fail("duration.multiply() return wrong value");
+                Assertions.fail("duration.multiply() return wrong value");
             }
             if (dur.subtract(DatatypeFactory.newInstance().newDuration(1000)).multiply(new BigDecimal(new BigInteger("2"), 1)).getSeconds() != 0) {
-                Assert.fail("duration.multiply() return wrong value");
+                Assertions.fail("duration.multiply() return wrong value");
             }
         } catch (DatatypeConfigurationException e) {
             e.printStackTrace();
@@ -177,12 +176,12 @@ public class DurationTest {
         try {
             Duration dur = DatatypeFactory.newInstance().newDuration(lexicalRepresentation);
             System.out.println(dur.toString());
-            AssertJUnit.assertTrue("year should be 1", dur.getYears() == year);
-            AssertJUnit.assertTrue("month should be 2", dur.getMonths() == month);
-            AssertJUnit.assertTrue("day should be 3", dur.getDays() == day);
-            AssertJUnit.assertTrue("hour should be 4", dur.getHours() == hour);
-            AssertJUnit.assertTrue("minute should be 5", dur.getMinutes() == min);
-            AssertJUnit.assertTrue("second should be 6", dur.getSeconds() == sec);
+            org.junit.jupiter.api.Assertions.assertTrue(dur.getYears() == year, "year should be 1");
+            org.junit.jupiter.api.Assertions.assertTrue(dur.getMonths() == month, "month should be 2");
+            org.junit.jupiter.api.Assertions.assertTrue(dur.getDays() == day, "day should be 3");
+            org.junit.jupiter.api.Assertions.assertTrue(dur.getHours() == hour, "hour should be 4");
+            org.junit.jupiter.api.Assertions.assertTrue(dur.getMinutes() == min, "minute should be 5");
+            org.junit.jupiter.api.Assertions.assertTrue(dur.getSeconds() == sec, "second should be 6");
         } catch (DatatypeConfigurationException e) {
             e.printStackTrace();
         }
@@ -191,14 +190,14 @@ public class DurationTest {
     @org.junit.jupiter.api.Test
     public void testDurationAndCalendar2() {
         try {
-            AssertJUnit.assertTrue("10.00099S means 10 sec since it will be rounded to zero", DatatypeFactory.newInstance().newDuration("PT10.00099S")
-                    .getTimeInMillis(new Date()) == 10000);
-            AssertJUnit.assertTrue("10.00099S means 10 sec since it will be rounded to zero", DatatypeFactory.newInstance().newDuration("-PT10.00099S")
-                    .getTimeInMillis(new Date()) == -10000);
-            AssertJUnit.assertTrue("10.00099S means 10 sec since it will be rounded to zero", DatatypeFactory.newInstance().newDuration("PT10.00099S")
-                    .getTimeInMillis(new GregorianCalendar()) == 10000);
-            AssertJUnit.assertTrue("10.00099S means 10 sec since it will be rounded to zero", DatatypeFactory.newInstance().newDuration("-PT10.00099S")
-                    .getTimeInMillis(new GregorianCalendar()) == -10000);
+            org.junit.jupiter.api.Assertions.assertTrue(DatatypeFactory.newInstance().newDuration("PT10.00099S")
+                    .getTimeInMillis(new Date()) == 10000, "10.00099S means 10 sec since it will be rounded to zero");
+            org.junit.jupiter.api.Assertions.assertTrue(DatatypeFactory.newInstance().newDuration("-PT10.00099S")
+                    .getTimeInMillis(new Date()) == -10000, "10.00099S means 10 sec since it will be rounded to zero");
+            org.junit.jupiter.api.Assertions.assertTrue(DatatypeFactory.newInstance().newDuration("PT10.00099S")
+                    .getTimeInMillis(new GregorianCalendar()) == 10000, "10.00099S means 10 sec since it will be rounded to zero");
+            org.junit.jupiter.api.Assertions.assertTrue(DatatypeFactory.newInstance().newDuration("-PT10.00099S")
+                    .getTimeInMillis(new GregorianCalendar()) == -10000, "10.00099S means 10 sec since it will be rounded to zero");
         } catch (DatatypeConfigurationException e) {
             e.printStackTrace();
         }
@@ -210,12 +209,12 @@ public class DurationTest {
             Calendar cal = new GregorianCalendar();
             cal.set(Calendar.SECOND, 59);
             DatatypeFactory.newInstance().newDuration(10000).addTo(cal);
-            AssertJUnit.assertTrue("sec will be 9", cal.get(Calendar.SECOND) == 9);
+            org.junit.jupiter.api.Assertions.assertTrue(cal.get(Calendar.SECOND) == 9, "sec will be 9");
 
             Date date = new Date();
             date.setSeconds(59);
             DatatypeFactory.newInstance().newDuration(10000).addTo(date);
-            AssertJUnit.assertTrue("sec will be 9", date.getSeconds() == 9);
+            org.junit.jupiter.api.Assertions.assertTrue(date.getSeconds() == 9, "sec will be 9");
         } catch (DatatypeConfigurationException e) {
             e.printStackTrace();
         }
@@ -224,22 +223,22 @@ public class DurationTest {
     @org.junit.jupiter.api.Test
     public void testEqualsWithDifferentObjectParam() {
 
-        AssertJUnit.assertFalse("equals method should return false for any object other than Duration", duration.equals(new Integer(0)));
+        org.junit.jupiter.api.Assertions.assertFalse(duration.equals(new Integer(0)), "equals method should return false for any object other than Duration");
     }
 
     @org.junit.jupiter.api.Test
     public void testEqualsWithNullObjectParam() {
 
-        AssertJUnit.assertFalse("equals method should return false for null parameter", duration.equals(null));
+        org.junit.jupiter.api.Assertions.assertFalse(duration.equals(null), "equals method should return false for null parameter");
     }
 
     @org.junit.jupiter.api.Test
     public void testEqualsWithEqualObjectParam() {
         try {
-            AssertJUnit.assertTrue("equals method is expected to return true", duration.equals(DatatypeFactory.newInstance().newDuration(100)));
+            org.junit.jupiter.api.Assertions.assertTrue(duration.equals(DatatypeFactory.newInstance().newDuration(100)), "equals method is expected to return true");
         } catch (DatatypeConfigurationException dce) {
             dce.printStackTrace();
-            Assert.fail("Failed to create instance of DatatypeFactory " + dce.getMessage());
+            Assertions.fail("Failed to create instance of DatatypeFactory " + dce.getMessage());
         }
     }
 
@@ -260,7 +259,7 @@ public class DurationTest {
             df = DatatypeFactory.newInstance();
         } catch (DatatypeConfigurationException ex) {
             ex.printStackTrace();
-            Assert.fail(ex.toString());
+            Assertions.fail(ex.toString());
         }
 
         boolean compareErrors = false;
@@ -285,7 +284,7 @@ public class DurationTest {
         if (compareErrors) {
             // TODO; fix bug, these tests should pass
             if (false) {
-                Assert.fail("Errors in comparing indeterminate relations, see Stderr");
+                Assertions.fail("Errors in comparing indeterminate relations, see Stderr");
             } else {
                 System.err.println("Please fix this bug: " + "Errors in comparing indeterminate relations, see Stderr");
             }
@@ -409,7 +408,7 @@ public class DurationTest {
             datatypeFactory = DatatypeFactory.newInstance();
         } catch (DatatypeConfigurationException ex) {
             ex.printStackTrace();
-            Assert.fail(ex.toString());
+            Assertions.fail(ex.toString());
         }
 
         // create 4 Durations using the 4 different constructors
@@ -446,7 +445,7 @@ public class DurationTest {
             datatypeFactory = DatatypeFactory.newInstance();
         } catch (DatatypeConfigurationException ex) {
             ex.printStackTrace();
-            Assert.fail(ex.toString());
+            Assertions.fail(ex.toString());
         }
 
         // create 4 dayTime Durations using the 4 different constructors

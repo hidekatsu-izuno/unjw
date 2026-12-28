@@ -59,8 +59,9 @@
  */
 package tck.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.YEAR_OF_ERA;
-import static org.testng.Assert.assertEquals;
 
 import java.text.ParsePosition;
 import java.time.LocalDate;
@@ -130,11 +131,11 @@ public class TCKLocalizedFieldParser extends AbstractTestPrinterParser {
         DateTimeFormatter dtf = b.toFormatter(locale);
         TemporalAccessor parsed = dtf.parseUnresolved(text, ppos);
         if (ppos.getErrorIndex() != -1) {
-            assertEquals(ppos.getErrorIndex(), expectedPos);
+            ValueAssertions.assertValueEquals(ppos.getErrorIndex(), expectedPos);
         } else {
-            assertEquals(ppos.getIndex(), expectedPos, "Incorrect ending parse position");
+            ValueAssertions.assertValueEquals(ppos.getIndex(), expectedPos, "Incorrect ending parse position");
             long value = parsed.getLong(field);
-            assertEquals(value, expectedValue, "Value incorrect for " + field);
+            ValueAssertions.assertValueEquals(value, expectedValue, "Value incorrect for " + field);
         }
     }
 
@@ -163,16 +164,16 @@ public class TCKLocalizedFieldParser extends AbstractTestPrinterParser {
         DateTimeFormatter dtf = b.toFormatter(locale);
         TemporalAccessor parsed = dtf.parseUnresolved(text, ppos);
         if (ppos.getErrorIndex() != -1) {
-            assertEquals(ppos.getErrorIndex(), expectedPos);
+            ValueAssertions.assertValueEquals(ppos.getErrorIndex(), expectedPos);
         } else {
-            assertEquals(ppos.getIndex(), expectedPos, "Incorrect ending parse position");
-            assertEquals(parsed.isSupported(YEAR_OF_ERA), true);
-            assertEquals(parsed.isSupported(WeekFields.of(locale).dayOfWeek()), true);
-            assertEquals(parsed.isSupported(WeekFields.of(locale).weekOfMonth()) ||
+            ValueAssertions.assertValueEquals(ppos.getIndex(), expectedPos, "Incorrect ending parse position");
+            ValueAssertions.assertValueEquals(parsed.isSupported(YEAR_OF_ERA), true);
+            ValueAssertions.assertValueEquals(parsed.isSupported(WeekFields.of(locale).dayOfWeek()), true);
+            ValueAssertions.assertValueEquals(parsed.isSupported(WeekFields.of(locale).weekOfMonth()) ||
                     parsed.isSupported(WeekFields.of(locale).weekOfYear()), true);
             // ensure combination resolves into a date
             LocalDate result = LocalDate.parse(text, dtf);
-            assertEquals(result, expectedValue, "LocalDate incorrect for " + pattern);
+            ValueAssertions.assertValueEquals(result, expectedValue, "LocalDate incorrect for " + pattern);
         }
     }
 
@@ -201,16 +202,16 @@ public class TCKLocalizedFieldParser extends AbstractTestPrinterParser {
         DateTimeFormatter dtf = b.toFormatter(locale);
         TemporalAccessor parsed = dtf.parseUnresolved(text, ppos);
         if (ppos.getErrorIndex() != -1) {
-            assertEquals(ppos.getErrorIndex(), expectedPos);
+            ValueAssertions.assertValueEquals(ppos.getErrorIndex(), expectedPos);
         } else {
             WeekFields weekDef = WeekFields.of(locale);
-            assertEquals(ppos.getIndex(), expectedPos, "Incorrect ending parse position");
-            assertEquals(parsed.isSupported(weekDef.dayOfWeek()), pattern.indexOf('e') >= 0);
-            assertEquals(parsed.isSupported(weekDef.weekOfWeekBasedYear()), pattern.indexOf('w') >= 0);
-            assertEquals(parsed.isSupported(weekDef.weekBasedYear()), pattern.indexOf('Y') >= 0);
+            ValueAssertions.assertValueEquals(ppos.getIndex(), expectedPos, "Incorrect ending parse position");
+            ValueAssertions.assertValueEquals(parsed.isSupported(weekDef.dayOfWeek()), pattern.indexOf('e') >= 0);
+            ValueAssertions.assertValueEquals(parsed.isSupported(weekDef.weekOfWeekBasedYear()), pattern.indexOf('w') >= 0);
+            ValueAssertions.assertValueEquals(parsed.isSupported(weekDef.weekBasedYear()), pattern.indexOf('Y') >= 0);
             // ensure combination resolves into a date
             LocalDate result = LocalDate.parse(text, dtf);
-            assertEquals(result, expectedValue, "LocalDate incorrect for " + pattern + ", weekDef: " + weekDef);
+            ValueAssertions.assertValueEquals(result, expectedValue, "LocalDate incorrect for " + pattern + ", weekDef: " + weekDef);
         }
     }
 
@@ -231,8 +232,8 @@ public class TCKLocalizedFieldParser extends AbstractTestPrinterParser {
                 .appendPattern(pattern).toFormatter(Locale.US);
         ParsePosition ppos = new ParsePosition(0);
         TemporalAccessor parsed = df.parseUnresolved(text, ppos);
-        assertEquals(parsed.get(field1), expected1);
-        assertEquals(parsed.get(field2), expected2);
+        ValueAssertions.assertValueEquals(parsed.get(field1), expected1);
+        ValueAssertions.assertValueEquals(parsed.get(field2), expected2);
     }
 
     
@@ -255,9 +256,9 @@ public class TCKLocalizedFieldParser extends AbstractTestPrinterParser {
                 .appendPattern(pattern).toFormatter(Locale.US);
         ParsePosition ppos = new ParsePosition(0);
         TemporalAccessor parsed = df.parseUnresolved(text, ppos);
-        assertEquals(parsed.get(field1), expected1);
-        assertEquals(parsed.get(field2), expected2);
-        assertEquals(parsed.get(field3), expected3);
+        ValueAssertions.assertValueEquals(parsed.get(field1), expected1);
+        ValueAssertions.assertValueEquals(parsed.get(field2), expected2);
+        ValueAssertions.assertValueEquals(parsed.get(field3), expected3);
     }
 
     @org.junit.jupiter.api.Test
@@ -268,11 +269,11 @@ public class TCKLocalizedFieldParser extends AbstractTestPrinterParser {
                 .appendPattern(pattern).toFormatter(Locale.US);
         ParsePosition ppos = new ParsePosition(0);
         TemporalAccessor parsed = df.parseUnresolved(text, ppos);
-        assertEquals(parsed.get(DAY_OF_WEEK), 6);
-        assertEquals(parsed.get(WEEK_OF_WEEK_BASED_YEAR), 29);
+        ValueAssertions.assertValueEquals(parsed.get(DAY_OF_WEEK), 6);
+        ValueAssertions.assertValueEquals(parsed.get(WEEK_OF_WEEK_BASED_YEAR), 29);
         LocalDate result = LocalDate.parse(text, df);
         LocalDate expectedValue = LocalDate.of(2012, 07, 20);
-        assertEquals(result, expectedValue, "LocalDate incorrect for " + pattern);
+        ValueAssertions.assertValueEquals(result, expectedValue, "LocalDate incorrect for " + pattern);
     }
 
     
@@ -288,7 +289,7 @@ public class TCKLocalizedFieldParser extends AbstractTestPrinterParser {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_invalidPatterns")
     public void test_invalidPatterns(String pattern, String value) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             DateTimeFormatter.ofPattern(pattern).parse(value);
         });
     }

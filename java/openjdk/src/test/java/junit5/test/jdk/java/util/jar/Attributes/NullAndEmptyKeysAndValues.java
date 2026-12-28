@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.io.ByteArrayInputStream;
@@ -32,7 +34,6 @@ import java.util.jar.Attributes.Name;
 import java.lang.reflect.Field;
 
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -86,7 +87,7 @@ public class NullAndEmptyKeysAndValues {
         }};
         attr.set(mf, mainAtts);
         mf.getMainAttributes().put(Name.MANIFEST_VERSION, "1.0");
-        assertThrows(NullPointerException.class, () -> writeAndRead(mf));
+        Assertions.assertThrows(NullPointerException.class, () -> writeAndRead(mf));
     }
 
     @org.junit.jupiter.api.Test
@@ -94,7 +95,7 @@ public class NullAndEmptyKeysAndValues {
         Manifest mf = new Manifest();
         mf.getMainAttributes().put(Name.MANIFEST_VERSION, "1.0");
         mf.getMainAttributes().put(EMPTY_NAME, SOME_VALUE);
-        assertThrows(IOException.class, () -> writeAndRead(mf));
+        Assertions.assertThrows(IOException.class, () -> writeAndRead(mf));
     }
 
     @org.junit.jupiter.api.Test
@@ -108,7 +109,7 @@ public class NullAndEmptyKeysAndValues {
         attr.set(mf, mainAtts);
         mf.getMainAttributes().put(Name.MANIFEST_VERSION, "1.0");
         mf = writeAndRead(mf);
-        assertEquals(mf.getMainAttributes().getValue(SOME_KEY), NULL_TEXT);
+        ValueAssertions.assertValueEquals(mf.getMainAttributes().getValue(SOME_KEY), NULL_TEXT);
     }
 
     @org.junit.jupiter.api.Test
@@ -122,7 +123,7 @@ public class NullAndEmptyKeysAndValues {
         attr.set(mf, mainAtts);
         mf.getMainAttributes().put(Name.MANIFEST_VERSION, "1.0");
         mf = writeAndRead(mf);
-        assertEquals(mf.getMainAttributes().getValue(SOME_KEY), EMPTY_STR);
+        ValueAssertions.assertValueEquals(mf.getMainAttributes().getValue(SOME_KEY), EMPTY_STR);
     }
 
     @org.junit.jupiter.api.Test
@@ -131,7 +132,7 @@ public class NullAndEmptyKeysAndValues {
         mf.getMainAttributes().put(Name.MANIFEST_VERSION, "1.0");
         mf.getEntries().put(null, new Attributes());
         mf = writeAndRead(mf);
-        assertNotNull(mf.getEntries().get(NULL_TEXT));
+        Assertions.assertNotNull(mf.getEntries().get(NULL_TEXT));
     }
 
     @org.junit.jupiter.api.Test
@@ -140,7 +141,7 @@ public class NullAndEmptyKeysAndValues {
         mf.getMainAttributes().put(Name.MANIFEST_VERSION, "1.0");
         mf.getEntries().put(EMPTY_STR, new Attributes());
         mf = writeAndRead(mf);
-        assertNotNull(mf.getEntries().get(EMPTY_STR));
+        Assertions.assertNotNull(mf.getEntries().get(EMPTY_STR));
     }
 
     @org.junit.jupiter.api.Test
@@ -150,7 +151,7 @@ public class NullAndEmptyKeysAndValues {
         mf.getEntries().put(SOME_KEY, new Attributes() {{
             map.put(null, SOME_VALUE);
         }});
-        assertThrows(NullPointerException.class, () -> writeAndRead(mf));
+        Assertions.assertThrows(NullPointerException.class, () -> writeAndRead(mf));
     }
 
     @org.junit.jupiter.api.Test
@@ -160,7 +161,7 @@ public class NullAndEmptyKeysAndValues {
         mf.getEntries().put(SOME_KEY, new Attributes() {{
             map.put(EMPTY_NAME, SOME_VALUE);
         }});
-        assertThrows(IOException.class, () -> writeAndRead(mf));
+        Assertions.assertThrows(IOException.class, () -> writeAndRead(mf));
     }
 
     @org.junit.jupiter.api.Test
@@ -171,7 +172,7 @@ public class NullAndEmptyKeysAndValues {
             map.put(new Name(SOME_KEY), null);
         }});
         mf = writeAndRead(mf);
-        assertEquals(mf.getEntries().get(SOME_KEY).getValue(SOME_KEY),
+        ValueAssertions.assertValueEquals(mf.getEntries().get(SOME_KEY).getValue(SOME_KEY),
                 NULL_TEXT);
     }
 
@@ -183,7 +184,7 @@ public class NullAndEmptyKeysAndValues {
             map.put(new Name(SOME_KEY), EMPTY_STR);
         }});
         mf = writeAndRead(mf);
-        assertEquals(mf.getEntries().get(SOME_KEY).getValue(SOME_KEY),
+        ValueAssertions.assertValueEquals(mf.getEntries().get(SOME_KEY).getValue(SOME_KEY),
                 EMPTY_STR);
     }
 

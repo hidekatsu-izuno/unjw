@@ -29,12 +29,12 @@
  * @run testng/othervm -Xmx4g -XX:+CompactStrings StringJoinerTest
  * @author Jim Gish
  */
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.StringJoiner;
 
 import static jdk.internal.util.ArraysSupport.SOFT_MAX_ARRAY_LENGTH;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 
 
@@ -62,7 +62,7 @@ public class StringJoinerTest {
         nextOne.stream().forEachOrdered(sj::add);
 
         String expected = "{"+ONE+DASH+TWO+DASH+THREE+"}";
-        assertEquals(sj.toString(), expected);
+        ValueAssertions.assertValueEquals(sj.toString(), expected);
     }
 
     void addAlladd() {
@@ -76,7 +76,7 @@ public class StringJoinerTest {
         sj.add(THREE);
 
         String expected = "{"+ONE+DASH+TWO+DASH+THREE+"}";
-        assertEquals(sj.toString(), expected);
+        ValueAssertions.assertValueEquals(sj.toString(), expected);
     }
 
     // The following tests do two successive adds of different types
@@ -95,7 +95,7 @@ public class StringJoinerTest {
         nextOne.stream().forEachOrdered(sj::add);
 
         String expected = "{"+ONE+DASH+TWO+DASH+THREE+DASH+FOUR+DASH+FIVE+"}";
-        assertEquals(sj.toString(), expected);
+        ValueAssertions.assertValueEquals(sj.toString(), expected);
     }
 
     @org.junit.jupiter.api.Test
@@ -107,13 +107,13 @@ public class StringJoinerTest {
         sj.add(cs_one);
         sj.add(cs_two);
 
-        assertEquals(sj.toString(), ONE + "," + TWO);
+        ValueAssertions.assertValueEquals(sj.toString(), ONE + "," + TWO);
 
         sj = new StringJoiner(DASH, "{", "}");
         sj.add(cs_one);
         sj.add(cs_two);
 
-        assertEquals(sj.toString(), "{" + ONE + DASH + TWO + "}");
+        ValueAssertions.assertValueEquals(sj.toString(), "{" + ONE + DASH + TWO + "}");
 
         StringBuilder builder = new StringBuilder(ONE);
         StringBuffer buffer = new StringBuffer(THREE);
@@ -121,10 +121,10 @@ public class StringJoinerTest {
         sj.add(builder).add(buffer);
         builder.append(TWO);
         buffer.append(FOUR);
-        assertEquals(sj.toString(), "{ " + ONE + ", " + THREE + " }",
+        ValueAssertions.assertValueEquals(sj.toString(), "{ " + ONE + ", " + THREE + " }",
                 "CharSequence is copied when add");
         sj.add(builder);
-        assertEquals(sj.toString(), "{ " + ONE + ", " + THREE + ", " + ONE +
+        ValueAssertions.assertValueEquals(sj.toString(), "{ " + ONE + ", " + THREE + ", " + ONE +
                 TWO + " }");
     }
 
@@ -137,108 +137,108 @@ public class StringJoinerTest {
         sj.add(cs_one);
         sj.add(cs_two);
 
-        assertEquals(sj.toString(), ONE + "," + TWO);
+        ValueAssertions.assertValueEquals(sj.toString(), ONE + "," + TWO);
 
         sj = new StringJoiner(DASH, "{", "}");
         sj.add(cs_one);
         sj.add(cs_two);
-        assertEquals(sj.toString(), "{" + ONE + DASH + TWO + "}");
+        ValueAssertions.assertValueEquals(sj.toString(), "{" + ONE + DASH + TWO + "}");
 
         sj = new StringJoiner(DASH, "{", "}");
-        assertEquals(sj.toString(), "{}");
+        ValueAssertions.assertValueEquals(sj.toString(), "{}");
 
         sj = new StringJoiner("=", "{", "}").setEmptyValue("");
-        assertEquals(sj.toString(), "");
+        ValueAssertions.assertValueEquals(sj.toString(), "");
 
         sj = new StringJoiner(DASH, "{", "}").setEmptyValue(EMPTY);
-        assertEquals(sj.toString(), EMPTY);
+        ValueAssertions.assertValueEquals(sj.toString(), EMPTY);
 
         sj.add(cs_one);
         sj.add(cs_two);
-        assertEquals(sj.toString(), "{" + ONE + DASH + TWO + "}");
+        ValueAssertions.assertValueEquals(sj.toString(), "{" + ONE + DASH + TWO + "}");
     }
 
     @org.junit.jupiter.api.Test
     public void addString() {
         StringJoiner sj = new StringJoiner(DASH);
         sj.add(ONE);
-        assertEquals(sj.toString(), ONE);
+        ValueAssertions.assertValueEquals(sj.toString(), ONE);
 
         sj = new StringJoiner(DASH, "{", "}");
         sj.add(ONE);
-        assertEquals(sj.toString(), "{" + ONE + "}");
+        ValueAssertions.assertValueEquals(sj.toString(), "{" + ONE + "}");
 
         sj.add(TWO);
-        assertEquals(sj.toString(), "{" + ONE + DASH + TWO + "}");
+        ValueAssertions.assertValueEquals(sj.toString(), "{" + ONE + DASH + TWO + "}");
     }
 
     @org.junit.jupiter.api.Test
     public void lengthWithCustomEmptyValue() {
         StringJoiner sj = new StringJoiner(DASH, "<", ">").setEmptyValue(EMPTY);
-        assertEquals(sj.length(), EMPTY.length());
+        ValueAssertions.assertValueEquals(sj.length(), EMPTY.length());
         sj.add("");
-        assertEquals(sj.length(), "<>".length());
+        ValueAssertions.assertValueEquals(sj.length(), "<>".length());
         sj.add("");
-        assertEquals(sj.length(), "<->".length());
+        ValueAssertions.assertValueEquals(sj.length(), "<->".length());
         sj.add(ONE);
-        assertEquals(sj.length(), 4 + ONE_LEN);
-        assertEquals(sj.toString().length(), sj.length());
+        ValueAssertions.assertValueEquals(sj.length(), 4 + ONE_LEN);
+        ValueAssertions.assertValueEquals(sj.toString().length(), sj.length());
         sj.add(TWO);
-        assertEquals(sj.length(), 5 + ONE_LEN + TWO_LEN);
-        assertEquals(sj.toString().length(), sj.length());
+        ValueAssertions.assertValueEquals(sj.length(), 5 + ONE_LEN + TWO_LEN);
+        ValueAssertions.assertValueEquals(sj.toString().length(), sj.length());
         sj = new StringJoiner("||", "<", "-->");
-        assertEquals(sj.length(), 4);
-        assertEquals(sj.toString().length(), sj.length());
+        ValueAssertions.assertValueEquals(sj.length(), 4);
+        ValueAssertions.assertValueEquals(sj.toString().length(), sj.length());
         sj.add("abcdef");
-        assertEquals(sj.length(), 10);
-        assertEquals(sj.toString().length(), sj.length());
+        ValueAssertions.assertValueEquals(sj.length(), 10);
+        ValueAssertions.assertValueEquals(sj.toString().length(), sj.length());
         sj.add("xyz");
-        assertEquals(sj.length(), 15);
-        assertEquals(sj.toString().length(), sj.length());
+        ValueAssertions.assertValueEquals(sj.length(), 15);
+        ValueAssertions.assertValueEquals(sj.toString().length(), sj.length());
     }
 
     @org.junit.jupiter.api.Test
     public void noAddAndEmptyValue() {
         StringJoiner sj = new StringJoiner(DASH, "", "").setEmptyValue(EMPTY);
-        assertEquals(sj.toString(), EMPTY);
+        ValueAssertions.assertValueEquals(sj.toString(), EMPTY);
 
         sj = new StringJoiner(DASH, "<..", "");
-        assertEquals(sj.toString(), "<..");
+        ValueAssertions.assertValueEquals(sj.toString(), "<..");
 
         sj = new StringJoiner(DASH, "<..", "");
-        assertEquals(sj.toString(), "<..");
+        ValueAssertions.assertValueEquals(sj.toString(), "<..");
 
         sj = new StringJoiner(DASH, "", "==>");
-        assertEquals(sj.toString(), "==>");
+        ValueAssertions.assertValueEquals(sj.toString(), "==>");
 
         sj = new StringJoiner(DASH, "{", "}");
-        assertEquals(sj.toString(), "{}");
+        ValueAssertions.assertValueEquals(sj.toString(), "{}");
     }
 
     @org.junit.jupiter.api.Test
     public void setEmptyValueNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             new StringJoiner(DASH, "{", "}").setEmptyValue(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void setDelimiterNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             new StringJoiner(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void setPrefixNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             new StringJoiner(DASH, null, "}");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void setSuffixNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             new StringJoiner(DASH, "{", null);
         });
     }
@@ -246,92 +246,92 @@ public class StringJoinerTest {
     @org.junit.jupiter.api.Test
     public void stringFromtoString() {
         StringJoiner sj = new StringJoiner(", ");
-        assertEquals(sj.toString(), "");
+        ValueAssertions.assertValueEquals(sj.toString(), "");
         sj = new StringJoiner(",", "{", "}");
-        assertEquals(sj.toString(), "{}");
+        ValueAssertions.assertValueEquals(sj.toString(), "{}");
 
         sj = new StringJoiner(",");
         sj.add(ONE);
-        assertEquals(sj.toString(), ONE);
+        ValueAssertions.assertValueEquals(sj.toString(), ONE);
 
         sj.add(TWO);
-        assertEquals(sj.toString(), ONE + "," + TWO);
+        ValueAssertions.assertValueEquals(sj.toString(), ONE + "," + TWO);
 
         sj = new StringJoiner(",", "{--", "--}");
         sj.add(ONE);
         sj.add(TWO);
-        assertEquals(sj.toString(), "{--" + ONE + "," + TWO + "--}");
+        ValueAssertions.assertValueEquals(sj.toString(), "{--" + ONE + "," + TWO + "--}");
 
     }
 
     @org.junit.jupiter.api.Test
     public void stringFromtoStringWithEmptyValue() {
         StringJoiner sj = new StringJoiner(" ", "", "");
-        assertEquals(sj.toString(), "");
+        ValueAssertions.assertValueEquals(sj.toString(), "");
         sj = new StringJoiner(", ");
-        assertEquals(sj.toString(), "");
+        ValueAssertions.assertValueEquals(sj.toString(), "");
         sj = new StringJoiner(",", "{", "}");
-        assertEquals(sj.toString(), "{}");
+        ValueAssertions.assertValueEquals(sj.toString(), "{}");
 
         sj = new StringJoiner(",", "{", "}").setEmptyValue("");
-        assertEquals(sj.toString(), "");
+        ValueAssertions.assertValueEquals(sj.toString(), "");
 
         sj = new StringJoiner(",");
         sj.add(ONE);
-        assertEquals(sj.toString(), ONE);
+        ValueAssertions.assertValueEquals(sj.toString(), ONE);
 
         sj.add(TWO);
-        assertEquals(sj.toString(), ONE + "," + TWO);
+        ValueAssertions.assertValueEquals(sj.toString(), ONE + "," + TWO);
 
         sj = new StringJoiner(",", "{--", "--}");
         sj.add(ONE);
-        assertEquals(sj.toString(), "{--" + ONE + "--}" );
+        ValueAssertions.assertValueEquals(sj.toString(), "{--" + ONE + "--}" );
 
         sj.add(TWO);
-        assertEquals(sj.toString(), "{--" + ONE + "," + TWO + "--}");
+        ValueAssertions.assertValueEquals(sj.toString(), "{--" + ONE + "," + TWO + "--}");
 
     }
 
     @org.junit.jupiter.api.Test
     public void toStringWithCustomEmptyValue() {
         StringJoiner sj = new StringJoiner(DASH, "<", ">").setEmptyValue(EMPTY);
-        assertEquals(sj.toString(), EMPTY);
+        ValueAssertions.assertValueEquals(sj.toString(), EMPTY);
         sj.add("");
-        assertEquals(sj.toString(), "<>");
+        ValueAssertions.assertValueEquals(sj.toString(), "<>");
         sj.add("");
-        assertEquals(sj.toString(), "<->");
+        ValueAssertions.assertValueEquals(sj.toString(), "<->");
     }
 
     private void testCombos(String infix, String prefix, String suffix) {
         StringJoiner sj = new StringJoiner(infix, prefix, suffix);
-        assertEquals(sj.toString(), prefix + suffix);
-        assertEquals(sj.toString().length(), sj.length());
+        ValueAssertions.assertValueEquals(sj.toString(), prefix + suffix);
+        ValueAssertions.assertValueEquals(sj.toString().length(), sj.length());
         // EmptyValue
         sj = new StringJoiner(infix, prefix, suffix).setEmptyValue("<NONE>");
-        assertEquals(sj.toString(), "<NONE>");
-        assertEquals(sj.toString().length(), sj.length());
+        ValueAssertions.assertValueEquals(sj.toString(), "<NONE>");
+        ValueAssertions.assertValueEquals(sj.toString().length(), sj.length());
 
         // empty in front
         sj.add("");
-        assertEquals(sj.toString(), prefix + suffix);
+        ValueAssertions.assertValueEquals(sj.toString(), prefix + suffix);
         // empty in middle
         sj.add("");
-        assertEquals(sj.toString(), prefix + infix + suffix);
+        ValueAssertions.assertValueEquals(sj.toString(), prefix + infix + suffix);
         sj.add("1");
-        assertEquals(sj.toString(), prefix + infix + infix + "1" + suffix);
+        ValueAssertions.assertValueEquals(sj.toString(), prefix + infix + infix + "1" + suffix);
         // empty at end
         sj.add("");
-        assertEquals(sj.toString(), prefix + infix + infix + "1" + infix + suffix);
+        ValueAssertions.assertValueEquals(sj.toString(), prefix + infix + infix + "1" + infix + suffix);
 
         sj = new StringJoiner(infix, prefix, suffix).setEmptyValue("<NONE>");
         sj.add("1");
-        assertEquals(sj.toString(), prefix + "1" + suffix);
+        ValueAssertions.assertValueEquals(sj.toString(), prefix + "1" + suffix);
         sj.add("2");
-        assertEquals(sj.toString(), prefix + "1" + infix + "2" + suffix);
+        ValueAssertions.assertValueEquals(sj.toString(), prefix + "1" + infix + "2" + suffix);
         sj.add("");
-        assertEquals(sj.toString(), prefix + "1" + infix + "2" + infix + suffix);
+        ValueAssertions.assertValueEquals(sj.toString(), prefix + "1" + infix + "2" + infix + suffix);
         sj.add("3");
-        assertEquals(sj.toString(), prefix + "1" + infix + "2" + infix + infix + "3" + suffix);
+        ValueAssertions.assertValueEquals(sj.toString(), prefix + "1" + infix + "2" + infix + infix + "3" + suffix);
     }
 
     @org.junit.jupiter.api.Test
@@ -350,7 +350,7 @@ public class StringJoinerTest {
     public void OOM1() {
         try {
             new StringJoiner(MAX_STRING, MAX_STRING, MAX_STRING).toString();
-            fail("Should have thrown OutOfMemoryError");
+            Assertions.fail("Should have thrown OutOfMemoryError");
         } catch (OutOfMemoryError ex) {
             // okay
         }
@@ -360,7 +360,7 @@ public class StringJoinerTest {
     public void OOM2() {
         try {
             new StringJoiner(MAX_STRING, MAX_STRING, "").toString();
-            fail("Should have thrown OutOfMemoryError");
+            Assertions.fail("Should have thrown OutOfMemoryError");
         } catch (OutOfMemoryError ex) {
             // okay
         }
@@ -370,7 +370,7 @@ public class StringJoinerTest {
     public void OOM3() {
         try {
             new StringJoiner(MAX_STRING, "", MAX_STRING).toString();
-            fail("Should have thrown OutOfMemoryError");
+            Assertions.fail("Should have thrown OutOfMemoryError");
         } catch (OutOfMemoryError ex) {
             // okay
         }
@@ -380,7 +380,7 @@ public class StringJoinerTest {
     public void OOM4() {
         try {
             new StringJoiner("", MAX_STRING, MAX_STRING).toString();
-            fail("Should have thrown OutOfMemoryError");
+            Assertions.fail("Should have thrown OutOfMemoryError");
         } catch (OutOfMemoryError ex) {
             // okay
         }

@@ -29,13 +29,14 @@
  * @author Mike McCloskey
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.*;
 import java.net.*;
 import java.nio.*;
 import java.nio.channels.*;
 import java.nio.charset.*;
 
-import static org.testng.Assert.*;
 
 public class ConnectedSend {
     // Check if DatagramChannel.send while connected can include
@@ -69,7 +70,7 @@ public class ConnectedSend {
         rcvChannel.receive(bb);
         bb.flip();
         CharBuffer cb = Charset.forName("US-ASCII").newDecoder().decode(bb);
-        assertTrue(cb.toString().startsWith("h"), "Unexpected message content");
+        Assertions.assertTrue(cb.toString().startsWith("h"), "Unexpected message content");
 
         rcvChannel.close();
         sndChannel.close();
@@ -107,11 +108,11 @@ public class ConnectedSend {
         rcvChannel.receive(bb);
         bb.flip();
         CharBuffer cb = Charset.forName("US-ASCII").newDecoder().decode(bb);
-        assertTrue(cb.toString().startsWith("h"), "Unexpected message content");
+        Assertions.assertTrue(cb.toString().startsWith("h"), "Unexpected message content");
 
         // Check that the pkt got set with the target address;
         // This is legacy behavior
-        assertEquals(pkt.getSocketAddress(), receiver,
+        ValueAssertions.assertValueEquals(pkt.getSocketAddress(), receiver,
             "Unexpected address set on packet");
 
         rcvChannel.close();

@@ -33,6 +33,8 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 import java.security.PrivilegedAction;
@@ -47,16 +49,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 public class ExecutorsTest extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-    public static Test suite() {
-        return new TestSuite(ExecutorsTest.class);
-    }
 
     /**
      * A newCachedThreadPool can execute runnables

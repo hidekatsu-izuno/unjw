@@ -34,10 +34,6 @@
 package jdk.vm.ci.runtime.test;
 
 import static jdk.vm.ci.meta.MetaUtil.toInternalName;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -88,13 +84,13 @@ public class TestMetaAccessProvider extends TypeUniverse {
     public void lookupJavaTypeTest() {
         for (Class<?> c : classes) {
             ResolvedJavaType type = metaAccess.lookupJavaType(c);
-            assertNotNull(c.toString(), type);
+            org.junit.jupiter.api.Assertions.assertNotNull(type, c.toString());
             if (!isHiddenClass(c)) {
-                assertEquals(c.toString(), type.getName(), toInternalName(c.getName()));
-                assertEquals(c.toString(), type.getName(), toInternalName(type.toJavaName()));
-                assertEquals(c.toString(), c.getName(), type.toClassName());
+                org.junit.jupiter.api.Assertions.assertEquals(type.getName(), toInternalName(c.getName()), c.toString());
+                org.junit.jupiter.api.Assertions.assertEquals(type.getName(), toInternalName(type.toJavaName()), c.toString());
+                org.junit.jupiter.api.Assertions.assertEquals(c.getName(), type.toClassName(), c.toString());
                 if (!type.isArray()) {
-                    assertEquals(c.toString(), c.getName(), type.toJavaName());
+                    org.junit.jupiter.api.Assertions.assertEquals(c.getName(), type.toJavaName(), c.toString());
                 }
             }
         }
@@ -113,7 +109,7 @@ public class TestMetaAccessProvider extends TypeUniverse {
         int counter = 0;
         for (Class<?> aClass : classes) {
             if (!isHiddenClass(aClass)) {
-                assertEquals("Unexpected javaType: " + result[counter] + " while expecting of class: " + aClass, result[counter].toClassName(), aClass.getName());
+                org.junit.jupiter.api.Assertions.assertEquals(result[counter].toClassName(), aClass.getName(), "Unexpected javaType: " + result[counter] + " while expecting of class: " + aClass);
             }
             counter++;
         }
@@ -122,7 +118,7 @@ public class TestMetaAccessProvider extends TypeUniverse {
     @org.junit.jupiter.api.Test
     public void lookupJavaTypesNegative1Test() {
         org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
-            assertNull("Expected null", metaAccess.lookupJavaTypes(null));
+            org.junit.jupiter.api.Assertions.assertNull(metaAccess.lookupJavaTypes(null), "Expected null");
         });
     }
 
@@ -131,11 +127,11 @@ public class TestMetaAccessProvider extends TypeUniverse {
         org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ResolvedJavaType[] result = metaAccess.lookupJavaTypes(new Class<?>[]{null, null, null});
             for (ResolvedJavaType aType : result) {
-                assertNull("Expected null javaType", aType);
+                org.junit.jupiter.api.Assertions.assertNull(aType, "Expected null javaType");
             }
             result = metaAccess.lookupJavaTypes(new Class<?>[]{String.class, String.class});
-            assertEquals("Results not equals", result[0].getClass(), result[1].getClass());
-            assertEquals("Result is not String.class", result[0].getClass(), String.class);
+            org.junit.jupiter.api.Assertions.assertEquals(result[0].getClass(), result[1].getClass(), "Results not equals");
+            org.junit.jupiter.api.Assertions.assertEquals(result[0].getClass(), String.class, "Result is not String.class");
         });
     }
 
@@ -144,8 +140,8 @@ public class TestMetaAccessProvider extends TypeUniverse {
         for (Class<?> c : classes) {
             for (Method reflect : c.getDeclaredMethods()) {
                 ResolvedJavaMethod method = metaAccess.lookupJavaMethod(reflect);
-                assertNotNull(method);
-                assertTrue(method.getDeclaringClass().equals(metaAccess.lookupJavaType(reflect.getDeclaringClass())));
+                org.junit.jupiter.api.Assertions.assertNotNull(method);
+                org.junit.jupiter.api.Assertions.assertTrue(method.getDeclaringClass().equals(metaAccess.lookupJavaType(reflect.getDeclaringClass())));
             }
         }
     }
@@ -162,8 +158,8 @@ public class TestMetaAccessProvider extends TypeUniverse {
         for (Class<?> c : classes) {
             for (Field reflect : c.getDeclaredFields()) {
                 ResolvedJavaField field = metaAccess.lookupJavaField(reflect);
-                assertNotNull(field);
-                assertTrue(field.getDeclaringClass().equals(metaAccess.lookupJavaType(reflect.getDeclaringClass())));
+                org.junit.jupiter.api.Assertions.assertNotNull(field);
+                org.junit.jupiter.api.Assertions.assertTrue(field.getDeclaringClass().equals(metaAccess.lookupJavaType(reflect.getDeclaringClass())));
             }
         }
     }
@@ -175,10 +171,10 @@ public class TestMetaAccessProvider extends TypeUniverse {
             if (c.getJavaKind() == JavaKind.Object && !c.isNull()) {
                 Object o = cv.boxed;
                 ResolvedJavaType type = metaAccess.lookupJavaType(c);
-                assertNotNull(type);
-                assertTrue(type.equals(metaAccess.lookupJavaType(o.getClass())));
+                org.junit.jupiter.api.Assertions.assertNotNull(type);
+                org.junit.jupiter.api.Assertions.assertTrue(type.equals(metaAccess.lookupJavaType(o.getClass())));
             } else {
-                assertEquals(metaAccess.lookupJavaType(c), null);
+                org.junit.jupiter.api.Assertions.assertEquals(metaAccess.lookupJavaType(c), null);
             }
         }
     }
@@ -199,9 +195,9 @@ public class TestMetaAccessProvider extends TypeUniverse {
             }
             long memSize = metaAccess.getMemorySize(c);
             if (c.isNull()) {
-                assertEquals("Expected size = 0 for null", memSize, 0L);
+                org.junit.jupiter.api.Assertions.assertEquals(memSize, 0L, "Expected size = 0 for null");
             } else {
-                assertTrue("Expected size != 0 for " + cv, memSize != 0L);
+                org.junit.jupiter.api.Assertions.assertTrue(memSize != 0L, "Expected size != 0 for " + cv);
             }
         }
     }
@@ -222,7 +218,7 @@ public class TestMetaAccessProvider extends TypeUniverse {
                             "[Ljava/lang/String;ZBCDFIJLS[ILjava/lang/Object;"}) {
                 String signature = "(" + paramTypes + ")" + retType;
                 Signature result = metaAccess.parseMethodDescriptor(signature);
-                assertEquals("Expected signatures to be equal", result.toMethodDescriptor(), signature);
+                org.junit.jupiter.api.Assertions.assertEquals(result.toMethodDescriptor(), signature, "Expected signatures to be equal");
             }
         }
     }
@@ -254,7 +250,7 @@ public class TestMetaAccessProvider extends TypeUniverse {
         for (int encoded : VALID_ENCODED_VALUES) {
             JavaConstant value = JavaConstant.forInt(encoded);
             DeoptimizationReason reason = metaAccess.decodeDeoptReason(value);
-            assertEquals("Expected equal reasons", reason, DEOPT_REASON);
+            org.junit.jupiter.api.Assertions.assertEquals(reason, DEOPT_REASON, "Expected equal reasons");
         }
     }
 
@@ -277,7 +273,7 @@ public class TestMetaAccessProvider extends TypeUniverse {
         for (int encoded : VALID_ENCODED_VALUES) {
             JavaConstant value = JavaConstant.forInt(encoded);
             DeoptimizationAction action = metaAccess.decodeDeoptAction(value);
-            assertEquals("Expected equal actions", action, DEOPT_ACTION);
+            org.junit.jupiter.api.Assertions.assertEquals(action, DEOPT_ACTION, "Expected equal actions");
         }
     }
 
@@ -299,7 +295,7 @@ public class TestMetaAccessProvider extends TypeUniverse {
     public void decodeDebugIdTest() {
         for (int i = 0; i < VALID_ENCODED_VALUES.length; i++) {
             JavaConstant value = JavaConstant.forInt(VALID_ENCODED_VALUES[i]);
-            assertEquals("Unexpected debugId", metaAccess.decodeDebugId(value), DEBUG_IDS[i]);
+            org.junit.jupiter.api.Assertions.assertEquals(metaAccess.decodeDebugId(value), DEBUG_IDS[i], "Unexpected debugId");
         }
     }
 

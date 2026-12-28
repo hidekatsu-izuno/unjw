@@ -30,6 +30,7 @@
  * @key randomness
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
@@ -41,7 +42,6 @@ import jdk.test.lib.RandomFactory;
 
 
 
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class LiteralReplace {
@@ -53,7 +53,7 @@ public class LiteralReplace {
     {
         String canonical = canonicalReplace(source, target, replacement);
         if (!canonical.equals(expected)) {
-            fail("Canonical: " + canonical + " != " + expected);
+            Assertions.fail("Canonical: " + canonical + " != " + expected);
         }
         test0(source, target, replacement, expected);
     }
@@ -72,21 +72,21 @@ public class LiteralReplace {
     {
         String result = source.replace(target, replacement);
         if (!result.equals(expected)) {
-            fail(result + " != " + expected);
+            Assertions.fail(result + " != " + expected);
         }
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("sourceTargetReplacementWithNull")
     public void testNPE(String source, String target, String replacement) {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             source.replace(target, replacement);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testOOM() {
-        org.junit.jupiter.api.Assertions.assertThrows(OutOfMemoryError.class, () -> {
+        Assertions.assertThrows(OutOfMemoryError.class, () -> {
             "1".repeat(65537).replace("1", "2".repeat(65537));
         });
     }

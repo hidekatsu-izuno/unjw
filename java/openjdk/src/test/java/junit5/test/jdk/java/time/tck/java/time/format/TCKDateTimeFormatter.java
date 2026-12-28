@@ -59,16 +59,14 @@
  */
 package tck.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.DAY_OF_MONTH;
 import static java.time.temporal.ChronoField.DAY_OF_WEEK;
 import static java.time.temporal.ChronoField.DAY_OF_YEAR;
 import static java.time.temporal.ChronoField.HOUR_OF_DAY;
 import static java.time.temporal.ChronoField.MONTH_OF_YEAR;
 import static java.time.temporal.ChronoField.YEAR;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.text.Format;
 import java.text.ParseException;
@@ -137,12 +135,12 @@ public class TCKDateTimeFormatter {
     public void test_withLocale() {
         DateTimeFormatter base = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
         DateTimeFormatter test = base.withLocale(Locale.GERMAN);
-        assertEquals(test.getLocale(), Locale.GERMAN);
+        ValueAssertions.assertValueEquals(test.getLocale(), Locale.GERMAN);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withLocale_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter base = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             base.withLocale((Locale) null);
         });
@@ -152,24 +150,24 @@ public class TCKDateTimeFormatter {
     @org.junit.jupiter.api.Test
     public void test_withChronology() {
         DateTimeFormatter test = fmt;
-        assertEquals(test.getChronology(), null);
+        ValueAssertions.assertValueEquals(test.getChronology(), null);
         test = test.withChronology(IsoChronology.INSTANCE);
-        assertEquals(test.getChronology(), IsoChronology.INSTANCE);
+        ValueAssertions.assertValueEquals(test.getChronology(), IsoChronology.INSTANCE);
         test = test.withChronology(null);
-        assertEquals(test.getChronology(), null);
+        ValueAssertions.assertValueEquals(test.getChronology(), null);
     }
 
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_withZone() {
         DateTimeFormatter test = fmt;
-        assertEquals(test.getZone(), null);
+        ValueAssertions.assertValueEquals(test.getZone(), null);
         test = test.withZone(ZoneId.of("Europe/Paris"));
-        assertEquals(test.getZone(), ZoneId.of("Europe/Paris"));
+        ValueAssertions.assertValueEquals(test.getZone(), ZoneId.of("Europe/Paris"));
         test = test.withZone(ZoneOffset.UTC);
-        assertEquals(test.getZone(), ZoneOffset.UTC);
+        ValueAssertions.assertValueEquals(test.getZone(), ZoneOffset.UTC);
         test = test.withZone(null);
-        assertEquals(test.getZone(), null);
+        ValueAssertions.assertValueEquals(test.getZone(), null);
     }
 
     //-----------------------------------------------------------------------
@@ -181,12 +179,12 @@ public class TCKDateTimeFormatter {
         DateTimeFormatter f = base.withResolverFields(YEAR, MONTH_OF_YEAR, DAY_OF_MONTH);
         try {
             base.parse("2012-6-30-321", LocalDate::from);  // wrong day-of-year
-            fail();
+            Assertions.fail();
         } catch (DateTimeException ex) {
             // expected, fails as it produces two different dates
         }
         LocalDate parsed = f.parse("2012-6-30-321", LocalDate::from);  // ignored day-of-year
-        assertEquals(parsed, LocalDate.of(2012, 6, 30));
+        ValueAssertions.assertValueEquals(parsed, LocalDate.of(2012, 6, 30));
     }
 
     @org.junit.jupiter.api.Test
@@ -197,15 +195,15 @@ public class TCKDateTimeFormatter {
         DateTimeFormatter f = base.withResolverFields(YEAR, DAY_OF_YEAR);
         Set<TemporalField> expected = new HashSet<>(Arrays.asList(YEAR, DAY_OF_YEAR));
         // Use set.equals();  testNG comparison of Collections is ordered
-        assertTrue(f.getResolverFields().equals(expected), "ResolveFields: " + f.getResolverFields());
+        Assertions.assertTrue(f.getResolverFields().equals(expected), "ResolveFields: " + f.getResolverFields());
         try {
             base.parse("2012-6-30-321", LocalDate::from);  // wrong month/day-of-month
-            fail();
+            Assertions.fail();
         } catch (DateTimeException ex) {
             // expected, fails as it produces two different dates
         }
         LocalDate parsed = f.parse("2012-6-30-321", LocalDate::from);  // ignored month/day-of-month
-        assertEquals(parsed, LocalDate.of(2012, 11, 16));
+        ValueAssertions.assertValueEquals(parsed, LocalDate.of(2012, 11, 16));
     }
 
     @org.junit.jupiter.api.Test
@@ -216,12 +214,12 @@ public class TCKDateTimeFormatter {
         DateTimeFormatter f = base.withResolverFields(YEAR, DAY_OF_YEAR);
         try {
             base.parse("2012-321-1", LocalDate::from);  // wrong day-of-week
-            fail();
+            Assertions.fail();
         } catch (DateTimeException ex) {
             // expected, should fail in cross-check of day-of-week
         }
         LocalDate parsed = f.parse("2012-321-1", LocalDate::from);  // ignored wrong day-of-week
-        assertEquals(parsed, LocalDate.of(2012, 11, 16));
+        ValueAssertions.assertValueEquals(parsed, LocalDate.of(2012, 11, 16));
     }
 
     @org.junit.jupiter.api.Test
@@ -229,7 +227,7 @@ public class TCKDateTimeFormatter {
         DateTimeFormatter f = new DateTimeFormatterBuilder()
                 .appendValue(YEAR).toFormatter().withResolverFields();
         TemporalAccessor parsed = f.parse("2012");
-        assertEquals(parsed.isSupported(YEAR), false);  // not in the list of resolverFields
+        ValueAssertions.assertValueEquals(parsed.isSupported(YEAR), false);  // not in the list of resolverFields
     }
 
     @org.junit.jupiter.api.Test
@@ -237,7 +235,7 @@ public class TCKDateTimeFormatter {
         DateTimeFormatter f = new DateTimeFormatterBuilder()
                 .appendValue(YEAR).toFormatter().withResolverFields(YEAR);
         TemporalAccessor parsed = f.parse("2012");
-        assertEquals(parsed.isSupported(YEAR), true);
+        ValueAssertions.assertValueEquals(parsed.isSupported(YEAR), true);
     }
 
     @org.junit.jupiter.api.Test
@@ -245,8 +243,8 @@ public class TCKDateTimeFormatter {
         DateTimeFormatter f = new DateTimeFormatterBuilder()
                 .appendValue(YEAR).toFormatter().withResolverFields(MONTH_OF_YEAR);
         TemporalAccessor parsed = f.parse("2012");
-        assertEquals(parsed.isSupported(YEAR), false);  // not in the list of resolverFields
-        assertEquals(parsed.isSupported(MONTH_OF_YEAR), false);
+        ValueAssertions.assertValueEquals(parsed.isSupported(YEAR), false);  // not in the list of resolverFields
+        ValueAssertions.assertValueEquals(parsed.isSupported(MONTH_OF_YEAR), false);
     }
 
     @org.junit.jupiter.api.Test
@@ -254,23 +252,23 @@ public class TCKDateTimeFormatter {
         DateTimeFormatter f = new DateTimeFormatterBuilder()
                 .appendValue(YEAR).toFormatter().withResolverFields((TemporalField) null);
         TemporalAccessor parsed = f.parse("2012");
-        assertEquals(parsed.isSupported(YEAR), false);  // not in the list of resolverFields
+        ValueAssertions.assertValueEquals(parsed.isSupported(YEAR), false);  // not in the list of resolverFields
     }
 
     @org.junit.jupiter.api.Test
     public void test_resolverFields_Array_null() throws Exception {
         DateTimeFormatter f = DateTimeFormatter.ISO_DATE.withResolverFields(MONTH_OF_YEAR);
-        assertEquals(f.getResolverFields().size(), 1);
+        ValueAssertions.assertValueEquals(f.getResolverFields().size(), 1);
         f = f.withResolverFields((TemporalField[]) null);
-        assertEquals(f.getResolverFields(), null);
+        ValueAssertions.assertValueEquals(f.getResolverFields(), null);
     }
 
     @org.junit.jupiter.api.Test
     public void test_resolverFields_Set_null() throws Exception {
         DateTimeFormatter f = DateTimeFormatter.ISO_DATE.withResolverFields(MONTH_OF_YEAR);
-        assertEquals(f.getResolverFields().size(), 1);
+        ValueAssertions.assertValueEquals(f.getResolverFields().size(), 1);
         f = f.withResolverFields((Set<TemporalField>) null);
-        assertEquals(f.getResolverFields(), null);
+        ValueAssertions.assertValueEquals(f.getResolverFields(), null);
     }
 
     //-----------------------------------------------------------------------
@@ -367,11 +365,11 @@ public class TCKDateTimeFormatter {
                 .withChronology(overrideChrono).withZone(overrideZone);
         if (expected != null) {
             String result = test.format(temporal);
-            assertEquals(result, expected);
+            ValueAssertions.assertValueEquals(result, expected);
         } else {
             try {
                 test.format(temporal);
-                fail("Formatting should have failed");
+                Assertions.fail("Formatting should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -398,7 +396,7 @@ public class TCKDateTimeFormatter {
                 .toFormatter(Locale.ENGLISH)
                 .withChronology(IsoChronology.INSTANCE);
         String result = test.format(temporal);
-        assertEquals(result, "2345");
+        ValueAssertions.assertValueEquals(result, "2345");
     }
 
     //-----------------------------------------------------------------------
@@ -406,12 +404,12 @@ public class TCKDateTimeFormatter {
     public void test_format_TemporalAccessor_simple() {
         DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
         String result = test.format(LocalDate.of(2008, 6, 30));
-        assertEquals(result, "ONE30");
+        ValueAssertions.assertValueEquals(result, "ONE30");
     }
 
     @org.junit.jupiter.api.Test
     public void test_format_TemporalAccessor_noSuchField() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             test.format(LocalTime.of(11, 30));
         });
@@ -419,7 +417,7 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_format_TemporalAccessor_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             test.format((TemporalAccessor) null);
         });
@@ -431,12 +429,12 @@ public class TCKDateTimeFormatter {
         DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
         StringBuilder buf = new StringBuilder();
         test.formatTo(LocalDate.of(2008, 6, 30), buf);
-        assertEquals(buf.toString(), "ONE30");
+        ValueAssertions.assertValueEquals(buf.toString(), "ONE30");
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_TemporalAppendable_noSuchField() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             StringBuilder buf = new StringBuilder();
             test.formatTo(LocalTime.of(11, 30), buf);
@@ -445,7 +443,7 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_print_TemporalAppendable_nullTemporal() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             StringBuilder buf = new StringBuilder();
             test.formatTo((TemporalAccessor) null, buf);
@@ -454,7 +452,7 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_print_TemporalAppendable_nullAppendable() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             test.formatTo(LocalDate.of(2008, 6, 30), (Appendable) null);
         });
@@ -467,28 +465,28 @@ public class TCKDateTimeFormatter {
     public void test_parse_CharSequence() {
         DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
         TemporalAccessor result = test.parse("ONE30");
-        assertEquals(result.isSupported(DAY_OF_MONTH), true);
-        assertEquals(result.getLong(DAY_OF_MONTH), 30L);
-        assertEquals(result.isSupported(HOUR_OF_DAY), false);
+        ValueAssertions.assertValueEquals(result.isSupported(DAY_OF_MONTH), true);
+        ValueAssertions.assertValueEquals(result.getLong(DAY_OF_MONTH), 30L);
+        ValueAssertions.assertValueEquals(result.isSupported(HOUR_OF_DAY), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_parse_CharSequence_resolved() {
         DateTimeFormatter test = DateTimeFormatter.ISO_DATE;
         TemporalAccessor result = test.parse("2012-06-30");
-        assertEquals(result.isSupported(YEAR), true);
-        assertEquals(result.isSupported(MONTH_OF_YEAR), true);
-        assertEquals(result.isSupported(DAY_OF_MONTH), true);
-        assertEquals(result.isSupported(HOUR_OF_DAY), false);
-        assertEquals(result.getLong(YEAR), 2012L);
-        assertEquals(result.getLong(MONTH_OF_YEAR), 6L);
-        assertEquals(result.getLong(DAY_OF_MONTH), 30L);
-        assertEquals(result.query(LocalDate::from), LocalDate.of(2012, 6, 30));
+        ValueAssertions.assertValueEquals(result.isSupported(YEAR), true);
+        ValueAssertions.assertValueEquals(result.isSupported(MONTH_OF_YEAR), true);
+        ValueAssertions.assertValueEquals(result.isSupported(DAY_OF_MONTH), true);
+        ValueAssertions.assertValueEquals(result.isSupported(HOUR_OF_DAY), false);
+        ValueAssertions.assertValueEquals(result.getLong(YEAR), 2012L);
+        ValueAssertions.assertValueEquals(result.getLong(MONTH_OF_YEAR), 6L);
+        ValueAssertions.assertValueEquals(result.getLong(DAY_OF_MONTH), 30L);
+        ValueAssertions.assertValueEquals(result.query(LocalDate::from), LocalDate.of(2012, 6, 30));
     }
 
     @org.junit.jupiter.api.Test
     public void test_parse_CharSequence_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             test.parse((String) null);
         });
@@ -502,11 +500,11 @@ public class TCKDateTimeFormatter {
         DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
         ParsePosition pos = new ParsePosition(3);
         TemporalAccessor result = test.parse("XXXONE30XXX", pos);
-        assertEquals(pos.getIndex(), 8);
-        assertEquals(pos.getErrorIndex(), -1);
-        assertEquals(result.isSupported(DAY_OF_MONTH), true);
-        assertEquals(result.getLong(DAY_OF_MONTH), 30L);
-        assertEquals(result.isSupported(HOUR_OF_DAY), false);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 8);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), -1);
+        ValueAssertions.assertValueEquals(result.isSupported(DAY_OF_MONTH), true);
+        ValueAssertions.assertValueEquals(result.getLong(DAY_OF_MONTH), 30L);
+        ValueAssertions.assertValueEquals(result.isSupported(HOUR_OF_DAY), false);
     }
 
     @org.junit.jupiter.api.Test
@@ -514,28 +512,28 @@ public class TCKDateTimeFormatter {
         DateTimeFormatter test = DateTimeFormatter.ISO_DATE;
         ParsePosition pos = new ParsePosition(3);
         TemporalAccessor result = test.parse("XXX2012-06-30XXX", pos);
-        assertEquals(pos.getIndex(), 13);
-        assertEquals(pos.getErrorIndex(), -1);
-        assertEquals(result.isSupported(YEAR), true);
-        assertEquals(result.isSupported(MONTH_OF_YEAR), true);
-        assertEquals(result.isSupported(DAY_OF_MONTH), true);
-        assertEquals(result.isSupported(HOUR_OF_DAY), false);
-        assertEquals(result.getLong(YEAR), 2012L);
-        assertEquals(result.getLong(MONTH_OF_YEAR), 6L);
-        assertEquals(result.getLong(DAY_OF_MONTH), 30L);
-        assertEquals(result.query(LocalDate::from), LocalDate.of(2012, 6, 30));
+        ValueAssertions.assertValueEquals(pos.getIndex(), 13);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), -1);
+        ValueAssertions.assertValueEquals(result.isSupported(YEAR), true);
+        ValueAssertions.assertValueEquals(result.isSupported(MONTH_OF_YEAR), true);
+        ValueAssertions.assertValueEquals(result.isSupported(DAY_OF_MONTH), true);
+        ValueAssertions.assertValueEquals(result.isSupported(HOUR_OF_DAY), false);
+        ValueAssertions.assertValueEquals(result.getLong(YEAR), 2012L);
+        ValueAssertions.assertValueEquals(result.getLong(MONTH_OF_YEAR), 6L);
+        ValueAssertions.assertValueEquals(result.getLong(DAY_OF_MONTH), 30L);
+        ValueAssertions.assertValueEquals(result.query(LocalDate::from), LocalDate.of(2012, 6, 30));
     }
 
     @org.junit.jupiter.api.Test
     public void test_parse_CharSequence_ParsePosition_parseError() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             DateTimeFormatter test = DateTimeFormatter.ISO_DATE;
             ParsePosition pos = new ParsePosition(3);
             try {
                 test.parse("XXX2012XXX", pos);
-                fail();
+                Assertions.fail();
             } catch (DateTimeParseException ex) {
-                assertEquals(ex.getErrorIndex(), 7);
+                ValueAssertions.assertValueEquals(ex.getErrorIndex(), 7);
                 throw ex;
             }
         });
@@ -543,7 +541,7 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_parse_CharSequence_ParsePosition_indexTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             DateTimeFormatter test = DateTimeFormatter.ISO_DATE;
             test.parse("Text", new ParsePosition(5));
         });
@@ -551,7 +549,7 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_parse_CharSequence_ParsePosition_nullText() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             test.parse((CharSequence) null, new ParsePosition(0));
         });
@@ -559,7 +557,7 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_parse_CharSequence_ParsePosition_nullParsePosition() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             test.parse("Text", (ParsePosition) null);
         });
@@ -571,25 +569,25 @@ public class TCKDateTimeFormatter {
     @org.junit.jupiter.api.Test
     public void test_parse_Query_String() throws Exception {
         LocalDate result = DATE_FORMATTER.parse("ONE2012 07 27", LocalDate::from);
-        assertEquals(result, LocalDate.of(2012, 7, 27));
+        ValueAssertions.assertValueEquals(result, LocalDate.of(2012, 7, 27));
     }
 
     @org.junit.jupiter.api.Test
     public void test_parse_Query_CharSequence() throws Exception {
         LocalDate result = DATE_FORMATTER.parse(new StringBuilder("ONE2012 07 27"), LocalDate::from);
-        assertEquals(result, LocalDate.of(2012, 7, 27));
+        ValueAssertions.assertValueEquals(result, LocalDate.of(2012, 7, 27));
     }
 
     @org.junit.jupiter.api.Test
     public void test_parse_Query_String_parseError() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             try {
                 DATE_FORMATTER.parse("ONE2012 07 XX", LocalDate::from);
             } catch (DateTimeParseException ex) {
-                assertEquals(ex.getMessage().contains("could not be parsed"), true);
-                assertEquals(ex.getMessage().contains("ONE2012 07 XX"), true);
-                assertEquals(ex.getParsedString(), "ONE2012 07 XX");
-                assertEquals(ex.getErrorIndex(), 11);
+                ValueAssertions.assertValueEquals(ex.getMessage().contains("could not be parsed"), true);
+                ValueAssertions.assertValueEquals(ex.getMessage().contains("ONE2012 07 XX"), true);
+                ValueAssertions.assertValueEquals(ex.getParsedString(), "ONE2012 07 XX");
+                ValueAssertions.assertValueEquals(ex.getErrorIndex(), 11);
                 throw ex;
             }
         });
@@ -597,14 +595,14 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_parse_Query_String_parseErrorLongText() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             try {
                 DATE_FORMATTER.parse("ONEXXX67890123456789012345678901234567890123456789012345678901234567890123456789", LocalDate::from);
             } catch (DateTimeParseException ex) {
-                assertEquals(ex.getMessage().contains("could not be parsed"), true);
-                assertEquals(ex.getMessage().contains("ONEXXX6789012345678901234567890123456789012345678901234567890123..."), true);
-                assertEquals(ex.getParsedString(), "ONEXXX67890123456789012345678901234567890123456789012345678901234567890123456789");
-                assertEquals(ex.getErrorIndex(), 3);
+                ValueAssertions.assertValueEquals(ex.getMessage().contains("could not be parsed"), true);
+                ValueAssertions.assertValueEquals(ex.getMessage().contains("ONEXXX6789012345678901234567890123456789012345678901234567890123..."), true);
+                ValueAssertions.assertValueEquals(ex.getParsedString(), "ONEXXX67890123456789012345678901234567890123456789012345678901234567890123456789");
+                ValueAssertions.assertValueEquals(ex.getErrorIndex(), 3);
                 throw ex;
             }
         });
@@ -612,14 +610,14 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_parse_Query_String_parseIncomplete() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             try {
                 DATE_FORMATTER.parse("ONE2012 07 27SomethingElse", LocalDate::from);
             } catch (DateTimeParseException ex) {
-                assertEquals(ex.getMessage().contains("could not be parsed"), true);
-                assertEquals(ex.getMessage().contains("ONE2012 07 27SomethingElse"), true);
-                assertEquals(ex.getParsedString(), "ONE2012 07 27SomethingElse");
-                assertEquals(ex.getErrorIndex(), 13);
+                ValueAssertions.assertValueEquals(ex.getMessage().contains("could not be parsed"), true);
+                ValueAssertions.assertValueEquals(ex.getMessage().contains("ONE2012 07 27SomethingElse"), true);
+                ValueAssertions.assertValueEquals(ex.getParsedString(), "ONE2012 07 27SomethingElse");
+                ValueAssertions.assertValueEquals(ex.getErrorIndex(), 13);
                 throw ex;
             }
         });
@@ -627,14 +625,14 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_parse_Query_String_nullText() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DATE_FORMATTER.parse((String) null, LocalDate::from);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_parse_Query_String_nullRule() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             test.parse("30", (TemporalQuery<?>) null);
         });
@@ -646,27 +644,27 @@ public class TCKDateTimeFormatter {
         DateTimeFormatter test = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm[XXX]");
         TemporalAccessor result = test.parseBest("2011-06-30 12:30+03:00", ZonedDateTime::from, LocalDateTime::from);
         LocalDateTime ldt = LocalDateTime.of(2011, 6, 30, 12, 30);
-        assertEquals(result, ZonedDateTime.of(ldt, ZoneOffset.ofHours(3)));
+        ValueAssertions.assertValueEquals(result, ZonedDateTime.of(ldt, ZoneOffset.ofHours(3)));
     }
 
     @org.junit.jupiter.api.Test
     public void test_parseBest_secondOption() throws Exception {
         DateTimeFormatter test = DateTimeFormatter.ofPattern("yyyy-MM-dd[ HH:mm[XXX]]");
         TemporalAccessor result = test.parseBest("2011-06-30", ZonedDateTime::from, LocalDate::from);
-        assertEquals(result, LocalDate.of(2011, 6, 30));
+        ValueAssertions.assertValueEquals(result, LocalDate.of(2011, 6, 30));
     }
 
     @org.junit.jupiter.api.Test
     public void test_parseBest_String_parseError() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             DateTimeFormatter test = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm[XXX]");
             try {
                 test.parseBest("2011-06-XX", ZonedDateTime::from, LocalDateTime::from);
             } catch (DateTimeParseException ex) {
-                assertEquals(ex.getMessage().contains("could not be parsed"), true);
-                assertEquals(ex.getMessage().contains("XX"), true);
-                assertEquals(ex.getParsedString(), "2011-06-XX");
-                assertEquals(ex.getErrorIndex(), 8);
+                ValueAssertions.assertValueEquals(ex.getMessage().contains("could not be parsed"), true);
+                ValueAssertions.assertValueEquals(ex.getMessage().contains("XX"), true);
+                ValueAssertions.assertValueEquals(ex.getParsedString(), "2011-06-XX");
+                ValueAssertions.assertValueEquals(ex.getErrorIndex(), 8);
                 throw ex;
             }
         });
@@ -674,15 +672,15 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_parseBest_String_parseErrorLongText() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             try {
                 test.parseBest("ONEXXX67890123456789012345678901234567890123456789012345678901234567890123456789", ZonedDateTime::from, LocalDate::from);
             } catch (DateTimeParseException ex) {
-                assertEquals(ex.getMessage().contains("could not be parsed"), true);
-                assertEquals(ex.getMessage().contains("ONEXXX6789012345678901234567890123456789012345678901234567890123..."), true);
-                assertEquals(ex.getParsedString(), "ONEXXX67890123456789012345678901234567890123456789012345678901234567890123456789");
-                assertEquals(ex.getErrorIndex(), 3);
+                ValueAssertions.assertValueEquals(ex.getMessage().contains("could not be parsed"), true);
+                ValueAssertions.assertValueEquals(ex.getMessage().contains("ONEXXX6789012345678901234567890123456789012345678901234567890123..."), true);
+                ValueAssertions.assertValueEquals(ex.getParsedString(), "ONEXXX67890123456789012345678901234567890123456789012345678901234567890123456789");
+                ValueAssertions.assertValueEquals(ex.getErrorIndex(), 3);
                 throw ex;
             }
         });
@@ -690,15 +688,15 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_parseBest_String_parseIncomplete() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             try {
                 test.parseBest("ONE30SomethingElse", ZonedDateTime::from, LocalDate::from);
             } catch (DateTimeParseException ex) {
-                assertEquals(ex.getMessage().contains("could not be parsed"), true);
-                assertEquals(ex.getMessage().contains("ONE30SomethingElse"), true);
-                assertEquals(ex.getParsedString(), "ONE30SomethingElse");
-                assertEquals(ex.getErrorIndex(), 5);
+                ValueAssertions.assertValueEquals(ex.getMessage().contains("could not be parsed"), true);
+                ValueAssertions.assertValueEquals(ex.getMessage().contains("ONE30SomethingElse"), true);
+                ValueAssertions.assertValueEquals(ex.getParsedString(), "ONE30SomethingElse");
+                ValueAssertions.assertValueEquals(ex.getErrorIndex(), 5);
                 throw ex;
             }
         });
@@ -706,7 +704,7 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_parseBest_String_nullText() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             test.parseBest((String) null, ZonedDateTime::from, LocalDate::from);
         });
@@ -714,7 +712,7 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_parseBest_String_nullRules() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             test.parseBest("30", (TemporalQuery<?>[]) null);
         });
@@ -722,7 +720,7 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_parseBest_String_zeroRules() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             test.parseBest("30", new TemporalQuery<?>[0]);
         });
@@ -730,7 +728,7 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_parseBest_String_oneRule() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             test.parseBest("30", LocalDate::from);
         });
@@ -742,9 +740,9 @@ public class TCKDateTimeFormatter {
         DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor result = test.parseUnresolved("ONE30XXX", pos);
-        assertEquals(pos.getIndex(), 5);
-        assertEquals(pos.getErrorIndex(), -1);
-        assertEquals(result.getLong(DAY_OF_MONTH), 30L);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 5);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), -1);
+        ValueAssertions.assertValueEquals(result.getLong(DAY_OF_MONTH), 30L);
     }
 
     @org.junit.jupiter.api.Test
@@ -752,9 +750,9 @@ public class TCKDateTimeFormatter {
         DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor result = test.parseUnresolved("ONEXXX", pos);
-        assertEquals(pos.getIndex(), 0);
-        assertEquals(pos.getErrorIndex(), 3);
-        assertEquals(result, null);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 0);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), 3);
+        ValueAssertions.assertValueEquals(result, null);
     }
 
     @org.junit.jupiter.api.Test
@@ -763,9 +761,9 @@ public class TCKDateTimeFormatter {
                 .appendValue(MONTH_OF_YEAR).appendLiteral('-').appendValue(MONTH_OF_YEAR).toFormatter();
         ParsePosition pos = new ParsePosition(3);
         TemporalAccessor result = test.parseUnresolved("XXX6-6", pos);
-        assertEquals(pos.getIndex(), 6);
-        assertEquals(pos.getErrorIndex(), -1);
-        assertEquals(result.getLong(MONTH_OF_YEAR), 6);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 6);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), -1);
+        ValueAssertions.assertValueEquals(result.getLong(MONTH_OF_YEAR), 6);
     }
 
     @org.junit.jupiter.api.Test
@@ -774,14 +772,14 @@ public class TCKDateTimeFormatter {
                 .appendValue(MONTH_OF_YEAR).appendLiteral('-').appendValue(MONTH_OF_YEAR).toFormatter();
         ParsePosition pos = new ParsePosition(3);
         TemporalAccessor result = test.parseUnresolved("XXX6-7", pos);
-        assertEquals(pos.getIndex(), 3);
-        assertEquals(pos.getErrorIndex(), 5);
-        assertEquals(result, null);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 3);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), 5);
+        ValueAssertions.assertValueEquals(result, null);
     }
 
     @org.junit.jupiter.api.Test
     public void test_parseUnresolved_StringParsePosition_nullString() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             ParsePosition pos = new ParsePosition(0);
             test.parseUnresolved((String) null, pos);
@@ -790,7 +788,7 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_parseUnresolved_StringParsePosition_nullParsePosition() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             test.parseUnresolved("ONE30", (ParsePosition) null);
         });
@@ -798,7 +796,7 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_parseUnresolved_StringParsePosition_invalidPosition() {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             ParsePosition pos = new ParsePosition(6);
             test.parseUnresolved("ONE30", pos);
@@ -812,12 +810,12 @@ public class TCKDateTimeFormatter {
         DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
         Format format = test.toFormat();
         String result = format.format(LocalDate.of(2008, 6, 30));
-        assertEquals(result, "ONE30");
+        ValueAssertions.assertValueEquals(result, "ONE30");
     }
 
     @org.junit.jupiter.api.Test
     public void test_toFormat_format_null() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             Format format = test.toFormat();
             format.format(null);
@@ -826,7 +824,7 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_toFormat_format_notTemporal() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             Format format = test.toFormat();
             format.format("Not a Temporal");
@@ -839,20 +837,20 @@ public class TCKDateTimeFormatter {
         DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
         Format format = test.toFormat();
         TemporalAccessor result = (TemporalAccessor) format.parseObject("ONE30");
-        assertEquals(result.isSupported(DAY_OF_MONTH), true);
-        assertEquals(result.getLong(DAY_OF_MONTH), 30L);
+        ValueAssertions.assertValueEquals(result.isSupported(DAY_OF_MONTH), true);
+        ValueAssertions.assertValueEquals(result.getLong(DAY_OF_MONTH), 30L);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toFormat_parseObject_String_parseError() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(ParseException.class, () -> {
+        Assertions.assertThrows(ParseException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             Format format = test.toFormat();
             try {
                 format.parseObject("ONEXXX");
             } catch (ParseException ex) {
-                assertEquals(ex.getMessage().contains("ONEXXX"), true);
-                assertEquals(ex.getErrorOffset(), 3);
+                ValueAssertions.assertValueEquals(ex.getMessage().contains("ONEXXX"), true);
+                ValueAssertions.assertValueEquals(ex.getErrorOffset(), 3);
                 throw ex;
             }
         });
@@ -860,15 +858,15 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_toFormat_parseObject_String_parseErrorLongText() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(ParseException.class, () -> {
+        Assertions.assertThrows(ParseException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             Format format = test.toFormat();
             try {
                 format.parseObject("ONEXXX67890123456789012345678901234567890123456789012345678901234567890123456789");
             } catch (DateTimeParseException ex) {
-                assertEquals(ex.getMessage().contains("ONEXXX6789012345678901234567890123456789012345678901234567890123..."), true);
-                assertEquals(ex.getParsedString(), "ONEXXX67890123456789012345678901234567890123456789012345678901234567890123456789");
-                assertEquals(ex.getErrorIndex(), 3);
+                ValueAssertions.assertValueEquals(ex.getMessage().contains("ONEXXX6789012345678901234567890123456789012345678901234567890123..."), true);
+                ValueAssertions.assertValueEquals(ex.getParsedString(), "ONEXXX67890123456789012345678901234567890123456789012345678901234567890123456789");
+                ValueAssertions.assertValueEquals(ex.getErrorIndex(), 3);
                 throw ex;
             }
         });
@@ -876,7 +874,7 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_toFormat_parseObject_String_null() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             Format format = test.toFormat();
             format.parseObject((String) null);
@@ -890,10 +888,10 @@ public class TCKDateTimeFormatter {
         Format format = test.toFormat();
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor result = (TemporalAccessor) format.parseObject("ONE30XXX", pos);
-        assertEquals(pos.getIndex(), 5);
-        assertEquals(pos.getErrorIndex(), -1);
-        assertEquals(result.isSupported(DAY_OF_MONTH), true);
-        assertEquals(result.getLong(DAY_OF_MONTH), 30L);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 5);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), -1);
+        ValueAssertions.assertValueEquals(result.isSupported(DAY_OF_MONTH), true);
+        ValueAssertions.assertValueEquals(result.getLong(DAY_OF_MONTH), 30L);
     }
 
     @org.junit.jupiter.api.Test
@@ -902,14 +900,14 @@ public class TCKDateTimeFormatter {
         Format format = test.toFormat();
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor result = (TemporalAccessor) format.parseObject("ONEXXX", pos);
-        assertEquals(pos.getIndex(), 0);  // TODO: is this right?
-        assertEquals(pos.getErrorIndex(), 3);
-        assertEquals(result, null);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 0);  // TODO: is this right?
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), 3);
+        ValueAssertions.assertValueEquals(result, null);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toFormat_parseObject_StringParsePosition_nullString() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             // SimpleDateFormat has this behavior
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             Format format = test.toFormat();
@@ -920,7 +918,7 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_toFormat_parseObject_StringParsePosition_nullParsePosition() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             // SimpleDateFormat has this behavior
             DateTimeFormatter test = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
             Format format = test.toFormat();
@@ -934,8 +932,8 @@ public class TCKDateTimeFormatter {
         DateTimeFormatter dtf = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
         ParsePosition pos = new ParsePosition(6);
         Format test = dtf.toFormat();
-        assertNull(test.parseObject("ONE30", pos));
-        assertTrue(pos.getErrorIndex() >= 0);
+        Assertions.assertNull(test.parseObject("ONE30", pos));
+        Assertions.assertTrue(pos.getErrorIndex() >= 0);
     }
 
     @org.junit.jupiter.api.Test
@@ -944,8 +942,8 @@ public class TCKDateTimeFormatter {
         DateTimeFormatter dtf = fmt.withLocale(Locale.ENGLISH).withDecimalStyle(DecimalStyle.STANDARD);
         ParsePosition pos = new ParsePosition(-1);
         Format test = dtf.toFormat();
-        assertNull(test.parseObject("ONE30", pos));
-        assertTrue(pos.getErrorIndex() >= 0);
+        Assertions.assertNull(test.parseObject("ONE30", pos));
+        Assertions.assertTrue(pos.getErrorIndex() >= 0);
     }
 
     //-----------------------------------------------------------------------
@@ -953,19 +951,19 @@ public class TCKDateTimeFormatter {
     public void test_toFormat_Query_format() throws Exception {
         Format format = BASIC_FORMATTER.toFormat();
         String result = format.format(LocalDate.of(2008, 6, 30));
-        assertEquals(result, "ONE30");
+        ValueAssertions.assertValueEquals(result, "ONE30");
     }
 
     @org.junit.jupiter.api.Test
     public void test_toFormat_Query_parseObject_String() throws Exception {
         Format format = DATE_FORMATTER.toFormat(LocalDate::from);
         LocalDate result = (LocalDate) format.parseObject("ONE2012 07 27");
-        assertEquals(result, LocalDate.of(2012, 7, 27));
+        ValueAssertions.assertValueEquals(result, LocalDate.of(2012, 7, 27));
     }
 
     @org.junit.jupiter.api.Test
     public void test_toFormat_parseObject_StringParsePosition_dateTimeError() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(ParseException.class, () -> {
+        Assertions.assertThrows(ParseException.class, () -> {
             Format format = DATE_FORMATTER.toFormat(LocalDate::from);
             format.parseObject("ONE2012 07 32");
         });
@@ -973,7 +971,7 @@ public class TCKDateTimeFormatter {
 
     @org.junit.jupiter.api.Test
     public void test_toFormat_Query() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             BASIC_FORMATTER.toFormat(null);
         });
     }

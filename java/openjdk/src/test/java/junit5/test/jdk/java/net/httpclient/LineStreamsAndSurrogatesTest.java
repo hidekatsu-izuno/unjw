@@ -21,6 +21,7 @@
  * questions.
  */
 
+import openjdk.ValueAssertions;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.InputStreamReader;
@@ -40,7 +41,6 @@ import java.util.stream.Stream;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.charset.StandardCharsets.UTF_16;
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -100,8 +100,8 @@ public class LineStreamsAndSurrogatesTest {
             String resp2 = reader.lines().collect(Collectors.joining(""));
             System.out.println("***** Got2: " + resp2);
 
-            assertEquals(resp, resp2);
-            assertEquals(list, List.of("Bient\u00f4t",
+            ValueAssertions.assertValueEquals(resp, resp2);
+            ValueAssertions.assertValueEquals(list, List.of("Bient\u00f4t",
                                        " nous plongerons",
                                        " dans",
                                        " les",
@@ -151,10 +151,10 @@ public class LineStreamsAndSurrogatesTest {
         List<String> list = stream.collect(Collectors.toList());
         String resp = list.stream().collect(Collectors.joining("|"));
         System.out.println("***** Got: " + resp);
-        assertEquals(resp, text.replace("\r\n", "|")
+        ValueAssertions.assertValueEquals(resp, text.replace("\r\n", "|")
                                .replace("\n","|")
                                .replace("\r","|"));
-        assertEquals(list, List.of("Bient\u00f4t",
+        ValueAssertions.assertValueEquals(list, List.of("Bient\u00f4t",
                 " nous plongerons",
                 " dans",
                 "",
@@ -162,7 +162,7 @@ public class LineStreamsAndSurrogatesTest {
                 "",
                 " fr\u00f4\ud801\udc00des",
                 " t\u00e9n\u00e8bres"));
-        assertEquals(list, lines(text));
+        ValueAssertions.assertValueEquals(list, lines(text));
         if (errorRef.get() != null) {
             throw new RuntimeException("Unexpected exception", errorRef.get());
         }
@@ -201,15 +201,15 @@ public class LineStreamsAndSurrogatesTest {
         System.out.println("***** Got: " + resp);
         String expected = Stream.of(text.split("\r\n|\r|\n"))
                 .collect(Collectors.joining(""));
-        assertEquals(resp, expected);
-        assertEquals(list, List.of("Bient\u00f4t",
+        ValueAssertions.assertValueEquals(resp, expected);
+        ValueAssertions.assertValueEquals(list, List.of("Bient\u00f4t",
                 " nous plongerons",
                 " dans",
                 "",
                 " les fr\u00f4\ud801\udc00des",
                 " t\u00e9n\u00e8bres",
                 ""));
-        assertEquals(list, lines(text));
+        ValueAssertions.assertValueEquals(list, lines(text));
         if (errorRef.get() != null) {
             throw new RuntimeException("Unexpected exception", errorRef.get());
         }
@@ -246,8 +246,8 @@ public class LineStreamsAndSurrogatesTest {
         List<String> list = stream.collect(Collectors.toList());
         String resp = list.stream().collect(Collectors.joining(""));
         System.out.println("***** Got: " + resp);
-        assertEquals(resp, text.replace("\n","").replace("\r",""));
-        assertEquals(list, List.of("Bient\u00f4t",
+        ValueAssertions.assertValueEquals(resp, text.replace("\n","").replace("\r",""));
+        ValueAssertions.assertValueEquals(list, List.of("Bient\u00f4t",
                 " nous plongerons",
                 " dans",
                 "",
@@ -255,7 +255,7 @@ public class LineStreamsAndSurrogatesTest {
                 "",
                 " fr\u00f4\ud801\udc00des",
                 " t\u00e9n\u00e8bres"));
-        assertEquals(list, lines(text));
+        ValueAssertions.assertValueEquals(list, lines(text));
         if (errorRef.get() != null) {
             throw new RuntimeException("Unexpected exception", errorRef.get());
         }
@@ -294,15 +294,15 @@ public class LineStreamsAndSurrogatesTest {
         System.out.println("***** Got: " + resp);
         String expected = Stream.of(text.split("\r\n|\r|\n"))
                 .collect(Collectors.joining(""));
-        assertEquals(resp, expected);
-        assertEquals(list, List.of("Bient\u00f4t",
+        ValueAssertions.assertValueEquals(resp, expected);
+        ValueAssertions.assertValueEquals(list, List.of("Bient\u00f4t",
                 " nous plongerons",
                 " dans",
                 "",
                 " les fr\u00f4\ud801\udc00des",
                 " t\u00e9n\u00e8bres",
                 ""));
-        assertEquals(list, lines(text));
+        ValueAssertions.assertValueEquals(list, lines(text));
         if (errorRef.get() != null) {
             throw new RuntimeException("Unexpected exception", errorRef.get());
         }

@@ -23,11 +23,8 @@
 
 package javax.xml.parsers.ptests;
 
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertTrue;
 
+import org.junit.jupiter.api.Assertions;
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
 
@@ -74,7 +71,7 @@ public class SAXParserTest02 {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getParser")
     public void testValidate01(SAXParser saxparser) {
-        assertFalse(saxparser.isValidating());
+        Assertions.assertFalse(saxparser.isValidating());
     }
 
     /**
@@ -88,7 +85,7 @@ public class SAXParserTest02 {
         SAXParserFactory spf = SAXParserFactory.newInstance();
         spf.setValidating(true);
         spf.newSAXParser();
-        assertTrue(spf.isValidating());
+        Assertions.assertTrue(spf.isValidating());
     }
 
     /**
@@ -100,7 +97,7 @@ public class SAXParserTest02 {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getParser")
     public void testNamespace01(SAXParser saxparser) {
-        assertFalse(saxparser.isNamespaceAware());
+        Assertions.assertFalse(saxparser.isNamespaceAware());
     }
 
     /**
@@ -113,7 +110,7 @@ public class SAXParserTest02 {
         SAXParserFactory spf = SAXParserFactory.newInstance();
         spf.setNamespaceAware(true);
         SAXParser saxparser = spf.newSAXParser();
-        assertTrue(saxparser.isNamespaceAware());
+        Assertions.assertTrue(saxparser.isNamespaceAware());
     }
 
     /**
@@ -125,7 +122,7 @@ public class SAXParserTest02 {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getParser")
     public void testParser01(SAXParser saxparser) throws SAXException {
-        assertNotNull(saxparser.getParser());
+        Assertions.assertNotNull(saxparser.getParser());
     }
 
     /**
@@ -138,7 +135,7 @@ public class SAXParserTest02 {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getParser")
     public void testXmlReader01(SAXParser saxparser) throws SAXException {
-        assertNotNull(saxparser.getXMLReader());
+        Assertions.assertNotNull(saxparser.getXMLReader());
     }
 
     /**
@@ -150,7 +147,7 @@ public class SAXParserTest02 {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getParser")
     public void testProperty01(SAXParser saxparser) throws SAXException {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotSupportedException.class, () -> {
+        Assertions.assertThrows(SAXNotSupportedException.class, () -> {
             saxparser.getProperty(XML_STRING);
         });
     }
@@ -164,7 +161,7 @@ public class SAXParserTest02 {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getParser")
     public void testProperty02(SAXParser saxparser) throws SAXException {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotSupportedException.class, () -> {
+        Assertions.assertThrows(SAXNotSupportedException.class, () -> {
             saxparser.getProperty(DOM_NODE);
         });
     }
@@ -178,7 +175,7 @@ public class SAXParserTest02 {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getParser")
     public void testProperty03(SAXParser saxparser) throws SAXException {
-        assertNull(saxparser.getProperty(LEXICAL_HANDLER));
+        Assertions.assertNull(saxparser.getProperty(LEXICAL_HANDLER));
     }
 
     /**
@@ -190,7 +187,7 @@ public class SAXParserTest02 {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getParser")
     public void testProperty04(SAXParser saxparser) throws SAXException {
-        assertNull(saxparser.getProperty(DECL_HANDLER));
+        Assertions.assertNull(saxparser.getProperty(DECL_HANDLER));
     }
 
     /**
@@ -204,7 +201,7 @@ public class SAXParserTest02 {
     public void testProperty05(SAXParser saxparser) throws SAXException {
         MyLexicalHandler myLexicalHandler = new MyLexicalHandler();
         saxparser.setProperty(LEXICAL_HANDLER, myLexicalHandler);
-        assertTrue(saxparser.getProperty(LEXICAL_HANDLER) instanceof LexicalHandler);
+        Assertions.assertTrue(saxparser.getProperty(LEXICAL_HANDLER) instanceof LexicalHandler);
     }
 
     /**
@@ -218,7 +215,7 @@ public class SAXParserTest02 {
     public void testProperty06(SAXParser saxparser) throws SAXException {
         MyDeclHandler myDeclHandler = new MyDeclHandler();
         saxparser.setProperty(DECL_HANDLER, myDeclHandler);
-        assertTrue(saxparser.getProperty(DECL_HANDLER) instanceof DeclHandler);
+        Assertions.assertTrue(saxparser.getProperty(DECL_HANDLER) instanceof DeclHandler);
     }
 
     /**

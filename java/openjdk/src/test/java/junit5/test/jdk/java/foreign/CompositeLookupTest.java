@@ -23,14 +23,14 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.*;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import org.testng.annotations.*;
 
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -46,12 +46,12 @@ public class CompositeLookupTest {
             switch (result) {
                 case Success(String name, long expectedLookupId) -> {
                     Optional<MemorySegment> symbol = lookup.find(name);
-                    assertTrue(symbol.isPresent());
-                    assertEquals(symbol.get().address(), expectedLookupId);
+                    Assertions.assertTrue(symbol.isPresent());
+                    ValueAssertions.assertValueEquals(symbol.get().address(), expectedLookupId);
                 }
                 case Failure(String name) -> {
                     Optional<MemorySegment> symbol = lookup.find(name);
-                    assertFalse(symbol.isPresent());
+                    Assertions.assertFalse(symbol.isPresent());
                 }
             }
         }

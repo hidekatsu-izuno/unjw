@@ -21,9 +21,8 @@
  * questions.
  */
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
+import org.junit.jupiter.api.Assertions;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -69,12 +68,12 @@ public class LeadingGarbage {
 
     void deleteFiles() throws IOException {
         for (File file : files)
-            assertTrue(file.delete());
+            Assertions.assertTrue(file.delete());
     }
 
     void assertFilesExist() throws IOException {
         for (File file : files)
-            assertTrue(file.exists());
+            Assertions.assertTrue(file.exists());
     }
 
     void createNormalZip() throws Throwable {
@@ -92,8 +91,8 @@ public class LeadingGarbage {
         try (OutputStream fos = new FileOutputStream(leadingGarbageZip, true)) {
             Files.copy(normalZip.toPath(), fos);
         }
-        assertTrue(normalZip.length() < leadingGarbageZip.length());
-        assertTrue(normalZip.delete());
+        Assertions.assertTrue(normalZip.length() < leadingGarbageZip.length());
+        Assertions.assertTrue(normalZip.delete());
     }
 
     @org.junit.jupiter.api.Test

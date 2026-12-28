@@ -36,7 +36,6 @@ import static com.sun.swingset3.demos.frame.FrameDemo.STATUS_LABEL_BORDER;
 import static com.sun.swingset3.demos.frame.FrameDemo.STATUS_LABEL_HOR_ALIGNMENT;
 import static com.sun.swingset3.demos.frame.FrameDemo.TOOLBAR_BUTTON;
 import static org.jemmy2ext.JemmyExt.EXACT_STRING_COMPARATOR;
-import static org.testng.AssertJUnit.assertEquals;
 
 import java.awt.Component;
 import java.awt.Cursor;
@@ -232,8 +231,8 @@ public class FrameDemoTest {
                         && ((Frame) comp).getTitle() != DEMO_TITLE;
             }
         }));
-        assertEquals("Number of frames after clicking Show Button two times"
-                + " validation failed,", MAX_NUMBER_OF_FRAMES, count);
+        org.junit.jupiter.api.Assertions.assertEquals(MAX_NUMBER_OF_FRAMES, count, "Number of frames after clicking Show Button two times"
+                + " validation failed,");
 
         // Verifying the visibility and cursor type after selecting busy check box
         JCheckBoxOperator busyCheckBoxOperator =

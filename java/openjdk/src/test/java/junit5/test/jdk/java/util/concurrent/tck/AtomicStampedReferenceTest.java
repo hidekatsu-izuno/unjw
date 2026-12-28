@@ -33,18 +33,12 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.concurrent.atomic.AtomicStampedReference;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 public class AtomicStampedReferenceTest extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-    public static Test suite() {
-        return new TestSuite(AtomicStampedReferenceTest.class);
-    }
 
     /**
      * constructor initializes to given reference and stamp

@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.InvalidClassException;
 import java.io.ObjectInputFilter;
 import java.io.Serializable;
@@ -33,7 +35,6 @@ import java.rmi.server.UnicastRemoteObject;
 import java.util.Objects;
 import java.lang.ref.Reference;
 
-import org.testng.Assert;
 
 
 
@@ -78,7 +79,7 @@ public class FilterUROTest {
                     .exportObject(impl, 0, impl.checker);
             int count = client.filterCount(obj);
             System.out.printf("count: %d, obj: %s%n", count, obj);
-            Assert.assertEquals(count, expectedFilterCount, "wrong number of filter calls");
+            ValueAssertions.assertValueEquals(count, expectedFilterCount, "wrong number of filter calls");
             Reference.reachabilityFence(impl);
         } catch (RemoteException rex) {
             if (expectedFilterCount == -1 &&
@@ -87,9 +88,9 @@ public class FilterUROTest {
                 return; // normal expected exception
             }
             rex.printStackTrace();
-            Assert.fail("unexpected remote exception", rex);
+            Assertions.fail("unexpected remote exception", rex);
         } catch (Exception rex) {
-            Assert.fail("unexpected exception", rex);
+            Assertions.fail("unexpected exception", rex);
         }
     }
 
@@ -107,7 +108,7 @@ public class FilterUROTest {
                     .exportObject(impl, 0, null, null, impl.checker);
             int count = client.filterCount(obj);
             System.out.printf("count: %d, obj: %s%n", count, obj);
-            Assert.assertEquals(count, expectedFilterCount, "wrong number of filter calls");
+            ValueAssertions.assertValueEquals(count, expectedFilterCount, "wrong number of filter calls");
             Reference.reachabilityFence(impl);
         } catch (RemoteException rex) {
             if (expectedFilterCount == -1 &&
@@ -116,9 +117,9 @@ public class FilterUROTest {
                 return; // normal expected exception
             }
             rex.printStackTrace();
-            Assert.fail("unexpected remote exception", rex);
+            Assertions.fail("unexpected remote exception", rex);
         } catch (Exception rex) {
-            Assert.fail("unexpected exception", rex);
+            Assertions.fail("unexpected exception", rex);
         }
     }
 

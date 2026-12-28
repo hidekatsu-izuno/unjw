@@ -28,6 +28,8 @@
  * @run testng Capacity
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 import java.util.AbstractList;
 import java.util.ArrayList;
@@ -37,7 +39,6 @@ import java.util.SplittableRandom;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class Capacity {
@@ -57,26 +58,26 @@ public class Capacity {
     @org.junit.jupiter.params.provider.MethodSource("singleChar")
     public void defaultCapacity(Character ch) {
         StringBuilder sb = new StringBuilder();
-        assertEquals(sb.capacity(), DEFAULT_CAPACITY);
+        ValueAssertions.assertValueEquals(sb.capacity(), DEFAULT_CAPACITY);
         for (int i = 0; i < DEFAULT_CAPACITY; i++) {
             sb.append(ch);
-            assertEquals(sb.capacity(), DEFAULT_CAPACITY);
+            ValueAssertions.assertValueEquals(sb.capacity(), DEFAULT_CAPACITY);
         }
         sb.append(ch);
-        assertEquals(sb.capacity(), nextNewCapacity(DEFAULT_CAPACITY));
+        ValueAssertions.assertValueEquals(sb.capacity(), nextNewCapacity(DEFAULT_CAPACITY));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("charCapacity")
     public void explicitCapacity(Character ch, int initCapacity) {
         StringBuilder sb = new StringBuilder(initCapacity);
-        assertEquals(sb.capacity(), initCapacity);
+        ValueAssertions.assertValueEquals(sb.capacity(), initCapacity);
         for (int i = 0; i < initCapacity; i++) {
             sb.append(ch);
-            assertEquals(sb.capacity(), initCapacity);
+            ValueAssertions.assertValueEquals(sb.capacity(), initCapacity);
         }
         sb.append(ch);
-        assertEquals(sb.capacity(), nextNewCapacity(initCapacity));
+        ValueAssertions.assertValueEquals(sb.capacity(), nextNewCapacity(initCapacity));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -85,13 +86,13 @@ public class Capacity {
         String s = "string " + ch;
         int expectedCapacity = s.length() + DEFAULT_CAPACITY;
         StringBuilder sb = new StringBuilder(s);
-        assertEquals(sb.capacity(), expectedCapacity);
+        ValueAssertions.assertValueEquals(sb.capacity(), expectedCapacity);
         for (int i = 0; i < DEFAULT_CAPACITY; i++) {
             sb.append(ch);
-            assertEquals(sb.capacity(), expectedCapacity);
+            ValueAssertions.assertValueEquals(sb.capacity(), expectedCapacity);
         }
         sb.append(ch);
-        assertEquals(sb.capacity(), nextNewCapacity(expectedCapacity));
+        ValueAssertions.assertValueEquals(sb.capacity(), nextNewCapacity(expectedCapacity));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -100,33 +101,33 @@ public class Capacity {
         CharSequence cs = new MyCharSeq("char seq " + ch);
         int expectedCapacity = cs.length() + DEFAULT_CAPACITY;
         StringBuilder sb = new StringBuilder(cs);
-        assertEquals(sb.capacity(), expectedCapacity);
+        ValueAssertions.assertValueEquals(sb.capacity(), expectedCapacity);
         for (int i = 0; i < DEFAULT_CAPACITY; i++) {
             sb.append(ch);
-            assertEquals(sb.capacity(), expectedCapacity);
+            ValueAssertions.assertValueEquals(sb.capacity(), expectedCapacity);
         }
         sb.append(ch);
-        assertEquals(sb.capacity(), nextNewCapacity(expectedCapacity));
+        ValueAssertions.assertValueEquals(sb.capacity(), nextNewCapacity(expectedCapacity));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("charCapacity")
     public void ensureCapacity(Character ch, int cap) {
         StringBuilder sb = new StringBuilder(0);
-        assertEquals(sb.capacity(), 0);
+        ValueAssertions.assertValueEquals(sb.capacity(), 0);
         sb.ensureCapacity(cap); // only has effect if cap > 0
         int newCap = (cap == 0) ? 0 : newCapacity(0, cap);
-        assertEquals(sb.capacity(), newCap);
+        ValueAssertions.assertValueEquals(sb.capacity(), newCap);
         sb.ensureCapacity(newCap + 1);
-        assertEquals(sb.capacity(), nextNewCapacity(newCap));
+        ValueAssertions.assertValueEquals(sb.capacity(), nextNewCapacity(newCap));
         sb.append(ch);
-        assertEquals(sb.capacity(), nextNewCapacity(newCap));
+        ValueAssertions.assertValueEquals(sb.capacity(), nextNewCapacity(newCap));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("negativeCapacity")
     public void negativeInitialCapacity(int negCap) {
-        org.junit.jupiter.api.Assertions.assertThrows(NegativeArraySizeException.class, () -> {
+        Assertions.assertThrows(NegativeArraySizeException.class, () -> {
             StringBuilder sb = new StringBuilder(negCap);
         });
     }
@@ -136,7 +137,7 @@ public class Capacity {
     public void ensureNegativeCapacity(int negCap) {
         StringBuilder sb = new StringBuilder();
         sb.ensureCapacity(negCap);
-        assertEquals(sb.capacity(), DEFAULT_CAPACITY);
+        ValueAssertions.assertValueEquals(sb.capacity(), DEFAULT_CAPACITY);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -150,7 +151,7 @@ public class Capacity {
         sb.trimToSize();
         // according to the spec, capacity doesn't have to
         // become exactly the size
-        assertTrue(sb.capacity() >= halfOfCap);
+        Assertions.assertTrue(sb.capacity() >= halfOfCap);
     }
 
     

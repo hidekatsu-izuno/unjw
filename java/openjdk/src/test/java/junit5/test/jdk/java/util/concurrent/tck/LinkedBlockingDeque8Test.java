@@ -32,19 +32,14 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.concurrent.LinkedBlockingDeque;
 import java.util.Spliterator;
 
-import junit.framework.Test;
 
 public class LinkedBlockingDeque8Test extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
 
-    public static Test suite() {
-        return newTestSuite(LinkedBlockingDeque8Test.class);
-    }
 
     /**
      * Spliterator.getComparator always throws IllegalStateException

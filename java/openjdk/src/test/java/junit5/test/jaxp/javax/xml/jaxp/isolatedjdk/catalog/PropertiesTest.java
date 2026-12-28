@@ -23,6 +23,8 @@
 
 package catalog;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static catalog.CatalogTestUtils.DEFER_FALSE;
 import static catalog.CatalogTestUtils.FEATURE_DEFER;
 import static catalog.CatalogTestUtils.FEATURE_FILES;
@@ -49,7 +51,6 @@ import java.util.Map;
 
 import javax.xml.catalog.CatalogResolver;
 
-import org.testng.Assert;
 
 
 /*
@@ -75,11 +76,11 @@ public class PropertiesTest {
     public void test() throws Exception {
         // get required properties and do some assertions
         String javaclasspath = System.getProperty("java.class.path");
-        Assert.assertNotNull(javaclasspath, "Test class path is null");
+        Assertions.assertNotNull(javaclasspath, "Test class path is null");
         String testclasspath = System.getProperty("test.class.path");
-        Assert.assertNotNull(testclasspath, "Test class path is null");
+        Assertions.assertNotNull(testclasspath, "Test class path is null");
         String testsourcepath = System.getProperty("test.src");
-        Assert.assertNotNull(testsourcepath, "Test source path is null");
+        Assertions.assertNotNull(testsourcepath, "Test source path is null");
 
         // start the child process
         List<String> testCall = new ArrayList<>(6);
@@ -123,7 +124,7 @@ public class PropertiesTest {
         // trace exit value and assert 0
         int exitValue = test.exitValue();
         System.out.println("Process Exit code: " + exitValue);
-        Assert.assertEquals(exitValue, 0, "PropertiesTest returned nonzero exit code.");
+        ValueAssertions.assertValueEquals(exitValue, 0, "PropertiesTest returned nonzero exit code.");
     }
 
     public static void main(String[] args) throws Exception {

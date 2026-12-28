@@ -22,10 +22,10 @@
  */
 package test.rowset.serial;
 
+import org.junit.jupiter.api.Assertions;
 import java.net.URL;
 import javax.sql.rowset.serial.SerialDatalink;
 import javax.sql.rowset.serial.SerialException;
-import static org.testng.Assert.*;
 
 
 import util.BaseTest;
@@ -48,7 +48,7 @@ public class SerialDataLinkTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialDatalink dl1 = new SerialDatalink(null);
         });
     }
@@ -60,8 +60,8 @@ public class SerialDataLinkTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test01() throws Exception {
         URL u2 = dl.getDatalink();
-        assertTrue(u2.equals(u));
-        assertTrue(u2.sameFile(u));
+        Assertions.assertTrue(u2.equals(u));
+        Assertions.assertTrue(u2.sameFile(u));
     }
 
     /*
@@ -71,8 +71,8 @@ public class SerialDataLinkTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test02() throws Exception {
         URL u2 = dl.getDatalink();
-        assertFalse(u2.equals(u1));
-        assertFalse(u2.sameFile(u1));
+        Assertions.assertFalse(u2.equals(u1));
+        Assertions.assertFalse(u2.sameFile(u1));
     }
 
     /*
@@ -82,9 +82,9 @@ public class SerialDataLinkTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test03() throws Exception {
         SerialDatalink dl2 = (SerialDatalink) dl.clone();
-        assertTrue(dl.equals(dl2));
+        Assertions.assertTrue(dl.equals(dl2));
         SerialDatalink dl3 = new SerialDatalink(u1);
-        assertFalse(dl2.equals(dl3));
+        Assertions.assertFalse(dl2.equals(dl3));
     }
 
     /*
@@ -95,8 +95,8 @@ public class SerialDataLinkTests extends BaseTest {
     public void test04() throws Exception {
         SerialDatalink dl2 = serializeDeserializeObject(dl);
         SerialDatalink dl3 = new SerialDatalink(u);
-        assertTrue(dl.equals(dl2));
-        assertTrue(dl3.equals(dl2));
+        Assertions.assertTrue(dl.equals(dl2));
+        Assertions.assertTrue(dl3.equals(dl2));
     }
 
     /**
@@ -107,6 +107,6 @@ public class SerialDataLinkTests extends BaseTest {
     public void test05() throws Exception {
         SerialDatalink dl2 = serializeDeserializeObject(dl);
         SerialDatalink d3 = new SerialDatalink(u1);
-        assertFalse(d3.equals(dl2));
+        Assertions.assertFalse(d3.equals(dl2));
     }
 }

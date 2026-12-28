@@ -38,8 +38,8 @@
  * @run testng/othervm -Xcomp -XX:-TieredCompilation LocalsAndOperands
  */
 
-import org.testng.annotations.*;
-import static org.testng.Assert.*;
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.StackWalker.StackFrame;
 import static java.lang.StackWalker.Option.*;
 import java.lang.reflect.*;
@@ -174,21 +174,21 @@ public class LocalsAndOperands {
                 continue;
             } else if (expected instanceof KnownLocalsTester.TwoSlotValue) {
                 // confirm integrity of expected values
-                assertEquals(expectedArray[i+1], null,
+                ValueAssertions.assertValueEquals(expectedArray[i+1], null,
                         "Malformed array of expected values - slot after TwoSlotValue should be null");
                 assertLongIsInSlots(locals[i], locals[i+1],
                         ((KnownLocalsTester.TwoSlotValue)expected).value);
                 i++; // skip following slot
             } else if (primitiveSlotClass.isInstance(observed)) { // single slot primitive
-                assertTrue(primitiveValueEquals(observed, expected),
+                Assertions.assertTrue(primitiveValueEquals(observed, expected),
                         "Local value mismatch: local " + i + " value is " +
                           observed + ", expected " + expected);
             } else if (expected instanceof Class) {
-                assertTrue(((Class)expected).isInstance(observed),
+                Assertions.assertTrue(((Class)expected).isInstance(observed),
                         "Local value mismatch: local " + i + " expected instancof " +
                           expected + " but got " + observed);
             } else if (expected instanceof String) {
-                assertEquals(expected, observed, "Local value mismatch: local " +
+                ValueAssertions.assertValueEquals(expected, observed, "Local value mismatch: local " +
                         i + " value is " + observed + ", expected " + expected);
             } else {
                 throw new RuntimeException("Unrecognized expected local value " +
@@ -233,7 +233,7 @@ public class LocalsAndOperands {
     public  void noLocalsSanityCheck() {
         StackWalker sw = StackWalker.getInstance();
         sw.forEach(f -> {
-            assertFalse(liveStackFrameClass.isInstance(f),
+            Assertions.assertFalse(liveStackFrameClass.isInstance(f),
                         "should not be LiveStackFrame");
         });
     }
@@ -475,21 +475,21 @@ public class LocalsAndOperands {
     static boolean primitiveValueEquals(Object primVal, Object expectedVal) {
         try {
             if (expectedVal instanceof Long) {
-                assertFalse(is32bit);
-                assertTrue(primitiveSlot64Class.isInstance(primVal));
-                assertTrue(8 == (int)primitiveSize.invoke(primVal));
+                Assertions.assertFalse(is32bit);
+                Assertions.assertTrue(primitiveSlot64Class.isInstance(primVal));
+                Assertions.assertTrue(8 == (int)primitiveSize.invoke(primVal));
                 return Objects.equals(primitiveLongValue.invoke(primVal), expectedVal);
             } else if (expectedVal instanceof Integer) {
                 int expectedInt = (Integer)expectedVal;
                 if (is32bit) {
-                    assertTrue(primitiveSlot32Class.isInstance(primVal),
+                    Assertions.assertTrue(primitiveSlot32Class.isInstance(primVal),
                             "expected a PrimitiveSlot32 on 32-bit VM");
-                    assertTrue(4 == (int)primitiveSize.invoke(primVal));
+                    Assertions.assertTrue(4 == (int)primitiveSize.invoke(primVal));
                     return expectedInt == (int)primitiveIntValue.invoke(primVal);
                 } else {
-                    assertTrue(primitiveSlot64Class.isInstance(primVal),
+                    Assertions.assertTrue(primitiveSlot64Class.isInstance(primVal),
                             "expected a PrimitiveSlot64 on 64-bit VM");
-                    assertTrue(8 == (int)primitiveSize.invoke(primVal));
+                    Assertions.assertTrue(8 == (int)primitiveSize.invoke(primVal));
                     // Look for int expectedVal in high- or low-order 32 bits
                     long primValLong = (long)primitiveLongValue.invoke(primVal);
                     return (int)(primValLong & 0x00000000FFFFFFFFL) == expectedInt ||

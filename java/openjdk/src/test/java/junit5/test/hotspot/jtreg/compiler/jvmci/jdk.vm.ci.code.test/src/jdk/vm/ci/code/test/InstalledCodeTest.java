@@ -31,7 +31,6 @@
 package jdk.vm.ci.code.test;
 
 import jdk.vm.ci.code.InstalledCode;
-import org.junit.Assert;
 
 
 public class InstalledCodeTest {
@@ -52,6 +51,6 @@ public class InstalledCodeTest {
             // Threw IllegalArgumentException as expected.
             return;
         }
-        Assert.fail("expected IllegalArgumentException");
+        org.junit.jupiter.api.Assertions.fail("expected IllegalArgumentException");
     }
 }

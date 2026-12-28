@@ -37,9 +37,9 @@ package compiler.unsafe;
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 
-import static org.testng.Assert.*;
 
 public class SunMiscUnsafeAccessTestDouble {
     static final int ITERS = Integer.getInteger("iters", 1);
@@ -167,14 +167,14 @@ public class SunMiscUnsafeAccessTestDouble {
         {
             UNSAFE.putDouble(base, offset, 1.0d);
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 1.0d, "set double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "set double value");
         }
 
         // Volatile
         {
             UNSAFE.putDoubleVolatile(base, offset, 2.0d);
             double x = UNSAFE.getDoubleVolatile(base, offset);
-            assertEquals(x, 2.0d, "putVolatile double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "putVolatile double value");
         }
 
 
@@ -188,7 +188,7 @@ public class SunMiscUnsafeAccessTestDouble {
         {
             UNSAFE.putDouble(address, 1.0d);
             double x = UNSAFE.getDouble(address);
-            assertEquals(x, 1.0d, "set double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "set double value");
         }
     }
 }

@@ -31,7 +31,6 @@
  */
 
 import jdk.test.lib.process.*;
-import org.testng.annotations.*;
 
 /**
  * Make sure that --illegal-access=$VALUE is obsolete.

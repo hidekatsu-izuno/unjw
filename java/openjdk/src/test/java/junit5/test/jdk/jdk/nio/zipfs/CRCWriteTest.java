@@ -23,6 +23,8 @@
  */
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -38,7 +40,6 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -114,16 +115,16 @@ public class CRCWriteTest {
         // check entries with ZipFile API
         try (ZipFile zf = new ZipFile(zipfile.toFile())) {
             // check entry count
-            assertEquals(entries.length, zf.size());
+            ValueAssertions.assertValueEquals(entries.length, zf.size());
 
             // Check compression method and content of each entry
             for (Entry e : entries) {
                 ZipEntry ze = zf.getEntry(e.name);
-                assertNotNull(ze);
-                assertEquals(e.method, ze.getMethod());
+                Assertions.assertNotNull(ze);
+                ValueAssertions.assertValueEquals(e.method, ze.getMethod());
                 try (InputStream in = zf.getInputStream(ze)) {
                     byte[] bytes = in.readAllBytes();
-                    assertTrue(Arrays.equals(bytes, e.bytes));
+                    Assertions.assertTrue(Arrays.equals(bytes, e.bytes));
                 }
             }
         }
@@ -134,9 +135,9 @@ public class CRCWriteTest {
                          new ZipInputStream(new FileInputStream(zipfile.toFile()))) {
                 ZipEntry ze;
                 while ((ze = zis.getNextEntry()) != null) {
-                    assertEquals(e.method, ze.getMethod());
+                    ValueAssertions.assertValueEquals(e.method, ze.getMethod());
                     byte[] bytes = zis.readAllBytes();
-                    assertTrue(Arrays.equals(bytes, e.bytes));
+                    Assertions.assertTrue(Arrays.equals(bytes, e.bytes));
                 }
             }
         }
@@ -147,13 +148,13 @@ public class CRCWriteTest {
             Path top = fs.getPath("/");
             long count = Files.find(top, Integer.MAX_VALUE,
                     (path, attrs) -> attrs.isRegularFile()).count();
-            assertEquals(entries.length, count);
+            ValueAssertions.assertValueEquals(entries.length, count);
 
             // check content of each entry
             for (Entry e : entries) {
                 Path file = fs.getPath(e.name);
                 byte[] bytes = Files.readAllBytes(file);
-                assertTrue(Arrays.equals(bytes, e.bytes));
+                Assertions.assertTrue(Arrays.equals(bytes, e.bytes));
             }
         }
     }

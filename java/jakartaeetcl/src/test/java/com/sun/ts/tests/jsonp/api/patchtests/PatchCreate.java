@@ -21,7 +21,7 @@ import static com.sun.ts.tests.jsonp.api.common.JsonAssert.valueToString;
 import static com.sun.ts.tests.jsonp.api.common.SimpleValues.createSimpleObject;
 import static com.sun.ts.tests.jsonp.api.common.SimpleValues.createSimpleObjectWithStr;
 
-import com.sun.ts.lib.util.TestUtil;
+
 import com.sun.ts.tests.jsonp.api.common.TestResult;
 
 import jakarta.json.Json;
@@ -55,7 +55,7 @@ public class PatchCreate {
   TestResult test() {
     final TestResult result = new TestResult(
         "JsonPatch API factory methods added in JSON-P 1.1.");
-    TestUtil.logMsg("JsonPatch API factory methods added in JSON-P 1.1.");
+    System.out.println("JsonPatch API factory methods added in JSON-P 1.1.");
     testCreateDiff(result);
     testCreatePatch(result);
     testCreatePatchBuilder(result);
@@ -69,7 +69,7 @@ public class PatchCreate {
    *          Test suite result.
    */
   private void testCreateDiff(final TestResult result) {
-    TestUtil.logMsg(" - Json#createDiff(JsonStructure,JsonStructure)");
+    System.out.println(" - Json#createDiff(JsonStructure,JsonStructure)");
     final JsonObject src = createSimpleObject();
     final JsonObject trg = createSimpleObjectWithStr();
     final JsonPatch patch = Json.createDiff(src, trg);
@@ -87,7 +87,7 @@ public class PatchCreate {
    *          Test suite result.
    */
   private void testCreatePatch(final TestResult result) {
-    TestUtil.logMsg(" - Json#createPatch(JsonArray)");
+    System.out.println(" - Json#createPatch(JsonArray)");
     final JsonObject src = createSimpleObject();
     final JsonObject trg = createSimpleObjectWithStr();
     final JsonArray patchArray = Json.createDiff(src, trg).toJsonArray();
@@ -106,7 +106,7 @@ public class PatchCreate {
    *          Test suite result.
    */
   private void testCreatePatchBuilder(final TestResult result) {
-    TestUtil.logMsg(" - Json#createPatchBuilder(JsonArray)");
+    System.out.println(" - Json#createPatchBuilder(JsonArray)");
     final JsonObject src = createSimpleObject();
     final JsonObject trg = createSimpleObjectWithStr();
     final JsonArray patchArray = Json.createDiff(src, trg).toJsonArray();

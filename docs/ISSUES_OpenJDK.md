@@ -6,10 +6,16 @@ unjw の開発中に見つけた現象を、OpenJDK 単体で再現した結果�
 
 ## OpenJDK で未解決の報告を基にした追加修正
 
-2026-12-26～28 の調査時に JDK Bug System で `issuetype = Bug AND resolution is EMPTY` に該当した報告から、OpenJDK 25 と unjw の Java 25 設定で挙動を確認した。JDK-8137047、JDK-4972154、JDK-8220803、JDK-6546715、JDK-6201156 については、unjw の修正前の判定に旧ソース、修正後の確認に実行結果を用いた。以下は両方で期待値と異なった 253 項目。報告が重複するものや、報告と同じ処理で入力を変えて再現したものを含む。標準ライブラリ全体の調査完了を示す一覧ではない。
+2026-12-26～28 の調査時に JDK Bug System で `issuetype = Bug AND resolution is EMPTY` に該当した報告から、OpenJDK 25 と unjw の Java 25 設定で挙動を確認した。JDK-8137047、JDK-4972154、JDK-8220803、JDK-6546715、JDK-6201156 については、unjw の修正前の判定に旧ソース、修正後の確認に実行結果を用いた。以下は両方で期待値と異なった 259 項目。報告が重複するものや、報告と同じ処理で入力を変えて再現したものを含む。標準ライブラリ全体の調査完了を示す一覧ではない。
 
 | 報告 | 再現条件と修正前の現象 | unjw の修正後の動作 |
 | --- | --- | --- |
+| [JDK-6508143](https://bugs.openjdk.org/browse/JDK-6508143) | 半透明 Photo YCC の PNG 保存で OpenJDK 25 は色が変わり、unjw はキャストに失敗。 | PNG の色変換でアルファを維持。ImageColorWriteProbe で Java 8・11・17・21・25 の ARGB を照合。報告の JPEG の Huffman 表例外は OpenJDK 25 では再現せず、TIFF はこの検証の対象外。 |
+| [JDK-6508138](https://bugs.openjdk.org/browse/JDK-6508138) | Photo YCC の不透明画像の PNG・BMP 保存で OpenJDK 25 は色が変わり、unjw は配列のキャストに失敗。 | Photo YCC を sRGB に変換して保存。ImageColorWriteProbe で Java 8・11・17・21・25 の PNG・BMP 読み戻しを元画像の getRGB と照合した。 |
+| [JDK-6508158](https://bugs.openjdk.org/browse/JDK-6508158) | 線形 RGB を PNG に保存して読み戻すと、成分が sRGB として扱われて暗くなる。 | バンド指定のない画像は getRGB で変換して保存。ImageColorWriteProbe で不透明 PNG・BMP と半透明 PNG を Java 8・11・17・21・25 で検証し、Java 25 で明示バンドの比較も実施。 |
+| [JDK-8132669](https://bugs.openjdk.org/browse/JDK-8132669) | 親クラスの明示的 BeanInfo の hidden・expert・preferred が、子の @BeanProperty で false を指定しても残る。 | 子のアクセサーに注釈があればこの 3 属性を親と論理和にせず、子の値を採用。BeanPropertyOverrideProbe で親の記述も変化しないことを Java 11・17・21・25 で確認した。 |
+| [JDK-8047070](https://bugs.openjdk.org/browse/JDK-8047070) | 非アンチエイリアスの細い楕円や角丸矩形で長辺の画素が欠ける。 | 細い輪郭と塗りつぶしを矩形の画素範囲で処理。GraphicsThinStrokeProbe で縦横と半透明の重複描画を Java 8・11・17・21・25 で検証し、Java 25 で楕円 1,600 通りも照合した。 |
+| [JDK-4943139](https://bugs.openjdk.org/browse/JDK-4943139) | ConvolveOp が符号なし 16 ビットのグレー画素を負の値として計算し、ぼかした境界が元の色より明るくなった。 | 符号拡張は TYPE_SHORT に限定し、TYPE_USHORT は 0～65535 に収める。OpenJDK 25 と変更前の unjw で同じ明るい縁を再現し、[画像とラスターの畳み込み](../tests/fixtures/UnsignedConvolutionProbe.java)を 8・11・17・21・25 で確認した。 |
 | [JDK-6489350](https://bugs.openjdk.org/browse/JDK-6489350) | CardLayout の最後のカードを削除すると次のカードとして同じ部品を再表示する。OpenJDK 25 と旧 unjw で表示回数が 2 回になった。 | ほかのカードがある場合だけ次を表示する。[最後のカードの削除](../tests/fixtures/CardRemovalProbe.java)を Java 8・11・17・21・25 で確認。 |
 | [JDK-6201156](https://bugs.openjdk.org/browse/JDK-6201156) | 最上位の upFocusCycle() が既定のボタンではなく Frame にフォーカスを移す。OpenJDK 25 の Xvfb 試験と旧 unjw の分岐で確認。 | 最上位では Window の移動方針が返す既定の部品を使う。[ブラウザ試験](../tests/fixtures/BrowserFocus.java)で独自の移動順の先頭に戻ることを確認した。 |
 | [JDK-6546715](https://bugs.openjdk.org/browse/JDK-6546715) | 利用側が setClip で用紙全体を指定すると、印刷可能領域の外にも描けた。 | JBS の評価に従って印刷可能領域を上限とし、元の余白を IPP 送信前に白に戻す。compare-awt-print.sh で縦・横向きの全画素を確認。 |
@@ -394,19 +400,19 @@ AND component in (core-libs, client-libs, security-libs, xml, other-libs, core-s
 
 | 分野 | 収録 | 試験等 | 環境依存 | 画面操作 | API | その他 | 個別判定済み |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| - | 103 | 3 | 1 | 0 | 0 | 0 | 99 |
-| 2d | 1025 | 17 | 14 | 9 | 73 | 293 | 619 |
+| - | 103 | 2 | 1 | 0 | 0 | 0 | 100 |
+| 2d | 1025 | 17 | 12 | 9 | 72 | 281 | 634 |
 | demo | 31 | 0 | 0 | 0 | 0 | 0 | 31 |
-| java.awt | 1531 | 119 | 73 | 143 | 6 | 200 | 990 |
+| java.awt | 1531 | 103 | 69 | 130 | 6 | 188 | 1035 |
 | java.awt:i18n | 30 | 0 | 0 | 0 | 0 | 0 | 30 |
-| java.beans | 72 | 0 | 0 | 0 | 5 | 0 | 67 |
+| java.beans | 72 | 0 | 0 | 0 | 1 | 0 | 71 |
 | javax.accessibility | 88 | 0 | 0 | 0 | 0 | 0 | 88 |
-| javax.imageio | 126 | 0 | 1 | 0 | 29 | 0 | 96 |
+| javax.imageio | 126 | 0 | 1 | 0 | 13 | 0 | 112 |
 | javax.sound | 100 | 0 | 0 | 0 | 0 | 0 | 100 |
-| javax.swing | 1123 | 42 | 45 | 113 | 8 | 444 | 471 |
-| 合計 | 4229 | 181 | 134 | 265 | 121 | 937 | 2591 |
+| javax.swing | 1123 | 37 | 45 | 112 | 8 | 433 | 488 |
+| 合計 | 4229 | 159 | 128 | 251 | 100 | 902 | 2689 |
 
-個別判定 2591 件の内訳は修正済み 108 件、再現せず 109 件、対応不要 70 件、該当経路なし 1597 件、対象外 707 件。未確認の 1,638 件には依存クラスがなく実行できなかった報告も含む。判定には再現試験のほか、報告本文と実装、[BeanProperty の仕様](https://docs.oracle.com/en/java/javase/26/docs/api/java.desktop/java/beans/BeanProperty.html)などの照合を用いた。
+個別判定 2689 件の内訳は修正済み 118 件、再現せず 123 件、対応不要 81 件、該当経路なし 1644 件、対象外 723 件。未確認の 1,540 件には依存クラスがなく実行できなかった報告も含む。判定には再現試験のほか、報告本文と実装、[BeanProperty の仕様](https://docs.oracle.com/en/java/javase/26/docs/api/java.desktop/java/beans/BeanProperty.html)などの照合を用いた。
 
 [JDK-7021690](https://bugs.openjdk.org/browse/JDK-7021690) では、OpenJDK 25 の AccessibleRole.toDisplayString が日本語で 7 件のキーをそのまま返し、英語でも editbar などが単語に分かれなかった。unjw の変更前の挙動は辞書とフォールバック処理をソースで確認した。変更後は [8 種類の役割名](../tests/fixtures/AccessibleRoleNameProbe.java)を英語・日本語で確認し、Java 8・11・17・21・25 の各設定で成功した。
 
@@ -486,10 +492,14 @@ tools/low-load bash tests/check-core-library-bugs.sh
 
 ## 同梱の Swing ライブラリで修正した不具合
 
-OpenJDK 25.0.2 を基にした `unjw-swing.jar` で次の 100 件を再現した。[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の `java.desktop` にビルドした JAR を適用し、ヘッドレスで実行した。通知処理、HTML、キャレットの点滅、ディレクトリ更新の検証では、試験時のみ `--add-opens` で `javax.swing`、`javax.swing.text.html`、`javax.swing.text`、`javax.swing.plaf.basic` を開いた。[ダイアログ試験](../tests/fixtures/OptionalSwingDialogs.java)は Xvfb で別途実行した。修正後は 100 件すべてが成功した。
+OpenJDK 25.0.2 を基にした `unjw-swing.jar` で次の 104 件を再現した。[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の `java.desktop` にビルドした JAR を適用し、ヘッドレスで実行した。通知処理、HTML、キャレットの点滅、ディレクトリ更新の検証では、試験時のみ `--add-opens` で `javax.swing`、`javax.swing.text.html`、`javax.swing.text`、`javax.swing.plaf.basic` を開いた。[ダイアログ試験](../tests/fixtures/OptionalSwingDialogs.java)は Xvfb で別途実行した。修正後は 104 件すべてが成功した。
 
 | 報告 | 再現条件と修正前の現象 | 修正後の動作 |
 | --- | --- | --- |
+| [JDK-6522565](https://bugs.openjdk.org/browse/JDK-6522565) | 1 億 2,800 万行の固定セル JList で推奨高さが負になり、縦スクロールバーが消える。 | BasicListUI の寸法とセル座標の積を long で計算して int の範囲内に収めた。縦と折り返しで検証。最大座標を超える各行を個別にスクロールできる保証はない。 |
+| [JDK-8224098](https://bugs.openjdk.org/browse/JDK-8224098) | Nimbus の JList に DefaultListCellRenderer を指定すると、選択行の配色がラベルの既定色で上書きされた。 | セル描画中にアプリケーションのレンダラーがリストから取得した UIResource 色を尊重する。標準と差し替え後の選択・非選択行、独自の選択色を画素で確認した。 |
+| [JDK-7168287](https://bugs.openjdk.org/browse/JDK-7168287) | Nimbus の UIDefaults.getUIClass が ComboBoxUI に対して ComponentUI の派生クラスではない SynthLookAndFeel を返していた。 | Synth の標準 UI を実際のデリゲートクラスに対応付け、UIDefaults 側も型を検査する。ComboBoxUI、標準の各 UI の型と生成メソッド、不正な登録を確認した。 |
+| [JDK-6733142](https://bugs.openjdk.org/browse/JDK-6733142) | Synth のツールバーが子の推奨サイズを常に使い、最小サイズまで縮めれば収まる部品がはみ出した。 | 最小サイズまでの余裕に応じて不足分を配分し、余った幅や高さだけを glue に割り当てた。Nimbus で横・縦、右から左への配置、最小サイズ未満の場合を確認した。 |
 | [JDK-8156776](https://bugs.openjdk.org/browse/JDK-8156776) | リスト・表・ツリーの標準レンダラーは icon の変更通知を抑止するが、setIcon の BeanProperty は通知ありと示していた。 | 3 種のレンダラーで setIcon の bound を false と明示。OpenJDK 25 と変更前の同梱版で不一致を再現し、変更後は JLabel と BasicComboBoxRenderer を含む 5 種で注釈と実際の通知回数が一致することを確認した。 |
 | [JDK-8167270](https://bugs.openjdk.org/browse/JDK-8167270) | DefaultStyledDocument が初期段落と葉を直接作り、サブクラスの要素生成メソッドを呼ばない。 | 初期要素も createBranchElement と createLeafElement を通して生成し、例外時も書き込みロックを解放する。 |
 | [JDK-8001423](https://bugs.openjdk.org/browse/JDK-8001423) | SmallAttributeSet の比較で直接定義した属性と親由来の属性が混同され、比較の対称性とハッシュ値の整合性が崩れる。 | 直接定義したキーと値を照合し、SimpleAttributeSet と同じ規則でハッシュを計算する。 |

@@ -28,6 +28,8 @@
  * @run testng RequestBuilderTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.List;
@@ -43,7 +45,6 @@ import static java.time.Duration.ZERO;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.net.http.HttpRequest.newBuilder;
-import static org.testng.Assert.*;
 
 
 
@@ -63,13 +64,13 @@ public class RequestBuilderTest {
                                                      newBuilder().copy().uri(uri),
                                                      newBuilder(uri).copy());
         for (HttpRequest.Builder builder : builders) {
-            assertFalse(builder.build().expectContinue());
-            assertEquals(builder.build().method(), "GET");
-            assertFalse(builder.build().bodyPublisher().isPresent());
-            assertFalse(builder.build().version().isPresent());
-            assertFalse(builder.build().timeout().isPresent());
-            assertTrue(builder.build().headers() != null);
-            assertEquals(builder.build().headers().map().size(), 0);
+            Assertions.assertFalse(builder.build().expectContinue());
+            ValueAssertions.assertValueEquals(builder.build().method(), "GET");
+            Assertions.assertFalse(builder.build().bodyPublisher().isPresent());
+            Assertions.assertFalse(builder.build().version().isPresent());
+            Assertions.assertFalse(builder.build().timeout().isPresent());
+            Assertions.assertTrue(builder.build().headers() != null);
+            ValueAssertions.assertValueEquals(builder.build().headers().map().size(), 0);
         }
     }
 
@@ -77,33 +78,33 @@ public class RequestBuilderTest {
     public void testNull() {
         HttpRequest.Builder builder = newBuilder();
 
-        assertThrows(NPE, () -> newBuilder(null).build());
-        assertThrows(NPE, () -> newBuilder(uri).uri(null).build());
-        assertThrows(NPE, () -> builder.uri(null));
-        assertThrows(NPE, () -> builder.version(null));
-        assertThrows(NPE, () -> builder.header(null, null));
-        assertThrows(NPE, () -> builder.header("name", null));
-        assertThrows(NPE, () -> builder.header(null, "value"));
-        assertThrows(NPE, () -> builder.headers(null));
-        assertThrows(NPE, () -> builder.headers(new String[] { null, null }));
-        assertThrows(NPE, () -> builder.headers(new String[] { "name", null }));
-        assertThrows(NPE, () -> builder.headers(new String[] { null, "value" }));
-        assertThrows(NPE, () -> builder.method(null, null));
-        assertThrows(NPE, () -> builder.method("GET", null));
-        assertThrows(NPE, () -> builder.method("POST", null));
-        assertThrows(NPE, () -> builder.method("PUT", null));
-        assertThrows(NPE, () -> builder.method("DELETE", null));
-        assertThrows(NPE, () -> builder.setHeader(null, null));
-        assertThrows(NPE, () -> builder.setHeader("name", null));
-        assertThrows(NPE, () -> builder.setHeader(null, "value"));
-        assertThrows(NPE, () -> builder.timeout(null));
-        assertThrows(NPE, () -> builder.POST(null));
-        assertThrows(NPE, () -> builder.PUT(null));
+        Assertions.assertThrows(NPE, () -> newBuilder(null).build());
+        Assertions.assertThrows(NPE, () -> newBuilder(uri).uri(null).build());
+        Assertions.assertThrows(NPE, () -> builder.uri(null));
+        Assertions.assertThrows(NPE, () -> builder.version(null));
+        Assertions.assertThrows(NPE, () -> builder.header(null, null));
+        Assertions.assertThrows(NPE, () -> builder.header("name", null));
+        Assertions.assertThrows(NPE, () -> builder.header(null, "value"));
+        Assertions.assertThrows(NPE, () -> builder.headers(null));
+        Assertions.assertThrows(NPE, () -> builder.headers(new String[] { null, null }));
+        Assertions.assertThrows(NPE, () -> builder.headers(new String[] { "name", null }));
+        Assertions.assertThrows(NPE, () -> builder.headers(new String[] { null, "value" }));
+        Assertions.assertThrows(NPE, () -> builder.method(null, null));
+        Assertions.assertThrows(NPE, () -> builder.method("GET", null));
+        Assertions.assertThrows(NPE, () -> builder.method("POST", null));
+        Assertions.assertThrows(NPE, () -> builder.method("PUT", null));
+        Assertions.assertThrows(NPE, () -> builder.method("DELETE", null));
+        Assertions.assertThrows(NPE, () -> builder.setHeader(null, null));
+        Assertions.assertThrows(NPE, () -> builder.setHeader("name", null));
+        Assertions.assertThrows(NPE, () -> builder.setHeader(null, "value"));
+        Assertions.assertThrows(NPE, () -> builder.timeout(null));
+        Assertions.assertThrows(NPE, () -> builder.POST(null));
+        Assertions.assertThrows(NPE, () -> builder.PUT(null));
     }
 
     @org.junit.jupiter.api.Test
     public void testURI() {
-        assertThrows(ISE, () -> newBuilder().build());
+        Assertions.assertThrows(ISE, () -> newBuilder().build());
         List<URI> uris = List.of(
                 URI.create("ws://foo.com"),
                 URI.create("wss://foo.com"),
@@ -116,78 +117,78 @@ public class RequestBuilderTest {
                 URI.create("/path")
         );
         for (URI u : uris) {
-            assertThrows(IAE, () -> newBuilder(u));
-            assertThrows(IAE, () -> newBuilder().uri(u));
+            Assertions.assertThrows(IAE, () -> newBuilder(u));
+            Assertions.assertThrows(IAE, () -> newBuilder().uri(u));
         }
 
-        assertEquals(newBuilder(uri).build().uri(), uri);
-        assertEquals(newBuilder().uri(uri).build().uri(), uri);
+        ValueAssertions.assertValueEquals(newBuilder(uri).build().uri(), uri);
+        ValueAssertions.assertValueEquals(newBuilder().uri(uri).build().uri(), uri);
         URI https = URI.create("https://foo.com");
-        assertEquals(newBuilder(https).build().uri(), https);
-        assertEquals(newBuilder().uri(https).build().uri(), https);
+        ValueAssertions.assertValueEquals(newBuilder(https).build().uri(), https);
+        ValueAssertions.assertValueEquals(newBuilder().uri(https).build().uri(), https);
     }
 
     @org.junit.jupiter.api.Test
     public void testMethod() {
         HttpRequest request = newBuilder(uri).build();
-        assertEquals(request.method(), "GET");
-        assertTrue(!request.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(request.method(), "GET");
+        Assertions.assertTrue(!request.bodyPublisher().isPresent());
 
         request = newBuilder(uri).GET().build();
-        assertEquals(request.method(), "GET");
-        assertTrue(!request.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(request.method(), "GET");
+        Assertions.assertTrue(!request.bodyPublisher().isPresent());
 
         request = newBuilder(uri).POST(BodyPublishers.ofString("")).GET().build();
-        assertEquals(request.method(), "GET");
-        assertTrue(!request.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(request.method(), "GET");
+        Assertions.assertTrue(!request.bodyPublisher().isPresent());
 
         request = newBuilder(uri).PUT(BodyPublishers.ofString("")).GET().build();
-        assertEquals(request.method(), "GET");
-        assertTrue(!request.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(request.method(), "GET");
+        Assertions.assertTrue(!request.bodyPublisher().isPresent());
 
         request = newBuilder(uri).DELETE().GET().build();
-        assertEquals(request.method(), "GET");
-        assertTrue(!request.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(request.method(), "GET");
+        Assertions.assertTrue(!request.bodyPublisher().isPresent());
 
         request = newBuilder(uri).POST(BodyPublishers.ofString("")).build();
-        assertEquals(request.method(), "POST");
-        assertTrue(request.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(request.method(), "POST");
+        Assertions.assertTrue(request.bodyPublisher().isPresent());
 
         request = newBuilder(uri).PUT(BodyPublishers.ofString("")).build();
-        assertEquals(request.method(), "PUT");
-        assertTrue(request.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(request.method(), "PUT");
+        Assertions.assertTrue(request.bodyPublisher().isPresent());
 
         request = newBuilder(uri).DELETE().build();
-        assertEquals(request.method(), "DELETE");
-        assertTrue(!request.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(request.method(), "DELETE");
+        Assertions.assertTrue(!request.bodyPublisher().isPresent());
 
         request = newBuilder(uri).HEAD().build();
-        assertEquals(request.method(), "HEAD");
-        assertFalse(request.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(request.method(), "HEAD");
+        Assertions.assertFalse(request.bodyPublisher().isPresent());
 
         request = newBuilder(uri).GET().POST(BodyPublishers.ofString("")).build();
-        assertEquals(request.method(), "POST");
-        assertTrue(request.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(request.method(), "POST");
+        Assertions.assertTrue(request.bodyPublisher().isPresent());
 
         request = newBuilder(uri).GET().PUT(BodyPublishers.ofString("")).build();
-        assertEquals(request.method(), "PUT");
-        assertTrue(request.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(request.method(), "PUT");
+        Assertions.assertTrue(request.bodyPublisher().isPresent());
 
         request = newBuilder(uri).GET().DELETE().build();
-        assertEquals(request.method(), "DELETE");
-        assertTrue(!request.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(request.method(), "DELETE");
+        Assertions.assertTrue(!request.bodyPublisher().isPresent());
 
         // CONNECT is disallowed in the implementation, since it is used for
         // tunneling, and is handled separately for security checks.
-        assertThrows(IAE, () -> newBuilder(uri).method("CONNECT", BodyPublishers.noBody()).build());
+        Assertions.assertThrows(IAE, () -> newBuilder(uri).method("CONNECT", BodyPublishers.noBody()).build());
 
         request = newBuilder(uri).method("GET", BodyPublishers.noBody()).build();
-        assertEquals(request.method(), "GET");
-        assertTrue(request.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(request.method(), "GET");
+        Assertions.assertTrue(request.bodyPublisher().isPresent());
 
         request = newBuilder(uri).method("POST", BodyPublishers.ofString("")).build();
-        assertEquals(request.method(), "POST");
-        assertTrue(request.bodyPublisher().isPresent());
+        ValueAssertions.assertValueEquals(request.method(), "POST");
+        Assertions.assertTrue(request.bodyPublisher().isPresent());
     }
 
     @org.junit.jupiter.api.Test
@@ -195,11 +196,11 @@ public class RequestBuilderTest {
         HttpRequest.Builder builder = newBuilder(uri);
 
         String[] empty = new String[0];
-        assertThrows(IAE, () -> builder.headers(empty).build());
-        assertThrows(IAE, () -> builder.headers("1").build());
-        assertThrows(IAE, () -> builder.headers("1", "2", "3").build());
-        assertThrows(IAE, () -> builder.headers("1", "2", "3", "4", "5").build());
-        assertEquals(builder.build().headers().map().size(),0);
+        Assertions.assertThrows(IAE, () -> builder.headers(empty).build());
+        Assertions.assertThrows(IAE, () -> builder.headers("1").build());
+        Assertions.assertThrows(IAE, () -> builder.headers("1", "2", "3").build());
+        Assertions.assertThrows(IAE, () -> builder.headers("1", "2", "3", "4", "5").build());
+        ValueAssertions.assertValueEquals(builder.build().headers().map().size(),0);
 
         List<HttpRequest> requests = List.of(
                 // same header built from different combinations of the API
@@ -211,26 +212,26 @@ public class RequestBuilderTest {
         );
 
         for (HttpRequest r : requests) {
-            assertEquals(r.headers().map().size(), 1);
-            assertTrue(r.headers().firstValue("A").isPresent());
-            assertTrue(r.headers().firstValue("a").isPresent());
-            assertEquals(r.headers().firstValue("A").get(), "B");
-            assertEquals(r.headers().allValues("A"), List.of("B"));
-            assertEquals(r.headers().allValues("C").size(), 0);
-            assertEquals(r.headers().map().get("A"), List.of("B"));
-            assertThrows(NFE, () -> r.headers().firstValueAsLong("A"));
-            assertFalse(r.headers().firstValue("C").isPresent());
+            ValueAssertions.assertValueEquals(r.headers().map().size(), 1);
+            Assertions.assertTrue(r.headers().firstValue("A").isPresent());
+            Assertions.assertTrue(r.headers().firstValue("a").isPresent());
+            ValueAssertions.assertValueEquals(r.headers().firstValue("A").get(), "B");
+            ValueAssertions.assertValueEquals(r.headers().allValues("A"), List.of("B"));
+            ValueAssertions.assertValueEquals(r.headers().allValues("C").size(), 0);
+            ValueAssertions.assertValueEquals(r.headers().map().get("A"), List.of("B"));
+            Assertions.assertThrows(NFE, () -> r.headers().firstValueAsLong("A"));
+            Assertions.assertFalse(r.headers().firstValue("C").isPresent());
             // a non-exhaustive list of mutators
-            assertThrows(UOE, () -> r.headers().map().put("Z", List.of("Z")));
-            assertThrows(UOE, () -> r.headers().map().remove("A"));
-            assertThrows(UOE, () -> r.headers().map().remove("A", "B"));
-            assertThrows(UOE, () -> r.headers().map().clear());
-            assertThrows(UOE, () -> r.headers().allValues("A").remove("B"));
-            assertThrows(UOE, () -> r.headers().allValues("A").remove(1));
-            assertThrows(UOE, () -> r.headers().allValues("A").clear());
-            assertThrows(UOE, () -> r.headers().allValues("A").add("Z"));
-            assertThrows(UOE, () -> r.headers().allValues("A").addAll(List.of("Z")));
-            assertThrows(UOE, () -> r.headers().allValues("A").add(1, "Z"));
+            Assertions.assertThrows(UOE, () -> r.headers().map().put("Z", List.of("Z")));
+            Assertions.assertThrows(UOE, () -> r.headers().map().remove("A"));
+            Assertions.assertThrows(UOE, () -> r.headers().map().remove("A", "B"));
+            Assertions.assertThrows(UOE, () -> r.headers().map().clear());
+            Assertions.assertThrows(UOE, () -> r.headers().allValues("A").remove("B"));
+            Assertions.assertThrows(UOE, () -> r.headers().allValues("A").remove(1));
+            Assertions.assertThrows(UOE, () -> r.headers().allValues("A").clear());
+            Assertions.assertThrows(UOE, () -> r.headers().allValues("A").add("Z"));
+            Assertions.assertThrows(UOE, () -> r.headers().allValues("A").addAll(List.of("Z")));
+            Assertions.assertThrows(UOE, () -> r.headers().allValues("A").add(1, "Z"));
         }
 
         requests = List.of(
@@ -257,22 +258,22 @@ public class RequestBuilderTest {
         );
 
         for (HttpRequest r : requests) {
-            assertEquals(r.headers().map().size(), 2);
-            assertTrue(r.headers().firstValue("A").isPresent());
-            assertEquals(r.headers().firstValue("A").get(), "B");
-            assertEquals(r.headers().allValues("A"), List.of("B"));
-            assertTrue(r.headers().firstValue("C").isPresent());
-            assertEquals(r.headers().firstValue("C").get(), "D");
-            assertEquals(r.headers().allValues("C"), List.of("D"));
-            assertEquals(r.headers().map().get("C"), List.of("D"));
-            assertThrows(NFE, () -> r.headers().firstValueAsLong("C"));
-            assertFalse(r.headers().firstValue("E").isPresent());
+            ValueAssertions.assertValueEquals(r.headers().map().size(), 2);
+            Assertions.assertTrue(r.headers().firstValue("A").isPresent());
+            ValueAssertions.assertValueEquals(r.headers().firstValue("A").get(), "B");
+            ValueAssertions.assertValueEquals(r.headers().allValues("A"), List.of("B"));
+            Assertions.assertTrue(r.headers().firstValue("C").isPresent());
+            ValueAssertions.assertValueEquals(r.headers().firstValue("C").get(), "D");
+            ValueAssertions.assertValueEquals(r.headers().allValues("C"), List.of("D"));
+            ValueAssertions.assertValueEquals(r.headers().map().get("C"), List.of("D"));
+            Assertions.assertThrows(NFE, () -> r.headers().firstValueAsLong("C"));
+            Assertions.assertFalse(r.headers().firstValue("E").isPresent());
             // a smaller non-exhaustive list of mutators
-            assertThrows(UOE, () -> r.headers().map().put("Z", List.of("Z")));
-            assertThrows(UOE, () -> r.headers().map().remove("C"));
-            assertThrows(UOE, () -> r.headers().allValues("A").remove("B"));
-            assertThrows(UOE, () -> r.headers().allValues("A").clear());
-            assertThrows(UOE, () -> r.headers().allValues("C").add("Z"));
+            Assertions.assertThrows(UOE, () -> r.headers().map().put("Z", List.of("Z")));
+            Assertions.assertThrows(UOE, () -> r.headers().map().remove("C"));
+            Assertions.assertThrows(UOE, () -> r.headers().allValues("A").remove("B"));
+            Assertions.assertThrows(UOE, () -> r.headers().allValues("A").clear());
+            Assertions.assertThrows(UOE, () -> r.headers().allValues("C").add("Z"));
         }
 
         requests = List.of(
@@ -296,24 +297,24 @@ public class RequestBuilderTest {
         );
 
         for (HttpRequest r : requests) {
-            assertEquals(r.headers().map().size(), 1);
-            assertTrue(r.headers().firstValue("A").isPresent());
-            assertTrue(r.headers().allValues("A").containsAll(List.of("B", "C")));
-            assertEquals(r.headers().allValues("C").size(), 0);
-            assertEquals(r.headers().map().get("A"), List.of("B", "C"));
-            assertThrows(NFE, () -> r.headers().firstValueAsLong("A"));
-            assertFalse(r.headers().firstValue("C").isPresent());
+            ValueAssertions.assertValueEquals(r.headers().map().size(), 1);
+            Assertions.assertTrue(r.headers().firstValue("A").isPresent());
+            Assertions.assertTrue(r.headers().allValues("A").containsAll(List.of("B", "C")));
+            ValueAssertions.assertValueEquals(r.headers().allValues("C").size(), 0);
+            ValueAssertions.assertValueEquals(r.headers().map().get("A"), List.of("B", "C"));
+            Assertions.assertThrows(NFE, () -> r.headers().firstValueAsLong("A"));
+            Assertions.assertFalse(r.headers().firstValue("C").isPresent());
             // a non-exhaustive list of mutators
-            assertThrows(UOE, () -> r.headers().map().put("Z", List.of("Z")));
-            assertThrows(UOE, () -> r.headers().map().remove("A"));
-            assertThrows(UOE, () -> r.headers().map().remove("A", "B"));
-            assertThrows(UOE, () -> r.headers().map().clear());
-            assertThrows(UOE, () -> r.headers().allValues("A").remove("B"));
-            assertThrows(UOE, () -> r.headers().allValues("A").remove(1));
-            assertThrows(UOE, () -> r.headers().allValues("A").clear());
-            assertThrows(UOE, () -> r.headers().allValues("A").add("Z"));
-            assertThrows(UOE, () -> r.headers().allValues("A").addAll(List.of("Z")));
-            assertThrows(UOE, () -> r.headers().allValues("A").add(1, "Z"));
+            Assertions.assertThrows(UOE, () -> r.headers().map().put("Z", List.of("Z")));
+            Assertions.assertThrows(UOE, () -> r.headers().map().remove("A"));
+            Assertions.assertThrows(UOE, () -> r.headers().map().remove("A", "B"));
+            Assertions.assertThrows(UOE, () -> r.headers().map().clear());
+            Assertions.assertThrows(UOE, () -> r.headers().allValues("A").remove("B"));
+            Assertions.assertThrows(UOE, () -> r.headers().allValues("A").remove(1));
+            Assertions.assertThrows(UOE, () -> r.headers().allValues("A").clear());
+            Assertions.assertThrows(UOE, () -> r.headers().allValues("A").add("Z"));
+            Assertions.assertThrows(UOE, () -> r.headers().allValues("A").addAll(List.of("Z")));
+            Assertions.assertThrows(UOE, () -> r.headers().allValues("A").add(1, "Z"));
         }
 
         // case-insensitivity
@@ -330,13 +331,13 @@ public class RequestBuilderTest {
         for (HttpRequest r : requests) {
             for (String name : List.of("Accept-Encoding", "accept-encoding",
                                        "aCCept-EnCODing", "accepT-encodinG")) {
-                assertTrue(r.headers().firstValue(name).isPresent());
-                assertTrue(r.headers().allValues(name).contains("gzip, deflate"));
-                assertEquals(r.headers().firstValue(name).get(), "gzip, deflate");
-                assertEquals(r.headers().allValues(name).size(), 1);
-                assertEquals(r.headers().map().size(), 1);
-                assertEquals(r.headers().map().get(name).size(), 1);
-                assertEquals(r.headers().map().get(name).get(0), "gzip, deflate");
+                Assertions.assertTrue(r.headers().firstValue(name).isPresent());
+                Assertions.assertTrue(r.headers().allValues(name).contains("gzip, deflate"));
+                ValueAssertions.assertValueEquals(r.headers().firstValue(name).get(), "gzip, deflate");
+                ValueAssertions.assertValueEquals(r.headers().allValues(name).size(), 1);
+                ValueAssertions.assertValueEquals(r.headers().map().size(), 1);
+                ValueAssertions.assertValueEquals(r.headers().map().get(name).size(), 1);
+                ValueAssertions.assertValueEquals(r.headers().map().get(name).get(0), "gzip, deflate");
             }
         }
     }
@@ -383,7 +384,7 @@ public class RequestBuilderTest {
                         .GET(), "x-" + name, value).build();
                 String v = req.headers().firstValue("x-" + name).orElseThrow(
                         () -> new RuntimeException("header x-" + name + " not set"));
-                assertEquals(v, value);
+                ValueAssertions.assertValueEquals(v, value);
                 try {
                     f.withHeader(HttpRequest.newBuilder(uri)
                             .GET(), name, value).build();
@@ -404,75 +405,75 @@ public class RequestBuilderTest {
                                                      .timeout(ofSeconds(30))
                                                      .version(HTTP_1_1);
         HttpRequest.Builder copy = builder.copy();
-        assertTrue(builder != copy);
+        Assertions.assertTrue(builder != copy);
 
         // modify the original builder before building from the copy
         builder.GET().timeout(ofSeconds(5)).version(HTTP_2).setHeader("A", "C");
 
         HttpRequest copyRequest = copy.build();
-        assertEquals(copyRequest.uri(), uri);
-        assertEquals(copyRequest.expectContinue(), true);
-        assertEquals(copyRequest.headers().map().get("A"), List.of("B"));
-        assertEquals(copyRequest.method(), "POST");
-        assertEquals(copyRequest.bodyPublisher().isPresent(), true);
-        assertEquals(copyRequest.timeout().get(), ofSeconds(30));
-        assertTrue(copyRequest.version().isPresent());
-        assertEquals(copyRequest.version().get(), HTTP_1_1);
+        ValueAssertions.assertValueEquals(copyRequest.uri(), uri);
+        ValueAssertions.assertValueEquals(copyRequest.expectContinue(), true);
+        ValueAssertions.assertValueEquals(copyRequest.headers().map().get("A"), List.of("B"));
+        ValueAssertions.assertValueEquals(copyRequest.method(), "POST");
+        ValueAssertions.assertValueEquals(copyRequest.bodyPublisher().isPresent(), true);
+        ValueAssertions.assertValueEquals(copyRequest.timeout().get(), ofSeconds(30));
+        Assertions.assertTrue(copyRequest.version().isPresent());
+        ValueAssertions.assertValueEquals(copyRequest.version().get(), HTTP_1_1);
 
         // lazy set URI ( maybe builder as a template )
         copyRequest = newBuilder().copy().uri(uri).build();
-        assertEquals(copyRequest.uri(), uri);
+        ValueAssertions.assertValueEquals(copyRequest.uri(), uri);
 
         builder = newBuilder().header("C", "D");
         copy = builder.copy();
         copy.uri(uri);
         copyRequest = copy.build();
-        assertEquals(copyRequest.uri(), uri);
-        assertEquals(copyRequest.headers().firstValue("C").get(), "D");
+        ValueAssertions.assertValueEquals(copyRequest.uri(), uri);
+        ValueAssertions.assertValueEquals(copyRequest.headers().firstValue("C").get(), "D");
     }
 
     @org.junit.jupiter.api.Test
     public void testTimeout() {
         HttpRequest.Builder builder = newBuilder(uri);
-        assertThrows(IAE, () -> builder.timeout(ZERO));
-        assertThrows(IAE, () -> builder.timeout(ofSeconds(0)));
-        assertThrows(IAE, () -> builder.timeout(ofSeconds(-1)));
-        assertThrows(IAE, () -> builder.timeout(ofNanos(-100)));
-        assertEquals(builder.timeout(ofNanos(15)).build().timeout().get(), ofNanos(15));
-        assertEquals(builder.timeout(ofSeconds(50)).build().timeout().get(), ofSeconds(50));
-        assertEquals(builder.timeout(ofMinutes(30)).build().timeout().get(), ofMinutes(30));
+        Assertions.assertThrows(IAE, () -> builder.timeout(ZERO));
+        Assertions.assertThrows(IAE, () -> builder.timeout(ofSeconds(0)));
+        Assertions.assertThrows(IAE, () -> builder.timeout(ofSeconds(-1)));
+        Assertions.assertThrows(IAE, () -> builder.timeout(ofNanos(-100)));
+        ValueAssertions.assertValueEquals(builder.timeout(ofNanos(15)).build().timeout().get(), ofNanos(15));
+        ValueAssertions.assertValueEquals(builder.timeout(ofSeconds(50)).build().timeout().get(), ofSeconds(50));
+        ValueAssertions.assertValueEquals(builder.timeout(ofMinutes(30)).build().timeout().get(), ofMinutes(30));
     }
 
     @org.junit.jupiter.api.Test
     public void testExpect() {
         HttpRequest.Builder builder = newBuilder(uri);
-        assertEquals(builder.build().expectContinue(), false);
-        assertEquals(builder.expectContinue(true).build().expectContinue(), true);
-        assertEquals(builder.expectContinue(false).build().expectContinue(), false);
-        assertEquals(builder.expectContinue(true).build().expectContinue(), true);
+        ValueAssertions.assertValueEquals(builder.build().expectContinue(), false);
+        ValueAssertions.assertValueEquals(builder.expectContinue(true).build().expectContinue(), true);
+        ValueAssertions.assertValueEquals(builder.expectContinue(false).build().expectContinue(), false);
+        ValueAssertions.assertValueEquals(builder.expectContinue(true).build().expectContinue(), true);
     }
 
     @org.junit.jupiter.api.Test
     public void testEquals() {
-        assertNotEquals(newBuilder(URI.create("http://foo.com")),
+        ValueAssertions.assertValueNotEquals(newBuilder(URI.create("http://foo.com")),
                         newBuilder(URI.create("http://bar.com")));
 
         HttpRequest.Builder builder = newBuilder(uri);
-        assertEquals(builder.build(), builder.build());
-        assertEquals(builder.build(), newBuilder(uri).build());
+        ValueAssertions.assertValueEquals(builder.build(), builder.build());
+        ValueAssertions.assertValueEquals(builder.build(), newBuilder(uri).build());
 
         builder.POST(BodyPublishers.noBody());
-        assertEquals(builder.build(), builder.build());
-        assertEquals(builder.build(), newBuilder(uri).POST(BodyPublishers.noBody()).build());
-        assertEquals(builder.build(), newBuilder(uri).POST(BodyPublishers.ofString("")).build());
-        assertNotEquals(builder.build(), newBuilder(uri).build());
-        assertNotEquals(builder.build(), newBuilder(uri).GET().build());
-        assertNotEquals(builder.build(), newBuilder(uri).PUT(BodyPublishers.noBody()).build());
+        ValueAssertions.assertValueEquals(builder.build(), builder.build());
+        ValueAssertions.assertValueEquals(builder.build(), newBuilder(uri).POST(BodyPublishers.noBody()).build());
+        ValueAssertions.assertValueEquals(builder.build(), newBuilder(uri).POST(BodyPublishers.ofString("")).build());
+        ValueAssertions.assertValueNotEquals(builder.build(), newBuilder(uri).build());
+        ValueAssertions.assertValueNotEquals(builder.build(), newBuilder(uri).GET().build());
+        ValueAssertions.assertValueNotEquals(builder.build(), newBuilder(uri).PUT(BodyPublishers.noBody()).build());
 
         builder = newBuilder(uri).header("x", "y");
-        assertEquals(builder.build(), builder.build());
-        assertEquals(builder.build(), newBuilder(uri).header("x", "y").build());
-        assertNotEquals(builder.build(), newBuilder(uri).header("x", "Z").build());
-        assertNotEquals(builder.build(), newBuilder(uri).header("z", "y").build());
+        ValueAssertions.assertValueEquals(builder.build(), builder.build());
+        ValueAssertions.assertValueEquals(builder.build(), newBuilder(uri).header("x", "y").build());
+        ValueAssertions.assertValueNotEquals(builder.build(), newBuilder(uri).header("x", "Z").build());
+        ValueAssertions.assertValueNotEquals(builder.build(), newBuilder(uri).header("z", "y").build());
     }
 }

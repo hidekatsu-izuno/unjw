@@ -23,6 +23,8 @@
 
 package jdk.internal.net.http;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.net.ProtocolException;
 import java.nio.ByteBuffer;
@@ -43,7 +45,6 @@ import static java.lang.String.format;
 import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.util.stream.Collectors.toList;
-import static org.testng.Assert.*;
 
 // Mostly verifies the "new" Http1HeaderParser returns the same results as the
 // tried and tested sun.net.www.MessageHeader.
@@ -341,9 +342,9 @@ public class Http1HeaderParserTest {
         String statusLine1 = messageHeaderMap.get(null).get(0);
         String statusLine2 = decoder.statusLine();
         if (statusLine1.startsWith("HTTP")) {// skip the case where MH's messes up the status-line
-            assertEquals(statusLine2, statusLine1, "Status-line not equal");
+            ValueAssertions.assertValueEquals(statusLine2, statusLine1, "Status-line not equal");
         } else {
-            assertTrue(statusLine2.startsWith("HTTP/1."), "Status-line not HTTP/1.");
+            Assertions.assertTrue(statusLine2.startsWith("HTTP/1."), "Status-line not HTTP/1.");
         }
 
         // remove the null'th entry with is the status-line
@@ -358,7 +359,7 @@ public class Http1HeaderParserTest {
         assertHeadersEqual(messageHeaderMap, decoderMap1,
                           "messageHeaderMap not equal to decoderMap1");
 
-        assertEquals(availableBytes, b.remaining(),
+        ValueAssertions.assertValueEquals(availableBytes, b.remaining(),
                 String.format("stream available (%d) not equal to remaining (%d)",
                         availableBytes, b.remaining()));
         // byte at a time
@@ -368,9 +369,9 @@ public class Http1HeaderParserTest {
                 .collect(toList());
         while (decoder.parse(buffers.remove(0)) != true);
         Map<String,List<String>> decoderMap2 = decoder.headers().map();
-        assertEquals(availableBytes, buffers.size(),
+        ValueAssertions.assertValueEquals(availableBytes, buffers.size(),
                      "stream available not equals to remaining buffers");
-        assertEquals(decoderMap1, decoderMap2, "decoder maps not equal");
+        ValueAssertions.assertValueEquals(decoderMap1, decoderMap2, "decoder maps not equal");
 
     }
 
@@ -456,7 +457,7 @@ public class Http1HeaderParserTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("errors")
     public void errors(String respString) throws ProtocolException {
-        org.junit.jupiter.api.Assertions.assertThrows(ProtocolException.class, () -> {
+        Assertions.assertThrows(ProtocolException.class, () -> {
             byte[] bytes = respString.getBytes(US_ASCII);
             Http1HeaderParser decoder = new Http1HeaderParser();
             ByteBuffer b = ByteBuffer.wrap(bytes);
@@ -471,7 +472,7 @@ public class Http1HeaderParserTest {
         if (expected.equals(actual))
             return;
 
-        assertEquals(expected.size(), actual.size(),
+        ValueAssertions.assertValueEquals(expected.size(), actual.size(),
                      format("%s. Expected size %d, actual size %s. %nexpected= %s,%n actual=%s.",
                             msg, expected.size(), actual.size(), mapToString(expected), mapToString(actual)));
 
@@ -484,15 +485,15 @@ public class Http1HeaderParserTest {
                 if (key.equalsIgnoreCase(other.getKey())) {
                     found = true;
                     List<String> otherValues = other.getValue();
-                    assertEquals(values.size(), otherValues.size(),
+                    ValueAssertions.assertValueEquals(values.size(), otherValues.size(),
                                  format("%s. Expected list size %d, actual size %s",
                                         msg, values.size(), otherValues.size()));
                     if (!(values.containsAll(otherValues) && otherValues.containsAll(values)))
-                        assertTrue(false, format("Lists are unequal [%s] [%s]", values, otherValues));
+                        Assertions.assertTrue(false, format("Lists are unequal [%s] [%s]", values, otherValues));
                     break;
                 }
             }
-            assertTrue(found, format("header name, %s, not found in %s", key, actual));
+            Assertions.assertTrue(found, format("header name, %s, not found in %s", key, actual));
         }
     }
 

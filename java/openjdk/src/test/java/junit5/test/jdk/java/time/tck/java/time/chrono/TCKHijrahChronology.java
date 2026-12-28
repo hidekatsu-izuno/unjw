@@ -54,11 +54,9 @@
  */
 package tck.java.time.chrono;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.Clock;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.time.DateTimeException;
 import java.time.ZoneId;
@@ -77,7 +75,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.testng.Assert;
 
 
 
@@ -95,31 +92,31 @@ public class TCKHijrahChronology {
     public void test_chrono_byName() {
         Chronology c = HijrahChronology.INSTANCE;
         Chronology test = Chronology.of("Hijrah-umalqura");
-        Assert.assertNotNull(test, "The Hijrah-umalqura calendar could not be found by name");
-        Assert.assertEquals(test.getId(), "Hijrah-umalqura", "ID mismatch");
-        Assert.assertEquals(test.getCalendarType(), "islamic-umalqura", "Type mismatch");
-        Assert.assertEquals(test, c);
+        Assertions.assertNotNull(test, "The Hijrah-umalqura calendar could not be found by name");
+        ValueAssertions.assertValueEquals(test.getId(), "Hijrah-umalqura", "ID mismatch");
+        ValueAssertions.assertValueEquals(test.getCalendarType(), "islamic-umalqura", "Type mismatch");
+        ValueAssertions.assertValueEquals(test, c);
     }
 
     // Tests for dateNow() method
     @org.junit.jupiter.api.Test
     public void test_dateNow(){
-        assertEquals(HijrahChronology.INSTANCE.dateNow(), HijrahDate.now()) ;
-        assertEquals(HijrahChronology.INSTANCE.dateNow(), HijrahDate.now(ZoneId.systemDefault())) ;
-        assertEquals(HijrahChronology.INSTANCE.dateNow(), HijrahDate.now(Clock.systemDefaultZone())) ;
-        assertEquals(HijrahChronology.INSTANCE.dateNow(), HijrahDate.now(Clock.systemDefaultZone().getZone())) ;
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.dateNow(), HijrahDate.now()) ;
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.dateNow(), HijrahDate.now(ZoneId.systemDefault())) ;
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.dateNow(), HijrahDate.now(Clock.systemDefaultZone())) ;
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.dateNow(), HijrahDate.now(Clock.systemDefaultZone().getZone())) ;
 
-        assertEquals(HijrahChronology.INSTANCE.dateNow(), HijrahChronology.INSTANCE.dateNow(ZoneId.systemDefault())) ;
-        assertEquals(HijrahChronology.INSTANCE.dateNow(), HijrahChronology.INSTANCE.dateNow(Clock.systemDefaultZone())) ;
-        assertEquals(HijrahChronology.INSTANCE.dateNow(), HijrahChronology.INSTANCE.dateNow(Clock.systemDefaultZone().getZone())) ;
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.dateNow(), HijrahChronology.INSTANCE.dateNow(ZoneId.systemDefault())) ;
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.dateNow(), HijrahChronology.INSTANCE.dateNow(Clock.systemDefaultZone())) ;
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.dateNow(), HijrahChronology.INSTANCE.dateNow(Clock.systemDefaultZone().getZone())) ;
 
         ZoneId zoneId = ZoneId.of("Europe/Paris");
-        assertEquals(HijrahChronology.INSTANCE.dateNow(zoneId), HijrahChronology.INSTANCE.dateNow(Clock.system(zoneId))) ;
-        assertEquals(HijrahChronology.INSTANCE.dateNow(zoneId), HijrahChronology.INSTANCE.dateNow(Clock.system(zoneId).getZone())) ;
-        assertEquals(HijrahChronology.INSTANCE.dateNow(zoneId), HijrahDate.now(Clock.system(zoneId))) ;
-        assertEquals(HijrahChronology.INSTANCE.dateNow(zoneId), HijrahDate.now(Clock.system(zoneId).getZone())) ;
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.dateNow(zoneId), HijrahChronology.INSTANCE.dateNow(Clock.system(zoneId))) ;
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.dateNow(zoneId), HijrahChronology.INSTANCE.dateNow(Clock.system(zoneId).getZone())) ;
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.dateNow(zoneId), HijrahDate.now(Clock.system(zoneId))) ;
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.dateNow(zoneId), HijrahDate.now(Clock.system(zoneId).getZone())) ;
 
-        assertEquals(HijrahChronology.INSTANCE.dateNow(ZoneId.of(ZoneOffset.UTC.getId())), HijrahChronology.INSTANCE.dateNow(Clock.systemUTC())) ;
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.dateNow(ZoneId.of(ZoneOffset.UTC.getId())), HijrahChronology.INSTANCE.dateNow(Clock.systemUTC())) ;
     }
 
     // Sample invalid dates
@@ -147,7 +144,7 @@ public class TCKHijrahChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_badDates")
     public void test_badDates(int year, int month, int dom) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             HijrahChronology.INSTANCE.date(year, month, dom);
         });
     }
@@ -155,7 +152,7 @@ public class TCKHijrahChronology {
     // Negative test or dateYearDay with day too large
     @org.junit.jupiter.api.Test
     public void test_ofYearDayTooLarge() {
-        org.junit.jupiter.api.Assertions.assertThrows(java.time.DateTimeException.class, () -> {
+        Assertions.assertThrows(java.time.DateTimeException.class, () -> {
             int year = 1435;
             int lengthOfYear = HijrahChronology.INSTANCE.dateYearDay(year, 1).lengthOfYear();
             HijrahDate hd = HijrahChronology.INSTANCE.dateYearDay(year, lengthOfYear + 1);
@@ -176,7 +173,7 @@ public class TCKHijrahChronology {
             for (Era era : eras) {
                 try {
                     ChronoLocalDate date = HijrahChronology.INSTANCE.date(era, 1, 1, 1);
-                    fail("HijrahChronology.date did not throw ClassCastException for Era: " + era);
+                    Assertions.fail("HijrahChronology.date did not throw ClassCastException for Era: " + era);
                 } catch (ClassCastException cex) {
                     ; // ignore expected exception
                 }
@@ -194,7 +191,7 @@ public class TCKHijrahChronology {
                 try {
                     @SuppressWarnings("unused")
                     int year = HijrahChronology.INSTANCE.prolepticYear(era, 1);
-                    fail("HijrahChronology.prolepticYear did not throw ClassCastException for Era: " + era);
+                    Assertions.fail("HijrahChronology.prolepticYear did not throw ClassCastException for Era: " + era);
                 } catch (ClassCastException cex) {
                     ; // ignore expected exception
                 }
@@ -222,9 +219,9 @@ public class TCKHijrahChronology {
         Map<TemporalField, Long> fieldValues = new HashMap<>();
         fieldValues.put(ChronoField.ERA, (long) era.getValue());
         HijrahDate date = HijrahChronology.INSTANCE.resolveDate(fieldValues, style);
-        assertEquals(date, null);
-        assertEquals(fieldValues.get(ChronoField.ERA), (Long) (long) era.getValue());
-        assertEquals(fieldValues.size(), 1);
+        ValueAssertions.assertValueEquals(date, null);
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.ERA), (Long) (long) era.getValue());
+        ValueAssertions.assertValueEquals(fieldValues.size(), 1);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -234,11 +231,11 @@ public class TCKHijrahChronology {
         fieldValues.put(ChronoField.ERA, (long) era.getValue());
         fieldValues.put(ChronoField.YEAR_OF_ERA, 1343L);
         HijrahDate date = HijrahChronology.INSTANCE.resolveDate(fieldValues, style);
-        assertEquals(date, null);
-        assertEquals(fieldValues.get(ChronoField.ERA), null);
-        assertEquals(fieldValues.get(ChronoField.YEAR_OF_ERA), null);
-        assertEquals(fieldValues.get(ChronoField.YEAR), (Long) 1343L);
-        assertEquals(fieldValues.size(), 1);
+        ValueAssertions.assertValueEquals(date, null);
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.ERA), null);
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.YEAR_OF_ERA), null);
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.YEAR), (Long) 1343L);
+        ValueAssertions.assertValueEquals(fieldValues.size(), 1);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -248,10 +245,10 @@ public class TCKHijrahChronology {
         fieldValues.put(ChronoField.ERA, (long) era.getValue());
         fieldValues.put(ChronoField.YEAR, 1343L);
         HijrahDate date = HijrahChronology.INSTANCE.resolveDate(fieldValues, style);
-        assertEquals(date, null);
-        assertEquals(fieldValues.get(ChronoField.ERA), (Long) (long) era.getValue());
-        assertEquals(fieldValues.get(ChronoField.YEAR), (Long) 1343L);
-        assertEquals(fieldValues.size(), 2);
+        ValueAssertions.assertValueEquals(date, null);
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.ERA), (Long) (long) era.getValue());
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.YEAR), (Long) 1343L);
+        ValueAssertions.assertValueEquals(fieldValues.size(), 2);
     }
 
     
@@ -270,10 +267,10 @@ public class TCKHijrahChronology {
         Map<TemporalField, Long> fieldValues = new HashMap<>();
         fieldValues.put(ChronoField.YEAR_OF_ERA, 1343L);
         HijrahDate date = HijrahChronology.INSTANCE.resolveDate(fieldValues, style);
-        assertEquals(date, null);
-        assertEquals(fieldValues.get(ChronoField.YEAR_OF_ERA), (style != ResolverStyle.STRICT) ? null : (Long) 1343L);
-        assertEquals(fieldValues.get(ChronoField.YEAR), (style == ResolverStyle.STRICT) ? null : (Long) 1343L);
-        assertEquals(fieldValues.size(), 1);
+        ValueAssertions.assertValueEquals(date, null);
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.YEAR_OF_ERA), (style != ResolverStyle.STRICT) ? null : (Long) 1343L);
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.YEAR), (style == ResolverStyle.STRICT) ? null : (Long) 1343L);
+        ValueAssertions.assertValueEquals(fieldValues.size(), 1);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -283,10 +280,10 @@ public class TCKHijrahChronology {
         fieldValues.put(ChronoField.YEAR_OF_ERA, 1343L);
         fieldValues.put(ChronoField.YEAR, 1343L);
         HijrahDate date = HijrahChronology.INSTANCE.resolveDate(fieldValues, style);
-        assertEquals(date, null);
-        assertEquals(fieldValues.get(ChronoField.YEAR_OF_ERA), null);
-        assertEquals(fieldValues.get(ChronoField.YEAR), (Long) 1343L);
-        assertEquals(fieldValues.size(), 1);
+        ValueAssertions.assertValueEquals(date, null);
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.YEAR_OF_ERA), null);
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.YEAR), (Long) 1343L);
+        ValueAssertions.assertValueEquals(fieldValues.size(), 1);
     }
 
     //-----------------------------------------------------------------------
@@ -385,12 +382,12 @@ public class TCKHijrahChronology {
 
         if (expected != null) {
             HijrahDate date = HijrahChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.LENIENT);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 HijrahDate date = HijrahChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.LENIENT);
-                fail("Should have failed, returned: " + date);
+                Assertions.fail("Should have failed, returned: " + date);
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -406,15 +403,15 @@ public class TCKHijrahChronology {
         fieldValues.put(ChronoField.DAY_OF_MONTH, (long) d);
         if (Boolean.TRUE.equals(smart)) {
             HijrahDate date = HijrahChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else if (smart instanceof HijrahDate) {
             HijrahDate date = HijrahChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-            assertEquals(date, smart);
+            ValueAssertions.assertValueEquals(date, smart);
         } else {
             try {
                 HijrahDate date = HijrahChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-                fail("Should have failed, returned: " + date);
+                Assertions.fail("Should have failed, returned: " + date);
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -430,12 +427,12 @@ public class TCKHijrahChronology {
         fieldValues.put(ChronoField.DAY_OF_MONTH, (long) d);
         if (strict) {
             HijrahDate date = HijrahChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-            assertEquals(date, expected, "Resolved to incorrect date");
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected, "Resolved to incorrect date");
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 HijrahDate date = HijrahChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-                fail("Should have failed, returned: " + date);
+                Assertions.fail("Should have failed, returned: " + date);
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -499,8 +496,8 @@ public class TCKHijrahChronology {
         fieldValues.put(ChronoField.YEAR, (long) y);
         fieldValues.put(ChronoField.DAY_OF_YEAR, (long) d);
         HijrahDate date = HijrahChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.LENIENT);
-        assertEquals(date, expected);
-        assertEquals(fieldValues.size(), 0);
+        ValueAssertions.assertValueEquals(date, expected);
+        ValueAssertions.assertValueEquals(fieldValues.size(), 0);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -511,12 +508,12 @@ public class TCKHijrahChronology {
         fieldValues.put(ChronoField.DAY_OF_YEAR, (long) d);
         if (smart) {
             HijrahDate date = HijrahChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 HijrahDate date = HijrahChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-                fail("Should have failed, returned date: " + date);
+                Assertions.fail("Should have failed, returned date: " + date);
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -531,12 +528,12 @@ public class TCKHijrahChronology {
         fieldValues.put(ChronoField.DAY_OF_YEAR, (long) d);
         if (strict) {
             HijrahDate date = HijrahChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 HijrahDate date = HijrahChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-                fail("Should have failed, returned date: " + date);
+                Assertions.fail("Should have failed, returned date: " + date);
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -557,11 +554,11 @@ public class TCKHijrahChronology {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_equals_true() {
-        assertTrue(HijrahChronology.INSTANCE.equals(HijrahChronology.INSTANCE));
+        Assertions.assertTrue(HijrahChronology.INSTANCE.equals(HijrahChronology.INSTANCE));
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_false() {
-        assertFalse(HijrahChronology.INSTANCE.equals(IsoChronology.INSTANCE));
+        Assertions.assertFalse(HijrahChronology.INSTANCE.equals(IsoChronology.INSTANCE));
     }
 }

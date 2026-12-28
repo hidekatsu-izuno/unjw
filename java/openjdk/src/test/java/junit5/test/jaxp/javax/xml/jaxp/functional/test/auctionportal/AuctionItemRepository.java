@@ -22,14 +22,13 @@
  */
 package test.auctionportal;
 
+import org.junit.jupiter.api.Assertions;
 import static jaxp.library.JAXPTestUtilities.setSystemProperty;
 
 import static javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING;
 import static javax.xml.XMLConstants.W3C_XML_SCHEMA_NS_URI;
 import static jaxp.library.JAXPTestUtilities.USER_DIR;
 import static jaxp.library.JAXPTestUtilities.compareDocumentWithGold;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 import static test.auctionportal.HiBidConstants.GOLDEN_DIR;
 import static test.auctionportal.HiBidConstants.JAXP_SCHEMA_LANGUAGE;
 import static test.auctionportal.HiBidConstants.JAXP_SCHEMA_SOURCE;
@@ -93,7 +92,7 @@ public class AuctionItemRepository {
 
         MyErrorHandler fatalHandler = new MyErrorHandler();
         parser.parse(new File(ENTITY_XML), fatalHandler);
-        assertFalse(fatalHandler.isAnyError());
+        Assertions.assertFalse(fatalHandler.isAnyError());
     }
     /**
      * Setting the EntityExpansion Limit to 2 and checks if the XML
@@ -105,7 +104,7 @@ public class AuctionItemRepository {
      */
     @org.junit.jupiter.api.Test
     public void testEntityExpansionSAXNeg() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXParseException.class, () -> {
+        Assertions.assertThrows(SAXParseException.class, () -> {
             SAXParserFactory factory = SAXParserFactory.newInstance();
             // Secure processing will limit XML processing to conform to
             // implementation limits.
@@ -139,7 +138,7 @@ public class AuctionItemRepository {
         try (InputStream is = new FileInputStream(xml_file)) {
             MyErrorHandler eh = new MyErrorHandler();
             parser.parse(is, eh);
-            assertFalse(eh.isAnyError());
+            Assertions.assertFalse(eh.isAnyError());
         }
     }
 
@@ -158,7 +157,7 @@ public class AuctionItemRepository {
         MyErrorHandler eh = new MyErrorHandler();
         dBuilder.setErrorHandler(eh);
         dBuilder.parse(ENTITY_XML);
-        assertFalse(eh.isAnyError());
+        Assertions.assertFalse(eh.isAnyError());
     }
 
     /**
@@ -170,7 +169,7 @@ public class AuctionItemRepository {
      */
     @org.junit.jupiter.api.Test
     public void testEntityExpansionDOMNeg() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXParseException.class, () -> {
+        Assertions.assertThrows(SAXParseException.class, () -> {
             DocumentBuilderFactory dfactory = DocumentBuilderFactory.newInstance();
             dfactory.setFeature(FEATURE_SECURE_PROCESSING, true);
             setSystemProperty(SP_ENTITY_EXPANSION_LIMIT, String.valueOf(2));
@@ -200,7 +199,7 @@ public class AuctionItemRepository {
             spf.setFeature(FEATURE_NAME, true);
             spf.newSAXParser().parse(new File(xmlFile), xh);
         }
-        assertTrue(compareDocumentWithGold(goldFile, resultFile));
+        Assertions.assertTrue(compareDocumentWithGold(goldFile, resultFile));
     }
 
     /**
@@ -223,7 +222,7 @@ public class AuctionItemRepository {
             TransformerFactory.newInstance().newTransformer().
                     transform(new DOMSource(doc), new StreamResult(fos));
         }
-        assertTrue(compareDocumentWithGold(goldFile, resultFile));
+        Assertions.assertTrue(compareDocumentWithGold(goldFile, resultFile));
     }
 
     /**
@@ -247,7 +246,7 @@ public class AuctionItemRepository {
             TransformerFactory.newInstance().newTransformer()
                     .transform(new DOMSource(doc), new StreamResult(fos));
         }
-        assertTrue(compareDocumentWithGold(goldFile, resultFile));
+        Assertions.assertTrue(compareDocumentWithGold(goldFile, resultFile));
     }
 
     /**
@@ -271,7 +270,7 @@ public class AuctionItemRepository {
             TransformerFactory.newInstance().newTransformer()
                     .transform(new DOMSource(doc), new StreamResult(fos));
         }
-        assertTrue(compareDocumentWithGold(goldFile, resultFile));
+        Assertions.assertTrue(compareDocumentWithGold(goldFile, resultFile));
     }
 
     /**
@@ -295,7 +294,7 @@ public class AuctionItemRepository {
                     .transform(new DOMSource(db.parse(new File(xmlFile))),
                             new StreamResult(fos));
         }
-        assertTrue(compareDocumentWithGold(goldFile, resultFile));
+        Assertions.assertTrue(compareDocumentWithGold(goldFile, resultFile));
     }
 
     /**
@@ -317,7 +316,7 @@ public class AuctionItemRepository {
             // parse the file
             spf.newSAXParser().parse(new File(xmlFile), new XInclHandler(fos, null));
         }
-        assertTrue(compareDocumentWithGold(goldFile, resultFile));
+        Assertions.assertTrue(compareDocumentWithGold(goldFile, resultFile));
     }
 
     /**
@@ -344,7 +343,7 @@ public class AuctionItemRepository {
             TransformerFactory.newInstance().newTransformer()
                     .transform(new DOMSource(doc), new StreamResult(fos));
         }
-        assertTrue(compareDocumentWithGold(goldFile, resultFile));
+        Assertions.assertTrue(compareDocumentWithGold(goldFile, resultFile));
     }
 
     /**
@@ -369,6 +368,6 @@ public class AuctionItemRepository {
             TransformerFactory.newInstance().newTransformer()
                     .transform(new DOMSource(doc), new StreamResult(fos));
         }
-        assertTrue(compareDocumentWithGold(goldFile, resultFile));
+        Assertions.assertTrue(compareDocumentWithGold(goldFile, resultFile));
     }
 }

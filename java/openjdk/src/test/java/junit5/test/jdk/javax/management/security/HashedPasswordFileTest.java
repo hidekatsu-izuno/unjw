@@ -32,10 +32,10 @@
  *
  */
 
+import openjdk.ValueAssertions;
 import jdk.internal.agent.ConnectorAddressLink;
 import jdk.test.lib.Utils;
 import jdk.test.lib.process.ProcessTools;
-import org.testng.Assert;
 
 
 
@@ -225,7 +225,7 @@ public class HashedPasswordFileTest {
                         cc.getMBeanServerConnection();
                     }
                 }
-                Assert.assertEquals(isPasswordFileHashed(), bval);
+                ValueAssertions.assertValueEquals(isPasswordFileHashed(), bval);
             } finally {
                 stopServerSide();
             }
@@ -249,7 +249,7 @@ public class HashedPasswordFileTest {
                         cc.getMBeanServerConnection();
                     }
                 }
-                Assert.assertEquals(isPasswordFileHashed(), false);
+                ValueAssertions.assertValueEquals(isPasswordFileHashed(), false);
             } finally {
                 stopServerSide();
             }
@@ -263,7 +263,7 @@ public class HashedPasswordFileTest {
             try {
                 Map<String, String> credentials = generateHashedPasswordFile();
                 JMXServiceURL serverUrl = createServerSide(bval);
-                Assert.assertEquals(isPasswordFileHashed(), true);
+                ValueAssertions.assertValueEquals(isPasswordFileHashed(), true);
                 for (Map.Entry<String, String> entry : credentials.entrySet()) {
                     HashMap<String, Object> env = new HashMap<>();
                     env.put("jmx.remote.credentials",
@@ -305,7 +305,7 @@ public class HashedPasswordFileTest {
     public void testMultipleClients() throws Throwable {
         Map<String, String> credentials = generateClearTextPasswordFile();
         JMXServiceURL serverUrl = createServerSide(true);
-        Assert.assertEquals(isPasswordFileHashed(), false);
+        ValueAssertions.assertValueEquals(isPasswordFileHashed(), false);
         // create random number of clients
         int numClients = random.nextInt(20) + 10;
         List<Future> futures = new ArrayList<>();
@@ -326,7 +326,7 @@ public class HashedPasswordFileTest {
             executor.shutdown();
         }
 
-        Assert.assertEquals(isPasswordFileHashed(), true);
+        ValueAssertions.assertValueEquals(isPasswordFileHashed(), true);
     }
 
     @org.junit.jupiter.api.Test
@@ -334,7 +334,7 @@ public class HashedPasswordFileTest {
         try {
             Map<String, String> credentials = generateClearTextPasswordFile();
             JMXServiceURL serverUrl = createServerSide(true);
-            Assert.assertEquals(isPasswordFileHashed(), false);
+            ValueAssertions.assertValueEquals(isPasswordFileHashed(), false);
 
             for (Map.Entry<String, String> entry : credentials.entrySet()) {
                 HashMap<String, Object> env = new HashMap<>();
@@ -344,7 +344,7 @@ public class HashedPasswordFileTest {
                     cc.getMBeanServerConnection();
                 }
             }
-            Assert.assertEquals(isPasswordFileHashed(), true);
+            ValueAssertions.assertValueEquals(isPasswordFileHashed(), true);
 
             // Read the file back. Add new entries. Change passwords for few
             BufferedReader br = new BufferedReader(new FileReader(getPasswordFilePath()));
@@ -452,7 +452,7 @@ public class HashedPasswordFileTest {
         if (process.waitFor() != 0) {
             throw new RuntimeException("Test Failed : Error starting default agent");
         }
-        Assert.assertEquals(isPasswordFileHashed(), true);
+        ValueAssertions.assertValueEquals(isPasswordFileHashed(), true);
     }
 
     @org.junit.jupiter.api.Test
@@ -490,7 +490,7 @@ public class HashedPasswordFileTest {
         if (process.waitFor() != 0) {
             throw new RuntimeException("Test Failed : Error starting default agent");
         }
-        Assert.assertEquals(isPasswordFileHashed(), false);
+        ValueAssertions.assertValueEquals(isPasswordFileHashed(), false);
     }
 
     @org.junit.jupiter.api.AfterAll

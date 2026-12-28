@@ -32,6 +32,7 @@
  *       EscapedOctetsInURI
  */
 
+import openjdk.ValueAssertions;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
@@ -62,7 +63,6 @@ import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.net.http.HttpClient.Builder.NO_PROXY;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class EscapedOctetsInURI implements HttpServerAdapters {
@@ -181,14 +181,14 @@ public class EscapedOctetsInURI implements HttpServerAdapters {
 
                 out.println("Got response: " + resp);
                 out.println("Got body: " + resp.body());
-                assertEquals(resp.statusCode(), 200,
+                ValueAssertions.assertValueEquals(resp.statusCode(), 200,
                         "Expected 200, got:" + resp.statusCode());
 
                 // the response body should contain the exact escaped request URI
                 URI retrievedURI = URI.create(resp.body());
-                assertEquals(retrievedURI.getRawPath(), uri.getRawPath());
-                assertEquals(retrievedURI.getRawQuery(), uri.getRawQuery());
-                assertEquals(resp.version(), version(uriString));
+                ValueAssertions.assertValueEquals(retrievedURI.getRawPath(), uri.getRawPath());
+                ValueAssertions.assertValueEquals(retrievedURI.getRawQuery(), uri.getRawQuery());
+                ValueAssertions.assertValueEquals(resp.version(), version(uriString));
             }
         }
     }
@@ -211,15 +211,15 @@ public class EscapedOctetsInURI implements HttpServerAdapters {
                         .thenApply(response -> {
                             out.println("Got response: " + response);
                             out.println("Got body: " + response.body());
-                            assertEquals(response.statusCode(), 200);
-                            assertEquals(response.version(), version(uriString));
+                            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+                            ValueAssertions.assertValueEquals(response.version(), version(uriString));
                             return response.body();
                         })
                         .thenApply(body -> URI.create(body))
                         .thenAccept(retrievedURI -> {
                             // the body should contain the exact escaped request URI
-                            assertEquals(retrievedURI.getRawPath(), uri.getRawPath());
-                            assertEquals(retrievedURI.getRawQuery(), uri.getRawQuery());
+                            ValueAssertions.assertValueEquals(retrievedURI.getRawPath(), uri.getRawPath());
+                            ValueAssertions.assertValueEquals(retrievedURI.getRawQuery(), uri.getRawQuery());
                         }).join();
             }
         }

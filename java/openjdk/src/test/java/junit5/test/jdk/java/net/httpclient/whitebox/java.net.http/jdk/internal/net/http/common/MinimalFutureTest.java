@@ -26,12 +26,12 @@ package jdk.internal.net.http.common;
 
 
 
+import org.junit.jupiter.api.Assertions;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-import static org.testng.Assert.assertThrows;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class MinimalFutureTest {
@@ -155,9 +155,9 @@ public class MinimalFutureTest {
     }
 
     private void assertNoObtrusion(CompletableFuture<?> cf) {
-        assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(UnsupportedOperationException.class,
                      () -> cf.obtrudeValue(null));
-        assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(UnsupportedOperationException.class,
                      () -> cf.obtrudeException(new RuntimeException()));
     }
 }

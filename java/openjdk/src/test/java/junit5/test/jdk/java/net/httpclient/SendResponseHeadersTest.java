@@ -30,6 +30,7 @@
  * @run testng/othervm SendResponseHeadersTest
  */
 
+import org.junit.jupiter.api.Assertions;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
@@ -54,8 +55,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import static java.net.http.HttpClient.Builder.NO_PROXY;
-import static org.testng.Assert.expectThrows;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class SendResponseHeadersTest {
@@ -92,7 +91,7 @@ public class SendResponseHeadersTest {
         HttpResponse<String> response = client.send(request, BodyHandlers.ofString());
         // verify empty response received, otherwise an error has occurred
         if (!response.body().isEmpty())
-            fail(response.body());
+            Assertions.fail(response.body());
     }
 
     @org.junit.jupiter.api.AfterAll
@@ -109,7 +108,7 @@ public class SendResponseHeadersTest {
                 is.readAllBytes();
                 exchange.sendResponseHeaders(200, 0);
                 try {
-                    IOException io = expectThrows(IOException.class,
+                    IOException io = Assertions.assertThrows(IOException.class,
                             () -> exchange.sendResponseHeaders(200, 0));
                     System.out.println("Got expected exception: " + io);
                 } catch (Throwable t) {

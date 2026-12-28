@@ -22,9 +22,9 @@
  */
 package common.config;
 
+import openjdk.ValueAssertions;
 import static common.config.ConfigurationTest.getPath;
 import javax.xml.parsers.SAXParserFactory;
-import org.testng.Assert;
 
 
 
@@ -54,6 +54,6 @@ public class SAXImplTest0 {
         }
         SAXParserFactory spf = SAXParserFactory.newInstance();
         System.clearProperty(ConfigurationTest.SP_CONFIG);
-        Assert.assertEquals(spf.getClass().getName(), expected);
+        ValueAssertions.assertValueEquals(spf.getClass().getName(), expected);
     }
 }

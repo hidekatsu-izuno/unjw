@@ -31,6 +31,8 @@
  * @summary Tests jdeps --generate-module-info option
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -49,8 +51,6 @@ import java.util.stream.Stream;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class GenModuleInfo {
@@ -79,11 +79,11 @@ public class GenModuleInfo {
      * Compile modules
      */
     public static void compileModules(Path dest) {
-        assertTrue(CompilerUtils.compileModule(SRC_DIR, dest, UNSUPPORTED,
+        Assertions.assertTrue(CompilerUtils.compileModule(SRC_DIR, dest, UNSUPPORTED,
             "--add-exports", "java.base/jdk.internal.perf=" + UNSUPPORTED));
         MODULES.stream()
                .filter(mn -> !mn.equals(UNSUPPORTED))
-               .forEach(mn -> assertTrue(CompilerUtils.compileModule(SRC_DIR, dest, mn)));
+               .forEach(mn -> Assertions.assertTrue(CompilerUtils.compileModule(SRC_DIR, dest, mn)));
     }
 
     /**
@@ -151,13 +151,13 @@ public class GenModuleInfo {
      */
     public static void compileNewGenModuleInfo(Path source, Path dest) {
 
-        assertTrue(CompilerUtils.compileModule(source, dest, UNSUPPORTED,
+        Assertions.assertTrue(CompilerUtils.compileModule(source, dest, UNSUPPORTED,
             "-p", dest.toString(),
             "--add-exports", "java.base/jdk.internal.perf=" + UNSUPPORTED));
 
         MODULES.stream()
             .filter(mn -> !mn.equals(UNSUPPORTED))
-            .forEach(mn -> assertTrue(
+            .forEach(mn -> Assertions.assertTrue(
                 CompilerUtils.compileModule(source, dest,
                                             mn, "-p", dest.toString()))
             );
@@ -203,7 +203,7 @@ public class GenModuleInfo {
         // check file exists
         MODULES.stream()
              .map(mn -> dest.resolve(mn).resolve("module-info.java"))
-             .forEach(f -> assertTrue(Files.exists(f)));
+             .forEach(f -> Assertions.assertTrue(Files.exists(f)));
 
         // copy classes to a temporary directory
         // and then compile new module-info.java
@@ -228,12 +228,12 @@ public class GenModuleInfo {
 
         String name = "test";
         Path gensrc = dest.resolve(name).resolve("module-info.java");
-        assertTrue(Files.exists(gensrc));
+        Assertions.assertTrue(Files.exists(gensrc));
 
         // copy classes to a temporary directory
         // and then compile new module-info.java
         copyClasses(MODS_DIR.resolve(name), classes.resolve(name));
-        assertTrue(CompilerUtils.compileModule(dest, classes, name, "-p", MLIBS_DIR.toString()));
+        Assertions.assertTrue(CompilerUtils.compileModule(dest, classes, name, "-p", MLIBS_DIR.toString()));
 
         verify(name, classes, MODS_DIR);
     }
@@ -277,10 +277,10 @@ public class GenModuleInfo {
      */
     private void verify(ModuleDescriptor md1, ModuleDescriptor md2) {
         System.out.println("verifying: " + md1.name());
-        assertEquals(md1.name(), md2.name());
-        assertEquals(md1.requires(), md2.requires());
+        ValueAssertions.assertValueEquals(md1.name(), md2.name());
+        ValueAssertions.assertValueEquals(md1.requires(), md2.requires());
         // all packages are exported
-        assertEquals(md1.exports().stream()
+        ValueAssertions.assertValueEquals(md1.exports().stream()
                                   .map(ModuleDescriptor.Exports::source)
                                   .collect(Collectors.toSet()), md2.packages());
         if (!md1.opens().isEmpty()) {
@@ -290,7 +290,7 @@ public class GenModuleInfo {
                    .collect(Collectors.joining(",")));
         }
 
-        assertEquals(md1.provides(), md2.provides());
+        ValueAssertions.assertValueEquals(md1.provides(), md2.provides());
     }
 
     private Set<String> packages(Path dir) {

@@ -29,15 +29,15 @@
  *   TestVirtualCalls
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.Linker;
 import java.lang.foreign.FunctionDescriptor;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.invoke.MethodHandle;
 
-import org.testng.annotations.*;
 
-import static org.testng.Assert.assertEquals;
 
 public class TestVirtualCalls extends NativeTestHelper {
 
@@ -60,14 +60,14 @@ public class TestVirtualCalls extends NativeTestHelper {
 
     @org.junit.jupiter.api.Test
     public void testVirtualCalls() throws Throwable {
-        assertEquals((int) func.invokeExact(funcA), 1);
-        assertEquals((int) func.invokeExact(funcB), 2);
-        assertEquals((int) func.invokeExact(funcC), 3);
+        ValueAssertions.assertValueEquals((int) func.invokeExact(funcA), 1);
+        ValueAssertions.assertValueEquals((int) func.invokeExact(funcB), 2);
+        ValueAssertions.assertValueEquals((int) func.invokeExact(funcC), 3);
     }
 
     @org.junit.jupiter.api.Test
     public void testNullTarget() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             int x = (int) func.invokeExact((MemorySegment)null);
         });
     }

@@ -27,6 +27,8 @@
  * @run testng HttpHeadersOf
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.net.http.HttpHeaders;
 import java.util.ArrayList;
 import java.util.LinkedList;
@@ -35,11 +37,6 @@ import java.util.Map;
 import java.util.function.BiPredicate;
 
 
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class HttpHeadersOf {
@@ -68,17 +65,17 @@ public class HttpHeadersOf {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("predicates")
     public void testNull(BiPredicate<String,String> filter) {
-        assertThrows(NPE, () -> HttpHeaders.of(null, null));
-        assertThrows(NPE, () -> HttpHeaders.of(null, filter));
-        assertThrows(NPE, () -> HttpHeaders.of(Map.of(), null));
-        assertThrows(NPE, () -> HttpHeaders.of(Map.of("name", List.of("value")), null));
+        Assertions.assertThrows(NPE, () -> HttpHeaders.of(null, null));
+        Assertions.assertThrows(NPE, () -> HttpHeaders.of(null, filter));
+        Assertions.assertThrows(NPE, () -> HttpHeaders.of(Map.of(), null));
+        Assertions.assertThrows(NPE, () -> HttpHeaders.of(Map.of("name", List.of("value")), null));
 
         // nulls in the Map
-        assertThrows(NPE, () -> HttpHeaders.of(Map.of(null, List.of("value)")), filter));
-        assertThrows(NPE, () -> HttpHeaders.of(Map.of("name", null), filter));
-        assertThrows(NPE, () -> HttpHeaders.of(Map.of("name", List.of(null)), filter));
-        assertThrows(NPE, () -> HttpHeaders.of(Map.of("name", List.of("aValue", null)), filter));
-        assertThrows(NPE, () -> HttpHeaders.of(Map.of("name", List.of(null, "aValue")), filter));
+        Assertions.assertThrows(NPE, () -> HttpHeaders.of(Map.of(null, List.of("value)")), filter));
+        Assertions.assertThrows(NPE, () -> HttpHeaders.of(Map.of("name", null), filter));
+        Assertions.assertThrows(NPE, () -> HttpHeaders.of(Map.of("name", List.of(null)), filter));
+        Assertions.assertThrows(NPE, () -> HttpHeaders.of(Map.of("name", List.of("aValue", null)), filter));
+        Assertions.assertThrows(NPE, () -> HttpHeaders.of(Map.of("name", List.of(null, "aValue")), filter));
     }
 
 
@@ -96,25 +93,25 @@ public class HttpHeadersOf {
     @org.junit.jupiter.params.provider.MethodSource("filterMaps")
     public void testFilter(Map<String,List<String>> map) {
         HttpHeaders headers = HttpHeaders.of(map, REJECT_ALL);
-        assertEquals(headers.map().size(), 0);
-        assertFalse(headers.firstValue("A").isPresent());
-        assertEquals(headers.allValues("A").size(), 0);
+        ValueAssertions.assertValueEquals(headers.map().size(), 0);
+        Assertions.assertFalse(headers.firstValue("A").isPresent());
+        ValueAssertions.assertValueEquals(headers.allValues("A").size(), 0);
 
         headers = HttpHeaders.of(map, (name, value) -> {
             if (name.equals("A")) return true; else return false; });
-        assertEquals(headers.map().size(), 1);
-        assertTrue(headers.firstValue("A").isPresent());
-        assertEquals(headers.allValues("A"), map.get("A"));
-        assertEquals(headers.allValues("A").size(), map.get("A").size());
-        assertFalse(headers.firstValue("X").isPresent());
+        ValueAssertions.assertValueEquals(headers.map().size(), 1);
+        Assertions.assertTrue(headers.firstValue("A").isPresent());
+        ValueAssertions.assertValueEquals(headers.allValues("A"), map.get("A"));
+        ValueAssertions.assertValueEquals(headers.allValues("A").size(), map.get("A").size());
+        Assertions.assertFalse(headers.firstValue("X").isPresent());
 
         headers = HttpHeaders.of(map, (name, value) -> {
             if (name.equals("X")) return true; else return false; });
-        assertEquals(headers.map().size(), 1);
-        assertTrue(headers.firstValue("X").isPresent());
-        assertEquals(headers.allValues("X"), map.get("X"));
-        assertEquals(headers.allValues("X").size(), map.get("X").size());
-        assertFalse(headers.firstValue("A").isPresent());
+        ValueAssertions.assertValueEquals(headers.map().size(), 1);
+        Assertions.assertTrue(headers.firstValue("X").isPresent());
+        ValueAssertions.assertValueEquals(headers.allValues("X"), map.get("X"));
+        ValueAssertions.assertValueEquals(headers.allValues("X").size(), map.get("X").size());
+        Assertions.assertFalse(headers.firstValue("A").isPresent());
     }
 
 
@@ -145,29 +142,29 @@ public class HttpHeadersOf {
     public void testMapValues(Map<String,List<String>> map) {
         HttpHeaders headers = HttpHeaders.of(map, ACCEPT_ALL);
 
-        assertEquals(headers.map().size(), map.size());
-        assertTrue(headers.firstValue("A").isPresent());
-        assertTrue(headers.firstValue("a").isPresent());
-        assertEquals(headers.firstValue("A").get(), "B");
-        assertEquals(headers.firstValue("a").get(), "B");
-        assertEquals(headers.allValues("A"), map.get("A"));
-        assertEquals(headers.allValues("a"), map.get("A"));
-        assertEquals(headers.allValues("F").size(), 0);
-        assertTrue(headers.map().get("A").contains("B"));
-        assertFalse(headers.map().get("A").contains("F"));
-        assertThrows(NFE, () -> headers.firstValueAsLong("A"));
+        ValueAssertions.assertValueEquals(headers.map().size(), map.size());
+        Assertions.assertTrue(headers.firstValue("A").isPresent());
+        Assertions.assertTrue(headers.firstValue("a").isPresent());
+        ValueAssertions.assertValueEquals(headers.firstValue("A").get(), "B");
+        ValueAssertions.assertValueEquals(headers.firstValue("a").get(), "B");
+        ValueAssertions.assertValueEquals(headers.allValues("A"), map.get("A"));
+        ValueAssertions.assertValueEquals(headers.allValues("a"), map.get("A"));
+        ValueAssertions.assertValueEquals(headers.allValues("F").size(), 0);
+        Assertions.assertTrue(headers.map().get("A").contains("B"));
+        Assertions.assertFalse(headers.map().get("A").contains("F"));
+        Assertions.assertThrows(NFE, () -> headers.firstValueAsLong("A"));
 
         // a non-exhaustive list of mutators
-        assertThrows(UOE, () -> headers.map().put("Z", List.of("Z")));
-        assertThrows(UOE, () -> headers.map().remove("A"));
-        assertThrows(UOE, () -> headers.map().remove("A", "B"));
-        assertThrows(UOE, () -> headers.map().clear());
-        assertThrows(UOE, () -> headers.allValues("A").remove("B"));
-        assertThrows(UOE, () -> headers.allValues("A").remove(1));
-        assertThrows(UOE, () -> headers.allValues("A").clear());
-        assertThrows(UOE, () -> headers.allValues("A").add("Z"));
-        assertThrows(UOE, () -> headers.allValues("A").addAll(List.of("Z")));
-        assertThrows(UOE, () -> headers.allValues("A").add(1, "Z"));
+        Assertions.assertThrows(UOE, () -> headers.map().put("Z", List.of("Z")));
+        Assertions.assertThrows(UOE, () -> headers.map().remove("A"));
+        Assertions.assertThrows(UOE, () -> headers.map().remove("A", "B"));
+        Assertions.assertThrows(UOE, () -> headers.map().clear());
+        Assertions.assertThrows(UOE, () -> headers.allValues("A").remove("B"));
+        Assertions.assertThrows(UOE, () -> headers.allValues("A").remove(1));
+        Assertions.assertThrows(UOE, () -> headers.allValues("A").clear());
+        Assertions.assertThrows(UOE, () -> headers.allValues("A").add("Z"));
+        Assertions.assertThrows(UOE, () -> headers.allValues("A").addAll(List.of("Z")));
+        Assertions.assertThrows(UOE, () -> headers.allValues("A").add(1, "Z"));
     }
 
 
@@ -190,13 +187,13 @@ public class HttpHeadersOf {
 
         for (String name : List.of("Accept-Encoding", "accept-encoding",
                                    "aCCept-EnCODing", "accepT-encodinG")) {
-            assertTrue(headers.firstValue(name).isPresent());
-            assertTrue(headers.allValues(name).contains("gzip, deflate"));
-            assertEquals(headers.firstValue(name).get(), "gzip, deflate");
-            assertEquals(headers.allValues(name).size(), 1);
-            assertEquals(headers.map().size(), 1);
-            assertEquals(headers.map().get(name).size(), 1);
-            assertEquals(headers.map().get(name).get(0), "gzip, deflate");
+            Assertions.assertTrue(headers.firstValue(name).isPresent());
+            Assertions.assertTrue(headers.allValues(name).contains("gzip, deflate"));
+            ValueAssertions.assertValueEquals(headers.firstValue(name).get(), "gzip, deflate");
+            ValueAssertions.assertValueEquals(headers.allValues(name).size(), 1);
+            ValueAssertions.assertValueEquals(headers.map().size(), 1);
+            ValueAssertions.assertValueEquals(headers.map().get(name).size(), 1);
+            ValueAssertions.assertValueEquals(headers.map().get(name).get(0), "gzip, deflate");
         }
     }
 
@@ -217,13 +214,13 @@ public class HttpHeadersOf {
                 HttpHeaders h2 = HttpHeaders.of(m2, ACCEPT_ALL);
                 if (!m1.equals(m2)) mapDiffer++;
                 if (m1.hashCode() != m2.hashCode()) mapHashDiffer++;
-                assertEquals(h1, h2, "HttpHeaders differ");
-                assertEquals(h1.hashCode(), h2.hashCode(),
+                ValueAssertions.assertValueEquals(h1, h2, "HttpHeaders differ");
+                ValueAssertions.assertValueEquals(h1.hashCode(), h2.hashCode(),
                         "hashCode differ for " + List.of(m1,m2));
             }
         }
-        assertTrue(mapDiffer > 0, "all maps were equal!");
-        assertTrue(mapHashDiffer > 0, "all maps had same hashCode!");
+        Assertions.assertTrue(mapDiffer > 0, "all maps were equal!");
+        Assertions.assertTrue(mapHashDiffer > 0, "all maps had same hashCode!");
     }
 
     
@@ -241,7 +238,7 @@ public class HttpHeadersOf {
     @org.junit.jupiter.params.provider.MethodSource("valueAsLong")
     public void testValueAsLong(Map<String,List<String>> map, long expected) {
         HttpHeaders headers = HttpHeaders.of(map, ACCEPT_ALL);
-        assertEquals(headers.firstValueAsLong("Content-Length").getAsLong(), expected);
+        ValueAssertions.assertValueEquals(headers.firstValueAsLong("Content-Length").getAsLong(), expected);
     }
 
 
@@ -274,10 +271,10 @@ public class HttpHeadersOf {
         HttpHeaders headers;
         try {
             headers = HttpHeaders.of(map, ACCEPT_ALL);
-            fail("UNEXPECTED: " + headers);
+            Assertions.fail("UNEXPECTED: " + headers);
         } catch (IllegalArgumentException iae) {
             System.out.println("caught EXPECTED IAE:" + iae);
-            assertTrue(iae.getMessage().contains("duplicate"));
+            Assertions.assertTrue(iae.getMessage().contains("duplicate"));
         }
     }
 
@@ -309,13 +306,13 @@ public class HttpHeadersOf {
         HttpHeaders headers = HttpHeaders.of(map, ACCEPT_ALL);
         Map<String,List<String>> headersMap = headers.map();
 
-        assertEquals(headers.map().size(), map.size());
+        ValueAssertions.assertValueEquals(headers.map().size(), map.size());
         for (Map.Entry<String,List<String>> entry : map.entrySet()) {
             String headerName = entry.getKey();
             List<String> headerValues = entry.getValue();
-            assertEquals(headerValues, headersMap.get(headerName));
-            assertEquals(headerValues, headers.allValues(headerName));
-            assertEquals(headerValues.get(0), headers.firstValue(headerName).get());
+            ValueAssertions.assertValueEquals(headerValues, headersMap.get(headerName));
+            ValueAssertions.assertValueEquals(headerValues, headers.allValues(headerName));
+            ValueAssertions.assertValueEquals(headerValues.get(0), headers.firstValue(headerName).get());
         }
     }
 
@@ -343,15 +340,15 @@ public class HttpHeadersOf {
     @org.junit.jupiter.params.provider.MethodSource("trimming")
     public void testTrimming(Map<String,List<String>> map) {
         HttpHeaders headers = HttpHeaders.of(map, (name, value) -> {
-            assertEquals(name, "A");
-            assertEquals(value, "B");
+            ValueAssertions.assertValueEquals(name, "A");
+            ValueAssertions.assertValueEquals(value, "B");
             return true;
         });
 
-        assertEquals(headers.map().size(), 1);
-        assertEquals(headers.firstValue("A").get(), "B");
-        assertEquals(headers.allValues("A"), List.of("B"));
-        assertTrue(headers.map().get("A").equals(List.of("B")));
+        ValueAssertions.assertValueEquals(headers.map().size(), 1);
+        ValueAssertions.assertValueEquals(headers.firstValue("A").get(), "B");
+        ValueAssertions.assertValueEquals(headers.allValues("A"), List.of("B"));
+        Assertions.assertTrue(headers.map().get("A").equals(List.of("B")));
     }
 
 
@@ -373,10 +370,10 @@ public class HttpHeadersOf {
         HttpHeaders headers;
         try {
             headers = HttpHeaders.of(map, ACCEPT_ALL);
-            fail("UNEXPECTED: " + headers);
+            Assertions.fail("UNEXPECTED: " + headers);
         } catch (IllegalArgumentException iae) {
             System.out.println("caught EXPECTED IAE:" + iae);
-            assertTrue(iae.getMessage().contains("empty"));
+            Assertions.assertTrue(iae.getMessage().contains("empty"));
         }
     }
 
@@ -397,13 +394,13 @@ public class HttpHeadersOf {
     @org.junit.jupiter.params.provider.MethodSource("emptyValue")
     public void testEmptyValue(Map<String,List<String>> map) {
         HttpHeaders headers = HttpHeaders.of(map, (name, value) -> {
-            assertEquals(value, "");
+            ValueAssertions.assertValueEquals(value, "");
             return true;
         });
-        assertEquals(headers.map().size(), map.size());
-        assertEquals(headers.map().get("A").get(0), "");
-        headers.allValues("A").forEach(v -> assertEquals(v, ""));
-        assertEquals(headers.firstValue("A").get(), "");
+        ValueAssertions.assertValueEquals(headers.map().size(), map.size());
+        ValueAssertions.assertValueEquals(headers.map().get("A").get(0), "");
+        headers.allValues("A").forEach(v -> ValueAssertions.assertValueEquals(v, ""));
+        ValueAssertions.assertValueEquals(headers.firstValue("A").get(), "");
     }
 
 
@@ -423,12 +420,12 @@ public class HttpHeadersOf {
     @org.junit.jupiter.params.provider.MethodSource("noValues")
     public void testNoValues(Map<String,List<String>> map) {
         HttpHeaders headers = HttpHeaders.of(map, (name, value) -> {
-            fail("UNEXPECTED call to filter");
+            Assertions.fail("UNEXPECTED call to filter");
             return true;
         });
-        assertEquals(headers.map().size(), 0);
-        assertEquals(headers.map().get("A"), null);
-        assertEquals(headers.allValues("A").size(), 0);
-        assertFalse(headers.firstValue("A").isPresent());
+        ValueAssertions.assertValueEquals(headers.map().size(), 0);
+        ValueAssertions.assertValueEquals(headers.map().get("A"), null);
+        ValueAssertions.assertValueEquals(headers.allValues("A").size(), 0);
+        Assertions.assertFalse(headers.firstValue("A").isPresent());
     }
 }

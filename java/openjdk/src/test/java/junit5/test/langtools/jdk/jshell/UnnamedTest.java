@@ -33,11 +33,11 @@
  * @run testng UnnamedTest
  */
 
+import openjdk.ValueAssertions;
 import java.util.function.Consumer;
 
 import jdk.jshell.SourceCodeAnalysis;
 import jdk.jshell.VarSnippet;
-import org.testng.Assert;
 
 
 import jdk.jshell.JShell;
@@ -51,8 +51,8 @@ public class UnnamedTest extends KullaTesting {
     public void unnamed() {
         VarSnippet sn1 = varKey(assertEval("int _ = 0;"));
         VarSnippet sn2 = varKey(assertEval("String _ = \"x\";"));
-        Assert.assertEquals(getState().varValue(sn1), "0");
-        Assert.assertEquals(getState().varValue(sn2), "\"x\"");
+        ValueAssertions.assertValueEquals(getState().varValue(sn1), "0");
+        ValueAssertions.assertValueEquals(getState().varValue(sn2), "\"x\"");
     }
 
     static final String[] definitely_incomplete = new String[]{

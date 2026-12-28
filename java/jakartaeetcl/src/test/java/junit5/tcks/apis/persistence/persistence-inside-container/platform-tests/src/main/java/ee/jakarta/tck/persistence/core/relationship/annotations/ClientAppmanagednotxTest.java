@@ -2,7 +2,6 @@ package ee.jakarta.tck.persistence.core.relationship.annotations;
 
 import com.sun.ts.lib.harness.Fault;
 import com.sun.ts.lib.harness.SetupException;
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.common.base.ServiceEETest;
 import org.jboss.arquillian.container.test.api.Deployment;
@@ -34,11 +33,6 @@ import java.net.URL;
 public class ClientAppmanagednotxTest extends ee.jakarta.tck.persistence.core.relationship.annotations.Client {
     static final String VEHICLE_ARCHIVE = "jpa_core_relationship_annotations_appmanagedNoTx_vehicle";
 
-    public static void main(String[] args) {
-      ClientAppmanagednotxTest theTests = new ClientAppmanagednotxTest();
-      Status s = theTests.run(args, System.out, System.err);
-      s.exit();
-    }
 
         /**
         EE10 Deployment Descriptors:

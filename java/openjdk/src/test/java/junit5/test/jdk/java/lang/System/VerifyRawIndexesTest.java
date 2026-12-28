@@ -21,9 +21,10 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.internal.util.SystemProps.Raw;
 
-import org.testng.Assert;
 
 
 import java.lang.reflect.Field;
@@ -61,7 +62,7 @@ public class VerifyRawIndexesTest {
                     f.setAccessible(true);
                     int ndx = f.getInt(null);
                     System.out.printf("%s: %s%n", name, ndx);
-                    Assert.assertEquals(ndx, next, "index value wrong");
+                    ValueAssertions.assertValueEquals(ndx, next, "index value wrong");
                     if (name.equals("FIXED_LENGTH")) {
                         fixedLength = next;     // remember for final check
                     }
@@ -70,10 +71,10 @@ public class VerifyRawIndexesTest {
                     System.out.printf("Ignoring field: " + f);
                 }
             } catch (IllegalAccessException iae) {
-                Assert.fail("unexpected exception", iae);
+                Assertions.fail("unexpected exception", iae);
             }
         }
-        Assert.assertEquals(next - 1, fixedLength,
+        ValueAssertions.assertValueEquals(next - 1, fixedLength,
                 "FIXED_LENGTH should be 1 greater than max of _NDX indexes");
     }
 }

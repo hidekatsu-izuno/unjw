@@ -22,9 +22,9 @@
  */
 package common.config;
 
+import openjdk.ValueAssertions;
 import static common.config.ConfigurationTest.getPath;
 import javax.xml.stream.XMLEventFactory;
-import org.testng.Assert;
 
 
 
@@ -55,6 +55,6 @@ public class EventFactoryTest0 {
 
         XMLEventFactory ef = XMLEventFactory.newFactory();
         System.clearProperty(ConfigurationTest.SP_CONFIG);
-        Assert.assertEquals(ef.getClass().getName(), expected);
+        ValueAssertions.assertValueEquals(ef.getClass().getName(), expected);
     }
 }

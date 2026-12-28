@@ -22,6 +22,8 @@
  */
 package org.openjdk.tests.java.util.stream;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.stream.LambdaTestHelpers;
 import java.util.stream.OpTestCase;
 import java.util.stream.StreamTestDataProvider;
@@ -37,8 +39,6 @@ import java.util.Spliterator;
 import java.util.stream.Stream;
 import java.util.stream.TestData;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 /**
  * SequentialOpTest
@@ -72,23 +72,23 @@ public class SequentialOpTest extends OpTestCase {
                 UnaryOperator<Stream<Integer>> config = configs[j];
                 counter.set(0);
                 Stream<Integer> stream = config.apply(supp.get());
-                assertEquals(0, counter.get());
+                ValueAssertions.assertValueEquals(0, counter.get());
 
                 Iterator<Integer> iterator = stream.iterator();
-                assertEquals(0, counter.get());
+                ValueAssertions.assertValueEquals(0, counter.get());
 
                 if (iterator.hasNext())
                     iterator.next();
-                assertTrue(data.size() == 0 || counter.get() > 0);
+                Assertions.assertTrue(data.size() == 0 || counter.get() > 0);
 
                 counter.set(0);
                 stream = config.apply(supp.get());
                 Spliterator<Integer> spliterator = stream.spliterator();
-                assertEquals(0, counter.get());
+                ValueAssertions.assertValueEquals(0, counter.get());
 
                 spliterator.forEachRemaining(e -> {
                 });
-                assertTrue(data.size() == 0 || counter.get() > 0);
+                Assertions.assertTrue(data.size() == 0 || counter.get() > 0);
             }
         }
     }

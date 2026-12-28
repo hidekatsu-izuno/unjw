@@ -37,9 +37,9 @@ package compiler.unsafe;
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 
-import static org.testng.Assert.*;
 
 public class SunMiscUnsafeAccessTestShort {
     static final int ITERS = Integer.getInteger("iters", 1);
@@ -167,14 +167,14 @@ public class SunMiscUnsafeAccessTestShort {
         {
             UNSAFE.putShort(base, offset, (short)0x0123);
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x0123, "set short value");
+            ValueAssertions.assertValueEquals(x, (short)0x0123, "set short value");
         }
 
         // Volatile
         {
             UNSAFE.putShortVolatile(base, offset, (short)0x4567);
             short x = UNSAFE.getShortVolatile(base, offset);
-            assertEquals(x, (short)0x4567, "putVolatile short value");
+            ValueAssertions.assertValueEquals(x, (short)0x4567, "putVolatile short value");
         }
 
 
@@ -188,7 +188,7 @@ public class SunMiscUnsafeAccessTestShort {
         {
             UNSAFE.putShort(address, (short)0x0123);
             short x = UNSAFE.getShort(address);
-            assertEquals(x, (short)0x0123, "set short value");
+            ValueAssertions.assertValueEquals(x, (short)0x0123, "set short value");
         }
     }
 }

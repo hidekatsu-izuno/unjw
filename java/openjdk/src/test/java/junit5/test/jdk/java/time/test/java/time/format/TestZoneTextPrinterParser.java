@@ -23,9 +23,9 @@
 
 package test.java.time.format;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.text.DateFormatSymbols;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -125,7 +125,7 @@ public class TestZoneTextPrinterParser extends AbstractTestPrinterParser {
             System.out.printf("[%-5s, %5s] :[%s]%n", locale.toString(), style.toString(),result);
             System.out.printf(" %5s, %5s  :[%s] %s%n", "", "", expected, zone);
         }
-        assertEquals(result, expected);
+        ValueAssertions.assertValueEquals(result, expected);
     }
 
     @org.junit.jupiter.api.Test
@@ -195,7 +195,7 @@ public class TestZoneTextPrinterParser extends AbstractTestPrinterParser {
                           style == TextStyle.FULL ? " full" :"short",
                           text, ret, expected);
 
-        assertEquals(ret, expected);
+        ValueAssertions.assertValueEquals(ret, expected);
 
     }
 
@@ -273,15 +273,15 @@ public class TestZoneTextPrinterParser extends AbstractTestPrinterParser {
     @org.junit.jupiter.params.provider.MethodSource("data_roundTripAtOverlap")
     public void test_roundTripAtOverlap(String pattern, String input) {
         var dtf = DateTimeFormatter.ofPattern(pattern, Locale.US);
-        assertEquals(dtf.format(ZonedDateTime.parse(input, dtf)), input);
+        ValueAssertions.assertValueEquals(dtf.format(ZonedDateTime.parse(input, dtf)), input);
         var lc = input.toLowerCase(Locale.ROOT);
         try {
             ZonedDateTime.parse(lc, dtf);
-            fail("Should throw DateTimeParseException");
+            Assertions.fail("Should throw DateTimeParseException");
         } catch (DateTimeParseException ignore) {}
 
         dtf = new DateTimeFormatterBuilder().parseCaseInsensitive().appendPattern(pattern).toFormatter(Locale.US);
-        assertEquals(dtf.format(ZonedDateTime.parse(input, dtf)), input);
-        assertEquals(dtf.format(ZonedDateTime.parse(lc, dtf)), input);
+        ValueAssertions.assertValueEquals(dtf.format(ZonedDateTime.parse(input, dtf)), input);
+        ValueAssertions.assertValueEquals(dtf.format(ZonedDateTime.parse(lc, dtf)), input);
     }
 }

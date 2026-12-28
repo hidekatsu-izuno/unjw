@@ -22,6 +22,8 @@
  */
 package dom;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -30,7 +32,6 @@ import java.net.ProxySelector;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
-import org.testng.Assert;
 
 
 
@@ -138,33 +139,33 @@ public class DOMFeatureTest {
         switch (caseNo) {
             case 1:
                 // The DOM tree should contain just the Text node
-                Assert.assertTrue(nl.item(0) instanceof Text);
-                Assert.assertEquals(nl.item(0).getNodeValue(), expectedText);
-                Assert.assertEquals(nl.getLength(), n);
+                Assertions.assertTrue(nl.item(0) instanceof Text);
+                ValueAssertions.assertValueEquals(nl.item(0).getNodeValue(), expectedText);
+                ValueAssertions.assertValueEquals(nl.getLength(), n);
                 break;
             case 2:
                 // The DOM tree contains the Text node and an Element (chapter)
-                Assert.assertTrue(nl.item(0) instanceof Text);
-                Assert.assertEquals(nl.item(0).getNodeValue(), expectedText);
-                Assert.assertTrue(nl.item(1) instanceof Element);
-                Assert.assertEquals(nl.item(1).getNodeName(), expectedElement);
-                Assert.assertEquals(nl.getLength(), n);
+                Assertions.assertTrue(nl.item(0) instanceof Text);
+                ValueAssertions.assertValueEquals(nl.item(0).getNodeValue(), expectedText);
+                Assertions.assertTrue(nl.item(1) instanceof Element);
+                ValueAssertions.assertValueEquals(nl.item(1).getNodeName(), expectedElement);
+                ValueAssertions.assertValueEquals(nl.getLength(), n);
                 break;
             case 3:
                 // The DOM tree contains just the EntityReference node
-                Assert.assertTrue(nl.item(0) instanceof EntityReference);
-                Assert.assertEquals(nl.item(0).getNodeValue(), null);
-                Assert.assertEquals(nl.getLength(), n);
+                Assertions.assertTrue(nl.item(0) instanceof EntityReference);
+                ValueAssertions.assertValueEquals(nl.item(0).getNodeValue(), null);
+                ValueAssertions.assertValueEquals(nl.getLength(), n);
                 break;
             case 4:
                 // The DOM tree contains a EntityReference, Text and an Element
-                Assert.assertTrue(nl.item(0) instanceof EntityReference);
-                Assert.assertEquals(nl.item(0).getNodeValue(), null);
-                Assert.assertTrue(nl.item(1) instanceof Text);
-                Assert.assertEquals(nl.item(1).getNodeValue(), expectedText);
-                Assert.assertTrue(nl.item(2) instanceof Element);
-                Assert.assertEquals(nl.item(2).getNodeName(), expectedElement);
-                Assert.assertEquals(nl.getLength(), n);
+                Assertions.assertTrue(nl.item(0) instanceof EntityReference);
+                ValueAssertions.assertValueEquals(nl.item(0).getNodeValue(), null);
+                Assertions.assertTrue(nl.item(1) instanceof Text);
+                ValueAssertions.assertValueEquals(nl.item(1).getNodeValue(), expectedText);
+                Assertions.assertTrue(nl.item(2) instanceof Element);
+                ValueAssertions.assertValueEquals(nl.item(2).getNodeName(), expectedElement);
+                ValueAssertions.assertValueEquals(nl.getLength(), n);
                 break;
         }
     }
@@ -181,7 +182,7 @@ public class DOMFeatureTest {
     @org.junit.jupiter.params.provider.MethodSource("getData1")
     public void testEntityExpansion1(boolean feature, String xml)
             throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(java.net.UnknownHostException.class, () -> {
+        Assertions.assertThrows(java.net.UnknownHostException.class, () -> {
             final Document doc = getDocument(feature, xml);
             final Element e = (Element) doc.getElementsByTagName("title").item(0);
             final NodeList nl = e.getChildNodes();

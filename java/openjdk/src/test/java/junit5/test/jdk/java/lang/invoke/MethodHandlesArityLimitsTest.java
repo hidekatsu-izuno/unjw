@@ -28,7 +28,7 @@
 
 package test.java.lang.invoke;
 
-import org.junit.*;
+import org.junit.jupiter.api.*;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodHandle;
@@ -39,7 +39,6 @@ import java.util.List;
 
 import java.util.stream.IntStream;
 
-import static org.junit.Assert.*;
 
 public class MethodHandlesArityLimitsTest {
 

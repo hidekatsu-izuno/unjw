@@ -23,11 +23,11 @@
 
 package compiler.vectorapi;
 
+import openjdk.ValueAssertions;
 import jdk.incubator.vector.ByteVector;
 import jdk.incubator.vector.VectorSpecies;
 import jdk.incubator.vector.VectorShuffle;
 
-import org.testng.Assert;
 
 
 
@@ -90,7 +90,7 @@ public class TestVectorShuffleIotaByte {
         for (int ic = 0; ic < INVOC_COUNT; ic++) {
             testShuffleIota_64();
         }
-        Assert.assertEquals(ab_64, expected_64);
+        ValueAssertions.assertValueEquals(ab_64, expected_64);
     }
 
     @org.junit.jupiter.api.Test
@@ -98,7 +98,7 @@ public class TestVectorShuffleIotaByte {
         for (int ic = 0; ic < INVOC_COUNT; ic++) {
             testShuffleIota_128();
         }
-        Assert.assertEquals(ab_128, expected_128);
+        ValueAssertions.assertValueEquals(ab_128, expected_128);
     }
 
     @org.junit.jupiter.api.Test
@@ -106,7 +106,7 @@ public class TestVectorShuffleIotaByte {
         for (int ic = 0; ic < INVOC_COUNT; ic++) {
             testShuffleIota_256();
         }
-        Assert.assertEquals(ab_256, expected_256);
+        ValueAssertions.assertValueEquals(ab_256, expected_256);
     }
 
     @org.junit.jupiter.api.Test
@@ -114,6 +114,6 @@ public class TestVectorShuffleIotaByte {
         for (int ic = 0; ic < INVOC_COUNT; ic++) {
             testShuffleIota_512();
         }
-        Assert.assertEquals(ab_512, expected_512);
+        ValueAssertions.assertValueEquals(ab_512, expected_512);
     }
 }

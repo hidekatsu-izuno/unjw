@@ -33,20 +33,14 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicIntegerArray;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 public class AtomicIntegerArrayTest extends JSR166TestCase {
 
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-    public static Test suite() {
-        return new TestSuite(AtomicIntegerArrayTest.class);
-    }
 
     /**
      * constructor creates array of given size with all elements zero

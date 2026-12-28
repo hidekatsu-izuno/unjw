@@ -22,6 +22,7 @@
  */
 package test.rowset;
 
+import org.junit.jupiter.api.Assertions;
 import com.sun.rowset.RowSetFactoryImpl;
 import java.io.File;
 import java.net.URL;
@@ -29,7 +30,6 @@ import java.net.URLClassLoader;
 import java.sql.SQLException;
 import javax.sql.rowset.RowSetFactory;
 import javax.sql.rowset.RowSetProvider;
-import static org.testng.Assert.*;
 
 
 
@@ -124,7 +124,7 @@ public class RowSetProviderTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test03() throws SQLException {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             System.setProperty("javax.sql.rowset.RowSetFactory",
                     "invalid.RowSetFactoryImpl");
             RowSetFactory rsf = RowSetProvider.newFactory();
@@ -150,7 +150,7 @@ public class RowSetProviderTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test05() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             File f = new File(jarPath + "badFactory");
             URLClassLoader loader = new URLClassLoader(new URL[]{
                 new URL(f.toURI().toString())}, getClass().getClassLoader());
@@ -164,13 +164,13 @@ public class RowSetProviderTests extends BaseTest {
      * RowSetProvider.newFactory() is correct
      */
     private void validateProvider(RowSetFactory rsf, String implName) {
-        assertNotNull(rsf, "RowSetFactory should not be null");
+        Assertions.assertNotNull(rsf, "RowSetFactory should not be null");
         switch (implName) {
             case DEFFAULT_FACTORY_CLASSNAME:
-                assertTrue(rsf instanceof RowSetFactoryImpl);
+                Assertions.assertTrue(rsf instanceof RowSetFactoryImpl);
                 break;
             case STUB_FACTORY_CLASSNAME:
-                assertTrue(rsf instanceof StubRowSetFactory);
+                Assertions.assertTrue(rsf instanceof StubRowSetFactory);
                 break;
             default:
         }

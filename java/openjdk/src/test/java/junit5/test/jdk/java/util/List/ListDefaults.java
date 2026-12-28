@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -37,10 +39,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.util.ConcurrentModificationException;
 import java.util.function.Consumer;
@@ -135,20 +133,20 @@ public class ListDefaults {
     public void testProvidedWithNull(final List<Integer> list) {
         try {
             list.forEach(null);
-            fail("expected NPE not thrown");
+            Assertions.fail("expected NPE not thrown");
         } catch (NullPointerException npe) {}
         try {
             list.replaceAll(null);
-            fail("expected NPE not thrown");
+            Assertions.fail("expected NPE not thrown");
         } catch (NullPointerException npe) {}
         try {
             list.removeIf(null);
-            fail("expected NPE not thrown");
+            Assertions.fail("expected NPE not thrown");
         } catch (NullPointerException npe) {}
         try {
             list.sort(null);
         } catch (Throwable t) {
-            fail("Exception not expected: " + t);
+            Assertions.fail("Exception not expected: " + t);
         }
     }
 
@@ -162,7 +160,7 @@ public class ListDefaults {
 
             try {
                 list.forEach(null);
-                fail("expected NPE not thrown");
+                Assertions.fail("expected NPE not thrown");
             } catch (NullPointerException npe) {}
             CollectionAsserts.assertContents(list, original);
 
@@ -175,9 +173,9 @@ public class ListDefaults {
                 final List<Integer> subList = original.subList(SUBLIST_FROM, SUBLIST_TO);
                 final List<Integer> actualSubList = new LinkedList<>();
                 subList.forEach(actualSubList::add);
-                assertEquals(actualSubList.size(), SUBLIST_SIZE);
+                ValueAssertions.assertValueEquals(actualSubList.size(), SUBLIST_SIZE);
                 for (int i = 0; i < SUBLIST_SIZE; i++) {
-                    assertEquals(actualSubList.get(i), original.get(i + SUBLIST_FROM));
+                    ValueAssertions.assertValueEquals(actualSubList.get(i), original.get(i + SUBLIST_FROM));
                 }
             }
 
@@ -199,7 +197,7 @@ public class ListDefaults {
 
             try {
                 list.removeIf(null);
-                fail("expected NPE not thrown");
+                Assertions.fail("expected NPE not thrown");
             } catch (NullPointerException npe) {}
             CollectionAsserts.assertContents(list, original);
 
@@ -214,15 +212,15 @@ public class ListDefaults {
             final List<Integer> list = test.collection;
             list.removeIf(pOdd);
             for (int i : list) {
-                assertTrue((i % 2) == 0);
+                Assertions.assertTrue((i % 2) == 0);
             }
             for (int i : original) {
                 if (i % 2 == 0) {
-                    assertTrue(list.contains(i));
+                    Assertions.assertTrue(list.contains(i));
                 }
             }
             list.removeIf(pEven);
-            assertTrue(list.isEmpty());
+            Assertions.assertTrue(list.isEmpty());
         }
 
         for (final CollectionSupplier.TestCase<List<Integer>> test : supplier.get()) {
@@ -235,17 +233,17 @@ public class ListDefaults {
                 listCopy.removeAll(subList);
                 subList.removeIf(pOdd);
                 for (int i : subList) {
-                    assertTrue((i % 2) == 0);
+                    Assertions.assertTrue((i % 2) == 0);
                 }
                 for (int i : subListCopy) {
                     if (i % 2 == 0) {
-                        assertTrue(subList.contains(i));
+                        Assertions.assertTrue(subList.contains(i));
                     } else {
-                        assertFalse(subList.contains(i));
+                        Assertions.assertFalse(subList.contains(i));
                     }
                 }
                 subList.removeIf(pEven);
-                assertTrue(subList.isEmpty());
+                Assertions.assertTrue(subList.isEmpty());
                 // elements outside the view should remain
                 CollectionAsserts.assertContents(list, listCopy);
             }
@@ -257,13 +255,13 @@ public class ListDefaults {
                 final List<Integer> copy = new ArrayList<>(l);
                 l.removeIf(pOdd);
                 for (int i : l) {
-                    assertTrue((i % 2) == 0);
+                    Assertions.assertTrue((i % 2) == 0);
                 }
                 for (int i : copy) {
                     if (i % 2 == 0) {
-                        assertTrue(l.contains(i));
+                        Assertions.assertTrue(l.contains(i));
                     } else {
-                        assertFalse(l.contains(i));
+                        Assertions.assertFalse(l.contains(i));
                     }
                 }
             });
@@ -288,13 +286,13 @@ public class ListDefaults {
 
             try {
                 list.replaceAll(null);
-                fail("expected NPE not thrown");
+                Assertions.fail("expected NPE not thrown");
             } catch (NullPointerException npe) {}
             CollectionAsserts.assertContents(list, original);
 
             list.replaceAll(x -> scale * x);
             for (int i = 0; i < original.size(); i++) {
-                assertTrue(list.get(i) == (scale * original.get(i)), "mismatch at index " + i);
+                Assertions.assertTrue(list.get(i) == (scale * original.get(i)), "mismatch at index " + i);
             }
 
             if (original.size() > SUBLIST_SIZE) {
@@ -302,17 +300,17 @@ public class ListDefaults {
                 subList.replaceAll(x -> x + 1);
                 // verify elements in view [from, to) were replaced
                 for (int i = 0; i < SUBLIST_SIZE; i++) {
-                    assertTrue(subList.get(i) == ((scale * original.get(i + SUBLIST_FROM)) + 1),
+                    Assertions.assertTrue(subList.get(i) == ((scale * original.get(i + SUBLIST_FROM)) + 1),
                             "mismatch at sublist index " + i);
                 }
                 // verify that elements [0, from) remain unmodified
                 for (int i = 0; i < SUBLIST_FROM; i++) {
-                    assertTrue(list.get(i) == (scale * original.get(i)),
+                    Assertions.assertTrue(list.get(i) == (scale * original.get(i)),
                             "mismatch at original index " + i);
                 }
                 // verify that elements [to, size) remain unmodified
                 for (int i = SUBLIST_TO; i < list.size(); i++) {
-                    assertTrue(list.get(i) == (scale * original.get(i)),
+                    Assertions.assertTrue(list.get(i) == (scale * original.get(i)),
                             "mismatch at original index " + i);
                 }
             }
@@ -325,7 +323,7 @@ public class ListDefaults {
                 final int offset = 5;
                 l.replaceAll(x -> offset + x);
                 for (int i = 0; i < copy.size(); i++) {
-                    assertTrue(l.get(i) == (offset + copy.get(i)), "mismatch at index " + i);
+                    Assertions.assertTrue(l.get(i) == (offset + copy.get(i)), "mismatch at index " + i);
                 }
             });
         }
@@ -377,7 +375,7 @@ public class ListDefaults {
             int minBitCount = 0;
             for (final Integer i : list) {
                 int bitCount = Integer.bitCount(i);
-                assertTrue(bitCount >= minBitCount);
+                Assertions.assertTrue(bitCount >= minBitCount);
                 minBitCount = bitCount;
             }
 
@@ -394,7 +392,7 @@ public class ListDefaults {
             CollectionSupplier.shuffle(incomparables);
             incomparables.sort(ATOMIC_INTEGER_COMPARATOR);
             for (int i = 0; i < test.expected.size(); i++) {
-                assertEquals(i, incomparables.get(i).intValue());
+                ValueAssertions.assertValueEquals(i, incomparables.get(i).intValue());
             }
 
 
@@ -406,12 +404,12 @@ public class ListDefaults {
                 CollectionAsserts.assertSorted(subList, Comparator.naturalOrder());
                 // verify that elements [0, from) remain unmodified
                 for (int i = 0; i < SUBLIST_FROM; i++) {
-                    assertTrue(list.get(i) == copy.get(i),
+                    Assertions.assertTrue(list.get(i) == copy.get(i),
                             "mismatch at index " + i);
                 }
                 // verify that elements [to, size) remain unmodified
                 for (int i = SUBLIST_TO; i < list.size(); i++) {
-                    assertTrue(list.get(i) == copy.get(i),
+                    Assertions.assertTrue(list.get(i) == copy.get(i),
                             "mismatch at index " + i);
                 }
             }
@@ -445,7 +443,7 @@ public class ListDefaults {
                 gotException = true;
             }
             if (!gotException) {
-                fail("expected CME was not thrown from " + test);
+                Assertions.fail("expected CME was not thrown from " + test);
             }
         }
     }
@@ -468,7 +466,7 @@ public class ListDefaults {
                 gotException = true;
             }
             if (!gotException) {
-                fail("expected CME was not thrown from " + test);
+                Assertions.fail("expected CME was not thrown from " + test);
             }
         }
     }
@@ -491,7 +489,7 @@ public class ListDefaults {
                 gotException = true;
             }
             if (!gotException) {
-                fail("expected CME was not thrown from " + test);
+                Assertions.fail("expected CME was not thrown from " + test);
             }
         }
     }
@@ -514,7 +512,7 @@ public class ListDefaults {
                 gotException = true;
             }
             if (!gotException) {
-                fail("expected CME was not thrown from " + test);
+                Assertions.fail("expected CME was not thrown from " + test);
             }
         }
     }
@@ -538,11 +536,11 @@ public class ListDefaults {
     @org.junit.jupiter.params.provider.MethodSource("intListCases")
     public void testRemoveIfFromSlice(final List<Integer> list) {
         final List<Integer> sublist = list.subList(3, 6);
-        assertTrue(sublist.removeIf(x -> x == 4));
+        Assertions.assertTrue(sublist.removeIf(x -> x == 4));
         CollectionAsserts.assertContents(list, SLICED_EXPECTED);
 
         final List<Integer> sublist2 = list.subList(2, 5);
-        assertTrue(sublist2.removeIf(x -> x == 3));
+        Assertions.assertTrue(sublist2.removeIf(x -> x == 3));
         CollectionAsserts.assertContents(list, SLICED_EXPECTED2);
     }
 }

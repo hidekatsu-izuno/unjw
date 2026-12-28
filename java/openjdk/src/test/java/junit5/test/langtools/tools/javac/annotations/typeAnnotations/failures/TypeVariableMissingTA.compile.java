@@ -12,6 +12,6 @@ class Compile97653f2faf09Test extends openjdk.CompilerCase {
         useJavacProcess();
         checkCompile(false, null, "DummyProcessor.java");
         checkCompile(true, "TypeVariableMissingTA.out", "-XDrawDiagnostics", "TypeVariableMissingTA.java");
-        checkCompile(true, "TypeVariableMissingTA.out", "-XDrawDiagnostics", "-cp", ".", "-processor", "DummyProcessor", "TypeVariableMissingTA.java");
+        checkCompile(true, "TypeVariableMissingTA.out", "-XDrawDiagnostics", "-cp", "${test.classes}", "-processor", "DummyProcessor", "TypeVariableMissingTA.java");
     }
 }

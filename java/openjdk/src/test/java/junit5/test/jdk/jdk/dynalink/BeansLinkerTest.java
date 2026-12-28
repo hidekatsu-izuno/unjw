@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static jdk.dynalink.StandardNamespace.ELEMENT;
 import static jdk.dynalink.StandardNamespace.METHOD;
 import static jdk.dynalink.StandardNamespace.PROPERTY;
@@ -46,7 +48,6 @@ import jdk.dynalink.NoSuchDynamicMethodException;
 import jdk.dynalink.Operation;
 import jdk.dynalink.beans.StaticClass;
 import jdk.dynalink.support.SimpleRelinkableCallSite;
-import org.testng.Assert;
 
 
 /**
@@ -68,32 +69,32 @@ public class BeansLinkerTest {
 
     @org.junit.jupiter.api.Test
     public  void testPublicFieldPropertyUnnamedGetter() {
-        testGetterPermutations(PROPERTY, (op) -> Assert.assertEquals(42, call(op, new Bean1(), "answer")));
+        testGetterPermutations(PROPERTY, (op) -> ValueAssertions.assertValueEquals(42, call(op, new Bean1(), "answer")));
     }
 
     @org.junit.jupiter.api.Test
     public  void testPublicFieldPropertyNamedGetter() {
-        testGetterPermutations(PROPERTY, (op) -> Assert.assertEquals(42, call(op.named("answer"), new Bean1())));
+        testGetterPermutations(PROPERTY, (op) -> ValueAssertions.assertValueEquals(42, call(op.named("answer"), new Bean1())));
     }
 
     @org.junit.jupiter.api.Test
     public  void testGetterPropertyUnnamedGetter() {
-        testGetterPermutations(PROPERTY, (op) -> Assert.assertEquals("bean1", call(op, new Bean1(), "name")));
+        testGetterPermutations(PROPERTY, (op) -> ValueAssertions.assertValueEquals("bean1", call(op, new Bean1(), "name")));
     }
 
     @org.junit.jupiter.api.Test
     public  void testGetterPropertyNamedGetter() {
-        testGetterPermutations(PROPERTY, (op) -> Assert.assertEquals("bean1", call(op.named("name"), new Bean1())));
+        testGetterPermutations(PROPERTY, (op) -> ValueAssertions.assertValueEquals("bean1", call(op.named("name"), new Bean1())));
     }
 
     @org.junit.jupiter.api.Test
     public  void testMethodUnnamedGetter() {
-        testGetterPermutations(METHOD, (op) -> Assert.assertEquals("bar-foo", call(call(op, new Bean1(), "someMethod"), new Bean1(), "bar")));
+        testGetterPermutations(METHOD, (op) -> ValueAssertions.assertValueEquals("bar-foo", call(call(op, new Bean1(), "someMethod"), new Bean1(), "bar")));
     }
 
     @org.junit.jupiter.api.Test
     public  void testMethodNamedGetter() {
-        testGetterPermutations(METHOD, (op) -> Assert.assertEquals("bar-foo", call(call(op.named("someMethod"), new Bean1()), new Bean1(), "bar")));
+        testGetterPermutations(METHOD, (op) -> ValueAssertions.assertValueEquals("bar-foo", call(call(op.named("someMethod"), new Bean1()), new Bean1(), "bar")));
     }
 
     private static final Map<String, String> MAP1 = new HashMap<>();
@@ -103,12 +104,12 @@ public class BeansLinkerTest {
 
     @org.junit.jupiter.api.Test
     public  void testElementUnnamedGetter() {
-        testGetterPermutations(ELEMENT, (op) -> Assert.assertEquals("bar", call(op, MAP1, "foo")));
+        testGetterPermutations(ELEMENT, (op) -> ValueAssertions.assertValueEquals("bar", call(op, MAP1, "foo")));
     }
 
     @org.junit.jupiter.api.Test
     public  void testElementNamedGetter() {
-        testGetterPermutations(ELEMENT, (op) -> Assert.assertEquals("bar", call(op.named("foo"), MAP1)));
+        testGetterPermutations(ELEMENT, (op) -> ValueAssertions.assertValueEquals("bar", call(op.named("foo"), MAP1)));
     }
 
     public static class Bean2 {
@@ -125,7 +126,7 @@ public class BeansLinkerTest {
         testSetterPermutations(PROPERTY, (op) -> {
             final Bean2 bean2 = new Bean2();
             call(op, bean2, "answer", 12);
-            Assert.assertEquals(bean2.answer, 12);
+            ValueAssertions.assertValueEquals(bean2.answer, 12);
         });
     }
 
@@ -134,7 +135,7 @@ public class BeansLinkerTest {
         testSetterPermutations(PROPERTY, (op) -> {
             final Bean2 bean2 = new Bean2();
             call(op.named("answer"), bean2, 14);
-            Assert.assertEquals(bean2.answer, 14);
+            ValueAssertions.assertValueEquals(bean2.answer, 14);
         });
     }
 
@@ -143,7 +144,7 @@ public class BeansLinkerTest {
         testSetterPermutations(PROPERTY, (op) -> {
             final Bean2 bean2 = new Bean2();
             call(op, bean2, "name", "boo");
-            Assert.assertEquals(bean2.name, "boo");
+            ValueAssertions.assertValueEquals(bean2.name, "boo");
         });
     }
 
@@ -152,7 +153,7 @@ public class BeansLinkerTest {
         testSetterPermutations(PROPERTY, (op) -> {
             final Bean2 bean2 = new Bean2();
             call(op.named("name"), bean2, "blah");
-            Assert.assertEquals(bean2.name, "blah");
+            ValueAssertions.assertValueEquals(bean2.name, "blah");
         });
     }
 
@@ -162,14 +163,14 @@ public class BeansLinkerTest {
     public  void testUnnamedElementAndPropertyGetter() {
         final Map<String, Object> map = new HashMap<>();
         map.put("empty", true);
-        testGetterPermutations(GET_ELEMENT_THEN_PROPERTY_PATTERN, 4, (op) -> Assert.assertEquals(true, call(op, map, "empty")));
+        testGetterPermutations(GET_ELEMENT_THEN_PROPERTY_PATTERN, 4, (op) -> ValueAssertions.assertValueEquals(true, call(op, map, "empty")));
     }
 
     @org.junit.jupiter.api.Test
     public  void testNamedElementAndPropertyGetter() {
         final Map<String, Object> map = new HashMap<>();
         map.put("empty", true);
-        testGetterPermutations(GET_ELEMENT_THEN_PROPERTY_PATTERN, 4, (op) -> Assert.assertEquals(true, call(op.named("empty"), map)));
+        testGetterPermutations(GET_ELEMENT_THEN_PROPERTY_PATTERN, 4, (op) -> ValueAssertions.assertValueEquals(true, call(op.named("empty"), map)));
     }
 
     private static final Pattern GET_PROPERTY_THEN_ELEMENT_PATTERN = Pattern.compile(".*PROPERTY.*ELEMENT.*");
@@ -178,14 +179,14 @@ public class BeansLinkerTest {
     public  void testUnnamedPropertyAndElementGetter() {
         final Map<String, Object> map = new HashMap<>();
         map.put("empty", true);
-        testGetterPermutations(GET_PROPERTY_THEN_ELEMENT_PATTERN, 4, (op) -> Assert.assertEquals(false, call(op, map, "empty")));
+        testGetterPermutations(GET_PROPERTY_THEN_ELEMENT_PATTERN, 4, (op) -> ValueAssertions.assertValueEquals(false, call(op, map, "empty")));
     }
 
     @org.junit.jupiter.api.Test
     public  void testNamedPropertyAndElementGetter() {
         final Map<String, Object> map = new HashMap<>();
         map.put("empty", true);
-        testGetterPermutations(GET_PROPERTY_THEN_ELEMENT_PATTERN, 4, (op) -> Assert.assertEquals(false, call(op.named("empty"), map)));
+        testGetterPermutations(GET_PROPERTY_THEN_ELEMENT_PATTERN, 4, (op) -> ValueAssertions.assertValueEquals(false, call(op.named("empty"), map)));
     }
 
     public static class MapWithProperty extends HashMap<String, Object> {
@@ -202,12 +203,12 @@ public class BeansLinkerTest {
         map.put("name", "element");
 
         call(SET.withNamespaces(PROPERTY, ELEMENT), map, "name", "property");
-        Assert.assertEquals("property", map.name);
-        Assert.assertEquals("element", map.get("name"));
+        ValueAssertions.assertValueEquals("property", map.name);
+        ValueAssertions.assertValueEquals("element", map.get("name"));
 
         call(SET.withNamespaces(ELEMENT, PROPERTY), map, "name", "element2");
-        Assert.assertEquals("property", map.name);
-        Assert.assertEquals("element2", map.get("name"));
+        ValueAssertions.assertValueEquals("property", map.name);
+        ValueAssertions.assertValueEquals("element2", map.get("name"));
     }
 
     @org.junit.jupiter.api.Test
@@ -220,7 +221,7 @@ public class BeansLinkerTest {
     public  void testMissingMembersAtRunTime() {
         call(GET.withNamespace(ELEMENT), new ArrayList<>(), "foo");
         Stream.of(new HashMap(), new ArrayList(), new Object[0]).forEach((receiver) -> {
-            testPermutations(GETTER_PERMUTATIONS, (op) -> { System.err.println(op + " " + receiver.getClass().getName()); Assert.assertNull(call(op, receiver, "foo"));});
+            testPermutations(GETTER_PERMUTATIONS, (op) -> { System.err.println(op + " " + receiver.getClass().getName()); Assertions.assertNull(call(op, receiver, "foo"));});
             // No assertion for the setter; we just expect it to silently succeed
             testPermutations(SETTER_PERMUTATIONS, (op) -> call(op, receiver, "foo", "newValue"));
         });
@@ -237,18 +238,18 @@ public class BeansLinkerTest {
     @org.junit.jupiter.api.Test
     public  void testInnerClassGetter() {
         Object inner1 = call(GET.withNamespace(PROPERTY), StaticClass.forClass(A.class), "Inner");
-        Assert.assertTrue(inner1 instanceof StaticClass);
-        Assert.assertEquals(A.Inner.class, ((StaticClass) inner1).getRepresentedClass());
+        Assertions.assertTrue(inner1 instanceof StaticClass);
+        ValueAssertions.assertValueEquals(A.Inner.class, ((StaticClass) inner1).getRepresentedClass());
 
         Object inner2 = call(GET.withNamespace(PROPERTY), StaticClass.forClass(B.class), "Inner");
-        Assert.assertTrue(inner2 instanceof StaticClass);
-        Assert.assertEquals(B.Inner.class, ((StaticClass) inner2).getRepresentedClass());
+        Assertions.assertTrue(inner2 instanceof StaticClass);
+        ValueAssertions.assertValueEquals(B.Inner.class, ((StaticClass) inner2).getRepresentedClass());
     }
 
     private static void expectNoSuchDynamicMethodException(final Runnable r) {
         try {
             r.run();
-            Assert.fail("Should've thrown NoSuchDynamicMethodException");
+            Assertions.fail("Should've thrown NoSuchDynamicMethodException");
         } catch(final NoSuchDynamicMethodException e) {
         }
     }
@@ -293,7 +294,7 @@ public class BeansLinkerTest {
     private static void testPermutationsWithFilter(final NamespaceOperation[] ops, final Predicate<NamespaceOperation> filter, final int expectedCount, final Consumer<NamespaceOperation> test) {
         final int[] counter = new int[1];
         Stream.of(ops).filter(filter).forEach((op)-> { counter[0]++; test.accept(op); });
-        Assert.assertEquals(counter[0], expectedCount);
+        ValueAssertions.assertValueEquals(counter[0], expectedCount);
     }
 
     private static void testGetterPermutations(final Namespace requiredNamespace, final Consumer<NamespaceOperation> test) {

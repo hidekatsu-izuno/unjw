@@ -31,7 +31,6 @@ import org.jboss.shrinkwrap.api.spec.JavaArchive;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import com.sun.ts.lib.harness.Status;
 
 import tck.arquillian.porting.lib.spi.TestArchiveProcessor;
 import tck.arquillian.protocol.common.TargetVehicle;
@@ -80,11 +79,6 @@ public class fetchprofileAppClient_Test extends fetchprofile_Test implements Ser
 		return ear;
 	};
 	
-	public static void main(String[] args) {
-		fetchprofileAppClient_Test theTests = new fetchprofileAppClient_Test();
-		Status s = theTests.run(args, System.out, System.err);
-		s.exit();
-	}
 
 	/*
 	 * @testName: test1

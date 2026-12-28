@@ -28,6 +28,8 @@
  * @run testng BasicRecordSer
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.Externalizable;
@@ -44,10 +46,6 @@ import java.math.BigInteger;
 import static java.lang.String.format;
 import static java.lang.System.out;
 import static java.net.InetAddress.getLoopbackAddress;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
-import static org.testng.Assert.fail;
 
 /**
  * Basic test that serializes and deserializes a number of simple records.
@@ -89,10 +87,10 @@ public class BasicRecordSer {
 
     interface ThrowingExternalizable extends Externalizable {
         default void writeExternal(ObjectOutput out) {
-            fail("should not reach here");
+            Assertions.fail("should not reach here");
         }
         default void readExternal(ObjectInput in) {
-            fail("should not reach here");
+            Assertions.fail("should not reach here");
         }
     }
 
@@ -129,8 +127,8 @@ public class BasicRecordSer {
         out.println("serializing : " + objToSerialize);
         var objDeserialized = serializeDeserialize(objToSerialize);
         out.println("deserialized: " + objDeserialized);
-        assertEquals(objToSerialize, objDeserialized);
-        assertEquals(objDeserialized, objToSerialize);
+        ValueAssertions.assertValueEquals(objToSerialize, objDeserialized);
+        ValueAssertions.assertValueEquals(objDeserialized, objToSerialize);
     }
 
     /** Tests serializing and deserializing of local records. */
@@ -143,8 +141,8 @@ public class BasicRecordSer {
         out.println("serializing : " + objToSerialize);
         var objDeserialized = serializeDeserialize(objToSerialize);
         out.println("deserialized: " + objDeserialized);
-        assertEquals(objToSerialize, objDeserialized);
-        assertEquals(objDeserialized, objToSerialize);
+        ValueAssertions.assertValueEquals(objToSerialize, objDeserialized);
+        ValueAssertions.assertValueEquals(objDeserialized, objToSerialize);
     }
 
     /** Tests back references of Serializable record objects in the stream. */
@@ -156,11 +154,11 @@ public class BasicRecordSer {
         out.println("serializing : " + objToSerialize);
         Foo[] objDeserialized = (Foo[])serializeDeserialize(objToSerialize);
         out.println("deserialized: " + objDeserialized);
-        assertEquals(objToSerialize, objDeserialized);
-        assertEquals(objDeserialized, objToSerialize);
+        ValueAssertions.assertValueEquals(objToSerialize, objDeserialized);
+        ValueAssertions.assertValueEquals(objDeserialized, objToSerialize);
 
         for (Foo f : objDeserialized)
-            assertTrue(objDeserialized[0] == f);
+            Assertions.assertTrue(objDeserialized[0] == f);
     }
 
     /** Tests back references of Externalizable record objects in the stream. */
@@ -173,12 +171,12 @@ public class BasicRecordSer {
         out.println("serializing : " + objToSerialize);
         Wobble[] objDeserialized = (Wobble[])serializeDeserialize(objToSerialize);
         out.println("deserialized: " + objDeserialized);
-        assertEquals(objToSerialize, objDeserialized);
-        assertEquals(objDeserialized, objToSerialize);
+        ValueAssertions.assertValueEquals(objToSerialize, objDeserialized);
+        ValueAssertions.assertValueEquals(objDeserialized, objToSerialize);
 
         for (Wobble w : objDeserialized) {
-            assertTrue(objDeserialized[0] == w);
-            assertTrue(objDeserialized[0].foo() == w.foo());
+            Assertions.assertTrue(objDeserialized[0] == w);
+            Assertions.assertTrue(objDeserialized[0].foo() == w.foo());
         }
     }
 
@@ -216,7 +214,7 @@ public class BasicRecordSer {
     public void testNotSerializable(Object objToSerialize) throws Exception {
         out.println("\n---");
         out.println("serializing : " + objToSerialize);
-        NotSerializableException expected = expectThrows(NSE, () -> serialize(objToSerialize));
+        NotSerializableException expected = Assertions.assertThrows(NSE, () -> serialize(objToSerialize));
         out.println("caught expected NSE:" + expected);
 
     }
@@ -238,9 +236,9 @@ public class BasicRecordSer {
         out.println("serializing : " + objToSerialize);
         var objDeserialized = serializeDeserialize(objToSerialize);
         out.println("deserialized: " + objDeserialized);
-        assertEquals(objToSerialize, objDeserialized);
-        assertEquals(objDeserialized, objToSerialize);
-        assertEquals(e_ctrInvocationCount, 1);
+        ValueAssertions.assertValueEquals(objToSerialize, objDeserialized);
+        ValueAssertions.assertValueEquals(objDeserialized, objToSerialize);
+        ValueAssertions.assertValueEquals(e_ctrInvocationCount, 1);
     }
 
     // ---
@@ -261,9 +259,9 @@ public class BasicRecordSer {
         var objToSerialize = new G();
         g_ctrInvocationCount = 0;  // reset
         out.println("serializing : " + objToSerialize);
-        NotSerializableException expected = expectThrows(NSE, () -> serialize(objToSerialize));
+        NotSerializableException expected = Assertions.assertThrows(NSE, () -> serialize(objToSerialize));
         out.println("caught expected NSE:" + expected);
-        assertEquals(g_ctrInvocationCount, 0);
+        ValueAssertions.assertValueEquals(g_ctrInvocationCount, 0);
     }
 
     // --- infra

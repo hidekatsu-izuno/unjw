@@ -33,19 +33,13 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicLongArray;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 public class AtomicLongArrayTest extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-    public static Test suite() {
-        return new TestSuite(AtomicLongArrayTest.class);
-    }
 
     /**
      * constructor creates array of given size with all elements zero

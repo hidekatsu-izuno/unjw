@@ -24,7 +24,6 @@ import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.lib.harness.Fault;
 import com.sun.ts.tests.common.base.ServiceEETest;
 import com.sun.ts.lib.harness.SetupException;
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.vehicle.EmptyVehicleRunner;
 import com.sun.ts.tests.common.vehicle.VehicleClient;
 import com.sun.ts.tests.common.vehicle.VehicleRunnable;
@@ -82,11 +81,6 @@ public class AdaptersCustomizationCDIEjbTest extends AdaptersCustomizationCDITes
 
     private final Jsonb jsonb = JsonbBuilder.create();
 
-    public static void main(String[] args) {
-        AdaptersCustomizationCDIEjbTest t = new AdaptersCustomizationCDIEjbTest();
-        Status s = t.run(args, System.out, System.err);
-        s.exit();
-    }
 
     private static final Logger logger = System.getLogger(AdaptersCustomizationCDIEjbTest.class.getName());
 

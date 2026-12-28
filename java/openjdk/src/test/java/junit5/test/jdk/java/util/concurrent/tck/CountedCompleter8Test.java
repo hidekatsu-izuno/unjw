@@ -32,24 +32,16 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.concurrent.CountedCompleter;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 public class CountedCompleter8Test extends JSR166TestCase {
-
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-
-    public static Test suite() {
-        return new TestSuite(CountedCompleter8Test.class);
-    }
 
     /** CountedCompleter class javadoc code sample, version 1. */
     public static <E> void forEach1(E[] array, Consumer<E> action) {

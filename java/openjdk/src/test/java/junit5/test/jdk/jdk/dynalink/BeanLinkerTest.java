@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static jdk.dynalink.StandardNamespace.ELEMENT;
 import static jdk.dynalink.StandardNamespace.METHOD;
 import static jdk.dynalink.StandardNamespace.PROPERTY;
@@ -48,7 +50,6 @@ import jdk.dynalink.Operation;
 import jdk.dynalink.beans.BeansLinker;
 import jdk.dynalink.beans.StaticClass;
 import jdk.dynalink.support.SimpleRelinkableCallSite;
-import org.testng.Assert;
 
 
 
@@ -101,7 +102,7 @@ public class BeanLinkerTest {
             return MethodHandles.lookup().findStatic(BeanLinkerTest.class, name,
                     MethodType.methodType(Object.class, Object.class, Object.class));
         } catch (NoSuchMethodException | IllegalAccessException e) {
-            Assert.fail("Unexpected exception", e);
+            Assertions.fail("Unexpected exception", e);
             return null;
         }
     }
@@ -132,7 +133,7 @@ public class BeanLinkerTest {
             }
 
             final Object receiver = req.getReceiver();
-            Assert.assertNotNull(receiver);
+            Assertions.assertNotNull(receiver);
 
             final Class<?> clazz = receiver.getClass();
             final MethodHandle throwerHandle;
@@ -143,7 +144,7 @@ public class BeanLinkerTest {
             } else if (Map.class.isAssignableFrom(clazz)) {
                 return null;
             } else {
-                Assert.fail("Unexpected receiver type " + clazz.getName());
+                Assertions.fail("Unexpected receiver type " + clazz.getName());
                 return null;
             }
 
@@ -182,8 +183,8 @@ public class BeanLinkerTest {
     public void getPropertyTest(final boolean publicLookup) throws Throwable {
         final MethodType mt = MethodType.methodType(Object.class, Object.class, String.class);
         final CallSite cs = createCallSite(publicLookup, GET_PROPERTY, mt);
-        Assert.assertEquals(cs.getTarget().invoke(new Object(), "class"), Object.class);
-        Assert.assertEquals(cs.getTarget().invoke(new Date(), "class"), Date.class);
+        ValueAssertions.assertValueEquals(cs.getTarget().invoke(new Object(), "class"), Object.class);
+        ValueAssertions.assertValueEquals(cs.getTarget().invoke(new Date(), "class"), Date.class);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -191,7 +192,7 @@ public class BeanLinkerTest {
     public void getPropertyNegativeTest(final boolean publicLookup) throws Throwable {
         final MethodType mt = MethodType.methodType(Object.class, Object.class, String.class);
         final CallSite cs = createCallSite(publicLookup, GET_PROPERTY, mt);
-        Assert.assertNull(cs.getTarget().invoke(new Object(), "DOES_NOT_EXIST"));
+        Assertions.assertNull(cs.getTarget().invoke(new Object(), "DOES_NOT_EXIST"));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -199,8 +200,8 @@ public class BeanLinkerTest {
     public void getPropertyTest2(final boolean publicLookup) throws Throwable {
         final MethodType mt = MethodType.methodType(Object.class, Object.class);
         final CallSite cs = createCallSite(publicLookup, GET_PROPERTY, "class", mt);
-        Assert.assertEquals(cs.getTarget().invoke(new Object()), Object.class);
-        Assert.assertEquals(cs.getTarget().invoke(new Date()), Date.class);
+        ValueAssertions.assertValueEquals(cs.getTarget().invoke(new Object()), Object.class);
+        ValueAssertions.assertValueEquals(cs.getTarget().invoke(new Date()), Date.class);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -213,7 +214,7 @@ public class BeanLinkerTest {
             cs.getTarget().invoke(new Object());
             throw new RuntimeException("Expected NoSuchDynamicMethodException");
         } catch (final Throwable th) {
-            Assert.assertTrue(th instanceof NoSuchDynamicMethodException);
+            Assertions.assertTrue(th instanceof NoSuchDynamicMethodException);
         }
     }
 
@@ -223,8 +224,8 @@ public class BeanLinkerTest {
         final MethodType mt = MethodType.methodType(int.class, Object.class, String.class);
         final CallSite cs = createCallSite(publicLookup, GET_PROPERTY, mt);
 
-        Assert.assertEquals((int) cs.getTarget().invoke(new int[10], "length"), 10);
-        Assert.assertEquals((int) cs.getTarget().invoke(new String[33], "length"), 33);
+        ValueAssertions.assertValueEquals((int) cs.getTarget().invoke(new int[10], "length"), 10);
+        ValueAssertions.assertValueEquals((int) cs.getTarget().invoke(new String[33], "length"), 33);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -234,8 +235,8 @@ public class BeanLinkerTest {
         final CallSite cs = createCallSite(publicLookup, GET_ELEMENT, mt);
 
         final int[] arr = {23, 42};
-        Assert.assertEquals((int) cs.getTarget().invoke(arr, 0), 23);
-        Assert.assertEquals((int) cs.getTarget().invoke(arr, 1), 42);
+        ValueAssertions.assertValueEquals((int) cs.getTarget().invoke(arr, 0), 23);
+        ValueAssertions.assertValueEquals((int) cs.getTarget().invoke(arr, 1), 42);
         try {
             final int x = (int) cs.getTarget().invoke(arr, -1);
             throw new RuntimeException("expected ArrayIndexOutOfBoundsException");
@@ -252,9 +253,9 @@ public class BeanLinkerTest {
         list.add(23);
         list.add(430);
         list.add(-4354);
-        Assert.assertEquals((int) cs.getTarget().invoke(list, 0), (int) list.get(0));
-        Assert.assertEquals((int) cs.getTarget().invoke(list, 1), (int) list.get(1));
-        Assert.assertEquals((int) cs.getTarget().invoke(list, 2), (int) list.get(2));
+        ValueAssertions.assertValueEquals((int) cs.getTarget().invoke(list, 0), (int) list.get(0));
+        ValueAssertions.assertValueEquals((int) cs.getTarget().invoke(list, 1), (int) list.get(1));
+        ValueAssertions.assertValueEquals((int) cs.getTarget().invoke(list, 2), (int) list.get(2));
         try {
             cs.getTarget().invoke(list, -1);
             throw new RuntimeException("expected IndexOutOfBoundsException");
@@ -278,8 +279,8 @@ public class BeanLinkerTest {
         final MethodType mt = MethodType.methodType(int.class, Object.class);
 
         final int[] arr = {23, 42};
-        Assert.assertEquals((int) invokeWithFixedKey(publicLookup, GET_ELEMENT, 0, mt, arr), 23);
-        Assert.assertEquals((int) invokeWithFixedKey(publicLookup, GET_ELEMENT, 1, mt, arr), 42);
+        ValueAssertions.assertValueEquals((int) invokeWithFixedKey(publicLookup, GET_ELEMENT, 0, mt, arr), 23);
+        ValueAssertions.assertValueEquals((int) invokeWithFixedKey(publicLookup, GET_ELEMENT, 1, mt, arr), 42);
         try {
             invokeWithFixedKey(publicLookup, GET_ELEMENT, -1, mt, arr);
             throw new RuntimeException("expected ArrayIndexOutOfBoundsException");
@@ -297,7 +298,7 @@ public class BeanLinkerTest {
         list.add(430);
         list.add(-4354);
         for (int i = 0; i < 3; ++i) {
-            Assert.assertEquals((int) invokeWithFixedKey(publicLookup, GET_ELEMENT, i, mt, list), (int) list.get(i));
+            ValueAssertions.assertValueEquals((int) invokeWithFixedKey(publicLookup, GET_ELEMENT, i, mt, list), (int) list.get(i));
         }
         try {
             invokeWithFixedKey(publicLookup, GET_ELEMENT, -1, mt, list);
@@ -320,9 +321,9 @@ public class BeanLinkerTest {
 
         final int[] arr = {23, 42};
         cs.getTarget().invoke(arr, 0, 0);
-        Assert.assertEquals(arr[0], 0);
+        ValueAssertions.assertValueEquals(arr[0], 0);
         cs.getTarget().invoke(arr, 1, -5);
-        Assert.assertEquals(arr[1], -5);
+        ValueAssertions.assertValueEquals(arr[1], -5);
 
         try {
             cs.getTarget().invoke(arr, -1, 12);
@@ -342,11 +343,11 @@ public class BeanLinkerTest {
         list.add(-4354);
 
         cs.getTarget().invoke(list, 0, -list.get(0));
-        Assert.assertEquals((int) list.get(0), -23);
+        ValueAssertions.assertValueEquals((int) list.get(0), -23);
         cs.getTarget().invoke(list, 1, -430);
-        Assert.assertEquals((int) list.get(1), -430);
+        ValueAssertions.assertValueEquals((int) list.get(1), -430);
         cs.getTarget().invoke(list, 2, 4354);
-        Assert.assertEquals((int) list.get(2), 4354);
+        ValueAssertions.assertValueEquals((int) list.get(2), 4354);
         try {
             cs.getTarget().invoke(list, -1, 343);
             throw new RuntimeException("expected IndexOutOfBoundsException");
@@ -367,9 +368,9 @@ public class BeanLinkerTest {
 
         final int[] arr = {23, 42};
         invokeWithFixedKey(publicLookup, SET_ELEMENT, 0, mt, arr, 0);
-        Assert.assertEquals(arr[0], 0);
+        ValueAssertions.assertValueEquals(arr[0], 0);
         invokeWithFixedKey(publicLookup, SET_ELEMENT, 1, mt, arr, -5);
-        Assert.assertEquals(arr[1], -5);
+        ValueAssertions.assertValueEquals(arr[1], -5);
 
         try {
             invokeWithFixedKey(publicLookup, SET_ELEMENT, -1, mt, arr, 12);
@@ -389,11 +390,11 @@ public class BeanLinkerTest {
         list.add(-4354);
 
         invokeWithFixedKey(publicLookup, SET_ELEMENT, 0, mt, list, -list.get(0));
-        Assert.assertEquals((int) list.get(0), -23);
+        ValueAssertions.assertValueEquals((int) list.get(0), -23);
         invokeWithFixedKey(publicLookup, SET_ELEMENT, 1, mt, list, -430);
-        Assert.assertEquals((int) list.get(1), -430);
+        ValueAssertions.assertValueEquals((int) list.get(1), -430);
         invokeWithFixedKey(publicLookup, SET_ELEMENT, 2, mt, list, 4354);
-        Assert.assertEquals((int) list.get(2), 4354);
+        ValueAssertions.assertValueEquals((int) list.get(2), 4354);
         try {
             invokeWithFixedKey(publicLookup, SET_ELEMENT, -1, mt, list, 343);
             throw new RuntimeException("expected IndexOutOfBoundsException");
@@ -420,7 +421,7 @@ public class BeanLinkerTest {
             throw new RuntimeException(th);
         }
 
-        Assert.assertTrue(obj instanceof Date);
+        Assertions.assertTrue(obj instanceof Date);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -436,8 +437,8 @@ public class BeanLinkerTest {
             throw new RuntimeException(th);
         }
 
-        Assert.assertTrue(obj instanceof StaticClass);
-        Assert.assertEquals(((StaticClass) obj).getRepresentedClass(), Object.class);
+        Assertions.assertTrue(obj instanceof StaticClass);
+        ValueAssertions.assertValueEquals(((StaticClass) obj).getRepresentedClass(), Object.class);
 
         try {
             obj = cs.getTarget().invoke(Date.class);
@@ -445,8 +446,8 @@ public class BeanLinkerTest {
             throw new RuntimeException(th);
         }
 
-        Assert.assertTrue(obj instanceof StaticClass);
-        Assert.assertEquals(((StaticClass) obj).getRepresentedClass(), Date.class);
+        Assertions.assertTrue(obj instanceof StaticClass);
+        ValueAssertions.assertValueEquals(((StaticClass) obj).getRepresentedClass(), Date.class);
 
         try {
             obj = cs.getTarget().invoke(Object[].class);
@@ -454,8 +455,8 @@ public class BeanLinkerTest {
             throw new RuntimeException(th);
         }
 
-        Assert.assertTrue(obj instanceof StaticClass);
-        Assert.assertEquals(((StaticClass) obj).getRepresentedClass(), Object[].class);
+        Assertions.assertTrue(obj instanceof StaticClass);
+        ValueAssertions.assertValueEquals(((StaticClass) obj).getRepresentedClass(), Object[].class);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -472,8 +473,8 @@ public class BeanLinkerTest {
             throw new RuntimeException(th);
         }
 
-        Assert.assertNotNull(method);
-        Assert.assertTrue(BeansLinker.isDynamicMethod(method));
+        Assertions.assertNotNull(method);
+        Assertions.assertTrue(BeansLinker.isDynamicMethod(method));
         Class clz = null;
         try {
             clz = (Class) cs2.getTarget().invoke(method, new Date());
@@ -481,7 +482,7 @@ public class BeanLinkerTest {
             throw new RuntimeException(th);
         }
 
-        Assert.assertEquals(clz, Date.class);
+        ValueAssertions.assertValueEquals(clz, Date.class);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -498,8 +499,8 @@ public class BeanLinkerTest {
             throw new RuntimeException(th);
         }
 
-        Assert.assertNotNull(method);
-        Assert.assertTrue(BeansLinker.isDynamicMethod(method));
+        Assertions.assertNotNull(method);
+        Assertions.assertTrue(BeansLinker.isDynamicMethod(method));
 
         String str = null;
         try {
@@ -507,7 +508,7 @@ public class BeanLinkerTest {
         } catch (final Throwable th) {
             throw new RuntimeException(th);
         }
-        Assert.assertEquals(str, System.getProperty("os.name"));
+        ValueAssertions.assertValueEquals(str, System.getProperty("os.name"));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -519,11 +520,11 @@ public class BeanLinkerTest {
         final List<Integer> list = new ArrayList<>(List.of(23, 430, -4354));
 
         cs.getTarget().invoke(list, 1);
-        Assert.assertEquals(list, List.of(23, -4354));
+        ValueAssertions.assertValueEquals(list, List.of(23, -4354));
         cs.getTarget().invoke(list, 1);
-        Assert.assertEquals(list, List.of(23));
+        ValueAssertions.assertValueEquals(list, List.of(23));
         cs.getTarget().invoke(list, 0);
-        Assert.assertEquals(list, List.of());
+        ValueAssertions.assertValueEquals(list, List.of());
         try {
             cs.getTarget().invoke(list, -1);
             throw new RuntimeException("expected IndexOutOfBoundsException");
@@ -545,11 +546,11 @@ public class BeanLinkerTest {
         final List<Integer> list = new ArrayList<>(List.of(23, 430, -4354));
 
         createCallSite(publicLookup, REMOVE_ELEMENT.named(1), mt).getTarget().invoke(list);
-        Assert.assertEquals(list, List.of(23, -4354));
+        ValueAssertions.assertValueEquals(list, List.of(23, -4354));
         createCallSite(publicLookup, REMOVE_ELEMENT.named(1), mt).getTarget().invoke(list);
-        Assert.assertEquals(list, List.of(23));
+        ValueAssertions.assertValueEquals(list, List.of(23));
         createCallSite(publicLookup, REMOVE_ELEMENT.named(0), mt).getTarget().invoke(list);
-        Assert.assertEquals(list, List.of());
+        ValueAssertions.assertValueEquals(list, List.of());
         try {
             createCallSite(publicLookup, REMOVE_ELEMENT.named(-1), mt).getTarget().invoke(list);
             throw new RuntimeException("expected IndexOutOfBoundsException");
@@ -572,11 +573,11 @@ public class BeanLinkerTest {
         final Map<String, String> map = new HashMap<>(Map.of("k1", "v1", "k2", "v2", "k3", "v3"));
 
         cs.getTarget().invoke(map, "k2");
-        Assert.assertEquals(map, Map.of("k1", "v1", "k3", "v3"));
+        ValueAssertions.assertValueEquals(map, Map.of("k1", "v1", "k3", "v3"));
         cs.getTarget().invoke(map, "k4");
-        Assert.assertEquals(map, Map.of("k1", "v1", "k3", "v3"));
+        ValueAssertions.assertValueEquals(map, Map.of("k1", "v1", "k3", "v3"));
         cs.getTarget().invoke(map, "k1");
-        Assert.assertEquals(map, Map.of("k3", "v3"));
+        ValueAssertions.assertValueEquals(map, Map.of("k3", "v3"));
     }
 
 
@@ -588,10 +589,10 @@ public class BeanLinkerTest {
         final Map<String, String> map = new HashMap<>(Map.of("k1", "v1", "k2", "v2", "k3", "v3"));
 
         createCallSite(publicLookup, REMOVE_ELEMENT.named("k2"), mt).getTarget().invoke(map);
-        Assert.assertEquals(map, Map.of("k1", "v1", "k3", "v3"));
+        ValueAssertions.assertValueEquals(map, Map.of("k1", "v1", "k3", "v3"));
         createCallSite(publicLookup, REMOVE_ELEMENT.named("k4"), mt).getTarget().invoke(map);
-        Assert.assertEquals(map, Map.of("k1", "v1", "k3", "v3"));
+        ValueAssertions.assertValueEquals(map, Map.of("k1", "v1", "k3", "v3"));
         createCallSite(publicLookup, REMOVE_ELEMENT.named("k1"), mt).getTarget().invoke(map);
-        Assert.assertEquals(map, Map.of("k3", "v3"));
+        ValueAssertions.assertValueEquals(map, Map.of("k3", "v3"));
     }
 }

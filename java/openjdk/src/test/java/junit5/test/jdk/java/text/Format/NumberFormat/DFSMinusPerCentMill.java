@@ -32,11 +32,11 @@
  * @run testng/othervm DFSMinusPerCentMill
  */
 
+import openjdk.ValueAssertions;
 import java.io.*;
 import java.util.*;
 import java.text.*;
 
-import static org.testng.Assert.*;
 
 
 
@@ -104,16 +104,16 @@ public class DFSMinusPerCentMill {
                 break;
         }
 
-        assertEquals(nf.format(SRC_NUM), expected);
+        ValueAssertions.assertValueEquals(nf.format(SRC_NUM), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("charSymbols")
     public void testCharSymbols(Locale l, char percent, char permill, char minus) {
         DecimalFormatSymbols dfs = DecimalFormatSymbols.getInstance(l);
-        assertEquals(dfs.getPercent(), percent);
-        assertEquals(dfs.getPerMill(), permill);
-        assertEquals(dfs.getMinusSign(), minus);
+        ValueAssertions.assertValueEquals(dfs.getPercent(), percent);
+        ValueAssertions.assertValueEquals(dfs.getPerMill(), permill);
+        ValueAssertions.assertValueEquals(dfs.getMinusSign(), minus);
     }
 
     @org.junit.jupiter.api.Test
@@ -125,7 +125,7 @@ public class DFSMinusPerCentMill {
                 new ByteArrayInputStream(bos.toByteArray())
         ).readObject();
 
-        assertEquals(dfs, dfsSerialized);
+        ValueAssertions.assertValueEquals(dfs, dfsSerialized);
 
         // set minus/percent/permille
         dfs.setMinusSign('a');
@@ -137,6 +137,6 @@ public class DFSMinusPerCentMill {
                 new ByteArrayInputStream(bos.toByteArray())
         ).readObject();
 
-        assertEquals(dfs, dfsSerialized);
+        ValueAssertions.assertValueEquals(dfs, dfsSerialized);
     }
 }

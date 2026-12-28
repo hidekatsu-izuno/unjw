@@ -37,7 +37,6 @@ import org.junit.jupiter.api.Test;
 
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.common.base.ServiceEETest;
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.common.base.ServiceEETest;import tck.arquillian.porting.lib.spi.TestArchiveProcessor;
 import tck.arquillian.protocol.common.TargetVehicle;
@@ -95,11 +94,6 @@ public class stmtClient1JSP extends stmtClient1 implements Serializable {
 	};
 
 	/* Run test in standalone mode */
-	public static void main(String[] args) {
-		stmtClient1JSP theTests = new stmtClient1JSP();
-		Status s = theTests.run(args, System.out, System.err);
-		s.exit();
-	}
 
 	/*
 	 * @testName: testClose

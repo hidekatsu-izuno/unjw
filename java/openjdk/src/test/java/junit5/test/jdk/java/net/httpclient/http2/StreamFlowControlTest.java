@@ -32,6 +32,8 @@
  *                      StreamFlowControlTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
@@ -71,8 +73,6 @@ import jdk.test.lib.net.SimpleSSLContext;
 
 
 import static java.util.concurrent.TimeUnit.NANOSECONDS;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class StreamFlowControlTest {
@@ -141,7 +141,7 @@ public class StreamFlowControlTest {
                     if (sameClient) {
                         String key = response.headers().firstValue("X-Connection-Key").get();
                         if (label == null) label = key;
-                        assertEquals(key, label, "Unexpected key for " + query);
+                        ValueAssertions.assertValueEquals(key, label, "Unexpected key for " + query);
                     }
                     sent.join();
                     // we have to pull to get the exception, but slow enough
@@ -153,7 +153,7 @@ public class StreamFlowControlTest {
                         is.readAllBytes();
                     }
                     // we could fail here if we haven't waited long enough
-                    fail("Expected exception, got :" + response + ", should sleep time be raised?");
+                    Assertions.fail("Expected exception, got :" + response + ", should sleep time be raised?");
                 } catch (IOException ioe) {
                     System.out.println("Got EXPECTED: " + ioe);
                     assertDetailMessage(ioe, i);
@@ -203,7 +203,7 @@ public class StreamFlowControlTest {
                     if (sameClient) {
                         String key = response.headers().firstValue("X-Connection-Key").get();
                         if (label == null) label = key;
-                        assertEquals(key, label, "Unexpected key for " + query);
+                        ValueAssertions.assertValueEquals(key, label, "Unexpected key for " + query);
                     }
                     sent.join();
                     long wait = uri.startsWith("https://") ? 800 : 350;
@@ -212,7 +212,7 @@ public class StreamFlowControlTest {
                         is.readAllBytes();
                     }
                     // we could fail here if we haven't waited long enough
-                    fail("Expected exception, got :" + response + ", should sleep time be raised?");
+                    Assertions.fail("Expected exception, got :" + response + ", should sleep time be raised?");
                 } catch (Throwable t0) {
                     System.out.println("Got EXPECTED: " + t0);
                     if (t0 instanceof ExecutionException) {
@@ -286,7 +286,7 @@ public class StreamFlowControlTest {
         try (var client = HttpClient.newBuilder().sslContext(sslContext).build()) {
             var request = HttpRequest.newBuilder(URI.create(h2Head)).HEAD().build();
             var resp = client.send(request, BodyHandlers.discarding());
-            assertEquals(resp.statusCode(), 200);
+            ValueAssertions.assertValueEquals(resp.statusCode(), 200);
         }
     }
 
@@ -357,7 +357,7 @@ public class StreamFlowControlTest {
                 if (t instanceof FCHttp2TestExchange fct) {
                     fct.responseSent(query);
                 } else {
-                    fail("Exchange is not %s but %s"
+                    Assertions.fail("Exchange is not %s but %s"
                             .formatted(FCHttp2TestExchange.class.getName(), t.getClass().getName()));
                 }
             }

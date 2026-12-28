@@ -31,18 +31,17 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.classfile.TypeKind;
 
-import static org.junit.Assert.assertThrows;
 
 class TypeKindTest {
     @Test
     void testContracts() {
-        assertThrows(NullPointerException.class, () -> TypeKind.from(null));
+        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> TypeKind.from(null));
 
-        assertThrows(NullPointerException.class, () -> TypeKind.fromDescriptor(null));
-        assertThrows(IllegalArgumentException.class, () -> TypeKind.fromDescriptor(""));
-        assertThrows(IllegalArgumentException.class, () -> TypeKind.fromDescriptor("int"));
+        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> TypeKind.fromDescriptor(null));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> TypeKind.fromDescriptor(""));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> TypeKind.fromDescriptor("int"));
 
-        assertThrows(IllegalArgumentException.class, () -> TypeKind.fromNewarrayCode(-1));
-        assertThrows(IllegalArgumentException.class, () -> TypeKind.fromNewarrayCode(21));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> TypeKind.fromNewarrayCode(-1));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> TypeKind.fromNewarrayCode(21));
     }
 }

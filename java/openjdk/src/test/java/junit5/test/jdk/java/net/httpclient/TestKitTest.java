@@ -23,6 +23,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -33,10 +35,6 @@ import java.util.LinkedList;
 import java.util.Map;
 import java.util.Set;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertTrue;
 
 /*
  * @test
@@ -50,13 +48,13 @@ public final class TestKitTest {
         Integer integer = TestKit.assertNotThrows(
                 () -> TestKit.assertNotThrows(() -> 1)
         );
-        assertEquals(integer, Integer.valueOf(1));
+        ValueAssertions.assertValueEquals(integer, Integer.valueOf(1));
 
         RuntimeException re = TestKit.assertThrows(
                 RuntimeException.class,
                 () -> TestKit.assertNotThrows(() -> { throw new IOException(); })
         );
-        assertEquals(re.getMessage(),
+        ValueAssertions.assertValueEquals(re.getMessage(),
                 "Expected to run normally, but threw "
                         + "java.io.IOException");
 
@@ -68,7 +66,7 @@ public final class TestKitTest {
                 RuntimeException.class,
                 () ->  TestKit.assertNotThrows((TestKit.ThrowingProcedure) () -> { throw new IOException(); })
         );
-        assertEquals(re.getMessage(),
+        ValueAssertions.assertValueEquals(re.getMessage(),
                 "Expected to run normally, but threw "
                         + "java.io.IOException");
     }
@@ -79,36 +77,36 @@ public final class TestKitTest {
                 NullPointerException.class,
                 () -> TestKit.assertThrows(null, null)
         );
-        assertNotNull(npe);
-        assertTrue(Set.of("clazz", "code").contains(npe.getMessage()), npe.getMessage());
+        Assertions.assertNotNull(npe);
+        Assertions.assertTrue(Set.of("clazz", "code").contains(npe.getMessage()), npe.getMessage());
 
         npe = TestKit.assertThrows(
                 NullPointerException.class,
                 () -> TestKit.assertThrows(IOException.class, null)
         );
-        assertNotNull(npe);
-        assertEquals(npe.getMessage(), "code");
+        Assertions.assertNotNull(npe);
+        ValueAssertions.assertValueEquals(npe.getMessage(), "code");
 
         npe = TestKit.assertThrows(
                 NullPointerException.class,
                 () -> TestKit.assertThrows(null, () -> { })
         );
-        assertEquals(npe.getMessage(), "clazz");
+        ValueAssertions.assertValueEquals(npe.getMessage(), "clazz");
 
         npe = TestKit.assertThrows(
                 NullPointerException.class,
                 () -> { throw new NullPointerException(); }
         );
-        assertNotNull(npe);
-        assertNull(npe.getMessage());
-        assertEquals(npe.getClass(), NullPointerException.class);
+        Assertions.assertNotNull(npe);
+        Assertions.assertNull(npe.getMessage());
+        ValueAssertions.assertValueEquals(npe.getClass(), NullPointerException.class);
 
         RuntimeException re = TestKit.assertThrows(
                 RuntimeException.class,
                 () -> TestKit.assertThrows(NullPointerException.class, () -> { })
         );
-        assertEquals(re.getClass(), RuntimeException.class);
-        assertEquals(re.getMessage(),
+        ValueAssertions.assertValueEquals(re.getClass(), RuntimeException.class);
+        ValueAssertions.assertValueEquals(re.getMessage(),
                 "Expected to catch an exception of type "
                         + "java.lang.NullPointerException, but caught nothing");
 
@@ -116,9 +114,9 @@ public final class TestKitTest {
                 RuntimeException.class,
                 () -> { throw new NullPointerException(); }
         );
-        assertNotNull(re);
-        assertNull(re.getMessage());
-        assertEquals(re.getClass(), NullPointerException.class);
+        Assertions.assertNotNull(re);
+        Assertions.assertNull(re.getMessage());
+        ValueAssertions.assertValueEquals(re.getClass(), NullPointerException.class);
 
         re = TestKit.assertThrows(
                 RuntimeException.class,
@@ -126,9 +124,9 @@ public final class TestKitTest {
                         IllegalFormatException.class,
                         () -> { throw new IndexOutOfBoundsException(); }
                 ));
-        assertNotNull(re);
-        assertEquals(re.getClass(), RuntimeException.class);
-        assertEquals(re.getMessage(),
+        Assertions.assertNotNull(re);
+        ValueAssertions.assertValueEquals(re.getClass(), RuntimeException.class);
+        ValueAssertions.assertValueEquals(re.getMessage(),
                 "Expected to catch an exception of type java.util.IllegalFormatException"
                         + ", but caught java.lang.IndexOutOfBoundsException");
     }

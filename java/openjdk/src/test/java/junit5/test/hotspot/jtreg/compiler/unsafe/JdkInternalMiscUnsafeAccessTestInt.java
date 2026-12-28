@@ -37,9 +37,9 @@ package compiler.unsafe;
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 
-import static org.testng.Assert.*;
 
 public class JdkInternalMiscUnsafeAccessTestInt {
     static final int ITERS = Integer.getInteger("iters", 1);
@@ -167,14 +167,14 @@ public class JdkInternalMiscUnsafeAccessTestInt {
         {
             UNSAFE.putInt(base, offset, 0x01234567);
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x01234567, "set int value");
+            ValueAssertions.assertValueEquals(x, 0x01234567, "set int value");
         }
 
         // Volatile
         {
             UNSAFE.putIntVolatile(base, offset, 0x89ABCDEF);
             int x = UNSAFE.getIntVolatile(base, offset);
-            assertEquals(x, 0x89ABCDEF, "putVolatile int value");
+            ValueAssertions.assertValueEquals(x, 0x89ABCDEF, "putVolatile int value");
         }
 
 
@@ -182,33 +182,33 @@ public class JdkInternalMiscUnsafeAccessTestInt {
         {
             UNSAFE.putIntRelease(base, offset, 0x01234567);
             int x = UNSAFE.getIntAcquire(base, offset);
-            assertEquals(x, 0x01234567, "putRelease int value");
+            ValueAssertions.assertValueEquals(x, 0x01234567, "putRelease int value");
         }
 
         // Opaque
         {
             UNSAFE.putIntOpaque(base, offset, 0x89ABCDEF);
             int x = UNSAFE.getIntOpaque(base, offset);
-            assertEquals(x, 0x89ABCDEF, "putOpaque int value");
+            ValueAssertions.assertValueEquals(x, 0x89ABCDEF, "putOpaque int value");
         }
 
         // Unaligned
         {
             UNSAFE.putIntUnaligned(base, offset, 0x89ABCDEF);
             int x = UNSAFE.getIntUnaligned(base, offset);
-            assertEquals(x, 0x89ABCDEF, "putUnaligned int value");
+            ValueAssertions.assertValueEquals(x, 0x89ABCDEF, "putUnaligned int value");
         }
 
         {
             UNSAFE.putIntUnaligned(base, offset, 0x01234567, true);
             int x = UNSAFE.getIntUnaligned(base, offset, true);
-            assertEquals(x, 0x01234567, "putUnaligned big endian int value");
+            ValueAssertions.assertValueEquals(x, 0x01234567, "putUnaligned big endian int value");
         }
 
         {
             UNSAFE.putIntUnaligned(base, offset, 0x89ABCDEF, false);
             int x = UNSAFE.getIntUnaligned(base, offset, false);
-            assertEquals(x, 0x89ABCDEF, "putUnaligned little endian int value");
+            ValueAssertions.assertValueEquals(x, 0x89ABCDEF, "putUnaligned little endian int value");
         }
 
         UNSAFE.putInt(base, offset, 0x01234567);
@@ -216,59 +216,59 @@ public class JdkInternalMiscUnsafeAccessTestInt {
         // Compare
         {
             boolean r = UNSAFE.compareAndSetInt(base, offset, 0x01234567, 0x89ABCDEF);
-            assertEquals(r, true, "success compareAndSet int");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSet int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x89ABCDEF, "success compareAndSet int value");
+            ValueAssertions.assertValueEquals(x, 0x89ABCDEF, "success compareAndSet int value");
         }
 
         {
             boolean r = UNSAFE.compareAndSetInt(base, offset, 0x01234567, 0xCAFEBABE);
-            assertEquals(r, false, "failing compareAndSet int");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSet int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x89ABCDEF, "failing compareAndSet int value");
+            ValueAssertions.assertValueEquals(x, 0x89ABCDEF, "failing compareAndSet int value");
         }
 
         // Advanced compare
         {
             int r = UNSAFE.compareAndExchangeInt(base, offset, 0x89ABCDEF, 0x01234567);
-            assertEquals(r, 0x89ABCDEF, "success compareAndExchange int");
+            ValueAssertions.assertValueEquals(r, 0x89ABCDEF, "success compareAndExchange int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x01234567, "success compareAndExchange int value");
+            ValueAssertions.assertValueEquals(x, 0x01234567, "success compareAndExchange int value");
         }
 
         {
             int r = UNSAFE.compareAndExchangeInt(base, offset, 0x89ABCDEF, 0xCAFEBABE);
-            assertEquals(r, 0x01234567, "failing compareAndExchange int");
+            ValueAssertions.assertValueEquals(r, 0x01234567, "failing compareAndExchange int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x01234567, "failing compareAndExchange int value");
+            ValueAssertions.assertValueEquals(x, 0x01234567, "failing compareAndExchange int value");
         }
 
         {
             int r = UNSAFE.compareAndExchangeIntAcquire(base, offset, 0x01234567, 0x89ABCDEF);
-            assertEquals(r, 0x01234567, "success compareAndExchangeAcquire int");
+            ValueAssertions.assertValueEquals(r, 0x01234567, "success compareAndExchangeAcquire int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x89ABCDEF, "success compareAndExchangeAcquire int value");
+            ValueAssertions.assertValueEquals(x, 0x89ABCDEF, "success compareAndExchangeAcquire int value");
         }
 
         {
             int r = UNSAFE.compareAndExchangeIntAcquire(base, offset, 0x01234567, 0xCAFEBABE);
-            assertEquals(r, 0x89ABCDEF, "failing compareAndExchangeAcquire int");
+            ValueAssertions.assertValueEquals(r, 0x89ABCDEF, "failing compareAndExchangeAcquire int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x89ABCDEF, "failing compareAndExchangeAcquire int value");
+            ValueAssertions.assertValueEquals(x, 0x89ABCDEF, "failing compareAndExchangeAcquire int value");
         }
 
         {
             int r = UNSAFE.compareAndExchangeIntRelease(base, offset, 0x89ABCDEF, 0x01234567);
-            assertEquals(r, 0x89ABCDEF, "success compareAndExchangeRelease int");
+            ValueAssertions.assertValueEquals(r, 0x89ABCDEF, "success compareAndExchangeRelease int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x01234567, "success compareAndExchangeRelease int value");
+            ValueAssertions.assertValueEquals(x, 0x01234567, "success compareAndExchangeRelease int value");
         }
 
         {
             int r = UNSAFE.compareAndExchangeIntRelease(base, offset, 0x89ABCDEF, 0xCAFEBABE);
-            assertEquals(r, 0x01234567, "failing compareAndExchangeRelease int");
+            ValueAssertions.assertValueEquals(r, 0x01234567, "failing compareAndExchangeRelease int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x01234567, "failing compareAndExchangeRelease int value");
+            ValueAssertions.assertValueEquals(x, 0x01234567, "failing compareAndExchangeRelease int value");
         }
 
         {
@@ -277,16 +277,16 @@ public class JdkInternalMiscUnsafeAccessTestInt {
                 success = UNSAFE.weakCompareAndSetIntPlain(base, offset, 0x01234567, 0x89ABCDEF);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetPlain int");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x89ABCDEF, "success weakCompareAndSetPlain int value");
+            ValueAssertions.assertValueEquals(x, 0x89ABCDEF, "success weakCompareAndSetPlain int value");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetIntPlain(base, offset, 0x01234567, 0xCAFEBABE);
-            assertEquals(success, false, "failing weakCompareAndSetPlain int");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x89ABCDEF, "failing weakCompareAndSetPlain int value");
+            ValueAssertions.assertValueEquals(x, 0x89ABCDEF, "failing weakCompareAndSetPlain int value");
         }
 
         {
@@ -295,16 +295,16 @@ public class JdkInternalMiscUnsafeAccessTestInt {
                 success = UNSAFE.weakCompareAndSetIntAcquire(base, offset, 0x89ABCDEF, 0x01234567);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetAcquire int");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x01234567, "success weakCompareAndSetAcquire int");
+            ValueAssertions.assertValueEquals(x, 0x01234567, "success weakCompareAndSetAcquire int");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetIntAcquire(base, offset, 0x89ABCDEF, 0xCAFEBABE);
-            assertEquals(success, false, "failing weakCompareAndSetAcquire int");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x01234567, "failing weakCompareAndSetAcquire int value");
+            ValueAssertions.assertValueEquals(x, 0x01234567, "failing weakCompareAndSetAcquire int value");
         }
 
         {
@@ -313,16 +313,16 @@ public class JdkInternalMiscUnsafeAccessTestInt {
                 success = UNSAFE.weakCompareAndSetIntRelease(base, offset, 0x01234567, 0x89ABCDEF);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetRelease int");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x89ABCDEF, "success weakCompareAndSetRelease int");
+            ValueAssertions.assertValueEquals(x, 0x89ABCDEF, "success weakCompareAndSetRelease int");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetIntRelease(base, offset, 0x01234567, 0xCAFEBABE);
-            assertEquals(success, false, "failing weakCompareAndSetRelease int");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x89ABCDEF, "failing weakCompareAndSetRelease int value");
+            ValueAssertions.assertValueEquals(x, 0x89ABCDEF, "failing weakCompareAndSetRelease int value");
         }
 
         {
@@ -331,16 +331,16 @@ public class JdkInternalMiscUnsafeAccessTestInt {
                 success = UNSAFE.weakCompareAndSetInt(base, offset, 0x89ABCDEF, 0x01234567);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSet int");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x01234567, "success weakCompareAndSet int");
+            ValueAssertions.assertValueEquals(x, 0x01234567, "success weakCompareAndSet int");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetInt(base, offset, 0x89ABCDEF, 0xCAFEBABE);
-            assertEquals(success, false, "failing weakCompareAndSet int");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x01234567, "failing weakCompareAndSet int value");
+            ValueAssertions.assertValueEquals(x, 0x01234567, "failing weakCompareAndSet int value");
         }
 
         UNSAFE.putInt(base, offset, 0x89ABCDEF);
@@ -348,9 +348,9 @@ public class JdkInternalMiscUnsafeAccessTestInt {
         // Compare set and get
         {
             int o = UNSAFE.getAndSetInt(base, offset, 0x01234567);
-            assertEquals(o, 0x89ABCDEF, "getAndSet int");
+            ValueAssertions.assertValueEquals(o, 0x89ABCDEF, "getAndSet int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, 0x01234567, "getAndSet int value");
+            ValueAssertions.assertValueEquals(x, 0x01234567, "getAndSet int value");
         }
 
         UNSAFE.putInt(base, offset, 0x01234567);
@@ -358,9 +358,9 @@ public class JdkInternalMiscUnsafeAccessTestInt {
         // get and add, add and get
         {
             int o = UNSAFE.getAndAddInt(base, offset, 0x89ABCDEF);
-            assertEquals(o, 0x01234567, "getAndAdd int");
+            ValueAssertions.assertValueEquals(o, 0x01234567, "getAndAdd int");
             int x = UNSAFE.getInt(base, offset);
-            assertEquals(x, (int)(0x01234567 + 0x89ABCDEF), "getAndAdd int");
+            ValueAssertions.assertValueEquals(x, (int)(0x01234567 + 0x89ABCDEF), "getAndAdd int");
         }
     }
 
@@ -369,7 +369,7 @@ public class JdkInternalMiscUnsafeAccessTestInt {
         {
             UNSAFE.putInt(address, 0x01234567);
             int x = UNSAFE.getInt(address);
-            assertEquals(x, 0x01234567, "set int value");
+            ValueAssertions.assertValueEquals(x, 0x01234567, "set int value");
         }
     }
 }

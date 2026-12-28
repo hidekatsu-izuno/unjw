@@ -37,9 +37,9 @@ package compiler.unsafe;
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 
-import static org.testng.Assert.*;
 
 public class SunMiscUnsafeAccessTestByte {
     static final int ITERS = Integer.getInteger("iters", 1);
@@ -167,14 +167,14 @@ public class SunMiscUnsafeAccessTestByte {
         {
             UNSAFE.putByte(base, offset, (byte)0x01);
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x01, "set byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x01, "set byte value");
         }
 
         // Volatile
         {
             UNSAFE.putByteVolatile(base, offset, (byte)0x23);
             byte x = UNSAFE.getByteVolatile(base, offset);
-            assertEquals(x, (byte)0x23, "putVolatile byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x23, "putVolatile byte value");
         }
 
 
@@ -188,7 +188,7 @@ public class SunMiscUnsafeAccessTestByte {
         {
             UNSAFE.putByte(address, (byte)0x01);
             byte x = UNSAFE.getByte(address);
-            assertEquals(x, (byte)0x01, "set byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x01, "set byte value");
         }
     }
 }

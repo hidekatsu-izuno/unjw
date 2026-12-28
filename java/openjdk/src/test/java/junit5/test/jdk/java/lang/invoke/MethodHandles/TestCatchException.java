@@ -29,8 +29,7 @@
 package test.java.lang.invoke;
 
 import java.lang.invoke.*;
-import org.junit.*;
-import static org.junit.Assert.*;
+import org.junit.jupiter.api.*;
 
 public class TestCatchException {
     static final MethodHandles.Lookup LOOKUP = MethodHandles.lookup();
@@ -56,7 +55,7 @@ public class TestCatchException {
         MethodHandle h = MethodHandles.catchException(target, Exception.class, handler);
 
         int x = (int)h.invokeExact(new Object(), new Object(), 1, 2, 3, 4, 5, 6, 7);
-        assertEquals(x, 42);
+        org.junit.jupiter.api.Assertions.assertEquals(x, 42);
     }
 
     @org.junit.jupiter.api.Test
@@ -67,7 +66,7 @@ public class TestCatchException {
         MethodHandle h = MethodHandles.catchException(target, Exception.class, handler);
 
         int x = (int)h.invokeExact(new Object(), new Object(), 1, 2, 3, 4, 5, 6, 7);
-        assertEquals(x, 17);
+        org.junit.jupiter.api.Assertions.assertEquals(x, 17);
     }
 
     static final Object masterParam = new Object();
@@ -76,44 +75,44 @@ public class TestCatchException {
 
     public static Object m1(Object o1, Object o2, Object o3, Object o4, Object o5,
                             Object o6, Object o7, Object o8, Object... tail) {
-        assertEquals(masterParam, o1);
-        assertEquals(masterParam, o2);
-        assertEquals(masterParam, o3);
-        assertEquals(masterParam, o4);
-        assertEquals(masterParam, o5);
-        assertEquals(masterParam, o6);
-        assertEquals(masterParam, o7);
-        assertEquals(masterParam, o8);
-        assertEquals(masterTail, tail);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o1);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o2);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o3);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o4);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o5);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o6);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o7);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o8);
+        org.junit.jupiter.api.Assertions.assertEquals(masterTail, tail);
         return tail;
     }
 
     public static Object m2(Exception e, Object o1, Object o2, Object o3, Object o4,
                             Object o5, Object o6, Object o7, Object o8, Object... tail) {
-        assertEquals(masterEx, e);
-        assertEquals(masterParam, o1);
-        assertEquals(masterParam, o2);
-        assertEquals(masterParam, o3);
-        assertEquals(masterParam, o4);
-        assertEquals(masterParam, o5);
-        assertEquals(masterParam, o6);
-        assertEquals(masterParam, o7);
-        assertEquals(masterParam, o8);
-        assertEquals(masterTail, tail);
+        org.junit.jupiter.api.Assertions.assertEquals(masterEx, e);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o1);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o2);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o3);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o4);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o5);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o6);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o7);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o8);
+        org.junit.jupiter.api.Assertions.assertEquals(masterTail, tail);
         return tail;
     }
 
     public static Object throwEx(Object o1, Object o2, Object o3, Object o4, Object o5,
                                  Object o6, Object o7, Object o8, Object... tail) throws Exception {
-        assertEquals(masterParam, o1);
-        assertEquals(masterParam, o2);
-        assertEquals(masterParam, o3);
-        assertEquals(masterParam, o4);
-        assertEquals(masterParam, o5);
-        assertEquals(masterParam, o6);
-        assertEquals(masterParam, o7);
-        assertEquals(masterParam, o8);
-        assertEquals(masterTail, tail);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o1);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o2);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o3);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o4);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o5);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o6);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o7);
+        org.junit.jupiter.api.Assertions.assertEquals(masterParam, o8);
+        org.junit.jupiter.api.Assertions.assertEquals(masterTail, tail);
         throw masterEx;
     }
 
@@ -134,7 +133,7 @@ public class TestCatchException {
         Object[] obj1 = masterTail;
 
         Object r2 = gwc.invokeExact(o, o, o, o, o, o, o, o, obj1);
-        assertEquals(r2, obj1);
+        org.junit.jupiter.api.Assertions.assertEquals(r2, obj1);
     }
 
     @org.junit.jupiter.api.Test
@@ -154,7 +153,7 @@ public class TestCatchException {
         Object[] obj1 = masterTail;
 
         Object r2 = gwc.invokeExact(o, o, o, o, o, o, o, o, obj1);
-        assertEquals(r2, obj1);
+        org.junit.jupiter.api.Assertions.assertEquals(r2, obj1);
     }
 
     public static void main(String[] args) throws Throwable {

@@ -29,13 +29,14 @@
  * @run testng ConstructorReceiverTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.annotation.*;
 import java.lang.reflect.*;
 import java.util.Arrays;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ConstructorReceiverTest {
@@ -83,17 +84,17 @@ public class ConstructorReceiverTest {
 
         // Some Constructors doesn't conceptually have a receiver, they should return null
         if (receiverVal == null) {
-            assertNull(annotatedReceiverType, "getAnnotatedReciverType  should return null for Constructor: " + c);
+            Assertions.assertNull(annotatedReceiverType, "getAnnotatedReciverType  should return null for Constructor: " + c);
             return;
         }
 
         // check that getType() matches the receiver (which can be parameterized)
         if (annotatedReceiverType.getType() instanceof ParameterizedType) {
-            assertEquals(((ParameterizedType) annotatedReceiverType.getType()).getRawType(),
+            ValueAssertions.assertValueEquals(((ParameterizedType) annotatedReceiverType.getType()).getRawType(),
                     ctorParamType,
                     "getType() doesn't match receiver type: " + ctorParamType);
         } else {
-            assertEquals(annotatedReceiverType.getType(),
+            ValueAssertions.assertValueEquals(annotatedReceiverType.getType(),
                     ctorParamType,
                     "getType() doesn't match receiver type: " + ctorParamType);
         }
@@ -102,13 +103,13 @@ public class ConstructorReceiverTest {
 
         // Some Constructors have no annotations on but in theory can have a receiver
         if (receiverVal.equals(EMPTY_ANNOTATED_TYPE)) {
-            assertEquals(receiverAnnotations.length, 0, "expecting an empty annotated type for: " + c);
+            ValueAssertions.assertValueEquals(receiverAnnotations.length, 0, "expecting an empty annotated type for: " + c);
             return;
         }
 
         // The rest should have annotations
-        assertEquals(receiverAnnotations.length, 1, "expecting a 1 element array. Looking at 'length': ");
-        assertEquals(((Annot)receiverAnnotations[0]).value(), receiverVal.intValue(), " wrong annotation found. Found " +
+        ValueAssertions.assertValueEquals(receiverAnnotations.length, 1, "expecting a 1 element array. Looking at 'length': ");
+        ValueAssertions.assertValueEquals(((Annot)receiverAnnotations[0]).value(), receiverVal.intValue(), " wrong annotation found. Found " +
                 receiverAnnotations[0] +
                 " should find @Annot with value=" +
                 receiverVal);
@@ -127,8 +128,8 @@ public class ConstructorReceiverTest {
         AnnotatedType annotatedReturnType = c.getAnnotatedReturnType();
         Annotation[] returnAnnotations = annotatedReturnType.getAnnotations();
 
-        assertEquals(returnAnnotations.length, 1, "expecting a 1 element array. Looking at 'length': ");
-        assertEquals(((Annot)returnAnnotations[0]).value(), returnVal.intValue(), " wrong annotation found. Found " +
+        ValueAssertions.assertValueEquals(returnAnnotations.length, 1, "expecting a 1 element array. Looking at 'length': ");
+        ValueAssertions.assertValueEquals(((Annot)returnAnnotations[0]).value(), returnVal.intValue(), " wrong annotation found. Found " +
                 returnAnnotations[0] +
                 " should find @Annot with value=" +
                 returnVal);

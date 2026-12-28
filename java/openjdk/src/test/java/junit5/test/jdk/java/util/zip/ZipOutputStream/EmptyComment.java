@@ -21,6 +21,7 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.ByteArrayOutputStream;
 import java.util.function.Consumer;
 import java.util.zip.ZipEntry;
@@ -30,7 +31,6 @@ import java.util.zip.ZipOutputStream;
 
 
 
-import static org.testng.Assert.assertThrows;
 
 /**
  * @test
@@ -52,7 +52,7 @@ public final class EmptyComment {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("longLengths")
     void testOverflow(int length) throws Exception {
-        test(zos -> assertThrows(IllegalArgumentException.class, () -> {
+        test(zos -> Assertions.assertThrows(IllegalArgumentException.class, () -> {
             zos.setComment("X".repeat(length));
         }));
     }

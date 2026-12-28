@@ -32,6 +32,7 @@
 
 
 
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -43,7 +44,6 @@ import java.util.Arrays;
 
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ReadCharBuffer {
@@ -74,19 +74,19 @@ public class ReadCharBuffer {
         try (Reader reader = new InputStreamReader(new ByteArrayInputStream("ABCDEFGHIJKLMNOPQRTUVWXYZ".getBytes(US_ASCII)), US_ASCII)) {
             buffer.limit(7);
             buffer.position(1);
-            assertEquals(reader.read(buffer), 6);
-            assertEquals(buffer.position(), 7);
-            assertEquals(buffer.limit(), 7);
+            ValueAssertions.assertValueEquals(reader.read(buffer), 6);
+            ValueAssertions.assertValueEquals(buffer.position(), 7);
+            ValueAssertions.assertValueEquals(buffer.limit(), 7);
 
             buffer.limit(16);
             buffer.position(8);
-            assertEquals(reader.read(buffer), 8);
-            assertEquals(buffer.position(), 16);
-            assertEquals(buffer.limit(), 16);
+            ValueAssertions.assertValueEquals(reader.read(buffer), 8);
+            ValueAssertions.assertValueEquals(buffer.position(), 16);
+            ValueAssertions.assertValueEquals(buffer.limit(), 16);
         }
 
         buffer.clear();
-        assertEquals(buffer.toString(), "xABCDEFxGHIJKLMNxxxxxxxx");
+        ValueAssertions.assertValueEquals(buffer.toString(), "xABCDEFxGHIJKLMNxxxxxxxx");
     }
 
     @org.junit.jupiter.api.Test
@@ -96,12 +96,12 @@ public class ReadCharBuffer {
         InputStreamReader r = new InputStreamReader(bais,
             UTF_8.newDecoder().onMalformedInput(CodingErrorAction.IGNORE));
         int n = r.read();
-        assertEquals((char)n, 'a');
+        ValueAssertions.assertValueEquals((char)n, 'a');
         char[] c = new char[3];
         n = r.read(c, 0, 3);
-        assertEquals(n, 1);
-        assertEquals((char)c[0], 'b');
+        ValueAssertions.assertValueEquals(n, 1);
+        ValueAssertions.assertValueEquals((char)c[0], 'b');
         n = r.read();
-        assertEquals(n, -1);
+        ValueAssertions.assertValueEquals(n, -1);
     }
 }

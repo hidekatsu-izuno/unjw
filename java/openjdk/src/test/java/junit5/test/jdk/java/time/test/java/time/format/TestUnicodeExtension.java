@@ -31,8 +31,8 @@
  */
 package test.java.time.format;
 
-import static org.testng.Assert.assertEquals;
 
+import openjdk.ValueAssertions;
 import java.time.DayOfWeek;
 import java.time.ZonedDateTime;
 import java.time.ZoneId;
@@ -857,11 +857,11 @@ public class TestUnicodeExtension {
                 DateTimeFormatter dtf =
                         DateTimeFormatter.ofLocalizedDateTime(FormatStyle.FULL, FormatStyle.FULL)
                                 .withChronology(chrono).withZone(zone).localizedBy(locale);
-                assertEquals(dtf.getChronology(), chronoExpected);
-                assertEquals(dtf.getZone(), zoneExpected);
+                ValueAssertions.assertValueEquals(dtf.getChronology(), chronoExpected);
+                ValueAssertions.assertValueEquals(dtf.getZone(), zoneExpected);
                 String formatted = dtf.format(ZDT);
-                assertEquals(formatted, formatExpected);
-                assertEquals(dtf.parse(formatted, ZonedDateTime::from),
+                ValueAssertions.assertValueEquals(formatted, formatExpected);
+                ValueAssertions.assertValueEquals(dtf.parse(formatted, ZonedDateTime::from),
                         zoneExpected != null ? ZDT.withZoneSameInstant(zoneExpected) : ZDT);
             });
         } finally {
@@ -877,11 +877,11 @@ public class TestUnicodeExtension {
         DateTimeFormatter dtf =
             DateTimeFormatter.ofLocalizedDateTime(FormatStyle.FULL, FormatStyle.FULL)
                 .withChronology(chrono).withZone(zone).withLocale(locale);
-        assertEquals(dtf.getChronology(), chronoExpected);
-        assertEquals(dtf.getZone(), zoneExpected);
+        ValueAssertions.assertValueEquals(dtf.getChronology(), chronoExpected);
+        ValueAssertions.assertValueEquals(dtf.getZone(), zoneExpected);
         String formatted = dtf.format(ZDT);
-        assertEquals(formatted, formatExpected);
-        assertEquals(dtf.parse(formatted, ZonedDateTime::from),
+        ValueAssertions.assertValueEquals(formatted, formatExpected);
+        ValueAssertions.assertValueEquals(dtf.parse(formatted, ZonedDateTime::from),
             zoneExpected != null ? ZDT.withZoneSameInstant(zoneExpected) : ZDT);
     }
 
@@ -889,14 +889,14 @@ public class TestUnicodeExtension {
     @org.junit.jupiter.params.provider.MethodSource("firstDayOfWeek")
     public void test_firstDayOfWeek(Locale locale, DayOfWeek dowExpected) {
         DayOfWeek dow = WeekFields.of(locale).getFirstDayOfWeek();
-        assertEquals(dow, dowExpected);
+        ValueAssertions.assertValueEquals(dow, dowExpected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("minDaysInFrstWeek")
     public void test_minDaysInFirstWeek(Locale locale, int minDaysExpected) {
         int minDays = WeekFields.of(locale).getMinimalDaysInFirstWeek();
-        assertEquals(minDays, minDaysExpected);
+        ValueAssertions.assertValueEquals(minDays, minDaysExpected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -906,11 +906,11 @@ public class TestUnicodeExtension {
                                 String formatExpected) {
         DateTimeFormatter dtf =
             DateTimeFormatter.ofPattern(PATTERN, locale);
-        assertEquals(dtf.getChronology(), chronoExpected);
-        assertEquals(dtf.getZone(), zoneExpected);
+        ValueAssertions.assertValueEquals(dtf.getChronology(), chronoExpected);
+        ValueAssertions.assertValueEquals(dtf.getZone(), zoneExpected);
         String formatted = dtf.format(ZDT);
-        assertEquals(formatted, formatExpected);
-        assertEquals(dtf.parse(formatted, ZonedDateTime::from),
+        ValueAssertions.assertValueEquals(formatted, formatExpected);
+        ValueAssertions.assertValueEquals(dtf.parse(formatted, ZonedDateTime::from),
             zoneExpected != null ? ZDT.withZoneSameInstant(zoneExpected) : ZDT);
     }
 
@@ -921,11 +921,11 @@ public class TestUnicodeExtension {
                                 String formatExpected) {
         DateTimeFormatter dtf =
             new DateTimeFormatterBuilder().appendPattern(PATTERN).toFormatter(locale);
-        assertEquals(dtf.getChronology(), chronoExpected);
-        assertEquals(dtf.getZone(), zoneExpected);
+        ValueAssertions.assertValueEquals(dtf.getChronology(), chronoExpected);
+        ValueAssertions.assertValueEquals(dtf.getZone(), zoneExpected);
         String formatted = dtf.format(ZDT);
-        assertEquals(formatted, formatExpected);
-        assertEquals(dtf.parse(formatted, ZonedDateTime::from),
+        ValueAssertions.assertValueEquals(formatted, formatExpected);
+        ValueAssertions.assertValueEquals(dtf.parse(formatted, ZonedDateTime::from),
             zoneExpected != null ? ZDT.withZoneSameInstant(zoneExpected) : ZDT);
     }
 
@@ -936,20 +936,20 @@ public class TestUnicodeExtension {
         DateTimeFormatter dtf =
             DateTimeFormatter.ofLocalizedDateTime(FormatStyle.FULL, FormatStyle.FULL)
                 .localizedBy(l);
-        assertEquals(dtf.getZone(), ZoneId.of(expectedZone));
+        ValueAssertions.assertValueEquals(dtf.getZone(), ZoneId.of(expectedZone));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getLocalizedDateTimePattern")
     public void test_getLocalizedDateTimePattern(Locale l, FormatStyle s, String expectedPattern) {
         DateTimeFormatterBuilder dtfb = new DateTimeFormatterBuilder();
-        assertEquals(dtfb.getLocalizedDateTimePattern(s, s, IsoChronology.INSTANCE, l),
+        ValueAssertions.assertValueEquals(dtfb.getLocalizedDateTimePattern(s, s, IsoChronology.INSTANCE, l),
             expectedPattern);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getDisplayName")
     public void test_getDisplayName(Locale l, TemporalField f, String expectedName) {
-        assertEquals(f.getDisplayName(l), expectedName);
+        ValueAssertions.assertValueEquals(f.getDisplayName(l), expectedName);
     }
 }

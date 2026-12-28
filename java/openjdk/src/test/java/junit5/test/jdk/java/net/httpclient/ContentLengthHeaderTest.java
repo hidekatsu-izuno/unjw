@@ -34,6 +34,7 @@
  */
 
 
+import openjdk.ValueAssertions;
 import jdk.httpclient.test.lib.common.HttpServerAdapters;
 import jdk.test.lib.net.SimpleSSLContext;
 
@@ -59,7 +60,6 @@ import jdk.test.lib.net.URIBuilder;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
 
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
@@ -148,8 +148,8 @@ public class ContentLengthHeaderTest implements HttpServerAdapters {
                 .uri(uri)
                 .build();
         HttpResponse<String> resp = hc.send(req, HttpResponse.BodyHandlers.ofString(UTF_8));
-        assertEquals(resp.statusCode(), 200, resp.body());
-        assertEquals(resp.version(), version);
+        ValueAssertions.assertValueEquals(resp.statusCode(), 200, resp.body());
+        ValueAssertions.assertValueEquals(resp.version(), version);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -164,8 +164,8 @@ public class ContentLengthHeaderTest implements HttpServerAdapters {
                 .uri(uri)
                 .build();
         HttpResponse<String> resp = hc.send(req, HttpResponse.BodyHandlers.ofString(UTF_8));
-        assertEquals(resp.statusCode(), 200, resp.body());
-        assertEquals(resp.version(), version);
+        ValueAssertions.assertValueEquals(resp.statusCode(), 200, resp.body());
+        ValueAssertions.assertValueEquals(resp.version(), version);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -179,8 +179,8 @@ public class ContentLengthHeaderTest implements HttpServerAdapters {
                 .uri(uri)
                 .build();
         HttpResponse<String> resp = hc.send(req, HttpResponse.BodyHandlers.ofString(UTF_8));
-        assertEquals(resp.statusCode(), 200, resp.body());
-        assertEquals(resp.version(), version);
+        ValueAssertions.assertValueEquals(resp.statusCode(), 200, resp.body());
+        ValueAssertions.assertValueEquals(resp.version(), version);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -195,8 +195,8 @@ public class ContentLengthHeaderTest implements HttpServerAdapters {
                 .uri(uri)
                 .build();
         HttpResponse<String> resp = hc.send(req, HttpResponse.BodyHandlers.ofString(UTF_8));
-        assertEquals(resp.statusCode(), 200, resp.body());
-        assertEquals(resp.version(), version);
+        ValueAssertions.assertValueEquals(resp.statusCode(), 200, resp.body());
+        ValueAssertions.assertValueEquals(resp.version(), version);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -210,8 +210,8 @@ public class ContentLengthHeaderTest implements HttpServerAdapters {
                 .uri(uri)
                 .build();
         HttpResponse<String> resp = hc.send(req, HttpResponse.BodyHandlers.ofString(UTF_8));
-        assertEquals(resp.statusCode(), 200, resp.body());
-        assertEquals(resp.version(), version);
+        ValueAssertions.assertValueEquals(resp.statusCode(), 200, resp.body());
+        ValueAssertions.assertValueEquals(resp.version(), version);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -228,8 +228,8 @@ public class ContentLengthHeaderTest implements HttpServerAdapters {
         // Sending this request invokes sendResponseHeaders which emits a warning about including
         // a Content-length header with a HEAD request
         HttpResponse<String> resp = hc.send(req, HttpResponse.BodyHandlers.ofString(UTF_8));
-        assertEquals(resp.statusCode(), 200, resp.body());
-        assertEquals(resp.version(), version);
+        ValueAssertions.assertValueEquals(resp.statusCode(), 200, resp.body());
+        ValueAssertions.assertValueEquals(resp.version(), version);
     }
 
     public static void handleResponse(long expected, HttpTestExchange ex, String body, int rCode) throws IOException {

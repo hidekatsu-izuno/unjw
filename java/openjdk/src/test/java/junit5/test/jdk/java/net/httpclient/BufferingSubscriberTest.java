@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.nio.ByteBuffer;
 import java.util.List;
 import java.util.Random;
@@ -45,7 +47,6 @@ import static java.lang.Long.min;
 import static java.lang.System.out;
 import static java.util.concurrent.CompletableFuture.delayedExecutor;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -89,7 +90,7 @@ public class BufferingSubscriberTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("negatives")
     public void subscriberThrowsIAE(int bufferSize) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             printStamp(START, "subscriberThrowsIAE(%d)", bufferSize);
             try {
                 BodySubscriber<?> bp = BodySubscribers.ofByteArray();
@@ -103,7 +104,7 @@ public class BufferingSubscriberTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("negatives")
     public void handlerThrowsIAE(int bufferSize) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             printStamp(START, "handlerThrowsIAE(%d)", bufferSize);
             try {
                 BodyHandler<?> bp = BodyHandlers.ofByteArray();
@@ -194,7 +195,7 @@ public class BufferingSubscriberTest {
                 }
             }
 
-            assertFalse(onNextThrew, "Unexpected onNextThrew, check output");
+            Assertions.assertFalse(onNextThrew, "Unexpected onNextThrew, check output");
 
             out.println("OK");
         } finally {
@@ -261,7 +262,7 @@ public class BufferingSubscriberTest {
 
         @Override
         public void onSubscribe(Subscription subscription) {
-            assertNull(this.subscription);
+            Assertions.assertNull(this.subscription);
             this.subscription = subscription;
             if (delayMillis > 0)
                 delayedExecutor.execute(this::requestMore);
@@ -290,34 +291,34 @@ public class BufferingSubscriberTest {
                 }
                 count++;
                 onNextInvocations++;
-                assertNotEquals(sz, 0L, "Unexpected empty buffers");
-                items.stream().forEach(b -> assertEquals(b.position(), 0));
-                assertFalse(noMoreOnNext);
+                ValueAssertions.assertValueNotEquals(sz, 0L, "Unexpected empty buffers");
+                items.stream().forEach(b -> ValueAssertions.assertValueEquals(b.position(), 0));
+                Assertions.assertFalse(noMoreOnNext);
 
                 if (sz != bufferSize) {
                     String msg = sz + ", should be less than bufferSize, " + bufferSize;
-                    assertTrue(sz < bufferSize, msg);
-                    assertTrue(lastSeenSize == -1 || lastSeenSize == bufferSize);
+                    Assertions.assertTrue(sz < bufferSize, msg);
+                    Assertions.assertTrue(lastSeenSize == -1 || lastSeenSize == bufferSize);
                     noMoreOnNext = true;
                     wrongSizes++;
                     printStamp("onNext",
                             "Possibly received last buffer: sz=%d, accumulated=%d, total=%d",
                             sz, totalBytesReceived, totalBytesReceived + sz);
                 } else {
-                    assertEquals(sz, bufferSize, "Expected to receive exactly bufferSize");
+                    ValueAssertions.assertValueEquals(sz, bufferSize, "Expected to receive exactly bufferSize");
                 }
                 lastSeenSize = sz;
 
                 // Ensure expected contents
                 for (ByteBuffer b : items) {
                     while (b.hasRemaining()) {
-                        assertEquals(b.get(), (byte) (index % 100));
+                        ValueAssertions.assertValueEquals(b.get(), (byte) (index % 100));
                         index++;
                     }
                 }
 
                 totalBytesReceived += sz;
-                assertEquals(totalBytesReceived, index);
+                ValueAssertions.assertValueEquals(totalBytesReceived, index);
                 if (delayMillis > 0 && ((expectedTotalSize - totalBytesReceived) > bufferSize))
                     delayedExecutor.execute(this::requestMore);
                 else

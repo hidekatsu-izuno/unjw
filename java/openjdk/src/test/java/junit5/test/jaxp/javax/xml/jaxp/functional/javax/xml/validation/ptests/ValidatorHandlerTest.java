@@ -22,13 +22,9 @@
  */
 package javax.xml.validation.ptests;
 
+import org.junit.jupiter.api.Assertions;
 import static javax.xml.XMLConstants.W3C_XML_SCHEMA_NS_URI;
 import static javax.xml.validation.ptests.ValidationTestConst.XML_DIR;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertTrue;
 
 import java.io.File;
 
@@ -57,23 +53,23 @@ public class ValidatorHandlerTest {
     public void setup() throws SAXException {
         schema = SchemaFactory.newInstance(W3C_XML_SCHEMA_NS_URI).newSchema(new File(XML_DIR + "test.xsd"));
 
-        assertNotNull(schema);
+        Assertions.assertNotNull(schema);
     }
 
     @org.junit.jupiter.api.Test
     public void testErrorHandler() {
         ValidatorHandler validatorHandler = getValidatorHandler();
-        assertNull(validatorHandler.getErrorHandler(), "When ValidatorHandler is created, initially ErrorHandler should not be set.");
+        Assertions.assertNull(validatorHandler.getErrorHandler(), "When ValidatorHandler is created, initially ErrorHandler should not be set.");
 
         ErrorHandler handler = new MyErrorHandler();
         validatorHandler.setErrorHandler(handler);
-        assertSame(validatorHandler.getErrorHandler(), handler);
+        Assertions.assertSame(validatorHandler.getErrorHandler(), handler);
 
     }
 
     @org.junit.jupiter.api.Test
     public void testGetUnrecognizedProperty() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
+        Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
             ValidatorHandler validatorHandler = getValidatorHandler();
             validatorHandler.getProperty(FEATURE_NAME);
     
@@ -82,7 +78,7 @@ public class ValidatorHandlerTest {
 
     @org.junit.jupiter.api.Test
     public void testSetUnrecognizedProperty() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
+        Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
             ValidatorHandler validatorHandler = getValidatorHandler();
             validatorHandler.setProperty(FEATURE_NAME, "test");
         });
@@ -90,9 +86,9 @@ public class ValidatorHandlerTest {
 
     @org.junit.jupiter.api.Test
     public void testGetNullProperty() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ValidatorHandler validatorHandler = getValidatorHandler();
-            assertNotNull(validatorHandler);
+            Assertions.assertNotNull(validatorHandler);
             validatorHandler.getProperty(null);
     
         });
@@ -100,27 +96,27 @@ public class ValidatorHandlerTest {
 
     @org.junit.jupiter.api.Test
     public void testSetNullProperty() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ValidatorHandler validatorHandler = getValidatorHandler();
-            assertNotNull(validatorHandler);
+            Assertions.assertNotNull(validatorHandler);
             validatorHandler.setProperty(null, "test");
         });
     }
 
     public void testFeature() throws SAXNotRecognizedException, SAXNotSupportedException {
         ValidatorHandler validatorHandler = getValidatorHandler();
-        assertFalse(validatorHandler.getFeature(FEATURE_NAME), "The feature should be false by default.");
+        Assertions.assertFalse(validatorHandler.getFeature(FEATURE_NAME), "The feature should be false by default.");
 
         validatorHandler.setFeature(FEATURE_NAME, true);
-        assertTrue(validatorHandler.getFeature(FEATURE_NAME), "The feature should be false by default.");
+        Assertions.assertTrue(validatorHandler.getFeature(FEATURE_NAME), "The feature should be false by default.");
 
     }
 
     @org.junit.jupiter.api.Test
     public void testGetNullFeature() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ValidatorHandler validatorHandler = getValidatorHandler();
-            assertNotNull(validatorHandler);
+            Assertions.assertNotNull(validatorHandler);
             validatorHandler.getFeature(null);
     
         });
@@ -128,9 +124,9 @@ public class ValidatorHandlerTest {
 
     @org.junit.jupiter.api.Test
     public void testSetNullFeature() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ValidatorHandler validatorHandler = getValidatorHandler();
-            assertNotNull(validatorHandler);
+            Assertions.assertNotNull(validatorHandler);
             validatorHandler.setFeature(null, true);
         });
     }
@@ -138,14 +134,14 @@ public class ValidatorHandlerTest {
     @org.junit.jupiter.api.Test
     public void testContentHandler() {
         ValidatorHandler validatorHandler = getValidatorHandler();
-        assertNull(validatorHandler.getContentHandler(), "When ValidatorHandler is created, initially ContentHandler should not be set.");
+        Assertions.assertNull(validatorHandler.getContentHandler(), "When ValidatorHandler is created, initially ContentHandler should not be set.");
 
         ContentHandler handler = new DefaultHandler();
         validatorHandler.setContentHandler(handler);
-        assertSame(validatorHandler.getContentHandler(), handler);
+        Assertions.assertSame(validatorHandler.getContentHandler(), handler);
 
         validatorHandler.setContentHandler(null);
-        assertNull(validatorHandler.getContentHandler());
+        Assertions.assertNull(validatorHandler.getContentHandler());
 
     }
 

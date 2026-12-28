@@ -23,6 +23,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -35,9 +37,6 @@ import java.io.Serializable;
 import java.net.UnixDomainSocketAddress;
 import java.nio.file.Path;
 import static java.io.ObjectStreamConstants.*;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
 
 /*
  * @test
@@ -52,17 +51,17 @@ public class UnixDomainSocketAddressSerializationTest {
 
     @org.junit.jupiter.api.Test
     public  void test() throws Exception {
-        assertTrue(addr instanceof Serializable);
+        Assertions.assertTrue(addr instanceof Serializable);
 
         byte[] serialized = serialize(addr);
-        assertTrue(serialized.length > 0);
+        Assertions.assertTrue(serialized.length > 0);
 
         UnixDomainSocketAddress deserialized =
                 deserialize(serialized, UnixDomainSocketAddress.class);
-        assertEquals(deserialized.getPath(), addr.getPath());
-        assertEquals(deserialized.toString(), addr.toString());
-        assertEquals(deserialized.hashCode(), addr.hashCode());
-        assertEquals(deserialized, addr);
+        ValueAssertions.assertValueEquals(deserialized.getPath(), addr.getPath());
+        ValueAssertions.assertValueEquals(deserialized.toString(), addr.toString());
+        ValueAssertions.assertValueEquals(deserialized.hashCode(), addr.hashCode());
+        ValueAssertions.assertValueEquals(deserialized, addr);
     }
 
     static final Class<InvalidObjectException> IOE = InvalidObjectException.class;
@@ -73,7 +72,7 @@ public class UnixDomainSocketAddressSerializationTest {
     public  void testUnixDomainSocketAddressInStream() throws Exception {
         long suid = ObjectStreamClass.lookup(UnixDomainSocketAddress.class).getSerialVersionUID();
         byte[] bytes = byteStreamFor(UnixDomainSocketAddress.class.getName(), suid);
-        expectThrows(IOE, () -> deserialize(bytes, UnixDomainSocketAddress.class));
+        Assertions.assertThrows(IOE, () -> deserialize(bytes, UnixDomainSocketAddress.class));
     }
 
     /** Tests that SerialProxy with a null/absent path value in the byte-stream is disallowed. */
@@ -82,7 +81,7 @@ public class UnixDomainSocketAddressSerializationTest {
         Class<?> c = Class.forName("java.net.UnixDomainSocketAddress$Ser");
         long suid = ObjectStreamClass.lookup(c).getSerialVersionUID();
         byte[] bytes = byteStreamFor(c.getName(), suid);
-        expectThrows(NPE, () -> deserialize(bytes, UnixDomainSocketAddress.class));
+        Assertions.assertThrows(NPE, () -> deserialize(bytes, UnixDomainSocketAddress.class));
     }
 
     private static <T extends Serializable> byte[] serialize(T t)

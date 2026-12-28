@@ -35,7 +35,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.ResourceBundle;
 // Can't use testng because testng requires java.logging
-//import org.testng.annotations.Test;
 
 /**
  * @test

@@ -28,6 +28,8 @@
  * @run testng CheckEqualityIsBasedOnFields
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -35,7 +37,6 @@ import java.lang.reflect.Method;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class CheckEqualityIsBasedOnFields {
@@ -126,9 +127,9 @@ public class CheckEqualityIsBasedOnFields {
             Object rec2 = ctor.newInstance(expectedXValues[i + expectedXValues.length / 2]);
             System.out.println(rec1.toString());
             System.out.println(rec2.toString());
-            assertFalse((boolean) equalsMethod.invoke(rec1, rec2));
-            assertNotEquals(expectedXValues[i], expectedXValues[i + expectedXValues.length / 2]);
-            assertEquals(getter.invoke(rec1), getter.invoke(rec2));
+            Assertions.assertFalse((boolean) equalsMethod.invoke(rec1, rec2));
+            ValueAssertions.assertValueNotEquals(expectedXValues[i], expectedXValues[i + expectedXValues.length / 2]);
+            ValueAssertions.assertValueEquals(getter.invoke(rec1), getter.invoke(rec2));
         }
     }
 }

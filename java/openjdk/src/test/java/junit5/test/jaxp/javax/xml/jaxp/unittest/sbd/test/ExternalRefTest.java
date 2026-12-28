@@ -22,10 +22,10 @@
  */
 package sbd.test;
 
+import org.junit.jupiter.api.Assertions;
 import java.io.File;
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
-import org.testng.Assert;
 
 import org.xml.sax.SAXParseException;
 import org.xml.sax.helpers.DefaultHandler;
@@ -47,7 +47,7 @@ public class ExternalRefTest {
      */
     @org.junit.jupiter.api.Test
     public void testValidatingParser() throws Exception {
-        Assert.assertThrows(SAXParseException.class, () -> validateWithParser());
+        Assertions.assertThrows(SAXParseException.class, () -> validateWithParser());
     }
 
     private void validateWithParser() throws Exception {

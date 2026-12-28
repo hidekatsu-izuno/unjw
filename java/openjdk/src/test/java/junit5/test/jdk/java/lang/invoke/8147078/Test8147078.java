@@ -33,7 +33,6 @@ import java.lang.invoke.MethodHandles;
 
 import static java.lang.invoke.MethodType.methodType;
 
-import static org.testng.AssertJUnit.*;
 
 public class Test8147078 {
 
@@ -69,12 +68,12 @@ public class Test8147078 {
         try {
             MethodHandle eek = (MethodHandle) MH_catchException.invoke(MH_target, String.class, MH_handler);
         } catch (ClassCastException cce) {
-            assertEquals("java.lang.String", cce.getMessage());
+            org.junit.jupiter.api.Assertions.assertEquals("java.lang.String", cce.getMessage());
             caught = true;
         } catch (Throwable t) {
-            fail("unexpected exception caught: " + t);
+            org.junit.jupiter.api.Assertions.fail("unexpected exception caught: " + t);
         }
-        assertTrue(caught);
+        org.junit.jupiter.api.Assertions.assertTrue(caught);
     }
 
 }

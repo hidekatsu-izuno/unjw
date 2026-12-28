@@ -59,9 +59,9 @@
  */
 package tck.java.time.format;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.text.ParsePosition;
 import java.time.DateTimeException;
 import java.time.LocalDateTime;
@@ -118,7 +118,7 @@ public class TCKZoneIdPrinterParser {
         ZonedDateTime zdt = ldt.atZone(zone);
         builder.appendZoneId();
         String output = builder.toFormatter().format(zdt);
-        assertEquals(output, expected);
+        ValueAssertions.assertValueEquals(output, expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -127,34 +127,34 @@ public class TCKZoneIdPrinterParser {
         ZonedDateTime zdt = ldt.atZone(zone);
         builder.appendPattern("VV");
         String output = builder.toFormatter().format(zdt);
-        assertEquals(output, expected);
+        ValueAssertions.assertValueEquals(output, expected);
     }
 
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_print_pattern_V1rejected() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendPattern("V");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_pattern_V3rejected() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendPattern("VVV");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_pattern_V4rejected() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendPattern("VVVV");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_pattern_V5rejected() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendPattern("VVVVV");
         });
     }
@@ -260,9 +260,9 @@ public class TCKZoneIdPrinterParser {
         if (text.matches("[^A-Z]*[A-Z].*")) {  // if input has letters
             String lcText = text.toLowerCase(Locale.ENGLISH);
             TemporalAccessor parsed = builder.toFormatter().parseUnresolved(lcText, pos);
-            assertEquals(pos.getErrorIndex() >= 0, true);
-            assertEquals(pos.getIndex(), 0);
-            assertEquals(parsed, null);
+            ValueAssertions.assertValueEquals(pos.getErrorIndex() >= 0, true);
+            ValueAssertions.assertValueEquals(pos.getIndex(), 0);
+            ValueAssertions.assertValueEquals(parsed, null);
         } else {
             test(text.toLowerCase(Locale.ENGLISH), expectedIndex, expectedErrorIndex, expected, isZoneOffset);
         }
@@ -317,9 +317,9 @@ public class TCKZoneIdPrinterParser {
         if (text.matches("[^A-Z]*[A-Z].*")) {  // if input has letters
             String lcText = text.toLowerCase(Locale.ENGLISH);
             TemporalAccessor parsed = builder.toFormatter().parseUnresolved(lcText, pos);
-            assertEquals(pos.getErrorIndex() >= 0, true);
-            assertEquals(pos.getIndex(), 0);
-            assertEquals(parsed, null);
+            ValueAssertions.assertValueEquals(pos.getErrorIndex() >= 0, true);
+            ValueAssertions.assertValueEquals(pos.getIndex(), 0);
+            ValueAssertions.assertValueEquals(parsed, null);
         } else {
             test(text.toLowerCase(Locale.ENGLISH), expectedIndex, expectedErrorIndex, expected, isZoneOffset);
         }
@@ -337,20 +337,20 @@ public class TCKZoneIdPrinterParser {
     private void test(String text, int expectedIndex, int expectedErrorIndex, ZoneId expected,
                       boolean isZoneOffset) {
         TemporalAccessor parsed = builder.toFormatter().parseUnresolved(text, pos);
-        assertEquals(pos.getErrorIndex(), expectedErrorIndex, "Incorrect error index parsing: " + text);
-        assertEquals(pos.getIndex(), expectedIndex, "Incorrect index parsing: " + text);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), expectedErrorIndex, "Incorrect error index parsing: " + text);
+        ValueAssertions.assertValueEquals(pos.getIndex(), expectedIndex, "Incorrect index parsing: " + text);
         if (expected != null) {
-            assertEquals(parsed.query(TemporalQueries.zoneId()),
+            ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.zoneId()),
                          expected,
                          "Incorrect zoneId parsing: " + text);
-            assertEquals(parsed.query(TemporalQueries.offset()),
+            ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.offset()),
                          isZoneOffset ? expected : null,
                          "Incorrect offset parsing: " + text);
-            assertEquals(parsed.query(TemporalQueries.zone()),
+            ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.zone()),
                          expected,
                          "Incorrect zone parsing: " + text);
         } else {
-            assertEquals(parsed, null);
+            ValueAssertions.assertValueEquals(parsed, null);
         }
     }
 

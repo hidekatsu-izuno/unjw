@@ -34,7 +34,6 @@ import org.jboss.shrinkwrap.api.spec.WebArchive;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import com.sun.ts.lib.harness.Status;
 
 import tck.arquillian.porting.lib.spi.TestArchiveProcessor;
 import tck.arquillian.protocol.common.TargetVehicle;
@@ -85,11 +84,6 @@ public class mimemessageJSP_Test extends mimemessage_Test implements Serializabl
   // Harness requirements
 
   /* Run test in standalone mode */
-  public static void main(String[] args) {
-    mimemessageJSP_Test theTests = new mimemessageJSP_Test();
-    Status s = theTests.run(args, System.out, System.err);
-    s.exit();
-  }
 
   /*
    * @testName: testSetContent1

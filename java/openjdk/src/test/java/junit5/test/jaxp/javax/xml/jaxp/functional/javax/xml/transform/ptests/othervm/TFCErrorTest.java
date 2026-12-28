@@ -22,9 +22,9 @@
  */
 package javax.xml.transform.ptests.othervm;
 
+import org.junit.jupiter.api.Assertions;
 import static jaxp.library.JAXPTestUtilities.setSystemProperty;
 
-import static org.testng.Assert.fail;
 
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.TransformerFactoryConfigurationError;
@@ -42,11 +42,11 @@ import javax.xml.transform.TransformerFactoryConfigurationError;
 public class TFCErrorTest {
     @org.junit.jupiter.api.Test
     public void tfce01() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(ClassNotFoundException.class, () -> {
+        Assertions.assertThrows(ClassNotFoundException.class, () -> {
             try{
                 setSystemProperty("javax.xml.transform.TransformerFactory","xx");
                 TransformerFactory.newInstance();
-                fail("Expect TransformerFactoryConfigurationError here");
+                Assertions.fail("Expect TransformerFactoryConfigurationError here");
             } catch (TransformerFactoryConfigurationError expected) {
                 throw expected.getException();
             }

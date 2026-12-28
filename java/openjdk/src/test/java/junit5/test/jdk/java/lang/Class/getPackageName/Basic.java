@@ -32,7 +32,6 @@ package p;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class Basic {
@@ -190,7 +189,7 @@ public class Basic {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("classes")
     public void testPackageName(Class<?> type, String expected) {
-        assertEquals(type.getPackageName(), expected);
+        openjdk.ValueAssertions.assertValueEquals(type.getPackageName(), expected);
     }
 
 }

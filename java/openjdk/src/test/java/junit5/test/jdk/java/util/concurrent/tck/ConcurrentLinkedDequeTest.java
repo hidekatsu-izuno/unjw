@@ -33,6 +33,8 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Deque;
@@ -45,24 +47,21 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.LongAdder;
 
-import junit.framework.Test;
 
 public class ConcurrentLinkedDequeTest extends JSR166TestCase {
 
-    public static void main(String[] args) {
-        main(suite(), args);
+
+    static class Implementation implements CollectionImplementation {
+        public Class<?> klazz() { return ConcurrentLinkedDeque.class; }
+        public Collection emptyCollection() { return new ConcurrentLinkedDeque(); }
+        public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
+        public boolean isConcurrent() { return true; }
+        public boolean permitsNulls() { return false; }
     }
 
-    public static Test suite() {
-        class Implementation implements CollectionImplementation {
-            public Class<?> klazz() { return ConcurrentLinkedDeque.class; }
-            public Collection emptyCollection() { return new ConcurrentLinkedDeque(); }
-            public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
-            public boolean isConcurrent() { return true; }
-            public boolean permitsNulls() { return false; }
-        }
-        return newTestSuite(ConcurrentLinkedDequeTest.class,
-                            CollectionTest.testSuite(new Implementation()));
+    @org.junit.jupiter.api.Nested
+    class ImplementationContract extends Collection8Test {
+        ImplementationContract() { super(new Implementation()); }
     }
 
     /**

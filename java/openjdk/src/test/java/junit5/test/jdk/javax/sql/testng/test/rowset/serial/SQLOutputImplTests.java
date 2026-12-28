@@ -22,6 +22,7 @@
  */
 package test.rowset.serial;
 
+import org.junit.jupiter.api.Assertions;
 import java.net.URL;
 import java.sql.Array;
 import java.sql.Blob;
@@ -41,7 +42,6 @@ import javax.sql.rowset.serial.SerialClob;
 import javax.sql.rowset.serial.SerialDatalink;
 import javax.sql.rowset.serial.SerialRef;
 import javax.sql.rowset.serial.SerialStruct;
-import static org.testng.Assert.*;
 
 
 import util.BaseTest;
@@ -81,7 +81,7 @@ public class SQLOutputImplTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             SQLOutputImpl x = new SQLOutputImpl(null, map);
         });
     }
@@ -92,7 +92,7 @@ public class SQLOutputImplTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test02() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             SQLOutputImpl x = new SQLOutputImpl(results, null);
         });
     }
@@ -105,10 +105,10 @@ public class SQLOutputImplTests extends BaseTest {
     public void test03() throws Exception {
         impl.readSQL(new SQLInputImpl(typeValues, map), "misc");
         impl.writeSQL(outImpl);
-        assertTrue(Arrays.equals(results.toArray(), typeValues));
+        Assertions.assertTrue(Arrays.equals(results.toArray(), typeValues));
         // Null out a field and make sure the arrays do not match
         typeValues[2] = null;
-        assertFalse(Arrays.equals(results.toArray(), typeValues));
+        Assertions.assertFalse(Arrays.equals(results.toArray(), typeValues));
     }
 
     /*
@@ -121,8 +121,8 @@ public class SQLOutputImplTests extends BaseTest {
         Array a = new StubArray("VARCHAR", coffees);
         outImpl.writeArray(a);
         SerialArray sa = (SerialArray) results.get(0);
-        assertTrue(Arrays.equals(coffees, (Object[]) sa.getArray()));
-        assertTrue(a.getBaseTypeName().equals(sa.getBaseTypeName()));
+        Assertions.assertTrue(Arrays.equals(coffees, (Object[]) sa.getArray()));
+        Assertions.assertTrue(a.getBaseTypeName().equals(sa.getBaseTypeName()));
     }
 
     /*
@@ -133,7 +133,7 @@ public class SQLOutputImplTests extends BaseTest {
         Blob b = new StubBlob();
         outImpl.writeBlob(b);
         SerialBlob sb = (SerialBlob) results.get(0);
-        assertTrue(Arrays.equals(
+        Assertions.assertTrue(Arrays.equals(
                 b.getBytes(1, (int) b.length()),
                 sb.getBytes(1, (int) sb.length())));
     }
@@ -146,7 +146,7 @@ public class SQLOutputImplTests extends BaseTest {
         Clob c = new StubClob();
         outImpl.writeClob(c);
         SerialClob sc = (SerialClob) results.get(0);
-        assertTrue(c.getSubString(1,
+        Assertions.assertTrue(c.getSubString(1,
                 (int) c.length()).equals(sc.getSubString(1, (int) sc.length())));
     }
 
@@ -158,7 +158,7 @@ public class SQLOutputImplTests extends BaseTest {
         Ref ref = new StubRef(sqlType, hero);
         outImpl.writeRef(ref);
         SerialRef sr = (SerialRef) results.get(0);
-        assertTrue(hero.equals(sr.getObject()));
+        Assertions.assertTrue(hero.equals(sr.getObject()));
     }
 
     /*
@@ -171,8 +171,8 @@ public class SQLOutputImplTests extends BaseTest {
         Struct s = new StubStruct(sqlType, attributes);
         outImpl.writeStruct(s);
         SerialStruct ss = (SerialStruct) results.get(0);
-        assertTrue(Arrays.equals(attributes, (Object[]) ss.getAttributes()));
-        assertTrue(sqlType.equals(ss.getSQLTypeName()));
+        Assertions.assertTrue(Arrays.equals(attributes, (Object[]) ss.getAttributes()));
+        Assertions.assertTrue(sqlType.equals(ss.getSQLTypeName()));
     }
 
     /*
@@ -184,8 +184,8 @@ public class SQLOutputImplTests extends BaseTest {
         outImpl.writeURL(u);
         SerialDatalink sdl = (SerialDatalink) results.get(0);
         URL u2 = sdl.getDatalink();
-        assertTrue(u2.equals(u));
-        assertTrue(u2.sameFile(u));
+        Assertions.assertTrue(u2.equals(u));
+        Assertions.assertTrue(u2.sameFile(u));
     }
 
     /*
@@ -197,7 +197,7 @@ public class SQLOutputImplTests extends BaseTest {
             "Batman"};
         outImpl.writeObject(hero);
         SerialStruct ss = (SerialStruct) results.get(0);
-        assertTrue(Arrays.equals(attributes, (Object[]) ss.getAttributes()));
-        assertTrue(sqlType.equals(ss.getSQLTypeName()));
+        Assertions.assertTrue(Arrays.equals(attributes, (Object[]) ss.getAttributes()));
+        Assertions.assertTrue(sqlType.equals(ss.getSQLTypeName()));
     }
 }

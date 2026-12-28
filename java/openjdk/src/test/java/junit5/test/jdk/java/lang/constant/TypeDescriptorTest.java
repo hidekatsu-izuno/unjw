@@ -21,16 +21,14 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.TypeDescriptor;
 import java.lang.constant.ClassDesc;
 
 
 
 import static java.lang.constant.ConstantDescs.*;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertTrue;
 
 /**
  * @test
@@ -42,14 +40,14 @@ import static org.testng.Assert.assertTrue;
 public class TypeDescriptorTest {
     private<F extends TypeDescriptor.OfField<F>> void testArray(F f, boolean isArray, F component, F array) {
         if (isArray) {
-            assertTrue(f.isArray());
-            assertEquals(f.arrayType(), array);
-            assertEquals(f.componentType(), component);
+            Assertions.assertTrue(f.isArray());
+            ValueAssertions.assertValueEquals(f.arrayType(), array);
+            ValueAssertions.assertValueEquals(f.componentType(), component);
         }
         else {
-            assertFalse(f.isArray());
-            assertEquals(f.arrayType(), array);
-            assertNull(f.componentType());
+            Assertions.assertFalse(f.isArray());
+            ValueAssertions.assertValueEquals(f.arrayType(), array);
+            Assertions.assertNull(f.componentType());
         }
     }
 
@@ -62,10 +60,10 @@ public class TypeDescriptorTest {
         testArray(String[].class, true, String.class, String[][].class);
         testArray(String[][].class, true, String[].class, String[][][].class);
 
-        assertTrue(int.class.isPrimitive());
-        assertFalse(int[].class.isPrimitive());
-        assertFalse(String.class.isPrimitive());
-        assertFalse(String[].class.isPrimitive());
+        Assertions.assertTrue(int.class.isPrimitive());
+        Assertions.assertFalse(int[].class.isPrimitive());
+        Assertions.assertFalse(String.class.isPrimitive());
+        Assertions.assertFalse(String[].class.isPrimitive());
     }
 
     @org.junit.jupiter.api.Test
@@ -78,10 +76,10 @@ public class TypeDescriptorTest {
         testArray(CD_String.arrayType(), true, CD_String, CD_String.arrayType(2));
         testArray(CD_String.arrayType(2), true, CD_String.arrayType(), CD_String.arrayType(3));
 
-        assertTrue(CD_int.isPrimitive());
-        assertFalse(CD_int.arrayType().isPrimitive());
-        assertFalse(CD_String.isPrimitive());
-        assertFalse(CD_String.arrayType().isPrimitive());
+        Assertions.assertTrue(CD_int.isPrimitive());
+        Assertions.assertFalse(CD_int.arrayType().isPrimitive());
+        Assertions.assertFalse(CD_String.isPrimitive());
+        Assertions.assertFalse(CD_String.arrayType().isPrimitive());
     }
 
 }

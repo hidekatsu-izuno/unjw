@@ -31,12 +31,10 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.Properties;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 public class PropertiesEntrySetTest {
 
@@ -44,105 +42,105 @@ public class PropertiesEntrySetTest {
     public void testEquals() {
         Properties a = new Properties();
         var aEntrySet = a.entrySet();
-        assertFalse(aEntrySet.equals(null));
-        assertTrue(aEntrySet.equals(aEntrySet));
+        Assertions.assertFalse(aEntrySet.equals(null));
+        Assertions.assertTrue(aEntrySet.equals(aEntrySet));
 
         Properties b = new Properties();
         var bEntrySet = b.entrySet();
-        assertTrue(bEntrySet.equals(aEntrySet));
-        assertTrue(bEntrySet.hashCode() == aEntrySet.hashCode());
+        Assertions.assertTrue(bEntrySet.equals(aEntrySet));
+        Assertions.assertTrue(bEntrySet.hashCode() == aEntrySet.hashCode());
 
         a.setProperty("p1", "1");
-        assertFalse(bEntrySet.equals(aEntrySet));
-        assertFalse(bEntrySet.hashCode() == aEntrySet.hashCode());
+        Assertions.assertFalse(bEntrySet.equals(aEntrySet));
+        Assertions.assertFalse(bEntrySet.hashCode() == aEntrySet.hashCode());
 
         b.setProperty("p1", "1");
-        assertTrue(aEntrySet.equals(bEntrySet));
-        assertTrue(bEntrySet.hashCode() == aEntrySet.hashCode());
+        Assertions.assertTrue(aEntrySet.equals(bEntrySet));
+        Assertions.assertTrue(bEntrySet.hashCode() == aEntrySet.hashCode());
 
         Properties c = new Properties();
         c.setProperty("p1", "2");
         var cEntrySet = c.entrySet();
-        assertFalse(cEntrySet.equals(bEntrySet));
-        assertFalse(bEntrySet.hashCode() == cEntrySet.hashCode());
-        assertFalse(cEntrySet.equals(aEntrySet));
-        assertFalse(aEntrySet.hashCode() == cEntrySet.hashCode());
+        Assertions.assertFalse(cEntrySet.equals(bEntrySet));
+        Assertions.assertFalse(bEntrySet.hashCode() == cEntrySet.hashCode());
+        Assertions.assertFalse(cEntrySet.equals(aEntrySet));
+        Assertions.assertFalse(aEntrySet.hashCode() == cEntrySet.hashCode());
 
         a.setProperty("p2", "2");
         Properties d = new Properties();
         d.setProperty("p2", "2");
         d.setProperty("p1", "1");
         var dEntrySet = d.entrySet();
-        assertTrue(dEntrySet.equals(aEntrySet));
-        assertTrue(aEntrySet.hashCode() == dEntrySet.hashCode());
+        Assertions.assertTrue(dEntrySet.equals(aEntrySet));
+        Assertions.assertTrue(aEntrySet.hashCode() == dEntrySet.hashCode());
 
         a.remove("p1");
-        assertFalse(aEntrySet.equals(dEntrySet));
-        assertFalse(aEntrySet.hashCode() == dEntrySet.hashCode());
+        Assertions.assertFalse(aEntrySet.equals(dEntrySet));
+        Assertions.assertFalse(aEntrySet.hashCode() == dEntrySet.hashCode());
 
         d.remove("p1", "1");
-        assertTrue(dEntrySet.equals(aEntrySet));
-        assertTrue(aEntrySet.hashCode() == dEntrySet.hashCode());
+        Assertions.assertTrue(dEntrySet.equals(aEntrySet));
+        Assertions.assertTrue(aEntrySet.hashCode() == dEntrySet.hashCode());
 
         a.clear();
-        assertFalse(aEntrySet.equals(dEntrySet));
-        assertFalse(aEntrySet.hashCode() == dEntrySet.hashCode());
-        assertTrue(aEntrySet.isEmpty());
+        Assertions.assertFalse(aEntrySet.equals(dEntrySet));
+        Assertions.assertFalse(aEntrySet.hashCode() == dEntrySet.hashCode());
+        Assertions.assertTrue(aEntrySet.isEmpty());
 
         d.clear();
-        assertTrue(dEntrySet.equals(aEntrySet));
-        assertTrue(aEntrySet.hashCode() == dEntrySet.hashCode());
-        assertTrue(dEntrySet.isEmpty());
+        Assertions.assertTrue(dEntrySet.equals(aEntrySet));
+        Assertions.assertTrue(aEntrySet.hashCode() == dEntrySet.hashCode());
+        Assertions.assertTrue(dEntrySet.isEmpty());
     }
 
     @org.junit.jupiter.api.Test
     public void testToString() {
         Properties a = new Properties();
         var aEntrySet = a.entrySet();
-        assertEquals(aEntrySet.toString(), "[]");
+        ValueAssertions.assertValueEquals(aEntrySet.toString(), "[]");
 
         a.setProperty("p1", "1");
-        assertEquals(aEntrySet.toString(), "[p1=1]");
+        ValueAssertions.assertValueEquals(aEntrySet.toString(), "[p1=1]");
 
         a.setProperty("p2", "2");
-        assertEquals(aEntrySet.size(), 2);
-        assertTrue(aEntrySet.toString().trim().startsWith("["));
-        assertTrue(aEntrySet.toString().contains("p1=1"));
-        assertTrue(aEntrySet.toString().contains("p2=2"));
-        assertTrue(aEntrySet.toString().trim().endsWith("]"));
+        ValueAssertions.assertValueEquals(aEntrySet.size(), 2);
+        Assertions.assertTrue(aEntrySet.toString().trim().startsWith("["));
+        Assertions.assertTrue(aEntrySet.toString().contains("p1=1"));
+        Assertions.assertTrue(aEntrySet.toString().contains("p2=2"));
+        Assertions.assertTrue(aEntrySet.toString().trim().endsWith("]"));
 
         Properties b = new Properties();
         b.setProperty("p2", "2");
         b.setProperty("p1", "1");
         var bEntrySet = b.entrySet();
-        assertEquals(bEntrySet.size(), 2);
-        assertTrue(bEntrySet.toString().trim().startsWith("["));
-        assertTrue(bEntrySet.toString().contains("p1=1"));
-        assertTrue(bEntrySet.toString().contains("p2=2"));
-        assertTrue(bEntrySet.toString().trim().endsWith("]"));
+        ValueAssertions.assertValueEquals(bEntrySet.size(), 2);
+        Assertions.assertTrue(bEntrySet.toString().trim().startsWith("["));
+        Assertions.assertTrue(bEntrySet.toString().contains("p1=1"));
+        Assertions.assertTrue(bEntrySet.toString().contains("p2=2"));
+        Assertions.assertTrue(bEntrySet.toString().trim().endsWith("]"));
 
         b.setProperty("p0", "0");
-        assertEquals(bEntrySet.size(), 3);
-        assertTrue(bEntrySet.toString().contains("p0=0"));
+        ValueAssertions.assertValueEquals(bEntrySet.size(), 3);
+        Assertions.assertTrue(bEntrySet.toString().contains("p0=0"));
 
         b.remove("p1");
-        assertEquals(bEntrySet.size(), 2);
-        assertFalse(bEntrySet.toString().contains("p1=1"));
-        assertTrue(bEntrySet.toString().trim().startsWith("["));
-        assertTrue(bEntrySet.toString().contains("p0=0"));
-        assertTrue(bEntrySet.toString().contains("p2=2"));
-        assertTrue(bEntrySet.toString().trim().endsWith("]"));
+        ValueAssertions.assertValueEquals(bEntrySet.size(), 2);
+        Assertions.assertFalse(bEntrySet.toString().contains("p1=1"));
+        Assertions.assertTrue(bEntrySet.toString().trim().startsWith("["));
+        Assertions.assertTrue(bEntrySet.toString().contains("p0=0"));
+        Assertions.assertTrue(bEntrySet.toString().contains("p2=2"));
+        Assertions.assertTrue(bEntrySet.toString().trim().endsWith("]"));
 
         b.remove("p0", "0");
-        assertEquals(bEntrySet.size(), 1);
-        assertFalse(bEntrySet.toString().contains("p0=0"));
-        assertTrue(bEntrySet.toString().trim().startsWith("["));
-        assertTrue(bEntrySet.toString().contains("p2=2"));
-        assertTrue(bEntrySet.toString().trim().endsWith("]"));
+        ValueAssertions.assertValueEquals(bEntrySet.size(), 1);
+        Assertions.assertFalse(bEntrySet.toString().contains("p0=0"));
+        Assertions.assertTrue(bEntrySet.toString().trim().startsWith("["));
+        Assertions.assertTrue(bEntrySet.toString().contains("p2=2"));
+        Assertions.assertTrue(bEntrySet.toString().trim().endsWith("]"));
 
         b.clear();
-        assertTrue(bEntrySet.isEmpty());
-        assertTrue(bEntrySet.toString().equals("[]"));
+        Assertions.assertTrue(bEntrySet.isEmpty());
+        Assertions.assertTrue(bEntrySet.toString().equals("[]"));
     }
 
     @org.junit.jupiter.api.Test
@@ -151,18 +149,18 @@ public class PropertiesEntrySetTest {
         a.setProperty("p1", "1");
         a.setProperty("p2", "2");
         var aEntrySet = a.entrySet();
-        assertEquals(aEntrySet.size(), 2);
+        ValueAssertions.assertValueEquals(aEntrySet.size(), 2);
 
         var i = aEntrySet.iterator();
         var e1 = i.next();
         i.remove();
-        assertFalse(aEntrySet.contains(e1));
-        assertEquals(aEntrySet.size(), 1);
+        Assertions.assertFalse(aEntrySet.contains(e1));
+        ValueAssertions.assertValueEquals(aEntrySet.size(), 1);
 
         var e2 = i.next();
         aEntrySet.remove(e2);
-        assertFalse(aEntrySet.contains(e2));
-        assertTrue(aEntrySet.isEmpty());
+        Assertions.assertFalse(aEntrySet.contains(e2));
+        Assertions.assertTrue(aEntrySet.isEmpty());
 
         a.setProperty("p1", "1");
         a.setProperty("p3", "3");
@@ -171,18 +169,18 @@ public class PropertiesEntrySetTest {
         b.setProperty("p1", "1");
         var bEntrySet = b.entrySet();
 
-        assertFalse(bEntrySet.containsAll(aEntrySet));
-        assertEquals(bEntrySet.size(), 2);
+        Assertions.assertFalse(bEntrySet.containsAll(aEntrySet));
+        ValueAssertions.assertValueEquals(bEntrySet.size(), 2);
 
-        assertTrue(bEntrySet.removeAll(aEntrySet));
-        assertEquals(bEntrySet.size(), 1);
+        Assertions.assertTrue(bEntrySet.removeAll(aEntrySet));
+        ValueAssertions.assertValueEquals(bEntrySet.size(), 1);
 
-        assertTrue(bEntrySet.retainAll(aEntrySet));
-        assertTrue(bEntrySet.isEmpty());
-        assertEquals(aEntrySet.size(), 2);
+        Assertions.assertTrue(bEntrySet.retainAll(aEntrySet));
+        Assertions.assertTrue(bEntrySet.isEmpty());
+        ValueAssertions.assertValueEquals(aEntrySet.size(), 2);
 
         aEntrySet.clear();
-        assertTrue(aEntrySet.isEmpty());
+        Assertions.assertTrue(aEntrySet.isEmpty());
     }
 
     @org.junit.jupiter.api.Test
@@ -195,7 +193,7 @@ public class PropertiesEntrySetTest {
         b.setProperty("p2", "2");
         var bEntrySet = b.entrySet();
 
-        assertThrows(UnsupportedOperationException.class, () -> aEntrySet.addAll(bEntrySet));
-        assertThrows(UnsupportedOperationException.class, () -> aEntrySet.add(bEntrySet.iterator().next()));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> aEntrySet.addAll(bEntrySet));
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> aEntrySet.add(bEntrySet.iterator().next()));
     }
 }

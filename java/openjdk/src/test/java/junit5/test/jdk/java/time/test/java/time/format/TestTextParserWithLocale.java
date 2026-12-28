@@ -65,6 +65,7 @@
 
 package test.java.time.format;
 
+import openjdk.ValueAssertions;
 import java.text.ParsePosition;
 import java.time.chrono.ChronoLocalDate;
 import java.time.chrono.JapaneseChronology;
@@ -88,7 +89,6 @@ import java.util.Locale;
 import static java.time.temporal.ChronoField.DAY_OF_MONTH;
 import static java.time.temporal.ChronoField.DAY_OF_WEEK;
 import static java.time.temporal.ChronoField.MONTH_OF_YEAR;
-import static org.testng.Assert.assertEquals;
 
 /**
  * Test TextPrinterParser.
@@ -118,8 +118,8 @@ public class TestTextParserWithLocale extends AbstractTestPrinterParser {
     public void test_parseDayOfWeekText(Locale locale, String pattern, String input, DayOfWeek expected) {
         DateTimeFormatter formatter = getPatternFormatter(pattern).withLocale(locale);
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(DayOfWeek.from(formatter.parse(input, pos)), expected);
-        assertEquals(pos.getIndex(), input.length());
+        ValueAssertions.assertValueEquals(DayOfWeek.from(formatter.parse(input, pos)), expected);
+        ValueAssertions.assertValueEquals(pos.getIndex(), input.length());
     }
 
     //--------------------------------------------------------------------
@@ -154,8 +154,8 @@ public class TestTextParserWithLocale extends AbstractTestPrinterParser {
     public void test_parseStandaloneText(Locale locale, TemporalField field, TextStyle style, int expectedValue, String input) {
         DateTimeFormatter formatter = getFormatter(field, style).withLocale(locale);
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(formatter.parseUnresolved(input, pos).getLong(field), (long) expectedValue);
-        assertEquals(pos.getIndex(), input.length());
+        ValueAssertions.assertValueEquals(formatter.parseUnresolved(input, pos).getLong(field), (long) expectedValue);
+        ValueAssertions.assertValueEquals(pos.getIndex(), input.length());
     }
 
     //-----------------------------------------------------------------------
@@ -165,18 +165,18 @@ public class TestTextParserWithLocale extends AbstractTestPrinterParser {
         ParsePosition pos = new ParsePosition(0);
         getFormatter(MONTH_OF_YEAR, TextStyle.SHORT).withLocale(Locale.FRENCH)
                                                     .parseUnresolved("janvier", pos);
-        assertEquals(pos.getErrorIndex(), 0);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void test_parse_french_short_strict_short_match() throws Exception {
         setStrict(true);
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(getFormatter(MONTH_OF_YEAR, TextStyle.SHORT).withLocale(Locale.FRENCH)
+        ValueAssertions.assertValueEquals(getFormatter(MONTH_OF_YEAR, TextStyle.SHORT).withLocale(Locale.FRENCH)
                                                                  .parseUnresolved("janv.", pos)
                                                                  .getLong(MONTH_OF_YEAR),
                      1L);
-        assertEquals(pos.getIndex(), 5);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 5);
     }
 
     //-----------------------------------------------------------------------
@@ -187,8 +187,8 @@ public class TestTextParserWithLocale extends AbstractTestPrinterParser {
         setStrict(false);
         ParsePosition pos = new ParsePosition(0);
         DateTimeFormatter formatter = getFormatter(field).withLocale(locale);
-        assertEquals(formatter.parseUnresolved(input, pos).getLong(field), (long) expectedValue);
-        assertEquals(pos.getIndex(), input.length());
+        ValueAssertions.assertValueEquals(formatter.parseUnresolved(input, pos).getLong(field), (long) expectedValue);
+        ValueAssertions.assertValueEquals(pos.getIndex(), input.length());
     }
 
 
@@ -223,11 +223,11 @@ public class TestTextParserWithLocale extends AbstractTestPrinterParser {
     @org.junit.jupiter.params.provider.MethodSource("provider_chronoLocalDate")
     public void test_chronoLocalDate(ChronoLocalDate date) throws Exception {
         System.out.printf(" %s, [fmt=%s]%n", date, fmt_chrono.format(date));
-        assertEquals(date, fmt_chrono.parse(fmt_chrono.format(date), ChronoLocalDate::from));
+        ValueAssertions.assertValueEquals(date, fmt_chrono.parse(fmt_chrono.format(date), ChronoLocalDate::from));
 
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern("[GGG ]yyy-MM-dd")
                                                  .withChronology(date.getChronology());
         System.out.printf(" %s, [fmt=%s]%n", date.toString(), fmt.format(date));
-        assertEquals(date, fmt.parse(fmt.format(date), ChronoLocalDate::from));
+        ValueAssertions.assertValueEquals(date, fmt.parse(fmt.format(date), ChronoLocalDate::from));
     }
 }

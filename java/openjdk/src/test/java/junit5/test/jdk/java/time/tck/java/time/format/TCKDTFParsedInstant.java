@@ -22,7 +22,6 @@
  */
 package tck.java.time.format;
 
-import static org.testng.AssertJUnit.assertEquals;
 
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -76,7 +75,7 @@ public class TCKDTFParsedInstant {
     public void testWithoutZoneWithoutOffset(String ldtString, LocalDateTime expectedLDT) {
         dtFormatter = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
         ldt1 = LocalDateTime.parse(ldtString, dtFormatter);
-        assertEquals(expectedLDT, ldt1);
+        org.junit.jupiter.api.Assertions.assertEquals(expectedLDT, ldt1);
     }
 
     
@@ -176,7 +175,7 @@ public class TCKDTFParsedInstant {
         dtFormatter = DateTimeFormatter.ISO_ZONED_DATE_TIME;
         zdt1 = ZonedDateTime.ofInstant(ldt, offset, zone);
         zdt2 = ZonedDateTime.parse(zdtString, dtFormatter);
-        assertEquals(zdt1, zdt2);
+        org.junit.jupiter.api.Assertions.assertEquals(zdt1, zdt2);
     }
 
     
@@ -201,7 +200,7 @@ public class TCKDTFParsedInstant {
     public void testWithZoneWithoutOffset(String withZoneWithoutOffset, ZonedDateTime expectedZDT) {
         dtFormatter = DateTimeFormatter.ofPattern("d MMM HH:mm:ss uuuu VV").withLocale(Locale.ENGLISH);
         zdt1 = ZonedDateTime.parse(withZoneWithoutOffset, dtFormatter);
-        assertEquals(expectedZDT, zdt1);
+        org.junit.jupiter.api.Assertions.assertEquals(expectedZDT, zdt1);
     }
 
     
@@ -221,6 +220,6 @@ public class TCKDTFParsedInstant {
     public void testWithOffsetWithoutZone(String odtString, OffsetDateTime expectedOTD) {
         dtFormatter = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
         odt1 = OffsetDateTime.parse(odtString, dtFormatter);
-        assertEquals(expectedOTD, odt1);
+        org.junit.jupiter.api.Assertions.assertEquals(expectedOTD, odt1);
     }
 }

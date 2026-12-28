@@ -33,6 +33,8 @@
  * @summary Tests HttpRequest.BodyPublishers::concat
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -69,9 +71,6 @@ import jdk.httpclient.test.lib.common.HttpServerAdapters;
 import javax.net.ssl.SSLContext;
 
 import jdk.test.lib.net.SimpleSSLContext;
-import org.testng.Assert;
-import org.testng.ITestContext;
-import org.testng.ITestResult;
 import org.opentest4j.TestAbortedException;
 
 
@@ -83,10 +82,6 @@ import org.opentest4j.TestAbortedException;
 import static java.lang.System.out;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class AggregateRequestBodyTest implements HttpServerAdapters {
@@ -156,15 +151,21 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
         var skip = skiptests.get();
         if (skip != null) throw skip;
     }
-    static String name(ITestResult result) {
-        var params = result.getParameters();
-        return result.getName()
-                + (params == null ? "()" : Arrays.toString(result.getParameters()));
-    }
+    private static final java.util.concurrent.ConcurrentMap<String, Throwable> jupiterFailures =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    @org.junit.jupiter.api.extension.RegisterExtension
+    static final org.junit.jupiter.api.extension.TestWatcher failureLog =
+            new org.junit.jupiter.api.extension.TestWatcher() {
+                @Override
+                public void testFailed(org.junit.jupiter.api.extension.ExtensionContext test, Throwable cause) {
+                    jupiterFailures.put(test.getUniqueId(), cause);
+                }
+            };
 
     @org.junit.jupiter.api.BeforeEach
-    void beforeMethod(ITestContext context) {
-        if (stopAfterFirstFailure() && context.getFailedTests().size() > 0) {
+    void beforeMethod() {
+        if (stopAfterFirstFailure() && !jupiterFailures.isEmpty()) {
             if (skiptests.get() == null) {
                 TestAbortedException skip = new TestAbortedException("some tests failed");
                 skip.setStackTrace(new StackTraceElement[0]);
@@ -174,11 +175,10 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
     }
 
     @org.junit.jupiter.api.AfterAll
-    static final void printFailedTests(ITestContext context) {
+    static final void printFailedTests() {
         out.println("\n=========================");
         try {
-            var failed = context.getFailedTests().getAllResults().stream()
-                    .collect(Collectors.toMap(r -> name(r), ITestResult::getThrowable));
+            var failed = jupiterFailures;
             FAILURES.putAll(failed);
 
             out.printf("%n%sCreated %d servers and %d clients%n",
@@ -210,8 +210,8 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
     static AtomicLong URICOUNT = new AtomicLong();
 
     
-    public Object[][] variants(ITestContext context) {
-        if (stopAfterFirstFailure() && context.getFailedTests().size() > 0) {
+    public Object[][] variants() {
+        if (stopAfterFirstFailure() && !jupiterFailures.isEmpty()) {
             return new Object[0][];
         }
         String[] uris = uris();
@@ -487,7 +487,7 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
     public void testNullPointerException(String description, String[] content) {
         checkSkip();
         BodyPublisher[] publishers = publishers(content);
-        Assert.assertThrows(NullPointerException.class, () -> BodyPublishers.concat(publishers));
+        Assertions.assertThrows(NullPointerException.class, () -> BodyPublishers.concat(publishers));
     }
 
     // Verifies that an empty array creates a "noBody" publisher
@@ -496,12 +496,12 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
         checkSkip();
         BodyPublisher publisher = BodyPublishers.concat();
         RequestSubscriber subscriber = new RequestSubscriber();
-        assertEquals(publisher.contentLength(), 0);
+        ValueAssertions.assertValueEquals(publisher.contentLength(), 0);
         publisher.subscribe(subscriber);
         subscriber.subscriptionCF.thenAccept(s -> s.request(1));
         List<ByteBuffer> result = subscriber.resultCF.join();
-        assertEquals(result, List.of());
-        assertTrue(subscriber.items.isEmpty());
+        ValueAssertions.assertValueEquals(result, List.of());
+        Assertions.assertTrue(subscriber.items.isEmpty());
     }
 
     // verifies that error emitted by upstream publishers are propagated downstream.
@@ -548,13 +548,13 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
         publisher.subscribe(subscriber);
         subscriber.subscriptionCF.thenAccept(s -> s.request(Long.MAX_VALUE));
         if (errorPublisher.hasErrors()) {
-            CompletionException ce = expectThrows(CompletionException.class,
+            CompletionException ce = Assertions.assertThrows(CompletionException.class,
                     () -> subscriber.resultCF.join());
             out.println(description + ": got expected " + ce);
-            assertEquals(ce.getCause().getClass(), Exception.class);
-            assertEquals(stringFromBytes(subscriber.items.stream()) + "<error>", result);
+            ValueAssertions.assertValueEquals(ce.getCause().getClass(), Exception.class);
+            ValueAssertions.assertValueEquals(stringFromBytes(subscriber.items.stream()) + "<error>", result);
         } else {
-            assertEquals(stringFromBytes(subscriber.resultCF.join().stream()), result);
+            ValueAssertions.assertValueEquals(stringFromBytes(subscriber.resultCF.join().stream()), result);
             out.println(description + ": got expected result: " + result);
         }
     }
@@ -593,7 +593,7 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
         }
         out.printf("testUnknownContentLength(%s): %d%n", description, length);
         BodyPublisher publisher = BodyPublishers.concat(publishers);
-        assertEquals(publisher.contentLength(), length,
+        ValueAssertions.assertValueEquals(publisher.contentLength(), length,
                 description.replace("null", "length(-1)"));
     }
 
@@ -615,7 +615,7 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
         publisher.subscribe(subscriber);
         Subscription subscription = subscriber.subscriptionCF.join();
         subscription.request(n);
-        CompletionException expected = expectThrows(CE, () -> subscriber.resultCF.join());
+        CompletionException expected = Assertions.assertThrows(CE, () -> subscriber.resultCF.join());
         Throwable cause = completionCause(expected);
         if (cause instanceof IllegalArgumentException) {
             System.out.printf("Got expected IAE for %d: %s%n", n, cause);
@@ -649,9 +649,9 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
         subscription1.request(16);
         // onNext() may not be called in the same thread than request()
         List<ByteBuffer> list1 = requestSubscriber1.resultCF().join();
-        assertTrue(requestSubscriber1.resultCF().isDone());
+        Assertions.assertTrue(requestSubscriber1.resultCF().isDone());
         String result1 = stringFromBytes(list1.stream());
-        assertEquals(result1, "Lorem ipsum dolor sit amet, consectetur adipiscing elit.");
+        ValueAssertions.assertValueEquals(result1, "Lorem ipsum dolor sit amet, consectetur adipiscing elit.");
         System.out.println("Got expected sentence with one request: \"%s\"".formatted(result1));
 
         // Test that we can split our requests call any which way we want
@@ -660,16 +660,16 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
         publisher.subscribe(requestSubscriber2);
         Subscription subscription2 = requestSubscriber2.subscriptionCF.join();
         subscription2.request(1);
-        assertFalse(requestSubscriber2.resultCF().isDone());
+        Assertions.assertFalse(requestSubscriber2.resultCF().isDone());
         subscription2.request(10);
-        assertFalse(requestSubscriber2.resultCF().isDone());
+        Assertions.assertFalse(requestSubscriber2.resultCF().isDone());
         subscription2.request(4);
-        assertFalse(requestSubscriber2.resultCF().isDone());
+        Assertions.assertFalse(requestSubscriber2.resultCF().isDone());
         subscription2.request(1);
         List<ByteBuffer> list2 = requestSubscriber2.resultCF().join();
-        assertTrue(requestSubscriber2.resultCF().isDone());
+        Assertions.assertTrue(requestSubscriber2.resultCF().isDone());
         String result2 = stringFromBytes(list2.stream());
-        assertEquals(result2, "Lorem ipsum dolor sit amet, consectetur adipiscing elit.");
+        ValueAssertions.assertValueEquals(result2, "Lorem ipsum dolor sit amet, consectetur adipiscing elit.");
         System.out.println("Got expected sentence with 4 requests: \"%s\"".formatted(result1));
     }
 
@@ -679,7 +679,7 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
         checkSkip();
         BodyPublisher[] publishers = ContentLengthPublisher.of(lengths);
         BodyPublisher aggregate = BodyPublishers.concat(publishers);
-        assertEquals(aggregate.contentLength(), expected,
+        ValueAssertions.assertValueEquals(aggregate.contentLength(), expected,
                 "Unexpected result for %s".formatted(lengths));
     }
 
@@ -693,7 +693,7 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
                 .toArray(BodyPublisher[]::new);
         BodyPublisher publisher = BodyPublishers.concat(publishers);
 
-        assertEquals(publisher.contentLength(),
+        ValueAssertions.assertValueEquals(publisher.contentLength(),
                 BODIES.stream().mapToInt(String::length).sum());
         Map<RequestSubscriber, String> subscribers = new LinkedHashMap<>();
 
@@ -726,7 +726,7 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
 
         // subscription was cancelled, so nothing should be received...
         try {
-            TimeoutException x = Assert.expectThrows(TimeoutException.class,
+            TimeoutException x = Assertions.assertThrows(TimeoutException.class,
                     () -> any.get(5, TimeUnit.SECONDS));
             out.println("Got expected " + x);
         } finally {
@@ -737,8 +737,8 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
                             subscribers.get(rs), rs.resultCF));
         }
         Consumer<RequestSubscriber> check = (rs) -> {
-            Assert.assertTrue(rs.items.isEmpty(), subscribers.get(rs) + " has items");
-            Assert.assertFalse(rs.resultCF.isDone(), subscribers.get(rs) + " was not cancelled");
+            Assertions.assertTrue(rs.items.isEmpty(), subscribers.get(rs) + " has items");
+            Assertions.assertFalse(rs.resultCF.isDone(), subscribers.get(rs) + " was not cancelled");
             out.println(subscribers.get(rs) + ": PASSED");
         };
         subscribers.keySet().stream().forEach(check);
@@ -752,7 +752,7 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
                 () -> new AssertionError("should not come here"));
         BodyPublisher publisher = BodyPublishers.concat(upstream);
 
-        assertEquals(publisher.contentLength(),
+        ValueAssertions.assertValueEquals(publisher.contentLength(),
                 BODIES.stream().mapToInt(String::length).sum());
         Map<RequestSubscriber, String> subscribers = new LinkedHashMap<>();
 
@@ -776,7 +776,7 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
             subscription.cancel();
             // request the rest...
             subscription.request(Long.MAX_VALUE);
-            assertTrue(upstream.subscribers.get(subscriber).cancelled,
+            Assertions.assertTrue(upstream.subscribers.get(subscriber).cancelled,
                     description + " upstream subscription not cancelled");
             out.println(description + " upstream subscription was properly cancelled");
         }
@@ -788,7 +788,7 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
 
         // subscription was cancelled, so nothing should be received...
         try {
-            TimeoutException x = Assert.expectThrows(TimeoutException.class,
+            TimeoutException x = Assertions.assertThrows(TimeoutException.class,
                     () -> any.get(5, TimeUnit.SECONDS));
             out.println("Got expected " + x);
         } finally {
@@ -799,8 +799,8 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
                             subscribers.get(rs), rs.resultCF));
         }
         Consumer<RequestSubscriber> check = (rs) -> {
-            Assert.assertTrue(rs.items.isEmpty(), subscribers.get(rs) + " has items");
-            Assert.assertFalse(rs.resultCF.isDone(), subscribers.get(rs) + " was not cancelled");
+            Assertions.assertTrue(rs.items.isEmpty(), subscribers.get(rs) + " has items");
+            Assertions.assertFalse(rs.resultCF.isDone(), subscribers.get(rs) + " was not cancelled");
             out.println(subscribers.get(rs) + ": PASSED");
         };
         subscribers.keySet().stream().forEach(check);
@@ -831,7 +831,7 @@ public class AggregateRequestBodyTest implements HttpServerAdapters {
             int expectedResponse =  RESPONSE_CODE;
             if (response.statusCode() != expectedResponse)
                 throw new RuntimeException("wrong response code " + Integer.toString(response.statusCode()));
-            assertEquals(response.body(), BODIES.stream().collect(Collectors.joining()));
+            ValueAssertions.assertValueEquals(response.body(), BODIES.stream().collect(Collectors.joining()));
         }
         System.out.println("test: DONE");
     }

@@ -21,7 +21,6 @@
  * questions.
  */
 
-import static org.junit.Assert.assertEquals;
 
 
 
@@ -47,7 +46,7 @@ public class CgroupV1SubsystemControllerTest {
         String mountPoint = "/somemount";
         CgroupV1SubsystemController ctrl = new CgroupV1SubsystemController(root, mountPoint);
         ctrl.setPath("/machine.slice/libpod-7145e2e7dbeab5aa96bd79beed79eda286a2d299a0ee386e704cad9f53a70979.scope");
-        assertEquals(mountPoint, ctrl.path());
+        org.junit.jupiter.api.Assertions.assertEquals(mountPoint, ctrl.path());
     }
 
     /*
@@ -61,7 +60,7 @@ public class CgroupV1SubsystemControllerTest {
         String cgroupPath = "/subpath";
         ctrl.setPath(cgroupPath);
         String expectedPath = mountPoint + cgroupPath;
-        assertEquals(expectedPath, ctrl.path());
+        org.junit.jupiter.api.Assertions.assertEquals(expectedPath, ctrl.path());
     }
 
     /*
@@ -75,7 +74,7 @@ public class CgroupV1SubsystemControllerTest {
         String cgroupPath = "/foo/bar/baz/some";
         ctrl.setPath(cgroupPath);
         String expectedPath = mountPoint;
-        assertEquals(expectedPath, ctrl.path());
+        org.junit.jupiter.api.Assertions.assertEquals(expectedPath, ctrl.path());
     }
 
     @org.junit.jupiter.api.Test
@@ -86,6 +85,6 @@ public class CgroupV1SubsystemControllerTest {
         String cgroupPath = "/system.slice/garden.service/garden/bad/2f57368b-0eda-4e52-64d8-af5c";
         ctrl.setPath(cgroupPath);
         String expectedPath = mountPoint;
-        assertEquals(expectedPath, ctrl.path());
+        org.junit.jupiter.api.Assertions.assertEquals(expectedPath, ctrl.path());
     }
 }

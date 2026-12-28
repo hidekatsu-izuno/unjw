@@ -34,6 +34,8 @@
  * @run testng/othervm/native TestAvailableProcessors
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.util.List;
 import java.util.HashSet;
@@ -42,7 +44,6 @@ import java.util.Set;
 import jdk.test.lib.process.OutputAnalyzer;
 import jdk.test.lib.process.ProcessTools;
 
-import org.testng.Assert;
 
 
 public class TestAvailableProcessors {
@@ -146,7 +147,7 @@ public class TestAvailableProcessors {
         int runtimeAvailableProcs = getAvailableProcessors(productFlagEnabled);
 
         String error = String.format("Runtime.availableProcessors (%d) is not a valid processor group size on this machine.", runtimeAvailableProcs);
-        Assert.assertTrue(processorGroupSizes.contains(runtimeAvailableProcs), error);
+        Assertions.assertTrue(processorGroupSizes.contains(runtimeAvailableProcs), error);
     }
 
     private static void verifyAvailableProcessorsWithEnabledProductFlag(boolean schedulesAllProcessorGroups, int totalProcessorCount, Set<Integer> processorGroupSizes) throws IOException {
@@ -157,12 +158,12 @@ public class TestAvailableProcessors {
 
         if (schedulesAllProcessorGroups) {
             String error = String.format("Runtime.availableProcessors (%d) is not equal to the expected total processor count (%d)", runtimeAvailableProcs, totalProcessorCount);
-            Assert.assertEquals(runtimeAvailableProcs, totalProcessorCount, error);
+            ValueAssertions.assertValueEquals(runtimeAvailableProcs, totalProcessorCount, error);
         } else {
             outputAnalyzer.shouldContain(unsupportedPlatformMessage);
 
             String error = String.format("Runtime.availableProcessors (%d) is not a valid processor group size on this machine.", runtimeAvailableProcs);
-            Assert.assertTrue(processorGroupSizes.contains(runtimeAvailableProcs), error);
+            Assertions.assertTrue(processorGroupSizes.contains(runtimeAvailableProcs), error);
         }
     }
 

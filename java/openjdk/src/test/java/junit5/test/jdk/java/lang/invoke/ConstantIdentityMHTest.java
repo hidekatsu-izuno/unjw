@@ -27,12 +27,12 @@
  */
 package test.java.lang.invoke;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import static java.lang.invoke.MethodHandles.*;
 import static java.lang.invoke.MethodType.*;
-import static org.testng.Assert.*;
-import org.testng.annotations.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ConstantIdentityMHTest {
@@ -56,12 +56,12 @@ public class ConstantIdentityMHTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("testZeroData")
     public void testZero(Class<?> expectedtype, String expected) throws Throwable {
-        assertEquals(MethodHandles.zero(expectedtype).type().toString(), expected);
+        ValueAssertions.assertValueEquals(MethodHandles.zero(expectedtype).type().toString(), expected);
     }
 
     @org.junit.jupiter.api.Test
     public void testZeroNPE() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             MethodHandle mh = MethodHandles.zero(null);
         });
     }
@@ -69,14 +69,14 @@ public class ConstantIdentityMHTest {
     @org.junit.jupiter.api.Test
     void testEmpty() throws Throwable {
         MethodHandle cat = lookup().findVirtual(String.class, "concat", methodType(String.class, String.class));
-        assertEquals((String)cat.invoke("x","y"), "xy");
+        ValueAssertions.assertValueEquals((String)cat.invoke("x","y"), "xy");
         MethodHandle mhEmpty = MethodHandles.empty(cat.type());
-        assertEquals((String)mhEmpty.invoke("x","y"), null);
+        ValueAssertions.assertValueEquals((String)mhEmpty.invoke("x","y"), null);
     }
 
     @org.junit.jupiter.api.Test
     void testEmptyNPE() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             MethodHandle lenEmptyMH = MethodHandles.empty(null);
         });
     }

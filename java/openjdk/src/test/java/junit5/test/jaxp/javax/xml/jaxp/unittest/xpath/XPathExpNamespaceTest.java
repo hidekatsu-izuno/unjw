@@ -22,12 +22,13 @@
  */
 package xpath;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathExpressionException;
 import javax.xml.xpath.XPathFactory;
 
-import org.testng.Assert;
 
 
 import org.w3c.dom.Document;
@@ -195,10 +196,10 @@ public class XPathExpNamespaceTest extends XPathTestBase {
         Document doc = documentOf(DECLARATION + RAW_XML);
         XPath xPath = XPathFactory.newInstance().newXPath();
         Node node = xPath.evaluateExpression(exp, doc, Node.class);
-        Assert.assertEquals(node.getLocalName(), localName);
-        Assert.assertEquals(node.getPrefix(), nsPrefix);
-        Assert.assertEquals(node.getNodeName(), nsNodeName);
-        Assert.assertEquals(node.getNodeValue(),nsUri);
+        ValueAssertions.assertValueEquals(node.getLocalName(), localName);
+        ValueAssertions.assertValueEquals(node.getPrefix(), nsPrefix);
+        ValueAssertions.assertValueEquals(node.getNodeName(), nsNodeName);
+        ValueAssertions.assertValueEquals(node.getNodeValue(),nsUri);
     }
 
     /**
@@ -212,7 +213,7 @@ public class XPathExpNamespaceTest extends XPathTestBase {
         Document doc = documentOf(DECLARATION + RAW_XML);
         XPath xPath = XPathFactory.newInstance().newXPath();
         Node node = xPath.evaluateExpression(exp, doc, Node.class);
-        Assert.assertNull(node);
+        Assertions.assertNull(node);
     }
 
     /**
@@ -227,7 +228,7 @@ public class XPathExpNamespaceTest extends XPathTestBase {
         Document doc = documentOf(DECLARATION + RAW_XML);
         XPath xPath = XPathFactory.newInstance().newXPath();
         NodeList nodeList = (NodeList) xPath.evaluate(exp, doc, XPathConstants.NODESET);
-        Assert.assertEquals(nodeList.getLength(), nodeCount);
+        ValueAssertions.assertValueEquals(nodeList.getLength(), nodeCount);
     }
 
     /**
@@ -243,8 +244,8 @@ public class XPathExpNamespaceTest extends XPathTestBase {
         XPath xPath = XPathFactory.newInstance().newXPath();
         String s = xPath.evaluateExpression(exp, doc, String.class);
         String s2 = (String) xPath.evaluate(exp, doc, XPathConstants.STRING);
-        Assert.assertEquals(s, expectedName);
-        Assert.assertEquals(s2, s);
+        ValueAssertions.assertValueEquals(s, expectedName);
+        ValueAssertions.assertValueEquals(s2, s);
     }
 
 }

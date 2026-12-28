@@ -21,6 +21,27 @@ public abstract class CompilerCase {
         this.exports = exports;
     }
 
+    protected void assemble(String kind, String... files) throws Exception {
+        Path tools = Path.of(org.openjdk.asmtools.Main.class.getProtectionDomain()
+                .getCodeSource().getLocation().toURI());
+        var command = new ArrayList<>(java.util.List.of(
+                Path.of(System.getProperty("java.home"), "bin", "java").toString(),
+                "-jar", tools.toString(), kind, "-d", output.toString()));
+        command.addAll(java.util.List.of(files));
+        var process = new ProcessBuilder(command).directory(src.toFile()).redirectErrorStream(true).start();
+        try (var stream = process.getInputStream()) {
+            var log = new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertEquals(0, process.waitFor(), log);
+        } finally {
+            process.destroyForcibly();
+        }
+    }
+
+    protected void rewriteLatin1(String name) throws Exception {
+        Path file = src.resolve(name);
+        Files.writeString(file, Files.readString(file), java.nio.charset.StandardCharsets.ISO_8859_1);
+    }
+
     protected void cleanClass(String name) throws Exception {
         Files.delete(output.resolve(name.replace('.', '/') + ".class"));
     }
@@ -64,6 +85,9 @@ public abstract class CompilerCase {
                 && !args.contains("-sourcepath")) {
             options.add("-sourcepath");
             options.add(src.toString());
+        }
+        if (java.util.Arrays.stream(exports).anyMatch(e -> e.startsWith("jdk.jdeps/"))) {
+            options.add("--add-modules=jdk.jdeps");
         }
         for (var export : exports) {
             options.add("-J--add-exports=" + export + "=ALL-UNNAMED");

@@ -21,6 +21,7 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.net.DatagramPacket;
 import java.net.DatagramSocket;
@@ -38,7 +39,6 @@ import java.util.List;
 
 
 
-import static org.testng.Assert.expectThrows;
 
 /*
  * @test
@@ -157,7 +157,7 @@ public class SendCheck {
                                         Class<? extends Throwable> exception) {
         DatagramPacket pkt = packet.packet;
         if (exception != null) {
-            Throwable t = expectThrows(exception, () -> sender.send(pkt));
+            Throwable t = Assertions.assertThrows(exception, () -> sender.send(pkt));
             System.out.printf("%s got expected exception %s%n",
                     packet.toString(), t);
         } else {

@@ -108,12 +108,22 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          b: i32| {
             use skia_rs::prelude::{Rect, Style};
             let fill = op & 1 != 0;
+            let matrix = affine::load(&c, transform)?;
             let pixels = drawing::mask(
                 width,
                 height,
-                affine::load(&c, transform)?,
+                matrix,
                 flags & 1 != 0,
                 |canvas, paint| {
+                    if op == 2 && flags & 1 == 0 && matrix.is_none()
+                        && w >= 0 && h >= 0 && w.min(h) <= 1
+                    {
+                        canvas.draw_rect(
+                            &Rect::from_xywh(x as f32, y as f32, w as f32 + 1., h as f32 + 1.),
+                            paint,
+                        );
+                        return;
+                    }
                     if w <= 0 || h <= 0 {
                         return;
                     }

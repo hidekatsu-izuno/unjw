@@ -27,7 +27,6 @@ import compiler.lib.ir_framework.CompilePhase;
 import compiler.lib.ir_framework.IR;
 import compiler.lib.ir_framework.IRNode;
 import compiler.lib.ir_framework.Test;
-import org.junit.Assert;
 
 import java.util.Arrays;
 import java.util.Map;
@@ -147,15 +146,14 @@ public class TestCompilePhaseCollector {
                                     String simpleMethodName, CompilePhase... compilePhases) {
         String methodName = getFullMethodName(testClass, simpleMethodName);
         Set<CompilePhase> compilePhaseSet = methodToCompilePhases.get(methodName);
-        Assert.assertEquals("In method " + simpleMethodName + ": must be equal", compilePhases.length, compilePhaseSet.size());
+        org.junit.jupiter.api.Assertions.assertEquals(compilePhases.length, compilePhaseSet.size(), "In method " + simpleMethodName + ": must be equal");
         for (CompilePhase compilePhase : compilePhases) {
-            Assert.assertTrue("In method " + simpleMethodName + ": did not find " + compilePhase + " for " + methodName,
-                              methodToCompilePhases.get(methodName).contains(compilePhase));
+            org.junit.jupiter.api.Assertions.assertTrue(methodToCompilePhases.get(methodName).contains(compilePhase), "In method " + simpleMethodName + ": did not find " + compilePhase + " for " + methodName);
         }
     }
 
     private void assertSize(Map<String, Set<CompilePhase>> compilePhases, int size) {
-        Assert.assertEquals("wrong number of results", size, compilePhases.size());
+        org.junit.jupiter.api.Assertions.assertEquals(size, compilePhases.size(), "wrong number of results");
     }
 
     public String getFullMethodName(Class<?> testClass, String methodName) {

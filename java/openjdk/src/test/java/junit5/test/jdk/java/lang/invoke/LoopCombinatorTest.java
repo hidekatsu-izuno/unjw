@@ -45,9 +45,7 @@ import java.util.*;
 
 import static java.lang.invoke.MethodType.methodType;
 
-import static org.testng.AssertJUnit.*;
 
-import org.testng.annotations.*;
 
 /**
  * Tests for the loop combinators introduced in JEP 274.
@@ -62,8 +60,8 @@ public class LoopCombinatorTest {
         MethodHandle[] counterClause = new MethodHandle[]{Fac.MH_zero, Fac.MH_inc};
         MethodHandle[] accumulatorClause = new MethodHandle[]{Fac.MH_one, Fac.MH_mult, Fac.MH_pred, Fac.MH_fin};
         MethodHandle loop = MethodHandles.loop(counterClause, accumulatorClause);
-        assertEquals(Fac.MT_fac, loop.type());
-        assertEquals(120, loop.invoke(5));
+        org.junit.jupiter.api.Assertions.assertEquals(Fac.MT_fac, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(120, loop.invoke(5));
     }
 
     @org.junit.jupiter.api.Test
@@ -72,8 +70,8 @@ public class LoopCombinatorTest {
         MethodHandle[] counterClause = new MethodHandle[]{null, Fac.MH_inc};
         MethodHandle[] accumulatorClause = new MethodHandle[]{Fac.MH_one, Fac.MH_mult, Fac.MH_pred, Fac.MH_fin};
         MethodHandle loop = MethodHandles.loop(counterClause, accumulatorClause);
-        assertEquals(Fac.MT_fac, loop.type());
-        assertEquals(120, loop.invoke(5));
+        org.junit.jupiter.api.Assertions.assertEquals(Fac.MT_fac, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(120, loop.invoke(5));
     }
 
     @org.junit.jupiter.api.Test
@@ -81,15 +79,15 @@ public class LoopCombinatorTest {
         // null initializer for counter, should initialize to 0, one-clause loop
         MethodHandle[] counterClause = new MethodHandle[]{null, Loop.MH_inc, Loop.MH_pred, Loop.MH_fin};
         MethodHandle loop = MethodHandles.loop(counterClause);
-        assertEquals(Loop.MT_loop, loop.type());
-        assertEquals(10, loop.invoke(10));
+        org.junit.jupiter.api.Assertions.assertEquals(Loop.MT_loop, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(10, loop.invoke(10));
     }
 
     @org.junit.jupiter.api.Test
     public  void testLoopVoid1() throws Throwable {
         // construct a post-checked loop that only does one iteration and has a void body and void local state
         MethodHandle loop = MethodHandles.loop(new MethodHandle[]{Empty.MH_f, Empty.MH_f, Empty.MH_pred, null});
-        assertEquals(MethodType.methodType(void.class), loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(MethodType.methodType(void.class), loop.type());
         loop.invoke();
     }
 
@@ -98,7 +96,7 @@ public class LoopCombinatorTest {
         // construct a post-checked loop that only does one iteration and has a void body and void local state,
         // initialized implicitly from the step type
         MethodHandle loop = MethodHandles.loop(new MethodHandle[]{null, Empty.MH_f, Empty.MH_pred, null});
-        assertEquals(MethodType.methodType(void.class), loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(MethodType.methodType(void.class), loop.type());
         loop.invoke();
     }
 
@@ -107,7 +105,7 @@ public class LoopCombinatorTest {
         // construct a post-checked loop that only does one iteration and has a void body and void local state,
         // and that has a void finalizer
         MethodHandle loop = MethodHandles.loop(new MethodHandle[]{null, Empty.MH_f, Empty.MH_pred, Empty.MH_f});
-        assertEquals(MethodType.methodType(void.class), loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(MethodType.methodType(void.class), loop.type());
         loop.invoke();
     }
 
@@ -118,8 +116,8 @@ public class LoopCombinatorTest {
         MethodHandle[] accumulatorClause = new MethodHandle[]{Fac.MH_one, Fac.MH_mult, Fac.MH_pred, Fac.MH_fin};
         MethodHandle[] dotClause = new MethodHandle[]{null, Fac.MH_dot};
         MethodHandle loop = MethodHandles.loop(counterClause, accumulatorClause, dotClause);
-        assertEquals(Fac.MT_fac, loop.type());
-        assertEquals(120, loop.invoke(5));
+        org.junit.jupiter.api.Assertions.assertEquals(Fac.MT_fac, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(120, loop.invoke(5));
     }
 
     @org.junit.jupiter.api.Test
@@ -127,8 +125,8 @@ public class LoopCombinatorTest {
         // construct a post-checked loop that only does one iteration and has a void body and void local state,
         // and that returns a constant
         MethodHandle loop = MethodHandles.loop(new MethodHandle[]{null, Empty.MH_f, Empty.MH_pred, Empty.MH_c});
-        assertEquals(MethodType.methodType(int.class), loop.type());
-        assertEquals(23, loop.invoke());
+        org.junit.jupiter.api.Assertions.assertEquals(MethodType.methodType(int.class), loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(23, loop.invoke());
     }
 
     @org.junit.jupiter.api.Test
@@ -143,8 +141,8 @@ public class LoopCombinatorTest {
                 LoopWithVirtuals.permute(LoopWithVirtuals.MH_fin)
         };
         MethodHandle loop = MethodHandles.loop(counterClause, accumulatorClause);
-        assertEquals(LoopWithVirtuals.MT_loop, loop.type());
-        assertEquals(120, loop.invoke(new LoopWithVirtuals(), 5));
+        org.junit.jupiter.api.Assertions.assertEquals(LoopWithVirtuals.MT_loop, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(120, loop.invoke(new LoopWithVirtuals(), 5));
     }
 
     @org.junit.jupiter.api.Test
@@ -153,8 +151,8 @@ public class LoopCombinatorTest {
         MethodHandle[] counterClause = new MethodHandle[]{null, Fac.MH_inc, null, Fac.MH_fin};
         MethodHandle[] accumulatorClause = new MethodHandle[]{Fac.MH_one, Fac.MH_mult, Fac.MH_pred, Fac.MH_fin};
         MethodHandle loop = MethodHandles.loop(counterClause, accumulatorClause);
-        assertEquals(Fac.MT_fac, loop.type());
-        assertEquals(120, loop.invoke(5));
+        org.junit.jupiter.api.Assertions.assertEquals(Fac.MT_fac, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(120, loop.invoke(5));
     }
 
     
@@ -222,10 +220,10 @@ public class LoopCombinatorTest {
         try {
             MH_loop.invokeWithArguments((Object[]) clauses);
         } catch (IllegalArgumentException iae) {
-            assertEquals(expectedMessage, iae.getMessage());
+            org.junit.jupiter.api.Assertions.assertEquals(expectedMessage, iae.getMessage());
             caught = true;
         }
-        assertTrue(caught);
+        org.junit.jupiter.api.Assertions.assertTrue(caught);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -239,10 +237,10 @@ public class LoopCombinatorTest {
             MethodHandle loop = MethodHandles.whileLoop(MH_zero, MH_pred, MH_step);
             assert messageOrNull == null;
             if (MH_step.type().equals(While.MH_step.type()))
-                assertEquals(While.MT_while, loop.type());
-            assertEquals(MH_step.type().dropParameterTypes(0, 1), loop.type());
+                org.junit.jupiter.api.Assertions.assertEquals(While.MT_while, loop.type());
+            org.junit.jupiter.api.Assertions.assertEquals(MH_step.type().dropParameterTypes(0, 1), loop.type());
             while (loop.type().parameterCount() > 1)  loop = snip(loop);
-            assertEquals(23, loop.invoke(23));
+            org.junit.jupiter.api.Assertions.assertEquals(23, loop.invoke(23));
         } catch (IllegalArgumentException iae) {
             assert messageOrNull != null;
             assertEqualsFIXME(messageOrNull, iae.getMessage());
@@ -329,8 +327,8 @@ public class LoopCombinatorTest {
     public  void testWhileLoopNoIteration() throws Throwable {
         // a while loop that never executes its body because the predicate evaluates to false immediately
         MethodHandle loop = MethodHandles.whileLoop(While.MH_initString, While.MH_predString, While.MH_stepString);
-        assertEquals(While.MT_string, loop.type());
-        assertEquals("a", loop.invoke());
+        org.junit.jupiter.api.Assertions.assertEquals(While.MT_string, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals("a", loop.invoke());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -344,10 +342,10 @@ public class LoopCombinatorTest {
             MethodHandle loop = MethodHandles.doWhileLoop(MH_zero, MH_step, MH_pred);
             assert messageOrNull == null;
             if (MH_step.type().equals(While.MH_step.type()))
-                assertEquals(While.MT_while, loop.type());
-            assertEquals(MH_step.type().dropParameterTypes(0, 1), loop.type());
+                org.junit.jupiter.api.Assertions.assertEquals(While.MT_while, loop.type());
+            org.junit.jupiter.api.Assertions.assertEquals(MH_step.type().dropParameterTypes(0, 1), loop.type());
             while (loop.type().parameterCount() > 1)  loop = snip(loop);
-            assertEquals(23, loop.invoke(23));
+            org.junit.jupiter.api.Assertions.assertEquals(23, loop.invoke(23));
         } catch (IllegalArgumentException iae) {
             assert messageOrNull != null;
             if (!messageOrNull.equals(iae.getMessage())) {
@@ -366,20 +364,20 @@ public class LoopCombinatorTest {
                                                           While.MH_voidBody.bindTo(w),
                                                           While.MH_voidPred.bindTo(w));
         } catch (IllegalArgumentException iae) {
-            assertEquals("loop initializer must match: ()char != (int)void", iae.getMessage());
+            org.junit.jupiter.api.Assertions.assertEquals("loop initializer must match: ()char != (int)void", iae.getMessage());
             caught = true;
         }
-        assertTrue(caught);
+        org.junit.jupiter.api.Assertions.assertTrue(caught);
     }
 
     @org.junit.jupiter.api.Test
     public  void testWhileZip() throws Throwable {
         MethodHandle loop = MethodHandles.doWhileLoop(While.MH_zipInitZip, While.MH_zipStep, While.MH_zipPred);
-        assertEquals(While.MT_zip, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(While.MT_zip, loop.type());
         List<String> a = Arrays.asList("a", "b", "c", "d");
         List<String> b = Arrays.asList("e", "f", "g", "h");
         List<String> zipped = Arrays.asList("a", "e", "b", "f", "c", "g", "d", "h");
-        assertEquals(zipped, (List<String>) loop.invoke(a.iterator(), b.iterator()));
+        org.junit.jupiter.api.Assertions.assertEquals(zipped, (List<String>) loop.invoke(a.iterator(), b.iterator()));
     }
 
     @org.junit.jupiter.api.Test
@@ -391,10 +389,10 @@ public class LoopCombinatorTest {
                                                         While.MH_voidPred.bindTo(w),
                                                         While.MH_voidBody.bindTo(w));
         } catch (IllegalArgumentException iae) {
-            assertEquals("loop initializer must match: (char)void != (int)void", iae.getMessage());
+            org.junit.jupiter.api.Assertions.assertEquals("loop initializer must match: (char)void != (int)void", iae.getMessage());
             caught = true;
         }
-        assertTrue(caught);
+        org.junit.jupiter.api.Assertions.assertTrue(caught);
     }
 
     @org.junit.jupiter.api.Test
@@ -403,9 +401,9 @@ public class LoopCombinatorTest {
         int v = 5;
         MethodHandle loop = MethodHandles.whileLoop(While.MH_voidInit.bindTo(w), While.MH_voidPred.bindTo(w),
                 While.MH_voidBody.bindTo(w));
-        assertEquals(While.MT_void, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(While.MT_void, loop.type());
         loop.invoke(v);
-        assertEquals(v, w.i);
+        org.junit.jupiter.api.Assertions.assertEquals(v, w.i);
     }
 
     @org.junit.jupiter.api.Test
@@ -414,9 +412,9 @@ public class LoopCombinatorTest {
         int v = 5;
         MethodHandle loop = MethodHandles.doWhileLoop(While.MH_voidInit.bindTo(w), While.MH_voidBody.bindTo(w),
                 While.MH_voidPred.bindTo(w));
-        assertEquals(While.MT_void, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(While.MT_void, loop.type());
         loop.invoke(v);
-        assertEquals(v, w.i);
+        org.junit.jupiter.api.Assertions.assertEquals(v, w.i);
     }
 
     
@@ -446,8 +444,8 @@ public class LoopCombinatorTest {
         // String s = "Lambdaman!"; for (int i = 0; i < 13; ++i) { s = "na " + s; } return s; => a variation on a well known theme
         MethodHandle fit13 = MethodHandles.dropArguments(MethodHandles.constant(int.class, 13), 0, String.class);
         MethodHandle loop = MethodHandles.countedLoop(fit13, Counted.MH_start, Counted.MH_step);
-        assertEquals(Counted.MT_counted, loop.type());
-        assertEquals("na na na na na na na na na na na na na Lambdaman!", loop.invoke("Lambdaman!"));
+        org.junit.jupiter.api.Assertions.assertEquals(Counted.MT_counted, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals("na na na na na na na na na na na na na Lambdaman!", loop.invoke("Lambdaman!"));
     }
 
     @org.junit.jupiter.api.Test
@@ -466,7 +464,7 @@ public class LoopCombinatorTest {
             MethodType expectedType = Counted.MT_countedPrinting;
             if (addInitArg || addBodyArg)
                 expectedType = expectedType.insertParameterTypes(0, int.class);
-            assertEquals(expectedType, loop.type());
+            org.junit.jupiter.api.Assertions.assertEquals(expectedType, loop.type());
             if (addInitArg || addBodyArg)
                 loop.invoke(99);
             else
@@ -479,17 +477,17 @@ public class LoopCombinatorTest {
         // int[] a = new int[]{0}; for (int i = 0; i < 13; ++i) { ++a[0]; } => a[0] == 13
         MethodHandle fit13 = MethodHandles.dropArguments(MethodHandles.constant(int.class, 13), 0, int[].class);
         MethodHandle loop = MethodHandles.countedLoop(fit13, null, Counted.MH_stepUpdateArray);
-        assertEquals(Counted.MT_arrayCounted, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(Counted.MT_arrayCounted, loop.type());
         int[] a = new int[]{0};
         loop.invoke(a);
-        assertEquals(13, a[0]);
+        org.junit.jupiter.api.Assertions.assertEquals(13, a[0]);
     }
 
     @org.junit.jupiter.api.Test
     public  void testCountedPrintingLoop() throws Throwable {
         MethodHandle fit5 = MethodHandles.constant(int.class, 5);
         MethodHandle loop = MethodHandles.countedLoop(fit5, null, Counted.MH_printHello);
-        assertEquals(Counted.MT_countedPrinting, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(Counted.MT_countedPrinting, loop.type());
         loop.invoke();
     }
 
@@ -499,8 +497,8 @@ public class LoopCombinatorTest {
             MethodHandle h5 = MethodHandles.constant(int.class, 5);
             MethodHandle h13 = MethodHandles.constant(int.class, 13);
             MethodHandle loop = MethodHandles.countedLoop(h5, h13, null);
-            assertEquals(methodType(int.class), loop.type());
-            assertEquals(13, loop.invoke());
+            org.junit.jupiter.api.Assertions.assertEquals(methodType(int.class), loop.type());
+            org.junit.jupiter.api.Assertions.assertEquals(13, loop.invoke());
         });
     }
 
@@ -508,7 +506,7 @@ public class LoopCombinatorTest {
     public  void testCountedLoopNullIterations() throws Throwable {
         org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
             MethodHandle loop = MethodHandles.countedLoop(null, null, null);
-            assertEquals(methodType(void.class), loop.type());
+            org.junit.jupiter.api.Assertions.assertEquals(methodType(void.class), loop.type());
             loop.invoke();
         });
     }
@@ -517,7 +515,7 @@ public class LoopCombinatorTest {
     public  void testCountedLoopNullInitAndBody() throws Throwable {
         org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
             MethodHandle loop = MethodHandles.countedLoop(MethodHandles.constant(int.class, 5), null, null);
-            assertEquals(methodType(void.class), loop.type());
+            org.junit.jupiter.api.Assertions.assertEquals(methodType(void.class), loop.type());
             loop.invoke();
         });
     }
@@ -560,7 +558,7 @@ public class LoopCombinatorTest {
         MethodType expectType = bodyType.dropParameterTypes(0, innerParams);
         if (expectType.parameterCount() == 0)
             expectType = expectType.insertParameterTypes(0, countType.parameterList());
-        assertEquals(expectType, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(expectType, loop.type());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -573,8 +571,8 @@ public class LoopCombinatorTest {
     public  void testCountedLoopStateInitializedToNull() throws Throwable {
         MethodHandle loop = MethodHandles.countedLoop(MethodHandles.constant(int.class, 5),
                 MethodHandles.empty(methodType(String.class)), Counted.MH_stateBody);
-        assertEquals(Counted.MT_bodyDeterminesState, loop.type());
-        assertEquals("sssssnull01234", loop.invoke());
+        org.junit.jupiter.api.Assertions.assertEquals(Counted.MT_bodyDeterminesState, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals("sssssnull01234", loop.invoke());
     }
 
     @org.junit.jupiter.api.Test
@@ -583,8 +581,8 @@ public class LoopCombinatorTest {
                 MethodHandles.dropArguments(MethodHandles.constant(int.class, 3), 0, String.class);
         MethodHandle loop = MethodHandles.countedLoop(iterations,
                 MethodHandles.empty(iterations.type().changeReturnType(String.class)), Counted.MH_append);
-        assertEquals(Counted.MT_iterationsDefineArgs, loop.type());
-        assertEquals("hello012", loop.invoke("hello"));
+        org.junit.jupiter.api.Assertions.assertEquals(Counted.MT_iterationsDefineArgs, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals("hello012", loop.invoke("hello"));
     }
 
     @org.junit.jupiter.api.Test
@@ -593,8 +591,8 @@ public class LoopCombinatorTest {
         MethodHandle fitm5 = MethodHandles.dropArguments(Counted.MH_m5, 0, String.class);
         MethodHandle fit8 = MethodHandles.dropArguments(Counted.MH_8, 0, String.class);
         MethodHandle loop = MethodHandles.countedLoop(fitm5, fit8, Counted.MH_start, Counted.MH_step);
-        assertEquals(Counted.MT_counted, loop.type());
-        assertEquals("na na na na na na na na na na na na na Lambdaman!", loop.invoke("Lambdaman!"));
+        org.junit.jupiter.api.Assertions.assertEquals(Counted.MT_counted, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals("na na na na na na na na na na na na na Lambdaman!", loop.invoke("Lambdaman!"));
     }
 
     @org.junit.jupiter.api.Test
@@ -605,8 +603,8 @@ public class LoopCombinatorTest {
         MethodHandle init = MethodHandles.constant(int.class, 0);
         MethodHandle body = Counted.MH_addCounter;
         MethodHandle loop = MethodHandles.countedLoop(iter, init, body);
-        assertEquals(Counted.MT_counterInit, loop.type());
-        assertEquals(10, loop.invoke());
+        org.junit.jupiter.api.Assertions.assertEquals(Counted.MT_counterInit, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(10, loop.invoke());
     }
 
     @org.junit.jupiter.api.Test
@@ -614,7 +612,7 @@ public class LoopCombinatorTest {
         // for (int i = 0; i < 5; ++i) { /* empty */ }
         MethodHandle loop = MethodHandles.countedLoop(MethodHandles.constant(int.class, 5), null,
                 MethodHandles.empty(methodType(void.class, int.class)));
-        assertEquals(methodType(void.class), loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(methodType(void.class), loop.type());
         loop.invoke();
     }
 
@@ -623,7 +621,7 @@ public class LoopCombinatorTest {
         // for (int i = -5; i < 5; ++i) { /* empty */ }
         MethodHandle loop = MethodHandles.countedLoop(MethodHandles.constant(int.class, -5),
                 MethodHandles.constant(int.class, 5), null, MethodHandles.empty(methodType(void.class, int.class)));
-        assertEquals(methodType(void.class), loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(methodType(void.class), loop.type());
         loop.invoke();
     }
 
@@ -656,18 +654,18 @@ public class LoopCombinatorTest {
         try {
             MethodHandles.countedLoop(start, end, init, body);
         } catch (IllegalArgumentException iae) {
-            assertEquals(msg, iae.getMessage());
+            org.junit.jupiter.api.Assertions.assertEquals(msg, iae.getMessage());
             caught = true;
         }
-        assertTrue(caught);
+        org.junit.jupiter.api.Assertions.assertTrue(caught);
     }
 
     @org.junit.jupiter.api.Test
     public  void testIterateSum() throws Throwable {
         // Integer[] a = new Integer[]{1,2,3,4,5,6}; int sum = 0; for (int e : a) { sum += e; } return sum; => 21
         MethodHandle loop = MethodHandles.iteratedLoop(Iterate.MH_sumIterator, Iterate.MH_sumInit, Iterate.MH_sumStep);
-        assertEquals(Iterate.MT_sum, loop.type());
-        assertEquals(21, loop.invoke(new Integer[]{1, 2, 3, 4, 5, 6}));
+        org.junit.jupiter.api.Assertions.assertEquals(Iterate.MT_sum, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(21, loop.invoke(new Integer[]{1, 2, 3, 4, 5, 6}));
     }
 
     
@@ -698,10 +696,10 @@ public class LoopCombinatorTest {
             MethodType expectedType = Iterate.MT_reverse;
             if (iterator == null && i >= 2)
                 expectedType = expectedType.changeParameterType(0, Iterable.class);
-            assertEquals(expectedType, loop.type());
+            org.junit.jupiter.api.Assertions.assertEquals(expectedType, loop.type());
             List<String> list = Arrays.asList("a", "b", "c", "d", "e");
             List<String> reversedList = Arrays.asList("e", "d", "c", "b", "a");
-            assertEquals(reversedList, (List<String>) loop.invoke(list));
+            org.junit.jupiter.api.Assertions.assertEquals(reversedList, (List<String>) loop.invoke(list));
         }
     }
 
@@ -722,9 +720,9 @@ public class LoopCombinatorTest {
         for (;; init = snip(init)) {
             System.out.println("testIterateLength.init = "+init);
             MethodHandle loop = MethodHandles.iteratedLoop(iterator, init, body);
-            assertEquals(expectedType, loop.type());
+            org.junit.jupiter.api.Assertions.assertEquals(expectedType, loop.type());
             List<Double> list = Arrays.asList(23.0, 148.0, 42.0);
-            assertEquals(list.size(), (int) loop.invoke(list));
+            org.junit.jupiter.api.Assertions.assertEquals(list.size(), (int) loop.invoke(list));
             if (init == null)  break;
         }
     }
@@ -746,10 +744,10 @@ public class LoopCombinatorTest {
         for (; init != null; init = snip(init)) {
             System.out.println("testIterateMap.init = "+init);
             MethodHandle loop = MethodHandles.iteratedLoop(iterator, init, body);
-            assertEquals(expectedType, loop.type());
+            org.junit.jupiter.api.Assertions.assertEquals(expectedType, loop.type());
             List<String> list = Arrays.asList("Hello", "world", "!");
             List<String> upList = Arrays.asList("HELLO", "WORLD", "!");
-            assertEquals(upList, (List<String>) loop.invoke(list));
+            org.junit.jupiter.api.Assertions.assertEquals(upList, (List<String>) loop.invoke(list));
         }
     }
 
@@ -766,7 +764,7 @@ public class LoopCombinatorTest {
             expectedType = expectedType.changeParameterType(0, iteratorSource);
         }
         MethodHandle loop = MethodHandles.iteratedLoop(iterator, null, body);
-        assertEquals(expectedType, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(expectedType, loop.type());
         loop.invoke(Arrays.asList("hello", "world"));
     }
 
@@ -794,7 +792,7 @@ public class LoopCombinatorTest {
             assertEqualsFIXME("iteratedLoop first argument must have Iterator return type", iae.getMessage());
             caught = true;
         }
-        assertTrue(caught);
+        org.junit.jupiter.api.Assertions.assertTrue(caught);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -804,7 +802,7 @@ public class LoopCombinatorTest {
         if (iterator != null)
             iterator = iterator.asType(iterator.type().changeParameterType(0, List.class));
         MethodHandle loop = MethodHandles.iteratedLoop(iterator, Iterate.MH_voidInit, Iterate.MH_printStep);
-        assertEquals(Iterate.MT_print, loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(Iterate.MT_print, loop.type());
         loop.invoke(Arrays.asList("hello", "world"));
     }
 
@@ -856,28 +854,28 @@ public class LoopCombinatorTest {
             caught = true;
         }
         if (negative) {
-            assertTrue(caught);
+            org.junit.jupiter.api.Assertions.assertTrue(caught);
         } else {
             MethodType lt = loop.type();
             if (it == null && in == null) {
-                assertEquals(bo.dropParameterTypes(0, 1), lt);
+                org.junit.jupiter.api.Assertions.assertEquals(bo.dropParameterTypes(0, 1), lt);
             } else if (it == null) {
                 if (in.parameterCount() == 0) {
-                    assertEquals(bo.dropParameterTypes(0, in.returnType() == void.class ? 1 : 2), lt);
+                    org.junit.jupiter.api.Assertions.assertEquals(bo.dropParameterTypes(0, in.returnType() == void.class ? 1 : 2), lt);
                 } else {
-                    assertEquals(methodType(bo.returnType(), in.parameterArray()), lt);
+                    org.junit.jupiter.api.Assertions.assertEquals(methodType(bo.returnType(), in.parameterArray()), lt);
                 }
             } else if (in == null) {
-                assertEquals(methodType(bo.returnType(), it.parameterArray()), lt);
+                org.junit.jupiter.api.Assertions.assertEquals(methodType(bo.returnType(), it.parameterArray()), lt);
             } else if (it.parameterCount() > in.parameterCount()) {
-                assertEquals(methodType(bo.returnType(), it.parameterArray()), lt);
+                org.junit.jupiter.api.Assertions.assertEquals(methodType(bo.returnType(), it.parameterArray()), lt);
             } else if (it.parameterCount() < in.parameterCount()) {
-                assertEquals(methodType(bo.returnType(), in.parameterArray()), lt);
+                org.junit.jupiter.api.Assertions.assertEquals(methodType(bo.returnType(), in.parameterArray()), lt);
             } else {
                 // both it, in present; with equal parameter list lengths
-                assertEquals(it.parameterList(), lt.parameterList());
-                assertEquals(in.parameterList(), lt.parameterList());
-                assertEquals(bo.returnType(), lt.returnType());
+                org.junit.jupiter.api.Assertions.assertEquals(it.parameterList(), lt.parameterList());
+                org.junit.jupiter.api.Assertions.assertEquals(in.parameterList(), lt.parameterList());
+                org.junit.jupiter.api.Assertions.assertEquals(bo.returnType(), lt.returnType());
             }
         }
     }
@@ -886,7 +884,7 @@ public class LoopCombinatorTest {
     public  void testIteratorSubclass() throws Throwable {
         MethodHandle loop = MethodHandles.iteratedLoop(MethodHandles.empty(methodType(BogusIterator.class, List.class)),
                 null, MethodHandles.empty(methodType(void.class, String.class, List.class)));
-        assertEquals(methodType(void.class, List.class), loop.type());
+        org.junit.jupiter.api.Assertions.assertEquals(methodType(void.class, List.class), loop.type());
     }
 
     static class BogusIterator implements Iterator {

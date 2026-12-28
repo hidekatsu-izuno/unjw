@@ -44,8 +44,7 @@ import java.lang.reflect.Executable;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 
-import org.junit.Assert;
-import org.junit.Assume;
+import org.junit.jupiter.api.Assumptions;
 
 
 import jdk.vm.ci.hotspot.HotSpotProfilingInfo;
@@ -75,34 +74,34 @@ public class ProfilingInfoTest {
     @org.junit.jupiter.api.Test
     public void testBranchTakenProbability() {
         ProfilingInfo info = profile("branchProbabilitySnippet", 0);
-        Assert.assertEquals(0.0, info.getBranchTakenProbability(1), DELTA);
-        Assert.assertEquals(N, info.getExecutionCount(1));
-        Assert.assertEquals(-1.0, info.getBranchTakenProbability(8), DELTA);
-        Assert.assertEquals(0, info.getExecutionCount(8));
+        org.junit.jupiter.api.Assertions.assertEquals(info.getBranchTakenProbability(1), DELTA, 0.0);
+        org.junit.jupiter.api.Assertions.assertEquals(N, info.getExecutionCount(1));
+        org.junit.jupiter.api.Assertions.assertEquals(info.getBranchTakenProbability(8), DELTA, -1.0);
+        org.junit.jupiter.api.Assertions.assertEquals(0, info.getExecutionCount(8));
 
         info = profile("branchProbabilitySnippet", 1);
-        Assert.assertEquals(1.0, info.getBranchTakenProbability(1), DELTA);
-        Assert.assertEquals(N, info.getExecutionCount(1));
-        Assert.assertEquals(0.0, info.getBranchTakenProbability(8), DELTA);
-        Assert.assertEquals(N, info.getExecutionCount(8));
+        org.junit.jupiter.api.Assertions.assertEquals(info.getBranchTakenProbability(1), DELTA, 1.0);
+        org.junit.jupiter.api.Assertions.assertEquals(N, info.getExecutionCount(1));
+        org.junit.jupiter.api.Assertions.assertEquals(info.getBranchTakenProbability(8), DELTA, 0.0);
+        org.junit.jupiter.api.Assertions.assertEquals(N, info.getExecutionCount(8));
 
         info = profile("branchProbabilitySnippet", 2);
-        Assert.assertEquals(1.0, info.getBranchTakenProbability(1), DELTA);
-        Assert.assertEquals(N, info.getExecutionCount(1));
-        Assert.assertEquals(1.0, info.getBranchTakenProbability(8), DELTA);
-        Assert.assertEquals(N, info.getExecutionCount(8));
+        org.junit.jupiter.api.Assertions.assertEquals(info.getBranchTakenProbability(1), DELTA, 1.0);
+        org.junit.jupiter.api.Assertions.assertEquals(N, info.getExecutionCount(1));
+        org.junit.jupiter.api.Assertions.assertEquals(info.getBranchTakenProbability(8), DELTA, 1.0);
+        org.junit.jupiter.api.Assertions.assertEquals(N, info.getExecutionCount(8));
 
         continueProfiling(3 * N, "branchProbabilitySnippet", 0);
-        Assert.assertEquals(0.25, info.getBranchTakenProbability(1), DELTA);
-        Assert.assertEquals(4 * N, info.getExecutionCount(1));
-        Assert.assertEquals(1.0, info.getBranchTakenProbability(8), DELTA);
-        Assert.assertEquals(N, info.getExecutionCount(8));
+        org.junit.jupiter.api.Assertions.assertEquals(info.getBranchTakenProbability(1), DELTA, 0.25);
+        org.junit.jupiter.api.Assertions.assertEquals(4 * N, info.getExecutionCount(1));
+        org.junit.jupiter.api.Assertions.assertEquals(info.getBranchTakenProbability(8), DELTA, 1.0);
+        org.junit.jupiter.api.Assertions.assertEquals(N, info.getExecutionCount(8));
 
         resetProfile("branchProbabilitySnippet");
-        Assert.assertEquals(-1.0, info.getBranchTakenProbability(1), DELTA);
-        Assert.assertEquals(0, info.getExecutionCount(1));
-        Assert.assertEquals(-1.0, info.getBranchTakenProbability(8), DELTA);
-        Assert.assertEquals(0, info.getExecutionCount(8));
+        org.junit.jupiter.api.Assertions.assertEquals(info.getBranchTakenProbability(1), DELTA, -1.0);
+        org.junit.jupiter.api.Assertions.assertEquals(0, info.getExecutionCount(1));
+        org.junit.jupiter.api.Assertions.assertEquals(info.getBranchTakenProbability(8), DELTA, -1.0);
+        org.junit.jupiter.api.Assertions.assertEquals(0, info.getExecutionCount(8));
     }
 
     public static int branchProbabilitySnippet(int value) {
@@ -118,16 +117,16 @@ public class ProfilingInfoTest {
     @org.junit.jupiter.api.Test
     public void testSwitchProbabilities() {
         ProfilingInfo info = profile("switchProbabilitySnippet", 0);
-        Assert.assertArrayEquals(new double[]{1.0, 0.0, 0.0}, info.getSwitchProbabilities(1), DELTA);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(info.getSwitchProbabilities(1), DELTA, new double[]{1.0, 0.0, 0.0});
 
         info = profile("switchProbabilitySnippet", 1);
-        Assert.assertArrayEquals(new double[]{0.0, 1.0, 0.0}, info.getSwitchProbabilities(1), DELTA);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(info.getSwitchProbabilities(1), DELTA, new double[]{0.0, 1.0, 0.0});
 
         info = profile("switchProbabilitySnippet", 2);
-        Assert.assertArrayEquals(new double[]{0.0, 0.0, 1.0}, info.getSwitchProbabilities(1), DELTA);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(info.getSwitchProbabilities(1), DELTA, new double[]{0.0, 0.0, 1.0});
 
         resetProfile("switchProbabilitySnippet");
-        Assert.assertNull(info.getSwitchProbabilities(1));
+        org.junit.jupiter.api.Assertions.assertNull(info.getSwitchProbabilities(1));
     }
 
     public static int switchProbabilitySnippet(int value) {
@@ -188,32 +187,32 @@ public class ProfilingInfoTest {
 
         ProfilingInfo info = profile(testSnippet, "ABC");
         JavaTypeProfile typeProfile = info.getTypeProfile(bci);
-        Assert.assertEquals(0.0, typeProfile.getNotRecordedProbability(), DELTA);
-        Assert.assertEquals(1, typeProfile.getTypes().length);
-        Assert.assertEquals(stringType, typeProfile.getTypes()[0].getType());
-        Assert.assertEquals(1.0, typeProfile.getTypes()[0].getProbability(), DELTA);
+        org.junit.jupiter.api.Assertions.assertEquals(typeProfile.getNotRecordedProbability(), DELTA, 0.0);
+        org.junit.jupiter.api.Assertions.assertEquals(1, typeProfile.getTypes().length);
+        org.junit.jupiter.api.Assertions.assertEquals(stringType, typeProfile.getTypes()[0].getType());
+        org.junit.jupiter.api.Assertions.assertEquals(typeProfile.getTypes()[0].getProbability(), DELTA, 1.0);
 
         continueProfiling(testSnippet, new StringBuilder());
         typeProfile = info.getTypeProfile(bci);
-        Assert.assertEquals(0.0, typeProfile.getNotRecordedProbability(), DELTA);
-        Assert.assertEquals(2, typeProfile.getTypes().length);
-        Assert.assertEquals(stringType, typeProfile.getTypes()[0].getType());
-        Assert.assertEquals(stringBuilderType, typeProfile.getTypes()[1].getType());
-        Assert.assertEquals(0.5, typeProfile.getTypes()[0].getProbability(), DELTA);
-        Assert.assertEquals(0.5, typeProfile.getTypes()[1].getProbability(), DELTA);
+        org.junit.jupiter.api.Assertions.assertEquals(typeProfile.getNotRecordedProbability(), DELTA, 0.0);
+        org.junit.jupiter.api.Assertions.assertEquals(2, typeProfile.getTypes().length);
+        org.junit.jupiter.api.Assertions.assertEquals(stringType, typeProfile.getTypes()[0].getType());
+        org.junit.jupiter.api.Assertions.assertEquals(stringBuilderType, typeProfile.getTypes()[1].getType());
+        org.junit.jupiter.api.Assertions.assertEquals(typeProfile.getTypes()[0].getProbability(), DELTA, 0.5);
+        org.junit.jupiter.api.Assertions.assertEquals(typeProfile.getTypes()[1].getProbability(), DELTA, 0.5);
 
         resetProfile(testSnippet);
         typeProfile = info.getTypeProfile(bci);
-        Assert.assertNull(typeProfile);
+        org.junit.jupiter.api.Assertions.assertNull(typeProfile);
 
         // Basic test that the counters are non-negative
         HotSpotProfilingInfo hsInfo = (HotSpotProfilingInfo) info;
         int count = hsInfo.getDecompileCount();
-        Assert.assertTrue("count = " + count, count >= 0);
+        org.junit.jupiter.api.Assertions.assertTrue(count >= 0, "count = " + count);
         count = hsInfo.getOverflowRecompileCount();
-        Assert.assertTrue("count = " + count, count >= 0);
+        org.junit.jupiter.api.Assertions.assertTrue(count >= 0, "count = " + count);
         count = hsInfo.getOverflowTrapCount();
-        Assert.assertTrue("count = " + count, count >= 0);
+        org.junit.jupiter.api.Assertions.assertTrue(count >= 0, "count = " + count);
     }
 
     public ProfilingInfoTest() {
@@ -223,43 +222,43 @@ public class ProfilingInfoTest {
     public void testExceptionSeen() {
         // NullPointerException
         ProfilingInfo info = profile("nullPointerExceptionSnippet", 5);
-        Assert.assertEquals(TriState.FALSE, info.getExceptionSeen(1));
+        org.junit.jupiter.api.Assertions.assertEquals(TriState.FALSE, info.getExceptionSeen(1));
 
         info = profile("nullPointerExceptionSnippet", (Object) null);
-        Assert.assertEquals(TriState.TRUE, info.getExceptionSeen(1));
+        org.junit.jupiter.api.Assertions.assertEquals(TriState.TRUE, info.getExceptionSeen(1));
 
         resetProfile("nullPointerExceptionSnippet");
-        Assert.assertEquals(TriState.FALSE, info.getExceptionSeen(1));
+        org.junit.jupiter.api.Assertions.assertEquals(TriState.FALSE, info.getExceptionSeen(1));
 
         // ArrayOutOfBoundsException
         info = profile("arrayIndexOutOfBoundsExceptionSnippet", new int[1]);
-        Assert.assertEquals(TriState.FALSE, info.getExceptionSeen(2));
+        org.junit.jupiter.api.Assertions.assertEquals(TriState.FALSE, info.getExceptionSeen(2));
 
         info = profile("arrayIndexOutOfBoundsExceptionSnippet", new int[0]);
-        Assert.assertEquals(TriState.TRUE, info.getExceptionSeen(2));
+        org.junit.jupiter.api.Assertions.assertEquals(TriState.TRUE, info.getExceptionSeen(2));
 
         resetProfile("arrayIndexOutOfBoundsExceptionSnippet");
-        Assert.assertEquals(TriState.FALSE, info.getExceptionSeen(2));
+        org.junit.jupiter.api.Assertions.assertEquals(TriState.FALSE, info.getExceptionSeen(2));
 
         // CheckCastException
         info = profile("checkCastExceptionSnippet", "ABC");
-        Assert.assertEquals(TriState.FALSE, info.getExceptionSeen(1));
+        org.junit.jupiter.api.Assertions.assertEquals(TriState.FALSE, info.getExceptionSeen(1));
 
         info = profile("checkCastExceptionSnippet", 5);
-        Assert.assertEquals(TriState.TRUE, info.getExceptionSeen(1));
+        org.junit.jupiter.api.Assertions.assertEquals(TriState.TRUE, info.getExceptionSeen(1));
 
         resetProfile("checkCastExceptionSnippet");
-        Assert.assertEquals(TriState.FALSE, info.getExceptionSeen(1));
+        org.junit.jupiter.api.Assertions.assertEquals(TriState.FALSE, info.getExceptionSeen(1));
 
         // Invoke with exception
         info = profile("invokeWithExceptionSnippet", false);
-        Assert.assertEquals(TriState.FALSE, info.getExceptionSeen(1));
+        org.junit.jupiter.api.Assertions.assertEquals(TriState.FALSE, info.getExceptionSeen(1));
 
         info = profile("invokeWithExceptionSnippet", true);
-        Assert.assertEquals(TriState.TRUE, info.getExceptionSeen(1));
+        org.junit.jupiter.api.Assertions.assertEquals(TriState.TRUE, info.getExceptionSeen(1));
 
         resetProfile("invokeWithExceptionSnippet");
-        Assert.assertEquals(TriState.FALSE, info.getExceptionSeen(1));
+        org.junit.jupiter.api.Assertions.assertEquals(TriState.FALSE, info.getExceptionSeen(1));
     }
 
     public static int nullPointerExceptionSnippet(Object obj) {
@@ -310,28 +309,28 @@ public class ProfilingInfoTest {
 
     private void testNullSeen(String snippet) {
         ProfilingInfo info = profile(snippet, 1);
-        Assert.assertEquals(TriState.FALSE, info.getNullSeen(1));
+        org.junit.jupiter.api.Assertions.assertEquals(TriState.FALSE, info.getNullSeen(1));
 
         continueProfiling(snippet, "ABC");
-        Assert.assertEquals(TriState.FALSE, info.getNullSeen(1));
+        org.junit.jupiter.api.Assertions.assertEquals(TriState.FALSE, info.getNullSeen(1));
 
         continueProfiling(snippet, new Object());
-        Assert.assertEquals(TriState.FALSE, info.getNullSeen(1));
+        org.junit.jupiter.api.Assertions.assertEquals(TriState.FALSE, info.getNullSeen(1));
 
         if (TriState.TRUE == info.getNullSeen(1)) {
             // See the javadoc comment for ProfilingInfoTest.
             continueProfiling(snippet, (Object) null);
-            Assert.assertEquals(TriState.TRUE, info.getNullSeen(1));
+            org.junit.jupiter.api.Assertions.assertEquals(TriState.TRUE, info.getNullSeen(1));
 
             continueProfiling(snippet, 0.0);
-            Assert.assertEquals(TriState.TRUE, info.getNullSeen(1));
+            org.junit.jupiter.api.Assertions.assertEquals(TriState.TRUE, info.getNullSeen(1));
 
             continueProfiling(snippet, new Object());
-            Assert.assertEquals(TriState.TRUE, info.getNullSeen(1));
+            org.junit.jupiter.api.Assertions.assertEquals(TriState.TRUE, info.getNullSeen(1));
         }
 
         resetProfile(snippet);
-        Assert.assertEquals(TriState.FALSE, info.getNullSeen(1));
+        org.junit.jupiter.api.Assertions.assertEquals(TriState.FALSE, info.getNullSeen(1));
     }
 
     private ProfilingInfo profile(String methodName, Object... args) {
@@ -350,7 +349,7 @@ public class ProfilingInfoTest {
         MetaAccessProvider metaAccess = JVMCI.getRuntime().getHostJVMCIBackend().getMetaAccess();
         Method method = getMethod(methodName);
         ResolvedJavaMethod javaMethod = metaAccess.lookupJavaMethod(method);
-        Assert.assertTrue(javaMethod.isStatic());
+        org.junit.jupiter.api.Assertions.assertTrue(javaMethod.isStatic());
         if (resetProfile) {
             javaMethod.reprofile();
         }
@@ -359,7 +358,7 @@ public class ProfilingInfoTest {
             try {
                 method.invoke(null, args);
             } catch (Throwable e) {
-                Assert.fail("method should not throw an exception: " + e.toString());
+                org.junit.jupiter.api.Assertions.fail("method should not throw an exception: " + e.toString());
             }
         }
 

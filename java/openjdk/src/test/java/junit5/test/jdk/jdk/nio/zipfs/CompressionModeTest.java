@@ -22,8 +22,9 @@
  *
  */
 
-import org.testng.annotations.*;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -40,7 +41,6 @@ import java.util.zip.ZipFile;
 
 import static java.lang.String.format;
 import static java.util.stream.Collectors.joining;
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -107,7 +107,7 @@ public class CompressionModeTest {
         System.out.printf("ZIP FS Map = %s%n ", formatMap(env));
         Path zipfile = generatePath(HERE, "test", ".zip");
         Files.deleteIfExists(zipfile);
-        assertThrows(IllegalArgumentException.class, () ->
+        Assertions.assertThrows(IllegalArgumentException.class, () ->
                 createZipFile(zipfile, env, ENTRIES));
         Files.deleteIfExists(zipfile);
     }
@@ -189,16 +189,16 @@ public class CompressionModeTest {
         // check entries with ZIP API
         try (ZipFile zf = new ZipFile(zipfile.toFile())) {
             // check entry count
-            assertEquals(entries, zf.size());
+            ValueAssertions.assertValueEquals(entries, zf.size());
 
             // check compression method and content of each entry
             for (int i = start; i < entries; i++) {
                 ZipEntry ze = zf.getEntry("Entry-" + i);
-                assertNotNull(ze);
-                assertEquals(method, ze.getMethod());
+                Assertions.assertNotNull(ze);
+                ValueAssertions.assertValueEquals(method, ze.getMethod());
                 try (InputStream is = zf.getInputStream(ze)) {
                     byte[] bytes = is.readAllBytes();
-                    assertTrue(Arrays.equals(bytes, ZIP_FILE_ENTRY));
+                    Assertions.assertTrue(Arrays.equals(bytes, ZIP_FILE_ENTRY));
                 }
             }
         }
@@ -212,13 +212,13 @@ public class CompressionModeTest {
                             path.getFileName() != null &&
                             path.getFileName().toString().equals("META-INF")))
                     .count();
-            assertEquals(entries, count);
+            ValueAssertions.assertValueEquals(entries, count);
 
             // check content of each entry
             for (int i = start; i < entries; i++) {
                 Path file = fs.getPath("Entry-" + i);
                 byte[] bytes = Files.readAllBytes(file);
-                assertTrue(Arrays.equals(bytes, ZIP_FILE_ENTRY));
+                Assertions.assertTrue(Arrays.equals(bytes, ZIP_FILE_ENTRY));
             }
         }
     }

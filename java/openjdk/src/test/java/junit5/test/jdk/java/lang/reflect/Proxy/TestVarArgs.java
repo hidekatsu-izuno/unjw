@@ -28,6 +28,8 @@
  * @summary Verify if a method defined in a proxy interface has ACC_VARARGS set
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -38,7 +40,6 @@ import java.util.Arrays;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestVarArgs {
@@ -64,28 +65,28 @@ public class TestVarArgs {
     public void testMethod(Class<?>[] proxyInterfaces, boolean isVarArgs) throws Throwable {
         // check if the first proxy interface with the method named "call" declares var result
         Method m = proxyInterfaces[0].getMethod("call", Object[].class);
-        assertTrue(m.isVarArgs() == isVarArgs);
+        Assertions.assertTrue(m.isVarArgs() == isVarArgs);
 
         // the method in the generated proxy class should match the method
         // declared in the proxy interface
         Object proxy = Proxy.newProxyInstance(TestVarArgs.class.getClassLoader(),
                                               proxyInterfaces, IH);
         Class<?> proxyClass = proxy.getClass();
-        assertTrue(Proxy.isProxyClass(proxyClass));
+        Assertions.assertTrue(Proxy.isProxyClass(proxyClass));
         Method method = proxyClass.getMethod("call", Object[].class);
-        assertTrue(method.isVarArgs() == isVarArgs);
+        Assertions.assertTrue(method.isVarArgs() == isVarArgs);
 
         Object params = new Object[] { "foo", "bar", "goo" };
         Object result;
 
         // test reflection
         result = method.invoke(proxy, params);
-        assertEquals(result, params);
+        ValueAssertions.assertValueEquals(result, params);
 
         // test method handle
         MethodHandle mh = MethodHandles.lookup().findVirtual(proxyClass, "call",
                       MethodType.methodType(Object.class, Object[].class));
-        assertTrue(mh.isVarargsCollector() == isVarArgs);
+        Assertions.assertTrue(mh.isVarargsCollector() == isVarArgs);
         MethodHandle mhVarArity = mh;
         MethodHandle mhFixedArity = mh;
         if (isVarArgs) {
@@ -94,17 +95,17 @@ public class TestVarArgs {
             mhVarArity = mh.asVarargsCollector(Object[].class);
         }
         result = mhVarArity.invoke(proxy, "foo", "bar", "goo");
-        assertEquals(result, params);
+        ValueAssertions.assertValueEquals(result, params);
 
         result = mhFixedArity.invoke(proxy, params);
-        assertEquals(result, params);
+        ValueAssertions.assertValueEquals(result, params);
 
         if (!isVarArgs) {
             MethodType mt = MethodType.methodType(Object.class, Object.class, String.class, String.class, String.class);
             mh = mh.asVarargsCollector(Object[].class).asType(mt);
         }
         result = mh.invoke(proxy, "foo", "bar", "goo");
-        assertEquals(result, params);
+        ValueAssertions.assertValueEquals(result, params);
     }
 
     private static final InvocationHandler IH = new InvocationHandler() {

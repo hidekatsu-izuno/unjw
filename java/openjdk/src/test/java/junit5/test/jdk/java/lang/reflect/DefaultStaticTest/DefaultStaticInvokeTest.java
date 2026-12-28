@@ -31,6 +31,8 @@
  * @author Yong Lu
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -40,11 +42,6 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.fail;
 
 
 import static helper.Mod.*;
@@ -83,7 +80,7 @@ public class DefaultStaticInvokeTest {
         MethodDesc[] descs = typeUnderTest.getAnnotationsByType(MethodDesc.class);
 
         for (MethodDesc desc : descs) {
-            assertTrue(isFoundByGetMethod(typeUnderTest,
+            Assertions.assertTrue(isFoundByGetMethod(typeUnderTest,
                                           desc.name(),
                                           argTypes(param)));
         }
@@ -115,7 +112,7 @@ public class DefaultStaticInvokeTest {
                 if (expectedToBeFound)
                     continue; // already tested in testGetMethod()
 
-                assertFalse(isFoundByGetMethod(typeUnderTest,
+                Assertions.assertFalse(isFoundByGetMethod(typeUnderTest,
                                                desc.name(),
                                                argTypes(param)));
             }
@@ -169,7 +166,7 @@ public class DefaultStaticInvokeTest {
                         : (String) methodHandle.invoke(typeUnderTest.newInstance(), param);
             }
 
-            assertEquals(result, expectedReturn);
+            ValueAssertions.assertValueEquals(result, expectedReturn);
         }
 
     }
@@ -195,8 +192,8 @@ public class DefaultStaticInvokeTest {
             } catch (Exception e) {
                 caught = e;
             }
-            assertNotNull(caught);
-            assertEquals(caught.getClass(), IllegalAccessException.class);
+            Assertions.assertNotNull(caught);
+            ValueAssertions.assertValueEquals(caught.getClass(), IllegalAccessException.class);
         }
     }
 
@@ -254,21 +251,21 @@ public class DefaultStaticInvokeTest {
             }
         }
 
-        assertEquals(myMethods.size(), expectedMethods.length);
+        ValueAssertions.assertValueEquals(myMethods.size(), expectedMethods.length);
 
         for (MethodDesc toTest : expectedMethods) {
 
             String name = toTest.name();
             Method candidate = myMethods.remove(name);
 
-            assertNotNull(candidate);
+            Assertions.assertNotNull(candidate);
 
             testThisMethod(toTest, candidate, typeUnderTest, param);
 
         }
 
         // Should be no methods left since we remove all we expect to see
-        assertTrue(myMethods.isEmpty());
+        Assertions.assertTrue(myMethods.isEmpty());
     }
 
 
@@ -280,16 +277,16 @@ public class DefaultStaticInvokeTest {
         switch (mod) {
             case STATIC:
                 //assert candidate is static
-                assertTrue(Modifier.isStatic(method.getModifiers()));
-                assertFalse(method.isDefault());
+                Assertions.assertTrue(Modifier.isStatic(method.getModifiers()));
+                Assertions.assertFalse(method.isDefault());
 
                 // Test invoke it
-                assertEquals(tryInvoke(method, null, param), expectedReturn);
+                ValueAssertions.assertValueEquals(tryInvoke(method, null, param), expectedReturn);
                 break;
             case DEFAULT:
                 // if typeUnderTest is a class then instantiate and invoke
                 if (!typeUnderTest.isInterface()) {
-                    assertEquals(tryInvoke(
+                    ValueAssertions.assertValueEquals(tryInvoke(
                             method,
                             typeUnderTest,
                             param),
@@ -297,28 +294,28 @@ public class DefaultStaticInvokeTest {
                 }
 
                 //assert candidate is default
-                assertFalse(Modifier.isStatic(method.getModifiers()));
-                assertTrue(method.isDefault());
+                Assertions.assertFalse(Modifier.isStatic(method.getModifiers()));
+                Assertions.assertTrue(method.isDefault());
                 break;
             case REGULAR:
                 // if typeUnderTest must be a class
-                assertEquals(tryInvoke(
+                ValueAssertions.assertValueEquals(tryInvoke(
                         method,
                         typeUnderTest,
                         param),
                         expectedReturn);
 
                 //assert candidate is neither default nor static
-                assertFalse(Modifier.isStatic(method.getModifiers()));
-                assertFalse(method.isDefault());
+                Assertions.assertFalse(Modifier.isStatic(method.getModifiers()));
+                Assertions.assertFalse(method.isDefault());
                 break;
             case ABSTRACT:
                 //assert candidate is neither default nor static
-                assertFalse(Modifier.isStatic(method.getModifiers()));
-                assertFalse(method.isDefault());
+                Assertions.assertFalse(Modifier.isStatic(method.getModifiers()));
+                Assertions.assertFalse(method.isDefault());
                 break;
             default:
-                fail(); //this should never happen
+                Assertions.fail(); //this should never happen
                 break;
         }
 

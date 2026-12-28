@@ -21,12 +21,12 @@
  * questions.
  */
 
+import openjdk.ValueAssertions;
 import java.util.stream.IntStream;
 
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -62,7 +62,7 @@ public class CharAt extends CompactString {
                             IntStream
                                     .range(0, str.length())
                                     .forEach(
-                                            i -> assertEquals(
+                                            i -> ValueAssertions.assertValueEquals(
                                                     str.charAt(i),
                                                     expected[i],
                                                     String.format(

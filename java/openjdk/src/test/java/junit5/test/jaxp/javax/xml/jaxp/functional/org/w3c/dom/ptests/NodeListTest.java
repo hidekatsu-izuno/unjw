@@ -22,7 +22,7 @@
  */
 package org.w3c.dom.ptests;
 
-import static org.testng.Assert.assertEquals;
+import openjdk.ValueAssertions;
 import static org.w3c.dom.ptests.DOMTestUtil.createDOM;
 
 
@@ -58,7 +58,7 @@ public class NodeListTest {
         Element elem1 = (Element) nl.item(n - 1);
         nl.item(n);
         Element elem3 = (Element) nl.item(n - 1);
-        assertEquals(elem3, elem1);
+        ValueAssertions.assertValueEquals(elem3, elem1);
 
     }
 

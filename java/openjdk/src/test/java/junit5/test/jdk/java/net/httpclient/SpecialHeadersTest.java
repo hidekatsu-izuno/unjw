@@ -39,13 +39,13 @@
  *       SpecialHeadersTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
 import jdk.internal.net.http.common.OperationTrackers.Tracker;
 import jdk.test.lib.net.SimpleSSLContext;
-import org.testng.ITestContext;
-import org.testng.ITestResult;
 import org.opentest4j.TestAbortedException;
 
 
@@ -93,9 +93,6 @@ import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.US_ASCII;
-import org.testng.Assert;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class SpecialHeadersTest implements HttpServerAdapters {
@@ -218,15 +215,21 @@ public class SpecialHeadersTest implements HttpServerAdapters {
         var skip = skiptests.get();
         if (skip != null) throw skip;
     }
-    static String name(ITestResult result) {
-        var params = result.getParameters();
-        return result.getName()
-                + (params == null ? "()" : Arrays.toString(result.getParameters()));
-    }
+    private static final java.util.concurrent.ConcurrentMap<String, Throwable> jupiterFailures =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    @org.junit.jupiter.api.extension.RegisterExtension
+    static final org.junit.jupiter.api.extension.TestWatcher failureLog =
+            new org.junit.jupiter.api.extension.TestWatcher() {
+                @Override
+                public void testFailed(org.junit.jupiter.api.extension.ExtensionContext test, Throwable cause) {
+                    jupiterFailures.put(test.getUniqueId(), cause);
+                }
+            };
 
     @org.junit.jupiter.api.BeforeEach
-    void beforeMethod(ITestContext context) {
-        if (stopAfterFirstFailure() && context.getFailedTests().size() > 0) {
+    void beforeMethod() {
+        if (stopAfterFirstFailure() && !jupiterFailures.isEmpty()) {
             if (skiptests.get() == null) {
                 TestAbortedException skip = new TestAbortedException("some tests failed");
                 skip.setStackTrace(new StackTraceElement[0]);
@@ -236,10 +239,9 @@ public class SpecialHeadersTest implements HttpServerAdapters {
     }
 
     @org.junit.jupiter.api.AfterAll
-    static final void printFailedTests(ITestContext context) {
+    static final void printFailedTests() {
         out.println("\n=========================");
-        var failed = context.getFailedTests().getAllResults().stream()
-                .collect(Collectors.toMap(r -> name(r), ITestResult::getThrowable));
+        var failed = jupiterFailures;
         FAILURES.putAll(failed);
         try {
             out.printf("%n%sCreated %d servers and %d clients%n",
@@ -344,7 +346,7 @@ public class SpecialHeadersTest implements HttpServerAdapters {
 
                 out.println("Got response: " + resp);
                 out.println("Got body: " + resp.body());
-                assertEquals(resp.statusCode(), 200,
+                ValueAssertions.assertValueEquals(resp.statusCode(), 200,
                         "Expected 200, got:" + resp.statusCode());
 
                 boolean isInitialRequest = i == 0;
@@ -359,18 +361,18 @@ public class SpecialHeadersTest implements HttpServerAdapters {
                 // request which will have been sent through HTTP/1.1.
 
                 if (isDefaultHostHeader && isHTTP2 && isNotH2CUpgrade) {
-                    assertTrue(resp.headers().firstValue("X-" + key).isEmpty());
-                    assertTrue(resp.headers().allValues("X-" + key).isEmpty());
+                    Assertions.assertTrue(resp.headers().firstValue("X-" + key).isEmpty());
+                    Assertions.assertTrue(resp.headers().allValues("X-" + key).isEmpty());
                     out.println("No X-" + key + " header received, as expected");
                 } else {
                     String receivedHeaderString = value == null ? null
                             : resp.headers().firstValue("X-" + key).orElse(null);
                     out.println("Got X-" + key + ": " + resp.headers().allValues("X-" + key));
                     if (value != null) {
-                        assertEquals(receivedHeaderString, value);
-                        assertEquals(resp.headers().allValues("X-" + key), List.of(value));
+                        ValueAssertions.assertValueEquals(receivedHeaderString, value);
+                        ValueAssertions.assertValueEquals(resp.headers().allValues("X-" + key), List.of(value));
                     } else {
-                        assertEquals(resp.headers().allValues("X-" + key).size(), 0);
+                        ValueAssertions.assertValueEquals(resp.headers().allValues("X-" + key).size(), 0);
                     }
                 }
             } catch (Throwable x) {
@@ -445,7 +447,7 @@ public class SpecialHeadersTest implements HttpServerAdapters {
 
             try {
                 HttpResponse<String> response = client.send(req, BodyHandlers.ofString());
-                Assert.fail("Unexpected reply: " + response);
+                Assertions.fail("Unexpected reply: " + response);
             } catch (IllegalArgumentException ee) {
                 out.println("Got IAE as expected");
             }
@@ -507,7 +509,7 @@ public class SpecialHeadersTest implements HttpServerAdapters {
                         .thenApply(response -> {
                             out.println("Got response: " + response);
                             out.println("Got body: " + response.body());
-                            assertEquals(response.statusCode(), 200);
+                            ValueAssertions.assertValueEquals(response.statusCode(), 200);
                             return response;
                         })
                         .thenAccept(resp -> {
@@ -517,18 +519,18 @@ public class SpecialHeadersTest implements HttpServerAdapters {
                             // request which will have been sent through HTTP/1.1.
 
                             if (isDefaultHostHeader && resp.version() == HTTP_2 && isNotH2CUpgrade) {
-                                assertTrue(resp.headers().firstValue("X-" + key).isEmpty());
-                                assertTrue(resp.headers().allValues("X-" + key).isEmpty());
+                                Assertions.assertTrue(resp.headers().firstValue("X-" + key).isEmpty());
+                                Assertions.assertTrue(resp.headers().allValues("X-" + key).isEmpty());
                                 out.println("No X-" + key + " header received, as expected");
                             } else {
                                 String receivedHeaderString = value == null ? null
                                         : resp.headers().firstValue("X-" + key).orElse(null);
                                 out.println("Got X-" + key + ": " + resp.headers().allValues("X-" + key));
                                 if (value != null) {
-                                    assertEquals(receivedHeaderString, value);
-                                    assertEquals(resp.headers().allValues("X-" + key), List.of(value));
+                                    ValueAssertions.assertValueEquals(receivedHeaderString, value);
+                                    ValueAssertions.assertValueEquals(resp.headers().allValues("X-" + key), List.of(value));
                                 } else {
-                                    assertEquals(resp.headers().allValues("X-" + key).size(), 1);
+                                    ValueAssertions.assertValueEquals(resp.headers().allValues("X-" + key).size(), 1);
                                 }
                             }
                         })

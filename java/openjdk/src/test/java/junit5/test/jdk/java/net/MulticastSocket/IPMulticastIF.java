@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.MulticastSocket;
@@ -36,8 +38,6 @@ import static java.lang.String.format;
 import static java.lang.System.out;
 import static java.net.StandardSocketOptions.IP_MULTICAST_IF;
 import static java.util.stream.Collectors.toList;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 /**
  * @test
@@ -96,7 +96,7 @@ public class IPMulticastIF {
         try (MulticastSocket ms = new MulticastSocket(bindAddr)) {
             ms.setNetworkInterface(nif);
             NetworkInterface msNetIf = ms.getNetworkInterface();
-            assertEquals(msNetIf, nif);
+            ValueAssertions.assertValueEquals(msNetIf, nif);
         }
     }
 
@@ -109,7 +109,7 @@ public class IPMulticastIF {
         try (MulticastSocket ms = new MulticastSocket()) {
             ms.setNetworkInterface(nif);
             NetworkInterface msNetIf = ms.getNetworkInterface();
-            assertEquals(msNetIf, nif);
+            ValueAssertions.assertValueEquals(msNetIf, nif);
         }
     }
 
@@ -122,7 +122,7 @@ public class IPMulticastIF {
         try (MulticastSocket ms = new MulticastSocket(bindAddr)) {
             ms.setOption(IP_MULTICAST_IF, nif);
             NetworkInterface msNetIf = ms.getOption(IP_MULTICAST_IF);
-            assertEquals(msNetIf, nif);
+            ValueAssertions.assertValueEquals(msNetIf, nif);
         }
     }
 
@@ -135,7 +135,7 @@ public class IPMulticastIF {
         try (MulticastSocket ms = new MulticastSocket()) {
             ms.setOption(IP_MULTICAST_IF, nif);
             NetworkInterface msNetIf = ms.getOption(IP_MULTICAST_IF);
-            assertEquals(msNetIf, nif);
+            ValueAssertions.assertValueEquals(msNetIf, nif);
         }
     }
 
@@ -175,7 +175,7 @@ public class IPMulticastIF {
     {
         out.println(format("\n\n--- testGetOptionBound bindAddr=[%s]", bindAddr));
         try (MulticastSocket ms = new MulticastSocket(bindAddr)) {
-            assertEquals(ms.getOption(IP_MULTICAST_IF), null);
+            ValueAssertions.assertValueEquals(ms.getOption(IP_MULTICAST_IF), null);
         }
     }
 
@@ -183,7 +183,7 @@ public class IPMulticastIF {
     public void testGetOptionUnbound() throws Exception {
         out.println("\n\n--- testGetOptionUnbound ");
         try (MulticastSocket ms = new MulticastSocket()) {
-            assertEquals(ms.getOption(IP_MULTICAST_IF), null);
+            ValueAssertions.assertValueEquals(ms.getOption(IP_MULTICAST_IF), null);
         }
     }
 
@@ -191,7 +191,7 @@ public class IPMulticastIF {
     // that represent any local address.
     static void assertPlaceHolder(NetworkInterface nif) {
         List<InetAddress> addrs = nif.inetAddresses().collect(toList());
-        assertEquals(addrs.size(), 1);
-        assertTrue(addrs.get(0).isAnyLocalAddress());
+        ValueAssertions.assertValueEquals(addrs.size(), 1);
+        Assertions.assertTrue(addrs.get(0).isAnyLocalAddress());
     }
 }

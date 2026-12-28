@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -34,17 +36,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
-import static org.testng.Assert.assertEquals;
 
 
 
 
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotEquals;
-import static org.testng.Assert.assertNotSame;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 /*
  * @test
@@ -125,7 +120,7 @@ public class SetFactories {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("all")
     public void cannotAdd(Set<String> act, Set<String> exp) {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             act.add("x");
         });
     }
@@ -133,7 +128,7 @@ public class SetFactories {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("nonempty")
     public void cannotRemove(Set<String> act, Set<String> exp) {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             act.remove(act.iterator().next());
         });
     }
@@ -141,75 +136,75 @@ public class SetFactories {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("all")
     public void contentsMatch(Set<String> act, Set<String> exp) {
-        assertEquals(act, exp);
+        ValueAssertions.assertValueEquals(act, exp);
     }
 
     @org.junit.jupiter.api.Test
     public void dupsDisallowed2() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Set<String> set = Set.of("a", "a");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void dupsDisallowed3() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Set<String> set = Set.of("a", "b", "a");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void dupsDisallowed4() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Set<String> set = Set.of("a", "b", "c", "a");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void dupsDisallowed5() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Set<String> set = Set.of("a", "b", "c", "d", "a");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void dupsDisallowed6() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Set<String> set = Set.of("a", "b", "c", "d", "e", "a");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void dupsDisallowed7() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Set<String> set = Set.of("a", "b", "c", "d", "e", "f", "a");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void dupsDisallowed8() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Set<String> set = Set.of("a", "b", "c", "d", "e", "f", "g", "a");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void dupsDisallowed9() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Set<String> set = Set.of("a", "b", "c", "d", "e", "f", "g", "h", "a");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void dupsDisallowed10() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Set<String> set = Set.of("a", "b", "c", "d", "e", "f", "g", "h", "i", "a");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void dupsDisallowedN() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             String[] array = stringArray.clone();
             array[0] = array[1];
             Set<String> set = Set.of(array);
@@ -219,96 +214,96 @@ public class SetFactories {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("all")
     public void hashCodeEqual(Set<String> act, Set<String> exp) {
-        assertEquals(act.hashCode(), exp.hashCode());
+        ValueAssertions.assertValueEquals(act.hashCode(), exp.hashCode());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("all")
     public void containsAll(Set<String> act, Set<String> exp) {
-        assertTrue(act.containsAll(exp));
-        assertTrue(exp.containsAll(act));
+        Assertions.assertTrue(act.containsAll(exp));
+        Assertions.assertTrue(exp.containsAll(act));
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed1() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Set.of((String)null); // force one-arg overload
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed2a() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Set.of("a", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed2b() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Set.of(null, "b");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed3() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Set.of("a", "b", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed4() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Set.of("a", "b", "c", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed5() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Set.of("a", "b", "c", "d", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed6() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Set.of("a", "b", "c", "d", "e", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed7() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Set.of("a", "b", "c", "d", "e", "f", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed8() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Set.of("a", "b", "c", "d", "e", "f", "g", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed9() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Set.of("a", "b", "c", "d", "e", "f", "g", "h", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed10() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Set.of("a", "b", "c", "d", "e", "f", "g", "h", "i", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowedN() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             String[] array = stringArray.clone();
             array[0] = null;
             Set.of(array);
@@ -317,7 +312,7 @@ public class SetFactories {
 
     @org.junit.jupiter.api.Test
     public void nullArrayDisallowed() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Set.of((Object[])null);
         });
     }
@@ -325,7 +320,7 @@ public class SetFactories {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("all")
     public void containsNullShouldThrowNPE(Set<String> act, Set<String> exp) {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             act.contains(null);
         });
     }
@@ -335,8 +330,8 @@ public class SetFactories {
     public void serialEquality(Set<String> act, Set<String> exp) {
         // assume that act.equals(exp) tested elsewhere
         Set<String> copy = serialClone(act);
-        assertEquals(act, copy);
-        assertEquals(copy, exp);
+        ValueAssertions.assertValueEquals(act, copy);
+        ValueAssertions.assertValueEquals(copy, exp);
     }
 
     @SuppressWarnings("unchecked")
@@ -363,8 +358,8 @@ public class SetFactories {
         Set<Integer> orig = genSet();
         Set<Integer> copy = Set.copyOf(orig);
 
-        assertEquals(orig, copy);
-        assertEquals(copy, orig);
+        ValueAssertions.assertValueEquals(orig, copy);
+        ValueAssertions.assertValueEquals(copy, orig);
     }
 
     @org.junit.jupiter.api.Test
@@ -373,8 +368,8 @@ public class SetFactories {
         Set<Integer> copy = Set.copyOf(orig);
         orig.add(4);
 
-        assertNotEquals(orig, copy);
-        assertNotEquals(copy, orig);
+        ValueAssertions.assertValueNotEquals(orig, copy);
+        ValueAssertions.assertValueNotEquals(copy, orig);
     }
 
     @org.junit.jupiter.api.Test
@@ -383,20 +378,20 @@ public class SetFactories {
         Set<Integer> copy1 = Set.copyOf(orig);
         Set<Integer> copy2 = Set.copyOf(copy1);
 
-        assertNotSame(orig, copy1);
-        assertSame(copy1, copy2);
+        Assertions.assertNotSame(orig, copy1);
+        Assertions.assertSame(copy1, copy2);
     }
 
     @org.junit.jupiter.api.Test
     public void copyOfRejectsNullCollection() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Set<Integer> set = Set.copyOf(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void copyOfRejectsNullElements() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Set<Integer> set = Set.copyOf(Arrays.asList(1, null, 3));
         });
     }
@@ -404,6 +399,6 @@ public class SetFactories {
     @org.junit.jupiter.api.Test
     public void copyOfAcceptsDuplicates() {
         Set<Integer> set = Set.copyOf(Arrays.asList(1, 1, 2, 3, 3, 3));
-        assertEquals(set, Set.of(1, 2, 3));
+        ValueAssertions.assertValueEquals(set, Set.of(1, 2, 3));
     }
 }

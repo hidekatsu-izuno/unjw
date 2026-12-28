@@ -27,6 +27,7 @@
  * @summary Unit tests for wrapping classes should delegate to default methods
  */
 
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -41,7 +42,6 @@ import java.util.function.Supplier;
 
 
 
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -88,7 +88,7 @@ public class UnmodifiableMapEntrySet {
         }
 
         void assertNoUpdates() {
-            assertEquals(updates, 0, "Updates to entries");
+            ValueAssertions.assertValueEquals(updates, 0, "Updates to entries");
         }
     }
 

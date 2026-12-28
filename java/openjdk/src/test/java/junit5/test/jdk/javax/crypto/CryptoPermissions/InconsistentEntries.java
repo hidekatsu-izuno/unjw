@@ -29,11 +29,11 @@
  * @run testng/othervm InconsistentEntries
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.util.List;
 import jdk.test.lib.Utils;
 import jdk.test.lib.process.ProcessTools;
 import jdk.test.lib.util.FileUtils;
-import org.testng.Assert;
 
 
 
@@ -84,7 +84,7 @@ public class InconsistentEntries {
 
         Security.setProperty("crypto.policy", "testlimited");
 
-        Assert.assertThrows(ExceptionInInitializerError.class,
+        Assertions.assertThrows(ExceptionInInitializerError.class,
                 () -> Cipher.getMaxAllowedKeyLength("AES"));
     }
 

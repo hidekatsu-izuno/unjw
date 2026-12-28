@@ -24,7 +24,6 @@
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -80,7 +79,7 @@ public class Contains extends CompactString {
         map.get(str)
                 .forEach(
                         (source, data) -> {
-                            assertEquals(
+                            openjdk.ValueAssertions.assertValueEquals(
                                     data.contains(anotherString),
                                     expected,
                                     String.format(

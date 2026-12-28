@@ -31,13 +31,14 @@
  * explained at http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.Map;
 import java.util.Hashtable;
 
-import junit.framework.Test;
 
 public class HashtableTest extends MapTest {
-    public HashtableTest() { super(new Implementation(), null); }
+    public HashtableTest() { super(new Implementation()); }
     static class Implementation implements MapImplementation {
         public Class<?> klazz() { return Hashtable.class; }
         public Map emptyMap() { return new Hashtable(); }

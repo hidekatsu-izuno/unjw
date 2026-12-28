@@ -43,8 +43,7 @@ import static java.lang.invoke.MethodHandles.*;
 import static java.lang.invoke.MethodType.*;
 import static java.lang.invoke.MethodHandleInfo.*;
 import java.util.*;
-import static org.junit.Assert.*;
-import org.junit.*;
+import org.junit.jupiter.api.*;
 
 public class RevealDirectTest {
     public static void main(String... av) throws Throwable {
@@ -623,43 +622,43 @@ public class RevealDirectTest {
     }
     static boolean consistent(UnreflectResult res, MethodHandleInfo info) {
         assert(res.mh != null);
-        assertEquals(res.kind, info.getReferenceKind());
-        assertEquals(res.mem.getModifiers(), info.getModifiers());
-        assertEquals(res.mem.getDeclaringClass(), info.getDeclaringClass());
+        org.junit.jupiter.api.Assertions.assertEquals(res.kind, info.getReferenceKind());
+        org.junit.jupiter.api.Assertions.assertEquals(res.mem.getModifiers(), info.getModifiers());
+        org.junit.jupiter.api.Assertions.assertEquals(res.mem.getDeclaringClass(), info.getDeclaringClass());
         String expectName = res.mem.getName();
         if (res.kind == REF_newInvokeSpecial)
             expectName = "<init>";
-        assertEquals(expectName, info.getName());
+        org.junit.jupiter.api.Assertions.assertEquals(expectName, info.getName());
         MethodType expectType = res.mh.type();
         if ((res.kind & 1) == (REF_getField & 1))
             expectType = expectType.dropParameterTypes(0, 1);
         if (res.kind == REF_newInvokeSpecial)
             expectType = expectType.changeReturnType(void.class);
-        assertEquals(expectType, info.getMethodType());
-        assertEquals(res.mh.isVarargsCollector(), isVarArgs(info));
-        assertEquals(res.toInfoString(), info.toString());
-        assertEquals(res.toInfoString(), MethodHandleInfo.toString(info.getReferenceKind(), info.getDeclaringClass(), info.getName(), info.getMethodType()));
+        org.junit.jupiter.api.Assertions.assertEquals(expectType, info.getMethodType());
+        org.junit.jupiter.api.Assertions.assertEquals(res.mh.isVarargsCollector(), isVarArgs(info));
+        org.junit.jupiter.api.Assertions.assertEquals(res.toInfoString(), info.toString());
+        org.junit.jupiter.api.Assertions.assertEquals(res.toInfoString(), MethodHandleInfo.toString(info.getReferenceKind(), info.getDeclaringClass(), info.getName(), info.getMethodType()));
         return true;
     }
     static boolean isVarArgs(MethodHandleInfo info) {
         return info.isVarArgs();
     }
     static boolean consistent(Member mem, Member mem2) {
-        assertEquals(mem, mem2);
+        org.junit.jupiter.api.Assertions.assertEquals(mem, mem2);
         return true;
     }
     static boolean consistent(MethodHandleInfo info, MethodHandleInfo info2) {
-        assertEquals(info.getReferenceKind(), info2.getReferenceKind());
-        assertEquals(info.getModifiers(), info2.getModifiers());
-        assertEquals(info.getDeclaringClass(), info2.getDeclaringClass());
-        assertEquals(info.getName(), info2.getName());
-        assertEquals(info.getMethodType(), info2.getMethodType());
-        assertEquals(isVarArgs(info), isVarArgs(info));
+        org.junit.jupiter.api.Assertions.assertEquals(info.getReferenceKind(), info2.getReferenceKind());
+        org.junit.jupiter.api.Assertions.assertEquals(info.getModifiers(), info2.getModifiers());
+        org.junit.jupiter.api.Assertions.assertEquals(info.getDeclaringClass(), info2.getDeclaringClass());
+        org.junit.jupiter.api.Assertions.assertEquals(info.getName(), info2.getName());
+        org.junit.jupiter.api.Assertions.assertEquals(info.getMethodType(), info2.getMethodType());
+        org.junit.jupiter.api.Assertions.assertEquals(isVarArgs(info), isVarArgs(info));
         return true;
     }
     static boolean consistent(MethodHandle mh, MethodHandle mh2) {
-        assertEquals(mh.type(), mh2.type());
-        assertEquals(mh.isVarargsCollector(), mh2.isVarargsCollector());
+        org.junit.jupiter.api.Assertions.assertEquals(mh.type(), mh2.type());
+        org.junit.jupiter.api.Assertions.assertEquals(mh.isVarargsCollector(), mh2.isVarargsCollector());
         return true;
     }
     int[] failureModeCounts;

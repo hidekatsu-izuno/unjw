@@ -30,6 +30,8 @@
  * @run testng/othervm CustomResponseSubscriber
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
@@ -65,8 +67,6 @@ import jdk.test.lib.net.SimpleSSLContext;
 
 import static java.lang.System.out;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class CustomResponseSubscriber {
@@ -132,14 +132,14 @@ public class CustomResponseSubscriber {
             BodyHandler<String> handler = new CRSBodyHandler();
             HttpResponse<String> response = client.send(req, handler);
             String body = response.body();
-            assertEquals(body, "");
+            ValueAssertions.assertValueEquals(body, "");
         }
     }
 
     static class CRSBodyHandler implements BodyHandler<String> {
         @Override
         public BodySubscriber<String> apply(HttpResponse.ResponseInfo rinfo) {
-            assertEquals(rinfo.statusCode(), 200);
+            ValueAssertions.assertValueEquals(rinfo.statusCode(), 200);
             return new CRSBodySubscriber();
         }
     }
@@ -158,21 +158,21 @@ public class CustomResponseSubscriber {
         @Override
         public void onNext(List<ByteBuffer> item) {
            // out.println("onNext " + item);
-            assertTrue(onSubscribeCalled);
+            Assertions.assertTrue(onSubscribeCalled);
             ofString.onNext(item);
         }
 
         @Override
         public void onError(Throwable throwable) {
             //out.println("onError");
-            assertTrue(onSubscribeCalled);
+            Assertions.assertTrue(onSubscribeCalled);
             ofString.onError(throwable);
         }
 
         @Override
         public void onComplete() {
             //out.println("onComplete");
-            assertTrue(onSubscribeCalled, "onComplete called before onSubscribe");
+            Assertions.assertTrue(onSubscribeCalled, "onComplete called before onSubscribe");
             ofString.onComplete();
         }
 

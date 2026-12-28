@@ -22,6 +22,8 @@
  *
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
@@ -30,8 +32,6 @@ import java.lang.invoke.VarHandle;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.testng.annotations.*;
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -67,8 +67,8 @@ public class TestSlices {
     public void testSliceBadIndex(VarHandle handle, int lo, int hi, int[] values) {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment segment = arena.allocate(LAYOUT);;
-            assertThrows(() -> handle.get(segment, 0L, lo, 0));
-            assertThrows(() -> handle.get(segment, 0L, 0, hi));
+            Assertions.assertThrows(Throwable.class, () -> handle.get(segment, 0L, lo, 0));
+            Assertions.assertThrows(Throwable.class, () -> handle.get(segment, 0L, 0, hi));
         }
     }
 
@@ -77,64 +77,64 @@ public class TestSlices {
         for (long i = 0 ; i < i_max ; i++) {
             for (long j = 0 ; j < j_max ; j++) {
                 int x = (int) handle.get(segment, 0L, i, j);
-                assertEquals(x, values[index++]);
+                ValueAssertions.assertValueEquals(x, values[index++]);
             }
         }
-        assertEquals(index, values.length);
+        ValueAssertions.assertValueEquals(index, values.length);
     }
 
     @org.junit.jupiter.api.Test
     public void testSliceNegativeOffset() {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             MemorySegment.ofArray(new byte[100]).asSlice(-1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testSliceNegativeOffsetGoodSize() {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             MemorySegment.ofArray(new byte[100]).asSlice(-1, 10);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testSliceGoodOffsetNegativeSize() {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             MemorySegment.ofArray(new byte[100]).asSlice(10, -1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testSliceNegativeOffsetGoodLayout() {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             MemorySegment.ofArray(new byte[100]).asSlice(-1, ValueLayout.JAVA_INT);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testSliceOffsetTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             MemorySegment.ofArray(new byte[100]).asSlice(120);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testSliceOffsetTooBigSizeGood() {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             MemorySegment.ofArray(new byte[100]).asSlice(120, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testSliceOffsetOkSizeTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             MemorySegment.ofArray(new byte[100]).asSlice(0, 120);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testSliceLayoutTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             MemorySegment.ofArray(new byte[100])
                     .asSlice(0, MemoryLayout.sequenceLayout(120, ValueLayout.JAVA_BYTE));
         });
@@ -146,10 +146,10 @@ public class TestSlices {
         boolean badAlign = layout.byteAlignment() > alignment;
         try {
             segment.asSlice(0, layout);
-            assertFalse(badAlign);
+            Assertions.assertFalse(badAlign);
         } catch (IllegalArgumentException ex) {
-            assertTrue(badAlign);
-            assertTrue(ex.getMessage().contains("incompatible with alignment constraints"));
+            Assertions.assertTrue(badAlign);
+            Assertions.assertTrue(ex.getMessage().contains("incompatible with alignment constraints"));
         }
     }
 
@@ -161,9 +161,9 @@ public class TestSlices {
                 boolean badAlign = Long.bitCount(i) != 1; // not a power of two
                 try {
                     segment.asSlice(0, 100, i);
-                    assertFalse(badAlign);
+                    Assertions.assertFalse(badAlign);
                 } catch (IllegalArgumentException iae) {
-                    assertTrue(badAlign);
+                    Assertions.assertTrue(badAlign);
                 }
             }
         }

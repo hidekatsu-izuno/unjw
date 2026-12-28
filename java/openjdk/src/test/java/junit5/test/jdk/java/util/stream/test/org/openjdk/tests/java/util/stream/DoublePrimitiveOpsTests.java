@@ -22,18 +22,16 @@
  */
 package org.openjdk.tests.java.util.stream;
 
-import org.testng.Assert;
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.Arrays;
 import java.util.Random;
 import java.util.Spliterator;
 import java.util.stream.DoubleStream;
 import java.util.stream.LongStream;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 /**
  * @test
@@ -47,14 +45,14 @@ public class DoublePrimitiveOpsTests {
     @org.junit.jupiter.api.Test
     public void testUnBox() {
         double sum = Arrays.asList(1.0, 2.0, 3.0, 4.0, 5.0).stream().mapToDouble(i -> i).reduce(0.0, Double::sum);
-        assertEquals(sum, 1.0 + 2.0 + 3.0 + 4.0 + 5.0);
+        ValueAssertions.assertValueEquals(sum, 1.0 + 2.0 + 3.0 + 4.0 + 5.0);
     }
 
     @org.junit.jupiter.api.Test
     public void testFlags() {
-        assertTrue(LongStream.range(1, 10).asDoubleStream().boxed().spliterator()
+        Assertions.assertTrue(LongStream.range(1, 10).asDoubleStream().boxed().spliterator()
                       .hasCharacteristics(Spliterator.SORTED));
-        assertFalse(DoubleStream.of(1, 10).boxed().spliterator()
+        Assertions.assertFalse(DoubleStream.of(1, 10).boxed().spliterator()
                       .hasCharacteristics(Spliterator.SORTED));
     }
 
@@ -62,12 +60,12 @@ public class DoublePrimitiveOpsTests {
     public void testToArray() {
         {
             double[] array =  LongStream.range(1, 10).asDoubleStream().map(i -> i * 2).toArray();
-            assertEquals(array, new double[]{2, 4, 6, 8, 10, 12, 14, 16, 18});
+            ValueAssertions.assertValueEquals(array, new double[]{2, 4, 6, 8, 10, 12, 14, 16, 18});
         }
 
         {
             double[] array =  LongStream.range(1, 10).parallel().asDoubleStream().map(i -> i * 2).toArray();
-            assertEquals(array, new double[]{2, 4, 6, 8, 10, 12, 14, 16, 18});
+            ValueAssertions.assertValueEquals(array, new double[]{2, 4, 6, 8, 10, 12, 14, 16, 18});
         }
     }
 
@@ -81,12 +79,12 @@ public class DoublePrimitiveOpsTests {
 
         {
             double[] array =  Arrays.stream(content).sorted().toArray();
-            assertEquals(array, sortedContent);
+            ValueAssertions.assertValueEquals(array, sortedContent);
         }
 
         {
             double[] array =  Arrays.stream(content).parallel().sorted().toArray();
-            assertEquals(array, sortedContent);
+            ValueAssertions.assertValueEquals(array, sortedContent);
         }
     }
 
@@ -95,15 +93,15 @@ public class DoublePrimitiveOpsTests {
         {
             double[] range = LongStream.range(0, 10).asDoubleStream().toArray();
 
-            assertEquals(LongStream.range(0, 10).asDoubleStream().sorted().distinct().toArray(), range);
-            assertEquals(LongStream.range(0, 10).asDoubleStream().parallel().sorted().distinct().toArray(), range);
+            ValueAssertions.assertValueEquals(LongStream.range(0, 10).asDoubleStream().sorted().distinct().toArray(), range);
+            ValueAssertions.assertValueEquals(LongStream.range(0, 10).asDoubleStream().parallel().sorted().distinct().toArray(), range);
 
             double[] data = {5, 3, 1, 1, 5, Double.NaN, 3, 9, Double.POSITIVE_INFINITY,
                              Double.NEGATIVE_INFINITY, 2, 9, 1, 0, 8, Double.NaN, -0.0};
             double[] expected = {Double.NEGATIVE_INFINITY, -0.0, 0, 1, 2, 3, 5, 8, 9,
                                  Double.POSITIVE_INFINITY, Double.NaN};
-            assertEquals(DoubleStream.of(data).sorted().distinct().toArray(), expected);
-            assertEquals(DoubleStream.of(data).parallel().sorted().distinct().toArray(), expected);
+            ValueAssertions.assertValueEquals(DoubleStream.of(data).sorted().distinct().toArray(), expected);
+            ValueAssertions.assertValueEquals(DoubleStream.of(data).parallel().sorted().distinct().toArray(), expected);
         }
     }
 
@@ -117,12 +115,12 @@ public class DoublePrimitiveOpsTests {
 
         {
             double[] array =  Arrays.stream(content).sorted().sorted().toArray();
-            assertEquals(array, sortedContent);
+            ValueAssertions.assertValueEquals(array, sortedContent);
         }
 
         {
             double[] array =  Arrays.stream(content).parallel().sorted().sorted().toArray();
-            assertEquals(array, sortedContent);
+            ValueAssertions.assertValueEquals(array, sortedContent);
         }
     }
 
@@ -132,12 +130,12 @@ public class DoublePrimitiveOpsTests {
 
         {
             double[] actual = DoubleStream.iterate(1.0, i -> i + 1.0).limit(9).toArray();
-            Assert.assertTrue(Arrays.equals(expected, actual));
+            Assertions.assertTrue(Arrays.equals(expected, actual));
         }
 
         {
             double[] actual = LongStream.range(1, 100).parallel().asDoubleStream().limit(9).toArray();
-            Assert.assertTrue(Arrays.equals(expected, actual));
+            Assertions.assertTrue(Arrays.equals(expected, actual));
         }
     }
 }

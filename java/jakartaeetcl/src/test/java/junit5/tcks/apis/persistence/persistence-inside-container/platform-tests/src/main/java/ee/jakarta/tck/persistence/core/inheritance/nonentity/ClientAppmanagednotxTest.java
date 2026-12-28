@@ -2,7 +2,6 @@ package ee.jakarta.tck.persistence.core.inheritance.nonentity;
 
 import com.sun.ts.lib.harness.Fault;
 import com.sun.ts.lib.harness.SetupException;
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.common.base.ServiceEETest;
 import com.sun.ts.tests.common.vehicle.VehicleClient;
@@ -35,11 +34,6 @@ import java.net.URL;
 public class ClientAppmanagednotxTest extends ee.jakarta.tck.persistence.core.inheritance.nonentity.Client {
     static final String VEHICLE_ARCHIVE = "jpa_core_inherit_nonentity_appmanagedNoTx_vehicle";
 
-    public static void main(String[] args) {
-      ClientAppmanagednotxTest theTests = new ClientAppmanagednotxTest();
-      Status s = theTests.run(args, System.out, System.err);
-      s.exit();
-    }
 
         /**
         EE10 Deployment Descriptors:

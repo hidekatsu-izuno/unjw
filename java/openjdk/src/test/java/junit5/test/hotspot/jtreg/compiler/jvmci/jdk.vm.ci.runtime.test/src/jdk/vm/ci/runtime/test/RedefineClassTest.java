@@ -36,7 +36,6 @@
 package jdk.vm.ci.runtime.test;
 
 import jdk.vm.ci.meta.ResolvedJavaMethod;
-import org.junit.Assert;
 
 
 import java.io.FileOutputStream;
@@ -55,7 +54,7 @@ import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
 
-import static org.junit.Assume.assumeTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Tests that {@link ResolvedJavaMethod}s are safe in the context of class redefinition being used
@@ -80,16 +79,16 @@ public class RedefineClassTest extends TypeUniverse {
         String foo1Code = Arrays.toString(foo1.getCode());
         String foo2Code = Arrays.toString(foo2.getCode());
 
-        Assert.assertEquals("foo", Foo.getName());
+        org.junit.jupiter.api.Assertions.assertEquals("foo", Foo.getName());
 
         redefineFoo();
         System.gc();
 
         // Make sure the transformation happened
-        Assert.assertEquals("bar", Foo.getName());
+        org.junit.jupiter.api.Assertions.assertEquals("bar", Foo.getName());
 
-        Assert.assertEquals(foo1Code, Arrays.toString(foo1.getCode()));
-        Assert.assertEquals(foo2Code, Arrays.toString(foo1.getCode()));
+        org.junit.jupiter.api.Assertions.assertEquals(foo1Code, Arrays.toString(foo1.getCode()));
+        org.junit.jupiter.api.Assertions.assertEquals(foo2Code, Arrays.toString(foo1.getCode()));
     }
 
     /**
@@ -171,7 +170,7 @@ public class RedefineClassTest extends TypeUniverse {
             if (Foo.class.equals(classBeingRedefined)) {
                 String cf = new String(classfileBuffer);
                 int i = cf.indexOf("foo");
-                Assert.assertTrue("cannot find \"foo\" constant in " + Foo.class.getSimpleName() + "'s class file", i > 0);
+                org.junit.jupiter.api.Assertions.assertTrue(i > 0, "cannot find \"foo\" constant in " + Foo.class.getSimpleName() + "'s class file");
                 classfileBuffer[i] = 'b';
                 classfileBuffer[i + 1] = 'a';
                 classfileBuffer[i + 2] = 'r';

@@ -59,13 +59,12 @@
  */
 package test.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.DAY_OF_MONTH;
 import static java.time.temporal.ChronoField.DAY_OF_WEEK;
 import static java.time.temporal.ChronoField.DAY_OF_YEAR;
 import static java.time.temporal.ChronoField.MONTH_OF_YEAR;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.text.ParsePosition;
 import java.time.format.DateTimeFormatter;
@@ -98,9 +97,9 @@ public class TestNumberParser extends AbstractTestPrinterParser {
     public void test_parse_error(TemporalField field, int min, int max, SignStyle style, String text, int pos, Class<?> expected) {
         try {
             getFormatter(field, min, max, style).parseUnresolved(text, new ParsePosition(pos));
-            fail();
+            Assertions.fail();
         } catch (RuntimeException ex) {
-            assertTrue(expected.isInstance(ex));
+            Assertions.assertTrue(expected.isInstance(ex));
         }
     }
 
@@ -176,13 +175,13 @@ public class TestNumberParser extends AbstractTestPrinterParser {
         }
         TemporalAccessor parsed = dtf.parseUnresolved(text, ppos);
         if (ppos.getErrorIndex() != -1) {
-            assertEquals(ppos.getErrorIndex(), expectedPos);
+            ValueAssertions.assertValueEquals(ppos.getErrorIndex(), expectedPos);
         } else {
-            assertTrue(subsequentWidth >= 0);
-            assertEquals(ppos.getIndex(), expectedPos + subsequentWidth);
-            assertEquals(parsed.getLong(DAY_OF_MONTH), expectedValue);
-            assertEquals(parsed.query(TemporalQueries.chronology()), null);
-            assertEquals(parsed.query(TemporalQueries.zoneId()), null);
+            Assertions.assertTrue(subsequentWidth >= 0);
+            ValueAssertions.assertValueEquals(ppos.getIndex(), expectedPos + subsequentWidth);
+            ValueAssertions.assertValueEquals(parsed.getLong(DAY_OF_MONTH), expectedValue);
+            ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.chronology()), null);
+            ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.zoneId()), null);
         }
     }
 
@@ -197,13 +196,13 @@ public class TestNumberParser extends AbstractTestPrinterParser {
         }
         TemporalAccessor parsed = dtf.parseUnresolved(text, ppos);
         if (ppos.getErrorIndex() != -1) {
-            assertEquals(ppos.getErrorIndex(), expectedPos);
+            ValueAssertions.assertValueEquals(ppos.getErrorIndex(), expectedPos);
         } else {
-            assertTrue(subsequentWidth >= 0);
-            assertEquals(ppos.getIndex(), expectedPos + subsequentWidth);
-            assertEquals(parsed.getLong(DAY_OF_WEEK), expectedValue);
-            assertEquals(parsed.query(TemporalQueries.chronology()), null);
-            assertEquals(parsed.query(TemporalQueries.zoneId()), null);
+            Assertions.assertTrue(subsequentWidth >= 0);
+            ValueAssertions.assertValueEquals(ppos.getIndex(), expectedPos + subsequentWidth);
+            ValueAssertions.assertValueEquals(parsed.getLong(DAY_OF_WEEK), expectedValue);
+            ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.chronology()), null);
+            ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.zoneId()), null);
         }
     }
 
@@ -314,12 +313,12 @@ public class TestNumberParser extends AbstractTestPrinterParser {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter(DAY_OF_MONTH, min, max, style).parseUnresolved(input, pos);
         if (pos.getErrorIndex() != -1) {
-            assertEquals(pos.getErrorIndex(), parseLen);
+            ValueAssertions.assertValueEquals(pos.getErrorIndex(), parseLen);
         } else {
-            assertEquals(pos.getIndex(), parseLen);
-            assertEquals(parsed.getLong(DAY_OF_MONTH), (long)parseVal);
-            assertEquals(parsed.query(TemporalQueries.chronology()), null);
-            assertEquals(parsed.query(TemporalQueries.zoneId()), null);
+            ValueAssertions.assertValueEquals(pos.getIndex(), parseLen);
+            ValueAssertions.assertValueEquals(parsed.getLong(DAY_OF_MONTH), (long)parseVal);
+            ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.chronology()), null);
+            ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.zoneId()), null);
         }
     }
 
@@ -425,12 +424,12 @@ public class TestNumberParser extends AbstractTestPrinterParser {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter(DAY_OF_MONTH, min, max, style).parseUnresolved(input, pos);
         if (pos.getErrorIndex() != -1) {
-            assertEquals(pos.getErrorIndex(), parseLen);
+            ValueAssertions.assertValueEquals(pos.getErrorIndex(), parseLen);
         } else {
-            assertEquals(pos.getIndex(), parseLen);
-            assertEquals(parsed.getLong(DAY_OF_MONTH), (long)parseVal);
-            assertEquals(parsed.query(TemporalQueries.chronology()), null);
-            assertEquals(parsed.query(TemporalQueries.zoneId()), null);
+            ValueAssertions.assertValueEquals(pos.getIndex(), parseLen);
+            ValueAssertions.assertValueEquals(parsed.getLong(DAY_OF_MONTH), (long)parseVal);
+            ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.chronology()), null);
+            ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.zoneId()), null);
         }
     }
 
@@ -517,12 +516,12 @@ public class TestNumberParser extends AbstractTestPrinterParser {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter(DAY_OF_MONTH, min, max, style).parseUnresolved(input, pos);
         if (pos.getErrorIndex() != -1) {
-            assertEquals(pos.getErrorIndex(), parseLen);
+            ValueAssertions.assertValueEquals(pos.getErrorIndex(), parseLen);
         } else {
-            assertEquals(pos.getIndex(), parseLen);
-            assertEquals(parsed.getLong(DAY_OF_MONTH), (long)parseVal);
-            assertEquals(parsed.query(TemporalQueries.chronology()), null);
-            assertEquals(parsed.query(TemporalQueries.zoneId()), null);
+            ValueAssertions.assertValueEquals(pos.getIndex(), parseLen);
+            ValueAssertions.assertValueEquals(parsed.getLong(DAY_OF_MONTH), (long)parseVal);
+            ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.chronology()), null);
+            ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.zoneId()), null);
         }
     }
 
@@ -555,13 +554,13 @@ public class TestNumberParser extends AbstractTestPrinterParser {
                 .appendValue(DAY_OF_MONTH, 2).toFormatter(locale).withDecimalStyle(decimalStyle);
         TemporalAccessor parsed = f.parseUnresolved(input, pos);
         if (pos.getErrorIndex() != -1) {
-            assertEquals(pos.getErrorIndex(), parseLen);
+            ValueAssertions.assertValueEquals(pos.getErrorIndex(), parseLen);
         } else {
-            assertEquals(pos.getIndex(), parseLen);
-            assertEquals(parsed.getLong(MONTH_OF_YEAR), (long) parseMonth);
-            assertEquals(parsed.getLong(DAY_OF_MONTH), (long) parsedDay);
-            assertEquals(parsed.query(TemporalQueries.chronology()), null);
-            assertEquals(parsed.query(TemporalQueries.zoneId()), null);
+            ValueAssertions.assertValueEquals(pos.getIndex(), parseLen);
+            ValueAssertions.assertValueEquals(parsed.getLong(MONTH_OF_YEAR), (long) parseMonth);
+            ValueAssertions.assertValueEquals(parsed.getLong(DAY_OF_MONTH), (long) parsedDay);
+            ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.chronology()), null);
+            ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.zoneId()), null);
         }
     }
 

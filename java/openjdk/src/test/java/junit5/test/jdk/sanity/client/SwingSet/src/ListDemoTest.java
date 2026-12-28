@@ -40,7 +40,6 @@ import org.jtregext.GuiTestListener;
 
 
 
-import static org.testng.AssertJUnit.*;
 
 /*
  * @test

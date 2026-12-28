@@ -22,6 +22,8 @@
  */
 package test.sql;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -39,7 +41,6 @@ import java.util.Collections;
 import java.util.Properties;
 import java.util.stream.Collectors;
 
-import static org.testng.Assert.*;
 
 
 
@@ -114,7 +115,7 @@ public class DriverManagerTests {
         int[] vals = {-1, 0, 5};
         for (int val : vals) {
             DriverManager.setLoginTimeout(val);
-            assertEquals(val, DriverManager.getLoginTimeout());
+            ValueAssertions.assertValueEquals(val, DriverManager.getLoginTimeout());
         }
     }
 
@@ -124,7 +125,7 @@ public class DriverManagerTests {
      */
     @org.junit.jupiter.api.Test
     public void test1() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Driver d = null;
             DriverManager.registerDriver(d);
         });
@@ -136,7 +137,7 @@ public class DriverManagerTests {
      */
     @org.junit.jupiter.api.Test
     public void test2() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Driver d = null;
             DriverManager.registerDriver(d, null);
         });
@@ -157,7 +158,7 @@ public class DriverManagerTests {
      */
     @org.junit.jupiter.api.Test
     public void test4() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             DriverManager.getConnection(InvalidURL);
         });
     }
@@ -168,7 +169,7 @@ public class DriverManagerTests {
      */
     @org.junit.jupiter.api.Test
     public void test5() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             DriverManager.getConnection(InvalidURL, new Properties());
         });
     }
@@ -179,7 +180,7 @@ public class DriverManagerTests {
      */
     @org.junit.jupiter.api.Test
     public void test6() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             DriverManager.getConnection(InvalidURL, "LuckyDog", "tennisanyone");
         });
     }
@@ -189,7 +190,7 @@ public class DriverManagerTests {
      */
     @org.junit.jupiter.api.Test
     public void test7() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             DriverManager.getConnection(null);
         });
     }
@@ -199,7 +200,7 @@ public class DriverManagerTests {
      */
     @org.junit.jupiter.api.Test
     public void test8() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             DriverManager.getConnection(null, new Properties());
         });
     }
@@ -209,7 +210,7 @@ public class DriverManagerTests {
      */
     @org.junit.jupiter.api.Test
     public void test9() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             DriverManager.getConnection(null, "LuckyDog", "tennisanyone");
         });
     }
@@ -220,7 +221,7 @@ public class DriverManagerTests {
      */
     @org.junit.jupiter.api.Test
     public void test10() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             DriverManager.getDriver(InvalidURL);
         });
     }
@@ -230,7 +231,7 @@ public class DriverManagerTests {
      */
     @org.junit.jupiter.api.Test
     public void test11() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             DriverManager.getDriver(null);
         });
     }
@@ -243,7 +244,7 @@ public class DriverManagerTests {
     public void test12() throws Exception {
 
         DriverManager.registerDriver(new StubDriver());
-        assertTrue(DriverManager.getDriver(StubDriverURL) != null);
+        Assertions.assertTrue(DriverManager.getDriver(StubDriverURL) != null);
     }
 
     /**
@@ -252,7 +253,7 @@ public class DriverManagerTests {
      */
     @org.junit.jupiter.api.Test
     public void test13() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             DriverManager.registerDriver(new StubDriver());
             DriverManager.getDriver(InvalidURL);
         });
@@ -267,14 +268,14 @@ public class DriverManagerTests {
     public void test14() throws Exception {
 
         DriverManager.registerDriver(new StubDriver());
-        assertTrue(
+        Assertions.assertTrue(
                 DriverManager.getConnection(StubDriverURL) != null);
-        assertTrue(DriverManager.getConnection(StubDriverURL,
+        Assertions.assertTrue(DriverManager.getConnection(StubDriverURL,
                 "LuckyDog", "tennisanyone") != null);
         Properties props = new Properties();
         props.put("user", "LuckyDog");
         props.put("password", "tennisanyone");
-        assertTrue(
+        Assertions.assertTrue(
                 DriverManager.getConnection(StubDriverURL,
                         props) != null);
     }
@@ -289,10 +290,10 @@ public class DriverManagerTests {
     public void test15() throws Exception {
         DriverManager.registerDriver(new StubDriver());
         Driver d = DriverManager.getDriver(StubDriverURL);
-        assertTrue(d != null);
-        assertTrue(isDriverRegistered(d));
+        Assertions.assertTrue(d != null);
+        Assertions.assertTrue(isDriverRegistered(d));
         DriverManager.deregisterDriver(d);
-        assertFalse(isDriverRegistered(d));
+        Assertions.assertFalse(isDriverRegistered(d));
     }
 
     /**
@@ -305,13 +306,13 @@ public class DriverManagerTests {
     public void test16() throws Exception {
         File file = new File(util.StubDriverDA.DriverActionCalled);
         file.delete();
-        assertFalse(file.exists());
+        Assertions.assertFalse(file.exists());
         Driver d = null;
         Class.forName("util.StubDriverDA");
         d = DriverManager.getDriver(StubDriverDAURL);
         DriverManager.deregisterDriver(d);
-        assertFalse(isDriverRegistered(d), "Driver is registered");
-        assertTrue(file.exists());
+        Assertions.assertFalse(isDriverRegistered(d), "Driver is registered");
+        Assertions.assertTrue(file.exists());
     }
 
     /**
@@ -323,11 +324,11 @@ public class DriverManagerTests {
         ByteArrayOutputStream os = new ByteArrayOutputStream();
         PrintStream ps = new PrintStream(os);
         DriverManager.setLogStream(ps);
-        assertTrue(DriverManager.getLogStream() == ps);
+        Assertions.assertTrue(DriverManager.getLogStream() == ps);
 
         DriverManager.println(results[0]);
         DriverManager.setLogStream((PrintStream) null);
-        assertTrue(DriverManager.getLogStream() == null);
+        Assertions.assertTrue(DriverManager.getLogStream() == null);
         DriverManager.println(noOutput);
         DriverManager.setLogStream(ps);
         DriverManager.println(results[1]);
@@ -343,7 +344,7 @@ public class DriverManagerTests {
                 = new InputStreamReader(new ByteArrayInputStream(os.toByteArray()));
         BufferedReader reader = new BufferedReader(is);
         for (String result : results) {
-            assertTrue(result.equals(reader.readLine()));
+            Assertions.assertTrue(result.equals(reader.readLine()));
         }
     }
 
@@ -356,11 +357,11 @@ public class DriverManagerTests {
         CharArrayWriter cw = new CharArrayWriter();
         PrintWriter pw = new PrintWriter(cw);
         DriverManager.setLogWriter(pw);
-        assertTrue(DriverManager.getLogWriter() == pw);
+        Assertions.assertTrue(DriverManager.getLogWriter() == pw);
 
         DriverManager.println(results[0]);
         DriverManager.setLogWriter(null);
-        assertTrue(DriverManager.getLogWriter() == null);
+        Assertions.assertTrue(DriverManager.getLogWriter() == null);
         DriverManager.println(noOutput);
         DriverManager.setLogWriter(pw);
         DriverManager.println(results[1]);
@@ -375,7 +376,7 @@ public class DriverManagerTests {
         BufferedReader reader
                 = new BufferedReader(new CharArrayReader(cw.toCharArray()));
         for (String result : results) {
-            assertTrue(result.equals(reader.readLine()));
+            Assertions.assertTrue(result.equals(reader.readLine()));
         }
     }
 
@@ -393,9 +394,9 @@ public class DriverManagerTests {
         }
 
         Collection<Driver> expectedDrivers = Collections.list(DriverManager.getDrivers());
-        assertEquals(expectedDrivers.size(), n);
+        ValueAssertions.assertValueEquals(expectedDrivers.size(), n);
         Collection<Driver> drivers = DriverManager.drivers().collect(Collectors.toList());
 
-        assertEquals(drivers, expectedDrivers);
+        ValueAssertions.assertValueEquals(drivers, expectedDrivers);
     }
 }

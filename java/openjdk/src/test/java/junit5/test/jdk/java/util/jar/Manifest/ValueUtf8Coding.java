@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.io.ByteArrayInputStream;
@@ -33,7 +35,6 @@ import java.util.List;
 import java.util.ArrayList;
 
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -113,7 +114,7 @@ public class ValueUtf8Coding {
         }
         // minimum number of headers supported is the same as the minimum size
         // of each header value in bytes
-        assertTrue(values.size() <= SUPPORTED_VALUE_LENGTH);
+        Assertions.assertTrue(values.size() <= SUPPORTED_VALUE_LENGTH);
         return values;
     }
 
@@ -187,11 +188,11 @@ public class ValueUtf8Coding {
             String value = values.get(i);
             Name name = azName(i);
 
-            assertEquals(mf.getMainAttributes().getValue(name), value,
+            ValueAssertions.assertValueEquals(mf.getMainAttributes().getValue(name), value,
                     "main attributes header value");
             Attributes attributes = mf.getAttributes(value);
-            assertNotNull(attributes, "named section");
-            assertEquals(attributes.getValue(name), value,
+            Assertions.assertNotNull(attributes, "named section");
+            ValueAssertions.assertValueEquals(attributes.getValue(name), value,
                     "named section attributes value");
         }
     }

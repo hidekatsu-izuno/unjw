@@ -38,9 +38,10 @@
  * @summary White box tests of implementation details
  */
 
-import static org.testng.Assert.*;
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
@@ -101,8 +102,8 @@ public class WhiteBox {
     @org.junit.jupiter.api.Test
     public void defaultConstructor() {
         ConcurrentHashMap m = new ConcurrentHashMap();
-        assertNull(table(m));
-        assertEquals(sizeCtl(m), 0);
+        Assertions.assertNull(table(m));
+        ValueAssertions.assertValueEquals(sizeCtl(m), 0);
         assertResizeNotInProgress(m);
     }
 
@@ -113,7 +114,7 @@ public class WhiteBox {
         ConcurrentHashMap m = newConcurrentHashMap(initialCapacity);
 
         // table is lazily initialized
-        assertNull(table(m));
+        Assertions.assertNull(table(m));
         int expectedInitialTableLength = sizeCtl(m);
 
         assertInvariants(m);
@@ -122,10 +123,10 @@ public class WhiteBox {
             if (i == 0)
                 initialTable = table(m);
             else
-                assertSame(table(m), initialTable);
+                Assertions.assertSame(table(m), initialTable);
             assertInvariants(m);
         }
-        assertEquals(initialTable.length, expectedInitialTableLength);
+        ValueAssertions.assertValueEquals(initialTable.length, expectedInitialTableLength);
     }
 
     @org.junit.jupiter.api.Test
@@ -137,23 +138,23 @@ public class WhiteBox {
             .mapToInt(map -> { map.put(42, 42); return table(map).length; })
             .distinct()
             .count();
-        assertEquals(1L, distinctTableLengths);
+        ValueAssertions.assertValueEquals(1L, distinctTableLengths);
     }
 
     @org.junit.jupiter.api.Test
     public void testTableSizeFor() {
-        assertEquals(1, tableSizeFor(0));
-        assertEquals(1, tableSizeFor(1));
-        assertEquals(2, tableSizeFor(2));
-        assertEquals(4, tableSizeFor(3));
-        assertEquals(16, tableSizeFor(15));
-        assertEquals(16, tableSizeFor(16));
-        assertEquals(32, tableSizeFor(17));
+        ValueAssertions.assertValueEquals(1, tableSizeFor(0));
+        ValueAssertions.assertValueEquals(1, tableSizeFor(1));
+        ValueAssertions.assertValueEquals(2, tableSizeFor(2));
+        ValueAssertions.assertValueEquals(4, tableSizeFor(3));
+        ValueAssertions.assertValueEquals(16, tableSizeFor(15));
+        ValueAssertions.assertValueEquals(16, tableSizeFor(16));
+        ValueAssertions.assertValueEquals(32, tableSizeFor(17));
         int maxSize = 1 << 30;
-        assertEquals(maxSize, tableSizeFor(maxSize - 1));
-        assertEquals(maxSize, tableSizeFor(maxSize));
-        assertEquals(maxSize, tableSizeFor(maxSize + 1));
-        assertEquals(maxSize, tableSizeFor(Integer.MAX_VALUE));
+        ValueAssertions.assertValueEquals(maxSize, tableSizeFor(maxSize - 1));
+        ValueAssertions.assertValueEquals(maxSize, tableSizeFor(maxSize));
+        ValueAssertions.assertValueEquals(maxSize, tableSizeFor(maxSize + 1));
+        ValueAssertions.assertValueEquals(maxSize, tableSizeFor(Integer.MAX_VALUE));
     }
 
     byte[] serialBytes(Object o) {
@@ -175,8 +176,8 @@ public class WhiteBox {
             ObjectInputStream ois = new ObjectInputStream
                 (new ByteArrayInputStream(serialBytes(o)));
             T clone = (T) ois.readObject();
-            assertNotSame(o, clone);
-            assertSame(o.getClass(), clone.getClass());
+            Assertions.assertNotSame(o, clone);
+            Assertions.assertSame(o.getClass(), clone.getClass());
             return clone;
         } catch (Exception fail) {
             throw new AssertionError(fail);
@@ -191,8 +192,8 @@ public class WhiteBox {
         m.put(1, 1);
         ConcurrentHashMap clone = serialClone(m);
         assertInvariants(clone);
-        assertNotSame(table(m), table(clone));
-        assertEquals(m, clone);
+        Assertions.assertNotSame(table(m), table(clone));
+        ValueAssertions.assertValueEquals(m, clone);
         assertResizeNotInProgress(m);
         assertResizeNotInProgress(clone);
     }
@@ -200,11 +201,11 @@ public class WhiteBox {
     /** Checks conditions which should always be true. */
     void assertInvariants(ConcurrentHashMap m) {
         if (!m.isEmpty())
-            assertNotNull(table(m));
+            Assertions.assertNotNull(table(m));
     }
 
     void assertResizeNotInProgress(ConcurrentHashMap m) {
-        assertTrue(sizeCtl(m) >= 0);
-        assertNull(nextTable(m));
+        Assertions.assertTrue(sizeCtl(m) >= 0);
+        Assertions.assertNull(nextTable(m));
     }
 }

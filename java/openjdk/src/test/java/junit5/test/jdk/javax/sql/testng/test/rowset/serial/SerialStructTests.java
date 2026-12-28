@@ -22,12 +22,13 @@
  */
 package test.rowset.serial;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.sql.Struct;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import javax.sql.rowset.serial.SerialStruct;
-import static org.testng.Assert.*;
 
 
 import util.BaseTest;
@@ -58,7 +59,7 @@ public class SerialStructTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test01() throws Exception {
         SerialStruct ss = new SerialStruct(struct, map);
-        assertEquals(ss.getSQLTypeName(), sqlType);
+        ValueAssertions.assertValueEquals(ss.getSQLTypeName(), sqlType);
     }
 
     /*
@@ -68,7 +69,7 @@ public class SerialStructTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test02() throws Exception {
         SerialStruct ss = new SerialStruct(hero, map);
-        assertEquals(ss.getSQLTypeName(), sqlType);
+        ValueAssertions.assertValueEquals(ss.getSQLTypeName(), sqlType);
     }
 
     /*
@@ -78,7 +79,7 @@ public class SerialStructTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test03() throws Exception {
         SerialStruct ss = new SerialStruct(struct, map);
-        assertTrue(Arrays.equals(attributes,
+        Assertions.assertTrue(Arrays.equals(attributes,
                 ss.getAttributes()));
     }
 
@@ -89,7 +90,7 @@ public class SerialStructTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test04() throws Exception {
         SerialStruct ss = new SerialStruct(hero, map);
-        assertTrue(Arrays.equals(attributes,
+        Assertions.assertTrue(Arrays.equals(attributes,
                 ss.getAttributes()));
     }
 
@@ -101,7 +102,7 @@ public class SerialStructTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test05() throws Exception {
         SerialStruct ss = new SerialStruct(struct, map);
-        assertTrue(Arrays.equals(attributes,
+        Assertions.assertTrue(Arrays.equals(attributes,
                 ss.getAttributes(map)));
     }
 
@@ -112,7 +113,7 @@ public class SerialStructTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test06() throws Exception {
         SerialStruct ss = new SerialStruct(hero, map);
-        assertTrue(Arrays.equals(attributes,
+        Assertions.assertTrue(Arrays.equals(attributes,
                 ss.getAttributes(map)));
     }
 
@@ -124,7 +125,7 @@ public class SerialStructTests extends BaseTest {
     public void test07() throws Exception {
         SerialStruct ss = new SerialStruct(struct, map);
         SerialStruct ss1 = (SerialStruct) ss.clone();
-        assertTrue(ss.equals(ss1));
+        Assertions.assertTrue(ss.equals(ss1));
     }
 
     /**
@@ -135,6 +136,6 @@ public class SerialStructTests extends BaseTest {
     public void test08() throws Exception {
         SerialStruct ss = new SerialStruct(struct, map);
         SerialStruct ss1 = serializeDeserializeObject(ss);
-        assertTrue(ss.equals(ss1));
+        Assertions.assertTrue(ss.equals(ss1));
     }
 }

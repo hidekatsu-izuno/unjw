@@ -28,6 +28,8 @@
  * @run testng ShutdownTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
@@ -39,8 +41,6 @@ import jdk.jshell.JShell;
 import jdk.jshell.JShell.Subscription;
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
 
 
 public class ShutdownTest extends KullaTesting {
@@ -57,7 +57,7 @@ public class ShutdownTest extends KullaTesting {
         shutdownCount = 0;
         getState().onShutdown(this::shutdownCounter);
         assertEval("System.exit(1);");
-        assertEquals(shutdownCount, 1);
+        ValueAssertions.assertValueEquals(shutdownCount, 1);
     }
 
     @org.junit.jupiter.api.Test
@@ -65,7 +65,7 @@ public class ShutdownTest extends KullaTesting {
         shutdownCount = 0;
         getState().onShutdown(this::shutdownCounter);
         getState().close();
-        assertEquals(shutdownCount, 1);
+        ValueAssertions.assertValueEquals(shutdownCount, 1);
     }
 
     @org.junit.jupiter.api.Test
@@ -74,7 +74,7 @@ public class ShutdownTest extends KullaTesting {
         Subscription token = getState().onShutdown(this::shutdownCounter);
         getState().unsubscribe(token);
         getState().close();
-        assertEquals(shutdownCount, 0);
+        ValueAssertions.assertValueEquals(shutdownCount, 0);
     }
 
     @org.junit.jupiter.api.Test
@@ -86,20 +86,20 @@ public class ShutdownTest extends KullaTesting {
         getState().unsubscribe(subscription1);
         getState().close();
 
-        assertEquals(listener1.getEvents(), 0, "Checking got events");
-        assertEquals(listener2.getEvents(), 1, "Checking got events");
+        ValueAssertions.assertValueEquals(listener1.getEvents(), 0, "Checking got events");
+        ValueAssertions.assertValueEquals(listener2.getEvents(), 1, "Checking got events");
 
         getState().close();
 
-        assertEquals(listener1.getEvents(), 0, "Checking got events");
-        assertEquals(listener2.getEvents(), 1, "Checking got events");
+        ValueAssertions.assertValueEquals(listener1.getEvents(), 0, "Checking got events");
+        ValueAssertions.assertValueEquals(listener2.getEvents(), 1, "Checking got events");
 
         getState().unsubscribe(subscription2);
     }
 
     @org.junit.jupiter.api.Test
     public void testCloseException() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             getState().close();
             getState().eval("45");
         });
@@ -108,7 +108,7 @@ public class ShutdownTest extends KullaTesting {
     @org.junit.jupiter.api.Test
     @org.junit.jupiter.api.Disabled //TODO 8139873
     public void testShutdownException() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             assertEval("System.exit(0);");
             getState().eval("45");
         });
@@ -116,14 +116,14 @@ public class ShutdownTest extends KullaTesting {
 
     @org.junit.jupiter.api.Test
     public void testNullCallback() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             getState().onShutdown(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testSubscriptionAfterClose() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             getState().close();
             getState().onShutdown(e -> {});
         });
@@ -132,7 +132,7 @@ public class ShutdownTest extends KullaTesting {
     @org.junit.jupiter.api.Test
     @org.junit.jupiter.api.Disabled //TODO 8139873
     public void testSubscriptionAfterShutdown() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             assertEval("System.exit(0);");
             getState().onShutdown(e -> {});
         });
@@ -156,7 +156,7 @@ public class ShutdownTest extends KullaTesting {
                                                            .toString()
                                                            .replace("\\", "\\\\")));
         getState().close();
-        assertFalse(Files.exists(temporary));
+        Assertions.assertFalse(Files.exists(temporary));
     }
 
     private Method currentTestMethod;

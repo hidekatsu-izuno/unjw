@@ -31,19 +31,13 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.concurrent.atomic.AtomicIntegerArray;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 public class AtomicIntegerArray9Test extends JSR166TestCase {
 
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-    public static Test suite() {
-        return new TestSuite(AtomicIntegerArray9Test.class);
-    }
 
     /**
      * get and set for out of bound indices throw IndexOutOfBoundsException

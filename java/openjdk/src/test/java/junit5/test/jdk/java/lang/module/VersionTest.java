@@ -27,11 +27,12 @@
  * @summary Basic tests for java.lang.module.ModuleDescriptor.Version.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.module.ModuleDescriptor.Version;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -79,14 +80,14 @@ public class VersionTest {
     @org.junit.jupiter.params.provider.MethodSource("validVersions")
     public void testParseValidVersions(String vs, String ignore) {
         Version v = Version.parse(vs);
-        assertEquals(v.toString(), vs);
+        ValueAssertions.assertValueEquals(v.toString(), vs);
     }
 
     // Test parsing an invalid version strings
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidVersions")
     public void testParseInvalidVersions(String vs, String ignore) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Version.parse(vs);
         });
     }
@@ -98,15 +99,15 @@ public class VersionTest {
 
         Version v1 = Version.parse(vs);
         Version v2 = Version.parse(vs);
-        assertEquals(v1, v2);
-        assertEquals(v2, v1);
-        assertEquals(v1.hashCode(), v2.hashCode());
+        ValueAssertions.assertValueEquals(v1, v2);
+        ValueAssertions.assertValueEquals(v2, v1);
+        ValueAssertions.assertValueEquals(v1.hashCode(), v2.hashCode());
 
         Version v3 = Version.parse("1.0-rhubarb");
-        assertNotEquals(v1, v3);
-        assertNotEquals(v2, v3);
-        assertNotEquals(v3, v1);
-        assertNotEquals(v3, v2);
+        ValueAssertions.assertValueNotEquals(v1, v3);
+        ValueAssertions.assertValueNotEquals(v2, v3);
+        ValueAssertions.assertValueNotEquals(v3, v1);
+        ValueAssertions.assertValueNotEquals(v3, v2);
 
     }
 
@@ -135,14 +136,14 @@ public class VersionTest {
     public void testCompareOrderedVersions(String vs1, String vs2) {
 
         Version v1 = Version.parse(vs1);
-        assertTrue(v1.compareTo(v1) == 0);
+        Assertions.assertTrue(v1.compareTo(v1) == 0);
 
         Version v2 = Version.parse(vs2);
-        assertTrue(v2.compareTo(v2) == 0);
+        Assertions.assertTrue(v2.compareTo(v2) == 0);
 
         // v1 < v2
-        assertTrue(v1.compareTo(v2) < 0);
-        assertTrue(v2.compareTo(v1) > 0);
+        Assertions.assertTrue(v1.compareTo(v2) < 0);
+        Assertions.assertTrue(v2.compareTo(v1) > 0);
 
     }
 
@@ -169,15 +170,15 @@ public class VersionTest {
     public void testCompareEqualsVersions(String vs1, String vs2) {
 
         Version v1 = Version.parse(vs1);
-        assertTrue(v1.compareTo(v1) == 0);
+        Assertions.assertTrue(v1.compareTo(v1) == 0);
 
         Version v2 = Version.parse(vs2);
-        assertTrue(v2.compareTo(v2) == 0);
+        Assertions.assertTrue(v2.compareTo(v2) == 0);
 
-        assertTrue(v1.compareTo(v2) == 0);
-        assertTrue(v2.compareTo(v1) == 0);
-        assertEquals(v1, v2);
-        assertEquals(v2, v1);
+        Assertions.assertTrue(v1.compareTo(v2) == 0);
+        Assertions.assertTrue(v2.compareTo(v1) == 0);
+        ValueAssertions.assertValueEquals(v1, v2);
+        ValueAssertions.assertValueEquals(v2, v1);
 
     }
 

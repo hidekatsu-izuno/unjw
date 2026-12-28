@@ -27,6 +27,8 @@
  * @modules jdk.localedata
  * @run testng/othervm TestCompactNumber
  */
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.text.FieldPosition;
@@ -36,7 +38,6 @@ import java.text.ParseException;
 import java.text.ParsePosition;
 import java.util.Locale;
 import java.util.stream.Stream;
-import static org.testng.Assert.*;
 
 
 
@@ -625,7 +626,7 @@ public class TestCompactNumber {
 
     @org.junit.jupiter.api.Test
     public void testFormatWithNullParam() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             FORMAT_EN_US_SHORT.format(null);
         });
     }
@@ -650,8 +651,8 @@ public class TestCompactNumber {
             Number expected, Class<? extends Number> returnType) throws ParseException {
         ParsePosition pos = new ParsePosition(0);
         CompactFormatAndParseHelper.testParse(cnf, parseString, expected, pos, returnType);
-        assertEquals(pos.getIndex(), parseString.length());
-        assertEquals(pos.getErrorIndex(), -1);
+        ValueAssertions.assertValueEquals(pos.getIndex(), parseString.length());
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), -1);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -661,15 +662,15 @@ public class TestCompactNumber {
             int errPosition) throws ParseException {
         ParsePosition pos = new ParsePosition(startPosition);
         CompactFormatAndParseHelper.testParse(cnf, parseString, expected, pos, null);
-        assertEquals(pos.getIndex(), indexPosition);
-        assertEquals(pos.getErrorIndex(), errPosition);
+        ValueAssertions.assertValueEquals(pos.getIndex(), indexPosition);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), errPosition);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("exceptionParseData")
     public void throwsParseException(NumberFormat cnf, String parseString,
             Number expected) throws ParseException {
-        org.junit.jupiter.api.Assertions.assertThrows(ParseException.class, () -> {
+        Assertions.assertThrows(ParseException.class, () -> {
             CompactFormatAndParseHelper.testParse(cnf, parseString, expected, null, null);
         });
     }
@@ -689,11 +690,11 @@ public class TestCompactNumber {
         FieldPosition pos = new FieldPosition(field);
         StringBuffer buf = new StringBuffer();
         StringBuffer result = nf.format(number, buf, pos);
-        assertEquals(result.toString(), expected, "Incorrect formatting of the number '"
+        ValueAssertions.assertValueEquals(result.toString(), expected, "Incorrect formatting of the number '"
                 + number + "'");
-        assertEquals(pos.getBeginIndex(), posStartExpected, "Incorrect start position"
+        ValueAssertions.assertValueEquals(pos.getBeginIndex(), posStartExpected, "Incorrect start position"
                 + " while formatting the number '" + number + "', for the field " + field);
-        assertEquals(pos.getEndIndex(), posEndExpected, "Incorrect end position"
+        ValueAssertions.assertValueEquals(pos.getEndIndex(), posEndExpected, "Incorrect end position"
                 + " while formatting the number '" + number + "', for the field " + field);
     }
 

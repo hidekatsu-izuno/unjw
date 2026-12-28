@@ -22,6 +22,7 @@
  */
 package test.rowset;
 
+import org.junit.jupiter.api.Assertions;
 import java.io.InputStream;
 import java.io.Reader;
 import java.math.BigDecimal;
@@ -49,9 +50,6 @@ import javax.sql.rowset.CachedRowSet;
 import javax.sql.rowset.RowSetFactory;
 import javax.sql.rowset.RowSetMetaDataImpl;
 import javax.sql.rowset.RowSetProvider;
-import org.testng.Assert;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertTrue;
 
 
 import util.BaseTest;
@@ -99,7 +97,7 @@ public abstract class CommonRowSetTests extends BaseTest {
         try {
             rsf = RowSetProvider.newFactory();
         } catch (SQLException ex) {
-            Assert.fail(ex.getMessage());
+            Assertions.fail(ex.getMessage());
         }
     }
 
@@ -507,7 +505,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0000(RowSet rs) {
-        assertNull(rs.getCommand());
+        Assertions.assertNull(rs.getCommand());
     }
 
     /*
@@ -517,7 +515,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0001(RowSet rs) throws Exception {
         rs.setCommand(query);
-        assertTrue(rs.getCommand().equals(query));
+        Assertions.assertTrue(rs.getCommand().equals(query));
     }
 
 
@@ -527,7 +525,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0002(RowSet rs) throws Exception {
-        assertTrue(rs.getConcurrency() == ResultSet.CONCUR_UPDATABLE);
+        Assertions.assertTrue(rs.getConcurrency() == ResultSet.CONCUR_UPDATABLE);
     }
 
     /*
@@ -538,7 +536,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.provider.MethodSource("rowSetConcurrencyTypes")
     public void commonRowSetTest0003(RowSet rs, int concurType) throws Exception {
         rs.setConcurrency(concurType);
-        assertTrue(rs.getConcurrency() == concurType);
+        Assertions.assertTrue(rs.getConcurrency() == concurType);
     }
 
     /*
@@ -547,7 +545,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0004(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rs.setConcurrency(ResultSet.CLOSE_CURSORS_AT_COMMIT);
         });
     }
@@ -558,7 +556,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0005(RowSet rs) throws Exception {
-        assertTrue(rs.getDataSourceName() == null);
+        Assertions.assertTrue(rs.getDataSourceName() == null);
     }
 
     /*
@@ -570,8 +568,8 @@ public abstract class CommonRowSetTests extends BaseTest {
     public void commonRowSetTest0006(RowSet rs) throws Exception {
         rs.setUrl(url);
         rs.setDataSourceName(dsName);
-        assertTrue(rs.getDataSourceName().equals(dsName));
-        assertNull(rs.getUrl());
+        Assertions.assertTrue(rs.getDataSourceName().equals(dsName));
+        Assertions.assertNull(rs.getUrl());
     }
 
     /*
@@ -581,7 +579,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0007(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             String dsname = "";
             rs.setDataSourceName(dsname);
         });
@@ -593,7 +591,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0008(RowSet rs) throws Exception {
-        assertTrue(rs.getEscapeProcessing());
+        Assertions.assertTrue(rs.getEscapeProcessing());
     }
 
     /*
@@ -604,7 +602,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.provider.MethodSource("rowSetTrueFalse")
     public void commonRowSetTest0009(RowSet rs, boolean val) throws Exception {
         rs.setEscapeProcessing(val);
-        assertTrue(rs.getEscapeProcessing() == val);
+        Assertions.assertTrue(rs.getEscapeProcessing() == val);
     }
 
     /*
@@ -613,7 +611,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0010(RowSet rs) throws Exception {
-        assertTrue(rs.getFetchDirection() == ResultSet.FETCH_FORWARD);
+        Assertions.assertTrue(rs.getFetchDirection() == ResultSet.FETCH_FORWARD);
     }
 
     /*
@@ -624,7 +622,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.provider.MethodSource("rowSetFetchDirection")
     public void commonRowSetTest0011(RowSet rs, int direction) throws Exception {
         rs.setFetchDirection(direction);
-        assertTrue(rs.getFetchDirection() == direction);
+        Assertions.assertTrue(rs.getFetchDirection() == direction);
     }
 
     /*
@@ -633,7 +631,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0013(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rs.setFetchSize(-1);
         });
     }
@@ -645,7 +643,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0014(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rs.setMaxRows(5);
             rs.setFetchSize(rs.getMaxRows() + 1);
         });
@@ -660,12 +658,12 @@ public abstract class CommonRowSetTests extends BaseTest {
     public void commonRowSetTest0015(RowSet rs) throws Exception {
         int maxRows = 150;
         rs.setFetchSize(0);
-        assertTrue(rs.getFetchSize() == 0);
+        Assertions.assertTrue(rs.getFetchSize() == 0);
         rs.setFetchSize(100);
-        assertTrue(rs.getFetchSize() == 100);
+        Assertions.assertTrue(rs.getFetchSize() == 100);
         rs.setMaxRows(maxRows);
         rs.setFetchSize(maxRows);
-        assertTrue(rs.getFetchSize() == maxRows);
+        Assertions.assertTrue(rs.getFetchSize() == maxRows);
     }
 
     /*
@@ -674,7 +672,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0016(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rs.setMaxFieldSize(-1);
         });
     }
@@ -687,11 +685,11 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0017(RowSet rs) throws Exception {
         rs.setMaxFieldSize(0);
-        assertTrue(rs.getMaxFieldSize() == 0);
+        Assertions.assertTrue(rs.getMaxFieldSize() == 0);
         rs.setMaxFieldSize(100);
-        assertTrue(rs.getMaxFieldSize() == 100);
+        Assertions.assertTrue(rs.getMaxFieldSize() == 100);
         rs.setMaxFieldSize(50);
-        assertTrue(rs.getMaxFieldSize() == 50);
+        Assertions.assertTrue(rs.getMaxFieldSize() == 50);
     }
 
     /*
@@ -702,7 +700,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.provider.MethodSource("rowSetTrueFalse")
     public void commonRowSetTest0018(RowSet rs, boolean val) throws Exception {
         rs.setReadOnly(val);
-        assertTrue(rs.isReadOnly() == val);
+        Assertions.assertTrue(rs.isReadOnly() == val);
     }
 
     /*
@@ -713,7 +711,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.provider.MethodSource("rowSetIsolationTypes")
     public void commonRowSetTest0019(RowSet rs, int val) throws Exception {
         rs.setTransactionIsolation(val);
-        assertTrue(rs.getTransactionIsolation() == val);
+        Assertions.assertTrue(rs.getTransactionIsolation() == val);
     }
 
     /*
@@ -723,7 +721,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.provider.MethodSource("rowSetScrollTypes")
     public void commonRowSetTest0020(RowSet rs, int val) throws Exception {
         rs.setType(val);
-        assertTrue(rs.getType() == val);
+        Assertions.assertTrue(rs.getType() == val);
     }
 
     /*
@@ -734,7 +732,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.provider.MethodSource("rowSetTrueFalse")
     public void commonRowSetTest0021(BaseRowSet rs, boolean val) throws Exception {
         rs.setShowDeleted(val);
-        assertTrue(rs.getShowDeleted() == val);
+        Assertions.assertTrue(rs.getShowDeleted() == val);
     }
 
     /*
@@ -747,7 +745,7 @@ public abstract class CommonRowSetTests extends BaseTest {
         Map<String, Class<?>> map = new HashMap<>();
         map.put("SUPERHERO", Class.forName("util.SuperHero"));
         rs.setTypeMap(map);
-        assertTrue(rs.getTypeMap().equals(map));
+        Assertions.assertTrue(rs.getTypeMap().equals(map));
     }
 
     /*
@@ -758,7 +756,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0023(RowSet rs) throws Exception {
         rs.setUsername(user);
-        assertTrue(rs.getUsername().equals(user));
+        Assertions.assertTrue(rs.getUsername().equals(user));
     }
 
     /*
@@ -769,7 +767,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0024(RowSet rs) throws Exception {
         rs.setPassword(password);
-        assertTrue(rs.getPassword().equals(password));
+        Assertions.assertTrue(rs.getPassword().equals(password));
     }
 
     /*
@@ -781,7 +779,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     public void commonRowSetTest0025(RowSet rs) throws Exception {
         int timeout = 0;
         rs.setQueryTimeout(timeout);
-        assertTrue(rs.getQueryTimeout() == timeout);
+        Assertions.assertTrue(rs.getQueryTimeout() == timeout);
     }
 
     /*
@@ -793,7 +791,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     public void commonRowSetTest0026(RowSet rs) throws Exception {
         int timeout = 10000;
         rs.setQueryTimeout(timeout);
-        assertTrue(rs.getQueryTimeout() == timeout);
+        Assertions.assertTrue(rs.getQueryTimeout() == timeout);
     }
 
     /*
@@ -803,7 +801,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0027(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             rs.setQueryTimeout(-1);
         });
     }
@@ -837,9 +835,9 @@ public abstract class CommonRowSetTests extends BaseTest {
     public void commonRowSetTest0030(BaseRowSet rs) throws Exception {
         rs.setInt(1, 1);
         rs.setString(2, query);
-        assertTrue(rs.getParams().length == 2);
+        Assertions.assertTrue(rs.getParams().length == 2);
         rs.clearParameters();
-        assertTrue(rs.getParams().length == 0);
+        Assertions.assertTrue(rs.getParams().length == 0);
     }
 
     /*
@@ -850,7 +848,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0031(RowSet rs) throws Exception {
         rs.setUrl(url);
-        assertTrue(rs.getUrl().equals(url));
+        Assertions.assertTrue(rs.getUrl().equals(url));
     }
 
     /*
@@ -860,7 +858,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0100(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             InputStream is = null;
             rs.setAsciiStream(1, is);
         });
@@ -873,7 +871,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0101(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             InputStream is = null;
             rs.setAsciiStream("one", is);
         });
@@ -886,7 +884,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0102(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             InputStream is = null;
             rs.setAsciiStream("one", is, query.length());
         });
@@ -899,7 +897,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0103(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             InputStream is = null;
             rs.setBinaryStream(1, is);
         });
@@ -912,7 +910,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0104(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             InputStream is = null;
             rs.setBinaryStream("one", is);
         });
@@ -925,7 +923,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0105(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             InputStream is = null;
             rs.setBinaryStream("one", is, query.length());
         });
@@ -938,7 +936,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0106(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setBigDecimal("one", BigDecimal.ONE);
         });
     }
@@ -950,7 +948,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0107(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             InputStream is = null;
             rs.setBlob(1, is);
         });
@@ -963,7 +961,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0108(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             InputStream is = null;
             rs.setBlob("one", is);
         });
@@ -976,7 +974,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0109(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             InputStream is = null;
             rs.setBlob("one", is, query.length());
         });
@@ -989,7 +987,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0110(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setBlob("one", new StubBlob());
         });
     }
@@ -1001,7 +999,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0111(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setBoolean("one", true);
         });
     }
@@ -1013,7 +1011,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0112(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             byte b = 1;
             rs.setByte("one", b);
         });
@@ -1026,7 +1024,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0113(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             byte b = 1;
             rs.setBytes("one", new byte[10]);
         });
@@ -1039,7 +1037,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0114(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             Reader rdr = null;
             rs.setCharacterStream("one", rdr, query.length());
         });
@@ -1052,7 +1050,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0115(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             Reader rdr = null;
             rs.setCharacterStream("one", rdr);
         });
@@ -1065,7 +1063,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0116(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             Reader rdr = null;
             rs.setCharacterStream(1, rdr);
         });
@@ -1078,7 +1076,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0117(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             Reader rdr = null;
             rs.setClob(1, rdr);
         });
@@ -1091,7 +1089,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0118(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             Reader rdr = null;
             rs.setClob("one", rdr);
         });
@@ -1104,7 +1102,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0119(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             Reader rdr = null;
             rs.setClob("one", rdr, query.length());
         });
@@ -1117,7 +1115,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0120(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setClob("one", new StubClob());
         });
     }
@@ -1129,7 +1127,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0121(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setDate("one", Date.valueOf(LocalDate.now()));
         });
     }
@@ -1141,7 +1139,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0122(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setDate("one", Date.valueOf(LocalDate.now()),
                     Calendar.getInstance());
         });
@@ -1154,7 +1152,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0123(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setTime("one", Time.valueOf(LocalTime.now()));
         });
     }
@@ -1166,7 +1164,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0124(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setTime("one", Time.valueOf(LocalTime.now()),
                     Calendar.getInstance());
         });
@@ -1179,7 +1177,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0125(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setTimestamp("one", Timestamp.valueOf(LocalDateTime.now()));
         });
     }
@@ -1191,7 +1189,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0126(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setTimestamp("one", Timestamp.valueOf(LocalDateTime.now()),
                     Calendar.getInstance());
         });
@@ -1204,7 +1202,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0127(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setDouble("one", 2.0d);
         });
     }
@@ -1216,7 +1214,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0128(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setFloat("one", 2.0f);
         });
     }
@@ -1228,7 +1226,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0129(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setInt("one", 21);
         });
     }
@@ -1240,7 +1238,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0130(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setLong("one", 21l);
         });
     }
@@ -1252,7 +1250,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0131(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             Reader rdr = null;
             rs.setNCharacterStream("one", rdr, query.length());
         });
@@ -1265,7 +1263,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0132(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             Reader rdr = null;
             rs.setNCharacterStream("one", rdr);
         });
@@ -1278,7 +1276,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0133(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             Reader rdr = null;
             rs.setNCharacterStream(1, rdr);
         });
@@ -1291,7 +1289,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0134(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             Reader rdr = null;
             rs.setNCharacterStream(1, rdr, query.length());
         });
@@ -1304,7 +1302,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0135(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             Reader rdr = null;
             rs.setClob("one", rdr);
         });
@@ -1317,7 +1315,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0136(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             Reader rdr = null;
             rs.setClob("one", rdr, query.length());
         });
@@ -1330,7 +1328,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0137(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setNClob("one", new StubNClob());
         });
     }
@@ -1342,7 +1340,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0138(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             Reader rdr = null;
             rs.setNClob(1, rdr);
         });
@@ -1355,7 +1353,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0139(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             Reader rdr = null;
             rs.setNClob(1, rdr, query.length());
         });
@@ -1368,7 +1366,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0140(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setNClob(1, new StubNClob());
         });
     }
@@ -1380,7 +1378,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0141(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setNString(1, query);
         });
     }
@@ -1392,7 +1390,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0142(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setNull("one", Types.INTEGER);
         });
     }
@@ -1404,7 +1402,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0143(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setNull("one", Types.INTEGER, "my.type");
         });
     }
@@ -1416,7 +1414,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0144(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setObject("one", query, Types.VARCHAR);
         });
     }
@@ -1428,7 +1426,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0145(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setObject("one", query, Types.VARCHAR, 0);
         });
     }
@@ -1440,7 +1438,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0146(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setObject("one", query);
         });
     }
@@ -1452,7 +1450,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0147(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             RowId aRowid = null;
             rs.setRowId("one", aRowid);
         });
@@ -1465,7 +1463,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0148(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setSQLXML("one", new StubSQLXML());
         });
     }
@@ -1477,7 +1475,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0149(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setSQLXML(1, new StubSQLXML());
         });
     }
@@ -1489,7 +1487,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0150(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setNString(1, query);
         });
     }
@@ -1501,7 +1499,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0151(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             rs.setNString("one", query);
         });
     }
@@ -1513,7 +1511,7 @@ public abstract class CommonRowSetTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rowSetType")
     public void commonRowSetTest0152(RowSet rs) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
+        Assertions.assertThrows(SQLFeatureNotSupportedException.class, () -> {
             short val = 21;
             rs.setShort("one", val);
         });

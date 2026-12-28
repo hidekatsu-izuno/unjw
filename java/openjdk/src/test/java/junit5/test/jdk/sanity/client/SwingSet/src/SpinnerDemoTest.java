@@ -26,7 +26,6 @@ import com.sun.swingset3.demos.spinner.SpinnerDemo;
 import static com.sun.swingset3.demos.spinner.SpinnerDemo.DEMO_TITLE;
 import java.text.DecimalFormat;
 import javax.swing.UIManager;
-import static org.testng.AssertJUnit.*;
 
 import org.netbeans.jemmy.ClassReference;
 import org.netbeans.jemmy.operators.JFrameOperator;
@@ -80,20 +79,18 @@ public class SpinnerDemoTest {
         finalFieldValue = decimalFormat.parse(jtfo.getText()).floatValue();
 
         // check that the value was increased
-        assertTrue("Increment Spinner " + spinner
+        org.junit.jupiter.api.Assertions.assertTrue(originalFieldValue < finalFieldValue, "Increment Spinner " + spinner
                 + " (originalFieldValue, actual value: " + originalFieldValue + " "
-                + "< finalFieldValue, actual value = " + finalFieldValue + ")",
-                originalFieldValue < finalFieldValue);
+                + "< finalFieldValue, actual value = " + finalFieldValue + ")");
 
         // decrease value via spinner
         spinner.getDecreaseOperator().push();
         finalFieldValue = decimalFormat.parse(jtfo.getText()).floatValue();
 
         // check that the value was decrimented
-        assertTrue("Decrement Spinner " + spinner
+        org.junit.jupiter.api.Assertions.assertTrue(originalFieldValue >= finalFieldValue, "Decrement Spinner " + spinner
                 + " (originalFieldValue, actual value: " + originalFieldValue + " "
-                + ">= finalFieldValue, actual value = " + finalFieldValue + ")",
-                originalFieldValue >= finalFieldValue);
+                + ">= finalFieldValue, actual value = " + finalFieldValue + ")");
     }
 
 }

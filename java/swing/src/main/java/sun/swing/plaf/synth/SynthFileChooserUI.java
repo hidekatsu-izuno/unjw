@@ -247,6 +247,9 @@ public abstract class SynthFileChooserUI extends BasicFileChooserUI implements
     }
 
     protected void doFileSelectionModeChanged(PropertyChangeEvent e) {
+        if (approveButton != null) {
+            approveButton.setToolTipText(getApproveButtonToolTipText(getFileChooser()));
+        }
     }
 
     protected void doMultiSelectionChanged(PropertyChangeEvent e) {

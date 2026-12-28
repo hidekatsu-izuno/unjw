@@ -28,11 +28,12 @@
  * @run testng GetModuleTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.awt.Component;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class GetModuleTest {
@@ -70,11 +71,11 @@ public class GetModuleTest {
     @org.junit.jupiter.params.provider.MethodSource("testClasses")
     public void testGetModule(Class<?> type, String expected) {
         Module m = type.getModule();
-        assertNotNull(m);
+        Assertions.assertNotNull(m);
         if (expected == null) {
-            assertTrue(m == TEST_MODULE);
+            Assertions.assertTrue(m == TEST_MODULE);
         } else {
-            assertEquals(m.getName(), expected);
+            ValueAssertions.assertValueEquals(m.getName(), expected);
         }
     }
 

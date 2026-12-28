@@ -28,8 +28,8 @@
  */
 package test.java.time.format;
 
-import static org.testng.Assert.assertEquals;
 
+import openjdk.ValueAssertions;
 import java.time.DayOfWeek;
 import java.time.Month;
 import java.time.format.TextStyle;
@@ -89,7 +89,7 @@ public class TestNarrowMonthNamesAndDayNames {
                 MONTHVALUES.forEach((value) -> {
                     String result = value.getDisplayName(style, loc);
                     int index = value.ordinal();
-                    assertEquals(result, monthNarrowExpected[index], "Test failed"
+                    ValueAssertions.assertValueEquals(result, monthNarrowExpected[index], "Test failed"
                             + " for COMPAT Provider for locale "
                             + loc + " for style " + style.name()
                             + " with Month value " + value.name());
@@ -121,7 +121,7 @@ public class TestNarrowMonthNamesAndDayNames {
             DAYVALUES.forEach((value) -> {
                 String result = value.getDisplayName(style, locale);
                 int index = value.ordinal();
-                assertEquals(result, dayNarrowExpected[index], "Test failed"
+                ValueAssertions.assertValueEquals(result, dayNarrowExpected[index], "Test failed"
                         + " for COMPAT Provider for locale "
                         + locale + " for style " + style.name()
                         + " with Day value " + value.name());

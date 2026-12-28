@@ -31,12 +31,13 @@
  * @run testng DefaultValuesTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 
 import static java.io.ObjectStreamConstants.*;
 import static java.lang.System.out;
-import static org.testng.Assert.*;
 
 /**
  * Basic test to check that default primitive / reference values are
@@ -77,13 +78,13 @@ public class DefaultValuesTest extends AbstractTest {
 
         Point point = deserializeAsPlain(bytes);
         out.println("deserialized: " + point);
-        assertEquals(point.x(), 0);
-        assertEquals(point.y(), 0);
+        ValueAssertions.assertValueEquals(point.x(), 0);
+        ValueAssertions.assertValueEquals(point.y(), 0);
 
         point = deserializeAsRecord(bytes);
         out.println("deserialized: " + point);
-        assertEquals(point.x(), 0);
-        assertEquals(point.y(), 0);
+        ValueAssertions.assertValueEquals(point.x(), 0);
+        ValueAssertions.assertValueEquals(point.y(), 0);
     }
 
     // ---
@@ -115,19 +116,19 @@ public class DefaultValuesTest extends AbstractTest {
         DefaultValues o1 = deserializeAsRecord(bytes);
         out.println("deserialized: " + o1);
 
-        assertEquals(o1.point().x(), point.x());   // sanity
-        assertEquals(o1.point().y(), point.y());   // sanity
-        assertTrue(o1.bool() == Defaults.bool);
-        assertTrue(o1.by() == Defaults.by);
-        assertTrue(o1.ch() == Defaults.ch);
-        assertTrue(o1.sh() == Defaults.sh);
-        assertTrue(o1.i() == Defaults.i);
-        assertTrue(o1.l() == Defaults.l);
-        assertTrue(o1.f() == Defaults.f);
-        assertTrue(o1.d() == Defaults.d);
-        assertTrue(o1.str() == Defaults.str);
-        assertTrue(o1.obj() == Defaults.obj);
-        assertTrue(o1.ia() == Defaults.ia);
-        assertTrue(o1.oa() == Defaults.oa);
+        ValueAssertions.assertValueEquals(o1.point().x(), point.x());   // sanity
+        ValueAssertions.assertValueEquals(o1.point().y(), point.y());   // sanity
+        Assertions.assertTrue(o1.bool() == Defaults.bool);
+        Assertions.assertTrue(o1.by() == Defaults.by);
+        Assertions.assertTrue(o1.ch() == Defaults.ch);
+        Assertions.assertTrue(o1.sh() == Defaults.sh);
+        Assertions.assertTrue(o1.i() == Defaults.i);
+        Assertions.assertTrue(o1.l() == Defaults.l);
+        Assertions.assertTrue(o1.f() == Defaults.f);
+        Assertions.assertTrue(o1.d() == Defaults.d);
+        Assertions.assertTrue(o1.str() == Defaults.str);
+        Assertions.assertTrue(o1.obj() == Defaults.obj);
+        Assertions.assertTrue(o1.ia() == Defaults.ia);
+        Assertions.assertTrue(o1.oa() == Defaults.oa);
     }
 }

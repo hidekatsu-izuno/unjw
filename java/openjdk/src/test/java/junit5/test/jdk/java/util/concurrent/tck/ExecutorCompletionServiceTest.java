@@ -33,6 +33,8 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 import java.util.concurrent.ArrayBlockingQueue;
@@ -49,16 +51,8 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 public class ExecutorCompletionServiceTest extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-    public static Test suite() {
-        return new TestSuite(ExecutorCompletionServiceTest.class);
-    }
 
     /**
      * new ExecutorCompletionService(null) throws NullPointerException
@@ -243,11 +237,10 @@ public class ExecutorCompletionServiceTest extends JSR166TestCase {
             assertNull(cs.poll());
             Callable<String> c = new StringTask();
             Future<?> f1 = cs.submit(c);
-            assertTrue("submit must return MyCallableFuture",
-                       f1 instanceof MyCallableFuture);
+            assertTrue(f1 instanceof MyCallableFuture, "submit must return MyCallableFuture");
             Future<?> f2 = cs.take();
-            assertSame("submit and take must return same objects", f1, f2);
-            assertTrue("completed task must have set done", done.get());
+            assertSame(f1, f2, "submit and take must return same objects");
+            assertTrue(done.get(), "completed task must have set done");
         }
     }
 
@@ -274,11 +267,10 @@ public class ExecutorCompletionServiceTest extends JSR166TestCase {
             assertNull(cs.poll());
             Runnable r = new NoOpRunnable();
             Future<?> f1 = cs.submit(r, null);
-            assertTrue("submit must return MyRunnableFuture",
-                       f1 instanceof MyRunnableFuture);
+            assertTrue(f1 instanceof MyRunnableFuture, "submit must return MyRunnableFuture");
             Future<?> f2 = cs.take();
-            assertSame("submit and take must return same objects", f1, f2);
-            assertTrue("completed task must have set done", done.get());
+            assertSame(f1, f2, "submit and take must return same objects");
+            assertTrue(done.get(), "completed task must have set done");
         }
     }
 

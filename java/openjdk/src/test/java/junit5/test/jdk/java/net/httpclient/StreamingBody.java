@@ -32,6 +32,7 @@
  *       StreamingBody
  */
 
+import openjdk.ValueAssertions;
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
@@ -58,7 +59,6 @@ import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.net.http.HttpClient.Builder.NO_PROXY;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class StreamingBody implements HttpServerAdapters {
@@ -106,8 +106,8 @@ public class StreamingBody implements HttpServerAdapters {
             out.println("Got response: " + response);
             out.println("Got body Path: " + body);
 
-            assertEquals(response.statusCode(), 200);
-            assertEquals(body, MESSAGE);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(body, MESSAGE);
         }
     }
 

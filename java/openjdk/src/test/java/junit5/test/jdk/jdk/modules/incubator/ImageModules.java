@@ -35,6 +35,8 @@
  * @summary Basic test for incubator modules in jmods and images
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -56,7 +58,6 @@ import jdk.test.lib.util.FileUtils;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static jdk.test.lib.process.ProcessTools.executeCommand;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ImageModules {
@@ -78,12 +79,12 @@ public class ImageModules {
     private void setup() throws Throwable {
         Path src = TEST_SRC.resolve("src");
         for (String name : modules) {
-            assertTrue(CompilerUtils.compile(src.resolve(name),
+            Assertions.assertTrue(CompilerUtils.compile(src.resolve(name),
                                              MODS_DIR,
                                              "--module-source-path", src.toString()));
         }
 
-        assertTrue(CompilerUtils.compile(src.resolve("cp"),
+        Assertions.assertTrue(CompilerUtils.compile(src.resolve("cp"),
                                          CP_DIR,
                                          "--module-path", MODS_DIR.toString(),
                                          "--add-modules", "message.writer"));
@@ -354,11 +355,11 @@ public class ImageModules {
         }
 
         static Consumer<ToolResult> ASSERT_SUCCESS = r ->
-            assertEquals(r.exitCode, 0,
+            ValueAssertions.assertValueEquals(r.exitCode, 0,
                         "Expected exit code 0, got " + r.exitCode
                                 + ", with output[" + r.output + "]");
         static Consumer<ToolResult> ASSERT_FAILURE = r ->
-            assertNotEquals(r.exitCode, 0,
+            ValueAssertions.assertValueNotEquals(r.exitCode, 0,
                            "Expected exit code != 0, got " + r.exitCode
                                    + ", with output[" + r.output + "]");
 
@@ -367,13 +368,13 @@ public class ImageModules {
         ToolResult resultChecker(Consumer<ToolResult> r) { r.accept(this); return this; }
 
         ToolResult assertContains(String subString) {
-            assertTrue(output.contains(subString),
+            Assertions.assertTrue(output.contains(subString),
                        "Expected to find [" + subString + "], in output ["
                             + output + "]" + "\n");
             return this;
         }
         ToolResult assertDoesNotContains(String subString) {
-            assertFalse(output.contains(subString),
+            Assertions.assertFalse(output.contains(subString),
                        "Expected to NOT find [" + subString + "], in output ["
                            + output + "]" + "\n");
             return this;

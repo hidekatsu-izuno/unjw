@@ -22,6 +22,8 @@
  */
 package catalog;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.net.URI;
 import java.nio.file.Paths;
 import javax.xml.catalog.Catalog;
@@ -30,7 +32,6 @@ import javax.xml.catalog.CatalogFeatures;
 import javax.xml.catalog.CatalogManager;
 import javax.xml.catalog.CatalogResolver;
 import javax.xml.catalog.CatalogResolver.NotFoundAction;
-import org.testng.Assert;
 
 
 
@@ -113,13 +114,13 @@ public class CatalogResolverTest extends CatalogSupportBase {
         Catalog c = getCatalog(cResolve);
 
         if (expectedThrow != null) {
-            Assert.assertThrows(expectedThrow,
+            Assertions.assertThrows(expectedThrow,
                 () -> resolveRef(c, action, systemId));
         } else {
 
             String sysId = resolveRef(c, action, systemId);
             System.out.println(sysId);
-            Assert.assertEquals(sysId,
+            ValueAssertions.assertValueEquals(sysId,
                     (expectedResult == null) ? null : Paths.get(filepath + expectedResult).toUri().toString().replace("///", "/"),
                     "System ID match not right");
         }
@@ -132,7 +133,7 @@ public class CatalogResolverTest extends CatalogSupportBase {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getNPETest")
     public void testCatalogProperty(Catalog c, NotFoundAction action) {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             CatalogManager.catalogResolver(c, action);
         });
     }

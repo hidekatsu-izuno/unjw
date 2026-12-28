@@ -21,8 +21,9 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import impl.DelegatingProviderImpl;
-import org.testng.Assert;
 
 
 import java.net.InetAddress;
@@ -53,10 +54,10 @@ public class ReverseLookupDelegationTest {
 
         // Check that originally supplied byte array was used to construct canonical host name after
         // failed reverse lookup.
-        Assert.assertEquals("1.2.3.4", canonicalHostName, "unexpected canonical hostname");
+        ValueAssertions.assertValueEquals("1.2.3.4", canonicalHostName, "unexpected canonical hostname");
 
         // Check that on a provider side the IllegalArgumentException has been thrown by the built-in resolver
-        Assert.assertTrue(lastReverseLookupThrowable instanceof IllegalArgumentException,
+        Assertions.assertTrue(lastReverseLookupThrowable instanceof IllegalArgumentException,
                 "wrong exception type is thrown by the built-in resolver");
     }
 }

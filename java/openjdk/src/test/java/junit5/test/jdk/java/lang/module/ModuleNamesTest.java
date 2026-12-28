@@ -32,6 +32,8 @@
  *          are legal in class files but not legal in the Java Language
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.lang.module.InvalidModuleDescriptorException;
 import java.lang.module.ModuleDescriptor;
@@ -49,7 +51,6 @@ import jdk.test.lib.util.ModuleInfoWriter;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -156,13 +157,13 @@ public class ModuleNamesTest {
         ModuleDescriptor md = newBuilder(mn).requires("java.base").build();
         ByteBuffer bb = toBuffer(md);
         String name = ModuleDescriptor.read(bb).name();
-        assertEquals(name, expected);
+        ValueAssertions.assertValueEquals(name, expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("illegalModuleNames")
     public void testIllegalModuleName(String mn, String ignore) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(InvalidModuleDescriptorException.class, () -> {
+        Assertions.assertThrows(InvalidModuleDescriptorException.class, () -> {
             ModuleDescriptor md = newBuilder(mn).requires("java.base").build();
             ByteBuffer bb = toBuffer(md);
             ModuleDescriptor.read(bb);  // throws InvalidModuleDescriptorException
@@ -178,14 +179,14 @@ public class ModuleNamesTest {
         Optional<Requires> requires = descriptor.requires().stream()
                 .filter(r -> !r.name().equals("java.base"))
                 .findAny();
-        assertTrue(requires.isPresent());
-        assertEquals(requires.get().name(), expected);
+        Assertions.assertTrue(requires.isPresent());
+        ValueAssertions.assertValueEquals(requires.get().name(), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("illegalModuleNames")
     public void testIllegalRequires(String mn, String ignore) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(InvalidModuleDescriptorException.class, () -> {
+        Assertions.assertThrows(InvalidModuleDescriptorException.class, () -> {
             ModuleDescriptor md = newBuilder("m").requires("java.base").requires(mn).build();
             ByteBuffer bb = toBuffer(md);
             ModuleDescriptor.read(bb);   // throws InvalidModuleDescriptorException
@@ -202,14 +203,14 @@ public class ModuleNamesTest {
         ByteBuffer bb = toBuffer(md);
         ModuleDescriptor descriptor = ModuleDescriptor.read(bb);
         Optional<Exports> export = descriptor.exports().stream().findAny();
-        assertTrue(export.isPresent());
-        assertTrue(export.get().targets().contains(expected));
+        Assertions.assertTrue(export.isPresent());
+        Assertions.assertTrue(export.get().targets().contains(expected));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("illegalModuleNames")
     public void testIllegalExports(String mn, String ignore) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(InvalidModuleDescriptorException.class, () -> {
+        Assertions.assertThrows(InvalidModuleDescriptorException.class, () -> {
             ModuleDescriptor md = newBuilder("m")
                     .requires("java.base")
                     .exports("p", Set.of(mn))
@@ -229,14 +230,14 @@ public class ModuleNamesTest {
         ByteBuffer bb = toBuffer(md);
         ModuleDescriptor descriptor = ModuleDescriptor.read(bb);
         Optional<Opens> opens = descriptor.opens().stream().findAny();
-        assertTrue(opens.isPresent());
-        assertTrue(opens.get().targets().contains(expected));
+        Assertions.assertTrue(opens.isPresent());
+        Assertions.assertTrue(opens.get().targets().contains(expected));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("illegalModuleNames")
     public void testIllegalOpens(String mn, String ignore) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(InvalidModuleDescriptorException.class, () -> {
+        Assertions.assertThrows(InvalidModuleDescriptorException.class, () -> {
             ModuleDescriptor md = newBuilder("m")
                     .requires("java.base")
                     .opens("p", Set.of(mn))

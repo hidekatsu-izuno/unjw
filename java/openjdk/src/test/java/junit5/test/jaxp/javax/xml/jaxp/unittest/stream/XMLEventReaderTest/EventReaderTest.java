@@ -23,6 +23,8 @@
 
 package stream.XMLEventReaderTest;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.StringReader;
 import java.util.NoSuchElementException;
 import javax.xml.stream.XMLEventReader;
@@ -31,7 +33,6 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.events.StartDocument;
 
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -44,7 +45,7 @@ import static org.testng.Assert.assertEquals;
 public class EventReaderTest {
     @org.junit.jupiter.api.Test
     public void testNextEvent() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NoSuchElementException.class, () -> {
+        Assertions.assertThrows(NoSuchElementException.class, () -> {
             XMLEventReader eventReader = XMLInputFactory.newFactory().createXMLEventReader(
                     new StringReader("<?xml version='1.0'?><foo/>"));
     
@@ -72,7 +73,7 @@ public class EventReaderTest {
         XMLEventReader reader = factory.createXMLEventReader(new StringReader(xml));
         StartDocument startDocumentEvent = (StartDocument) reader.nextEvent();
 
-        assertEquals(startDocumentEvent.isStandalone(), standalone);
-        assertEquals(startDocumentEvent.standaloneSet(), standaloneSet);
+        ValueAssertions.assertValueEquals(startDocumentEvent.isStandalone(), standalone);
+        ValueAssertions.assertValueEquals(startDocumentEvent.standaloneSet(), standaloneSet);
     }
 }

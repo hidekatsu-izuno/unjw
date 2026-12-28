@@ -27,6 +27,7 @@
  * @run testng/othervm MapToMemorySegmentTest
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.File;
 import java.io.IOException;
 import java.lang.foreign.Arena;
@@ -41,8 +42,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 
 
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 public class MapToMemorySegmentTest {
 
@@ -60,7 +59,7 @@ public class MapToMemorySegmentTest {
 
     @org.junit.jupiter.api.Test
     public void testCustomFileChannel() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             var arena = Arena.ofConfined();
             var fc = FileChannel.open(tempPath, StandardOpenOption.WRITE, StandardOpenOption.READ);
             var fileChannel = new CustomFileChannel(fc);

@@ -33,6 +33,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.ConcurrentModificationException;
@@ -48,7 +50,6 @@ import java.util.stream.OpTestCase;
 import java.util.stream.Stream;
 import java.util.stream.TestData;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -152,7 +153,7 @@ public class PatternStreamTest extends OpTestCase {
         // Derive expected result from Matcher.replaceFirst(String )
         String expected = pattern.matcher(input).replaceFirst("R");
         String actual = pattern.matcher(input).replaceFirst(r -> "R");
-        assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -161,7 +162,7 @@ public class PatternStreamTest extends OpTestCase {
         // Derive expected result from Matcher.replaceAll(String )
         String expected = pattern.matcher(input).replaceAll("R");
         String actual = pattern.matcher(input).replaceAll(r -> "R");
-        assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
 
         // Derive expected result from Matcher.find
         Matcher m = pattern.matcher(input);
@@ -171,7 +172,7 @@ public class PatternStreamTest extends OpTestCase {
         }
         AtomicInteger actualMatches = new AtomicInteger();
         pattern.matcher(input).replaceAll(r -> "R" + actualMatches.incrementAndGet());
-        assertEquals(expectedMatches, actualMatches.get());
+        ValueAssertions.assertValueEquals(expectedMatches, actualMatches.get());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -198,11 +199,11 @@ public class PatternStreamTest extends OpTestCase {
         StringBuilder sb = new StringBuilder("a,b,c,d,e");
         Stream<String> stream = pattern.splitAsStream(sb);
         sb.setLength(3);
-        assertEquals(Arrays.asList("a", "b"), stream.collect(Collectors.toList()));
+        ValueAssertions.assertValueEquals(Arrays.asList("a", "b"), stream.collect(Collectors.toList()));
 
         stream = pattern.splitAsStream(sb);
         sb.append(",f,g");
-        assertEquals(Arrays.asList("a", "b", "f", "g"), stream.collect(Collectors.toList()));
+        ValueAssertions.assertValueEquals(Arrays.asList("a", "b", "f", "g"), stream.collect(Collectors.toList()));
     }
 
     @org.junit.jupiter.api.Test
@@ -213,14 +214,14 @@ public class PatternStreamTest extends OpTestCase {
         Stream<MatchResult> s = m.results();
         m.find();
         // Should start on the second match
-        assertEquals(s.count(), 1);
+        ValueAssertions.assertValueEquals(s.count(), 1);
 
         // Fail fast without short-circuit
         // Exercises Iterator.forEachRemaining
         m.reset();
         try {
             m.results().peek(mr -> m.reset()).count();
-            fail();
+            Assertions.fail();
         } catch (ConcurrentModificationException e) {
             // Should reach here
         }
@@ -228,7 +229,7 @@ public class PatternStreamTest extends OpTestCase {
         m.reset();
         try {
             m.results().peek(mr -> m.find()).count();
-            fail();
+            Assertions.fail();
         } catch (ConcurrentModificationException e) {
             // Should reach here
         }
@@ -238,7 +239,7 @@ public class PatternStreamTest extends OpTestCase {
         m.reset();
         try {
             m.results().peek(mr -> m.reset()).limit(2).count();
-            fail();
+            Assertions.fail();
         } catch (ConcurrentModificationException e) {
             // Should reach here
         }
@@ -246,7 +247,7 @@ public class PatternStreamTest extends OpTestCase {
         m.reset();
         try {
             m.results().peek(mr -> m.find()).limit(2).count();
-            fail();
+            Assertions.fail();
         } catch (ConcurrentModificationException e) {
             // Should reach here
         }
@@ -262,7 +263,7 @@ public class PatternStreamTest extends OpTestCase {
         m.reset();
         try {
             m.replaceFirst(mr -> { m.reset(); return "Y"; });
-            fail();
+            Assertions.fail();
         } catch (ConcurrentModificationException e) {
             // Should reach here
         }
@@ -270,7 +271,7 @@ public class PatternStreamTest extends OpTestCase {
         m.reset();
         try {
             m.replaceAll(mr -> { m.reset(); return "Y"; });
-            fail();
+            Assertions.fail();
         } catch (ConcurrentModificationException e) {
             // Should reach here
         }

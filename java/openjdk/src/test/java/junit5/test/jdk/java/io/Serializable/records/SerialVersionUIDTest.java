@@ -28,6 +28,8 @@
  * @run testng SerialVersionUIDTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -43,8 +45,6 @@ import java.util.stream.LongStream;
 
 import static java.io.ObjectStreamConstants.*;
 import static java.lang.System.out;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class SerialVersionUIDTest {
@@ -92,14 +92,14 @@ public class SerialVersionUIDTest {
         DataInputStream dis = new DataInputStream(bais);
 
         // sanity
-        assertEquals(dis.readShort(), STREAM_MAGIC);
-        assertEquals(dis.readShort(), STREAM_VERSION);
-        assertEquals(dis.readByte(), TC_OBJECT);
-        assertEquals(dis.readByte(), TC_CLASSDESC);
-        assertEquals(dis.readUTF(), objectToSerialize.getClass().getName());
+        ValueAssertions.assertValueEquals(dis.readShort(), STREAM_MAGIC);
+        ValueAssertions.assertValueEquals(dis.readShort(), STREAM_VERSION);
+        ValueAssertions.assertValueEquals(dis.readByte(), TC_OBJECT);
+        ValueAssertions.assertValueEquals(dis.readByte(), TC_CLASSDESC);
+        ValueAssertions.assertValueEquals(dis.readUTF(), objectToSerialize.getClass().getName());
 
         // verify that the UID is as expected
-        assertEquals(dis.readLong(), expectedUID);
+        ValueAssertions.assertValueEquals(dis.readLong(), expectedUID);
     }
 
     
@@ -125,8 +125,8 @@ public class SerialVersionUIDTest {
         out.println("\n---");
         byte[] bytes = byteStreamFor(cl.getName(), suid);
         Object obj = deserialize(bytes);
-        assertEquals(obj.getClass(), cl);
-        assertTrue(obj.getClass().isRecord());
+        ValueAssertions.assertValueEquals(obj.getClass(), cl);
+        Assertions.assertTrue(obj.getClass().isRecord());
     }
 
     // --- infra

@@ -28,6 +28,8 @@
  * @run testng TypeVariableBounds
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.Serializable;
 import java.lang.annotation.*;
 import java.lang.reflect.*;
@@ -38,14 +40,13 @@ import java.util.Set;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TypeVariableBounds {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("classData")
     public void testClass(Class<?> c) throws Exception {
-        assertNotEquals(c.getTypeParameters().length, 0);
+        ValueAssertions.assertValueNotEquals(c.getTypeParameters().length, 0);
 
         TypeVariable[] tv = c.getTypeParameters();
 
@@ -69,10 +70,10 @@ public class TypeVariableBounds {
         Type[] t = tv.getBounds();
         AnnotatedType[] at = tv.getAnnotatedBounds();
 
-        assertEquals(t.length, at.length, Arrays.asList(t) + " and " + Arrays.asList(at) + " should be the same length");
+        ValueAssertions.assertValueEquals(t.length, at.length, Arrays.asList(t) + " and " + Arrays.asList(at) + " should be the same length");
 
         for (int i = 0; i < t.length; i++)
-            assertSame(at[i].getType(), t[i], "T: " + t[i] + ", AT: " + at[i] + ", AT.getType(): " + at[i].getType() + "\n");
+            Assertions.assertSame(at[i].getType(), t[i], "T: " + t[i] + ", AT: " + at[i] + ", AT.getType(): " + at[i].getType() + "\n");
     }
 
     

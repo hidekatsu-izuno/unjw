@@ -54,6 +54,7 @@
  */
 package tck.java.time.temporal;
 
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoUnit.CENTURIES;
 import static java.time.temporal.ChronoUnit.DAYS;
 import static java.time.temporal.ChronoUnit.DECADES;
@@ -70,9 +71,6 @@ import static java.time.temporal.ChronoUnit.NANOS;
 import static java.time.temporal.ChronoUnit.SECONDS;
 import static java.time.temporal.ChronoUnit.WEEKS;
 import static java.time.temporal.ChronoUnit.YEARS;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -121,9 +119,9 @@ public class TCKChronoUnit {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_chronoUnit")
     public void test_unitType(ChronoUnit unit, boolean isDateBased, boolean isTimeBased, boolean isDurationEstimated) {
-        assertEquals(unit.isDateBased(), isDateBased);
-        assertEquals(unit.isTimeBased(), isTimeBased);
-        assertEquals(unit.isDurationEstimated(), isDurationEstimated);
+        ValueAssertions.assertValueEquals(unit.isDateBased(), isDateBased);
+        ValueAssertions.assertValueEquals(unit.isTimeBased(), isTimeBased);
+        ValueAssertions.assertValueEquals(unit.isDurationEstimated(), isDurationEstimated);
     }
 
     //-----------------------------------------------------------------------
@@ -168,11 +166,11 @@ public class TCKChronoUnit {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_unitAndTemporal")
     public void test_unitAndTemporal(ChronoUnit unit, Temporal base, boolean isSupportedBy, long amount,  Temporal target) {
-        assertEquals(unit.isSupportedBy(base), isSupportedBy);
+        ValueAssertions.assertValueEquals(unit.isSupportedBy(base), isSupportedBy);
         if (isSupportedBy) {
             Temporal result = unit.addTo(base, amount);
-            assertEquals(result, target);
-            assertEquals(unit.between(base, result), amount);
+            ValueAssertions.assertValueEquals(result, target);
+            ValueAssertions.assertValueEquals(unit.between(base, result), amount);
         }
     }
 
@@ -182,7 +180,7 @@ public class TCKChronoUnit {
     @org.junit.jupiter.api.Test
     public void test_valueOf() {
         for (ChronoUnit unit : ChronoUnit.values()) {
-            assertEquals(ChronoUnit.valueOf(unit.name()), unit);
+            ValueAssertions.assertValueEquals(ChronoUnit.valueOf(unit.name()), unit);
         }
     }
 }

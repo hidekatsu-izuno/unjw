@@ -28,6 +28,8 @@
  * @summary Ensure Maps can be serialized and deserialized.
  * @author Mike Duigou
  */
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.IOException;
@@ -42,11 +44,6 @@ import java.util.concurrent.ConcurrentSkipListMap;
 
 
 
-import static org.testng.Assert.fail;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertSame;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class BasicSerialization {
@@ -101,7 +98,7 @@ public class BasicSerialization {
                 Map<K, V> result = (Map<K, V>)cloneMethod.invoke(map, new Object[]{});
                 return result;
             } catch (Exception all) {
-                fail("clone() failed " + map.getClass().getSimpleName(), all);
+                Assertions.fail("clone() failed " + map.getClass().getSimpleName(), all);
                 return null;
             }
         } else {
@@ -126,34 +123,34 @@ public class BasicSerialization {
         Map<IntegerEnum, String> clone = mapClone(map);
         Map<IntegerEnum, String> serialClone = serialClone(map);
 
-        assertEquals(map, map, description + ":should equal self");
-        assertEquals(clone, map, description + ":should equal clone");
-        assertEquals(map, clone, description + ": should equal orginal map");
-        assertEquals(serialClone, map, description + ": should equal deserialized clone");
-        assertEquals(map, serialClone, description + ": should equal original map");
-        assertEquals(serialClone, clone, description + ": deserialized clone should equal clone");
-        assertEquals(clone, serialClone, description + ": clone should equal deserialized clone");
+        ValueAssertions.assertValueEquals(map, map, description + ":should equal self");
+        ValueAssertions.assertValueEquals(clone, map, description + ":should equal clone");
+        ValueAssertions.assertValueEquals(map, clone, description + ": should equal orginal map");
+        ValueAssertions.assertValueEquals(serialClone, map, description + ": should equal deserialized clone");
+        ValueAssertions.assertValueEquals(map, serialClone, description + ": should equal original map");
+        ValueAssertions.assertValueEquals(serialClone, clone, description + ": deserialized clone should equal clone");
+        ValueAssertions.assertValueEquals(clone, serialClone, description + ": clone should equal deserialized clone");
 
-        assertFalse(map.containsKey(EXTRA_KEY), description + ":unexpected key");
-        assertFalse(clone.containsKey(EXTRA_KEY), description + ":unexpected key");
-        assertFalse(serialClone.containsKey(EXTRA_KEY), description + ":unexpected key");
+        Assertions.assertFalse(map.containsKey(EXTRA_KEY), description + ":unexpected key");
+        Assertions.assertFalse(clone.containsKey(EXTRA_KEY), description + ":unexpected key");
+        Assertions.assertFalse(serialClone.containsKey(EXTRA_KEY), description + ":unexpected key");
         map.put(EXTRA_KEY, EXTRA_VALUE);
         clone.put(EXTRA_KEY, EXTRA_VALUE);
         serialClone.put(EXTRA_KEY, EXTRA_VALUE);
-        assertTrue(map.containsKey(EXTRA_KEY), description + ":missing key");
-        assertTrue(clone.containsKey(EXTRA_KEY), description + ":missing key");
-        assertTrue(serialClone.containsKey(EXTRA_KEY), description + ":missing key");
-        assertSame(map.get(EXTRA_KEY), EXTRA_VALUE, description + ":wrong value");
-        assertSame(clone.get(EXTRA_KEY), EXTRA_VALUE, description + ":wrong value");
-        assertSame(serialClone.get(EXTRA_KEY), EXTRA_VALUE, description + ":wrong value");
+        Assertions.assertTrue(map.containsKey(EXTRA_KEY), description + ":missing key");
+        Assertions.assertTrue(clone.containsKey(EXTRA_KEY), description + ":missing key");
+        Assertions.assertTrue(serialClone.containsKey(EXTRA_KEY), description + ":missing key");
+        Assertions.assertSame(map.get(EXTRA_KEY), EXTRA_VALUE, description + ":wrong value");
+        Assertions.assertSame(clone.get(EXTRA_KEY), EXTRA_VALUE, description + ":wrong value");
+        Assertions.assertSame(serialClone.get(EXTRA_KEY), EXTRA_VALUE, description + ":wrong value");
 
-        assertEquals(map, map, description + ":should equal self");
-        assertEquals(clone, map, description + ":should equal clone");
-        assertEquals(map, clone, description + ": should equal orginal map");
-        assertEquals(serialClone, map, description + ": should equal deserialized clone");
-        assertEquals(map, serialClone, description + ": should equal original map");
-        assertEquals(serialClone, clone, description + ": deserialized clone should equal clone");
-        assertEquals(clone, serialClone, description + ": clone should equal deserialized clone");
+        ValueAssertions.assertValueEquals(map, map, description + ":should equal self");
+        ValueAssertions.assertValueEquals(clone, map, description + ":should equal clone");
+        ValueAssertions.assertValueEquals(map, clone, description + ": should equal orginal map");
+        ValueAssertions.assertValueEquals(serialClone, map, description + ": should equal deserialized clone");
+        ValueAssertions.assertValueEquals(map, serialClone, description + ": should equal original map");
+        ValueAssertions.assertValueEquals(serialClone, clone, description + ": deserialized clone should equal clone");
+        ValueAssertions.assertValueEquals(clone, serialClone, description + ": clone should equal deserialized clone");
     }
 
     static byte[] serializedForm(Object obj) {
@@ -162,7 +159,7 @@ public class BasicSerialization {
             new ObjectOutputStream(baos).writeObject(obj);
             return baos.toByteArray();
         } catch (IOException e) {
-            fail("Unexpected Exception", e);
+            Assertions.fail("Unexpected Exception", e);
             return null;
         }
     }
@@ -177,7 +174,7 @@ public class BasicSerialization {
         try {
             return (T)readObject(serializedForm(obj));
         } catch (IOException | ClassNotFoundException e) {
-            fail("Unexpected Exception", e);
+            Assertions.fail("Unexpected Exception", e);
             return null;
         }
     }

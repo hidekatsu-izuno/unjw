@@ -23,13 +23,13 @@
 
 package test.java.time.zone;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.*;
 import java.time.zone.*;
 import java.util.*;
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
 
 /**
  * @summary ZoneRules invariants can be broken.
@@ -54,9 +54,9 @@ public class TestMutableZoneRules {
         ZoneRules zr1 = ZoneRules.of(offset, offset, List.of(), List.of(), List.of(rule1));
         ZoneRules zr2 = ZoneRules.of(offset, offset, List.of(), List.of(), new TestList(array, array.length));
 
-        assertEquals(zr2, zr1);
+        ValueAssertions.assertValueEquals(zr2, zr1);
         array[0] = rule2;
-        assertEquals(zr2, zr1);
+        ValueAssertions.assertValueEquals(zr2, zr1);
     }
 
     @org.junit.jupiter.api.Test
@@ -64,7 +64,7 @@ public class TestMutableZoneRules {
         ZoneOffsetTransitionRule[] array = new ZoneOffsetTransitionRule[17];
         Arrays.setAll(array, i -> rule1);
 
-        assertThrows(IllegalArgumentException.class,
+        Assertions.assertThrows(IllegalArgumentException.class,
             () -> ZoneRules.of(offset, offset, List.of(), List.of(), new TestList(array, 1)));
     }
 

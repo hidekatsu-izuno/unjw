@@ -22,9 +22,6 @@
  */
 
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -106,19 +103,19 @@ public class TestCgroupSubsystemController {
     @org.junit.jupiter.api.Test
     public void getStringValueNullController() {
         String val = CgroupSubsystemController.getStringValue(null, "ignore");
-        assertNull(val);
+        org.junit.jupiter.api.Assertions.assertNull(val);
     }
 
     @org.junit.jupiter.api.Test
     public void getStringValueIOException() throws IOException {
         String val = CgroupSubsystemController.getStringValue(mockController, "don-t-exist.txt");
-        assertNull(val);
+        org.junit.jupiter.api.Assertions.assertNull(val);
     }
 
     @org.junit.jupiter.api.Test
     public void getStringValueSuccess() {
         String actual = CgroupSubsystemController.getStringValue(mockController, existingFileName);
-        assertEquals(existingFileContents, actual);
+        org.junit.jupiter.api.Assertions.assertEquals(existingFileContents, actual);
     }
 
     @org.junit.jupiter.api.Test
@@ -126,75 +123,75 @@ public class TestCgroupSubsystemController {
         String strVal = "1230";
         long longVal = Long.parseLong(strVal);
         long actual = CgroupSubsystemController.convertStringToLong(strVal, -1L, 0);
-        assertEquals(longVal, actual);
+        org.junit.jupiter.api.Assertions.assertEquals(longVal, actual);
 
         String overflowVal = "9223372036854775808"; // Long.MAX_VALUE + 1
         long overflowDefault = -1;
         actual = CgroupSubsystemController.convertStringToLong(overflowVal, overflowDefault, 0);
-        assertEquals(overflowDefault, actual);
+        org.junit.jupiter.api.Assertions.assertEquals(overflowDefault, actual);
         overflowDefault = Long.MAX_VALUE;
         actual = CgroupSubsystemController.convertStringToLong(overflowVal, overflowDefault, 0);
-        assertEquals(overflowDefault, actual);
+        org.junit.jupiter.api.Assertions.assertEquals(overflowDefault, actual);
     }
 
     @org.junit.jupiter.api.Test
     public void convertStringRangeToIntArray() {
-        assertNull(CgroupSubsystemController.stringRangeToIntArray(null));
-        assertNull(CgroupSubsystemController.stringRangeToIntArray(""));
+        org.junit.jupiter.api.Assertions.assertNull(CgroupSubsystemController.stringRangeToIntArray(null));
+        org.junit.jupiter.api.Assertions.assertNull(CgroupSubsystemController.stringRangeToIntArray(""));
         String strRange = "2,4,6";
         int[] actual = CgroupSubsystemController.stringRangeToIntArray(strRange);
         int[] expected = new int[] { 2, 4, 6 };
-        assertTrue(Arrays.equals(expected, actual));
+        org.junit.jupiter.api.Assertions.assertTrue(Arrays.equals(expected, actual));
         strRange = "6,1-3";
         actual = CgroupSubsystemController.stringRangeToIntArray(strRange);
         expected = new int[] { 1, 2, 3, 6 };
-        assertTrue(Arrays.equals(expected, actual));
+        org.junit.jupiter.api.Assertions.assertTrue(Arrays.equals(expected, actual));
     }
 
     @org.junit.jupiter.api.Test
     public void getDoubleValue() {
         double defaultValue = -3;
         double actual = CgroupSubsystemController.getDoubleValue(null, null, defaultValue);
-        assertEquals(defaultValue, actual, DELTA);
+        org.junit.jupiter.api.Assertions.assertEquals(actual, DELTA, defaultValue);
         double expected = Double.parseDouble(doubleValueContents);
         actual = CgroupSubsystemController.getDoubleValue(mockController, doubleValueName, defaultValue);
-        assertEquals(expected, actual, DELTA);
+        org.junit.jupiter.api.Assertions.assertEquals(actual, DELTA, expected);
         actual = CgroupSubsystemController.getDoubleValue(mockController, "don't-exist", defaultValue);
-        assertEquals(defaultValue, actual, DELTA);
+        org.junit.jupiter.api.Assertions.assertEquals(actual, DELTA, defaultValue);
     }
 
     @org.junit.jupiter.api.Test
     public void getLongValue() {
         long defaultValue = -4;
         long actual = CgroupSubsystemController.getLongValue(null, null, Long::parseLong, defaultValue);
-        assertEquals(defaultValue, actual);
+        org.junit.jupiter.api.Assertions.assertEquals(defaultValue, actual);
         actual = CgroupSubsystemController.getLongValue(mockController, "dont-exist", Long::parseLong, defaultValue);
-        assertEquals(defaultValue, actual);
+        org.junit.jupiter.api.Assertions.assertEquals(defaultValue, actual);
         long expected = Long.parseLong(longValueContents);
         actual = CgroupSubsystemController.getLongValue(mockController, longValueName, Long::parseLong, defaultValue);
-        assertEquals(expected, actual);
+        org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
     }
 
     @org.junit.jupiter.api.Test
     public void getLongEntry() {
         long defaultValue = -5;
         long actual = CgroupSubsystemController.getLongEntry(null, null, "no-matter", defaultValue);
-        assertEquals(defaultValue, actual);
+        org.junit.jupiter.api.Assertions.assertEquals(defaultValue, actual);
         actual = CgroupSubsystemController.getLongEntry(mockController, "dont-exist", "foo-bar", defaultValue);
-        assertEquals(defaultValue, actual);
+        org.junit.jupiter.api.Assertions.assertEquals(defaultValue, actual);
         actual = CgroupSubsystemController.getLongEntry(mockController, longEntryName, "t", defaultValue);
-        assertEquals(2, actual);
+        org.junit.jupiter.api.Assertions.assertEquals(2, actual);
     }
 
     @org.junit.jupiter.api.Test
     public void getLongMatchingLine() {
         long defaultValue = -6;
         long actual = CgroupSubsystemController.getLongValueMatchingLine(null, null, "no-matter", Long::parseLong, defaultValue);
-        assertEquals(defaultValue, actual);
+        org.junit.jupiter.api.Assertions.assertEquals(defaultValue, actual);
         actual = CgroupSubsystemController.getLongValueMatchingLine(mockController, "dont-exist", "no-matter", Long::parseLong, defaultValue);
-        assertEquals(defaultValue, actual);
+        org.junit.jupiter.api.Assertions.assertEquals(defaultValue, actual);
         actual = CgroupSubsystemController.getLongValueMatchingLine(mockController, longEntryMatchingLineName, "item", TestCgroupSubsystemController::convertLong, defaultValue);
-        assertEquals(25, actual);
+        org.junit.jupiter.api.Assertions.assertEquals(25, actual);
     }
 
     public static long convertLong(String line) {

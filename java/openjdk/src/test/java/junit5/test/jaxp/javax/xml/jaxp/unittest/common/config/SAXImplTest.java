@@ -22,11 +22,11 @@
  */
 package common.config;
 
+import openjdk.ValueAssertions;
 import static common.config.ConfigurationTest.getPath;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
-import org.testng.Assert;
 
 
 import org.xml.sax.SAXException;
@@ -59,7 +59,7 @@ public class SAXImplTest extends SAXParserFactory {
         }
         SAXParserFactory spf = SAXParserFactory.newInstance();
         System.clearProperty(ConfigurationTest.SP_CONFIG);
-        Assert.assertEquals(spf.getClass().getName(), expected);
+        ValueAssertions.assertValueEquals(spf.getClass().getName(), expected);
     }
 
     @Override

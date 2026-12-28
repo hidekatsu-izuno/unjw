@@ -30,11 +30,11 @@
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 
 import static java.lang.invoke.MethodType.methodType;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestDropReturn {
@@ -43,12 +43,12 @@ public class TestDropReturn {
     @org.junit.jupiter.params.provider.MethodSource("dropReturnCases")
     public void testDropReturn(Class<?> cls, Object testValue) throws Throwable {
         MethodHandle mh = MethodHandles.identity(cls);
-        assertEquals(mh.type(), methodType(cls, cls));
+        ValueAssertions.assertValueEquals(mh.type(), methodType(cls, cls));
         Object x = mh.invoke(testValue);
-        assertEquals(x, testValue);
+        ValueAssertions.assertValueEquals(x, testValue);
 
         mh = MethodHandles.dropReturn(mh);
-        assertEquals(mh.type(), methodType(void.class, cls));
+        ValueAssertions.assertValueEquals(mh.type(), methodType(void.class, cls));
         mh.invoke(testValue); // should at least work
     }
 

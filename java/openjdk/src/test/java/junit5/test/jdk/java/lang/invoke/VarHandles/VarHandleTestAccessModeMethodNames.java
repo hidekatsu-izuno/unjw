@@ -30,12 +30,12 @@
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.invoke.VarHandle;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.stream.Stream;
 
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class VarHandleTestAccessModeMethodNames {
@@ -50,7 +50,7 @@ public class VarHandleTestAccessModeMethodNames {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("accessModesProvider")
     public void testMethodName(VarHandle.AccessMode am) {
-        assertEquals(am.methodName(), toMethodName(am.name()));
+        ValueAssertions.assertValueEquals(am.methodName(), toMethodName(am.name()));
     }
 
     private static String toMethodName(String name) {
@@ -67,7 +67,7 @@ public class VarHandleTestAccessModeMethodNames {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("accessModesProvider")
     public void testReturnType(VarHandle.AccessMode am) throws Exception {
-        assertEquals(getReturnType(am.methodName()), getAccessModeReturnType(am));
+        ValueAssertions.assertValueEquals(getReturnType(am.methodName()), getAccessModeReturnType(am));
     }
 
     private static Class<?> getReturnType(String name) throws Exception {

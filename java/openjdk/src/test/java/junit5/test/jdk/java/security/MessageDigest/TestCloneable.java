@@ -29,6 +29,8 @@
  * share memory.
  * @run testng TestCloneable
  */
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.nio.ByteBuffer;
 import java.security.*;
 import java.util.Arrays;
@@ -36,7 +38,6 @@ import java.util.Random;
 import java.util.Objects;
 
 
-import org.testng.Assert;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestCloneable {
@@ -70,14 +71,14 @@ public class TestCloneable {
         MessageDigest md = MessageDigest.getInstance(algo, provName);
         if (spi instanceof Cloneable) {
             System.out.println(": Cloneable");
-            Assert.assertTrue(md instanceof Cloneable);
+            Assertions.assertTrue(md instanceof Cloneable);
             MessageDigest md2 = (MessageDigest) md.clone();
-            Assert.assertEquals(md2.getAlgorithm(), algo);
-            Assert.assertEquals(md2.getProvider().getName(), provName);
-            Assert.assertTrue(md2 instanceof Cloneable);
+            ValueAssertions.assertValueEquals(md2.getAlgorithm(), algo);
+            ValueAssertions.assertValueEquals(md2.getProvider().getName(), provName);
+            Assertions.assertTrue(md2 instanceof Cloneable);
         } else {
             System.out.println(": NOT Cloneable");
-            Assert.assertThrows(CNSE, ()->md.clone());
+            Assertions.assertThrows(CNSE, ()->md.clone());
         }
 
         System.out.print("Testing " + algo + " impl from " + provName);

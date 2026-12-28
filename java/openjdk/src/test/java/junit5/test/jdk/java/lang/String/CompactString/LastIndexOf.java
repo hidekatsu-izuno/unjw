@@ -24,7 +24,6 @@
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -69,7 +68,7 @@ public class LastIndexOf extends CompactString {
         map.get(str)
                 .forEach(
                         (source, data) -> {
-                            assertEquals(
+                            openjdk.ValueAssertions.assertValueEquals(
                                     data.lastIndexOf(ch),
                                     expected,
                                     String.format(
@@ -116,7 +115,7 @@ public class LastIndexOf extends CompactString {
         map.get(str)
                 .forEach(
                         (source, data) -> {
-                            assertEquals(
+                            openjdk.ValueAssertions.assertValueEquals(
                                     data.lastIndexOf(ch, fromIndex),
                                     expected,
                                     String.format(
@@ -158,7 +157,7 @@ public class LastIndexOf extends CompactString {
         map.get(str)
                 .forEach(
                         (source, data) -> {
-                            assertEquals(
+                            openjdk.ValueAssertions.assertValueEquals(
                                     data.lastIndexOf(anotherString),
                                     expected,
                                     String.format(
@@ -217,7 +216,7 @@ public class LastIndexOf extends CompactString {
         map.get(str)
                 .forEach(
                         (source, data) -> {
-                            assertEquals(
+                            openjdk.ValueAssertions.assertValueEquals(
                                     data.lastIndexOf(anotherString, fromIndex),
                                     expected,
                                     String.format(

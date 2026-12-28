@@ -25,6 +25,8 @@ package util;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -43,7 +45,6 @@ import java.util.zip.ZipFile;
 
 import static java.lang.String.format;
 import static java.util.stream.Collectors.joining;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ZipFsBaseTest {
@@ -138,17 +139,17 @@ public class ZipFsBaseTest {
         // check entries with Zip API
         try (ZipFile zf = new ZipFile(zipfile.toFile())) {
             // check entry count
-            assertEquals(entries.length, zf.size());
+            ValueAssertions.assertValueEquals(entries.length, zf.size());
 
             // Check compression method and content of each entry
             for (Entry e : entries) {
                 ZipEntry ze = zf.getEntry(e.name);
-                assertNotNull(ze);
+                Assertions.assertNotNull(ze);
                 if (DEBUG) {
                     System.out.printf("Entry Name: %s, method: %s, Expected Method: %s%n",
                             e.name, ze.getMethod(), e.method);
                 }
-                assertEquals(e.method, ze.getMethod());
+                ValueAssertions.assertValueEquals(e.method, ze.getMethod());
                 try (InputStream in = zf.getInputStream(ze)) {
                     byte[] bytes = in.readAllBytes();
                     if (DEBUG) {
@@ -156,7 +157,7 @@ public class ZipFsBaseTest {
                                 new String(bytes), new String(e.bytes));
                     }
 
-                    assertTrue(Arrays.equals(bytes, e.bytes));
+                    Assertions.assertTrue(Arrays.equals(bytes, e.bytes));
                 }
             }
         }
@@ -167,7 +168,7 @@ public class ZipFsBaseTest {
             Path top = fs.getPath("/");
             long count = Files.find(top, Integer.MAX_VALUE,
                     (path, attrs) -> attrs.isRegularFile()).count();
-            assertEquals(entries.length, count);
+            ValueAssertions.assertValueEquals(entries.length, count);
 
             // Check content of each entry
             for (Entry e : entries) {
@@ -176,7 +177,7 @@ public class ZipFsBaseTest {
                     System.out.printf("Entry name = %s, bytes= %s, actual=%s%n", e.name,
                             new String(Files.readAllBytes(file)), new String(e.bytes));
                 }
-                assertEquals(Files.readAllBytes(file), e.bytes);
+                ValueAssertions.assertValueEquals(Files.readAllBytes(file), e.bytes);
             }
         }
     }

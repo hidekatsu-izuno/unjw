@@ -31,12 +31,12 @@
  * @key randomness
  */
 
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.util.Arrays;
 import java.util.Random;
 import jdk.test.lib.RandomFactory;
 
-import static org.testng.Assert.*;
 
 public class Write {
     private static void doBoundsTest(byte[] b, int off, int len,
@@ -109,17 +109,17 @@ public class Write {
 
         baos.write(b, off1, len1);
         byte[] b1 = baos.toByteArray();
-        assertEquals(b1.length, len1, "Array length test 1 failed.");
-        assertEquals(b1, Arrays.copyOfRange(b, off1, off1 + len1),
+        ValueAssertions.assertValueEquals(b1.length, len1, "Array length test 1 failed.");
+        ValueAssertions.assertValueEquals(b1, Arrays.copyOfRange(b, off1, off1 + len1),
             "Array equality test 1 failed.");
 
         baos.write(b, off2, len2);
         byte[] b2 = baos.toByteArray();
-        assertEquals(b2.length, len1 + len2, "Array length test 2 failed.");
-        assertEquals(Arrays.copyOfRange(b2, 0, len1),
+        ValueAssertions.assertValueEquals(b2.length, len1 + len2, "Array length test 2 failed.");
+        ValueAssertions.assertValueEquals(Arrays.copyOfRange(b2, 0, len1),
              Arrays.copyOfRange(b, off1, off1 + len1),
             "Array equality test 2A failed.");
-        assertEquals(Arrays.copyOfRange(b2, len1, len1 + len2),
+        ValueAssertions.assertValueEquals(Arrays.copyOfRange(b2, len1, len1 + len2),
             Arrays.copyOfRange(b, off2, off2 + len2),
             "Array equality test 2B failed.");
 
@@ -129,14 +129,14 @@ public class Write {
         if (b3.length != len1 + len2 + b.length) {
             throw new RuntimeException("Array length test 3 failed.");
         }
-        assertEquals(b3.length, len3, "Array length test 3 failed.");
-        assertEquals(Arrays.copyOfRange(b3, 0, len1),
+        ValueAssertions.assertValueEquals(b3.length, len3, "Array length test 3 failed.");
+        ValueAssertions.assertValueEquals(Arrays.copyOfRange(b3, 0, len1),
              Arrays.copyOfRange(b, off1, off1 + len1),
             "Array equality test 3A failed.");
-        assertEquals(Arrays.copyOfRange(b3, len1, len1 + len2),
+        ValueAssertions.assertValueEquals(Arrays.copyOfRange(b3, len1, len1 + len2),
             Arrays.copyOfRange(b, off2, off2 + len2),
             "Array equality test 3B failed.");
-        assertEquals(Arrays.copyOfRange(b3, len1 + len2, len3), b,
+        ValueAssertions.assertValueEquals(Arrays.copyOfRange(b3, len1 + len2, len3), b,
             "Array equality test 3C failed.");
     }
 }

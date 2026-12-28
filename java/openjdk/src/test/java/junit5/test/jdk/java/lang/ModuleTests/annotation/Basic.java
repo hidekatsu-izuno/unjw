@@ -29,6 +29,8 @@
  * @summary Basic test for annotations on modules
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.annotation.Annotation;
 
 import p.annotation.Foo;
@@ -36,7 +38,6 @@ import p.annotation.Bar;
 import p.annotation.Baz;
 
 
-import static org.testng.Assert.*;
 
 public class Basic {
 
@@ -47,8 +48,8 @@ public class Basic {
      */
     @org.junit.jupiter.api.Test
     public void testInvisibleAnnotation() {
-        assertFalse(module.isAnnotationPresent(Foo.class));
-        assertNull(module.getAnnotation(Foo.class));
+        Assertions.assertFalse(module.isAnnotationPresent(Foo.class));
+        Assertions.assertNull(module.getAnnotation(Foo.class));
     }
 
     /**
@@ -56,10 +57,10 @@ public class Basic {
      */
     @org.junit.jupiter.api.Test
     public void testBarAnnotation() {
-        assertTrue(module.isAnnotationPresent(Bar.class));
+        Assertions.assertTrue(module.isAnnotationPresent(Bar.class));
         Bar bar = module.getAnnotation(Bar.class);
-        assertNotNull(bar);
-        assertEquals(bar.value(), "bar");
+        Assertions.assertNotNull(bar);
+        ValueAssertions.assertValueEquals(bar.value(), "bar");
     }
 
     /**
@@ -67,11 +68,11 @@ public class Basic {
      */
     @org.junit.jupiter.api.Test
     public void testBazAnnotation() {
-        assertTrue(module.isAnnotationPresent(Baz.class));
+        Assertions.assertTrue(module.isAnnotationPresent(Baz.class));
         Baz baz = module.getAnnotation(Baz.class);
-        assertNotNull(baz);
+        Assertions.assertNotNull(baz);
         String[] expected = { "one", "two", "three" };
-        assertEquals(baz.value(), expected);
+        ValueAssertions.assertValueEquals(baz.value(), expected);
     }
 
     /**
@@ -80,8 +81,8 @@ public class Basic {
     @org.junit.jupiter.api.Test
     public void testRuntimeAnnotations() {
         Annotation[] a = module.getAnnotations();
-        assertEquals(a, module.getDeclaredAnnotations());
-        assertTrue(a.length == 2);
+        ValueAssertions.assertValueEquals(a, module.getDeclaredAnnotations());
+        Assertions.assertTrue(a.length == 2);
         Bar bar;
         Baz baz;
         if (a[0] instanceof Bar) {
@@ -91,8 +92,8 @@ public class Basic {
             bar = (Bar)a[1];
             baz = (Baz)a[0];
         }
-        assertEquals(bar.value(), "bar");
+        ValueAssertions.assertValueEquals(bar.value(), "bar");
         String[] expected = { "one", "two", "three"};
-        assertEquals(baz.value(), expected);
+        ValueAssertions.assertValueEquals(baz.value(), expected);
     }
 }

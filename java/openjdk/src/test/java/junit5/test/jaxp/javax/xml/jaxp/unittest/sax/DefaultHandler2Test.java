@@ -23,14 +23,13 @@
 
 package sax;
 
+import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
 
-import org.testng.Assert;
-import org.testng.AssertJUnit;
 
 import org.xml.sax.SAXException;
 import org.xml.sax.SAXNotRecognizedException;
@@ -68,13 +67,13 @@ public class DefaultHandler2Test {
             parser.parse(this.getClass().getResource("toys.xml").getFile(), handler);
         } catch (ParserConfigurationException e) {
             e.printStackTrace();
-            Assert.fail("ParserConfigurationException in testParse01()");
+            Assertions.fail("ParserConfigurationException in testParse01()");
         } catch (SAXException e) {
             e.printStackTrace();
-            Assert.fail("SAXException in testParse01()");
+            Assertions.fail("SAXException in testParse01()");
         } catch (IOException e) {
             e.printStackTrace();
-            Assert.fail("IOException in testParse01()");
+            Assertions.fail("IOException in testParse01()");
         }
     }
 
@@ -98,13 +97,13 @@ public class DefaultHandler2Test {
             parser.parse(this.getClass().getResource("toys.xml").getFile(), handler);
         } catch (ParserConfigurationException e) {
             e.printStackTrace();
-            Assert.fail("ParserConfigurationException in testParse02()");
+            Assertions.fail("ParserConfigurationException in testParse02()");
         } catch (SAXException e) {
             e.printStackTrace();
-            Assert.fail("SAXException in testParse02()");
+            Assertions.fail("SAXException in testParse02()");
         } catch (IOException e) {
             e.printStackTrace();
-            Assert.fail("IOException in testParse02()");
+            Assertions.fail("IOException in testParse02()");
         }
     }
 
@@ -140,10 +139,10 @@ public class DefaultHandler2Test {
             }
         } catch (SAXException e) {
             e.printStackTrace();
-            Assert.fail("SAXException in testParse03()");
+            Assertions.fail("SAXException in testParse03()");
         } catch (ParserConfigurationException e) {
             e.printStackTrace();
-            Assert.fail("ParserConfigurationException in testParse03()");
+            Assertions.fail("ParserConfigurationException in testParse03()");
         }
 
     }
@@ -163,10 +162,10 @@ public class DefaultHandler2Test {
 
         } catch (SAXException e) {
             e.printStackTrace();
-            Assert.fail("SAXException in testParse04()");
+            Assertions.fail("SAXException in testParse04()");
         } catch (IOException e) {
             e.printStackTrace();
-            Assert.fail("IOException in testParse04()");
+            Assertions.fail("IOException in testParse04()");
         }
     }
 
@@ -186,10 +185,10 @@ public class DefaultHandler2Test {
 
         } catch (SAXException e) {
             e.printStackTrace();
-            Assert.fail("SAXException in testParse05()");
+            Assertions.fail("SAXException in testParse05()");
         } catch (IOException e) {
             e.printStackTrace();
-            Assert.fail("IOException in testParse05()");
+            Assertions.fail("IOException in testParse05()");
         }
     }
 
@@ -205,7 +204,7 @@ public class DefaultHandler2Test {
             filterImpl.setProperty("http://xml.org/sax/properties/lexical-handler", handler);
             filterImpl.setContentHandler(handler);
 
-            AssertJUnit.assertTrue(filterImpl.getProperty("http://xml.org/sax/properties/declaration-handler") instanceof DefaultHandler2);
+            org.junit.jupiter.api.Assertions.assertTrue(filterImpl.getProperty("http://xml.org/sax/properties/declaration-handler") instanceof DefaultHandler2);
 
             // filterImpl.setFeature("http://xml.org/sax/features/external-general-entities",
             // false) ;
@@ -216,10 +215,10 @@ public class DefaultHandler2Test {
             filterImpl.parse(this.getClass().getResource("toys.xml").getFile());
         } catch (SAXException e) {
             e.printStackTrace();
-            Assert.fail("SAXException in testParse06()");
+            Assertions.fail("SAXException in testParse06()");
         } catch (IOException e) {
             e.printStackTrace();
-            Assert.fail("IOException in testParse06()");
+            Assertions.fail("IOException in testParse06()");
         }
     }
 
@@ -235,16 +234,16 @@ public class DefaultHandler2Test {
             filterImpl.setProperty("http://xml.org/sax/properties/lexical-handler", handler);
             filterImpl.setContentHandler(handler);
             filterImpl.setErrorHandler(handler);
-            AssertJUnit.assertTrue(filterImpl.getProperty("http://xml.org/sax/properties/declaration-handler") instanceof DefaultHandler2);
+            org.junit.jupiter.api.Assertions.assertTrue(filterImpl.getProperty("http://xml.org/sax/properties/declaration-handler") instanceof DefaultHandler2);
 
             filterImpl.setFeature("http://apache.org/xml/features/continue-after-fatal-error", true);
             filterImpl.parse(this.getClass().getResource("toys_error.xml").getFile());
         } catch (SAXException e) {
             e.printStackTrace();
-            Assert.fail("SAXException in testParse07()");
+            Assertions.fail("SAXException in testParse07()");
         } catch (IOException e) {
             e.printStackTrace();
-            Assert.fail("IOException in testParse07()");
+            Assertions.fail("IOException in testParse07()");
         }
     }
 }

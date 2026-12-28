@@ -31,6 +31,8 @@
  * @run testng/othervm HttpHeaderParserTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -46,8 +48,6 @@ import static java.lang.String.format;
 import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import jdk.test.lib.net.HttpHeaderParser;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 
 import sun.net.www.MessageHeader;
@@ -346,9 +346,9 @@ public class HttpHeaderParserTest {
         String statusLine1 = messageHeaderMap.get(null).get(0);
         String statusLine2 = decoder.getRequestDetails();
         if (statusLine1.startsWith("HTTP")) {// skip the case where MH's messes up the status-line
-            assertEquals(statusLine2, statusLine1, "Status-line not equal");
+            ValueAssertions.assertValueEquals(statusLine2, statusLine1, "Status-line not equal");
         } else {
-            assertTrue(statusLine2.startsWith("HTTP/1."), "Status-line not HTTP/1.");
+            Assertions.assertTrue(statusLine2.startsWith("HTTP/1."), "Status-line not HTTP/1.");
         }
 
         // remove the null'th entry with is the status-line
@@ -363,7 +363,7 @@ public class HttpHeaderParserTest {
         assertHeadersEqual(messageHeaderMap, decoderMap1,
                 "messageHeaderMap not equal to decoderMap1");
 
-        assertEquals(availableBytes, headerStream.available(),
+        ValueAssertions.assertValueEquals(availableBytes, headerStream.available(),
                 String.format("stream available (%d) not equal to remaining (%d)",
                         availableBytes, headerStream.available()));
     }
@@ -450,7 +450,7 @@ public class HttpHeaderParserTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("errors")
     public void errors(String respString) throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             byte[] bytes = respString.getBytes(US_ASCII);
             HttpHeaderParser decoder = new HttpHeaderParser();
             ByteArrayInputStream bais = new ByteArrayInputStream(bytes);
@@ -465,7 +465,7 @@ public class HttpHeaderParserTest {
         if (expected.equals(actual))
             return;
 
-        assertEquals(expected.size(), actual.size(),
+        ValueAssertions.assertValueEquals(expected.size(), actual.size(),
                 format("%s. Expected size %d, actual size %s. %nexpected= %s,%n actual=%s.",
                         msg, expected.size(), actual.size(), mapToString(expected), mapToString(actual)));
 
@@ -478,15 +478,15 @@ public class HttpHeaderParserTest {
                 if (key.equalsIgnoreCase(other.getKey())) {
                     found = true;
                     List<String> otherValues = other.getValue();
-                    assertEquals(values.size(), otherValues.size(),
+                    ValueAssertions.assertValueEquals(values.size(), otherValues.size(),
                             format("%s. Expected list size %d, actual size %s",
                                     msg, values.size(), otherValues.size()));
                     if (!(values.containsAll(otherValues) && otherValues.containsAll(values)))
-                        assertTrue(false, format("Lists are unequal [%s] [%s]", values, otherValues));
+                        Assertions.assertTrue(false, format("Lists are unequal [%s] [%s]", values, otherValues));
                     break;
                 }
             }
-            assertTrue(found, format("header name, %s, not found in %s", key, actual));
+            Assertions.assertTrue(found, format("header name, %s, not found in %s", key, actual));
         }
     }
 

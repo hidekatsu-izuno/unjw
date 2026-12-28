@@ -20,6 +20,7 @@ public class ConvolveOpProbe {
     }
 
     public static void main(String[] args) throws Exception {
+        boolean reference = args.length > 0 && "reference".equals(args[0]);
         Class<?> api = ConvolveOp.class;
         int methods = 0;
         for (java.lang.reflect.Method method : api.getDeclaredMethods()) {
@@ -68,6 +69,21 @@ public class ConvolveOpProbe {
             if (type < 12) {
                 BufferedImage out = image.createCompatibleDestImage(input, null);
                 System.out.println(image.filter(input, out) == out);
+                // JDK-4943139: OpenJDK wraps negative results to unsigned
+                // shorts. This sharpen kernel only exceeds the lower bound.
+                if (reference && type == BufferedImage.TYPE_USHORT_GRAY) {
+                    WritableRaster r = out.getRaster();
+                    for (int y = 1; y < 4; y++) {
+                        for (int x = 1; x < 4; x++) {
+                            int value = 5 * input.getRaster().getSample(x, y, 0)
+                                    - input.getRaster().getSample(x - 1, y, 0)
+                                    - input.getRaster().getSample(x + 1, y, 0)
+                                    - input.getRaster().getSample(x, y - 1, 0)
+                                    - input.getRaster().getSample(x, y + 1, 0);
+                            r.setSample(x, y, 0, Math.max(0, value));
+                        }
+                    }
+                }
                 print(out.getRaster());
             }
         }

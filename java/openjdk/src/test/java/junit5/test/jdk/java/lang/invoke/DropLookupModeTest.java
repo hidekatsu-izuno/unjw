@@ -27,13 +27,13 @@
  * @summary Basic unit tests Lookup::dropLookupMode
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodHandles.Lookup;
 import static java.lang.invoke.MethodHandles.Lookup.*;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -46,31 +46,31 @@ public class DropLookupModeTest {
     public void testBasic() {
         final Lookup fullPowerLookup = MethodHandles.lookup();
         final Class<?> lc = fullPowerLookup.lookupClass();
-        assertTrue(fullPowerLookup.lookupModes() == (PUBLIC|MODULE|PACKAGE|PROTECTED|PRIVATE|ORIGINAL));
+        Assertions.assertTrue(fullPowerLookup.lookupModes() == (PUBLIC|MODULE|PACKAGE|PROTECTED|PRIVATE|ORIGINAL));
 
         Lookup lookup = fullPowerLookup.dropLookupMode(PRIVATE);
-        assertTrue(lookup.lookupClass() == lc);
-        assertTrue(lookup.lookupModes() == (PUBLIC|MODULE|PACKAGE));
+        Assertions.assertTrue(lookup.lookupClass() == lc);
+        Assertions.assertTrue(lookup.lookupModes() == (PUBLIC|MODULE|PACKAGE));
 
         lookup = fullPowerLookup.dropLookupMode(PROTECTED);
-        assertTrue(lookup.lookupClass() == lc);
-        assertTrue(lookup.lookupModes() == (PUBLIC|MODULE|PACKAGE|PRIVATE));
+        Assertions.assertTrue(lookup.lookupClass() == lc);
+        Assertions.assertTrue(lookup.lookupModes() == (PUBLIC|MODULE|PACKAGE|PRIVATE));
 
         lookup = fullPowerLookup.dropLookupMode(PACKAGE);
-        assertTrue(lookup.lookupClass() == lc);
-        assertTrue(lookup.lookupModes() == (PUBLIC|MODULE));
+        Assertions.assertTrue(lookup.lookupClass() == lc);
+        Assertions.assertTrue(lookup.lookupModes() == (PUBLIC|MODULE));
 
         lookup = fullPowerLookup.dropLookupMode(MODULE);
-        assertTrue(lookup.lookupClass() == lc);
-        assertTrue(lookup.lookupModes() == (PUBLIC));
+        Assertions.assertTrue(lookup.lookupClass() == lc);
+        Assertions.assertTrue(lookup.lookupModes() == (PUBLIC));
 
         lookup = fullPowerLookup.dropLookupMode(PUBLIC);
-        assertTrue(lookup.lookupClass() == lc);
-        assertTrue(lookup.lookupModes() == 0);
+        Assertions.assertTrue(lookup.lookupClass() == lc);
+        Assertions.assertTrue(lookup.lookupModes() == 0);
 
         lookup = fullPowerLookup.dropLookupMode(UNCONDITIONAL);
-        assertTrue(lookup.lookupClass() == lc);
-        assertTrue(lookup.lookupModes() == (PUBLIC|MODULE|PACKAGE|PRIVATE));
+        Assertions.assertTrue(lookup.lookupClass() == lc);
+        Assertions.assertTrue(lookup.lookupModes() == (PUBLIC|MODULE|PACKAGE|PRIVATE));
     }
 
     /**
@@ -81,32 +81,32 @@ public class DropLookupModeTest {
     public void testReducingAccess() {
         Lookup lookup = MethodHandles.lookup();
         final Class<?> lc = lookup.lookupClass();
-        assertTrue(lookup.lookupModes() == (PUBLIC|MODULE|PACKAGE|PROTECTED|PRIVATE|ORIGINAL));
+        Assertions.assertTrue(lookup.lookupModes() == (PUBLIC|MODULE|PACKAGE|PROTECTED|PRIVATE|ORIGINAL));
 
         lookup = lookup.dropLookupMode(PROTECTED);
-        assertTrue(lookup.lookupClass() == lc);
-        assertTrue(lookup.lookupModes() == (PUBLIC|MODULE|PACKAGE|PRIVATE));
+        Assertions.assertTrue(lookup.lookupClass() == lc);
+        Assertions.assertTrue(lookup.lookupModes() == (PUBLIC|MODULE|PACKAGE|PRIVATE));
 
         lookup = lookup.dropLookupMode(PRIVATE);
-        assertTrue(lookup.lookupClass() == lc);
-        assertTrue(lookup.lookupModes() == (PUBLIC|MODULE|PACKAGE));
+        Assertions.assertTrue(lookup.lookupClass() == lc);
+        Assertions.assertTrue(lookup.lookupModes() == (PUBLIC|MODULE|PACKAGE));
 
         lookup = lookup.dropLookupMode(PACKAGE);
-        assertTrue(lookup.lookupClass() == lc);
-        assertTrue(lookup.lookupModes() == (PUBLIC|MODULE));
+        Assertions.assertTrue(lookup.lookupClass() == lc);
+        Assertions.assertTrue(lookup.lookupModes() == (PUBLIC|MODULE));
 
         lookup = lookup.dropLookupMode(MODULE);
-        assertTrue(lookup.lookupClass() == lc);
-        assertTrue(lookup.lookupModes() == PUBLIC);
+        Assertions.assertTrue(lookup.lookupClass() == lc);
+        Assertions.assertTrue(lookup.lookupModes() == PUBLIC);
 
         lookup = lookup.dropLookupMode(PUBLIC);
-        assertTrue(lookup.lookupClass() == lc);
-        assertTrue(lookup.lookupModes() == 0);
+        Assertions.assertTrue(lookup.lookupClass() == lc);
+        Assertions.assertTrue(lookup.lookupModes() == 0);
 
         // repeat with lookup has no access
         lookup = lookup.dropLookupMode(PUBLIC);
-        assertTrue(lookup.lookupClass() == lc);
-        assertTrue(lookup.lookupModes() == 0);
+        Assertions.assertTrue(lookup.lookupClass() == lc);
+        Assertions.assertTrue(lookup.lookupModes() == 0);
     }
 
     
@@ -126,7 +126,7 @@ public class DropLookupModeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("unconditionals")
     public void testUnconditionalLookup(Lookup unconditionalLookup, Class<?> expected) {
-        assertTrue(unconditionalLookup.lookupModes() == UNCONDITIONAL);
+        Assertions.assertTrue(unconditionalLookup.lookupModes() == UNCONDITIONAL);
 
         assertPublicLookup(unconditionalLookup.dropLookupMode(PRIVATE), expected);
         assertPublicLookup(unconditionalLookup.dropLookupMode(PROTECTED), expected);
@@ -136,13 +136,13 @@ public class DropLookupModeTest {
 
         // drop all access
         Lookup lookup = unconditionalLookup.dropLookupMode(UNCONDITIONAL);
-        assertTrue(lookup.lookupClass() == expected);
-        assertTrue(lookup.lookupModes() == 0);
+        Assertions.assertTrue(lookup.lookupClass() == expected);
+        Assertions.assertTrue(lookup.lookupModes() == 0);
     }
 
     private void assertPublicLookup(Lookup lookup, Class<?> expected) {
-        assertTrue(lookup.lookupClass() == expected);
-        assertTrue(lookup.lookupModes() == UNCONDITIONAL);
+        Assertions.assertTrue(lookup.lookupClass() == expected);
+        Assertions.assertTrue(lookup.lookupModes() == UNCONDITIONAL);
     }
 
     
@@ -161,7 +161,7 @@ public class DropLookupModeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("badInput")
     public void testBadInput(Integer modeToDrop, Object ignore) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.lookup().dropLookupMode(modeToDrop);
         });
     }

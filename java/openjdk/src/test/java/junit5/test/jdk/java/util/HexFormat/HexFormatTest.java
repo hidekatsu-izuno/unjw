@@ -23,6 +23,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import org.opentest4j.TestAbortedException;
 
 import java.io.CharArrayWriter;
@@ -33,12 +35,6 @@ import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Locale;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
 
 /*
  * @test
@@ -145,7 +141,7 @@ public class HexFormatTest {
         for (int i = 0; i < 32; i++) {
             char c = hex.toLowHexDigit((byte)i);
             String expected = Integer.toHexString(i & 0xf);
-            assertEquals(c, expected.charAt(0), "toHex formatting");
+            ValueAssertions.assertValueEquals(c, expected.charAt(0), "toHex formatting");
         }
     }
 
@@ -155,10 +151,10 @@ public class HexFormatTest {
         for (int i = 0; i < 256; i++) {
             String actual = hex.toHexDigits((byte)i);
             int expected = HexFormat.fromHexDigits(actual);
-            assertEquals(expected, i, "fromHexDigits");
-            assertEquals(actual.charAt(0), hex.toHighHexDigit((byte)i),
+            ValueAssertions.assertValueEquals(expected, i, "fromHexDigits");
+            ValueAssertions.assertValueEquals(actual.charAt(0), hex.toHighHexDigit((byte)i),
                     "first char mismatch");
-            assertEquals(actual.charAt(1), hex.toLowHexDigit((byte)i),
+            ValueAssertions.assertValueEquals(actual.charAt(1), hex.toLowHexDigit((byte)i),
                     "second char mismatch");
         }
     }
@@ -168,7 +164,7 @@ public class HexFormatTest {
         for (int i = 0; i < 0x3ff; i++) {
             boolean actual = HexFormat.isHexDigit(i);
             boolean expected = Character.digit(i, 16) >= 0;
-            assertEquals(actual, expected, "isHexDigit: " + i);
+            ValueAssertions.assertValueEquals(actual, expected, "isHexDigit: " + i);
         }
     }
 
@@ -177,7 +173,7 @@ public class HexFormatTest {
         String chars = "0123456789ABCDEF0123456789abcdef";
         for (int i = 0; i < chars.length(); i++) {
             int v = HexFormat.fromHexDigit(chars.charAt(i));
-            assertEquals(v, i & 0xf, "fromHex decode");
+            ValueAssertions.assertValueEquals(v, i & 0xf, "fromHex decode");
         }
     }
 
@@ -186,8 +182,8 @@ public class HexFormatTest {
         for (int i = 0; i < 65536; i++) {
             char ch = (char)i;
             if (ch > 0xff || Character.digit(ch, 16) < 0) {
-                assertFalse(HexFormat.isHexDigit(ch), "isHexDigit incorrect for '" + ch + "'  = " + i);
-                expectThrows(NumberFormatException.class,
+                Assertions.assertFalse(HexFormat.isHexDigit(ch), "isHexDigit incorrect for '" + ch + "'  = " + i);
+                Assertions.assertThrows(NumberFormatException.class,
                         () -> HexFormat.fromHexDigit(ch));
 
             }
@@ -201,12 +197,12 @@ public class HexFormatTest {
         for (int i = 0; i < 256; i++) {
             sb.setLength(0);
             StringBuilder sb1 = hex.toHexDigits(sb, (byte)i);
-            assertSame(sb1, sb, "toHexDigits returned different StringBuilder");
-            assertEquals(sb.length(), 2, "wrong length after append: " + i);
-            assertEquals(sb.charAt(0), hex.toHighHexDigit((byte)i), "MSB converted wrong");
-            assertEquals(sb.charAt(1), hex.toLowHexDigit((byte)i), "LSB converted wrong");
+            Assertions.assertSame(sb1, sb, "toHexDigits returned different StringBuilder");
+            ValueAssertions.assertValueEquals(sb.length(), 2, "wrong length after append: " + i);
+            ValueAssertions.assertValueEquals(sb.charAt(0), hex.toHighHexDigit((byte)i), "MSB converted wrong");
+            ValueAssertions.assertValueEquals(sb.charAt(1), hex.toLowHexDigit((byte)i), "LSB converted wrong");
 
-            assertEquals(HexFormat.fromHexDigits(sb), i, "hex.format(sb, byte) wrong");
+            ValueAssertions.assertValueEquals(HexFormat.fromHexDigits(sb), i, "hex.format(sb, byte) wrong");
         }
     }
 
@@ -216,10 +212,10 @@ public class HexFormatTest {
         CharBuffer cb = CharBuffer.allocate(256);
         for (int i = 1; i <= 128; i++) {
             CharBuffer cb1 = hex.toHexDigits(cb, (byte)i);
-            assertTrue(cb1 == cb);
-            assertEquals(cb.position(), i * 2);
+            Assertions.assertTrue(cb1 == cb);
+            ValueAssertions.assertValueEquals(cb.position(), i * 2);
         }
-        assertEquals(cb.remaining(), 0);
+        ValueAssertions.assertValueEquals(cb.remaining(), 0);
     }
 
     @org.junit.jupiter.api.Test
@@ -228,8 +224,8 @@ public class HexFormatTest {
         CharArrayWriter caw = new CharArrayWriter();
         for (int i = 1; i <= 128; i++) {
             CharArrayWriter caw1 = hex.toHexDigits(caw, (byte)i);
-            assertTrue(caw1 == caw);
-            assertEquals(caw.size(), i * 2);
+            Assertions.assertTrue(caw1 == caw);
+            ValueAssertions.assertValueEquals(caw.size(), i * 2);
         }
     }
 
@@ -241,7 +237,7 @@ public class HexFormatTest {
         String chars = "-0--0-";
         for (int i = 0; i < chars.length(); i += 2) {
             final int ndx = i;
-            Throwable ex = expectThrows(NumberFormatException.class,
+            Throwable ex = Assertions.assertThrows(NumberFormatException.class,
                     () -> HexFormat.fromHexDigits(chars.subSequence(ndx, ndx+2)));
             System.out.println(ex);
         }
@@ -251,7 +247,7 @@ public class HexFormatTest {
     @org.junit.jupiter.params.provider.MethodSource("HexStringsThrowing")
      void testToBytesThrowing(String value, String sep, String prefix, String suffix) {
         HexFormat hex = HexFormat.ofDelimiter(sep).withPrefix(prefix).withSuffix(suffix);
-        Throwable ex = expectThrows(IllegalArgumentException.class,
+        Throwable ex = Assertions.assertThrows(IllegalArgumentException.class,
                 () -> {
                     byte[] v = hex.parseHex(value);
                     System.out.println("str: " + value + ", actual: " + v + ", bytes: " +
@@ -262,51 +258,51 @@ public class HexFormatTest {
 
     @org.junit.jupiter.api.Test
      void testFactoryNPE() {
-        assertThrows(NPE, () -> HexFormat.ofDelimiter(null));
-        assertThrows(NPE, () -> HexFormat.of().withDelimiter(null));
-        assertThrows(NPE, () -> HexFormat.of().withPrefix(null));
-        assertThrows(NPE, () -> HexFormat.of().withSuffix(null));
+        Assertions.assertThrows(NPE, () -> HexFormat.ofDelimiter(null));
+        Assertions.assertThrows(NPE, () -> HexFormat.of().withDelimiter(null));
+        Assertions.assertThrows(NPE, () -> HexFormat.of().withPrefix(null));
+        Assertions.assertThrows(NPE, () -> HexFormat.of().withSuffix(null));
     }
 
     @org.junit.jupiter.api.Test
      void testFormatHexNPE() {
-        assertThrows(NPE, () -> HexFormat.of().formatHex(null));
-        assertThrows(NPE, () -> HexFormat.of().formatHex(null, 0, 1));
-        assertThrows(NPE, () -> HexFormat.of().formatHex(null, null));
-        assertThrows(NPE,  () -> HexFormat.of().formatHex(null, null, 0, 0));
+        Assertions.assertThrows(NPE, () -> HexFormat.of().formatHex(null));
+        Assertions.assertThrows(NPE, () -> HexFormat.of().formatHex(null, 0, 1));
+        Assertions.assertThrows(NPE, () -> HexFormat.of().formatHex(null, null));
+        Assertions.assertThrows(NPE,  () -> HexFormat.of().formatHex(null, null, 0, 0));
         StringBuilder sb = new StringBuilder();
-        assertThrows(NPE, () -> HexFormat.of().formatHex(sb, null));
-        assertThrows(NPE, () -> HexFormat.of().formatHex(sb, null, 0, 1));
+        Assertions.assertThrows(NPE, () -> HexFormat.of().formatHex(sb, null));
+        Assertions.assertThrows(NPE, () -> HexFormat.of().formatHex(sb, null, 0, 1));
     }
 
     @org.junit.jupiter.api.Test
      void testParseHexNPE() {
-        assertThrows(NPE, () -> HexFormat.of().parseHex(null));
-        assertThrows(NPE, () -> HexFormat.of().parseHex((String)null, 0, 0));
-        assertThrows(NPE, () -> HexFormat.of().parseHex((char[])null, 0, 0));
+        Assertions.assertThrows(NPE, () -> HexFormat.of().parseHex(null));
+        Assertions.assertThrows(NPE, () -> HexFormat.of().parseHex((String)null, 0, 0));
+        Assertions.assertThrows(NPE, () -> HexFormat.of().parseHex((char[])null, 0, 0));
     }
 
     @org.junit.jupiter.api.Test
      void testFromHexNPE() {
-        assertThrows(NPE, () -> HexFormat.fromHexDigits(null));
-        assertThrows(NPE, () -> HexFormat.fromHexDigits(null, 0, 0));
-        assertThrows(NPE, () -> HexFormat.fromHexDigitsToLong(null));
-        assertThrows(NPE, () -> HexFormat.fromHexDigitsToLong(null, 0, 0));
+        Assertions.assertThrows(NPE, () -> HexFormat.fromHexDigits(null));
+        Assertions.assertThrows(NPE, () -> HexFormat.fromHexDigits(null, 0, 0));
+        Assertions.assertThrows(NPE, () -> HexFormat.fromHexDigitsToLong(null));
+        Assertions.assertThrows(NPE, () -> HexFormat.fromHexDigitsToLong(null, 0, 0));
     }
 
     @org.junit.jupiter.api.Test
      void testToHexDigitsNPE() {
-        assertThrows(NPE, () -> HexFormat.of().toHexDigits(null, (byte)0));
+        Assertions.assertThrows(NPE, () -> HexFormat.of().toHexDigits(null, (byte)0));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("badParseHexThrowing")
      void badParseHex(String string, int offset, int length,
                             Class<? extends Throwable> exClass) {
-        assertThrows(exClass,
+        Assertions.assertThrows(exClass,
                 () -> HexFormat.of().parseHex(string, offset, length));
         char[] chars = string.toCharArray();
-        assertThrows(exClass,
+        Assertions.assertThrows(exClass,
                 () -> HexFormat.of().parseHex(chars, offset, length));
     }
 
@@ -314,9 +310,9 @@ public class HexFormatTest {
     @org.junit.jupiter.params.provider.MethodSource("badHexDigitsThrowing")
      void badFromHexDigits(String string, int fromIndex, int toIndex,
                            Class<? extends Throwable> exClass) {
-        assertThrows(exClass,
+        Assertions.assertThrows(exClass,
                 () -> HexFormat.fromHexDigits(string, fromIndex, toIndex));
-        assertThrows(exClass,
+        Assertions.assertThrows(exClass,
                 () -> HexFormat.fromHexDigitsToLong(string, fromIndex, toIndex));
     }
 
@@ -324,13 +320,13 @@ public class HexFormatTest {
     // or the number of requested digits is too large.
     @org.junit.jupiter.api.Test
      void wrongNumberDigits() {
-        assertThrows(IllegalArgumentException.class,
+        Assertions.assertThrows(IllegalArgumentException.class,
                 () -> HexFormat.fromHexDigits("9876543210"));
-        assertThrows(IllegalArgumentException.class,
+        Assertions.assertThrows(IllegalArgumentException.class,
                 () -> HexFormat.fromHexDigits("9876543210", 0, 9));
-        assertThrows(IllegalArgumentException.class,
+        Assertions.assertThrows(IllegalArgumentException.class,
                 () -> HexFormat.fromHexDigitsToLong("98765432109876543210"));
-        assertThrows(IllegalArgumentException.class,
+        Assertions.assertThrows(IllegalArgumentException.class,
                 () -> HexFormat.fromHexDigitsToLong("98765432109876543210", 0, 17));
     }
 
@@ -341,11 +337,11 @@ public class HexFormatTest {
                                    HexFormat hex) {
         byte[] expected = genBytes('A', 15);
         String res = hex.formatHex(expected);
-        assertTrue(res.startsWith(prefix), "Prefix not found");
-        assertTrue(res.endsWith(suffix), "Suffix not found");
+        Assertions.assertTrue(res.startsWith(prefix), "Prefix not found");
+        Assertions.assertTrue(res.endsWith(suffix), "Suffix not found");
         int expectedLen = expected.length * (2 + prefix.length() +
                 delimiter.length() + suffix.length()) - delimiter.length();
-        assertEquals(res.length(), expectedLen, "String length");
+        ValueAssertions.assertValueEquals(res.length(), expectedLen, "String length");
 
         if (expected.length > 1) {
             // check prefix and suffix is present for each hex pair
@@ -353,17 +349,17 @@ public class HexFormatTest {
                 int valueChars = prefix.length() + 2 + suffix.length();
                 int offset = i * (valueChars + delimiter.length());
                 String value = res.substring(offset, offset + valueChars);
-                assertTrue(value.startsWith(prefix), "wrong prefix");
-                assertTrue(value.endsWith(suffix), "wrong suffix");
+                Assertions.assertTrue(value.startsWith(prefix), "wrong prefix");
+                Assertions.assertTrue(value.endsWith(suffix), "wrong suffix");
 
                 // Check case of digits
                 String cc = value.substring(prefix.length(), prefix.length() + 2);
-                assertEquals(cc,
+                ValueAssertions.assertValueEquals(cc,
                         (uppercase) ? cc.toUpperCase(Locale.ROOT) : cc.toLowerCase(Locale.ROOT),
                         "Case mismatch");
                 if (i < expected.length - 1 && !delimiter.isEmpty()) {
                     // Check the delimiter is present for each pair except the last
-                    assertEquals(res.substring(offset + valueChars,
+                    ValueAssertions.assertValueEquals(res.substring(offset + valueChars,
                             offset + valueChars + delimiter.length()), delimiter);
                 }
             }
@@ -381,7 +377,7 @@ public class HexFormatTest {
         byte[] actual = hex.parseHex(s);
         System.out.println("    parsed as: " + Arrays.toString(actual));
         int mismatch = Arrays.mismatch(expected, actual);
-        assertEquals(actual, expected, "format/parse cycle failed, mismatch: " + mismatch);
+        ValueAssertions.assertValueEquals(actual, expected, "format/parse cycle failed, mismatch: " + mismatch);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -401,9 +397,9 @@ public class HexFormatTest {
                 high * stride - delimiter.length());
         System.out.println("    parsed as: " + Arrays.toString(actual));
 
-        assertEquals(actual.length, (high - low), "array length");
+        ValueAssertions.assertValueEquals(actual.length, (high - low), "array length");
         int mismatch = Arrays.mismatch(expected, low, high, actual, 0, high - low);
-        assertEquals(mismatch, -1, "format/parse cycle failed, mismatch: " + mismatch);
+        ValueAssertions.assertValueEquals(mismatch, -1, "format/parse cycle failed, mismatch: " + mismatch);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -411,11 +407,11 @@ public class HexFormatTest {
      void testParseHexEmptyString(String delimiter, String prefix, String suffix,
                                         boolean unused4, HexFormat hex) {
         byte[] actual = hex.parseHex("");
-        assertEquals(actual.length, 0, "empty string parse");
+        ValueAssertions.assertValueEquals(actual.length, 0, "empty string parse");
         actual = hex.parseHex("abc", 0, 0);
-        assertEquals(actual.length, 0, "empty string range parse");
+        ValueAssertions.assertValueEquals(actual.length, 0, "empty string range parse");
         actual = hex.parseHex(new char[1], 0, 0);
-        assertEquals(actual.length, 0, "empty char array subrange empty parse");
+        ValueAssertions.assertValueEquals(actual.length, 0, "empty char array subrange empty parse");
     }
 
         @org.junit.jupiter.params.ParameterizedTest
@@ -431,7 +427,7 @@ public class HexFormatTest {
         byte[] actual = hex.parseHex(s);
         System.out.println("    parsed as: " + Arrays.toString(actual));
         int mismatch = Arrays.mismatch(expected, low, high, actual, 0, high - low);
-        assertEquals(mismatch, -1, "format/parse cycle failed, mismatch: " + mismatch);
+        ValueAssertions.assertValueEquals(mismatch, -1, "format/parse cycle failed, mismatch: " + mismatch);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -441,13 +437,13 @@ public class HexFormatTest {
         byte[] expected = genBytes('A', 15);
         StringBuilder sb = new StringBuilder();
         StringBuilder s = hex.formatHex(sb, expected);
-        assertEquals(s, sb, "formatHex returned unknown StringBuilder");
+        ValueAssertions.assertValueEquals(s, sb, "formatHex returned unknown StringBuilder");
         System.out.println("    formatted: " + s);
 
         byte[] actual = hex.parseHex(s.toString());
         System.out.println("    parsed as: " + Arrays.toString(actual));
         int mismatch = Arrays.mismatch(expected, actual);
-        assertEquals(actual, expected, "format/parse cycle failed, mismatch: " + mismatch);
+        ValueAssertions.assertValueEquals(actual, expected, "format/parse cycle failed, mismatch: " + mismatch);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -459,7 +455,7 @@ public class HexFormatTest {
         int high = expected.length - 2;
         StringBuilder sb = new StringBuilder();
         StringBuilder s = hex.formatHex(sb, expected, low, high);
-        assertEquals(s, sb, "formatHex returned unknown StringBuilder");
+        ValueAssertions.assertValueEquals(s, sb, "formatHex returned unknown StringBuilder");
         System.out.println("    formatted: " + s);
 
         byte[] actual = hex.parseHex(s.toString());
@@ -469,8 +465,8 @@ public class HexFormatTest {
         System.out.println("sub   : " + Arrays.toString(sub));
         int mismatch = Arrays.mismatch(expected, low, high, actual, 0, high - low);
 
-        assertEquals(actual, sub, "format/parse cycle failed, mismatch: " + mismatch);
-        assertEquals(mismatch, -1, "format/parse cycle failed, mismatch: " + mismatch);
+        ValueAssertions.assertValueEquals(actual, sub, "format/parse cycle failed, mismatch: " + mismatch);
+        ValueAssertions.assertValueEquals(mismatch, -1, "format/parse cycle failed, mismatch: " + mismatch);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -485,7 +481,7 @@ public class HexFormatTest {
         byte[] actual = hex.parseHex(chars, 0, chars.length);
         System.out.println("    parsed as: " + Arrays.toString(actual));
         int mismatch = Arrays.mismatch(expected, actual);
-        assertEquals(actual, expected, "format/parse cycle failed, mismatch: " + mismatch);
+        ValueAssertions.assertValueEquals(actual, expected, "format/parse cycle failed, mismatch: " + mismatch);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -508,9 +504,9 @@ public class HexFormatTest {
                 high * stride - delimiter.length());
         System.out.println("    parsed as: " + Arrays.toString(actual));
 
-        assertEquals(actual.length, (high - low), "array length");
+        ValueAssertions.assertValueEquals(actual.length, (high - low), "array length");
         int mismatch = Arrays.mismatch(expected, low, high, actual, 0, high - low);
-        assertEquals(mismatch, -1, "format/parse cycle failed, mismatch: " + mismatch);
+        ValueAssertions.assertValueEquals(mismatch, -1, "format/parse cycle failed, mismatch: " + mismatch);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -522,7 +518,7 @@ public class HexFormatTest {
                 "uppercase: %s, delimiter: \"%s\", prefix: \"%s\", suffix: \"%s\"",
                 uppercase, escapeNL(delimiter), escapeNL(prefix), escapeNL(suffix));
         System.out.println("    hex: " + actual);
-        assertEquals(actual, hex.toString(), "Formatter toString mismatch");
+        ValueAssertions.assertValueEquals(actual, hex.toString(), "Formatter toString mismatch");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -530,10 +526,10 @@ public class HexFormatTest {
      void testFormatterParameterMethods(String delimiter, String prefix, String suffix,
                                     boolean uppercase,
                                     HexFormat hex) {
-        assertEquals(hex.delimiter(), delimiter);
-        assertEquals(hex.prefix(), prefix);
-        assertEquals(hex.suffix(), suffix);
-        assertEquals(hex.isUpperCase(), uppercase);
+        ValueAssertions.assertValueEquals(hex.delimiter(), delimiter);
+        ValueAssertions.assertValueEquals(hex.prefix(), prefix);
+        ValueAssertions.assertValueEquals(hex.suffix(), suffix);
+        ValueAssertions.assertValueEquals(hex.isUpperCase(), uppercase);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -547,15 +543,15 @@ public class HexFormatTest {
                 .withSuffix(suffix);
         actual = uppercase ? actual.withUpperCase() : actual.withLowerCase();
 
-        assertEquals(actual.delimiter(), delimiter, "delimiter");
-        assertEquals(actual.prefix(), prefix, "prefix");
-        assertEquals(actual.suffix(), suffix, "suffix");
-        assertEquals(actual.isUpperCase(), uppercase, "uppercase");
-        assertTrue(actual.equals(expected), "equals method");
-        assertEquals(actual.hashCode(), expected.hashCode(), "hashCode");
+        ValueAssertions.assertValueEquals(actual.delimiter(), delimiter, "delimiter");
+        ValueAssertions.assertValueEquals(actual.prefix(), prefix, "prefix");
+        ValueAssertions.assertValueEquals(actual.suffix(), suffix, "suffix");
+        ValueAssertions.assertValueEquals(actual.isUpperCase(), uppercase, "uppercase");
+        Assertions.assertTrue(actual.equals(expected), "equals method");
+        ValueAssertions.assertValueEquals(actual.hashCode(), expected.hashCode(), "hashCode");
 
-        assertTrue(actual.equals(actual));   // equals self
-        assertFalse(actual.equals(null));    // never equals null
+        Assertions.assertTrue(actual.equals(actual));   // equals self
+        Assertions.assertFalse(actual.equals(null));    // never equals null
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -564,13 +560,13 @@ public class HexFormatTest {
                                 HexFormat hex) {
         // Test formatting of zero length byte arrays, should produce no output
         StringBuilder sb = new StringBuilder();
-        assertEquals(hex.formatHex(new byte[0]), "", "Zero length");
-        assertEquals(hex.formatHex(new byte[0], 0, 0), "", "Zero length");
+        ValueAssertions.assertValueEquals(hex.formatHex(new byte[0]), "", "Zero length");
+        ValueAssertions.assertValueEquals(hex.formatHex(new byte[0], 0, 0), "", "Zero length");
 
         hex.formatHex(sb, new byte[0]);
-        assertEquals(sb.length(), 0, "length should not change");
+        ValueAssertions.assertValueEquals(sb.length(), 0, "length should not change");
         hex.formatHex(sb, new byte[0], 0, 0);
-        assertEquals(sb.length(), 0, "length should not change");
+        ValueAssertions.assertValueEquals(sb.length(), 0, "length should not change");
 
     }
     private static String escapeNL(String string) {
@@ -589,9 +585,9 @@ public class HexFormatTest {
             long actual = HexFormat.fromHexDigits(s, 0, digits);
             System.out.printf("    digits: %2d, formatted: \"%s\", parsed as: 0x%08x%n",
                     digits, s, actual);
-            assertEquals(s, allHex.substring(8 - digits, 8));
+            ValueAssertions.assertValueEquals(s, allHex.substring(8 - digits, 8));
             long expected = (digits < 8) ? orig & ~(0xffffffff << (4 * digits)) : orig;
-            assertEquals(actual, expected);
+            ValueAssertions.assertValueEquals(actual, expected);
         }
     }
 
@@ -606,9 +602,9 @@ public class HexFormatTest {
             long actual = HexFormat.fromHexDigitsToLong(s, 0, digits);
             System.out.printf("    digits: %2d, formatted: \"%s\", parsed as: 0x%016xL%n",
                     digits, s, actual);
-            assertEquals(s, allHex.substring(16 - digits, 16));
+            ValueAssertions.assertValueEquals(s, allHex.substring(16 - digits, 16));
             long expected = (digits < 16) ? orig & ~(0xffffffffffffffffL << (4 * digits)) : orig;
-            assertEquals(actual, expected);
+            ValueAssertions.assertValueEquals(actual, expected);
         }
     }
 
@@ -621,8 +617,8 @@ public class HexFormatTest {
         String s = hex.toHexDigits(expected);
         long actual = HexFormat.fromHexDigitsToLong(s);
         System.out.printf("    formatted: \"%s\", parsed as: 0x%016xL%n", s, actual);
-        assertEquals(s, allHex);
-        assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(s, allHex);
+        ValueAssertions.assertValueEquals(actual, expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -630,11 +626,11 @@ public class HexFormatTest {
      void testIOException(String delimiter, String prefix, String suffix, boolean uppercase,
                                HexFormat hex) {
         Appendable throwingAppendable = new ThrowingAppendable();
-        assertThrows(UncheckedIOException.class,
+        Assertions.assertThrows(UncheckedIOException.class,
                 () -> hex.formatHex(throwingAppendable, new byte[1]));
-        assertThrows(UncheckedIOException.class,
+        Assertions.assertThrows(UncheckedIOException.class,
                 () -> hex.formatHex(throwingAppendable, new byte[1], 0, 1));
-        assertThrows(UncheckedIOException.class,
+        Assertions.assertThrows(UncheckedIOException.class,
                 () -> hex.toHexDigits(throwingAppendable, (byte)1));
     }
 
@@ -654,7 +650,7 @@ public class HexFormatTest {
         }
         try {
             byte[] bytes = new byte[(int) len];
-            Throwable ex = expectThrows(OutOfMemoryError.class,
+            Throwable ex = Assertions.assertThrows(OutOfMemoryError.class,
                     () -> hex.formatHex(bytes));
             System.out.println("ex: " + ex);
         } catch (OutOfMemoryError oome) {
@@ -686,8 +682,8 @@ public class HexFormatTest {
             byte byteVal = (byte) HexFormat.fromHexDigits(byteStr);
             assert(byteStr.equals("7f"));
             assert(b == byteVal);
-            assertTrue(byteStr.equals("7f"));
-            assertTrue(b == byteVal);
+            Assertions.assertTrue(byteStr.equals("7f"));
+            Assertions.assertTrue(b == byteVal);
 
 
             char c = 'A';
@@ -695,21 +691,21 @@ public class HexFormatTest {
             System.out.println("    " + charStr);
             int charVal = HexFormat.fromHexDigits(charStr);
             assert(c == charVal);
-            assertTrue(c == charVal);
+            Assertions.assertTrue(c == charVal);
 
             int i = 12345;
             String intStr = hex.toHexDigits(i);
             System.out.println("    " + intStr);
             int intVal = HexFormat.fromHexDigits(intStr);
             assert(i == intVal);
-            assertTrue(i == intVal);
+            Assertions.assertTrue(i == intVal);
 
             long l = Long.MAX_VALUE;
             String longStr = hex.toHexDigits(l, 16);
             long longVal = HexFormat.fromHexDigitsToLong(longStr, 0, 16);
             System.out.println("    " + longStr + ", " + longVal);
             assert(l == longVal);
-            assertTrue(l == longVal);
+            Assertions.assertTrue(l == longVal);
         }
 
         {
@@ -722,7 +718,7 @@ public class HexFormatTest {
             byte[] parsed = formatFingerprint.parseHex(str);
             System.out.println("    Parsed: " + Arrays.toString(parsed));
             assert(Arrays.equals(bytes, parsed));
-            assertTrue(Arrays.equals(bytes, parsed));
+            Assertions.assertTrue(Arrays.equals(bytes, parsed));
         }
 
         {
@@ -735,7 +731,7 @@ public class HexFormatTest {
             byte[] parsed = commaFormat.parseHex(str);
             System.out.println("    Parsed: " + Arrays.toString(parsed));
             assert(Arrays.equals(bytes, parsed));
-            assertTrue(Arrays.equals(bytes, parsed));
+            Assertions.assertTrue(Arrays.equals(bytes, parsed));
         }
         {
             // Text formatting
@@ -747,7 +743,7 @@ public class HexFormatTest {
             byte[] parsed = commaFormat.parseHex(str);
             System.out.println("    Parsed:    " + Arrays.toString(parsed));
             assert(Arrays.equals(bytes, parsed));
-            assertTrue(Arrays.equals(bytes, parsed));
+            Assertions.assertTrue(Arrays.equals(bytes, parsed));
         }
     }
 

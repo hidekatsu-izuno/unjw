@@ -33,9 +33,9 @@
  * @run testng/othervm ToolLocalSimpleTest
  */
 
+import openjdk.ValueAssertions;
 import java.util.Locale;
 
-import static org.testng.Assert.assertEquals;
 
 public class ToolLocalSimpleTest extends ToolSimpleTest {
 
@@ -51,12 +51,12 @@ public class ToolLocalSimpleTest extends ToolSimpleTest {
     @org.junit.jupiter.api.Test
     public void verifyLocal() {
         System.setProperty("LOCAL_CHECK", "Here");
-        assertEquals(System.getProperty("LOCAL_CHECK"), "Here");
+        ValueAssertions.assertValueEquals(System.getProperty("LOCAL_CHECK"), "Here");
         test(new String[]{"--no-startup"},
                 a -> assertCommand(a, "System.getProperty(\"LOCAL_CHECK\")", "$1 ==> \"Here\""),
                 a -> assertCommand(a, "System.setProperty(\"LOCAL_CHECK\", \"After\")", "$2 ==> \"Here\"")
         );
-        assertEquals(System.getProperty("LOCAL_CHECK"), "After");
+        ValueAssertions.assertValueEquals(System.getProperty("LOCAL_CHECK"), "After");
     }
 
     @Override

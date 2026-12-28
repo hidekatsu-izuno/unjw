@@ -26,7 +26,6 @@
  * @run testng/othervm MemoryLayoutTypeRetentionTest
  */
 
-import org.testng.annotations.*;
 
 import java.lang.foreign.*;
 import java.nio.ByteOrder;

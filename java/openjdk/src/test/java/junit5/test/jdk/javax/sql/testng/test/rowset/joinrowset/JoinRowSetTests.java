@@ -22,6 +22,7 @@
  */
 package test.rowset.joinrowset;
 
+import openjdk.ValueAssertions;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.util.ArrayList;
@@ -31,7 +32,6 @@ import javax.sql.rowset.CachedRowSet;
 import javax.sql.rowset.JoinRowSet;
 import javax.sql.rowset.RowSetMetaDataImpl;
 import javax.sql.rowset.WebRowSet;
-import static org.testng.Assert.assertEquals;
 
 
 import test.rowset.webrowset.CommonWebRowSetTests;
@@ -179,7 +179,7 @@ public class JoinRowSetTests extends CommonWebRowSetTests {
                 results.add(jrs.getInt("COF_ID"));
             }
         }
-        assertEquals(results.toArray(), EXPECTED);
+        ValueAssertions.assertValueEquals(results.toArray(), EXPECTED);
     }
 
     /*

@@ -38,6 +38,8 @@
  * @run testng ToolSimpleTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -49,8 +51,6 @@ import java.util.stream.Stream;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 public class ToolSimpleTest extends ReplToolTesting {
 
@@ -152,11 +152,11 @@ public class ToolSimpleTest extends ReplToolTesting {
         test(
                 (a) -> assertCommandCheckOutput(a,
                         "URI u = new URI(\"http\", null, \"h\", -1, \"a\" + (char)0x04, null, null);", (s) ->
-                                assertTrue(s.contains("URISyntaxException") && !s.contains("JShellTool"),
+                                Assertions.assertTrue(s.contains("URISyntaxException") && !s.contains("JShellTool"),
                                         "Output: '" + s + "'")),
                 (a) -> assertCommandCheckOutput(a,
                         "throw new Exception(\"%z\")", (s) ->
-                                assertTrue(s.contains("java.lang.Exception") && !s.contains("UnknownFormatConversionException"),
+                                Assertions.assertTrue(s.contains("java.lang.Exception") && !s.contains("UnknownFormatConversionException"),
                                         "Output: '" + s + "'"))
         );
     }
@@ -166,7 +166,7 @@ public class ToolSimpleTest extends ReplToolTesting {
         test(
                 (a) -> assertCommand(a, "12+", null),
                 (a) -> assertCommandCheckOutput(a, "  true", (s) ->
-                        assertTrue(s.contains("12+") && !s.contains("true"), "Output: '" + s + "'"))
+                        Assertions.assertTrue(s.contains("12+") && !s.contains("true"), "Output: '" + s + "'"))
         );
     }
 
@@ -462,7 +462,7 @@ public class ToolSimpleTest extends ReplToolTesting {
             List<String> ss = Stream.of(s.split("\n"))
                     .filter(l -> !l.isEmpty())
                     .collect(Collectors.toList());
-            assertTrue(ss.size() >= 10, "Help does not print enough lines:" + s);
+            Assertions.assertTrue(ss.size() >= 10, "Help does not print enough lines:" + s);
         };
         test(
                 (a) -> assertCommandCheckOutput(a, "/?", testOutput),
@@ -490,7 +490,7 @@ public class ToolSimpleTest extends ReplToolTesting {
     public void testHelpStart() {
         test(
                 (a) -> assertCommandCheckOutput(a, "/help /exit",
-                        s -> assertTrue(s.replaceAll("\\r\\n?", "\n").startsWith(
+                        s -> Assertions.assertTrue(s.replaceAll("\\r\\n?", "\n").startsWith(
                                 "|  \n" +
                                 "|                                   /exit\n" +
                                 "|                                   =====\n" +
@@ -505,14 +505,14 @@ public class ToolSimpleTest extends ReplToolTesting {
         test(
                 (a) -> assertCommandCheckOutput(a, "/help", s -> {
                     String[] lines = s.split("\\R");
-                    assertTrue(lines.length > 20,
+                    Assertions.assertTrue(lines.length > 20,
                             "Too few lines of /help output: " + lines.length
                           + "\n" + s);
                     for (int i = 0; i < lines.length; ++i) {
                         String l = lines[i];
-                        assertTrue(l.startsWith("| "),
+                        Assertions.assertTrue(l.startsWith("| "),
                                 "Expected /help line to start with | :\n" + l);
-                        assertTrue(l.length() <= 80,
+                        Assertions.assertTrue(l.length() <= 80,
                                 "/help line too long: " + l.length() + "\n" + l);
                     }
                  })
@@ -530,7 +530,7 @@ public class ToolSimpleTest extends ReplToolTesting {
     private void assertHelp(boolean a, String command, String... find) {
         assertCommandCheckOutput(a, command, s -> {
             for (String f : find) {
-                assertTrue(s.contains(f),
+                Assertions.assertTrue(s.contains(f),
                         "Expected output of " + command + " to contain: " + f
                       + "\n" + s);
             }
@@ -543,9 +543,9 @@ public class ToolSimpleTest extends ReplToolTesting {
         String[] res = trimmed.isEmpty()
                 ? new String[0]
                 : trimmed.split("\n");
-        assertEquals(res.length, match.size(), "Got: " + Arrays.asList(res));
+        ValueAssertions.assertValueEquals(res.length, match.size(), "Got: " + Arrays.asList(res));
         for (int i = 0; i < match.size(); ++i) {
-            assertTrue(res[i].contains(match.get(i)));
+            Assertions.assertTrue(res[i].contains(match.get(i)));
         }
     }
 
@@ -571,7 +571,7 @@ public class ToolSimpleTest extends ReplToolTesting {
                         "s1 : import"),
                 a -> assertCommandCheckOutput(a, "/list 1-2 s1",
                         s -> {
-                            assertTrue(Pattern.matches(".*aardvark.*\\R.*weevil.*\\R.*s1.*import.*", s.trim()),
+                            Assertions.assertTrue(Pattern.matches(".*aardvark.*\\R.*weevil.*\\R.*s1.*import.*", s.trim()),
                                     "No match: " + s);
                         }),
                 a -> assertCommandOutputStartsWith(a, "/list " + arg,
@@ -619,7 +619,7 @@ public class ToolSimpleTest extends ReplToolTesting {
                 a -> assertCommandCheckOutput(a, "/methods print println printf",
                         s -> checkLineToList(s, printingMethodList)),
                 a -> assertCommandCheckOutput(a, "/methods println",
-                        s -> assertEquals(s.trim().split("\n").length, 10)),
+                        s -> ValueAssertions.assertValueEquals(s.trim().split("\n").length, 10)),
                 a -> assertCommandCheckOutput(a, "/methods",
                         s -> checkLineToList(s, printingMethodList)),
                 a -> assertCommandOutputStartsWith(a, "/methods " + arg,
@@ -772,7 +772,7 @@ public class ToolSimpleTest extends ReplToolTesting {
                 (a) -> assertCommand(a, "/set sta JAVASE", ""),
                 (a) -> assertCommand(a, "/reset", "|  Resetting state."),
                 (a) -> assertCommandCheckOutput(a, "/li -a",
-                            s -> assertTrue(s.split("import ").length > 160,
+                            s -> Assertions.assertTrue(s.split("import ").length > 160,
                             "not enough imports for JAVASE:\n" + s))
         );
     }
@@ -843,7 +843,7 @@ public class ToolSimpleTest extends ReplToolTesting {
     @org.junit.jupiter.api.Test
     public void testCompoundOptions() {
         Consumer<String> confirmNoStartup = s -> {
-                    assertEquals(0, Stream.of(s.split("\n"))
+                    ValueAssertions.assertValueEquals(0, Stream.of(s.split("\n"))
                             .filter(l -> !l.isEmpty())
                             .count(), "Expected no lines: " + s);
                 };

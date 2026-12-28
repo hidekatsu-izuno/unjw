@@ -27,6 +27,7 @@
  * @summary Test Infinite loop while writing on closed Deflater and Inflater.
  * @run testng CloseInflaterDeflaterTest
  */
+import org.junit.jupiter.api.Assertions;
 import java.io.*;
 import java.util.Random;
 import java.util.jar.JarOutputStream;
@@ -40,7 +41,6 @@ import java.util.zip.ZipEntry;
 
 
 
-import static org.testng.Assert.assertThrows;
 
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
@@ -121,7 +121,7 @@ public class CloseInflaterDeflaterTest {
     public void testGZip(boolean useCloseMethod) throws IOException {
         GZIPOutputStream gzip = new GZIPOutputStream(outStream);
         gzip.write(inputBytes, 0, INPUT_LENGTH);
-        assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             // Close GZIPOutputStream
             if (useCloseMethod) {
                 gzip.close();
@@ -130,7 +130,7 @@ public class CloseInflaterDeflaterTest {
             }
         });
         // Write on a closed GZIPOutputStream, closed Deflater IllegalStateException expected
-        assertThrows(IllegalStateException.class , () -> gzip.write(inputBytes, 0, INPUT_LENGTH));
+        Assertions.assertThrows(IllegalStateException.class , () -> gzip.write(inputBytes, 0, INPUT_LENGTH));
     }
 
     /**
@@ -143,8 +143,8 @@ public class CloseInflaterDeflaterTest {
     @org.junit.jupiter.params.provider.MethodSource("testOutputStreams")
     public void testDeflaterOutputStream(boolean useCloseMethod) throws IOException {
         DeflaterOutputStream def = new DeflaterOutputStream(outStream);
-        assertThrows(IOException.class , () -> def.write(inputBytes, 0, INPUT_LENGTH));
-        assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class , () -> def.write(inputBytes, 0, INPUT_LENGTH));
+        Assertions.assertThrows(IOException.class, () -> {
             // Close DeflaterOutputStream
             if (useCloseMethod) {
                 def.close();
@@ -153,7 +153,7 @@ public class CloseInflaterDeflaterTest {
             }
         });
         // Write on a closed DeflaterOutputStream, IllegalStateException is expected
-        assertThrows(IllegalStateException.class , () -> def.write(inputBytes, 0, INPUT_LENGTH));
+        Assertions.assertThrows(IllegalStateException.class , () -> def.write(inputBytes, 0, INPUT_LENGTH));
     }
 
     /**
@@ -164,11 +164,11 @@ public class CloseInflaterDeflaterTest {
     @org.junit.jupiter.api.Test
     public void testDeflaterInputStream() throws IOException {
         DeflaterInputStream def = new DeflaterInputStream(inStream);
-        assertThrows(IOException.class , () -> def.read(inputBytes, 0, INPUT_LENGTH));
+        Assertions.assertThrows(IOException.class , () -> def.read(inputBytes, 0, INPUT_LENGTH));
         // Close DeflaterInputStream
         def.close();
         // Read from a closed DeflaterInputStream, closed Deflater IOException expected
-        assertThrows(IOException.class , () -> def.read(inputBytes, 0, INPUT_LENGTH));
+        Assertions.assertThrows(IOException.class , () -> def.read(inputBytes, 0, INPUT_LENGTH));
     }
 
     /**
@@ -183,8 +183,8 @@ public class CloseInflaterDeflaterTest {
     @org.junit.jupiter.api.Disabled
     public void testInflaterOutputStream(boolean useCloseMethod) throws IOException {
         InflaterOutputStream inf = new InflaterOutputStream(outStream);
-        assertThrows(IOException.class , () -> inf.write(inputBytes, 0, INPUT_LENGTH));
-        assertThrows(IOException.class , () -> {
+        Assertions.assertThrows(IOException.class , () -> inf.write(inputBytes, 0, INPUT_LENGTH));
+        Assertions.assertThrows(IOException.class , () -> {
             // Close InflaterOutputStream
             if (useCloseMethod) {
                 inf.close();
@@ -193,7 +193,7 @@ public class CloseInflaterDeflaterTest {
             }
         });
         // Write on a closed InflaterOutputStream , closed Inflater IOException expected
-        assertThrows(IOException.class , () -> inf.write(inputBytes, 0, INPUT_LENGTH));
+        Assertions.assertThrows(IOException.class , () -> inf.write(inputBytes, 0, INPUT_LENGTH));
     }
 
     /**
@@ -205,11 +205,11 @@ public class CloseInflaterDeflaterTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("testZipAndJar")
     public void testZipCloseEntry(ZipOutputStream zip) throws IOException {
-        assertThrows(IOException.class , () -> zip.putNextEntry(new ZipEntry("")));
+        Assertions.assertThrows(IOException.class , () -> zip.putNextEntry(new ZipEntry("")));
         zip.write(inputBytes, 0, INPUT_LENGTH);
-        assertThrows(IOException.class , () -> zip.closeEntry());
+        Assertions.assertThrows(IOException.class , () -> zip.closeEntry());
         // Write on a closed ZipOutputStream , IllegalStateException is expected
-        assertThrows(IllegalStateException.class , () -> zip.write(inputBytes, 0, INPUT_LENGTH));
+        Assertions.assertThrows(IllegalStateException.class , () -> zip.write(inputBytes, 0, INPUT_LENGTH));
     }
 
 }

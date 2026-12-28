@@ -31,6 +31,8 @@
  * @run testng SplitPackage
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -42,7 +44,6 @@ import jdk.test.lib.compiler.CompilerUtils;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class SplitPackage {
@@ -56,7 +57,7 @@ public class SplitPackage {
 
         Path pkgDir = Paths.get("p");
         // compile classes in package p
-        assertTrue(CompilerUtils.compile(SRC_DIR.resolve(pkgDir), BAR_DIR));
+        Assertions.assertTrue(CompilerUtils.compile(SRC_DIR.resolve(pkgDir), BAR_DIR));
 
         // move p.Foo to a different directory
         Path foo = pkgDir.resolve("Foo.class");
@@ -81,8 +82,8 @@ public class SplitPackage {
         Package pForFoo = loader1.getDefinedPackage("p");
         Package pForBar = loader2.getDefinedPackage("p");
 
-        assertEquals(pForFoo.getName(), pForBar.getName());
-        assertTrue(pForFoo != pForBar);
+        ValueAssertions.assertValueEquals(pForFoo.getName(), pForBar.getName());
+        Assertions.assertTrue(pForFoo != pForBar);
 
         try {
             loader2.defineSplitPackage("p");

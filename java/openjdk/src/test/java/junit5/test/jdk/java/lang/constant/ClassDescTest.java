@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandles;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDescs;
@@ -33,12 +35,6 @@ import java.util.Map;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotEquals;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 /*
  * @test
@@ -54,26 +50,26 @@ public class ClassDescTest extends SymbolicDescTest {
         testSymbolicDesc(r);
 
         // Test descriptor accessor, factory, equals
-        assertEquals(r, ClassDesc.ofDescriptor(r.descriptorString()));
+        ValueAssertions.assertValueEquals(r, ClassDesc.ofDescriptor(r.descriptorString()));
 
         if (!r.descriptorString().equals("V")) {
-            assertEquals(r, r.arrayType().componentType());
+            ValueAssertions.assertValueEquals(r, r.arrayType().componentType());
             // Commutativity: array -> resolve -> componentType -> toSymbolic
-            assertEquals(r, r.arrayType().resolveConstantDesc(LOOKUP).getComponentType().describeConstable().orElseThrow());
+            ValueAssertions.assertValueEquals(r, r.arrayType().resolveConstantDesc(LOOKUP).getComponentType().describeConstable().orElseThrow());
             // Commutativity: resolve -> array -> toSymbolic -> component type
-            assertEquals(r, Array.newInstance(r.resolveConstantDesc(LOOKUP), 0).getClass().describeConstable().orElseThrow().componentType());
+            ValueAssertions.assertValueEquals(r, Array.newInstance(r.resolveConstantDesc(LOOKUP), 0).getClass().describeConstable().orElseThrow().componentType());
         }
 
         if (r.isArray()) {
-            assertEquals(r, r.componentType().arrayType());
-            assertEquals(r, r.resolveConstantDesc(LOOKUP).getComponentType().describeConstable().orElseThrow().arrayType());
-            assertEquals(r, Array.newInstance(r.componentType().resolveConstantDesc(LOOKUP), 0).getClass().describeConstable().orElseThrow());
+            ValueAssertions.assertValueEquals(r, r.componentType().arrayType());
+            ValueAssertions.assertValueEquals(r, r.resolveConstantDesc(LOOKUP).getComponentType().describeConstable().orElseThrow().arrayType());
+            ValueAssertions.assertValueEquals(r, Array.newInstance(r.componentType().resolveConstantDesc(LOOKUP), 0).getClass().describeConstable().orElseThrow());
         } else {
-            assertNull(r.componentType());
+            Assertions.assertNull(r.componentType());
         }
 
         if (!r.isClassOrInterface()) {
-            assertEquals(r.packageName(), "");
+            ValueAssertions.assertValueEquals(r.packageName(), "");
         }
     }
 
@@ -97,16 +93,16 @@ public class ClassDescTest extends SymbolicDescTest {
     private void testClassDesc(ClassDesc r, Class<?> c) throws ReflectiveOperationException {
         testClassDesc(r);
 
-        assertEquals(r.resolveConstantDesc(LOOKUP), c);
-        assertEquals(c.describeConstable().orElseThrow(), r);
-        assertEquals(ClassDesc.ofDescriptor(c.descriptorString()), r);
+        ValueAssertions.assertValueEquals(r.resolveConstantDesc(LOOKUP), c);
+        ValueAssertions.assertValueEquals(c.describeConstable().orElseThrow(), r);
+        ValueAssertions.assertValueEquals(ClassDesc.ofDescriptor(c.descriptorString()), r);
         if (r.isArray()) {
             testClassDesc(r.componentType(), c.componentType());
         }
         if (r.isClassOrInterface()) {
-            assertEquals(r.packageName(), c.getPackageName());
+            ValueAssertions.assertValueEquals(r.packageName(), c.getPackageName());
         }
-        assertEquals(r.displayName(), classDisplayName(c));
+        ValueAssertions.assertValueEquals(r.displayName(), classDisplayName(c));
     }
 
     @org.junit.jupiter.api.Test
@@ -126,11 +122,11 @@ public class ClassDescTest extends SymbolicDescTest {
             }
             catch (Throwable e) {
                 System.out.println(e.getMessage());
-                fail("Error testing field " + f.getName(), e);
+                Assertions.fail("Error testing field " + f.getName(), e);
             }
         }
 
-        assertTrue(tested > 0);
+        Assertions.assertTrue(tested > 0);
     }
 
     @org.junit.jupiter.api.Test
@@ -141,23 +137,23 @@ public class ClassDescTest extends SymbolicDescTest {
                                            p.clazz.describeConstable().orElseThrow());
             for (ClassDesc c : descs) {
                 testClassDesc(c, p.clazz);
-                assertTrue(c.isPrimitive());
-                assertEquals(p.descriptor, c.descriptorString());
-                assertEquals(p.name, c.displayName());
-                descs.forEach(cc -> assertEquals(c, cc));
+                Assertions.assertTrue(c.isPrimitive());
+                ValueAssertions.assertValueEquals(p.descriptor, c.descriptorString());
+                ValueAssertions.assertValueEquals(p.name, c.displayName());
+                descs.forEach(cc -> ValueAssertions.assertValueEquals(c, cc));
                 if (p != Primitives.VOID) {
                     testClassDesc(c.arrayType(), p.arrayClass);
-                    assertEquals(c, p.arrayClass.describeConstable().orElseThrow().componentType());
-                    assertEquals(c, p.classDesc.arrayType().componentType());
+                    ValueAssertions.assertValueEquals(c, p.arrayClass.describeConstable().orElseThrow().componentType());
+                    ValueAssertions.assertValueEquals(c, p.classDesc.arrayType().componentType());
                 }
             }
 
             for (Primitives other : Primitives.values()) {
                 ClassDesc otherDescr = ClassDesc.ofDescriptor(other.descriptor);
                 if (p != other)
-                    descs.forEach(c -> assertNotEquals(c, otherDescr));
+                    descs.forEach(c -> ValueAssertions.assertValueNotEquals(c, otherDescr));
                 else
-                    descs.forEach(c -> assertEquals(c, otherDescr));
+                    descs.forEach(c -> ValueAssertions.assertValueEquals(c, otherDescr));
             }
         }
     }
@@ -173,51 +169,51 @@ public class ClassDescTest extends SymbolicDescTest {
                                                         String.class.describeConstable().orElseThrow());
         for (ClassDesc r : stringClassDescs) {
             testClassDesc(r, String.class);
-            assertFalse(r.isPrimitive());
-            assertEquals("Ljava/lang/String;", r.descriptorString());
-            assertEquals("String", r.displayName());
+            Assertions.assertFalse(r.isPrimitive());
+            ValueAssertions.assertValueEquals("Ljava/lang/String;", r.descriptorString());
+            ValueAssertions.assertValueEquals("String", r.displayName());
             testClassDesc(r.arrayType(), String[].class);
             testClassDesc(r.arrayType(3), String[][][].class);
-            stringClassDescs.forEach(rr -> assertEquals(r, rr));
+            stringClassDescs.forEach(rr -> ValueAssertions.assertValueEquals(r, rr));
         }
 
         testClassDesc(ClassDesc.of("java.lang.String").arrayType(), String[].class);
         testClassDesc(ClassDesc.of("java.util.Map").nested("Entry"), Map.Entry.class);
 
-        assertEquals(ClassDesc.of("java.lang.String"), ClassDesc.ofDescriptor("Ljava/lang/String;"));
-        assertEquals(ClassDesc.of("java.lang.String"), ClassDesc.ofInternalName("java/lang/String"));
+        ValueAssertions.assertValueEquals(ClassDesc.of("java.lang.String"), ClassDesc.ofDescriptor("Ljava/lang/String;"));
+        ValueAssertions.assertValueEquals(ClassDesc.of("java.lang.String"), ClassDesc.ofInternalName("java/lang/String"));
 
         ClassDesc thisClassDesc = ClassDesc.ofDescriptor("LClassDescTest;");
-        assertEquals(thisClassDesc, ClassDesc.of("", "ClassDescTest"));
-        assertEquals(thisClassDesc, ClassDesc.of("ClassDescTest"));
-        assertEquals(thisClassDesc.displayName(), "ClassDescTest");
+        ValueAssertions.assertValueEquals(thisClassDesc, ClassDesc.of("", "ClassDescTest"));
+        ValueAssertions.assertValueEquals(thisClassDesc, ClassDesc.of("ClassDescTest"));
+        ValueAssertions.assertValueEquals(thisClassDesc.displayName(), "ClassDescTest");
         testClassDesc(thisClassDesc, ClassDescTest.class);
     }
 
     @org.junit.jupiter.api.Test
     public void testPackageName() {
-        assertEquals("com.foo", ClassDesc.of("com.foo.Bar").packageName());
-        assertEquals("com.foo", ClassDesc.of("com.foo.Bar").nested("Baz").packageName());
-        assertEquals("", ClassDesc.of("Bar").packageName());
-        assertEquals("", ClassDesc.of("Bar").nested("Baz").packageName());
-        assertEquals("", ClassDesc.of("Bar").nested("Baz", "Foo").packageName());
+        ValueAssertions.assertValueEquals("com.foo", ClassDesc.of("com.foo.Bar").packageName());
+        ValueAssertions.assertValueEquals("com.foo", ClassDesc.of("com.foo.Bar").nested("Baz").packageName());
+        ValueAssertions.assertValueEquals("", ClassDesc.of("Bar").packageName());
+        ValueAssertions.assertValueEquals("", ClassDesc.of("Bar").nested("Baz").packageName());
+        ValueAssertions.assertValueEquals("", ClassDesc.of("Bar").nested("Baz", "Foo").packageName());
 
-        assertEquals("", ConstantDescs.CD_int.packageName());
-        assertEquals("", ConstantDescs.CD_int.arrayType().packageName());
-        assertEquals("", ConstantDescs.CD_String.arrayType().packageName());
-        assertEquals("", ClassDesc.of("Bar").arrayType().packageName());
+        ValueAssertions.assertValueEquals("", ConstantDescs.CD_int.packageName());
+        ValueAssertions.assertValueEquals("", ConstantDescs.CD_int.arrayType().packageName());
+        ValueAssertions.assertValueEquals("", ConstantDescs.CD_String.arrayType().packageName());
+        ValueAssertions.assertValueEquals("", ClassDesc.of("Bar").arrayType().packageName());
     }
 
     private void testBadArrayRank(ClassDesc cr) {
         try {
             cr.arrayType(-1);
-            fail("");
+            Assertions.fail("");
         } catch (IllegalArgumentException e) {
             // good
         }
         try {
             cr.arrayType(0);
-            fail("");
+            Assertions.fail("");
         } catch (IllegalArgumentException e) {
             // good
         }
@@ -229,7 +225,7 @@ public class ClassDescTest extends SymbolicDescTest {
 
         try {
             TwoDArrayDesc.arrayType(Integer.MAX_VALUE);
-            fail("");
+            Assertions.fail("");
         } catch (IllegalArgumentException iae) {
             // Expected
         }
@@ -246,27 +242,27 @@ public class ClassDescTest extends SymbolicDescTest {
             testClassDesc(a0);
             testClassDesc(a1);
             testClassDesc(a2);
-            assertFalse(a0.isArray());
-            assertTrue(a1.isArray());
-            assertTrue(a2.isArray());
-            assertFalse(a1.isPrimitive());
-            assertFalse(a2.isPrimitive());
-            assertEquals(a0.descriptorString(), d);
-            assertEquals(a1.descriptorString(), "[" + a0.descriptorString());
-            assertEquals(a2.descriptorString(), "[[" + a0.descriptorString());
+            Assertions.assertFalse(a0.isArray());
+            Assertions.assertTrue(a1.isArray());
+            Assertions.assertTrue(a2.isArray());
+            Assertions.assertFalse(a1.isPrimitive());
+            Assertions.assertFalse(a2.isPrimitive());
+            ValueAssertions.assertValueEquals(a0.descriptorString(), d);
+            ValueAssertions.assertValueEquals(a1.descriptorString(), "[" + a0.descriptorString());
+            ValueAssertions.assertValueEquals(a2.descriptorString(), "[[" + a0.descriptorString());
 
-            assertNull(a0.componentType());
-            assertEquals(a0, a1.componentType());
-            assertEquals(a1, a2.componentType());
+            Assertions.assertNull(a0.componentType());
+            ValueAssertions.assertValueEquals(a0, a1.componentType());
+            ValueAssertions.assertValueEquals(a1, a2.componentType());
 
-            assertNotEquals(a0, a1);
-            assertNotEquals(a1, a2);
+            ValueAssertions.assertValueNotEquals(a0, a1);
+            ValueAssertions.assertValueNotEquals(a1, a2);
 
-            assertEquals(a1, ClassDesc.ofDescriptor("[" + d));
-            assertEquals(a2, ClassDesc.ofDescriptor("[[" + d));
-            assertEquals(classToDescriptor(a0.resolveConstantDesc(LOOKUP)), a0.descriptorString());
-            assertEquals(classToDescriptor(a1.resolveConstantDesc(LOOKUP)), a1.descriptorString());
-            assertEquals(classToDescriptor(a2.resolveConstantDesc(LOOKUP)), a2.descriptorString());
+            ValueAssertions.assertValueEquals(a1, ClassDesc.ofDescriptor("[" + d));
+            ValueAssertions.assertValueEquals(a2, ClassDesc.ofDescriptor("[[" + d));
+            ValueAssertions.assertValueEquals(classToDescriptor(a0.resolveConstantDesc(LOOKUP)), a0.descriptorString());
+            ValueAssertions.assertValueEquals(classToDescriptor(a1.resolveConstantDesc(LOOKUP)), a1.descriptorString());
+            ValueAssertions.assertValueEquals(classToDescriptor(a2.resolveConstantDesc(LOOKUP)), a2.descriptorString());
 
             testBadArrayRank(ConstantDescs.CD_int);
             testBadArrayRank(ConstantDescs.CD_String);
@@ -275,7 +271,7 @@ public class ClassDescTest extends SymbolicDescTest {
         }
         try {
             ConstantDescs.CD_void.arrayType();
-            fail("Should throw IAE");
+            Assertions.fail("Should throw IAE");
         } catch (IllegalArgumentException iae) {
             // Expected
         }
@@ -291,7 +287,7 @@ public class ClassDescTest extends SymbolicDescTest {
         for (String d : badDescriptors) {
             try {
                 ClassDesc constant = ClassDesc.ofDescriptor(d);
-                fail(d);
+                Assertions.fail(d);
             }
             catch (IllegalArgumentException e) {
                 // good
@@ -303,7 +299,7 @@ public class ClassDescTest extends SymbolicDescTest {
         for (String d : badBinaryNames) {
             try {
                 ClassDesc constant = ClassDesc.of(d);
-                fail(d);
+                Assertions.fail(d);
             } catch (IllegalArgumentException e) {
                 // good
             }
@@ -314,7 +310,7 @@ public class ClassDescTest extends SymbolicDescTest {
         for (String d : badInternalNames) {
             try {
                 ClassDesc constant = ClassDesc.ofInternalName(d);
-                fail(d);
+                Assertions.fail(d);
             } catch (IllegalArgumentException e) {
                 // good
             }
@@ -329,21 +325,21 @@ public class ClassDescTest extends SymbolicDescTest {
         ClassDesc stringArrDesc = stringDesc.arrayType(255);
         try {
             ClassDesc arrGreaterThan255 = stringArrDesc.arrayType();
-            fail("can't create an array type descriptor with more than 255 dimensions");
+            Assertions.fail("can't create an array type descriptor with more than 255 dimensions");
         } catch (IllegalStateException e) {
             // good
         }
         String descWith255ArrayDims = new String(new char[255]).replace('\0', '[');
         try {
             ClassDesc arrGreaterThan255 = ClassDesc.ofDescriptor(descWith255ArrayDims + "[Ljava/lang/String;");
-            fail("can't create an array type descriptor with more than 255 dimensions");
+            Assertions.fail("can't create an array type descriptor with more than 255 dimensions");
         } catch (IllegalArgumentException e) {
             // good
         }
         try {
             ClassDesc arrWith255Dims = ClassDesc.ofDescriptor(descWith255ArrayDims + "Ljava/lang/String;");
             arrWith255Dims.arrayType(1);
-            fail("can't create an array type descriptor with more than 255 dimensions");
+            Assertions.fail("can't create an array type descriptor with more than 255 dimensions");
         } catch (IllegalArgumentException e) {
             // good
         }
@@ -352,7 +348,7 @@ public class ClassDescTest extends SymbolicDescTest {
     private void testBadNestedClasses(ClassDesc cr, String firstNestedName, String... moreNestedNames) {
         try {
             cr.nested(firstNestedName, moreNestedNames);
-            fail("");
+            Assertions.fail("");
         } catch (IllegalStateException e) {
             // good
         }
@@ -361,24 +357,24 @@ public class ClassDescTest extends SymbolicDescTest {
     @org.junit.jupiter.api.Test
     public void testLangClasses() {
         Double d = 1.0;
-        assertEquals(d.resolveConstantDesc(LOOKUP), d);
-        assertEquals(d.describeConstable().get(), d);
+        ValueAssertions.assertValueEquals(d.resolveConstantDesc(LOOKUP), d);
+        ValueAssertions.assertValueEquals(d.describeConstable().get(), d);
 
         Integer i = 1;
-        assertEquals(i.resolveConstantDesc(LOOKUP), i);
-        assertEquals(i.describeConstable().get(), i);
+        ValueAssertions.assertValueEquals(i.resolveConstantDesc(LOOKUP), i);
+        ValueAssertions.assertValueEquals(i.describeConstable().get(), i);
 
         Float f = 1.0f;
-        assertEquals(f.resolveConstantDesc(LOOKUP), f);
-        assertEquals(f.describeConstable().get(), f);
+        ValueAssertions.assertValueEquals(f.resolveConstantDesc(LOOKUP), f);
+        ValueAssertions.assertValueEquals(f.describeConstable().get(), f);
 
         Long l = 1L;
-        assertEquals(l.resolveConstantDesc(LOOKUP), l);
-        assertEquals(l.describeConstable().get(), l);
+        ValueAssertions.assertValueEquals(l.resolveConstantDesc(LOOKUP), l);
+        ValueAssertions.assertValueEquals(l.describeConstable().get(), l);
 
         String s = "";
-        assertEquals(s.resolveConstantDesc(LOOKUP), s);
-        assertEquals(s.describeConstable().get(), s);
+        ValueAssertions.assertValueEquals(s.resolveConstantDesc(LOOKUP), s);
+        ValueAssertions.assertValueEquals(s.describeConstable().get(), s);
     }
 
     @org.junit.jupiter.api.Test
@@ -386,21 +382,21 @@ public class ClassDescTest extends SymbolicDescTest {
         ClassDesc cd = ClassDesc.of("Bar");
         try {
             cd.nested(null);
-            fail("");
+            Assertions.fail("");
         } catch (NullPointerException e) {
             // good
         }
 
         try {
             cd.nested("good", null);
-            fail("");
+            Assertions.fail("");
         } catch (NullPointerException e) {
             // good
         }
 
         try {
             cd.nested("good", "goodToo", null);
-            fail("");
+            Assertions.fail("");
         } catch (NullPointerException e) {
             // good
         }

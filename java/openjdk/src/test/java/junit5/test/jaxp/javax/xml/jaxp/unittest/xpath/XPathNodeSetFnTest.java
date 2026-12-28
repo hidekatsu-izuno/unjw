@@ -22,9 +22,10 @@
  */
 package xpath;
 
-import org.testng.Assert;
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
 
@@ -208,10 +209,10 @@ public class XPathNodeSetFnTest extends XPathTestBase {
         Node node = xPath.evaluateExpression(exp, doc, Node.class);
         Node node2 = (Node) xPath.evaluate(exp, doc, XPathConstants.NODE);
 
-        Assert.assertEquals(node.getNodeName() + "_" +
+        ValueAssertions.assertValueEquals(node.getNodeName() + "_" +
                         node.getAttributes().item(0).getNodeValue()
                 , expected);
-        Assert.assertEquals(node2, node);
+        ValueAssertions.assertValueEquals(node2, node);
     }
 
     /**
@@ -230,8 +231,8 @@ public class XPathNodeSetFnTest extends XPathTestBase {
         double num = xPath.evaluateExpression(exp, doc, Double.class);
         double num2 = (double) xPath.evaluate(exp, doc, XPathConstants.NUMBER);
 
-        Assert.assertEquals(num, expected);
-        Assert.assertEquals(num2, num);
+        ValueAssertions.assertValueEquals(num, expected);
+        ValueAssertions.assertValueEquals(num2, num);
     }
 
     /**
@@ -250,10 +251,10 @@ public class XPathNodeSetFnTest extends XPathTestBase {
         Node node = xPath.evaluateExpression(exp, doc, Node.class);
         Node node2 = (Node) xPath.evaluate(exp, doc, XPathConstants.NODE);
 
-        Assert.assertEquals(node.getNodeName() + "_" +
+        ValueAssertions.assertValueEquals(node.getNodeName() + "_" +
                         node.getAttributes().item(0).getNodeValue()
                 , expected);
-        Assert.assertEquals(node2, node);
+        ValueAssertions.assertValueEquals(node2, node);
     }
 
     /**
@@ -272,8 +273,8 @@ public class XPathNodeSetFnTest extends XPathTestBase {
         String s = xPath.evaluateExpression(exp, doc, String.class);
         String s2 = (String) xPath.evaluate(exp, doc, XPathConstants.STRING);
 
-        Assert.assertEquals(s, expected);
-        Assert.assertEquals(s2, s);
+        ValueAssertions.assertValueEquals(s, expected);
+        ValueAssertions.assertValueEquals(s2, s);
     }
 
     /**
@@ -284,7 +285,7 @@ public class XPathNodeSetFnTest extends XPathTestBase {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getExceptionExp")
     void testExceptionOnEval(String exp) {
-        Assert.assertThrows(XPathExpressionException.class, () -> testEval(doc,
+        Assertions.assertThrows(XPathExpressionException.class, () -> testEval(doc,
                 exp));
     }
 }

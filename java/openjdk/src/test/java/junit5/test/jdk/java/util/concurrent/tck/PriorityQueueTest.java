@@ -33,6 +33,8 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
@@ -41,34 +43,34 @@ import java.util.NoSuchElementException;
 import java.util.PriorityQueue;
 import java.util.Queue;
 
-import junit.framework.Test;
 
 public class PriorityQueueTest extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
+    static class Implementation implements CollectionImplementation {
+        public Class<?> klazz() { return PriorityQueue.class; }
+        public Collection emptyCollection() { return new PriorityQueue(); }
+        public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
+        public boolean isConcurrent() { return false; }
+        public boolean permitsNulls() { return false; }
     }
-    public static Test suite() {
-        class Implementation implements CollectionImplementation {
-            public Class<?> klazz() { return PriorityQueue.class; }
-            public Collection emptyCollection() { return new PriorityQueue(); }
-            public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
-            public boolean isConcurrent() { return false; }
-            public boolean permitsNulls() { return false; }
+    static class ComparatorImplementation implements CollectionImplementation {
+        public Class<?> klazz() { return PriorityQueue.class; }
+        @SuppressWarnings("unchecked")
+        public Collection emptyCollection() {
+            return new PriorityQueue(new MyReverseComparator());
         }
-        class ComparatorImplementation implements CollectionImplementation {
-            public Class<?> klazz() { return PriorityQueue.class; }
-            @SuppressWarnings("unchecked")
-            public Collection emptyCollection() {
-                return new PriorityQueue(new MyReverseComparator());
-            }
-            public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
-            public boolean isConcurrent() { return false; }
-            public boolean permitsNulls() { return false; }
-        }
-        return newTestSuite(
-            PriorityQueueTest.class,
-            CollectionTest.testSuite(new Implementation()),
-            CollectionTest.testSuite(new ComparatorImplementation()));
+        public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
+        public boolean isConcurrent() { return false; }
+        public boolean permitsNulls() { return false; }
+    }
+
+    @org.junit.jupiter.api.Nested
+    class ImplementationContract extends Collection8Test {
+        ImplementationContract() { super(new Implementation()); }
+    }
+
+    @org.junit.jupiter.api.Nested
+    class ComparatorImplementationContract extends Collection8Test {
+        ComparatorImplementationContract() { super(new ComparatorImplementation()); }
     }
 
     static class MyReverseComparator implements Comparator, java.io.Serializable {

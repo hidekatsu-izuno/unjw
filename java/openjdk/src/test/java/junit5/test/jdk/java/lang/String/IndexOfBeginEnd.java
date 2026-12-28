@@ -24,8 +24,6 @@
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
 
 /*
  * @test
@@ -376,7 +374,7 @@ public class IndexOfBeginEnd {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("results")
     public void testIndexOf(String str, int ch, int from, int to, int expected) {
-        assertEquals(str.indexOf(ch, from, to), expected,
+        openjdk.ValueAssertions.assertValueEquals(str.indexOf(ch, from, to), expected,
                 String.format("testing String(%s).indexOf(%d,%d,%d)",
                         escapeNonASCIIs(str), ch, from, to));
     }
@@ -384,14 +382,14 @@ public class IndexOfBeginEnd {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("exceptions")
     public void testIndexOf(String str, int ch, int from, int to) {
-        assertThrows(StringIndexOutOfBoundsException.class,
+        org.junit.jupiter.api.Assertions.assertThrows(StringIndexOutOfBoundsException.class,
                 () -> str.indexOf(ch, from, to));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("resultsStr")
     public void testIndexOf(String str, String sub, int from, int to, int expected) {
-        assertEquals(str.indexOf(sub, from, to), expected,
+        openjdk.ValueAssertions.assertValueEquals(str.indexOf(sub, from, to), expected,
                 String.format("testing String(%s).indexOf(%s,%d,%d)",
                         escapeNonASCIIs(str), escapeNonASCIIs(sub), from, to));
     }
@@ -399,7 +397,7 @@ public class IndexOfBeginEnd {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("exceptionsStr")
     public void testIndexOf(String str, String sub, int from, int to) {
-        assertThrows(StringIndexOutOfBoundsException.class,
+        org.junit.jupiter.api.Assertions.assertThrows(StringIndexOutOfBoundsException.class,
                 () -> str.indexOf(sub, from, to));
     }
 

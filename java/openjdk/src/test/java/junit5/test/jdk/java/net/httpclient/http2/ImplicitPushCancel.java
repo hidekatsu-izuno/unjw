@@ -31,6 +31,7 @@
  *      ImplicitPushCancel
  */
 
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -55,7 +56,6 @@ import jdk.httpclient.test.lib.http2.Http2Handler;
 
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ImplicitPushCancel {
@@ -94,7 +94,7 @@ public class ImplicitPushCancel {
     }
 
     static final <T> HttpResponse<T> assert200ResponseCode(HttpResponse<T> response) {
-        assertEquals(response.statusCode(), 200);
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
         return response;
     }
 
@@ -129,11 +129,11 @@ public class ImplicitPushCancel {
         promises.entrySet().stream().forEach(entry -> {
             HttpRequest request = entry.getKey();
             HttpResponse<String> response = entry.getValue().join();
-            assertEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
             if (PUSH_PROMISES.containsKey(request.uri().getPath())) {
-                assertEquals(response.body(), PUSH_PROMISES.get(request.uri().getPath()));
+                ValueAssertions.assertValueEquals(response.body(), PUSH_PROMISES.get(request.uri().getPath()));
             } else {
-                assertEquals(response.body(), MAIN_RESPONSE_BODY);
+                ValueAssertions.assertValueEquals(response.body(), MAIN_RESPONSE_BODY);
             }
 
         } );

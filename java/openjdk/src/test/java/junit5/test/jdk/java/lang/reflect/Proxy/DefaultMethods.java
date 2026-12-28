@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.InvocationTargetException;
@@ -30,7 +32,6 @@ import java.util.Arrays;
 
 
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -98,10 +99,10 @@ public class DefaultMethods {
 
     private static Method findDefaultMethod(Class<?> refc, Method m) {
         try {
-            assertTrue(refc.isInterface());
+            Assertions.assertTrue(refc.isInterface());
 
             Method method = refc.getMethod(m.getName(), m.getParameterTypes());
-            assertTrue(method.isDefault());
+            Assertions.assertTrue(method.isDefault());
             return method;
         } catch (NoSuchMethodException e) {
             throw new RuntimeException(e);
@@ -116,7 +117,7 @@ public class DefaultMethods {
                     return InvocationHandler.invokeDefault(o, findDefaultMethod(I2.class, method), params);
                 });
         I1 i1 = (I1) proxy;
-        assertEquals(i1.m(), 20);
+        ValueAssertions.assertValueEquals(i1.m(), 20);
     }
 
     // a default method is declared in one of the proxy interfaces
@@ -141,8 +142,8 @@ public class DefaultMethods {
             System.out.format("invoking %s with parameters: %s%n", method, Arrays.toString(params));
             switch (method.getName()) {
                 case "m":
-                    assertTrue(method.isDefault() == isDefault);
-                    assertTrue(Arrays.stream(proxy.getClass().getInterfaces())
+                    Assertions.assertTrue(method.isDefault() == isDefault);
+                    Assertions.assertTrue(Arrays.stream(proxy.getClass().getInterfaces())
                                      .anyMatch(intf -> method.getDeclaringClass() == intf),
                                Arrays.toString(proxy.getClass().getInterfaces()));
                     if (method.isDefault()) {
@@ -158,7 +159,7 @@ public class DefaultMethods {
         Object proxy = Proxy.newProxyInstance(DefaultMethods.class.getClassLoader(), intfs, ih);
         Method m = proxy.getClass().getMethod("m");
         int result = (int)m.invoke(proxy);
-        assertEquals(result, expected);
+        ValueAssertions.assertValueEquals(result, expected);
     }
 
     // a default method may be declared in a proxy interface or
@@ -196,7 +197,7 @@ public class DefaultMethods {
         final InvocationHandler ih = (proxy, method, params) -> {
             switch (method.getName()) {
                 case "m":
-                    assertTrue(method.isDefault());
+                    Assertions.assertTrue(method.isDefault());
                     return InvocationHandler.invokeDefault(proxy, findDefaultMethod(proxyInterface, method), params);
                 default:
                     throw new UnsupportedOperationException(method.toString());
@@ -206,21 +207,21 @@ public class DefaultMethods {
         Object proxy = Proxy.newProxyInstance(loader, intfs, ih);
         if (proxyInterface == I1.class) {
             I1 i1 = (I1) proxy;
-            assertEquals(i1.m(), expected);
+            ValueAssertions.assertValueEquals(i1.m(), expected);
         } else if (proxyInterface == I2.class) {
             I2 i2 = (I2) proxy;
-            assertEquals(i2.m(), expected);
+            ValueAssertions.assertValueEquals(i2.m(), expected);
         } else if (proxyInterface == I3.class) {
             I3 i3 = (I3) proxy;
-            assertEquals(i3.m(), expected);
+            ValueAssertions.assertValueEquals(i3.m(), expected);
         } else if (proxyInterface == I4.class) {
             I4 i4 = (I4) proxy;
-            assertEquals(i4.m(), expected);
+            ValueAssertions.assertValueEquals(i4.m(), expected);
         } else {
             throw new UnsupportedOperationException(proxyInterface.toString());
         }
         // invoke via InvocationHandler.invokeDefaultMethod directly
-        assertEquals(InvocationHandler.invokeDefault(proxy, proxyInterface.getMethod("m")), expected);
+        ValueAssertions.assertValueEquals(InvocationHandler.invokeDefault(proxy, proxyInterface.getMethod("m")), expected);
     }
 
     // invoke I12 default methods with parameters and var args
@@ -231,7 +232,7 @@ public class DefaultMethods {
             switch (method.getName()) {
                 case "sum":
                 case "concat":
-                    assertTrue(method.isDefault());
+                    Assertions.assertTrue(method.isDefault());
                     return InvocationHandler.invokeDefault(proxy, method, params);
                 default:
                     throw new UnsupportedOperationException(method.toString());
@@ -239,11 +240,11 @@ public class DefaultMethods {
         };
         ClassLoader loader = DefaultMethods.class.getClassLoader();
         I12 i12 = (I12) Proxy.newProxyInstance(loader, new Class<?>[] { I12.class }, ih);
-        assertEquals(i12.sum(1, 2), 3);
-        assertEquals(i12.concat(1, 2, 3, 4), new Object[]{1, 2, 3, 4});
+        ValueAssertions.assertValueEquals(i12.sum(1, 2), 3);
+        ValueAssertions.assertValueEquals(i12.concat(1, 2, 3, 4), new Object[]{1, 2, 3, 4});
         Method m = I12.class.getMethod("concat", Object.class, Object[].class);
-        assertTrue(m.isDefault());
-        assertEquals(InvocationHandler.invokeDefault(i12, m, 100, new Object[] {"foo", true, "bar"}),
+        Assertions.assertTrue(m.isDefault());
+        ValueAssertions.assertValueEquals(InvocationHandler.invokeDefault(i12, m, 100, new Object[] {"foo", true, "bar"}),
                      new Object[] {100, "foo", true, "bar"});
     }
 
@@ -253,14 +254,14 @@ public class DefaultMethods {
         ClassLoader loader = DefaultMethods.class.getClassLoader();
         Object proxy = Proxy.newProxyInstance(loader, new Class<?>[]{I4.class}, HANDLER);
         Method m1 = I4.class.getMethod("m");
-        assertTrue(m1.getDeclaringClass() == I4.class);
-        assertTrue(m1.isDefault());
+        Assertions.assertTrue(m1.getDeclaringClass() == I4.class);
+        Assertions.assertTrue(m1.isDefault());
         InvocationHandler.invokeDefault(proxy, m1);
         InvocationHandler.invokeDefault(proxy, m1, new Object[0]);
 
         Method m2 = I4.class.getMethod("mix", int.class, String.class);
-        assertTrue(m1.getDeclaringClass() == I4.class);
-        assertTrue(m1.isDefault());
+        Assertions.assertTrue(m1.getDeclaringClass() == I4.class);
+        Assertions.assertTrue(m1.isDefault());
         InvocationHandler.invokeDefault(proxy, m2, Integer.valueOf(100), "foo");
     }
 
@@ -269,9 +270,9 @@ public class DefaultMethods {
         ClassLoader loader = DefaultMethods.class.getClassLoader();
         I3 proxy = (I3)Proxy.newProxyInstance(loader, new Class<?>[]{I3.class}, HANDLER);
         Method m = I3.class.getMethod("m3", String[].class);
-        assertTrue(m.isVarArgs() && m.isDefault());
-        assertEquals(proxy.m3("a", "b", "cde"), 5);
-        assertEquals(InvocationHandler.invokeDefault(proxy, m, (Object)new String[] { "a", "bc" }), 3);
+        Assertions.assertTrue(m.isVarArgs() && m.isDefault());
+        ValueAssertions.assertValueEquals(proxy.m3("a", "b", "cde"), 5);
+        ValueAssertions.assertValueEquals(InvocationHandler.invokeDefault(proxy, m, (Object)new String[] { "a", "bc" }), 3);
     }
 
     /*
@@ -279,12 +280,12 @@ public class DefaultMethods {
      */
     @org.junit.jupiter.api.Test
     public void invokeAbstractMethod() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ClassLoader loader = DefaultMethods.class.getClassLoader();
             I12 proxy = (I12) Proxy.newProxyInstance(loader, new Class<?>[]{I12.class}, HANDLER);
             Method method = I12.class.getMethod("m");
-            assertTrue(method.getDeclaringClass() == I12.class);
-            assertFalse(method.isDefault());
+            Assertions.assertTrue(method.getDeclaringClass() == I12.class);
+            Assertions.assertFalse(method.isDefault());
             proxy.m();
         });
     }
@@ -294,11 +295,11 @@ public class DefaultMethods {
      */
     @org.junit.jupiter.api.Test
     public void invokeNonProxyMethod() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ClassLoader loader = DefaultMethods.class.getClassLoader();
             I3 proxy = (I3) Proxy.newProxyInstance(loader, new Class<?>[]{I3.class}, HANDLER);
             Method m = I4.class.getMethod("mix", int.class, String.class);
-            assertTrue(m.isDefault());
+            Assertions.assertTrue(m.isDefault());
             InvocationHandler.invokeDefault(proxy, m);
         });
     }
@@ -326,7 +327,7 @@ public class DefaultMethods {
     @org.junit.jupiter.params.provider.MethodSource("negativeCases")
     public void testNegativeCase(Class<?>[] interfaces, Class<?> defc, String name)
             throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ClassLoader loader = DefaultMethods.class.getClassLoader();
             Object proxy = Proxy.newProxyInstance(loader, interfaces, HANDLER);
             try {
@@ -355,11 +356,11 @@ public class DefaultMethods {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("illegalArguments")
     public void testIllegalArgument(Object[] args) throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ClassLoader loader = DefaultMethods.class.getClassLoader();
             I4 proxy = (I4)Proxy.newProxyInstance(loader, new Class<?>[]{I4.class}, HANDLER);
             Method m = I4.class.getMethod("mix", int.class, String.class);
-            assertTrue(m.isDefault());
+            Assertions.assertTrue(m.isDefault());
             if (args.length == 0) {
                 // substitute empty args with null since @DataProvider doesn't allow null array
                 args = null;
@@ -389,7 +390,7 @@ public class DefaultMethods {
         try {
             InvocationHandler.invokeDefault(proxy, m, exception);
         } catch (Throwable e) {
-            assertEquals(e, exception);
+            ValueAssertions.assertValueEquals(e, exception);
         }
     }
 

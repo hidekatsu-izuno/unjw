@@ -23,10 +23,10 @@
 
 package sax;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.Enumeration;
 
-import org.testng.Assert;
-import org.testng.AssertJUnit;
 
 import org.xml.sax.helpers.NamespaceSupport;
 
@@ -48,14 +48,14 @@ public class NSSupportTest {
 
         String[] parts = new String[3];
         nssupport.processName("dc:name1", parts, false);
-        Assert.assertTrue(parts[0].equals("http://www.purl.org/dc"));
-        Assert.assertTrue(parts[1].equals("name1"));
-        Assert.assertTrue(parts[2].equals("dc:name1"));
+        Assertions.assertTrue(parts[0].equals("http://www.purl.org/dc"));
+        Assertions.assertTrue(parts[1].equals("name1"));
+        Assertions.assertTrue(parts[2].equals("dc:name1"));
 
         nssupport.processName("name2", parts, false);
-        Assert.assertTrue(parts[0].equals("http://www.java.com"));
-        Assert.assertTrue(parts[1].equals("name2"));
-        Assert.assertTrue(parts[2].equals("name2"));
+        Assertions.assertTrue(parts[0].equals("http://www.java.com"));
+        Assertions.assertTrue(parts[1].equals("name2"));
+        Assertions.assertTrue(parts[2].equals("name2"));
     }
 
     @org.junit.jupiter.api.Test
@@ -64,30 +64,30 @@ public class NSSupportTest {
         NamespaceSupport nssupport = new NamespaceSupport();
 
         nssupport.pushContext();
-        Assert.assertFalse(nssupport.isNamespaceDeclUris());
+        Assertions.assertFalse(nssupport.isNamespaceDeclUris());
         nssupport.declarePrefix("xmlns", "");
         nssupport.processName("xmlns:name", parts, true);
-        Assert.assertNull(parts[0]);
-        Assert.assertNull(parts[1]);
-        Assert.assertNull(parts[2]);
+        Assertions.assertNull(parts[0]);
+        Assertions.assertNull(parts[1]);
+        Assertions.assertNull(parts[2]);
 
         nssupport.reset();
 
         nssupport.setNamespaceDeclUris(true);
         nssupport.declarePrefix("xmlns", "");
         nssupport.processName("xmlns:name", parts, true);
-        Assert.assertTrue(parts[0].equals(NamespaceSupport.NSDECL));
-        Assert.assertTrue(parts[1].equals("name"));
-        Assert.assertTrue(parts[2].equals("xmlns:name"));
+        Assertions.assertTrue(parts[0].equals(NamespaceSupport.NSDECL));
+        Assertions.assertTrue(parts[1].equals("name"));
+        Assertions.assertTrue(parts[2].equals("xmlns:name"));
 
         nssupport.reset();
 
         nssupport.setNamespaceDeclUris(true);
         nssupport.declarePrefix("xml", "");
         nssupport.processName("xml:name", parts, true);
-        Assert.assertTrue(parts[0].equals(NamespaceSupport.XMLNS));
-        Assert.assertTrue(parts[1].equals("name"));
-        Assert.assertTrue(parts[2].equals("xml:name"));
+        Assertions.assertTrue(parts[0].equals(NamespaceSupport.XMLNS));
+        Assertions.assertTrue(parts[1].equals("name"));
+        Assertions.assertTrue(parts[2].equals("xml:name"));
 
     }
 
@@ -98,14 +98,14 @@ public class NSSupportTest {
 
         nssupport.pushContext();
         nssupport.declarePrefix("dc", "http://www.purl.org/dc");
-        Assert.assertEquals(nssupport.getPrefix("http://www.purl.org/dc"), "dc");
+        ValueAssertions.assertValueEquals(nssupport.getPrefix("http://www.purl.org/dc"), "dc");
 
         nssupport.popContext();
-        Assert.assertNull(nssupport.getPrefix("http://www.purl.org/dc"));
+        Assertions.assertNull(nssupport.getPrefix("http://www.purl.org/dc"));
         nssupport.processName("dc:name1", parts, false);
-        Assert.assertNull(parts[0]);
-        Assert.assertNull(parts[1]);
-        Assert.assertNull(parts[2]);
+        Assertions.assertNull(parts[0]);
+        Assertions.assertNull(parts[1]);
+        Assertions.assertNull(parts[2]);
     }
 
     @org.junit.jupiter.api.Test
@@ -137,8 +137,8 @@ public class NSSupportTest {
                 hasdcnew = true;
             }
         }
-        AssertJUnit.assertTrue(hasdcnew && hasdc1 && hasdc2);
-        AssertJUnit.assertFalse(hasdc);
+        org.junit.jupiter.api.Assertions.assertTrue(hasdcnew && hasdc1 && hasdc2);
+        org.junit.jupiter.api.Assertions.assertFalse(hasdc);
     }
 
     @org.junit.jupiter.api.Test
@@ -170,7 +170,7 @@ public class NSSupportTest {
                 hasdcnew = true;
             }
         }
-        AssertJUnit.assertTrue(hasdcnew && hasdc1 && hasdc2 && hasdc);
+        org.junit.jupiter.api.Assertions.assertTrue(hasdcnew && hasdc1 && hasdc2 && hasdc);
     }
 
     @org.junit.jupiter.api.Test
@@ -202,9 +202,9 @@ public class NSSupportTest {
                 hasdcnew = true;
             }
         }
-        AssertJUnit.assertTrue(hasdc1 && hasdc);
-        AssertJUnit.assertFalse(hasdc2);
-        AssertJUnit.assertFalse(hasdcnew);
+        org.junit.jupiter.api.Assertions.assertTrue(hasdc1 && hasdc);
+        org.junit.jupiter.api.Assertions.assertFalse(hasdc2);
+        org.junit.jupiter.api.Assertions.assertFalse(hasdcnew);
     }
 
     @org.junit.jupiter.api.Test
@@ -219,13 +219,13 @@ public class NSSupportTest {
         nssupport.declarePrefix("dc2", "http://www.purl.org/dc2");
         nssupport.declarePrefix("dcnew", "http://www.purl.org/dcnew");
 
-        AssertJUnit.assertTrue(nssupport.getURI("dc").equals("http://www.purl.org/dc"));
-        AssertJUnit.assertTrue(nssupport.getURI("dc1").equals("http://www.purl.org/dc"));
-        AssertJUnit.assertTrue(nssupport.getURI("dc2").equals("http://www.purl.org/dc2"));
-        AssertJUnit.assertTrue(nssupport.getURI("dcnew").equals("http://www.purl.org/dcnew"));
+        org.junit.jupiter.api.Assertions.assertTrue(nssupport.getURI("dc").equals("http://www.purl.org/dc"));
+        org.junit.jupiter.api.Assertions.assertTrue(nssupport.getURI("dc1").equals("http://www.purl.org/dc"));
+        org.junit.jupiter.api.Assertions.assertTrue(nssupport.getURI("dc2").equals("http://www.purl.org/dc2"));
+        org.junit.jupiter.api.Assertions.assertTrue(nssupport.getURI("dcnew").equals("http://www.purl.org/dcnew"));
 
         // Negative test
-        Assert.assertNull(nssupport.getURI("wrong_prefix"));
-        Assert.assertNull(nssupport.getURI(""));
+        Assertions.assertNull(nssupport.getURI("wrong_prefix"));
+        Assertions.assertNull(nssupport.getURI(""));
     }
 }

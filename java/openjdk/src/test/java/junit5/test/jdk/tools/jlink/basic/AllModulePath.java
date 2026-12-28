@@ -21,9 +21,9 @@
  * questions.
  */
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -144,7 +144,7 @@ public class AllModulePath {
         JlinkOutput allOut = createImage(targetPath, allArgs, false /* success */);
         String actual = allOut.stdout.trim();
         String expected = "Error: --limit-modules not allowed with --add-modules ALL-MODULE-PATH";
-        assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
     }
 
 
@@ -181,7 +181,7 @@ public class AllModulePath {
                                        "--output", targetPath.toString());
         JlinkOutput allOut = createImage(targetPath, allArgs, false /* expect failure */);
         String expected = "Error: --module-path option must be specified with --add-modules ALL-MODULE-PATH";
-        assertEquals(allOut.stdout.trim(), expected);
+        ValueAssertions.assertValueEquals(allOut.stdout.trim(), expected);
     }
 
     /*
@@ -204,8 +204,8 @@ public class AllModulePath {
 
         JlinkOutput allOut = createImage(targetPath, allArgs, false /* expect failure */);
         String actual = allOut.stdout.trim();
-        assertTrue(actual.startsWith("Error: No module found in module path"));
-        assertTrue(actual.contains(strNotExists));
+        Assertions.assertTrue(actual.startsWith("Error: No module found in module path"));
+        Assertions.assertTrue(actual.contains(strNotExists));
     }
 
     /*
@@ -246,7 +246,7 @@ public class AllModulePath {
         int rc = JLINK_TOOL.run(out, err, args.toArray(String[]::new));
         String stdOut = new String(baos.toByteArray());
         String stdErr = new String(berrOs.toByteArray());
-        assertEquals(rc == 0, success, String.format("Output was: %nstdout: %s%nstderr: %s%n", stdOut, stdErr));
+        ValueAssertions.assertValueEquals(rc == 0, success, String.format("Output was: %nstdout: %s%nstderr: %s%n", stdOut, stdErr));
         return new JlinkOutput(stdErr, stdOut);
     }
 

@@ -28,13 +28,13 @@
  * @run testng ProcessReaperCCL
  */
 
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
-import org.testng.Assert;
 
 
 
@@ -53,12 +53,12 @@ public class ProcessReaperCCL {
         Process p = pb.start();
         CompletableFuture<Process> cf = p.onExit();
         int exitValue = cf.get().exitValue();
-        Assert.assertEquals(exitValue, 0, "error exit value");
+        ValueAssertions.assertValueEquals(exitValue, 0, "error exit value");
 
         // Verify all "Process Reaper" threads have a null CCL
         for (Thread th : Thread.getAllStackTraces().keySet()) {
             if (th.getName().startsWith("process reaper")) {
-                Assert.assertEquals(th.getContextClassLoader(), null, "CCL not null");
+                ValueAssertions.assertValueEquals(th.getContextClassLoader(), null, "CCL not null");
             }
         }
     }

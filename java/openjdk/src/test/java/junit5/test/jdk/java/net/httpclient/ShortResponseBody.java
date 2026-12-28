@@ -22,6 +22,8 @@
  */
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -45,8 +47,6 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import jdk.test.lib.net.SimpleSSLContext;
-import org.testng.ITestContext;
-import org.testng.ITestResult;
 import org.opentest4j.TestAbortedException;
 
 
@@ -64,9 +64,6 @@ import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.net.http.HttpResponse.BodyHandlers.ofString;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.util.stream.Collectors.toList;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public abstract class ShortResponseBody {
@@ -115,14 +112,20 @@ public abstract class ShortResponseBody {
         var skip = skiptests.get();
         if (skip != null) throw skip;
     }
-    static String name(ITestResult result) {
-        var params = result.getParameters();
-        return result.getName()
-                + (params == null ? "()" : Arrays.toString(result.getParameters()));
-    }
+    private static final java.util.concurrent.ConcurrentMap<String, Throwable> jupiterFailures =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    @org.junit.jupiter.api.extension.RegisterExtension
+    static final org.junit.jupiter.api.extension.TestWatcher failureLog =
+            new org.junit.jupiter.api.extension.TestWatcher() {
+                @Override
+                public void testFailed(org.junit.jupiter.api.extension.ExtensionContext test, Throwable cause) {
+                    jupiterFailures.put(test.getUniqueId(), cause);
+                }
+            };
 
     @org.junit.jupiter.api.BeforeEach
-    void beforeMethod(ITestContext context) {
+    void beforeMethod() {
         if (client == null || numberOfRequests == REQUESTS_PER_CLIENT) {
             numberOfRequests = 0;
             out.println("--- new client");
@@ -135,7 +138,7 @@ public abstract class ShortResponseBody {
             }
         }
         numberOfRequests++;
-        if (context.getFailedTests().size() > 0) {
+        if (!jupiterFailures.isEmpty()) {
             if (skiptests.get() == null) {
                 TestAbortedException skip = new TestAbortedException("some tests failed");
                 skip.setStackTrace(new StackTraceElement[0]);
@@ -145,11 +148,10 @@ public abstract class ShortResponseBody {
     }
 
     @org.junit.jupiter.api.AfterAll
-    static final void printFailedTests(ITestContext context) {
+    static final void printFailedTests() {
         out.println("\n=========================\n");
         try {
-            var FAILURES = context.getFailedTests().getAllResults().stream()
-                    .collect(Collectors.toMap(r -> name(r), ITestResult::getThrowable));
+            var FAILURES = jupiterFailures;
 
             if (FAILURES.isEmpty()) return;
             out.println("Failed tests: ");
@@ -184,10 +186,10 @@ public abstract class ShortResponseBody {
         out.println("Request: " + request);
         HttpResponse<String> response = client.send(request, ofString());
         String body = response.body();
-        assertEquals(body, EXPECTED_RESPONSE_BODY);
+        ValueAssertions.assertValueEquals(body, EXPECTED_RESPONSE_BODY);
         client.sendAsync(request, ofString())
                 .thenApply(resp -> resp.body())
-                .thenAccept(b -> assertEquals(b, EXPECTED_RESPONSE_BODY))
+                .thenAccept(b -> ValueAssertions.assertValueEquals(b, EXPECTED_RESPONSE_BODY))
                 .join();
     }
 
@@ -207,12 +209,12 @@ public abstract class ShortResponseBody {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url)).build();
         out.println("Request: " + request);
         HttpResponse<String> response = client.send(request, ofString());
-        assertEquals(response.statusCode(), 400);
-        assertEquals(response.body(), "");
+        ValueAssertions.assertValueEquals(response.statusCode(), 400);
+        ValueAssertions.assertValueEquals(response.body(), "");
     }
 
     
-    public Object[][] variants(ITestContext context) {
+    public Object[][] variants() {
         String[][] cases = new String[][] {
             // The length query string is the total number of bytes in the reply,
             // including headers, before the server closes the connection. The
@@ -271,7 +273,7 @@ public abstract class ShortResponseBody {
             { httpsURIClsImed, "no bytes"},
         };
 
-        if (context.getFailedTests().size() > 0) {
+        if (!jupiterFailures.isEmpty()) {
             // Shorten the log output by preventing useless
             // skip traces to be printed for subsequent methods
             // if one of the previous @Test method has failed.
@@ -353,7 +355,7 @@ public abstract class ShortResponseBody {
             out.println("Skipping expected " + t);
         } else {
             String msg = t.getMessage();
-            assertTrue(msg.contains(expected),
+            Assertions.assertTrue(msg.contains(expected),
                     "exception msg:[" + msg + "]");
         }
     }
@@ -365,7 +367,7 @@ public abstract class ShortResponseBody {
             out.println("Skipping expected " + t);
         } else {
             String msg = t.getMessage();
-            assertTrue(expected.stream().anyMatch(msg::contains),
+            Assertions.assertTrue(expected.stream().anyMatch(msg::contains),
                     "exception msg:[" + msg + "] not in " + Arrays.asList(expected));
         }
     }
@@ -380,7 +382,7 @@ public abstract class ShortResponseBody {
                 .collect(toList());
         if (list.size() != 1) {
             ioe.printStackTrace(out);
-            fail(cn + ".send method not found in stack.");
+            Assertions.fail(cn + ".send method not found in stack.");
         }
     }
 
@@ -392,7 +394,7 @@ public abstract class ShortResponseBody {
             String cn = throwable.getClass().getSimpleName();
             if (cn.equals("ConnectionExpiredException")) {
                 ioe.printStackTrace(out);
-                fail("UNEXPECTED ConnectionExpiredException in:[" + ioe + "]");
+                Assertions.fail("UNEXPECTED ConnectionExpiredException in:[" + ioe + "]");
             }
         } while ((throwable = throwable.getCause()) != null);
     }

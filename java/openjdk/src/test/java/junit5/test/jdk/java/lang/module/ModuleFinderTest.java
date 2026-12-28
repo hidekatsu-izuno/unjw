@@ -30,6 +30,8 @@
  * @summary Basic tests for java.lang.module.ModuleFinder
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.OutputStream;
 import java.lang.module.FindException;
@@ -49,7 +51,6 @@ import java.util.stream.Collectors;
 import jdk.test.lib.util.ModuleInfoWriter;
 
 
-import static org.testng.Assert.*;
 
 
 public class ModuleFinderTest {
@@ -65,17 +66,17 @@ public class ModuleFinderTest {
     public void testOfSystem() {
         ModuleFinder finder = ModuleFinder.ofSystem();
 
-        assertTrue(finder.find("java.se").isPresent());
-        assertTrue(finder.find("java.base").isPresent());
-        assertFalse(finder.find("java.rhubarb").isPresent());
+        Assertions.assertTrue(finder.find("java.se").isPresent());
+        Assertions.assertTrue(finder.find("java.base").isPresent());
+        Assertions.assertFalse(finder.find("java.rhubarb").isPresent());
 
         Set<String> names = finder.findAll().stream()
             .map(ModuleReference::descriptor)
             .map(ModuleDescriptor::name)
             .collect(Collectors.toSet());
-        assertTrue(names.contains("java.se"));
-        assertTrue(names.contains("java.base"));
-        assertFalse(names.contains("java.rhubarb"));
+        Assertions.assertTrue(names.contains("java.se"));
+        Assertions.assertTrue(names.contains("java.base"));
+        Assertions.assertFalse(names.contains("java.rhubarb"));
     }
 
 
@@ -85,8 +86,8 @@ public class ModuleFinderTest {
     @org.junit.jupiter.api.Test
     public void testOfNoEntries() {
         ModuleFinder finder = ModuleFinder.of();
-        assertTrue(finder.findAll().isEmpty());
-        assertFalse(finder.find("java.rhubarb").isPresent());
+        Assertions.assertTrue(finder.findAll().isEmpty());
+        Assertions.assertFalse(finder.find("java.rhubarb").isPresent());
     }
 
 
@@ -100,10 +101,10 @@ public class ModuleFinderTest {
         createModularJar(dir.resolve("m2.jar"), "m2");
 
         ModuleFinder finder = ModuleFinder.of(dir);
-        assertTrue(finder.findAll().size() == 2);
-        assertTrue(finder.find("m1").isPresent());
-        assertTrue(finder.find("m2").isPresent());
-        assertFalse(finder.find("java.rhubarb").isPresent());
+        Assertions.assertTrue(finder.findAll().size() == 2);
+        Assertions.assertTrue(finder.find("m1").isPresent());
+        Assertions.assertTrue(finder.find("m2").isPresent());
+        Assertions.assertFalse(finder.find("java.rhubarb").isPresent());
     }
 
 
@@ -123,20 +124,20 @@ public class ModuleFinderTest {
         createModularJar(dir2.resolve("m4.jar"), "m4");
 
         ModuleFinder finder = ModuleFinder.of(dir1, dir2);
-        assertTrue(finder.findAll().size() == 4);
-        assertTrue(finder.find("m1").isPresent());
-        assertTrue(finder.find("m2").isPresent());
-        assertTrue(finder.find("m3").isPresent());
-        assertTrue(finder.find("m4").isPresent());
-        assertFalse(finder.find("java.rhubarb").isPresent());
+        Assertions.assertTrue(finder.findAll().size() == 4);
+        Assertions.assertTrue(finder.find("m1").isPresent());
+        Assertions.assertTrue(finder.find("m2").isPresent());
+        Assertions.assertTrue(finder.find("m3").isPresent());
+        Assertions.assertTrue(finder.find("m4").isPresent());
+        Assertions.assertFalse(finder.find("java.rhubarb").isPresent());
 
         // check that m1@1.0 (and not m1@2.0) is found
         ModuleDescriptor m1 = finder.find("m1").get().descriptor();
-        assertEquals(m1.version().get().toString(), "1.0");
+        ValueAssertions.assertValueEquals(m1.version().get().toString(), "1.0");
 
         // check that m2@1.0 (and not m2@2.0) is found
         ModuleDescriptor m2 = finder.find("m2").get().descriptor();
-        assertEquals(m2.version().get().toString(), "1.0");
+        ValueAssertions.assertValueEquals(m2.version().get().toString(), "1.0");
     }
 
 
@@ -149,9 +150,9 @@ public class ModuleFinderTest {
         Path jar1 = createModularJar(dir.resolve("m1.jar"), "m1");
 
         ModuleFinder finder = ModuleFinder.of(jar1);
-        assertTrue(finder.findAll().size() == 1);
-        assertTrue(finder.find("m1").isPresent());
-        assertFalse(finder.find("java.rhubarb").isPresent());
+        Assertions.assertTrue(finder.findAll().size() == 1);
+        Assertions.assertTrue(finder.find("m1").isPresent());
+        Assertions.assertFalse(finder.find("java.rhubarb").isPresent());
     }
 
 
@@ -166,10 +167,10 @@ public class ModuleFinderTest {
         Path jar2 = createModularJar(dir.resolve("m2.jar"), "m2");
 
         ModuleFinder finder = ModuleFinder.of(jar1, jar2);
-        assertTrue(finder.findAll().size() == 2);
-        assertTrue(finder.find("m1").isPresent());
-        assertTrue(finder.find("m2").isPresent());
-        assertFalse(finder.find("java.rhubarb").isPresent());
+        Assertions.assertTrue(finder.findAll().size() == 2);
+        Assertions.assertTrue(finder.find("m1").isPresent());
+        Assertions.assertTrue(finder.find("m2").isPresent());
+        Assertions.assertFalse(finder.find("java.rhubarb").isPresent());
     }
 
 
@@ -186,15 +187,15 @@ public class ModuleFinderTest {
         Path jar4 = createModularJar(dir.resolve("m3@1.0.jar"), "m3");
 
         ModuleFinder finder = ModuleFinder.of(jar1, jar2, jar3, jar4);
-        assertTrue(finder.findAll().size() == 3);
-        assertTrue(finder.find("m1").isPresent());
-        assertTrue(finder.find("m2").isPresent());
-        assertTrue(finder.find("m3").isPresent());
-        assertFalse(finder.find("java.rhubarb").isPresent());
+        Assertions.assertTrue(finder.findAll().size() == 3);
+        Assertions.assertTrue(finder.find("m1").isPresent());
+        Assertions.assertTrue(finder.find("m2").isPresent());
+        Assertions.assertTrue(finder.find("m3").isPresent());
+        Assertions.assertFalse(finder.find("java.rhubarb").isPresent());
 
         // check that m1@1.0 (and not m1@2.0) is found
         ModuleDescriptor m1 = finder.find("m1").get().descriptor();
-        assertEquals(m1.version().get().toString(), "1.0");
+        ValueAssertions.assertValueEquals(m1.version().get().toString(), "1.0");
     }
 
 
@@ -207,9 +208,9 @@ public class ModuleFinderTest {
         Path m1_dir = createExplodedModule(dir.resolve("m1"), "m1");
 
         ModuleFinder finder = ModuleFinder.of(m1_dir);
-        assertTrue(finder.findAll().size() == 1);
-        assertTrue(finder.find("m1").isPresent());
-        assertFalse(finder.find("java.rhubarb").isPresent());
+        Assertions.assertTrue(finder.findAll().size() == 1);
+        Assertions.assertTrue(finder.find("m1").isPresent());
+        Assertions.assertFalse(finder.find("java.rhubarb").isPresent());
     }
 
 
@@ -223,10 +224,10 @@ public class ModuleFinderTest {
         Path m2_dir = createExplodedModule(dir.resolve("m2"), "m2");
 
         ModuleFinder finder = ModuleFinder.of(m1_dir, m2_dir);
-        assertTrue(finder.findAll().size() == 2);
-        assertTrue(finder.find("m1").isPresent());
-        assertTrue(finder.find("m2").isPresent());
-        assertFalse(finder.find("java.rhubarb").isPresent());
+        Assertions.assertTrue(finder.findAll().size() == 2);
+        Assertions.assertTrue(finder.find("m1").isPresent());
+        Assertions.assertTrue(finder.find("m2").isPresent());
+        Assertions.assertFalse(finder.find("java.rhubarb").isPresent());
     }
 
 
@@ -261,32 +262,32 @@ public class ModuleFinderTest {
 
         ModuleFinder finder
             = ModuleFinder.of(dir1, jar1, jar2, jar3, jar4, dir3, jar5, jar6);
-        assertTrue(finder.findAll().size() == 6);
-        assertTrue(finder.find("m1").isPresent());
-        assertTrue(finder.find("m2").isPresent());
-        assertTrue(finder.find("m3").isPresent());
-        assertTrue(finder.find("m4").isPresent());
-        assertTrue(finder.find("m5").isPresent());
-        assertTrue(finder.find("m6").isPresent());
-        assertFalse(finder.find("java.rhubarb").isPresent());
+        Assertions.assertTrue(finder.findAll().size() == 6);
+        Assertions.assertTrue(finder.find("m1").isPresent());
+        Assertions.assertTrue(finder.find("m2").isPresent());
+        Assertions.assertTrue(finder.find("m3").isPresent());
+        Assertions.assertTrue(finder.find("m4").isPresent());
+        Assertions.assertTrue(finder.find("m5").isPresent());
+        Assertions.assertTrue(finder.find("m6").isPresent());
+        Assertions.assertFalse(finder.find("java.rhubarb").isPresent());
 
         // m1 and m2 should be located in dir1
         ModuleDescriptor m1 = finder.find("m1").get().descriptor();
-        assertEquals(m1.version().get().toString(), "1.0");
+        ValueAssertions.assertValueEquals(m1.version().get().toString(), "1.0");
         ModuleDescriptor m2 = finder.find("m2").get().descriptor();
-        assertEquals(m2.version().get().toString(), "1.0");
+        ValueAssertions.assertValueEquals(m2.version().get().toString(), "1.0");
 
         // m3 and m4 should be located in JAR files
         ModuleDescriptor m3 = finder.find("m3").get().descriptor();
-        assertEquals(m3.version().get().toString(), "2.0");
+        ValueAssertions.assertValueEquals(m3.version().get().toString(), "2.0");
         ModuleDescriptor m4 = finder.find("m4").get().descriptor();
-        assertEquals(m4.version().get().toString(), "2.0");
+        ValueAssertions.assertValueEquals(m4.version().get().toString(), "2.0");
 
         // m5 and m6 should be located in JAR files
         ModuleDescriptor m5 = finder.find("m5").get().descriptor();
-        assertEquals(m5.version().get().toString(), "4.0");
+        ValueAssertions.assertValueEquals(m5.version().get().toString(), "4.0");
         ModuleDescriptor m6 = finder.find("m6").get().descriptor();
-        assertEquals(m6.version().get().toString(), "4.0");
+        ValueAssertions.assertValueEquals(m6.version().get().toString(), "4.0");
     }
 
 
@@ -309,24 +310,24 @@ public class ModuleFinderTest {
         Path m4_dir = createExplodedModule(dir2.resolve("m4"), "m4@2.0");
 
         ModuleFinder finder = ModuleFinder.of(dir1, m1_dir, m2_dir, m3_dir, m4_dir);
-        assertTrue(finder.findAll().size() == 4);
-        assertTrue(finder.find("m1").isPresent());
-        assertTrue(finder.find("m2").isPresent());
-        assertTrue(finder.find("m3").isPresent());
-        assertTrue(finder.find("m4").isPresent());
-        assertFalse(finder.find("java.rhubarb").isPresent());
+        Assertions.assertTrue(finder.findAll().size() == 4);
+        Assertions.assertTrue(finder.find("m1").isPresent());
+        Assertions.assertTrue(finder.find("m2").isPresent());
+        Assertions.assertTrue(finder.find("m3").isPresent());
+        Assertions.assertTrue(finder.find("m4").isPresent());
+        Assertions.assertFalse(finder.find("java.rhubarb").isPresent());
 
         // m1 and m2 should be located in dir1
         ModuleDescriptor m1 = finder.find("m1").get().descriptor();
-        assertEquals(m1.version().get().toString(), "1.0");
+        ValueAssertions.assertValueEquals(m1.version().get().toString(), "1.0");
         ModuleDescriptor m2 = finder.find("m2").get().descriptor();
-        assertEquals(m2.version().get().toString(), "1.0");
+        ValueAssertions.assertValueEquals(m2.version().get().toString(), "1.0");
 
         // m3 and m4 should be located in dir2
         ModuleDescriptor m3 = finder.find("m3").get().descriptor();
-        assertEquals(m3.version().get().toString(), "2.0");
+        ValueAssertions.assertValueEquals(m3.version().get().toString(), "2.0");
         ModuleDescriptor m4 = finder.find("m4").get().descriptor();
-        assertEquals(m4.version().get().toString(), "2.0");
+        ValueAssertions.assertValueEquals(m4.version().get().toString(), "2.0");
     }
 
 
@@ -348,13 +349,13 @@ public class ModuleFinderTest {
 
         ModuleFinder finder = ModuleFinder.of(jar);
         Optional<ModuleReference> mref = finder.find("m");
-        assertTrue(mref.isPresent(), "m1 not found");
+        Assertions.assertTrue(mref.isPresent(), "m1 not found");
 
         ModuleDescriptor descriptor = mref.get().descriptor();
 
-        assertTrue(descriptor.packages().size() == 2);
-        assertTrue(descriptor.packages().contains("p"));
-        assertTrue(descriptor.packages().contains("p.resources"));
+        Assertions.assertTrue(descriptor.packages().size() == 2);
+        Assertions.assertTrue(descriptor.packages().contains("p"));
+        Assertions.assertTrue(descriptor.packages().contains("p.resources"));
     }
 
 
@@ -376,13 +377,13 @@ public class ModuleFinderTest {
 
         ModuleFinder finder = ModuleFinder.of(m_dir);
         Optional<ModuleReference> mref = finder.find("m");
-        assertTrue(mref.isPresent(), "m not found");
+        Assertions.assertTrue(mref.isPresent(), "m not found");
 
         ModuleDescriptor descriptor = mref.get().descriptor();
 
-        assertTrue(descriptor.packages().size() == 2);
-        assertTrue(descriptor.packages().contains("p"));
-        assertTrue(descriptor.packages().contains("p.resources"));
+        Assertions.assertTrue(descriptor.packages().size() == 2);
+        Assertions.assertTrue(descriptor.packages().contains("p"));
+        Assertions.assertTrue(descriptor.packages().contains("p.resources"));
     }
 
 
@@ -398,19 +399,19 @@ public class ModuleFinderTest {
         ModuleFinder finder = ModuleFinder.of(jar);
         try {
             finder.find("m");
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (FindException e) {
-            assertTrue(e.getCause() instanceof InvalidModuleDescriptorException);
-            assertTrue(e.getCause().getMessage().contains("Mojo.class"));
+            Assertions.assertTrue(e.getCause() instanceof InvalidModuleDescriptorException);
+            Assertions.assertTrue(e.getCause().getMessage().contains("Mojo.class"));
         }
 
         finder = ModuleFinder.of(jar);
         try {
             finder.findAll();
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (FindException e) {
-            assertTrue(e.getCause() instanceof InvalidModuleDescriptorException);
-            assertTrue(e.getCause().getMessage().contains("Mojo.class"));
+            Assertions.assertTrue(e.getCause() instanceof InvalidModuleDescriptorException);
+            Assertions.assertTrue(e.getCause().getMessage().contains("Mojo.class"));
         }
     }
 
@@ -426,19 +427,19 @@ public class ModuleFinderTest {
         ModuleFinder finder = ModuleFinder.of(m_dir);
         try {
             finder.find("m");
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (FindException e) {
-            assertTrue(e.getCause() instanceof InvalidModuleDescriptorException);
-            assertTrue(e.getCause().getMessage().contains("Mojo.class"));
+            Assertions.assertTrue(e.getCause() instanceof InvalidModuleDescriptorException);
+            Assertions.assertTrue(e.getCause().getMessage().contains("Mojo.class"));
         }
 
         finder = ModuleFinder.of(m_dir);
         try {
             finder.findAll();
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (FindException e) {
-            assertTrue(e.getCause() instanceof InvalidModuleDescriptorException);
-            assertTrue(e.getCause().getMessage().contains("Mojo.class"));
+            Assertions.assertTrue(e.getCause() instanceof InvalidModuleDescriptorException);
+            Assertions.assertTrue(e.getCause().getMessage().contains("Mojo.class"));
         }
     }
 
@@ -457,9 +458,9 @@ public class ModuleFinderTest {
 
         ModuleFinder finder = ModuleFinder.of(dir1, dir2);
 
-        assertTrue(finder.find("m2").isPresent());
-        assertTrue(finder.findAll().size() == 1);
-        assertFalse(finder.find("java.rhubarb").isPresent());
+        Assertions.assertTrue(finder.find("m2").isPresent());
+        Assertions.assertTrue(finder.findAll().size() == 1);
+        Assertions.assertFalse(finder.find("java.rhubarb").isPresent());
     }
 
 
@@ -474,7 +475,7 @@ public class ModuleFinderTest {
         ModuleFinder finder = ModuleFinder.of(mod);
         try {
             finder.find("java.rhubarb");
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (FindException e) {
             // expected
         }
@@ -482,7 +483,7 @@ public class ModuleFinderTest {
         finder = ModuleFinder.of(mod);
         try {
             finder.findAll();
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (FindException e) {
             // expected
         }
@@ -499,10 +500,10 @@ public class ModuleFinderTest {
         Files.createTempFile(dir, "m", ".junk");
 
         ModuleFinder finder = ModuleFinder.of(dir);
-        assertFalse(finder.find("java.rhubarb").isPresent());
+        Assertions.assertFalse(finder.find("java.rhubarb").isPresent());
 
         finder = ModuleFinder.of(dir);
-        assertTrue(finder.findAll().isEmpty());
+        Assertions.assertTrue(finder.findAll().isEmpty());
     }
 
 
@@ -517,11 +518,11 @@ public class ModuleFinderTest {
         Files.createTempFile(dir, "m2", ".junk");
 
         ModuleFinder finder = ModuleFinder.of(dir);
-        assertTrue(finder.find("m1").isPresent());
-        assertFalse(finder.find("m2").isPresent());
+        Assertions.assertTrue(finder.find("m1").isPresent());
+        Assertions.assertFalse(finder.find("m2").isPresent());
 
         finder = ModuleFinder.of(dir);
-        assertTrue(finder.findAll().size() == 1);
+        Assertions.assertTrue(finder.findAll().size() == 1);
     }
 
 
@@ -538,13 +539,13 @@ public class ModuleFinderTest {
         ModuleFinder finder = ModuleFinder.of(dir);
         try {
             finder.find("m1");
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (FindException expected) { }
 
         finder = ModuleFinder.of(dir);
         try {
             finder.findAll();
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (FindException expected) { }
     }
 
@@ -562,7 +563,7 @@ public class ModuleFinderTest {
 
         ModuleFinder finder = ModuleFinder.of(dir);
         ModuleReference mref = finder.find("m").orElse(null);
-        assertNotNull(mref);
+        Assertions.assertNotNull(mref);
 
         Set<String> expectedPackages;
         if (System.getProperty("os.name").startsWith("Windows")) {
@@ -570,7 +571,7 @@ public class ModuleFinderTest {
         } else {
             expectedPackages = Set.of("com.foo");
         }
-        assertEquals(mref.descriptor().packages(), expectedPackages);
+        ValueAssertions.assertValueEquals(mref.descriptor().packages(), expectedPackages);
     }
 
 
@@ -588,17 +589,17 @@ public class ModuleFinderTest {
         ModuleFinder finder = ModuleFinder.of(dir);
         try {
             finder.find("rhubarb");
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (FindException e) {
-            assertTrue(e.getCause() instanceof InvalidModuleDescriptorException);
+            Assertions.assertTrue(e.getCause() instanceof InvalidModuleDescriptorException);
         }
 
         finder = ModuleFinder.of(dir);
         try {
             finder.findAll();
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (FindException e) {
-            assertTrue(e.getCause() instanceof InvalidModuleDescriptorException);
+            Assertions.assertTrue(e.getCause() instanceof InvalidModuleDescriptorException);
         }
     }
 
@@ -609,8 +610,8 @@ public class ModuleFinderTest {
     @org.junit.jupiter.api.Test
     public void testComposeOfNone() throws Exception {
         ModuleFinder finder = ModuleFinder.of();
-        assertTrue(finder.findAll().isEmpty());
-        assertFalse(finder.find("java.rhubarb").isPresent());
+        Assertions.assertTrue(finder.findAll().isEmpty());
+        Assertions.assertFalse(finder.find("java.rhubarb").isPresent());
     }
 
 
@@ -626,10 +627,10 @@ public class ModuleFinderTest {
         ModuleFinder finder1 = ModuleFinder.of(dir);
 
         ModuleFinder finder = ModuleFinder.compose(finder1);
-        assertTrue(finder.findAll().size() == 2);
-        assertTrue(finder.find("m1").isPresent());
-        assertTrue(finder.find("m2").isPresent());
-        assertFalse(finder.find("java.rhubarb").isPresent());
+        Assertions.assertTrue(finder.findAll().size() == 2);
+        Assertions.assertTrue(finder.find("m1").isPresent());
+        Assertions.assertTrue(finder.find("m2").isPresent());
+        Assertions.assertFalse(finder.find("java.rhubarb").isPresent());
     }
 
 
@@ -652,20 +653,20 @@ public class ModuleFinderTest {
         ModuleFinder finder2 = ModuleFinder.of(dir2);
 
         ModuleFinder finder = ModuleFinder.compose(finder1, finder2);
-        assertTrue(finder.findAll().size() == 4);
-        assertTrue(finder.find("m1").isPresent());
-        assertTrue(finder.find("m2").isPresent());
-        assertTrue(finder.find("m3").isPresent());
-        assertTrue(finder.find("m4").isPresent());
-        assertFalse(finder.find("java.rhubarb").isPresent());
+        Assertions.assertTrue(finder.findAll().size() == 4);
+        Assertions.assertTrue(finder.find("m1").isPresent());
+        Assertions.assertTrue(finder.find("m2").isPresent());
+        Assertions.assertTrue(finder.find("m3").isPresent());
+        Assertions.assertTrue(finder.find("m4").isPresent());
+        Assertions.assertFalse(finder.find("java.rhubarb").isPresent());
 
         // check that m1@1.0 is found
         ModuleDescriptor m1 = finder.find("m1").get().descriptor();
-        assertEquals(m1.version().get().toString(), "1.0");
+        ValueAssertions.assertValueEquals(m1.version().get().toString(), "1.0");
 
         // check that m2@1.0 is found
         ModuleDescriptor m2 = finder.find("m2").get().descriptor();
-        assertEquals(m2.version().get().toString(), "1.0");
+        ValueAssertions.assertValueEquals(m2.version().get().toString(), "1.0");
     }
 
 
@@ -695,30 +696,30 @@ public class ModuleFinderTest {
         ModuleFinder finder3 = ModuleFinder.of(dir3);
 
         ModuleFinder finder = ModuleFinder.compose(finder1, finder2, finder3);
-        assertTrue(finder.findAll().size() == 6);
-        assertTrue(finder.find("m1").isPresent());
-        assertTrue(finder.find("m2").isPresent());
-        assertTrue(finder.find("m3").isPresent());
-        assertTrue(finder.find("m4").isPresent());
-        assertTrue(finder.find("m5").isPresent());
-        assertTrue(finder.find("m6").isPresent());
-        assertFalse(finder.find("java.rhubarb").isPresent());
+        Assertions.assertTrue(finder.findAll().size() == 6);
+        Assertions.assertTrue(finder.find("m1").isPresent());
+        Assertions.assertTrue(finder.find("m2").isPresent());
+        Assertions.assertTrue(finder.find("m3").isPresent());
+        Assertions.assertTrue(finder.find("m4").isPresent());
+        Assertions.assertTrue(finder.find("m5").isPresent());
+        Assertions.assertTrue(finder.find("m6").isPresent());
+        Assertions.assertFalse(finder.find("java.rhubarb").isPresent());
 
         // check that m1@1.0 is found
         ModuleDescriptor m1 = finder.find("m1").get().descriptor();
-        assertEquals(m1.version().get().toString(), "1.0");
+        ValueAssertions.assertValueEquals(m1.version().get().toString(), "1.0");
 
         // check that m2@1.0 is found
         ModuleDescriptor m2 = finder.find("m2").get().descriptor();
-        assertEquals(m2.version().get().toString(), "1.0");
+        ValueAssertions.assertValueEquals(m2.version().get().toString(), "1.0");
 
         // check that m3@2.0 is found
         ModuleDescriptor m3 = finder.find("m3").get().descriptor();
-        assertEquals(m3.version().get().toString(), "2.0");
+        ValueAssertions.assertValueEquals(m3.version().get().toString(), "2.0");
 
         // check that m4@2.0 is found
         ModuleDescriptor m4 = finder.find("m4").get().descriptor();
-        assertEquals(m4.version().get().toString(), "2.0");
+        ValueAssertions.assertValueEquals(m4.version().get().toString(), "2.0");
     }
 
 
@@ -731,49 +732,49 @@ public class ModuleFinderTest {
         // ofSystem
         try {
             ModuleFinder.ofSystem().find(null);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException expected) { }
 
         // of
         Path dir = Paths.get("d");
         try {
             ModuleFinder.of().find(null);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException expected) { }
         try {
             ModuleFinder.of((Path)null);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException expected) { }
         try {
             ModuleFinder.of((Path[])null);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException expected) { }
         try {
             ModuleFinder.of(dir, null);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException expected) { }
         try {
             ModuleFinder.of(null, dir);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException expected) { }
 
         // compose
         ModuleFinder finder = ModuleFinder.of();
         try {
             ModuleFinder.compose((ModuleFinder)null);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException expected) { }
         try {
             ModuleFinder.compose((ModuleFinder[])null);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException expected) { }
         try {
             ModuleFinder.compose(finder, null);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException expected) { }
         try {
             ModuleFinder.compose(null, finder);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NullPointerException expected) { }
 
     }

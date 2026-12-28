@@ -33,6 +33,8 @@
 
 package sax;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -40,7 +42,6 @@ import java.io.InvalidClassException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 
-import org.testng.Assert;
 
 import org.xml.sax.SAXException;
 
@@ -55,8 +56,8 @@ public class SAXExceptionInitCause {
         serialSAX = pickleException(noCauseException);
         deserializedException = unpickleException(serialSAX);
 
-        Assert.assertNull(deserializedException.getCause());
-        Assert.assertEquals(deserializedException.getMessage(), SAX_MESSAGE);
+        Assertions.assertNull(deserializedException.getCause());
+        ValueAssertions.assertValueEquals(deserializedException.getMessage(), SAX_MESSAGE);
     }
 
     @org.junit.jupiter.api.Test
@@ -69,9 +70,9 @@ public class SAXExceptionInitCause {
         serialSAX = pickleException(withCauseException);
         deserializedException = unpickleException(serialSAX);
 
-        Assert.assertNotNull(deserializedException.getCause());
-        Assert.assertEquals(deserializedException.getMessage(), SAX_MESSAGE);
-        Assert.assertEquals(deserializedException.getCause().getMessage(), SAX_CAUSE_MESSAGE);
+        Assertions.assertNotNull(deserializedException.getCause());
+        ValueAssertions.assertValueEquals(deserializedException.getMessage(), SAX_MESSAGE);
+        ValueAssertions.assertValueEquals(deserializedException.getCause().getMessage(), SAX_CAUSE_MESSAGE);
     }
 
     @org.junit.jupiter.api.Test
@@ -79,8 +80,8 @@ public class SAXExceptionInitCause {
         // Check that constructor properly initializes cause
         Exception cause = new Exception(SAX_CAUSE_MESSAGE);
         SAXException exception = new SAXException(cause);
-        Assert.assertSame(exception.getCause(), cause);
-        Assert.assertSame(exception.getException(), cause);
+        Assertions.assertSame(exception.getCause(), cause);
+        Assertions.assertSame(exception.getException(), cause);
     }
 
     @org.junit.jupiter.api.Test
@@ -89,8 +90,8 @@ public class SAXExceptionInitCause {
         SAXException exception = new SAXException();
         Exception cause = new Exception(SAX_CAUSE_MESSAGE);
         exception.initCause(cause);
-        Assert.assertSame(exception.getCause(), cause);
-        Assert.assertSame(exception.getException(), cause);
+        Assertions.assertSame(exception.getCause(), cause);
+        Assertions.assertSame(exception.getException(), cause);
     }
 
     @org.junit.jupiter.api.Test
@@ -100,13 +101,13 @@ public class SAXExceptionInitCause {
         SAXException exception = new SAXException();
         Throwable cause = new Throwable(SAX_CAUSE_MESSAGE);
         exception.initCause(cause);
-        Assert.assertSame(exception.getCause(),cause);
-        Assert.assertNull(exception.getException());
+        Assertions.assertSame(exception.getCause(),cause);
+        Assertions.assertNull(exception.getException());
     }
 
     @org.junit.jupiter.api.Test
     public void testInitCauseTwice() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             SAXException exception = new SAXException(new Exception(SAX_CAUSE_MESSAGE));
             // Expecting IllegalStateException at this point
             exception.initCause(new Exception(SAX_CAUSE_MESSAGE));
@@ -116,34 +117,34 @@ public class SAXExceptionInitCause {
     @org.junit.jupiter.api.Test
     public void testLegacySerialCtor() throws Exception {
         SAXException saxException8 = unpickleException(JDK8_SET_WITH_CTOR_ONLY);
-        Assert.assertNotNull(saxException8.getCause());
-        Assert.assertNotNull(saxException8.getException());
+        Assertions.assertNotNull(saxException8.getCause());
+        Assertions.assertNotNull(saxException8.getException());
     }
 
     @org.junit.jupiter.api.Test
     public void testLegacySerialCtorAndInit() throws Exception {
         SAXException saxException8 = unpickleException(JDK8_SET_WITH_CTOR_AND_INIT);
-        Assert.assertNotNull(saxException8.getCause());
-        Assert.assertNotNull(saxException8.getException());
+        Assertions.assertNotNull(saxException8.getCause());
+        Assertions.assertNotNull(saxException8.getException());
     }
 
     @org.junit.jupiter.api.Test
     public void testLegacySerialInitCause() throws Exception {
         SAXException saxException8 = unpickleException(JDK8_WITH_INIT_ONLY);
-        Assert.assertNotNull(saxException8.getCause());
-        Assert.assertNotNull(saxException8.getException());
+        Assertions.assertNotNull(saxException8.getCause());
+        Assertions.assertNotNull(saxException8.getException());
     }
 
     @org.junit.jupiter.api.Test
     public void testLegacySerialNothingSet() throws Exception {
         SAXException saxException8 = unpickleException(JDK8_NOTHING_SET);
-        Assert.assertNull(saxException8.getCause());
-        Assert.assertNull(saxException8.getException());
+        Assertions.assertNull(saxException8.getCause());
+        Assertions.assertNull(saxException8.getException());
     }
 
     @org.junit.jupiter.api.Test
     public void testReadObjectIllegalStateException() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(InvalidClassException.class, () -> {
+        Assertions.assertThrows(InvalidClassException.class, () -> {
             SAXException saxException8 = unpickleException(JDK8_CHECK_ILLEGAL_STATE_EXCEPTION);
         });
     }

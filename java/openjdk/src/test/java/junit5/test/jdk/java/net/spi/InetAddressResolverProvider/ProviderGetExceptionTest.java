@@ -21,10 +21,11 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.net.InetAddress;
 import java.util.Arrays;
 
-import org.testng.Assert;
 
 
 import static impl.FaultyResolverProviderGetImpl.EXCEPTION_MESSAGE;
@@ -54,10 +55,10 @@ public class ProviderGetExceptionTest {
         callInetAddressAndCheckException(() -> InetAddress.getByAddress(address).getHostName());
     }
 
-    private void callInetAddressAndCheckException(Assert.ThrowingRunnable apiCall) {
-        IllegalArgumentException iae = Assert.expectThrows(IllegalArgumentException.class, apiCall);
+    private void callInetAddressAndCheckException(org.junit.jupiter.api.function.Executable apiCall) {
+        IllegalArgumentException iae = Assertions.assertThrows(IllegalArgumentException.class, apiCall);
         System.out.println("Got exception of expected type:" + iae);
-        Assert.assertNull(iae.getCause(), "cause is not null");
-        Assert.assertEquals(iae.getMessage(), EXCEPTION_MESSAGE);
+        Assertions.assertNull(iae.getCause(), "cause is not null");
+        ValueAssertions.assertValueEquals(iae.getMessage(), EXCEPTION_MESSAGE);
     }
 }

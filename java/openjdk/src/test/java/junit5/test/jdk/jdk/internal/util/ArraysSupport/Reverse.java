@@ -31,9 +31,9 @@
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertSame;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.Arrays;
 import jdk.internal.util.ArraysSupport;
 
@@ -69,10 +69,10 @@ public class Reverse {
     @org.junit.jupiter.params.provider.MethodSource("data")
     public void testReverse(Object[] actual, Object[] expected) {
         Object[] r = ArraysSupport.reverse(actual);
-        assertSame(r, actual);
-        assertEquals(actual.length, expected.length);
+        Assertions.assertSame(r, actual);
+        ValueAssertions.assertValueEquals(actual.length, expected.length);
         for (int i = 0; i < actual.length; i++) {
-            assertEquals(actual[i], expected[i],
+            ValueAssertions.assertValueEquals(actual[i], expected[i],
                 "mismatch: actual=" + Arrays.asList(actual) +
                 " expected=" + Arrays.asList(expected) + " at index " + i);
         }

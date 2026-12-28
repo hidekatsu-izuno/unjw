@@ -59,9 +59,9 @@
  */
 package tck.java.time;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertSame;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -88,27 +88,27 @@ public class TCKClock_Offset extends AbstractTCKTest {
         Clock test = Clock.offset(Clock.fixed(INSTANT, PARIS), OFFSET);
         //System.out.println(test.instant());
         //System.out.println(INSTANT.plus(OFFSET));
-        assertEquals(test.instant(), INSTANT.plus(OFFSET));
-        assertEquals(test.getZone(), PARIS);
+        ValueAssertions.assertValueEquals(test.instant(), INSTANT.plus(OFFSET));
+        ValueAssertions.assertValueEquals(test.getZone(), PARIS);
     }
 
     @org.junit.jupiter.api.Test
     public void test_offset_ClockDuration_zeroDuration() {
         Clock underlying = Clock.system(PARIS);
         Clock test = Clock.offset(underlying, Duration.ZERO);
-        assertSame(test, underlying);  // spec says same
+        Assertions.assertSame(test, underlying);  // spec says same
     }
 
     @org.junit.jupiter.api.Test
     public void test_offset_ClockDuration_nullClock() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Clock.offset(null, Duration.ZERO);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_offset_ClockDuration_nullDuration() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Clock.offset(Clock.systemUTC(), null);
         });
     }
@@ -118,20 +118,20 @@ public class TCKClock_Offset extends AbstractTCKTest {
     public void test_withZone() {
         Clock test = Clock.offset(Clock.system(PARIS), OFFSET);
         Clock changed = test.withZone(MOSCOW);
-        assertEquals(test.getZone(), PARIS);
-        assertEquals(changed.getZone(), MOSCOW);
+        ValueAssertions.assertValueEquals(test.getZone(), PARIS);
+        ValueAssertions.assertValueEquals(changed.getZone(), MOSCOW);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withZone_equal() {
         Clock test = Clock.offset(Clock.system(PARIS), OFFSET);
         Clock changed = test.withZone(PARIS);
-        assertEquals(test, changed);
+        ValueAssertions.assertValueEquals(test, changed);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withZone_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Clock.offset(Clock.system(PARIS), OFFSET).withZone(null);
         });
     }
@@ -141,34 +141,34 @@ public class TCKClock_Offset extends AbstractTCKTest {
     public void test_equals() {
         Clock a = Clock.offset(Clock.system(PARIS), OFFSET);
         Clock b = Clock.offset(Clock.system(PARIS), OFFSET);
-        assertEquals(a.equals(a), true);
-        assertEquals(a.equals(b), true);
-        assertEquals(b.equals(a), true);
-        assertEquals(b.equals(b), true);
+        ValueAssertions.assertValueEquals(a.equals(a), true);
+        ValueAssertions.assertValueEquals(a.equals(b), true);
+        ValueAssertions.assertValueEquals(b.equals(a), true);
+        ValueAssertions.assertValueEquals(b.equals(b), true);
 
         Clock c = Clock.offset(Clock.system(MOSCOW), OFFSET);
-        assertEquals(a.equals(c), false);
+        ValueAssertions.assertValueEquals(a.equals(c), false);
 
         Clock d = Clock.offset(Clock.system(PARIS), OFFSET.minusNanos(1));
-        assertEquals(a.equals(d), false);
+        ValueAssertions.assertValueEquals(a.equals(d), false);
 
-        assertEquals(a.equals(null), false);
-        assertEquals(a.equals("other type"), false);
-        assertEquals(a.equals(Clock.systemUTC()), false);
+        ValueAssertions.assertValueEquals(a.equals(null), false);
+        ValueAssertions.assertValueEquals(a.equals("other type"), false);
+        ValueAssertions.assertValueEquals(a.equals(Clock.systemUTC()), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_hashCode() {
         Clock a = Clock.offset(Clock.system(PARIS), OFFSET);
         Clock b = Clock.offset(Clock.system(PARIS), OFFSET);
-        assertEquals(a.hashCode(), a.hashCode());
-        assertEquals(a.hashCode(), b.hashCode());
+        ValueAssertions.assertValueEquals(a.hashCode(), a.hashCode());
+        ValueAssertions.assertValueEquals(a.hashCode(), b.hashCode());
 
         Clock c = Clock.offset(Clock.system(MOSCOW), OFFSET);
-        assertEquals(a.hashCode() == c.hashCode(), false);
+        ValueAssertions.assertValueEquals(a.hashCode() == c.hashCode(), false);
 
         Clock d = Clock.offset(Clock.system(PARIS), OFFSET.minusNanos(1));
-        assertEquals(a.hashCode() == d.hashCode(), false);
+        ValueAssertions.assertValueEquals(a.hashCode() == d.hashCode(), false);
     }
 
 }

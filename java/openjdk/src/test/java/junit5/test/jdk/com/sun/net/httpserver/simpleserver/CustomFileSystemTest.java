@@ -30,6 +30,8 @@
  * @run testng/othervm CustomFileSystemTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -78,9 +80,6 @@ import org.opentest4j.TestAbortedException;
 import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.StandardOpenOption.CREATE;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class CustomFileSystemTest {
@@ -112,11 +111,11 @@ public class CustomFileSystemTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "aFile.txt")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.body(), "some text");
-            assertEquals(response.headers().firstValue("content-type").get(), "text/plain");
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.headers().firstValue("last-modified").get(), lastModified);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.body(), "some text");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "text/plain");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), lastModified);
         } finally {
             server.stop(0);
         }
@@ -141,11 +140,11 @@ public class CustomFileSystemTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().firstValue("content-type").get(), "text/html; charset=UTF-8");
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.headers().firstValue("last-modified").get(), lastModified);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "text/html; charset=UTF-8");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), lastModified);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
         }
@@ -165,11 +164,11 @@ public class CustomFileSystemTest {
             var request = HttpRequest.newBuilder(uri(server, "aFile.txt"))
                     .method("HEAD", HttpRequest.BodyPublishers.noBody()).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().firstValue("content-type").get(), "text/plain");
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.headers().firstValue("last-modified").get(), lastModified);
-            assertEquals(response.body(), "");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "text/plain");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), lastModified);
+            ValueAssertions.assertValueEquals(response.body(), "");
         } finally {
             server.stop(0);
         }
@@ -195,11 +194,11 @@ public class CustomFileSystemTest {
             var request = HttpRequest.newBuilder(uri(server, ""))
                     .method("HEAD", HttpRequest.BodyPublishers.noBody()).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().firstValue("content-type").get(), "text/html; charset=UTF-8");
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.headers().firstValue("last-modified").get(), lastModified);
-            assertEquals(response.body(), "");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "text/html; charset=UTF-8");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), lastModified);
+            ValueAssertions.assertValueEquals(response.body(), "");
         } finally {
             server.stop(0);
         }
@@ -243,11 +242,11 @@ public class CustomFileSystemTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().firstValue("content-type").get(), contentType);
-            assertEquals(response.headers().firstValue("content-length").get(), contentLength);
-            assertEquals(response.headers().firstValue("last-modified").get(), lastModified);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), contentType);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), contentLength);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), lastModified);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
             if (serveIndexFile) {
@@ -276,9 +275,9 @@ public class CustomFileSystemTest {
                 var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
                 var request = HttpRequest.newBuilder(uri(server, "aFile.txt")).build();
                 var response = client.send(request, BodyHandlers.ofString());
-                assertEquals(response.statusCode(), 404);
-                assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-                assertEquals(response.body(), expectedBody);
+                ValueAssertions.assertValueEquals(response.statusCode(), 404);
+                ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+                ValueAssertions.assertValueEquals(response.body(), expectedBody);
             } finally {
                 server.stop(0);
                 file.toFile().setReadable(true, false);
@@ -308,9 +307,9 @@ public class CustomFileSystemTest {
                 var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
                 var request = HttpRequest.newBuilder(uri(server, "dir/aFile.txt")).build();
                 var response = client.send(request, BodyHandlers.ofString());
-                assertEquals(response.statusCode(), 404);
-                assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-                assertEquals(response.body(), expectedBody);
+                ValueAssertions.assertValueEquals(response.statusCode(), 404);
+                ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+                ValueAssertions.assertValueEquals(response.body(), expectedBody);
             } finally {
                 server.stop(0);
                 dir.toFile().setReadable(true, false);
@@ -333,9 +332,9 @@ public class CustomFileSystemTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "aFile?#.txt")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
         }
@@ -356,9 +355,9 @@ public class CustomFileSystemTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "doesNotExist.txt")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
         }
@@ -380,9 +379,9 @@ public class CustomFileSystemTest {
             var request = HttpRequest.newBuilder(uri(server, "doesNotExist.txt"))
                     .method("HEAD", HttpRequest.BodyPublishers.noBody()).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.body(), "");
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.body(), "");
         } finally {
             server.stop(0);
         }
@@ -406,9 +405,9 @@ public class CustomFileSystemTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "symlink")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
         }
@@ -433,9 +432,9 @@ public class CustomFileSystemTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "symlink/aFile.txt")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
         }
@@ -470,9 +469,9 @@ public class CustomFileSystemTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, fileName)).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
         }
@@ -494,9 +493,9 @@ public class CustomFileSystemTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, ".hiddenDirectory/aFile.txt")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
         }
@@ -510,7 +509,7 @@ public class CustomFileSystemTest {
         } else {
             file = Files.writeString(root.resolve(".aFile.txt"), "some text", CREATE);
         }
-        assertTrue(Files.isHidden(file));
+        Assertions.assertTrue(Files.isHidden(file));
         return file;
     }
 
@@ -524,8 +523,8 @@ public class CustomFileSystemTest {
             dir = Files.createDirectory(root.resolve(".hiddenDirectory"));
         }
         file = Files.writeString(dir.resolve("aFile.txt"), "some text", CREATE);
-        assertTrue(Files.isHidden(dir));
-        assertFalse(Files.isHidden(file));
+        Assertions.assertTrue(Files.isHidden(dir));
+        Assertions.assertFalse(Files.isHidden(file));
         return file;
     }
 
@@ -549,17 +548,17 @@ public class CustomFileSystemTest {
                 var uri = uri(server, "aDirectory");
                 var request = HttpRequest.newBuilder(uri).build();
                 var response = client.send(request, BodyHandlers.ofString());
-                assertEquals(response.statusCode(), 301);
-                assertEquals(response.headers().firstValue("content-length").get(), "0");
-                assertEquals(response.headers().firstValue("location").get(), "/aDirectory/");
+                ValueAssertions.assertValueEquals(response.statusCode(), 301);
+                ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), "0");
+                ValueAssertions.assertValueEquals(response.headers().firstValue("location").get(), "/aDirectory/");
 
                 // tests that query component is preserved during redirect
                 var uri2 = uri(server, "aDirectory", "query");
                 var req2 = HttpRequest.newBuilder(uri2).build();
                 var res2 = client.send(req2, BodyHandlers.ofString());
-                assertEquals(res2.statusCode(), 301);
-                assertEquals(res2.headers().firstValue("content-length").get(), "0");
-                assertEquals(res2.headers().firstValue("location").get(), "/aDirectory/?query");
+                ValueAssertions.assertValueEquals(res2.statusCode(), 301);
+                ValueAssertions.assertValueEquals(res2.headers().firstValue("content-length").get(), "0");
+                ValueAssertions.assertValueEquals(res2.headers().firstValue("location").get(), "/aDirectory/?query");
             }
 
             {   // tests that redirect to returned relative URI works
@@ -568,10 +567,10 @@ public class CustomFileSystemTest {
                 var uri = uri(server, "aDirectory");
                 var request = HttpRequest.newBuilder(uri).build();
                 var response = client.send(request, BodyHandlers.ofString());
-                assertEquals(response.statusCode(), 200);
-                assertEquals(response.body(), expectedBody);
-                assertEquals(response.headers().firstValue("content-type").get(), "text/html; charset=UTF-8");
-                assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
+                ValueAssertions.assertValueEquals(response.statusCode(), 200);
+                ValueAssertions.assertValueEquals(response.body(), expectedBody);
+                ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "text/html; charset=UTF-8");
+                ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
             }
         } finally {
             server.stop(0);
@@ -588,9 +587,9 @@ public class CustomFileSystemTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "beginDelim%3C%3EEndDelim")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertTrue(response.body().contains("beginDelim%3C%3EEndDelim"));
-            assertTrue(response.body().contains("File not found"));
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            Assertions.assertTrue(response.body().contains("beginDelim%3C%3EEndDelim"));
+            Assertions.assertTrue(response.body().contains("File not found"));
         } finally {
             server.stop(0);
         }

@@ -61,6 +61,7 @@ package tck.java.time.zone.serial;
 
 
 
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
@@ -68,7 +69,6 @@ import java.io.ObjectOutputStream;
 import java.time.ZoneId;
 import java.time.zone.ZoneRules;
 
-import static org.testng.Assert.assertEquals;
 
 import tck.java.time.AbstractTCKTest;
 
@@ -96,7 +96,7 @@ public class TCKZoneRulesSerialization extends AbstractTCKTest{
         ObjectInputStream in = new ObjectInputStream(bais);
         ZoneRules result = (ZoneRules) in.readObject();
 
-        assertEquals(result, test);
+        ValueAssertions.assertValueEquals(result, test);
     }
 
     //-----------------------------------------------------------------------

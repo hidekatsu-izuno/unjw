@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -33,7 +35,6 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 
 import jdk.test.lib.net.URIBuilder;
-import org.testng.Assert;
 
 
 
@@ -204,13 +205,13 @@ public class Response1xxTest {
             System.out.println("Issuing request to " + requestURI);
             final HttpURLConnection urlConnection = (HttpURLConnection) requestURI.toURL().openConnection();
             final int responseCode = urlConnection.getResponseCode();
-            Assert.assertEquals(responseCode, 200, "Unexpected response code");
+            ValueAssertions.assertValueEquals(responseCode, 200, "Unexpected response code");
             final String body;
             try (final InputStream is = urlConnection.getInputStream()) {
                 final byte[] bytes = is.readAllBytes();
                 body = new String(bytes, StandardCharsets.UTF_8);
             }
-            Assert.assertEquals(body, EXPECTED_RSP_BODY, "Unexpected response body");
+            ValueAssertions.assertValueEquals(body, EXPECTED_RSP_BODY, "Unexpected response body");
         }
     }
 
@@ -224,6 +225,6 @@ public class Response1xxTest {
         System.out.println("Issuing request to " + requestURI);
         final HttpURLConnection urlConnection = (HttpURLConnection) requestURI.toURL().openConnection();
         // we expect the request to fail because the server unexpectedly sends a 101 response
-        Assert.assertThrows(ProtocolException.class, () -> urlConnection.getResponseCode());
+        Assertions.assertThrows(ProtocolException.class, () -> urlConnection.getResponseCode());
     }
 }

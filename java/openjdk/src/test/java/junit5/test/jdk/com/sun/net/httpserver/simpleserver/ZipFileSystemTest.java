@@ -29,6 +29,8 @@
  * @run testng/othervm ZipFileSystemTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -58,8 +60,6 @@ import jdk.test.lib.util.FileUtils;
 import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.StandardOpenOption.CREATE;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ZipFileSystemTest {
@@ -99,11 +99,11 @@ public class ZipFileSystemTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "aFile.txt")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.body(), "some text");
-            assertEquals(response.headers().firstValue("content-type").get(), "text/plain");
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.headers().firstValue("last-modified").get(), lastModified);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.body(), "some text");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "text/plain");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), lastModified);
         } finally {
             server.stop(0);
             root.getFileSystem().close();
@@ -128,11 +128,11 @@ public class ZipFileSystemTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().firstValue("content-type").get(), "text/html; charset=UTF-8");
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.headers().firstValue("last-modified").get(), lastModified);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "text/html; charset=UTF-8");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), lastModified);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
             root.getFileSystem().close();
@@ -154,11 +154,11 @@ public class ZipFileSystemTest {
             var request = HttpRequest.newBuilder(uri(server, "aFile.txt"))
                     .method("HEAD", BodyPublishers.noBody()).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().firstValue("content-type").get(), "text/plain");
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.headers().firstValue("last-modified").get(), lastModified);
-            assertEquals(response.body(), "");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "text/plain");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), lastModified);
+            ValueAssertions.assertValueEquals(response.body(), "");
         } finally {
             server.stop(0);
             root.getFileSystem().close();
@@ -184,11 +184,11 @@ public class ZipFileSystemTest {
             var request = HttpRequest.newBuilder(uri(server, ""))
                     .method("HEAD", BodyPublishers.noBody()).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().firstValue("content-type").get(), "text/html; charset=UTF-8");
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.headers().firstValue("last-modified").get(), lastModified);
-            assertEquals(response.body(), "");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "text/html; charset=UTF-8");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), lastModified);
+            ValueAssertions.assertValueEquals(response.body(), "");
         } finally {
             server.stop(0);
             root.getFileSystem().close();
@@ -234,11 +234,11 @@ public class ZipFileSystemTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().firstValue("content-type").get(), contentType);
-            assertEquals(response.headers().firstValue("content-length").get(), contentLength);
-            assertEquals(response.headers().firstValue("last-modified").get(), lastModified);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), contentType);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), contentLength);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), lastModified);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
             if (serveIndexFile) {
@@ -267,9 +267,9 @@ public class ZipFileSystemTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "aFile?#.txt")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
             root.getFileSystem().close();
@@ -292,9 +292,9 @@ public class ZipFileSystemTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "doesNotExist.txt")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
             root.getFileSystem().close();
@@ -319,9 +319,9 @@ public class ZipFileSystemTest {
             var request = HttpRequest.newBuilder(uri(server, "doesNotExist.txt"))
                     .method("HEAD", BodyPublishers.noBody()).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.body(), "");
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.body(), "");
         } finally {
             server.stop(0);
             root.getFileSystem().close();
@@ -341,9 +341,9 @@ public class ZipFileSystemTest {
             var uri = uri(server, "aDirectory");
             var request = HttpRequest.newBuilder(uri).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 301);
-            assertEquals(response.headers().firstValue("content-length").get(), "0");
-            assertEquals(response.headers().firstValue("location").get(), "/aDirectory/");
+            ValueAssertions.assertValueEquals(response.statusCode(), 301);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), "0");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("location").get(), "/aDirectory/");
         } finally {
             server.stop(0);
             root.getFileSystem().close();
@@ -368,9 +368,9 @@ public class ZipFileSystemTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "beginDelim%3C%3EEndDelim")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertTrue(response.body().contains("beginDelim%3C%3EEndDelim"));
-            assertTrue(response.body().contains("File not found"));
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            Assertions.assertTrue(response.body().contains("beginDelim%3C%3EEndDelim"));
+            Assertions.assertTrue(response.body().contains("File not found"));
         } finally {
             server.stop(0);
             root.getFileSystem().close();

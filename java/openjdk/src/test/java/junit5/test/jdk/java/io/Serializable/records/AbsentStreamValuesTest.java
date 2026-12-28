@@ -28,6 +28,7 @@
  * @run testng AbsentStreamValuesTest
  */
 
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -38,7 +39,6 @@ import java.io.Serializable;
 
 import static java.io.ObjectStreamConstants.*;
 import static java.lang.System.out;
-import static org.testng.Assert.*;
 
 /**
  * Basic test to check that default primitive / reference values are presented
@@ -94,7 +94,7 @@ public class AbsentStreamValuesTest {
         Object obj = deserialize(bytes);
         out.println("deserialized: " + obj);
         Object actualXValue = clazz.getDeclaredMethod("x").invoke(obj);
-        assertEquals(actualXValue, expectedXValue);
+        ValueAssertions.assertValueEquals(actualXValue, expectedXValue);
     }
 
     // --- all together
@@ -109,18 +109,18 @@ public class AbsentStreamValuesTest {
 
         R15 obj = (R15)deserialize(bytes);
         out.println("deserialized: " + obj);
-        assertEquals(obj.a, false);
-        assertEquals(obj.b, 0);
-        assertEquals(obj.c, 0);
-        assertEquals(obj.d, '\u0000');
-        assertEquals(obj.e, 0);
-        assertEquals(obj.f, 0l);
-        assertEquals(obj.g, 0f);
-        assertEquals(obj.h, 0d);
-        assertEquals(obj.i, null);
-        assertEquals(obj.j, null);
-        assertEquals(obj.k, null);
-        assertEquals(obj.l, null);
+        ValueAssertions.assertValueEquals(obj.a, false);
+        ValueAssertions.assertValueEquals(obj.b, 0);
+        ValueAssertions.assertValueEquals(obj.c, 0);
+        ValueAssertions.assertValueEquals(obj.d, '\u0000');
+        ValueAssertions.assertValueEquals(obj.e, 0);
+        ValueAssertions.assertValueEquals(obj.f, 0l);
+        ValueAssertions.assertValueEquals(obj.g, 0f);
+        ValueAssertions.assertValueEquals(obj.h, 0d);
+        ValueAssertions.assertValueEquals(obj.i, null);
+        ValueAssertions.assertValueEquals(obj.j, null);
+        ValueAssertions.assertValueEquals(obj.k, null);
+        ValueAssertions.assertValueEquals(obj.l, null);
     }
 
     // --- generic type
@@ -134,8 +134,8 @@ public class AbsentStreamValuesTest {
 
         R16 obj = (R16)deserialize(bytes);
         out.println("deserialized: " + obj);
-        assertEquals(obj.t, null);
-        assertEquals(obj.u, null);
+        ValueAssertions.assertValueEquals(obj.t, null);
+        ValueAssertions.assertValueEquals(obj.u, null);
     }
 
     // --- infra

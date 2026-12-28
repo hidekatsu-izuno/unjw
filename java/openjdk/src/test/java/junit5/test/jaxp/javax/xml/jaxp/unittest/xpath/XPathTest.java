@@ -23,6 +23,7 @@
 
 package xpath;
 
+import org.junit.jupiter.api.Assertions;
 import javax.xml.namespace.NamespaceContext;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
@@ -30,7 +31,6 @@ import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathExpressionException;
 import javax.xml.xpath.XPathFactory;
-import org.testng.Assert;
 
 
 import org.w3c.dom.Document;
@@ -74,22 +74,22 @@ public class XPathTest {
         }
 
         // NPE
-        Assert.assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                 () -> setProperty(xpf, null, "value"));
-        Assert.assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                 () -> getProperty(xpf, null));
 
         if (factoryName == null) {
             // default factory impl
-            Assert.assertThrows(IllegalArgumentException.class,
+            Assertions.assertThrows(IllegalArgumentException.class,
                     () -> setProperty(xpf, "unknown", "value"));
-            Assert.assertThrows(IllegalArgumentException.class,
+            Assertions.assertThrows(IllegalArgumentException.class,
                     () -> getProperty(xpf, "unknown"));
         } else {
             // the DummyImpl does not implement the method
-            Assert.assertThrows(UnsupportedOperationException.class,
+            Assertions.assertThrows(UnsupportedOperationException.class,
                     () -> setProperty(xpf, "unknown", "value"));
-            Assert.assertThrows(UnsupportedOperationException.class,
+            Assertions.assertThrows(UnsupportedOperationException.class,
                     () -> getProperty(xpf, "unknown"));
         }
     }
@@ -133,7 +133,7 @@ public class XPathTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getExpressionContext1")
     public void testHasContextDependency1(String expression, Object item) throws XPathExpressionException {
-        org.junit.jupiter.api.Assertions.assertThrows(XPathExpressionException.class, () -> {
+        Assertions.assertThrows(XPathExpressionException.class, () -> {
             XPath xPath = XPathFactory.newInstance().newXPath();
             xPath.evaluate(expression, item, XPathConstants.STRING);
         });
@@ -142,7 +142,7 @@ public class XPathTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getExpressionContext1")
     public void testHasContextDependency2(String expression, Object item) throws XPathExpressionException {
-        org.junit.jupiter.api.Assertions.assertThrows(XPathExpressionException.class, () -> {
+        Assertions.assertThrows(XPathExpressionException.class, () -> {
             XPath xPath = XPathFactory.newInstance().newXPath();
             xPath.evaluateExpression(expression, item, String.class);
         });

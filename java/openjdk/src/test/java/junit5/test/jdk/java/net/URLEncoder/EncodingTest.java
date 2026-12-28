@@ -21,10 +21,10 @@
  * questions.
  */
 
+import openjdk.ValueAssertions;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import org.testng.Assert;
 
 
 
@@ -80,12 +80,12 @@ public class EncodingTest {
     public void encode(String s) throws Exception {
         String encoded1 = URLEncoder.encode(s, StandardCharsets.UTF_8.name());
         String encoded2 = URLEncoder.encode(s, StandardCharsets.UTF_8);
-        Assert.assertEquals(encoded1, encoded2);
+        ValueAssertions.assertValueEquals(encoded1, encoded2);
 
         // cross check
         String returned1 = URLDecoder.decode(encoded1, StandardCharsets.UTF_8.name());
         String returned2 = URLDecoder.decode(encoded2, StandardCharsets.UTF_8);
-        Assert.assertEquals(returned1, returned2);
+        ValueAssertions.assertValueEquals(returned1, returned2);
     }
 
     String charactersRange(char c1, char c2) {

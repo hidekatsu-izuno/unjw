@@ -23,6 +23,8 @@
 
 package catalog;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
@@ -50,7 +52,6 @@ import static java.nio.file.StandardOpenOption.CREATE;
 import static jaxp.library.JAXPTestUtilities.getSystemProperty;
 
 import jdk.test.lib.util.JarUtils;
-import org.testng.Assert;
 
 
 
@@ -115,21 +116,21 @@ public class CatalogFileInputTest extends CatalogSupportBase {
             final String expectedId, final String msg) {
         CatalogResolver cr = CatalogManager.catalogResolver(FEATURES, URI.create(uri));
         InputSource is = cr.resolveEntity(pubId, sysId);
-        Assert.assertNotNull(is, msg);
-        Assert.assertEquals(expectedId, is.getSystemId(), msg);
+        Assertions.assertNotNull(is, msg);
+        ValueAssertions.assertValueEquals(expectedId, is.getSystemId(), msg);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getInvalidCatalog")
     public void testEmptyCatalog(final String uri, final String publicId, final String msg) {
         Catalog c = CatalogManager.catalog(FEATURES, uri != null ? URI.create(uri) : null);
-        Assert.assertNull(c.matchSystem(publicId), msg);
+        Assertions.assertNull(c.matchSystem(publicId), msg);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getInvalidCatalog")
     public void testCatalogResolverWEmptyCatalog(final String uri, final String publicId, final String msg) {
-        org.junit.jupiter.api.Assertions.assertThrows(CatalogException.class, () -> {
+        Assertions.assertThrows(CatalogException.class, () -> {
             CatalogResolver cr = CatalogManager.catalogResolver(
                     CatalogFeatures.builder().with(CatalogFeatures.Feature.RESOLVE, "strict").build(),
                     uri != null ? URI.create(uri) : null);
@@ -143,13 +144,13 @@ public class CatalogFileInputTest extends CatalogSupportBase {
         CatalogResolver cr = CatalogManager.catalogResolver(
                 CatalogFeatures.builder().with(CatalogFeatures.Feature.RESOLVE, "continue").build(),
                 uri != null ? URI.create(uri) : null);
-        Assert.assertNull(cr.resolveEntity(publicId, ""), msg);
+        Assertions.assertNull(cr.resolveEntity(publicId, ""), msg);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getFiles")
     public void testFileInput(final String file) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             CatalogFeatures features = CatalogFeatures.builder()
                 .with(CatalogFeatures.Feature.FILES, file)
                 .build();
@@ -159,7 +160,7 @@ public class CatalogFileInputTest extends CatalogSupportBase {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getFiles")
     public void testInvalidUri(final String file) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             CatalogResolver cr = CatalogManager.catalogResolver(FEATURES, file != null ? URI.create(file) : null);
         });
     }
@@ -167,7 +168,7 @@ public class CatalogFileInputTest extends CatalogSupportBase {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getFiles")
     public void testInvalidUri1(final String file) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Catalog c = CatalogManager.catalog(FEATURES, file != null ? URI.create(file) : null);
             System.err.println("Catalog =" + c);
         });
@@ -176,7 +177,7 @@ public class CatalogFileInputTest extends CatalogSupportBase {
 
     @org.junit.jupiter.api.Test
     public void testNullFileInput() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             CatalogFeatures features = CatalogFeatures.builder()
                 .with(CatalogFeatures.Feature.FILES, null)
                 .build();
@@ -185,7 +186,7 @@ public class CatalogFileInputTest extends CatalogSupportBase {
 
     @org.junit.jupiter.api.Test
     public void testNullUri() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             URI uri = null;
             CatalogResolver cr = CatalogManager.catalogResolver(FEATURES, uri);
         });
@@ -193,7 +194,7 @@ public class CatalogFileInputTest extends CatalogSupportBase {
 
     @org.junit.jupiter.api.Test
     public void testNullUri1() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             URI uri = null;
             Catalog c = CatalogManager.catalog(FEATURES, uri);
         });
@@ -224,7 +225,7 @@ public class CatalogFileInputTest extends CatalogSupportBase {
             JarUtils.createJarFile(Paths.get(CLS_DIR + "/JDK8171243.jar"),
                     Paths.get(SRC_DIR + "/jar"), JAR_CONTENT);
         } catch (IOException ex) {
-            Assert.fail("Failed to create JAR: " + ex.getMessage());
+            Assertions.fail("Failed to create JAR: " + ex.getMessage());
         }
 
         return new Object[][]{

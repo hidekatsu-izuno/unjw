@@ -28,6 +28,7 @@
  * @modules jdk.localedata
  * @run testng/othervm TestFormatToCharacterIterator
  */
+import openjdk.ValueAssertions;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.text.AttributedCharacterIterator;
@@ -36,7 +37,6 @@ import java.text.Format;
 import java.text.NumberFormat;
 import java.util.Locale;
 import java.util.Set;
-import static org.testng.Assert.assertEquals;
 
 
 
@@ -155,18 +155,18 @@ public class TestFormatToCharacterIterator {
     public void testFormatToCharacterIterator(NumberFormat fmt, Object number,
             String expected, Format.Field[] expectedFields, int[] positions) {
         AttributedCharacterIterator iterator = fmt.formatToCharacterIterator(number);
-        assertEquals(getText(iterator), expected, "Incorrect formatting of the number '"
+        ValueAssertions.assertValueEquals(getText(iterator), expected, "Incorrect formatting of the number '"
                 + number + "'");
 
         iterator.first();
         // Check start and end index of the formatted string
-        assertEquals(iterator.getBeginIndex(), 0, "Incorrect start index: "
+        ValueAssertions.assertValueEquals(iterator.getBeginIndex(), 0, "Incorrect start index: "
                 + iterator.getBeginIndex() + " of the formatted string: " + expected);
-        assertEquals(iterator.getEndIndex(), expected.length(), "Incorrect end index: "
+        ValueAssertions.assertValueEquals(iterator.getEndIndex(), expected.length(), "Incorrect end index: "
                 + iterator.getEndIndex() + " of the formatted string: " + expected);
 
         // Check the attributes returned by the formatToCharacterIterator
-        assertEquals(iterator.getAllAttributeKeys(), Set.of(expectedFields),
+        ValueAssertions.assertValueEquals(iterator.getAllAttributeKeys(), Set.of(expectedFields),
                 "Attributes do not match while formatting number: " + number);
 
         // Check the begin and end index for attributes
@@ -175,10 +175,10 @@ public class TestFormatToCharacterIterator {
         do {
             int start = iterator.getRunStart();
             int end = iterator.getRunLimit();
-            assertEquals(start, positions[currentPosition],
+            ValueAssertions.assertValueEquals(start, positions[currentPosition],
                     "Incorrect start position for the attribute(s): "
                     + iterator.getAttributes().keySet());
-            assertEquals(end, positions[currentPosition + 1],
+            ValueAssertions.assertValueEquals(end, positions[currentPosition + 1],
                     "Incorrect end position for the attribute(s): "
                     + iterator.getAttributes().keySet());
             currentPosition = currentPosition + 2;

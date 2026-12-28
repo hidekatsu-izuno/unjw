@@ -29,6 +29,7 @@
  *          caller sensitive methods with focus on AccessibleObject.setAccessible
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.invoke.MethodHandle;
@@ -53,7 +54,6 @@ import jdk.internal.reflect.CallerSensitive;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class CallerSensitiveAccess {
@@ -76,7 +76,7 @@ public class CallerSensitiveAccess {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("callerSensitiveMethods")
     public void testPublicLookupFind(@NoInjection Method method, String desc) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalAccessException.class, () -> {
+        Assertions.assertThrows(IllegalAccessException.class, () -> {
             Lookup lookup = MethodHandles.publicLookup();
             Class<?> refc = method.getDeclaringClass();
             String name = method.getName();
@@ -96,7 +96,7 @@ public class CallerSensitiveAccess {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("callerSensitiveMethods")
     public void testPublicLookupUnreflect(@NoInjection Method method, String desc) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalAccessException.class, () -> {
+        Assertions.assertThrows(IllegalAccessException.class, () -> {
             MethodHandles.publicLookup().unreflect(method);
         });
     }
@@ -122,7 +122,7 @@ public class CallerSensitiveAccess {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("accessibleCallerSensitiveMethods")
     public void testLookupUnreflect(@NoInjection Method method, String desc) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalAccessException.class, () -> {
+        Assertions.assertThrows(IllegalAccessException.class, () -> {
             MethodHandles.publicLookup().unreflect(method);
         });
     }
@@ -134,9 +134,9 @@ public class CallerSensitiveAccess {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("callerSensitiveMethods")
     public void testLookupNoOriginalAccessFind(@NoInjection Method method, String desc) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalAccessException.class, () -> {
+        Assertions.assertThrows(IllegalAccessException.class, () -> {
             Lookup lookup = MethodHandles.lookup().dropLookupMode(Lookup.ORIGINAL);
-            assertTrue(lookup.hasFullPrivilegeAccess());
+            Assertions.assertTrue(lookup.hasFullPrivilegeAccess());
             Class<?> refc = method.getDeclaringClass();
             String name = method.getName();
             MethodType mt = MethodType.methodType(method.getReturnType(), method.getParameterTypes());
@@ -155,9 +155,9 @@ public class CallerSensitiveAccess {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("callerSensitiveMethods")
     public void testLookupNoOriginalAccessUnreflect(@NoInjection Method method, String desc) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalAccessException.class, () -> {
+        Assertions.assertThrows(IllegalAccessException.class, () -> {
             Lookup lookup = MethodHandles.lookup().dropLookupMode(Lookup.ORIGINAL);
-            assertTrue(lookup.hasFullPrivilegeAccess());
+            Assertions.assertTrue(lookup.hasFullPrivilegeAccess());
             lookup.unreflect(method);
         });
     }
@@ -170,7 +170,7 @@ public class CallerSensitiveAccess {
         try {
             return getClass().getDeclaredField("aField");
         } catch (NoSuchFieldException e) {
-            fail();
+            Assertions.fail();
             return null;
         }
     }
@@ -179,7 +179,7 @@ public class CallerSensitiveAccess {
         try {
             return String.class.getDeclaredField("hash");
         } catch (NoSuchFieldException e) {
-            fail();
+            Assertions.fail();
             return null;
         }
     }
@@ -188,15 +188,15 @@ public class CallerSensitiveAccess {
         MethodType mt = MethodType.methodType(void.class, boolean.class);
         MethodHandle mh = MethodHandles.lookup().findVirtual(refc, "setAccessible", mt);
         mh.invoke(f, true);  // may throw InaccessibleObjectException
-        assertTrue(f.isAccessible());
+        Assertions.assertTrue(f.isAccessible());
     }
 
     void unreflectAndInvokeSetAccessible(Method m, Field f) throws Throwable {
-        assertTrue(m.getName().equals("setAccessible"));
-        assertFalse(Modifier.isStatic(m.getModifiers()));
+        Assertions.assertTrue(m.getName().equals("setAccessible"));
+        Assertions.assertFalse(Modifier.isStatic(m.getModifiers()));
         MethodHandle mh = MethodHandles.lookup().unreflect(m);
         mh.invoke(f, true);   // may throw InaccessibleObjectException
-        assertTrue(f.isAccessible());
+        Assertions.assertTrue(f.isAccessible());
     }
 
     /**
@@ -228,26 +228,26 @@ public class CallerSensitiveAccess {
      */
     @org.junit.jupiter.api.Test
     public void testSetAccessible5() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(InaccessibleObjectException.class, () -> {
+        Assertions.assertThrows(InaccessibleObjectException.class, () -> {
             findAndInvokeSetAccessible(AccessibleObject.class, inaccessibleField());
         });
     }
     @org.junit.jupiter.api.Test
     public void testSetAccessible6() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(InaccessibleObjectException.class, () -> {
+        Assertions.assertThrows(InaccessibleObjectException.class, () -> {
             findAndInvokeSetAccessible(Field.class, inaccessibleField());
         });
     }
     @org.junit.jupiter.api.Test
     public void testSetAccessible7() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(InaccessibleObjectException.class, () -> {
+        Assertions.assertThrows(InaccessibleObjectException.class, () -> {
             Method m = AccessibleObject.class.getMethod("setAccessible", boolean.class);
             unreflectAndInvokeSetAccessible(m, inaccessibleField());
         });
     }
     @org.junit.jupiter.api.Test
     public void testSetAccessible8() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(InaccessibleObjectException.class, () -> {
+        Assertions.assertThrows(InaccessibleObjectException.class, () -> {
             Method m = Field.class.getMethod("setAccessible", boolean.class);
             unreflectAndInvokeSetAccessible(m, inaccessibleField());
         });
@@ -276,14 +276,14 @@ public class CallerSensitiveAccess {
         MethodType mt = MethodType.methodType(void.class, boolean.class);
         MethodHandle mh = lookup.findVirtual(obj.getClass(), "setAccessible", mt);
         mh.invoke(obj, true);
-        assertTrue(obj.isAccessible());
+        Assertions.assertTrue(obj.isAccessible());
     }
 
     void unreflectAndInvokeSetAccessible(Lookup lookup, AccessibleObject obj) throws Throwable {
         Method m = obj.getClass().getMethod("setAccessible", boolean.class);
         MethodHandle mh = lookup.unreflect(m);
         mh.invoke(obj, true);
-        assertTrue(obj.isAccessible());
+        Assertions.assertTrue(obj.isAccessible());
     }
 
     /**
@@ -292,7 +292,7 @@ public class CallerSensitiveAccess {
      */
     @org.junit.jupiter.api.Test
     public void testPublicLookupSubclass1() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalAccessException.class, () -> {
+        Assertions.assertThrows(IllegalAccessException.class, () -> {
             // S1 does not override setAccessible
             findAndInvokeSetAccessible(MethodHandles.publicLookup(), new S1());
         });
@@ -304,7 +304,7 @@ public class CallerSensitiveAccess {
     }
     @org.junit.jupiter.api.Test
     public void testPublicLookupSubclass3() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalAccessException.class, () -> {
+        Assertions.assertThrows(IllegalAccessException.class, () -> {
             // S1 does not override setAccessible
             unreflectAndInvokeSetAccessible(MethodHandles.publicLookup(), new S1());
         });
@@ -337,7 +337,7 @@ public class CallerSensitiveAccess {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("customAccessibleObjectClasses")
     public void testLookupSubclass3(AccessibleObject obj) throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(ClassCastException.class, () -> {
+        Assertions.assertThrows(ClassCastException.class, () -> {
             MethodType mt = MethodType.methodType(void.class, boolean.class);
             Lookup lookup = MethodHandles.lookup();
             MethodHandle mh = lookup.findVirtual(obj.getClass(), "setAccessible", mt);
@@ -354,38 +354,38 @@ public class CallerSensitiveAccess {
     public void testLookupSubclass4() throws Throwable {
         // S1 does not override setAccessible
         Method m = S1.class.getMethod("setAccessible", boolean.class);
-        assertTrue(m.getDeclaringClass() == AccessibleObject.class);
+        Assertions.assertTrue(m.getDeclaringClass() == AccessibleObject.class);
         MethodHandle mh = MethodHandles.lookup().unreflect(m);
         Field f = accessibleField();
         mh.invoke(f, true);
-        assertTrue(f.isAccessible());
+        Assertions.assertTrue(f.isAccessible());
     }
     @org.junit.jupiter.api.Test
     public void testLookupSubclass5() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(InaccessibleObjectException.class, () -> {
+        Assertions.assertThrows(InaccessibleObjectException.class, () -> {
             // S1 does not override setAccessible
             Method m = S1.class.getMethod("setAccessible", boolean.class);
-            assertTrue(m.getDeclaringClass() == AccessibleObject.class);
+            Assertions.assertTrue(m.getDeclaringClass() == AccessibleObject.class);
             MethodHandle mh = MethodHandles.lookup().unreflect(m);
             mh.invoke(inaccessibleField(), true);  // should throw InaccessibleObjectException
         });
     }
     @org.junit.jupiter.api.Test
     public void testLookupSubclass6() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(ClassCastException.class, () -> {
+        Assertions.assertThrows(ClassCastException.class, () -> {
             // S2 overrides setAccessible
             Method m = S2.class.getMethod("setAccessible", boolean.class);
-            assertTrue(m.getDeclaringClass() == S2.class);
+            Assertions.assertTrue(m.getDeclaringClass() == S2.class);
             MethodHandle mh = MethodHandles.lookup().unreflect(m);
             mh.invoke(accessibleField(), true);  // should throw ClassCastException
         });
     }
     @org.junit.jupiter.api.Test
     public void testLookupSubclass7() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(ClassCastException.class, () -> {
+        Assertions.assertThrows(ClassCastException.class, () -> {
             // S2 overrides setAccessible
             Method m = S2.class.getMethod("setAccessible", boolean.class);
-            assertTrue(m.getDeclaringClass() == S2.class);
+            Assertions.assertTrue(m.getDeclaringClass() == S2.class);
             MethodHandle mh = MethodHandles.lookup().unreflect(m);
             mh.invoke(inaccessibleField(), true);  // should throw ClassCastException
         });
@@ -406,7 +406,7 @@ public class CallerSensitiveAccess {
         // Field::getInt
         mh = MethodHandles.lookup().findVirtual(Field.class, "getInt", MethodType.methodType(int.class, Object.class));
         int value = (int)mh.invokeExact(f, (Object)null);
-        assertTrue(value == 5);
+        Assertions.assertTrue(value == 5);
     }
 
     private static class Inner {
@@ -423,7 +423,7 @@ public class CallerSensitiveAccess {
         // Field::getInt
         mh = MethodHandles.lookup().findVirtual(Field.class, "getBoolean", MethodType.methodType(boolean.class, Object.class));
         boolean value = (boolean)mh.invokeExact(f, (Object)null);
-        assertTrue(value);
+        Assertions.assertTrue(value);
     }
 
     // -- supporting methods --

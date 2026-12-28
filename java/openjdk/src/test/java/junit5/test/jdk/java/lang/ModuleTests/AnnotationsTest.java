@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.lang.annotation.Annotation;
@@ -45,7 +47,6 @@ import java.util.Set;
 import jdk.test.lib.util.ModuleInfoWriter;
 
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -64,8 +65,8 @@ public class AnnotationsTest {
     @org.junit.jupiter.api.Test
     public void testUnnamedModule() {
         Module module = this.getClass().getModule();
-        assertTrue(module.getAnnotations().length == 0);
-        assertTrue(module.getDeclaredAnnotations().length == 0);
+        Assertions.assertTrue(module.getAnnotations().length == 0);
+        Assertions.assertTrue(module.getDeclaredAnnotations().length == 0);
     }
 
     /**
@@ -85,15 +86,15 @@ public class AnnotationsTest {
         Module module = loadModule(mods, "foo");
 
         // check the annotation is present
-        assertTrue(module.isAnnotationPresent(Deprecated.class));
+        Assertions.assertTrue(module.isAnnotationPresent(Deprecated.class));
         Deprecated d = module.getAnnotation(Deprecated.class);
-        assertNotNull(d, "@Deprecated not found");
-        assertTrue(d.forRemoval());
-        assertEquals(d.since(), "9");
+        Assertions.assertNotNull(d, "@Deprecated not found");
+        Assertions.assertTrue(d.forRemoval());
+        ValueAssertions.assertValueEquals(d.since(), "9");
         Annotation[] a = module.getAnnotations();
-        assertTrue(a.length == 1);
-        assertTrue(a[0] instanceof Deprecated);
-        assertEquals(module.getDeclaredAnnotations(), a);
+        Assertions.assertTrue(a.length == 1);
+        Assertions.assertTrue(a[0] instanceof Deprecated);
+        ValueAssertions.assertValueEquals(module.getDeclaredAnnotations(), a);
     }
 
     /**
@@ -115,7 +116,7 @@ public class AnnotationsTest {
         // URLClassLoader that can locate a module-info.class resource
         URL url = classes.toUri().toURL();
         URLClassLoader loader = new URLClassLoader(new URL[] { url });
-        assertTrue(loader.findResource("module-info.class") != null);
+        Assertions.assertTrue(loader.findResource("module-info.class") != null);
 
         // module foo { }
         ModuleDescriptor descriptor = ModuleDescriptor.newModule("foo").build();
@@ -126,7 +127,7 @@ public class AnnotationsTest {
         Module foo = loadModule(mods, "foo", loader);
 
         // check the annotation is not present
-        assertFalse(foo.isAnnotationPresent(Deprecated.class));
+        Assertions.assertFalse(foo.isAnnotationPresent(Deprecated.class));
 
         // @Deprecated(since="11", forRemoval=true) module bar { }
         descriptor = ModuleDescriptor.newModule("bar").build();
@@ -138,7 +139,7 @@ public class AnnotationsTest {
         Module bar = loadModule(mods, "bar", loader);
 
         // check the annotation is present
-        assertTrue(bar.isAnnotationPresent(Deprecated.class));
+        Assertions.assertTrue(bar.isAnnotationPresent(Deprecated.class));
     }
 
     /**
@@ -197,7 +198,7 @@ public class AnnotationsTest {
         ModuleLayer layer = bootLayer.defineModulesWithOneLoader(cf, parent);
 
         Module module = layer.findModule(name).orElse(null);
-        assertNotNull(module, name + " not loaded");
+        Assertions.assertNotNull(module, name + " not loaded");
         return module;
     }
 

@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.constant.ClassDesc;
@@ -37,7 +39,6 @@ import java.util.stream.Stream;
 import static java.lang.constant.ConstantDescs.*;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -55,19 +56,19 @@ public class MethodTypeDescTest extends SymbolicDescTest {
         // Tests accessors (rType, pType, pCount, pList, pArray, descriptorString),
         // factories (ofDescriptor, of), equals
         if (r.parameterCount() == 0) {
-            assertEquals(r, MethodTypeDesc.of(r.returnType()));
+            ValueAssertions.assertValueEquals(r, MethodTypeDesc.of(r.returnType()));
         }
-        assertEquals(r, MethodTypeDesc.ofDescriptor(r.descriptorString()));
-        assertEquals(r, MethodTypeDesc.of(r.returnType(), r.parameterArray()));
-        assertEquals(r, MethodTypeDesc.of(r.returnType(), r.parameterList().toArray(new ClassDesc[0])));
-        assertEquals(r, MethodTypeDesc.of(r.returnType(), r.parameterList().stream().toArray(ClassDesc[]::new)));
-        assertEquals(r, MethodTypeDesc.of(r.returnType(), IntStream.range(0, r.parameterCount())
+        ValueAssertions.assertValueEquals(r, MethodTypeDesc.ofDescriptor(r.descriptorString()));
+        ValueAssertions.assertValueEquals(r, MethodTypeDesc.of(r.returnType(), r.parameterArray()));
+        ValueAssertions.assertValueEquals(r, MethodTypeDesc.of(r.returnType(), r.parameterList().toArray(new ClassDesc[0])));
+        ValueAssertions.assertValueEquals(r, MethodTypeDesc.of(r.returnType(), r.parameterList().stream().toArray(ClassDesc[]::new)));
+        ValueAssertions.assertValueEquals(r, MethodTypeDesc.of(r.returnType(), IntStream.range(0, r.parameterCount())
                                                                    .mapToObj(r::parameterType)
                                                                    .toArray(ClassDesc[]::new)));
-        assertEquals(r, MethodTypeDesc.of(r.returnType(), r.parameterList()));
-        assertEquals(r, MethodTypeDesc.of(r.returnType(), List.copyOf(r.parameterList())));
-        assertEquals(r, MethodTypeDesc.of(r.returnType(), r.parameterList().stream().toList()));
-        assertEquals(r, MethodTypeDesc.of(r.returnType(), IntStream.range(0, r.parameterCount())
+        ValueAssertions.assertValueEquals(r, MethodTypeDesc.of(r.returnType(), r.parameterList()));
+        ValueAssertions.assertValueEquals(r, MethodTypeDesc.of(r.returnType(), List.copyOf(r.parameterList())));
+        ValueAssertions.assertValueEquals(r, MethodTypeDesc.of(r.returnType(), r.parameterList().stream().toList()));
+        ValueAssertions.assertValueEquals(r, MethodTypeDesc.of(r.returnType(), IntStream.range(0, r.parameterCount())
                                                                    .mapToObj(r::parameterType)
                                                                    .toList()));
     }
@@ -75,16 +76,16 @@ public class MethodTypeDescTest extends SymbolicDescTest {
     private void testMethodTypeDesc(MethodTypeDesc r, MethodType mt) throws ReflectiveOperationException {
         testMethodTypeDesc(r);
 
-        assertEquals(r.resolveConstantDesc(LOOKUP), mt);
-        assertEquals(mt.describeConstable().get(), r);
+        ValueAssertions.assertValueEquals(r.resolveConstantDesc(LOOKUP), mt);
+        ValueAssertions.assertValueEquals(mt.describeConstable().get(), r);
 
-        assertEquals(r.descriptorString(), mt.toMethodDescriptorString());
-        assertEquals(r.parameterCount(), mt.parameterCount());
-        assertEquals(r.parameterList(), mt.parameterList().stream().map(SymbolicDescTest::classToDesc).collect(toList()));
-        assertEquals(r.parameterArray(), Stream.of(mt.parameterArray()).map(SymbolicDescTest::classToDesc).toArray(ClassDesc[]::new));
+        ValueAssertions.assertValueEquals(r.descriptorString(), mt.toMethodDescriptorString());
+        ValueAssertions.assertValueEquals(r.parameterCount(), mt.parameterCount());
+        ValueAssertions.assertValueEquals(r.parameterList(), mt.parameterList().stream().map(SymbolicDescTest::classToDesc).collect(toList()));
+        ValueAssertions.assertValueEquals(r.parameterArray(), Stream.of(mt.parameterArray()).map(SymbolicDescTest::classToDesc).toArray(ClassDesc[]::new));
         for (int i=0; i<r.parameterCount(); i++)
-            assertEquals(r.parameterType(i), classToDesc(mt.parameterType(i)));
-        assertEquals(r.returnType(), classToDesc(mt.returnType()));
+            ValueAssertions.assertValueEquals(r.parameterType(i), classToDesc(mt.parameterType(i)));
+        ValueAssertions.assertValueEquals(r.returnType(), classToDesc(mt.returnType()));
     }
 
     private void assertMethodType(ClassDesc returnType,
@@ -94,13 +95,13 @@ public class MethodTypeDescTest extends SymbolicDescTest {
         MethodTypeDesc mtDesc = MethodTypeDesc.of(returnType, paramTypes);
 
         // MTDesc accessors
-        assertEquals(descriptor, mtDesc.descriptorString());
-        assertEquals(returnType, mtDesc.returnType());
-        assertEquals(paramTypes, mtDesc.parameterArray());
-        assertEquals(Arrays.asList(paramTypes), mtDesc.parameterList());
-        assertEquals(paramTypes.length, mtDesc.parameterCount());
+        ValueAssertions.assertValueEquals(descriptor, mtDesc.descriptorString());
+        ValueAssertions.assertValueEquals(returnType, mtDesc.returnType());
+        ValueAssertions.assertValueEquals(paramTypes, mtDesc.parameterArray());
+        ValueAssertions.assertValueEquals(Arrays.asList(paramTypes), mtDesc.parameterList());
+        ValueAssertions.assertValueEquals(paramTypes.length, mtDesc.parameterCount());
         for (int i=0; i<paramTypes.length; i++)
-            assertEquals(paramTypes[i], mtDesc.parameterType(i));
+            ValueAssertions.assertValueEquals(paramTypes[i], mtDesc.parameterType(i));
 
         // Consistency between MT and MTDesc
         MethodType mt = MethodType.fromMethodDescriptorString(descriptor, null);
@@ -110,12 +111,12 @@ public class MethodTypeDescTest extends SymbolicDescTest {
         for (String r : returnDescs) {
             ClassDesc rc = ClassDesc.ofDescriptor(r);
             MethodTypeDesc newDesc = mtDesc.changeReturnType(rc);
-            assertEquals(newDesc, MethodTypeDesc.of(rc, paramTypes));
+            ValueAssertions.assertValueEquals(newDesc, MethodTypeDesc.of(rc, paramTypes));
             testMethodTypeDesc(newDesc, mt.changeReturnType(rc.resolveConstantDesc(LOOKUP)));
         }
 
         // try with null parameter
-        expectThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             MethodTypeDesc newDesc = mtDesc.changeReturnType(null);
         });
 
@@ -126,7 +127,7 @@ public class MethodTypeDescTest extends SymbolicDescTest {
                 ClassDesc[] ps = paramTypes.clone();
                 ps[i] = pc;
                 MethodTypeDesc newDesc = mtDesc.changeParameterType(i, pc);
-                assertEquals(newDesc, MethodTypeDesc.of(returnType, ps));
+                ValueAssertions.assertValueEquals(newDesc, MethodTypeDesc.of(returnType, ps));
                 testMethodTypeDesc(newDesc, mt.changeParameterType(i, pc.resolveConstantDesc(LOOKUP)));
             }
         }
@@ -139,7 +140,7 @@ public class MethodTypeDescTest extends SymbolicDescTest {
                                       .mapToObj(j -> paramTypes[j])
                                       .toArray(ClassDesc[]::new);
             MethodTypeDesc newDesc = mtDesc.dropParameterTypes(i, i + 1);
-            assertEquals(newDesc, MethodTypeDesc.of(returnType, ps));
+            ValueAssertions.assertValueEquals(newDesc, MethodTypeDesc.of(returnType, ps));
             testMethodTypeDesc(newDesc, mt.dropParameterTypes(i, i+1));
 
             // drop multiple params
@@ -147,7 +148,7 @@ public class MethodTypeDescTest extends SymbolicDescTest {
                 var t = new ArrayList<>(Arrays.asList(paramTypes));
                 t.subList(i, j).clear();
                 MethodTypeDesc multiDrop = mtDesc.dropParameterTypes(i, j);
-                assertEquals(multiDrop, MethodTypeDesc.of(returnType, t.toArray(ClassDesc[]::new)));
+                ValueAssertions.assertValueEquals(multiDrop, MethodTypeDesc.of(returnType, t.toArray(ClassDesc[]::new)));
                 testMethodTypeDesc(multiDrop, mt.dropParameterTypes(i, j));
             }
         }
@@ -162,7 +163,7 @@ public class MethodTypeDescTest extends SymbolicDescTest {
                                           .mapToObj(j -> (j < k) ? paramTypes[j] : (j == k) ? p : paramTypes[j-1])
                                           .toArray(ClassDesc[]::new);
                 MethodTypeDesc newDesc = mtDesc.insertParameterTypes(i, p);
-                assertEquals(newDesc, MethodTypeDesc.of(returnType, ps));
+                ValueAssertions.assertValueEquals(newDesc, MethodTypeDesc.of(returnType, ps));
                 testMethodTypeDesc(newDesc, mt.insertParameterTypes(i, p.resolveConstantDesc(LOOKUP)));
             }
 
@@ -172,7 +173,7 @@ public class MethodTypeDescTest extends SymbolicDescTest {
             a.addAll(i, Arrays.asList(addition));
 
             MethodTypeDesc newDesc = mtDesc.insertParameterTypes(i, addition);
-            assertEquals(newDesc, MethodTypeDesc.of(returnType, a.toArray(ClassDesc[]::new)));
+            ValueAssertions.assertValueEquals(newDesc, MethodTypeDesc.of(returnType, a.toArray(ClassDesc[]::new)));
             testMethodTypeDesc(newDesc, mt.insertParameterTypes(i, Arrays.stream(addition).map(d -> {
                 try {
                     return (Class<?>) d.resolveConstantDesc(LOOKUP);
@@ -190,27 +191,27 @@ public class MethodTypeDescTest extends SymbolicDescTest {
                 IntStream.rangeClosed(0, paramDescTypes.length - 1)
                         .mapToObj(i -> ClassDesc.ofDescriptor(paramDescTypes[i])).toArray(ClassDesc[]::new);
         MethodTypeDesc mtDesc = MethodTypeDesc.of(returnType, paramTypes);
-        expectThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             MethodTypeDesc newDesc = mtDesc.insertParameterTypes(-1, paramTypes);
         });
 
-        expectThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             MethodTypeDesc newDesc = mtDesc.insertParameterTypes(paramTypes.length + 1, paramTypes);
         });
 
-        expectThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ClassDesc[] newParamTypes = new ClassDesc[1];
             newParamTypes[0] = CD_void;
             MethodTypeDesc newDesc = MethodTypeDesc.of(returnType, CD_int);
             newDesc = newDesc.insertParameterTypes(0, newParamTypes);
         });
 
-        expectThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             MethodTypeDesc newDesc = MethodTypeDesc.of(returnType, CD_int);
             newDesc = newDesc.insertParameterTypes(0, null);
         });
 
-        expectThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ClassDesc[] newParamTypes = new ClassDesc[1];
             newParamTypes[0] = null;
             MethodTypeDesc newDesc = MethodTypeDesc.of(returnType, CD_int);
@@ -224,23 +225,23 @@ public class MethodTypeDescTest extends SymbolicDescTest {
                         .mapToObj(i -> ClassDesc.ofDescriptor(paramDescTypes[i])).toArray(ClassDesc[]::new);
         MethodTypeDesc mtDesc = MethodTypeDesc.of(returnType, paramTypes);
 
-        expectThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             MethodTypeDesc newDesc = mtDesc.dropParameterTypes(-1, 0);
         });
 
-        expectThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             MethodTypeDesc newDesc = mtDesc.dropParameterTypes(paramTypes.length, 0);
         });
 
-        expectThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             MethodTypeDesc newDesc = mtDesc.dropParameterTypes(paramTypes.length + 1, 0);
         });
 
-        expectThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             MethodTypeDesc newDesc = mtDesc.dropParameterTypes(0, paramTypes.length + 1);
         });
 
-        expectThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             MethodTypeDesc newDesc = mtDesc.dropParameterTypes(1, 0);
         });
     }
@@ -266,23 +267,23 @@ public class MethodTypeDescTest extends SymbolicDescTest {
                                               "(Ljava.lang.String;)V", "(java/lang/String)V");
 
         for (String d : badDescriptors) {
-            assertThrows(IllegalArgumentException.class, () -> MethodTypeDesc.ofDescriptor(d));
+            Assertions.assertThrows(IllegalArgumentException.class, () -> MethodTypeDesc.ofDescriptor(d));
         }
 
-        assertThrows(NullPointerException.class, () -> MethodTypeDesc.ofDescriptor(null));
+        Assertions.assertThrows(NullPointerException.class, () -> MethodTypeDesc.ofDescriptor(null));
 
         // of(ClassDesc)
-        assertThrows(NullPointerException.class, () -> MethodTypeDesc.of(null));
+        Assertions.assertThrows(NullPointerException.class, () -> MethodTypeDesc.of(null));
 
         // of(ClassDesc, ClassDesc...)
-        assertThrows(NullPointerException.class, () -> MethodTypeDesc.of(CD_int, (ClassDesc[]) null));
-        assertThrows(NullPointerException.class, () -> MethodTypeDesc.of(CD_int, new ClassDesc[] {null}));
-        assertThrows(IllegalArgumentException.class, () -> MethodTypeDesc.of(CD_int, CD_void));
+        Assertions.assertThrows(NullPointerException.class, () -> MethodTypeDesc.of(CD_int, (ClassDesc[]) null));
+        Assertions.assertThrows(NullPointerException.class, () -> MethodTypeDesc.of(CD_int, new ClassDesc[] {null}));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> MethodTypeDesc.of(CD_int, CD_void));
 
         // of(ClassDesc, List<ClassDesc>)
-        assertThrows(NullPointerException.class, () -> MethodTypeDesc.of(CD_int, (List<ClassDesc>) null));
-        assertThrows(NullPointerException.class, () -> MethodTypeDesc.of(CD_int, Collections.singletonList(null)));
-        assertThrows(IllegalArgumentException.class, () -> MethodTypeDesc.of(CD_int, List.of(CD_void)));
+        Assertions.assertThrows(NullPointerException.class, () -> MethodTypeDesc.of(CD_int, (List<ClassDesc>) null));
+        Assertions.assertThrows(NullPointerException.class, () -> MethodTypeDesc.of(CD_int, Collections.singletonList(null)));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> MethodTypeDesc.of(CD_int, List.of(CD_void)));
     }
 
     @org.junit.jupiter.api.Test
@@ -291,10 +292,10 @@ public class MethodTypeDescTest extends SymbolicDescTest {
         var mtd = MethodTypeDesc.of(CD_void, args);
 
         args[1] = CD_void;
-        assertEquals(mtd, MethodTypeDesc.of(CD_void, CD_Object, CD_int));
+        ValueAssertions.assertValueEquals(mtd, MethodTypeDesc.of(CD_void, CD_Object, CD_int));
 
         mtd.parameterArray()[1] = CD_void;
-        assertEquals(mtd, MethodTypeDesc.of(CD_void, CD_Object, CD_int));
+        ValueAssertions.assertValueEquals(mtd, MethodTypeDesc.of(CD_void, CD_Object, CD_int));
     }
 
     @org.junit.jupiter.api.Test
@@ -303,16 +304,16 @@ public class MethodTypeDescTest extends SymbolicDescTest {
         var mtd = MethodTypeDesc.of(CD_void, args);
 
         args.set(1, CD_void);
-        assertEquals(mtd, MethodTypeDesc.of(CD_void, CD_Object, CD_int));
+        ValueAssertions.assertValueEquals(mtd, MethodTypeDesc.of(CD_void, CD_Object, CD_int));
 
-        assertThrows(UnsupportedOperationException.class, () ->
+        Assertions.assertThrows(UnsupportedOperationException.class, () ->
                 mtd.parameterList().set(1, CD_void));
-        assertEquals(mtd, MethodTypeDesc.of(CD_void, CD_Object, CD_int));
+        ValueAssertions.assertValueEquals(mtd, MethodTypeDesc.of(CD_void, CD_Object, CD_int));
     }
 
     @org.junit.jupiter.api.Test
     public void testMissingClass() {
         var mtd = MTD_void.insertParameterTypes(0, ClassDesc.of("does.not.exist.DoesNotExist"));
-        assertThrows(ReflectiveOperationException.class, () -> mtd.resolveConstantDesc(MethodHandles.publicLookup()));
+        Assertions.assertThrows(ReflectiveOperationException.class, () -> mtd.resolveConstantDesc(MethodHandles.publicLookup()));
     }
 }

@@ -22,7 +22,6 @@ package com.sun.ts.tests.jsonb.cdi.customizedmapping.serializers;
 
 import com.sun.ts.lib.harness.Fault;
 import com.sun.ts.lib.harness.SetupException;
-import com.sun.ts.lib.harness.Status;
 
 import java.lang.System.Logger;
 import java.net.URL;
@@ -61,11 +60,6 @@ public class SerializersCustomizationCDIEjbTest extends SerializersCustomization
 
     static final String VEHICLE_ARCHIVE = "jsonb_cdi_customizedmapping_serializers_servlet_vehicle";
 
-    public static void main(String[] args) {
-        SerializersCustomizationCDIEjbTest t = new SerializersCustomizationCDIEjbTest();
-        Status s = t.run(args, System.out, System.err);
-        s.exit();
-    }
 
     private static final Logger logger = System.getLogger(SerializersCustomizationCDIEjbTest.class.getName());
 

@@ -37,9 +37,9 @@ package compiler.unsafe;
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 
-import static org.testng.Assert.*;
 
 public class SunMiscUnsafeAccessTestLong {
     static final int ITERS = Integer.getInteger("iters", 1);
@@ -167,21 +167,21 @@ public class SunMiscUnsafeAccessTestLong {
         {
             UNSAFE.putLong(base, offset, 0x0123456789ABCDEFL);
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0x0123456789ABCDEFL, "set long value");
+            ValueAssertions.assertValueEquals(x, 0x0123456789ABCDEFL, "set long value");
         }
 
         // Volatile
         {
             UNSAFE.putLongVolatile(base, offset, 0xCAFEBABECAFEBABEL);
             long x = UNSAFE.getLongVolatile(base, offset);
-            assertEquals(x, 0xCAFEBABECAFEBABEL, "putVolatile long value");
+            ValueAssertions.assertValueEquals(x, 0xCAFEBABECAFEBABEL, "putVolatile long value");
         }
 
         // Lazy
         {
             UNSAFE.putOrderedLong(base, offset, 0x0123456789ABCDEFL);
             long x = UNSAFE.getLongVolatile(base, offset);
-            assertEquals(x, 0x0123456789ABCDEFL, "putRelease long value");
+            ValueAssertions.assertValueEquals(x, 0x0123456789ABCDEFL, "putRelease long value");
         }
 
 
@@ -191,16 +191,16 @@ public class SunMiscUnsafeAccessTestLong {
         // Compare
         {
             boolean r = UNSAFE.compareAndSwapLong(base, offset, 0x0123456789ABCDEFL, 0xCAFEBABECAFEBABEL);
-            assertEquals(r, true, "success compareAndSwap long");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSwap long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0xCAFEBABECAFEBABEL, "success compareAndSwap long value");
+            ValueAssertions.assertValueEquals(x, 0xCAFEBABECAFEBABEL, "success compareAndSwap long value");
         }
 
         {
             boolean r = UNSAFE.compareAndSwapLong(base, offset, 0x0123456789ABCDEFL, 0xDEADBEEFDEADBEEFL);
-            assertEquals(r, false, "failing compareAndSwap long");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSwap long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0xCAFEBABECAFEBABEL, "failing compareAndSwap long value");
+            ValueAssertions.assertValueEquals(x, 0xCAFEBABECAFEBABEL, "failing compareAndSwap long value");
         }
 
         UNSAFE.putLong(base, offset, 0xCAFEBABECAFEBABEL);
@@ -208,9 +208,9 @@ public class SunMiscUnsafeAccessTestLong {
         // Compare set and get
         {
             long o = UNSAFE.getAndSetLong(base, offset, 0x0123456789ABCDEFL);
-            assertEquals(o, 0xCAFEBABECAFEBABEL, "getAndSet long");
+            ValueAssertions.assertValueEquals(o, 0xCAFEBABECAFEBABEL, "getAndSet long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, 0x0123456789ABCDEFL, "getAndSet long value");
+            ValueAssertions.assertValueEquals(x, 0x0123456789ABCDEFL, "getAndSet long value");
         }
 
         UNSAFE.putLong(base, offset, 0x0123456789ABCDEFL);
@@ -218,9 +218,9 @@ public class SunMiscUnsafeAccessTestLong {
         // get and add, add and get
         {
             long o = UNSAFE.getAndAddLong(base, offset, 0xCAFEBABECAFEBABEL);
-            assertEquals(o, 0x0123456789ABCDEFL, "getAndAdd long");
+            ValueAssertions.assertValueEquals(o, 0x0123456789ABCDEFL, "getAndAdd long");
             long x = UNSAFE.getLong(base, offset);
-            assertEquals(x, (long)(0x0123456789ABCDEFL + 0xCAFEBABECAFEBABEL), "getAndAdd long");
+            ValueAssertions.assertValueEquals(x, (long)(0x0123456789ABCDEFL + 0xCAFEBABECAFEBABEL), "getAndAdd long");
         }
     }
 
@@ -229,7 +229,7 @@ public class SunMiscUnsafeAccessTestLong {
         {
             UNSAFE.putLong(address, 0x0123456789ABCDEFL);
             long x = UNSAFE.getLong(address);
-            assertEquals(x, 0x0123456789ABCDEFL, "set long value");
+            ValueAssertions.assertValueEquals(x, 0x0123456789ABCDEFL, "set long value");
         }
     }
 }

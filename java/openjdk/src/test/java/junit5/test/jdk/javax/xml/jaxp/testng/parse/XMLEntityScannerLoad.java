@@ -23,12 +23,12 @@
 
 package parse;
 
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
-import static org.testng.Assert.assertEquals;
 
 
 import org.w3c.dom.Document;
@@ -53,7 +53,7 @@ public class XMLEntityScannerLoad {
     public void test(String xml) throws SAXException, IOException, ParserConfigurationException {
         Document d = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(new ChunkInputStream(xml));
         String value = d.getDocumentElement().getAttribute("a1");
-        assertEquals(value, "w");
+        ValueAssertions.assertValueEquals(value, "w");
     }
 
     static class ChunkInputStream extends ByteArrayInputStream {

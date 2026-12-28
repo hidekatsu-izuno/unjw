@@ -21,10 +21,10 @@
  * questions.
  */
 
-import org.testng.Assert;
 
 
 
+import openjdk.ValueAssertions;
 import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 
@@ -189,7 +189,7 @@ public abstract class AbstractCompressExpandTest {
                 if (actual != expected) {
                     print(i, m, actual, expected);
                 }
-                Assert.assertEquals(actual, expected);
+                ValueAssertions.assertValueEquals(actual, expected);
             }
         }
     }
@@ -209,7 +209,7 @@ public abstract class AbstractCompressExpandTest {
                 if (actual != expected) {
                     print(i, m, actual, expected);
                 }
-                Assert.assertEquals(actual, expected);
+                ValueAssertions.assertValueEquals(actual, expected);
             }
         }
     }
@@ -226,20 +226,20 @@ public abstract class AbstractCompressExpandTest {
             for (int m : masks) {
                 {
                     int a = actualCompress(actualExpand(i, m), m);
-                    Assert.assertEquals(a, normalizeCompressedValue(i, m));
+                    ValueAssertions.assertValueEquals(a, normalizeCompressedValue(i, m));
 
                     int b = actualCompress(actualExpand(i, ~m), ~m);
-                    Assert.assertEquals(b, normalizeCompressedValue(i, ~m));
+                    ValueAssertions.assertValueEquals(b, normalizeCompressedValue(i, ~m));
                 }
 
                 {
                     int a = actualExpand(actualCompress(i, m), m);
                     // Clear unset mask bits
-                    Assert.assertEquals(a, i & m);
+                    ValueAssertions.assertValueEquals(a, i & m);
 
                     int b = actualExpand(actualCompress(i, ~m), ~m);
-                    Assert.assertEquals(a & b, 0);
-                    Assert.assertEquals(a | b, i);
+                    ValueAssertions.assertValueEquals(a & b, 0);
+                    ValueAssertions.assertValueEquals(a | b, i);
                 }
             }
         }
@@ -265,8 +265,8 @@ public abstract class AbstractCompressExpandTest {
     }
 
     void assertContiguousMask(int i, int pos, int mask) {
-        Assert.assertEquals(actualCompress(i, mask), (i & mask) >>> pos);
-        Assert.assertEquals(actualExpand(i, mask), (i << pos) & mask);
+        ValueAssertions.assertValueEquals(actualCompress(i, mask), (i & mask) >>> pos);
+        ValueAssertions.assertValueEquals(actualExpand(i, mask), (i << pos) & mask);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -284,7 +284,7 @@ public abstract class AbstractCompressExpandTest {
                 if (actual != expected) {
                     print(i, m, actual, expected);
                 }
-                Assert.assertEquals(actual, expected);
+                ValueAssertions.assertValueEquals(actual, expected);
             }
         }
     }
@@ -304,7 +304,7 @@ public abstract class AbstractCompressExpandTest {
                 if (actual != expected) {
                     print(i, m, actual, expected);
                 }
-                Assert.assertEquals(actual, expected);
+                ValueAssertions.assertValueEquals(actual, expected);
             }
         }
     }
@@ -321,20 +321,20 @@ public abstract class AbstractCompressExpandTest {
             for (long m : masks) {
                 {
                     long a = actualCompress(actualExpand(i, m), m);
-                    Assert.assertEquals(a, normalizeCompressedValue(i, m));
+                    ValueAssertions.assertValueEquals(a, normalizeCompressedValue(i, m));
 
                     long b = actualCompress(actualExpand(i, ~m), ~m);
-                    Assert.assertEquals(b, normalizeCompressedValue(i, ~m));
+                    ValueAssertions.assertValueEquals(b, normalizeCompressedValue(i, ~m));
                 }
 
                 {
                     long a = actualExpand(actualCompress(i, m), m);
                     // Clear unset mask bits
-                    Assert.assertEquals(a, i & m);
+                    ValueAssertions.assertValueEquals(a, i & m);
 
                     long b = actualExpand(actualCompress(i, ~m), ~m);
-                    Assert.assertEquals(a & b, 0);
-                    Assert.assertEquals(a | b, i);
+                    ValueAssertions.assertValueEquals(a & b, 0);
+                    ValueAssertions.assertValueEquals(a | b, i);
                 }
             }
         }
@@ -360,8 +360,8 @@ public abstract class AbstractCompressExpandTest {
     }
 
     void assertContiguousMask(long i, int pos, long mask) {
-        Assert.assertEquals(actualCompress(i, mask), (i & mask) >>> pos);
-        Assert.assertEquals(actualExpand(i, mask), (i << pos) & mask);
+        ValueAssertions.assertValueEquals(actualCompress(i, mask), (i & mask) >>> pos);
+        ValueAssertions.assertValueEquals(actualExpand(i, mask), (i << pos) & mask);
     }
 
     static int normalizeCompressedValue(int i, int mask) {

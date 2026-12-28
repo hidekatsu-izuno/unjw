@@ -59,10 +59,10 @@
  */
 package test.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.DAY_OF_MONTH;
 import static java.time.temporal.ChronoField.HOUR_OF_DAY;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -82,7 +82,7 @@ public class TestNumberPrinter extends AbstractTestPrinterParser {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_print_emptyCalendrical() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             getFormatter(DAY_OF_MONTH, 1, 2, SignStyle.NEVER).formatTo(EMPTY_DTA, buf);
         });
     }
@@ -91,7 +91,7 @@ public class TestNumberPrinter extends AbstractTestPrinterParser {
     public void test_print_append() throws Exception {
         buf.append("EXISTING");
         getFormatter(DAY_OF_MONTH, 1, 2, SignStyle.NEVER).formatTo(LocalDate.of(2012, 1, 3), buf);
-        assertEquals(buf.toString(), "EXISTING3");
+        ValueAssertions.assertValueEquals(buf.toString(), "EXISTING3");
     }
 
     //-----------------------------------------------------------------------
@@ -191,12 +191,12 @@ public class TestNumberPrinter extends AbstractTestPrinterParser {
         try {
             getFormatter(DAY_OF_MONTH, minPad, maxPad, SignStyle.NOT_NEGATIVE).formatTo(new MockFieldValue(DAY_OF_MONTH, value), buf);
             if (result == null || value < 0) {
-                fail("Expected exception");
+                Assertions.fail("Expected exception");
             }
-            assertEquals(buf.toString(), result);
+            ValueAssertions.assertValueEquals(buf.toString(), result);
         } catch (DateTimeException ex) {
             if (result == null || value < 0) {
-                assertEquals(ex.getMessage().contains(DAY_OF_MONTH.toString()), true);
+                ValueAssertions.assertValueEquals(ex.getMessage().contains(DAY_OF_MONTH.toString()), true);
             } else {
                 throw ex;
             }
@@ -209,14 +209,14 @@ public class TestNumberPrinter extends AbstractTestPrinterParser {
         try {
             getFormatter(DAY_OF_MONTH, minPad, maxPad, SignStyle.NEVER).formatTo(new MockFieldValue(DAY_OF_MONTH, value), buf);
             if (result == null) {
-                fail("Expected exception");
+                Assertions.fail("Expected exception");
             }
-            assertEquals(buf.toString(), result);
+            ValueAssertions.assertValueEquals(buf.toString(), result);
         } catch (DateTimeException ex) {
             if (result != null) {
                 throw ex;
             }
-            assertEquals(ex.getMessage().contains(DAY_OF_MONTH.toString()), true);
+            ValueAssertions.assertValueEquals(ex.getMessage().contains(DAY_OF_MONTH.toString()), true);
         }
     }
 
@@ -226,14 +226,14 @@ public class TestNumberPrinter extends AbstractTestPrinterParser {
         try {
             getFormatter(DAY_OF_MONTH, minPad, maxPad, SignStyle.NORMAL).formatTo(new MockFieldValue(DAY_OF_MONTH, value), buf);
             if (result == null) {
-                fail("Expected exception");
+                Assertions.fail("Expected exception");
             }
-            assertEquals(buf.toString(), (value < 0 ? "-" + result : result));
+            ValueAssertions.assertValueEquals(buf.toString(), (value < 0 ? "-" + result : result));
         } catch (DateTimeException ex) {
             if (result != null) {
                 throw ex;
             }
-            assertEquals(ex.getMessage().contains(DAY_OF_MONTH.toString()), true);
+            ValueAssertions.assertValueEquals(ex.getMessage().contains(DAY_OF_MONTH.toString()), true);
         }
     }
 
@@ -243,14 +243,14 @@ public class TestNumberPrinter extends AbstractTestPrinterParser {
         try {
             getFormatter(DAY_OF_MONTH, minPad, maxPad, SignStyle.ALWAYS).formatTo(new MockFieldValue(DAY_OF_MONTH, value), buf);
             if (result == null) {
-                fail("Expected exception");
+                Assertions.fail("Expected exception");
             }
-            assertEquals(buf.toString(), (value < 0 ? "-" + result : "+" + result));
+            ValueAssertions.assertValueEquals(buf.toString(), (value < 0 ? "-" + result : "+" + result));
         } catch (DateTimeException ex) {
             if (result != null) {
                 throw ex;
             }
-            assertEquals(ex.getMessage().contains(DAY_OF_MONTH.toString()), true);
+            ValueAssertions.assertValueEquals(ex.getMessage().contains(DAY_OF_MONTH.toString()), true);
         }
     }
 
@@ -260,35 +260,35 @@ public class TestNumberPrinter extends AbstractTestPrinterParser {
         try {
             getFormatter(DAY_OF_MONTH, minPad, maxPad, SignStyle.EXCEEDS_PAD).formatTo(new MockFieldValue(DAY_OF_MONTH, value), buf);
             if (result == null) {
-                fail("Expected exception");
+                Assertions.fail("Expected exception");
                 return;  // unreachable
             }
             if (result.length() > minPad || value < 0) {
                 result = (value < 0 ? "-" + result : "+" + result);
             }
-            assertEquals(buf.toString(), result);
+            ValueAssertions.assertValueEquals(buf.toString(), result);
         } catch (DateTimeException ex) {
             if (result != null) {
                 throw ex;
             }
-            assertEquals(ex.getMessage().contains(DAY_OF_MONTH.toString()), true);
+            ValueAssertions.assertValueEquals(ex.getMessage().contains(DAY_OF_MONTH.toString()), true);
         }
     }
 
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_toString1() throws Exception {
-        assertEquals(getFormatter(HOUR_OF_DAY, 1, 19, SignStyle.NORMAL).toString(), "Value(HourOfDay)");
+        ValueAssertions.assertValueEquals(getFormatter(HOUR_OF_DAY, 1, 19, SignStyle.NORMAL).toString(), "Value(HourOfDay)");
     }
 
     @org.junit.jupiter.api.Test
     public void test_toString2() throws Exception {
-        assertEquals(getFormatter(HOUR_OF_DAY, 2, 2, SignStyle.NOT_NEGATIVE).toString(), "Value(HourOfDay,2)");
+        ValueAssertions.assertValueEquals(getFormatter(HOUR_OF_DAY, 2, 2, SignStyle.NOT_NEGATIVE).toString(), "Value(HourOfDay,2)");
     }
 
     @org.junit.jupiter.api.Test
     public void test_toString3() throws Exception {
-        assertEquals(getFormatter(HOUR_OF_DAY, 1, 2, SignStyle.NOT_NEGATIVE).toString(), "Value(HourOfDay,1,2,NOT_NEGATIVE)");
+        ValueAssertions.assertValueEquals(getFormatter(HOUR_OF_DAY, 1, 2, SignStyle.NOT_NEGATIVE).toString(), "Value(HourOfDay,1,2,NOT_NEGATIVE)");
     }
 
 }

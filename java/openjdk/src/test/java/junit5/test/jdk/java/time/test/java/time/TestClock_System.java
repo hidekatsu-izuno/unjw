@@ -59,9 +59,9 @@
  */
 package test.java.time;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertSame;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 import java.time.Clock;
 import java.time.Instant;
@@ -85,14 +85,14 @@ public class TestClock_System {
     public void test_withZone_same() {
         Clock test = Clock.system(PARIS);
         Clock changed = test.withZone(PARIS);
-        assertSame(test, changed);
+        Assertions.assertSame(test, changed);
     }
 
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_toString() {
         Clock test = Clock.system(PARIS);
-        assertEquals(test.toString(), "SystemClock[Europe/Paris]");
+        ValueAssertions.assertValueEquals(test.toString(), "SystemClock[Europe/Paris]");
     }
 
     //-----------------------------------------------------------------------

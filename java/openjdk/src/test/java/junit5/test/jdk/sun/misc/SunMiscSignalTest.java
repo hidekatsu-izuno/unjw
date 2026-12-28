@@ -21,13 +21,14 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 
-import org.testng.Assert;
 
 
 
@@ -86,7 +87,7 @@ public class SunMiscSignalTest {
 
     enum RestrictedSignals {NORMAL, XRS}
 
-    @BeforeSuite
+    @org.junit.jupiter.api.BeforeAll
     static void setup() {
         System.out.printf("-Xrs: %s%n", RUNNING_WITH_Xrs);
     }
@@ -217,41 +218,41 @@ public class SunMiscSignalTest {
         Signal signal = null;
         try {
             signal = new Signal(name);
-            Assert.assertEquals(supported, IsSupported.YES, "Unexpected support for " + name);
+            ValueAssertions.assertValueEquals(supported, IsSupported.YES, "Unexpected support for " + name);
 
-            Assert.assertEquals(signal.getName(), name, "getName() mismatch, ");
+            ValueAssertions.assertValueEquals(signal.getName(), name, "getName() mismatch, ");
 
-            Assert.assertEquals(signal.toString(), "SIG" + name, "toString() mismatch, ");
+            ValueAssertions.assertValueEquals(signal.toString(), "SIG" + name, "toString() mismatch, ");
 
             try {
                 orig = Signal.handle(signal, h);
                 printf("oldHandler: %s%n", orig);
-                Assert.assertEquals(CanRegister.YES, register, "Unexpected handle succeeded " + name);
+                ValueAssertions.assertValueEquals(CanRegister.YES, register, "Unexpected handle succeeded " + name);
                 try {
                     Signal.raise(signal);
-                    Assert.assertEquals(CanRaise.YES, raise, "Unexpected raise success for " + name);
+                    ValueAssertions.assertValueEquals(CanRaise.YES, raise, "Unexpected raise success for " + name);
                     Invoked inv = h.semaphore().tryAcquire(Utils.adjustTimeout(100L),
                             TimeUnit.MILLISECONDS) ? Invoked.YES : Invoked.NO;
                     if (!isShutdownSignal(signal)) {
                         // Normal case
-                        Assert.assertEquals(inv, invoked, "handler not invoked;");
+                        ValueAssertions.assertValueEquals(inv, invoked, "handler not invoked;");
                     } else {
                         if (orig == SignalHandler.SIG_IGN) {
-                            Assert.assertEquals(inv, Invoked.NO, "handler should not be invoked");
+                            ValueAssertions.assertValueEquals(inv, Invoked.NO, "handler should not be invoked");
                         } else {
-                            Assert.assertEquals(inv, invoked, "handler not invoked;");
+                            ValueAssertions.assertValueEquals(inv, invoked, "handler not invoked;");
                         }
                     }
                 } catch (IllegalArgumentException uoe3) {
-                    Assert.assertNotEquals(CanRaise.YES, raise, "raise failed for " + name +
+                    ValueAssertions.assertValueNotEquals(CanRaise.YES, raise, "raise failed for " + name +
                             ": " + uoe3.getMessage());
                 }
             } catch (IllegalArgumentException uoe2) {
-                Assert.assertNotEquals(CanRegister.YES, register, "handle failed for: " + name +
+                ValueAssertions.assertValueNotEquals(CanRegister.YES, register, "handle failed for: " + name +
                         ": " + uoe2.getMessage());
             }
         } catch (IllegalArgumentException uoe) {
-            Assert.assertNotEquals(IsSupported.YES, supported, "Support missing for " + name +
+            ValueAssertions.assertValueNotEquals(IsSupported.YES, supported, "Support missing for " + name +
                     ": " + uoe.getMessage());
             return;
         } finally {
@@ -278,11 +279,11 @@ public class SunMiscSignalTest {
             Signal sig1 = new Signal(name);
             Signal sig2 = new Signal(otherName);
             if (name.equals(otherName)) {
-                Assert.assertEquals(sig1, sig2, "Equals failed; ");
-                Assert.assertEquals(sig1.hashCode(), sig2.hashCode(), "HashCode wrong; ");
+                ValueAssertions.assertValueEquals(sig1, sig2, "Equals failed; ");
+                ValueAssertions.assertValueEquals(sig1.hashCode(), sig2.hashCode(), "HashCode wrong; ");
             } else {
-                Assert.assertNotEquals(sig1, sig2, "NotEquals failed; ");
-                Assert.assertNotEquals(sig1.hashCode(), sig2.hashCode(), "HashCode wrong; ");
+                ValueAssertions.assertValueNotEquals(sig1, sig2, "NotEquals failed; ");
+                ValueAssertions.assertValueNotEquals(sig1.hashCode(), sig2.hashCode(), "HashCode wrong; ");
             }
         }
     }
@@ -292,16 +293,16 @@ public class SunMiscSignalTest {
      void testSunMiscIAE(String name) {
         try {
             new Signal(name);
-            Assert.fail("Should have thrown IAE for signal: " + name);
+            Assertions.fail("Should have thrown IAE for signal: " + name);
         } catch (IllegalArgumentException iae) {
-            Assert.assertEquals(iae.getMessage(), "Unknown signal: " + name, "getMessage() incorrect; ");
+            ValueAssertions.assertValueEquals(iae.getMessage(), "Unknown signal: " + name, "getMessage() incorrect; ");
         }
     }
 
     // Note: JDK 8 did not check/throw NPE, passing null resulted in a segv
     @org.junit.jupiter.api.Test
      void nullSignal() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             new Signal(null);
         });
     }
@@ -319,7 +320,7 @@ public class SunMiscSignalTest {
                 return;
             }
             Signal.raise(signal);
-            Assert.fail("Should have thrown IllegalArgumentException");
+            Assertions.fail("Should have thrown IllegalArgumentException");
         } catch (IllegalArgumentException iae) {
             printf("IAE message: %s%n", iae.getMessage());
         } finally {
@@ -357,18 +358,18 @@ public class SunMiscSignalTest {
             handled = handler.semaphore()
                     .tryAcquire(Utils.adjustTimeout(2L), TimeUnit.SECONDS);
         }
-        Assert.assertEquals(handled, !RUNNING_WITH_Xrs,
+        ValueAssertions.assertValueEquals(handled, !RUNNING_WITH_Xrs,
                 "raising s.m.Signal did not get a callback;");
 
-        Assert.assertTrue(handler.wasDaemon(), "Thread.isDaemon running the handler; ");
+        Assertions.assertTrue(handler.wasDaemon(), "Thread.isDaemon running the handler; ");
     }
 
     // Check that trying to invoke SIG_DFL.handle throws UnsupportedOperationException.
     @org.junit.jupiter.api.Test
      void cannotHandleSIGDFL() {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             Signal signal = new Signal("INT");
-            Assert.assertNotNull(SignalHandler.SIG_DFL, "SIG_DFL null; ");
+            Assertions.assertNotNull(SignalHandler.SIG_DFL, "SIG_DFL null; ");
             SignalHandler.SIG_DFL.handle(signal);
         });
     }
@@ -376,9 +377,9 @@ public class SunMiscSignalTest {
     // Check that trying to invoke SIG_IGN.handle throws UnsupportedOperationException.
     @org.junit.jupiter.api.Test
      void cannotHandleSIGIGN() {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             Signal signal = new Signal("INT");
-            Assert.assertNotNull(SignalHandler.SIG_IGN, "SIG_IGN null; ");
+            Assertions.assertNotNull(SignalHandler.SIG_IGN, "SIG_IGN null; ");
             SignalHandler.SIG_IGN.handle(signal);
         });
     }
@@ -400,10 +401,10 @@ public class SunMiscSignalTest {
 
         try {
             SignalHandler prev = Signal.handle(signal, h2);
-            Assert.assertSame(prev, h1, "prev handler mismatch");
+            Assertions.assertSame(prev, h1, "prev handler mismatch");
 
             prev = Signal.handle(signal, h1);
-            Assert.assertSame(prev, h2, "prev handler mismatch");
+            Assertions.assertSame(prev, h2, "prev handler mismatch");
         } finally {
             if (orig != null && signal != null) {
                 Signal.handle(signal, orig);

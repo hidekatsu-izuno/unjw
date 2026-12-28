@@ -28,6 +28,7 @@
  */
 package test.java.time.format;
 
+import openjdk.ValueAssertions;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.format.TextStyle;
@@ -35,7 +36,6 @@ import java.time.temporal.TemporalQueries;
 
 
 
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestUTCParse {
@@ -56,6 +56,6 @@ public class TestUTCParse {
                 .appendZoneText(TextStyle.NARROW)
                 .toFormatter();
         var zid = ZoneId.of(zidString);
-        assertEquals(fmt.parse(zidString).query(TemporalQueries.zoneId()), zid);
+        ValueAssertions.assertValueEquals(fmt.parse(zidString).query(TemporalQueries.zoneId()), zid);
     }
 }

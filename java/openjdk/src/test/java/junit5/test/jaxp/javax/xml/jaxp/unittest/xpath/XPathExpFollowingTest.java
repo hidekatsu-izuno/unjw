@@ -22,12 +22,13 @@
  */
 package xpath;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
 import javax.xml.xpath.XPathExpressionException;
 import javax.xml.xpath.XPathFactory;
 
-import org.testng.Assert;
 
 
 import org.w3c.dom.Document;
@@ -151,7 +152,7 @@ public class XPathExpFollowingTest extends XPathTestBase {
         XPath xPath = XPathFactory.newInstance().newXPath();
         NodeList actualNodeList = (NodeList) xPath.evaluate(descexp, doc, XPathConstants.NODESET);
         NodeList expectedNodeList = (NodeList) xPath.evaluate(expath, doc, XPathConstants.NODESET);
-        Assert.assertEquals(actualNodeList.getLength(), expectedNodeList.getLength());
+        ValueAssertions.assertValueEquals(actualNodeList.getLength(), expectedNodeList.getLength());
 
         for(int i = 0; i < actualNodeList.getLength(); i++) {
             actualNodeList.item(i).equals(expectedNodeList.item(i));
@@ -170,7 +171,7 @@ public class XPathExpFollowingTest extends XPathTestBase {
         Document doc = documentOf(DECLARATION + RAW_XML);
         XPath xPath = XPathFactory.newInstance().newXPath();
         NodeList nodeList = (NodeList) xPath.evaluate(exp, doc, XPathConstants.NODESET);
-        Assert.assertEquals(nodeList.getLength(), nodeCount);
+        ValueAssertions.assertValueEquals(nodeList.getLength(), nodeCount);
     }
 
     /**
@@ -184,6 +185,6 @@ public class XPathExpFollowingTest extends XPathTestBase {
         Document doc = documentOf(DECLARATION + RAW_XML);
         XPath xPath = XPathFactory.newInstance().newXPath();
         Node node = xPath.evaluateExpression(exp, doc, Node.class);
-        Assert.assertNull(node);
+        Assertions.assertNull(node);
     }
 }

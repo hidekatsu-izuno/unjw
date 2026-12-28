@@ -23,10 +23,11 @@
 
 package dom;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 
-import org.testng.Assert;
 
 import org.w3c.dom.CDATASection;
 import org.w3c.dom.DOMConfiguration;
@@ -60,14 +61,14 @@ public class Bug4915748 {
         DOMErrorHandler erroHandler = new DOMErrorHandler() {
             public boolean handleError(DOMError error) {
                 System.out.println(error.getMessage());
-                Assert.assertEquals(error.getType(), "cdata-sections-splitted");
-                Assert.assertFalse(hadError[0], "two errors were reported");
+                ValueAssertions.assertValueEquals(error.getType(), "cdata-sections-splitted");
+                Assertions.assertFalse(hadError[0], "two errors were reported");
                 hadError[0] = true;
                 return false;
             }
         };
         config.setParameter("error-handler", erroHandler);
         doc.normalizeDocument();
-        Assert.assertTrue(hadError[0]);
+        Assertions.assertTrue(hadError[0]);
     }
 }

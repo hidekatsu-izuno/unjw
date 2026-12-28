@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodType;
 import java.lang.constant.*;
 import java.util.Arrays;
@@ -34,8 +36,6 @@ import static java.lang.constant.ConstantDescs.CD_int;
 import static java.lang.constant.ConstantDescs.CD_void;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toList;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 /**
  * @test
@@ -63,7 +63,7 @@ public class DynamicCallSiteDescTest extends SymbolicDescTest {
                     "",
                     MethodTypeDesc.ofDescriptor("()I")
             );
-            fail("IllegalArgumentException expected");
+            Assertions.fail("IllegalArgumentException expected");
         } catch (IllegalArgumentException iae) {
             // good
         }
@@ -74,7 +74,7 @@ public class DynamicCallSiteDescTest extends SymbolicDescTest {
                     "getTarget",
                     MethodTypeDesc.ofDescriptor("()I")
             );
-            fail("NullPointerException expected");
+            Assertions.fail("NullPointerException expected");
         } catch (NullPointerException npe) {
             // good
         }
@@ -85,7 +85,7 @@ public class DynamicCallSiteDescTest extends SymbolicDescTest {
                     null,
                     MethodTypeDesc.ofDescriptor("()I")
             );
-            fail("NullPointerException expected");
+            Assertions.fail("NullPointerException expected");
         } catch (NullPointerException npe) {
             // good
         }
@@ -96,7 +96,7 @@ public class DynamicCallSiteDescTest extends SymbolicDescTest {
                     "getTarget",
                     null
             );
-            fail("NullPointerException expected");
+            Assertions.fail("NullPointerException expected");
         } catch (NullPointerException npe) {
             // good
         }
@@ -108,7 +108,7 @@ public class DynamicCallSiteDescTest extends SymbolicDescTest {
                     MethodTypeDesc.ofDescriptor("()I"),
                     null
             );
-            fail("NullPointerException expected");
+            Assertions.fail("NullPointerException expected");
         } catch (NullPointerException npe) {
             // good
         }
@@ -119,7 +119,7 @@ public class DynamicCallSiteDescTest extends SymbolicDescTest {
                     MethodTypeDesc.ofDescriptor("()I"),
                     new ConstantDesc[]{ null }
             );
-            fail("NullPointerException expected");
+            Assertions.fail("NullPointerException expected");
         } catch (NullPointerException npe) {
             // good
         }
@@ -138,14 +138,14 @@ public class DynamicCallSiteDescTest extends SymbolicDescTest {
 
         try {
             desc.withArgs(null);
-            fail("NullPointerException expected");
+            Assertions.fail("NullPointerException expected");
         } catch (NullPointerException npe) {
             // good
         }
 
         try {
             desc.withArgs(new ConstantDesc[]{ null });
-            fail("NullPointerException expected");
+            Assertions.fail("NullPointerException expected");
         } catch (NullPointerException npe) {
             // good
         }
@@ -164,14 +164,14 @@ public class DynamicCallSiteDescTest extends SymbolicDescTest {
 
         try {
             desc.withNameAndType(null, MethodTypeDesc.ofDescriptor("()I"));
-            fail("NullPointerException expected");
+            Assertions.fail("NullPointerException expected");
         } catch (NullPointerException npe) {
             // good
         }
 
         try {
             desc.withNameAndType("bootstrap", null);
-            fail("NullPointerException expected");
+            Assertions.fail("NullPointerException expected");
         } catch (NullPointerException npe) {
             // good
         }
@@ -187,10 +187,10 @@ public class DynamicCallSiteDescTest extends SymbolicDescTest {
                 "_",
                 MethodTypeDesc.ofDescriptor("()I")
         );
-        assertEquals(desc, DynamicCallSiteDesc.of((DirectMethodHandleDesc)desc.bootstrapMethod(), desc.invocationType()));
-        assertEquals(desc, DynamicCallSiteDesc.of((DirectMethodHandleDesc)desc.bootstrapMethod(),
+        ValueAssertions.assertValueEquals(desc, DynamicCallSiteDesc.of((DirectMethodHandleDesc)desc.bootstrapMethod(), desc.invocationType()));
+        ValueAssertions.assertValueEquals(desc, DynamicCallSiteDesc.of((DirectMethodHandleDesc)desc.bootstrapMethod(),
                 desc.invocationName(), desc.invocationType()));
-        assertEquals(desc, DynamicCallSiteDesc.of((DirectMethodHandleDesc)desc.bootstrapMethod(),
+        ValueAssertions.assertValueEquals(desc, DynamicCallSiteDesc.of((DirectMethodHandleDesc)desc.bootstrapMethod(),
                 desc.invocationName(), desc.invocationType(), desc.bootstrapArgs()));
     }
 }

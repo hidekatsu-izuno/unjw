@@ -27,6 +27,8 @@
  * @run testng TestSegmentCopy
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
@@ -42,7 +44,6 @@ import org.opentest4j.TestAbortedException;
 
 
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestSegmentCopy {
@@ -80,11 +81,11 @@ public class TestSegmentCopy {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("conjunctSegments")
     public void testCopy5ArgInvariants(MemorySegment src, MemorySegment dst) {
-        assertThrows(IndexOutOfBoundsException.class, () -> MemorySegment.copy(src, 0, dst, 0, -1));
-        assertThrows(IndexOutOfBoundsException.class, () -> MemorySegment.copy(src, -1, dst, 0, src.byteSize()));
-        assertThrows(IndexOutOfBoundsException.class, () -> MemorySegment.copy(src, 0, dst, -1, src.byteSize()));
-        assertThrows(IndexOutOfBoundsException.class, () -> MemorySegment.copy(src, 1, dst, 0, src.byteSize()));
-        assertThrows(IndexOutOfBoundsException.class, () -> MemorySegment.copy(src, 0, dst, 1, src.byteSize()));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> MemorySegment.copy(src, 0, dst, 0, -1));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> MemorySegment.copy(src, -1, dst, 0, src.byteSize()));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> MemorySegment.copy(src, 0, dst, -1, src.byteSize()));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> MemorySegment.copy(src, 1, dst, 0, src.byteSize()));
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> MemorySegment.copy(src, 0, dst, 1, src.byteSize()));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -128,7 +129,7 @@ public class TestSegmentCopy {
             op.copy(src, srcOffset, dst, dstOffset, 3);
             byte[] actual = dst.toArray(JAVA_BYTE);
 
-            assertEquals(actual, expected);
+            ValueAssertions.assertValueEquals(actual, expected);
         }
     }
 
@@ -165,7 +166,7 @@ public class TestSegmentCopy {
                 MemorySegment.copy(src, offsets.src(), dst, offsets.dst(), size);
                 //check that copy actually worked
                 for (int i = 0; i < size; i++) {
-                    assertEquals(dst.get(JAVA_BYTE, i + offsets.dst()), (byte) i);
+                    ValueAssertions.assertValueEquals(dst.get(JAVA_BYTE, i + offsets.dst()), (byte) i);
                 }
             }
         }
@@ -174,7 +175,7 @@ public class TestSegmentCopy {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("segmentKinds")
     public void testReadOnlyCopy(SegmentKind kind1, SegmentKind kind2) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MemorySegment s1 = kind1.makeSegment(TEST_BYTE_SIZE);
             MemorySegment s2 = kind2.makeSegment(TEST_BYTE_SIZE);
             // check failure with read-only dest
@@ -184,7 +185,7 @@ public class TestSegmentCopy {
 
     @org.junit.jupiter.api.Test
     public void badCopy6Arg() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             try (Arena scope = Arena.ofConfined()) {
                 MemorySegment dest = scope.allocate(ValueLayout.JAVA_INT).asReadOnly();
                 MemorySegment.copy(new int[1],0, dest, ValueLayout.JAVA_INT, 0 ,1); // should throw
@@ -195,7 +196,7 @@ public class TestSegmentCopy {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("types")
     public void testBadOverflow(Type type) {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             if (type.layout.byteSize() > 1) {
                 MemorySegment segment = MemorySegment.ofArray(new byte[100]);
                 MemorySegment.copy(segment, type.layout, 0, segment, type.layout, 0, Long.MAX_VALUE);
@@ -238,7 +239,7 @@ public class TestSegmentCopy {
 
     @org.junit.jupiter.api.Test
     public void testHyperAlignedSrc() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MemorySegment segment = MemorySegment.ofArray(new byte[] {1, 2, 3, 4});
             MemorySegment.copy(segment, 0, segment, JAVA_BYTE.withByteAlignment(2), 0, 4);
         });
@@ -246,7 +247,7 @@ public class TestSegmentCopy {
 
     @org.junit.jupiter.api.Test
     public void testHyperAlignedDst() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MemorySegment segment = MemorySegment.ofArray(new byte[] {1, 2, 3, 4});
             MemorySegment.copy(segment, JAVA_BYTE.withByteAlignment(2), 0, segment, 0, 4);
         });
@@ -256,13 +257,13 @@ public class TestSegmentCopy {
     public void testCopy5ArgWithNegativeValues() {
         MemorySegment src = MemorySegment.ofArray(new byte[] {1, 2, 3, 4});
         MemorySegment dst = MemorySegment.ofArray(new byte[] {1, 2, 3, 4});
-        assertThrows(IndexOutOfBoundsException.class, () ->
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
                 MemorySegment.copy(src, -1, dst, 0, 4)
         );
-        assertThrows(IndexOutOfBoundsException.class, () ->
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
                 MemorySegment.copy(src, 0, dst, -1, 4)
         );
-        assertThrows(IndexOutOfBoundsException.class, () ->
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
                 MemorySegment.copy(src, 0, dst, 0, -1)
         );
     }
@@ -271,13 +272,13 @@ public class TestSegmentCopy {
     public void testCopy7ArgWithNegativeValues() {
         MemorySegment src = MemorySegment.ofArray(new byte[] {1, 2, 3, 4});
         MemorySegment dst = MemorySegment.ofArray(new byte[] {1, 2, 3, 4});
-        assertThrows(IndexOutOfBoundsException.class, () ->
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
                 MemorySegment.copy(src, JAVA_BYTE, -1, dst, JAVA_BYTE, 0, 4)
         );
-        assertThrows(IndexOutOfBoundsException.class, () ->
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
                 MemorySegment.copy(src, JAVA_BYTE, 0, dst, JAVA_BYTE, -1, 4)
         );
-        assertThrows(IndexOutOfBoundsException.class, () ->
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
                 MemorySegment.copy(src, JAVA_BYTE, 0, dst, JAVA_BYTE, 0, -1)
         );
     }
@@ -286,13 +287,13 @@ public class TestSegmentCopy {
     public void testCopyFromArrayWithNegativeValues() {
         MemorySegment src = MemorySegment.ofArray(new byte[] {1, 2, 3, 4});
         byte[] dst = new byte[] {1, 2, 3, 4};
-        assertThrows(IndexOutOfBoundsException.class, () ->
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
                 MemorySegment.copy(src, JAVA_BYTE, -1, dst, 0, 4)
         );
-        assertThrows(IndexOutOfBoundsException.class, () ->
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
                 MemorySegment.copy(src, JAVA_BYTE, 0, dst, -1, 4)
         );
-        assertThrows(IndexOutOfBoundsException.class, () ->
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
                 MemorySegment.copy(src, JAVA_BYTE, 0, dst, 0, -1)
         );
     }
@@ -301,13 +302,13 @@ public class TestSegmentCopy {
     public void testCopyToArrayWithNegativeValues() {
         byte[] src = new byte[] {1, 2, 3, 4};
         MemorySegment dst = MemorySegment.ofArray(new byte[] {1, 2, 3, 4});
-        assertThrows(IndexOutOfBoundsException.class, () ->
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
                 MemorySegment.copy(src, -1, dst, JAVA_BYTE, 0, 4)
         );
-        assertThrows(IndexOutOfBoundsException.class, () ->
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
                 MemorySegment.copy(src, 0, dst, JAVA_BYTE, -1, 4)
         );
-        assertThrows(IndexOutOfBoundsException.class, () ->
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
                 MemorySegment.copy(src, 0, dst, JAVA_BYTE, 0, -1)
         );
     }
@@ -354,7 +355,7 @@ public class TestSegmentCopy {
         }
 
         void check(MemorySegment segment, long offset, int index, int val) {
-            assertEquals(handle().get(segment, offset + (index * size())), valueConverter.apply(val));
+            ValueAssertions.assertValueEquals(handle().get(segment, offset + (index * size())), valueConverter.apply(val));
         }
     }
 

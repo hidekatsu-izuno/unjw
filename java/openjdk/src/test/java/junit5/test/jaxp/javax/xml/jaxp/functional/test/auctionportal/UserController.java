@@ -22,12 +22,11 @@
  */
 package test.auctionportal;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static javax.xml.XMLConstants.W3C_XML_SCHEMA_NS_URI;
 import static jaxp.library.JAXPTestUtilities.USER_DIR;
 import static jaxp.library.JAXPTestUtilities.compareDocumentWithGold;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 import static test.auctionportal.HiBidConstants.GOLDEN_DIR;
 import static test.auctionportal.HiBidConstants.JAXP_SCHEMA_LANGUAGE;
 import static test.auctionportal.HiBidConstants.PORTAL_ACCOUNT_NS;
@@ -100,7 +99,7 @@ public class UserController {
             writer.write(account, domOutput);
             docBuilder.parse(resultFile);
         }
-        assertTrue(eh.isAnyError());
+        Assertions.assertTrue(eh.isAnyError());
     }
 
     /**
@@ -148,7 +147,7 @@ public class UserController {
         }
 
         docBuilder.parse(resultFile);
-        assertFalse(eh.isAnyError());
+        Assertions.assertFalse(eh.isAnyError());
     }
 
     /**
@@ -174,13 +173,13 @@ public class UserController {
         Element account = (Element)document
                 .getElementsByTagNameNS(PORTAL_ACCOUNT_NS, "Account").item(0);
         String textContent = account.getTextContent();
-        assertTrue(textContent.trim().regionMatches(0, "Rachel", 0, 6));
-        assertEquals(textContent, "RachelGreen744");
+        Assertions.assertTrue(textContent.trim().regionMatches(0, "Rachel", 0, 6));
+        ValueAssertions.assertValueEquals(textContent, "RachelGreen744");
 
         Attr accountID = account.getAttributeNodeNS(PORTAL_ACCOUNT_NS, "accountID");
-        assertTrue(accountID.getTextContent().trim().equals("1"));
+        Assertions.assertTrue(accountID.getTextContent().trim().equals("1"));
 
-        assertFalse(eh.isAnyError());
+        Assertions.assertFalse(eh.isAnyError());
     }
 
     /**
@@ -233,7 +232,7 @@ public class UserController {
         writer.write(document, mydomoutput);
         writer.write(accDocument, mydomoutput);
 
-        assertFalse(eh.isAnyError());
+        Assertions.assertFalse(eh.isAnyError());
     }
 
     /**
@@ -244,7 +243,7 @@ public class UserController {
      */
     @org.junit.jupiter.api.Test
     public void testUserError() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             String xmlFile = XML_DIR + "userInfo.xml";
             String schema = "http://java.sun.com/xml/jaxp/properties/schemaSource";
             String schemaValue = "http://dummy.com/dummy.xsd";
@@ -258,7 +257,7 @@ public class UserController {
             MyErrorHandler eh = new MyErrorHandler();
             docBuilder.setErrorHandler(eh);
             docBuilder.parse(xmlFile);
-            assertFalse(eh.isAnyError());
+            Assertions.assertFalse(eh.isAnyError());
         });
     }
 
@@ -286,10 +285,10 @@ public class UserController {
             LSParser builder = impl.createLSParser(DOMImplementationLS.MODE_SYNCHRONOUS, null);
             Document document = builder.parseURI(xmlFile);
             NodeList nl = document.getElementsByTagNameNS(nsTagName, "screen-name");
-            assertEquals(nl.getLength(), 1);
+            ValueAssertions.assertValueEquals(nl.getLength(), 1);
             Element screenName = (Element)nl.item(0);
             Element userEmail = document.createElementNS(userNs, "userEmail");
-            assertTrue(userEmail.isDefaultNamespace(userNs));
+            Assertions.assertTrue(userEmail.isDefaultNamespace(userNs));
 
             Text email = document.createTextNode("myid@hibid.com");
             userEmail.appendChild(email);
@@ -300,6 +299,6 @@ public class UserController {
             domoutput.setByteStream(output);
             writer.write(document, domoutput);
         }
-        assertTrue(compareDocumentWithGold(goldFile, resultFile));
+        Assertions.assertTrue(compareDocumentWithGold(goldFile, resultFile));
     }
 }

@@ -36,6 +36,7 @@
  *       UnauthorizedTest
  */
 
+import openjdk.ValueAssertions;
 import jdk.test.lib.net.SimpleSSLContext;
 
 
@@ -61,8 +62,6 @@ import static java.lang.System.out;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class UnauthorizedTest implements HttpServerAdapters {
@@ -176,8 +175,8 @@ public class UnauthorizedTest implements HttpServerAdapters {
         }
 
         out.println("  Got response: " + response);
-        assertEquals(response.statusCode(), code);
-        assertEquals(response.body(),
+        ValueAssertions.assertValueEquals(response.statusCode(), code);
+        ValueAssertions.assertValueEquals(response.body(),
                 (code == UNAUTHORIZED ? "WWW-" : "Proxy-") + MESSAGE);
         if (shouldThrow) {
             throw new RuntimeException("Expected IOException not thrown.");

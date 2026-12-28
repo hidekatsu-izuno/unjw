@@ -22,10 +22,10 @@
  */
 package common.config;
 
+import openjdk.ValueAssertions;
 import static common.config.ConfigurationTest.getPath;
 import javax.xml.XMLConstants;
 import javax.xml.validation.SchemaFactory;
-import org.testng.Assert;
 
 
 
@@ -56,6 +56,6 @@ public class SchemaFactoryTest0 {
 
         SchemaFactory sf = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
         System.clearProperty(ConfigurationTest.SP_CONFIG);
-        Assert.assertEquals(sf.getClass().getName(), expected);
+        ValueAssertions.assertValueEquals(sf.getClass().getName(), expected);
     }
 }

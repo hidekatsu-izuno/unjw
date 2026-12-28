@@ -35,11 +35,11 @@
  */
 // *                     -Dseed=3582896013206826205L
 // *                     -Dseed=5784221742235559231L
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.internal.net.http.common.OperationTrackers.Tracker;
 import jdk.test.lib.RandomFactory;
 import jdk.test.lib.net.SimpleSSLContext;
-import org.testng.ITestContext;
-import org.testng.ITestResult;
 import org.opentest4j.TestAbortedException;
 
 
@@ -82,9 +82,6 @@ import static java.lang.System.err;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class CancelRequestTest implements HttpServerAdapters {
@@ -155,15 +152,21 @@ public class CancelRequestTest implements HttpServerAdapters {
         var skip = skiptests.get();
         if (skip != null) throw skip;
     }
-    static String name(ITestResult result) {
-        var params = result.getParameters();
-        return result.getName()
-                + (params == null ? "()" : Arrays.toString(result.getParameters()));
-    }
+    private static final java.util.concurrent.ConcurrentMap<String, Throwable> jupiterFailures =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    @org.junit.jupiter.api.extension.RegisterExtension
+    static final org.junit.jupiter.api.extension.TestWatcher failureLog =
+            new org.junit.jupiter.api.extension.TestWatcher() {
+                @Override
+                public void testFailed(org.junit.jupiter.api.extension.ExtensionContext test, Throwable cause) {
+                    jupiterFailures.put(test.getUniqueId(), cause);
+                }
+            };
 
     @org.junit.jupiter.api.BeforeEach
-    void beforeMethod(ITestContext context) {
-        if (stopAfterFirstFailure() && context.getFailedTests().size() > 0) {
+    void beforeMethod() {
+        if (stopAfterFirstFailure() && !jupiterFailures.isEmpty()) {
             if (skiptests.get() == null) {
                 TestAbortedException skip = new TestAbortedException("some tests failed");
                 skip.setStackTrace(new StackTraceElement[0]);
@@ -173,10 +176,9 @@ public class CancelRequestTest implements HttpServerAdapters {
     }
 
     @org.junit.jupiter.api.AfterAll
-    static void printFailedTests(ITestContext context) {
+    static void printFailedTests() {
         out.println("\n=========================");
-        var failed = context.getFailedTests().getAllResults().stream()
-                .collect(Collectors.toMap(CancelRequestTest::name, ITestResult::getThrowable));
+        var failed = jupiterFailures;
         FAILURES.putAll(failed);
         try {
             out.printf("%n%sCreated %d servers and %d clients%n",
@@ -322,11 +324,11 @@ public class CancelRequestTest implements HttpServerAdapters {
             out.println("cf2 after cancel: " + cf2);
             try {
                 String body = cf2.get().body();
-                assertEquals(body, String.join("", BODY.split("\\|")));
+                ValueAssertions.assertValueEquals(body, String.join("", BODY.split("\\|")));
                 throw new AssertionError("Expected CancellationException not received");
             } catch (ExecutionException x) {
                 out.println("Got expected exception: " + x);
-                assertTrue(isCancelled(x));
+                Assertions.assertTrue(isCancelled(x));
             }
 
             // Cancelling the request may cause an IOException instead...
@@ -335,7 +337,7 @@ public class CancelRequestTest implements HttpServerAdapters {
                 cf1.get();
             } catch (CancellationException | ExecutionException x) {
                 out.println("Got expected exception: " + x);
-                assertTrue(isCancelled(x));
+                Assertions.assertTrue(isCancelled(x));
                 hasCancellationException = x instanceof CancellationException;
             }
 
@@ -343,18 +345,18 @@ public class CancelRequestTest implements HttpServerAdapters {
             // completed yet - so wait for it here...
             try {
                 String body = response.get().body();
-                assertEquals(body, String.join("", BODY.split("\\|")));
+                ValueAssertions.assertValueEquals(body, String.join("", BODY.split("\\|")));
                 if (mayInterruptIfRunning) {
                     // well actually - this could happen... In which case we'll need to
                     // increase the latency in the server handler...
                     throw new AssertionError("Expected Exception not received");
                 }
             } catch (ExecutionException x) {
-                assertTrue(response.isDone());
+                Assertions.assertTrue(response.isDone());
                 Throwable wrapped = x.getCause();
                 Throwable cause = wrapped;
                 if (mayInterruptIfRunning) {
-                    assertTrue(CancellationException.class.isAssignableFrom(wrapped.getClass()),
+                    Assertions.assertTrue(CancellationException.class.isAssignableFrom(wrapped.getClass()),
                             "Unexpected exception: " + wrapped);
                     cause = wrapped.getCause();
                     out.println("CancellationException cause: " + x);
@@ -367,7 +369,7 @@ public class CancelRequestTest implements HttpServerAdapters {
                     out.println("Unexpected cause: " + cause.getClass());
                     cause.printStackTrace(out);
                 }
-                assertTrue(IOException.class.isAssignableFrom(cause.getClass()));
+                Assertions.assertTrue(IOException.class.isAssignableFrom(cause.getClass()));
                 if (mayInterruptIfRunning) {
                     out.println("Got expected exception: " + wrapped);
                     out.println("\tcause: " + cause);
@@ -378,12 +380,12 @@ public class CancelRequestTest implements HttpServerAdapters {
                 }
             }
 
-            assertTrue(response.isDone());
-            assertFalse(response.isCancelled());
-            assertEquals(cf1.isCancelled(), hasCancellationException);
-            assertTrue(cf2.isDone());
-            assertFalse(cf2.isCancelled());
-            assertEquals(latch.getCount(), 0);
+            Assertions.assertTrue(response.isDone());
+            Assertions.assertFalse(response.isCancelled());
+            ValueAssertions.assertValueEquals(cf1.isCancelled(), hasCancellationException);
+            Assertions.assertTrue(cf2.isDone());
+            Assertions.assertFalse(cf2.isCancelled());
+            ValueAssertions.assertValueEquals(latch.getCount(), 0);
 
             var error = TRACKER.check(tracker, 1000,
                     (t) -> t.getOutstandingOperations() > 0 || t.getOutstandingSubscribers() > 0,
@@ -446,11 +448,11 @@ public class CancelRequestTest implements HttpServerAdapters {
             out.println("cf2 after cancel: " + cf2);
             try {
                 String body = cf2.get().body();
-                assertEquals(body, String.join("", BODY.split("\\|")));
+                ValueAssertions.assertValueEquals(body, String.join("", BODY.split("\\|")));
                 throw new AssertionError("Expected CancellationException not received");
             } catch (ExecutionException x) {
                 out.println("Got expected exception: " + x);
-                assertTrue(isCancelled(x));
+                Assertions.assertTrue(isCancelled(x));
             }
 
             // Cancelling the request may cause an IOException instead...
@@ -459,7 +461,7 @@ public class CancelRequestTest implements HttpServerAdapters {
                 cf1.get();
             } catch (CancellationException | ExecutionException x) {
                 out.println("Got expected exception: " + x);
-                assertTrue(isCancelled(x));
+                Assertions.assertTrue(isCancelled(x));
                 hasCancellationException = x instanceof CancellationException;
             }
 
@@ -467,18 +469,18 @@ public class CancelRequestTest implements HttpServerAdapters {
             // completed yet - so wait for it here...
             try {
                 String body = response.get().body();
-                assertEquals(body, String.join("", BODY.split("\\|")));
+                ValueAssertions.assertValueEquals(body, String.join("", BODY.split("\\|")));
                 if (mayInterruptIfRunning) {
                     // well actually - this could happen... In which case we'll need to
                     // increase the latency in the server handler...
                     throw new AssertionError("Expected Exception not received");
                 }
             } catch (ExecutionException x) {
-                assertTrue(response.isDone());
+                Assertions.assertTrue(response.isDone());
                 Throwable wrapped = x.getCause();
-                assertTrue(CancellationException.class.isAssignableFrom(wrapped.getClass()));
+                Assertions.assertTrue(CancellationException.class.isAssignableFrom(wrapped.getClass()));
                 Throwable cause = wrapped.getCause();
-                assertTrue(IOException.class.isAssignableFrom(cause.getClass()));
+                Assertions.assertTrue(IOException.class.isAssignableFrom(cause.getClass()));
                 if (cause instanceof HttpConnectTimeoutException) {
                     cause.printStackTrace(out);
                     throw new RuntimeException("Unexpected timeout exception", cause);
@@ -493,12 +495,12 @@ public class CancelRequestTest implements HttpServerAdapters {
                 }
             }
 
-            assertTrue(response.isDone());
-            assertFalse(response.isCancelled());
-            assertEquals(cf1.isCancelled(), hasCancellationException);
-            assertTrue(cf2.isDone());
-            assertFalse(cf2.isCancelled());
-            assertEquals(latch.getCount(), 0);
+            Assertions.assertTrue(response.isDone());
+            Assertions.assertFalse(response.isCancelled());
+            ValueAssertions.assertValueEquals(cf1.isCancelled(), hasCancellationException);
+            Assertions.assertTrue(cf2.isDone());
+            Assertions.assertFalse(cf2.isCancelled());
+            ValueAssertions.assertValueEquals(latch.getCount(), 0);
 
             var error = TRACKER.check(tracker, 1000,
                     (t) -> t.getOutstandingOperations() > 0 || t.getOutstandingSubscribers() > 0,
@@ -573,7 +575,7 @@ public class CancelRequestTest implements HttpServerAdapters {
             } else {
                 assert failed == null;
                 out.println(uriStr + ": got body: " + body);
-                assertEquals(body, String.join("", BODY.split("\\|")));
+                ValueAssertions.assertValueEquals(body, String.join("", BODY.split("\\|")));
             }
             out.println("next iteration");
 

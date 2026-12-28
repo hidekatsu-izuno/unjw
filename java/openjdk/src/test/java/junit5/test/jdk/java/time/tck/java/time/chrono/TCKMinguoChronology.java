@@ -54,12 +54,9 @@
  */
 package tck.java.time.chrono;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -94,7 +91,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.testng.Assert;
 
 
 
@@ -115,10 +111,10 @@ public class TCKMinguoChronology {
     public void test_chrono_byName() {
         Chronology c = MinguoChronology.INSTANCE;
         Chronology test = Chronology.of("Minguo");
-        Assert.assertNotNull(test, "The Minguo calendar could not be found byName");
-        Assert.assertEquals(test.getId(), "Minguo", "ID mismatch");
-        Assert.assertEquals(test.getCalendarType(), "roc", "Type mismatch");
-        Assert.assertEquals(test, c);
+        Assertions.assertNotNull(test, "The Minguo calendar could not be found byName");
+        ValueAssertions.assertValueEquals(test.getId(), "Minguo", "ID mismatch");
+        ValueAssertions.assertValueEquals(test.getCalendarType(), "roc", "Type mismatch");
+        ValueAssertions.assertValueEquals(test, c);
     }
 
     //-----------------------------------------------------------------------
@@ -162,47 +158,47 @@ public class TCKMinguoChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_samples")
     public void test_toLocalDate(MinguoDate minguo, LocalDate iso) {
-        assertEquals(LocalDate.from(minguo), iso);
+        ValueAssertions.assertValueEquals(LocalDate.from(minguo), iso);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_samples")
     public void test_fromCalendrical(MinguoDate minguo, LocalDate iso) {
-        assertEquals(MinguoChronology.INSTANCE.date(iso), minguo);
-        assertEquals(MinguoDate.from(iso), minguo);
+        ValueAssertions.assertValueEquals(MinguoChronology.INSTANCE.date(iso), minguo);
+        ValueAssertions.assertValueEquals(MinguoDate.from(iso), minguo);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_samples")
     public void test_isEqual(MinguoDate minguo, LocalDate iso) {
-        assertTrue(minguo.isEqual(iso));
+        Assertions.assertTrue(minguo.isEqual(iso));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_samples")
     public void test_date_equals(MinguoDate minguo, LocalDate iso) {
-        assertFalse(minguo.equals(iso));
-        assertNotEquals(minguo.hashCode(), iso.hashCode());
+        Assertions.assertFalse(minguo.equals(iso));
+        ValueAssertions.assertValueNotEquals(minguo.hashCode(), iso.hashCode());
     }
 
     @org.junit.jupiter.api.Test
     public void test_dateNow(){
-        assertEquals(MinguoChronology.INSTANCE.dateNow(), MinguoDate.now()) ;
-        assertEquals(MinguoChronology.INSTANCE.dateNow(), MinguoDate.now(ZoneId.systemDefault())) ;
-        assertEquals(MinguoChronology.INSTANCE.dateNow(), MinguoDate.now(Clock.systemDefaultZone())) ;
-        assertEquals(MinguoChronology.INSTANCE.dateNow(), MinguoDate.now(Clock.systemDefaultZone().getZone())) ;
+        ValueAssertions.assertValueEquals(MinguoChronology.INSTANCE.dateNow(), MinguoDate.now()) ;
+        ValueAssertions.assertValueEquals(MinguoChronology.INSTANCE.dateNow(), MinguoDate.now(ZoneId.systemDefault())) ;
+        ValueAssertions.assertValueEquals(MinguoChronology.INSTANCE.dateNow(), MinguoDate.now(Clock.systemDefaultZone())) ;
+        ValueAssertions.assertValueEquals(MinguoChronology.INSTANCE.dateNow(), MinguoDate.now(Clock.systemDefaultZone().getZone())) ;
 
-        assertEquals(MinguoChronology.INSTANCE.dateNow(), MinguoChronology.INSTANCE.dateNow(ZoneId.systemDefault())) ;
-        assertEquals(MinguoChronology.INSTANCE.dateNow(), MinguoChronology.INSTANCE.dateNow(Clock.systemDefaultZone())) ;
-        assertEquals(MinguoChronology.INSTANCE.dateNow(), MinguoChronology.INSTANCE.dateNow(Clock.systemDefaultZone().getZone())) ;
+        ValueAssertions.assertValueEquals(MinguoChronology.INSTANCE.dateNow(), MinguoChronology.INSTANCE.dateNow(ZoneId.systemDefault())) ;
+        ValueAssertions.assertValueEquals(MinguoChronology.INSTANCE.dateNow(), MinguoChronology.INSTANCE.dateNow(Clock.systemDefaultZone())) ;
+        ValueAssertions.assertValueEquals(MinguoChronology.INSTANCE.dateNow(), MinguoChronology.INSTANCE.dateNow(Clock.systemDefaultZone().getZone())) ;
 
         ZoneId zoneId = ZoneId.of("Europe/Paris");
-        assertEquals(MinguoChronology.INSTANCE.dateNow(zoneId), MinguoChronology.INSTANCE.dateNow(Clock.system(zoneId))) ;
-        assertEquals(MinguoChronology.INSTANCE.dateNow(zoneId), MinguoChronology.INSTANCE.dateNow(Clock.system(zoneId).getZone())) ;
-        assertEquals(MinguoChronology.INSTANCE.dateNow(zoneId), MinguoDate.now(Clock.system(zoneId))) ;
-        assertEquals(MinguoChronology.INSTANCE.dateNow(zoneId), MinguoDate.now(Clock.system(zoneId).getZone())) ;
+        ValueAssertions.assertValueEquals(MinguoChronology.INSTANCE.dateNow(zoneId), MinguoChronology.INSTANCE.dateNow(Clock.system(zoneId))) ;
+        ValueAssertions.assertValueEquals(MinguoChronology.INSTANCE.dateNow(zoneId), MinguoChronology.INSTANCE.dateNow(Clock.system(zoneId).getZone())) ;
+        ValueAssertions.assertValueEquals(MinguoChronology.INSTANCE.dateNow(zoneId), MinguoDate.now(Clock.system(zoneId))) ;
+        ValueAssertions.assertValueEquals(MinguoChronology.INSTANCE.dateNow(zoneId), MinguoDate.now(Clock.system(zoneId).getZone())) ;
 
-        assertEquals(MinguoChronology.INSTANCE.dateNow(ZoneId.of(ZoneOffset.UTC.getId())), MinguoChronology.INSTANCE.dateNow(Clock.systemUTC())) ;
+        ValueAssertions.assertValueEquals(MinguoChronology.INSTANCE.dateNow(ZoneId.of(ZoneOffset.UTC.getId())), MinguoChronology.INSTANCE.dateNow(Clock.systemUTC())) ;
     }
 
     @SuppressWarnings("unused")
@@ -265,7 +261,7 @@ public class TCKMinguoChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_badDates")
     public void test_badDates(int year, int month, int dom) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             MinguoChronology.INSTANCE.date(year, month, dom);
         });
     }
@@ -303,23 +299,23 @@ public class TCKMinguoChronology {
     @org.junit.jupiter.params.provider.MethodSource("data_prolepticYear")
     public void test_prolepticYear(int eraValue, Era  era, int yearOfEra, int expectedProlepticYear, boolean isLeapYear) {
         Era eraObj = MinguoChronology.INSTANCE.eraOf(eraValue);
-        assertTrue(MinguoChronology.INSTANCE.eras().contains(eraObj));
-        assertEquals(eraObj, era);
-        assertEquals(MinguoChronology.INSTANCE.prolepticYear(era, yearOfEra), expectedProlepticYear);
+        Assertions.assertTrue(MinguoChronology.INSTANCE.eras().contains(eraObj));
+        ValueAssertions.assertValueEquals(eraObj, era);
+        ValueAssertions.assertValueEquals(MinguoChronology.INSTANCE.prolepticYear(era, yearOfEra), expectedProlepticYear);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_prolepticYear")
     public void test_isLeapYear(int eraValue, Era  era, int yearOfEra, int expectedProlepticYear, boolean isLeapYear) {
-        assertEquals(MinguoChronology.INSTANCE.isLeapYear(expectedProlepticYear), isLeapYear);
-        assertEquals(MinguoChronology.INSTANCE.isLeapYear(expectedProlepticYear), Year.of(expectedProlepticYear + YDIFF).isLeap());
+        ValueAssertions.assertValueEquals(MinguoChronology.INSTANCE.isLeapYear(expectedProlepticYear), isLeapYear);
+        ValueAssertions.assertValueEquals(MinguoChronology.INSTANCE.isLeapYear(expectedProlepticYear), Year.of(expectedProlepticYear + YDIFF).isLeap());
 
         MinguoDate minguo = MinguoDate.now();
         minguo = minguo.with(ChronoField.YEAR, expectedProlepticYear).with(ChronoField.MONTH_OF_YEAR, 2);
         if (isLeapYear) {
-            assertEquals(minguo.lengthOfMonth(), 29);
+            ValueAssertions.assertValueEquals(minguo.lengthOfMonth(), 29);
         } else {
-            assertEquals(minguo.lengthOfMonth(), 28);
+            ValueAssertions.assertValueEquals(minguo.lengthOfMonth(), 28);
         }
     }
 
@@ -337,7 +333,7 @@ public class TCKMinguoChronology {
             for (Era era : eras) {
                 try {
                     ChronoLocalDate date = MinguoChronology.INSTANCE.date(era, 1, 1, 1);
-                    fail("MinguoChronology.date did not throw ClassCastException for Era: " + era);
+                    Assertions.fail("MinguoChronology.date did not throw ClassCastException for Era: " + era);
                 } catch (ClassCastException cex) {
                     ; // ignore expected exception
                 }
@@ -355,7 +351,7 @@ public class TCKMinguoChronology {
                 try {
                     @SuppressWarnings("unused")
                     int year = MinguoChronology.INSTANCE.prolepticYear(era, 1);
-                    fail("MinguoChronology.prolepticYear did not throw ClassCastException for Era: " + era);
+                    Assertions.fail("MinguoChronology.prolepticYear did not throw ClassCastException for Era: " + era);
                 } catch (ClassCastException cex) {
                     ; // ignore expected exception
                 }
@@ -370,14 +366,14 @@ public class TCKMinguoChronology {
     public void test_adjust1() {
         MinguoDate base = MinguoChronology.INSTANCE.date(2012, 10, 29);
         MinguoDate test = base.with(TemporalAdjusters.lastDayOfMonth());
-        assertEquals(test, MinguoChronology.INSTANCE.date(2012, 10, 31));
+        ValueAssertions.assertValueEquals(test, MinguoChronology.INSTANCE.date(2012, 10, 31));
     }
 
     @org.junit.jupiter.api.Test
     public void test_adjust2() {
         MinguoDate base = MinguoChronology.INSTANCE.date(1728, 12, 2);
         MinguoDate test = base.with(TemporalAdjusters.lastDayOfMonth());
-        assertEquals(test, MinguoChronology.INSTANCE.date(1728, 12, 31));
+        ValueAssertions.assertValueEquals(test, MinguoChronology.INSTANCE.date(1728, 12, 31));
     }
 
     //-----------------------------------------------------------------------
@@ -387,12 +383,12 @@ public class TCKMinguoChronology {
     public void test_adjust_toLocalDate() {
         MinguoDate minguo = MinguoChronology.INSTANCE.date(99, 1, 4);
         MinguoDate test = minguo.with(LocalDate.of(2012, 7, 6));
-        assertEquals(test, MinguoChronology.INSTANCE.date(101, 7, 6));
+        ValueAssertions.assertValueEquals(test, MinguoChronology.INSTANCE.date(101, 7, 6));
     }
 
     @org.junit.jupiter.api.Test
     public void test_adjust_toMonth() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             MinguoDate minguo = MinguoChronology.INSTANCE.date(1726, 1, 4);
             minguo.with(Month.APRIL);
         });
@@ -405,14 +401,14 @@ public class TCKMinguoChronology {
     public void test_LocalDate_adjustToMinguoDate() {
         MinguoDate minguo = MinguoChronology.INSTANCE.date(101, 10, 29);
         LocalDate test = LocalDate.MIN.with(minguo);
-        assertEquals(test, LocalDate.of(2012, 10, 29));
+        ValueAssertions.assertValueEquals(test, LocalDate.of(2012, 10, 29));
     }
 
     @org.junit.jupiter.api.Test
     public void test_LocalDateTime_adjustToMinguoDate() {
         MinguoDate minguo = MinguoChronology.INSTANCE.date(101, 10, 29);
         LocalDateTime test = LocalDateTime.MIN.with(minguo);
-        assertEquals(test, LocalDateTime.of(2012, 10, 29, 0, 0));
+        ValueAssertions.assertValueEquals(test, LocalDateTime.of(2012, 10, 29, 0, 0));
     }
 
     //-----------------------------------------------------------------------
@@ -437,15 +433,15 @@ public class TCKMinguoChronology {
     public void test_localDateTime(TemporalAccessor accessor,  MinguoDate expectedDate, LocalTime expectedTime, Class<?> expectedEx) {
         if (expectedEx == null) {
             ChronoLocalDateTime<MinguoDate> result = MinguoChronology.INSTANCE.localDateTime(accessor);
-            assertEquals(result.toLocalDate(), expectedDate);
-            assertEquals(MinguoDate.from(accessor), expectedDate);
-            assertEquals(result.toLocalTime(), expectedTime);
+            ValueAssertions.assertValueEquals(result.toLocalDate(), expectedDate);
+            ValueAssertions.assertValueEquals(MinguoDate.from(accessor), expectedDate);
+            ValueAssertions.assertValueEquals(result.toLocalTime(), expectedTime);
         } else {
             try {
                 ChronoLocalDateTime<MinguoDate> result = MinguoChronology.INSTANCE.localDateTime(accessor);
-                fail();
+                Assertions.fail();
             } catch (Exception ex) {
-                assertTrue(expectedEx.isInstance(ex));
+                Assertions.assertTrue(expectedEx.isInstance(ex));
             }
         }
     }
@@ -472,16 +468,16 @@ public class TCKMinguoChronology {
     public void test_zonedDateTime(TemporalAccessor accessor,  MinguoDate expectedDate, LocalTime expectedTime, Class<?> expectedEx) {
         if (expectedEx == null) {
             ChronoZonedDateTime<MinguoDate> result = MinguoChronology.INSTANCE.zonedDateTime(accessor);
-            assertEquals(result.toLocalDate(), expectedDate);
-            assertEquals(MinguoDate.from(accessor), expectedDate);
-            assertEquals(result.toLocalTime(), expectedTime);
+            ValueAssertions.assertValueEquals(result.toLocalDate(), expectedDate);
+            ValueAssertions.assertValueEquals(MinguoDate.from(accessor), expectedDate);
+            ValueAssertions.assertValueEquals(result.toLocalTime(), expectedTime);
 
         } else {
             try {
                 ChronoZonedDateTime<MinguoDate> result = MinguoChronology.INSTANCE.zonedDateTime(accessor);
-                fail();
+                Assertions.fail();
             } catch (Exception ex) {
-                assertTrue(expectedEx.isInstance(ex));
+                Assertions.assertTrue(expectedEx.isInstance(ex));
             }
         }
     }
@@ -495,12 +491,12 @@ public class TCKMinguoChronology {
         ZonedDateTime zonedDateTime = ZonedDateTime.of(2012, 2, 29, 2, 7, 1, 1, ZONE_PARIS);
 
         ChronoZonedDateTime<MinguoDate> result = MinguoChronology.INSTANCE.zonedDateTime(offsetDateTime.toInstant(), offsetDateTime.getOffset());
-        assertEquals(result.toLocalDate(), MinguoChronology.INSTANCE.date(MinguoEra.ROC, 2012 - YDIFF, 2, 29));
-        assertEquals(result.toLocalTime(), LocalTime.of(2, 7, 1, 1));
+        ValueAssertions.assertValueEquals(result.toLocalDate(), MinguoChronology.INSTANCE.date(MinguoEra.ROC, 2012 - YDIFF, 2, 29));
+        ValueAssertions.assertValueEquals(result.toLocalTime(), LocalTime.of(2, 7, 1, 1));
 
         result = MinguoChronology.INSTANCE.zonedDateTime(zonedDateTime.toInstant(), zonedDateTime.getOffset());
-        assertEquals(result.toLocalDate(), MinguoChronology.INSTANCE.date(MinguoEra.ROC, 2012 - YDIFF, 2, 29));
-        assertEquals(result.toLocalTime(), LocalTime.of(2, 7, 1, 1));
+        ValueAssertions.assertValueEquals(result.toLocalDate(), MinguoChronology.INSTANCE.date(MinguoEra.ROC, 2012 - YDIFF, 2, 29));
+        ValueAssertions.assertValueEquals(result.toLocalTime(), LocalTime.of(2, 7, 1, 1));
     }
 
     //-----------------------------------------------------------------------
@@ -511,7 +507,7 @@ public class TCKMinguoChronology {
         MinguoDate mdate1 = MinguoDate.of(1970, 1, 1);
         MinguoDate mdate2 = MinguoDate.of(1971, 2, 2);
         ChronoPeriod period = mdate1.until(mdate2);
-        assertEquals(period, MinguoChronology.INSTANCE.period(1, 1, 1));
+        ValueAssertions.assertValueEquals(period, MinguoChronology.INSTANCE.period(1, 1, 1));
     }
 
     @org.junit.jupiter.api.Test
@@ -519,7 +515,7 @@ public class TCKMinguoChronology {
         MinguoDate mdate1 = MinguoDate.of(1970, 1, 1);
         MinguoDate mdate2 = MinguoDate.of(1971, 2, 2);
         long months = mdate1.until(mdate2, ChronoUnit.MONTHS);
-        assertEquals(months, 13);
+        ValueAssertions.assertValueEquals(months, 13);
     }
 
     @org.junit.jupiter.api.Test
@@ -528,7 +524,7 @@ public class TCKMinguoChronology {
         MinguoDate mdate2 = MinguoDate.of(1971, 2, 2);
         ThaiBuddhistDate ldate2 = ThaiBuddhistChronology.INSTANCE.date(mdate2);
         ChronoPeriod period = mdate1.until(ldate2);
-        assertEquals(period, MinguoChronology.INSTANCE.period(1, 1, 1));
+        ValueAssertions.assertValueEquals(period, MinguoChronology.INSTANCE.period(1, 1, 1));
     }
 
     //-----------------------------------------------------------------------
@@ -548,7 +544,7 @@ public class TCKMinguoChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_toString")
     public void test_toString(MinguoDate minguo, String expected) {
-        assertEquals(minguo.toString(), expected);
+        ValueAssertions.assertValueEquals(minguo.toString(), expected);
     }
 
     //-----------------------------------------------------------------------
@@ -556,12 +552,12 @@ public class TCKMinguoChronology {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_equals_true() {
-        assertTrue(MinguoChronology.INSTANCE.equals(MinguoChronology.INSTANCE));
+        Assertions.assertTrue(MinguoChronology.INSTANCE.equals(MinguoChronology.INSTANCE));
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_false() {
-        assertFalse(MinguoChronology.INSTANCE.equals(IsoChronology.INSTANCE));
+        Assertions.assertFalse(MinguoChronology.INSTANCE.equals(IsoChronology.INSTANCE));
     }
 
     //-----------------------------------------------------------------------
@@ -646,13 +642,13 @@ public class TCKMinguoChronology {
         }
         if (field != null) {
             MinguoDate date = MinguoChronology.INSTANCE.resolveDate(fieldValues, style);
-            assertEquals(date, null);
-            assertEquals(fieldValues.get(field), (Long) expected.longValue());
-            assertEquals(fieldValues.size(), 1);
+            ValueAssertions.assertValueEquals(date, null);
+            ValueAssertions.assertValueEquals(fieldValues.get(field), (Long) expected.longValue());
+            ValueAssertions.assertValueEquals(fieldValues.size(), 1);
         } else {
             try {
                 MinguoChronology.INSTANCE.resolveDate(fieldValues, style);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -728,8 +724,8 @@ public class TCKMinguoChronology {
         fieldValues.put(ChronoField.MONTH_OF_YEAR, (long) m);
         fieldValues.put(ChronoField.DAY_OF_MONTH, (long) d);
         MinguoDate date = MinguoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.LENIENT);
-        assertEquals(date, expected);
-        assertEquals(fieldValues.size(), 0);
+        ValueAssertions.assertValueEquals(date, expected);
+        ValueAssertions.assertValueEquals(fieldValues.size(), 0);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -741,15 +737,15 @@ public class TCKMinguoChronology {
         fieldValues.put(ChronoField.DAY_OF_MONTH, (long) d);
         if (Boolean.TRUE.equals(smart)) {
             MinguoDate date = MinguoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else if (smart instanceof MinguoDate) {
             MinguoDate date = MinguoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-            assertEquals(date, smart);
+            ValueAssertions.assertValueEquals(date, smart);
         } else {
             try {
                 MinguoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -765,12 +761,12 @@ public class TCKMinguoChronology {
         fieldValues.put(ChronoField.DAY_OF_MONTH, (long) d);
         if (strict) {
             MinguoDate date = MinguoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 MinguoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -814,8 +810,8 @@ public class TCKMinguoChronology {
         fieldValues.put(ChronoField.YEAR, (long) y);
         fieldValues.put(ChronoField.DAY_OF_YEAR, (long) d);
         MinguoDate date = MinguoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.LENIENT);
-        assertEquals(date, expected);
-        assertEquals(fieldValues.size(), 0);
+        ValueAssertions.assertValueEquals(date, expected);
+        ValueAssertions.assertValueEquals(fieldValues.size(), 0);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -826,12 +822,12 @@ public class TCKMinguoChronology {
         fieldValues.put(ChronoField.DAY_OF_YEAR, (long) d);
         if (smart) {
             MinguoDate date = MinguoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 MinguoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -846,12 +842,12 @@ public class TCKMinguoChronology {
         fieldValues.put(ChronoField.DAY_OF_YEAR, (long) d);
         if (strict) {
             MinguoDate date = MinguoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 MinguoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -926,8 +922,8 @@ public class TCKMinguoChronology {
         fieldValues.put(ChronoField.ALIGNED_WEEK_OF_MONTH, (long) w);
         fieldValues.put(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH, (long) d);
         MinguoDate date = MinguoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.LENIENT);
-        assertEquals(date, expected);
-        assertEquals(fieldValues.size(), 0);
+        ValueAssertions.assertValueEquals(date, expected);
+        ValueAssertions.assertValueEquals(fieldValues.size(), 0);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -940,12 +936,12 @@ public class TCKMinguoChronology {
         fieldValues.put(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH, (long) d);
         if (smart) {
             MinguoDate date = MinguoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 MinguoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -962,12 +958,12 @@ public class TCKMinguoChronology {
         fieldValues.put(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH, (long) d);
         if (strict) {
             MinguoDate date = MinguoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 MinguoChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }

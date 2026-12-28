@@ -21,6 +21,7 @@
  * questions.
  */
 
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Path;
@@ -37,7 +38,6 @@ import jdk.test.lib.SecurityTools;
 
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -132,7 +132,7 @@ public class WasSignedByOtherSigner {
             Utils.echoManifest(manifestBytes, "manifest");
             String manifestString = new String(manifestBytes, UTF_8);
             boolean actRewritten = manifestString.endsWith("\r\n\r\n");
-            assertEquals(actRewritten, expRrewritten);
+            ValueAssertions.assertValueEquals(actRewritten, expRrewritten);
         }
     }
 

@@ -29,11 +29,12 @@
  * @run testng BasicLong
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.NoSuchElementException;
 import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import static org.testng.Assert.*;
 
 
 public class BasicLong {
@@ -44,33 +45,33 @@ public class BasicLong {
      * Checks a block of assertions over an empty OptionalLong.
      */
     void checkEmpty(OptionalLong empty) {
-        assertTrue(empty.equals(OptionalLong.empty()));
-        assertTrue(OptionalLong.empty().equals(empty));
-        assertFalse(empty.equals(OptionalLong.of(UNEXPECTED)));
-        assertFalse(OptionalLong.of(UNEXPECTED).equals(empty));
-        assertFalse(empty.equals("unexpected"));
+        Assertions.assertTrue(empty.equals(OptionalLong.empty()));
+        Assertions.assertTrue(OptionalLong.empty().equals(empty));
+        Assertions.assertFalse(empty.equals(OptionalLong.of(UNEXPECTED)));
+        Assertions.assertFalse(OptionalLong.of(UNEXPECTED).equals(empty));
+        Assertions.assertFalse(empty.equals("unexpected"));
 
-        assertFalse(empty.isPresent());
-        assertTrue(empty.isEmpty());
-        assertEquals(empty.hashCode(), 0);
-        assertEquals(empty.orElse(UNEXPECTED), UNEXPECTED);
-        assertEquals(empty.orElseGet(() -> UNEXPECTED), UNEXPECTED);
+        Assertions.assertFalse(empty.isPresent());
+        Assertions.assertTrue(empty.isEmpty());
+        ValueAssertions.assertValueEquals(empty.hashCode(), 0);
+        ValueAssertions.assertValueEquals(empty.orElse(UNEXPECTED), UNEXPECTED);
+        ValueAssertions.assertValueEquals(empty.orElseGet(() -> UNEXPECTED), UNEXPECTED);
 
-        assertThrows(NoSuchElementException.class, () -> empty.getAsLong());
-        assertThrows(NoSuchElementException.class, () -> empty.orElseThrow());
-        assertThrows(ObscureException.class,       () -> empty.orElseThrow(ObscureException::new));
+        Assertions.assertThrows(NoSuchElementException.class, () -> empty.getAsLong());
+        Assertions.assertThrows(NoSuchElementException.class, () -> empty.orElseThrow());
+        Assertions.assertThrows(ObscureException.class,       () -> empty.orElseThrow(ObscureException::new));
 
         var b = new AtomicBoolean();
         empty.ifPresent(s -> b.set(true));
-        assertFalse(b.get());
+        Assertions.assertFalse(b.get());
 
         var b1 = new AtomicBoolean(false);
         var b2 = new AtomicBoolean(false);
         empty.ifPresentOrElse(s -> b1.set(true), () -> b2.set(true));
-        assertFalse(b1.get());
-        assertTrue(b2.get());
+        Assertions.assertFalse(b1.get());
+        Assertions.assertTrue(b2.get());
 
-        assertEquals(empty.toString(), "OptionalLong.empty");
+        ValueAssertions.assertValueEquals(empty.toString(), "OptionalLong.empty");
     }
 
     /**
@@ -78,35 +79,35 @@ public class BasicLong {
      * have a particular value present.
      */
     void checkPresent(OptionalLong opt, long expected) {
-        assertFalse(opt.equals(OptionalLong.empty()));
-        assertFalse(OptionalLong.empty().equals(opt));
-        assertTrue(opt.equals(OptionalLong.of(expected)));
-        assertTrue(OptionalLong.of(expected).equals(opt));
-        assertFalse(opt.equals(OptionalLong.of(UNEXPECTED)));
-        assertFalse(OptionalLong.of(UNEXPECTED).equals(opt));
-        assertFalse(opt.equals("unexpected"));
+        Assertions.assertFalse(opt.equals(OptionalLong.empty()));
+        Assertions.assertFalse(OptionalLong.empty().equals(opt));
+        Assertions.assertTrue(opt.equals(OptionalLong.of(expected)));
+        Assertions.assertTrue(OptionalLong.of(expected).equals(opt));
+        Assertions.assertFalse(opt.equals(OptionalLong.of(UNEXPECTED)));
+        Assertions.assertFalse(OptionalLong.of(UNEXPECTED).equals(opt));
+        Assertions.assertFalse(opt.equals("unexpected"));
 
-        assertTrue(opt.isPresent());
-        assertFalse(opt.isEmpty());
-        assertEquals(opt.hashCode(), Long.hashCode(expected));
-        assertEquals(opt.orElse(UNEXPECTED), expected);
-        assertEquals(opt.orElseGet(() -> UNEXPECTED), expected);
+        Assertions.assertTrue(opt.isPresent());
+        Assertions.assertFalse(opt.isEmpty());
+        ValueAssertions.assertValueEquals(opt.hashCode(), Long.hashCode(expected));
+        ValueAssertions.assertValueEquals(opt.orElse(UNEXPECTED), expected);
+        ValueAssertions.assertValueEquals(opt.orElseGet(() -> UNEXPECTED), expected);
 
-        assertEquals(opt.getAsLong(), expected);
-        assertEquals(opt.orElseThrow(), expected);
-        assertEquals(opt.orElseThrow(ObscureException::new), expected);
+        ValueAssertions.assertValueEquals(opt.getAsLong(), expected);
+        ValueAssertions.assertValueEquals(opt.orElseThrow(), expected);
+        ValueAssertions.assertValueEquals(opt.orElseThrow(ObscureException::new), expected);
 
         var b = new AtomicBoolean(false);
         opt.ifPresent(s -> b.set(true));
-        assertTrue(b.get());
+        Assertions.assertTrue(b.get());
 
         var b1 = new AtomicBoolean(false);
         var b2 = new AtomicBoolean(false);
         opt.ifPresentOrElse(s -> b1.set(true), () -> b2.set(true));
-        assertTrue(b1.get());
-        assertFalse(b2.get());
+        Assertions.assertTrue(b1.get());
+        Assertions.assertFalse(b2.get());
 
-        assertEquals(opt.toString(), "OptionalLong[" + expected + "]");
+        ValueAssertions.assertValueEquals(opt.toString(), "OptionalLong[" + expected + "]");
     }
 
     @org.junit.jupiter.api.Test
@@ -121,11 +122,11 @@ public class BasicLong {
 
     @org.junit.jupiter.api.Test
     public void testStreamEmpty() {
-        assertEquals(OptionalLong.empty().stream().toArray(), new long[] { });
+        ValueAssertions.assertValueEquals(OptionalLong.empty().stream().toArray(), new long[] { });
     }
 
     @org.junit.jupiter.api.Test
     public void testStreamPresent() {
-        assertEquals(OptionalLong.of(LONGVAL).stream().toArray(), new long[] { LONGVAL });
+        ValueAssertions.assertValueEquals(OptionalLong.of(LONGVAL).stream().toArray(), new long[] { LONGVAL });
     }
 }

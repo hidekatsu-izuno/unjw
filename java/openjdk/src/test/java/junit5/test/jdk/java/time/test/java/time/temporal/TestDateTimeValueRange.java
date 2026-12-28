@@ -59,8 +59,9 @@
  */
 package test.java.time.temporal;
 
-import static org.testng.Assert.assertEquals;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
@@ -95,28 +96,28 @@ public class TestDateTimeValueRange extends AbstractTest {
     @org.junit.jupiter.api.Test
     public void test_of_longlong() {
         ValueRange test = ValueRange.of(1, 12);
-        assertEquals(test.getMinimum(), 1);
-        assertEquals(test.getLargestMinimum(), 1);
-        assertEquals(test.getSmallestMaximum(), 12);
-        assertEquals(test.getMaximum(), 12);
-        assertEquals(test.isFixed(), true);
-        assertEquals(test.isIntValue(), true);
+        ValueAssertions.assertValueEquals(test.getMinimum(), 1);
+        ValueAssertions.assertValueEquals(test.getLargestMinimum(), 1);
+        ValueAssertions.assertValueEquals(test.getSmallestMaximum(), 12);
+        ValueAssertions.assertValueEquals(test.getMaximum(), 12);
+        ValueAssertions.assertValueEquals(test.isFixed(), true);
+        ValueAssertions.assertValueEquals(test.isIntValue(), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_of_longlong_big() {
         ValueRange test = ValueRange.of(1, 123456789012345L);
-        assertEquals(test.getMinimum(), 1);
-        assertEquals(test.getLargestMinimum(), 1);
-        assertEquals(test.getSmallestMaximum(), 123456789012345L);
-        assertEquals(test.getMaximum(), 123456789012345L);
-        assertEquals(test.isFixed(), true);
-        assertEquals(test.isIntValue(), false);
+        ValueAssertions.assertValueEquals(test.getMinimum(), 1);
+        ValueAssertions.assertValueEquals(test.getLargestMinimum(), 1);
+        ValueAssertions.assertValueEquals(test.getSmallestMaximum(), 123456789012345L);
+        ValueAssertions.assertValueEquals(test.getMaximum(), 123456789012345L);
+        ValueAssertions.assertValueEquals(test.isFixed(), true);
+        ValueAssertions.assertValueEquals(test.isIntValue(), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_of_longlong_minGtMax() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ValueRange.of(12, 1);
         });
     }
@@ -127,31 +128,31 @@ public class TestDateTimeValueRange extends AbstractTest {
     @org.junit.jupiter.api.Test
     public void test_of_longlonglong() {
         ValueRange test = ValueRange.of(1, 28, 31);
-        assertEquals(test.getMinimum(), 1);
-        assertEquals(test.getLargestMinimum(), 1);
-        assertEquals(test.getSmallestMaximum(), 28);
-        assertEquals(test.getMaximum(), 31);
-        assertEquals(test.isFixed(), false);
-        assertEquals(test.isIntValue(), true);
+        ValueAssertions.assertValueEquals(test.getMinimum(), 1);
+        ValueAssertions.assertValueEquals(test.getLargestMinimum(), 1);
+        ValueAssertions.assertValueEquals(test.getSmallestMaximum(), 28);
+        ValueAssertions.assertValueEquals(test.getMaximum(), 31);
+        ValueAssertions.assertValueEquals(test.isFixed(), false);
+        ValueAssertions.assertValueEquals(test.isIntValue(), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_of_longlonglong_minGtMax() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ValueRange.of(12, 1, 2);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_of_longlonglong_smallestmaxminGtMax() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ValueRange.of(1, 31, 28);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_of_longlonglong_minGtSmallestMax() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ValueRange.of(5, 2, 10);
         });
     }
@@ -178,12 +179,12 @@ public class TestDateTimeValueRange extends AbstractTest {
     @org.junit.jupiter.params.provider.MethodSource("data_valid")
     public void test_of_longlonglonglong(long sMin, long lMin, long sMax, long lMax) {
         ValueRange test = ValueRange.of(sMin, lMin, sMax, lMax);
-        assertEquals(test.getMinimum(), sMin);
-        assertEquals(test.getLargestMinimum(), lMin);
-        assertEquals(test.getSmallestMaximum(), sMax);
-        assertEquals(test.getMaximum(), lMax);
-        assertEquals(test.isFixed(), sMin == lMin && sMax == lMax);
-        assertEquals(test.isIntValue(), true);
+        ValueAssertions.assertValueEquals(test.getMinimum(), sMin);
+        ValueAssertions.assertValueEquals(test.getLargestMinimum(), lMin);
+        ValueAssertions.assertValueEquals(test.getSmallestMaximum(), sMax);
+        ValueAssertions.assertValueEquals(test.getMaximum(), lMax);
+        ValueAssertions.assertValueEquals(test.isFixed(), sMin == lMin && sMax == lMax);
+        ValueAssertions.assertValueEquals(test.isIntValue(), true);
     }
 
     
@@ -208,7 +209,7 @@ public class TestDateTimeValueRange extends AbstractTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_invalid")
     public void test_of_longlonglonglong_invalid(long sMin, long lMin, long sMax, long lMax) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ValueRange.of(sMin, lMin, sMax, lMax);
         });
     }
@@ -219,12 +220,12 @@ public class TestDateTimeValueRange extends AbstractTest {
     @org.junit.jupiter.api.Test
     public void test_isValidValue_long() {
         ValueRange test = ValueRange.of(1, 28, 31);
-        assertEquals(test.isValidValue(0), false);
-        assertEquals(test.isValidValue(1), true);
-        assertEquals(test.isValidValue(2), true);
-        assertEquals(test.isValidValue(30), true);
-        assertEquals(test.isValidValue(31), true);
-        assertEquals(test.isValidValue(32), false);
+        ValueAssertions.assertValueEquals(test.isValidValue(0), false);
+        ValueAssertions.assertValueEquals(test.isValidValue(1), true);
+        ValueAssertions.assertValueEquals(test.isValidValue(2), true);
+        ValueAssertions.assertValueEquals(test.isValidValue(30), true);
+        ValueAssertions.assertValueEquals(test.isValidValue(31), true);
+        ValueAssertions.assertValueEquals(test.isValidValue(32), false);
     }
 
     //-----------------------------------------------------------------------
@@ -233,19 +234,19 @@ public class TestDateTimeValueRange extends AbstractTest {
     @org.junit.jupiter.api.Test
     public void test_isValidValue_long_int() {
         ValueRange test = ValueRange.of(1, 28, 31);
-        assertEquals(test.isValidValue(0), false);
-        assertEquals(test.isValidValue(1), true);
-        assertEquals(test.isValidValue(31), true);
-        assertEquals(test.isValidValue(32), false);
+        ValueAssertions.assertValueEquals(test.isValidValue(0), false);
+        ValueAssertions.assertValueEquals(test.isValidValue(1), true);
+        ValueAssertions.assertValueEquals(test.isValidValue(31), true);
+        ValueAssertions.assertValueEquals(test.isValidValue(32), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_isValidValue_long_long() {
         ValueRange test = ValueRange.of(1, 28, Integer.MAX_VALUE + 1L);
-        assertEquals(test.isValidIntValue(0), false);
-        assertEquals(test.isValidIntValue(1), false);
-        assertEquals(test.isValidIntValue(31), false);
-        assertEquals(test.isValidIntValue(32), false);
+        ValueAssertions.assertValueEquals(test.isValidIntValue(0), false);
+        ValueAssertions.assertValueEquals(test.isValidIntValue(1), false);
+        ValueAssertions.assertValueEquals(test.isValidIntValue(31), false);
+        ValueAssertions.assertValueEquals(test.isValidIntValue(32), false);
     }
 
     //-----------------------------------------------------------------------
@@ -255,16 +256,16 @@ public class TestDateTimeValueRange extends AbstractTest {
     @org.junit.jupiter.params.provider.MethodSource("data_valid")
     public void test_of_checkValidValue(long sMin, long lMin, long sMax, long lMax) {
         ValueRange test = ValueRange.of(sMin, lMin, sMax, lMax);
-        assertEquals(test.checkValidIntValue(sMin, null), sMin);
-        assertEquals(test.checkValidIntValue(lMin, null), lMin);
-        assertEquals(test.checkValidIntValue(sMax, null), sMax);
-        assertEquals(test.checkValidIntValue(lMax, null), lMax);
+        ValueAssertions.assertValueEquals(test.checkValidIntValue(sMin, null), sMin);
+        ValueAssertions.assertValueEquals(test.checkValidIntValue(lMin, null), lMin);
+        ValueAssertions.assertValueEquals(test.checkValidIntValue(sMax, null), sMax);
+        ValueAssertions.assertValueEquals(test.checkValidIntValue(lMax, null), lMax);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_valid")
     public void test_of_checkValidValueMinException(long sMin, long lMin, long sMax, long lMax) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ValueRange test = ValueRange.of(sMin, lMin, sMax, lMax);
             test.checkValidIntValue(sMin-1, null);
         });
@@ -273,7 +274,7 @@ public class TestDateTimeValueRange extends AbstractTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_valid")
     public void test_of_checkValidValueMaxException(long sMin, long lMin, long sMax, long lMax) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ValueRange test = ValueRange.of(sMin, lMin, sMax, lMax);
             test.checkValidIntValue(lMax+1, null);
         });
@@ -281,7 +282,7 @@ public class TestDateTimeValueRange extends AbstractTest {
 
     @org.junit.jupiter.api.Test
     public void test_checkValidValueUnsupported_long_long() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ValueRange test = ValueRange.of(1, 28, Integer.MAX_VALUE + 1L);
             test.checkValidIntValue(0, (ChronoField)null);
         });
@@ -289,7 +290,7 @@ public class TestDateTimeValueRange extends AbstractTest {
 
     @org.junit.jupiter.api.Test
     public void test_checkValidValueInvalid_long_long() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ValueRange test = ValueRange.of(1, 28, Integer.MAX_VALUE + 1L);
             test.checkValidIntValue(Integer.MAX_VALUE + 2L, (ChronoField)null);
         });
@@ -302,32 +303,32 @@ public class TestDateTimeValueRange extends AbstractTest {
     public void test_equals1() {
         ValueRange a = ValueRange.of(1, 2, 3, 4);
         ValueRange b = ValueRange.of(1, 2, 3, 4);
-        assertEquals(a.equals(a), true);
-        assertEquals(a.equals(b), true);
-        assertEquals(b.equals(a), true);
-        assertEquals(b.equals(b), true);
-        assertEquals(a.hashCode() == b.hashCode(), true);
+        ValueAssertions.assertValueEquals(a.equals(a), true);
+        ValueAssertions.assertValueEquals(a.equals(b), true);
+        ValueAssertions.assertValueEquals(b.equals(a), true);
+        ValueAssertions.assertValueEquals(b.equals(b), true);
+        ValueAssertions.assertValueEquals(a.hashCode() == b.hashCode(), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals2() {
         ValueRange a = ValueRange.of(1, 2, 3, 4);
-        assertEquals(a.equals(ValueRange.of(0, 2, 3, 4)), false);
-        assertEquals(a.equals(ValueRange.of(1, 3, 3, 4)), false);
-        assertEquals(a.equals(ValueRange.of(1, 2, 4, 4)), false);
-        assertEquals(a.equals(ValueRange.of(1, 2, 3, 5)), false);
+        ValueAssertions.assertValueEquals(a.equals(ValueRange.of(0, 2, 3, 4)), false);
+        ValueAssertions.assertValueEquals(a.equals(ValueRange.of(1, 3, 3, 4)), false);
+        ValueAssertions.assertValueEquals(a.equals(ValueRange.of(1, 2, 4, 4)), false);
+        ValueAssertions.assertValueEquals(a.equals(ValueRange.of(1, 2, 3, 5)), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_otherType() {
         ValueRange a = ValueRange.of(1, 12);
-        assertEquals(a.equals("Rubbish"), false);
+        ValueAssertions.assertValueEquals(a.equals("Rubbish"), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_null() {
         ValueRange a = ValueRange.of(1, 12);
-        assertEquals(a.equals(null), false);
+        ValueAssertions.assertValueEquals(a.equals(null), false);
     }
 
     //-----------------------------------------------------------------------
@@ -335,10 +336,10 @@ public class TestDateTimeValueRange extends AbstractTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_toString() {
-        assertEquals(ValueRange.of(1, 1, 4, 4).toString(), "1 - 4");
-        assertEquals(ValueRange.of(1, 1, 3, 4).toString(), "1 - 3/4");
-        assertEquals(ValueRange.of(1, 2, 3, 4).toString(), "1/2 - 3/4");
-        assertEquals(ValueRange.of(1, 2, 4, 4).toString(), "1/2 - 4");
+        ValueAssertions.assertValueEquals(ValueRange.of(1, 1, 4, 4).toString(), "1 - 4");
+        ValueAssertions.assertValueEquals(ValueRange.of(1, 1, 3, 4).toString(), "1 - 3/4");
+        ValueAssertions.assertValueEquals(ValueRange.of(1, 2, 3, 4).toString(), "1/2 - 3/4");
+        ValueAssertions.assertValueEquals(ValueRange.of(1, 2, 4, 4).toString(), "1/2 - 4");
     }
 
 }

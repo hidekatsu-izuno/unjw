@@ -33,9 +33,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodHandles.Lookup;
 import java.lang.invoke.MethodType;
 
-import static org.testng.AssertJUnit.*;
 
-import org.testng.annotations.*;
 
 /**
  * Tests for Lookup.findClass/accessClass extensions added in JEP 274.
@@ -47,16 +45,16 @@ public class FindAccessTest {
     @org.junit.jupiter.api.Test
     public  void testFindSpecial() throws Throwable {
         FindSpecial.C c = new FindSpecial.C();
-        assertEquals("I1.m", c.m());
+        org.junit.jupiter.api.Assertions.assertEquals("I1.m", c.m());
         MethodType t = MethodType.methodType(String.class);
         MethodHandle ci1m = LOOKUP.findSpecial(FindSpecial.I1.class, "m", t, FindSpecial.C.class);
-        assertEquals("I1.m", (String) ci1m.invoke(c));
+        org.junit.jupiter.api.Assertions.assertEquals("I1.m", (String) ci1m.invoke(c));
     }
 
     @org.junit.jupiter.api.Test
     public  void testFindSpecialAbstract() throws Throwable {
         FindSpecial.C c = new FindSpecial.C();
-        assertEquals("q", c.q());
+        org.junit.jupiter.api.Assertions.assertEquals("q", c.q());
         MethodType t = MethodType.methodType(String.class);
         boolean caught = false;
         try {
@@ -67,7 +65,7 @@ public class FindAccessTest {
             }
             caught = true;
         }
-        assertTrue(caught);
+        org.junit.jupiter.api.Assertions.assertTrue(caught);
     }
 
     @org.junit.jupiter.api.Test

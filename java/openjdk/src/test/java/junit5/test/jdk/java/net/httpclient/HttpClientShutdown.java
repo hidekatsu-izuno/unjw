@@ -39,6 +39,8 @@
  */
 // -Djdk.internal.httpclient.debug=true
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
@@ -83,10 +85,6 @@ import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class HttpClientShutdown implements HttpServerAdapters {
@@ -191,7 +189,7 @@ public class HttpClientShutdown implements HttpServerAdapters {
         ExchangeResult<T> assertResponseState() {
             try {
                 out.println(now() + step + ":  Got response: " + response);
-                assertEquals(response.statusCode(), 200);
+                ValueAssertions.assertValueEquals(response.statusCode(), 200);
             } catch (AssertionError error) {
                 out.printf(now() + "%s:  Closing body due to assertion - %s", step, error);
                 ensureClosed(this);
@@ -264,7 +262,7 @@ public class HttpClientShutdown implements HttpServerAdapters {
                 bodyCF = responseCF.thenApplyAsync(HttpResponse::body, readerService)
                         .thenApply(HttpClientShutdown::readBody)
                         .thenApply((s) -> {
-                            assertEquals(s, MESSAGE);
+                            ValueAssertions.assertValueEquals(s, MESSAGE);
                             out.println(now() + si +": Got expected message: " + s);
                             return s;
                         });
@@ -301,7 +299,7 @@ public class HttpClientShutdown implements HttpServerAdapters {
         }
         if (failed instanceof Exception ex) throw ex;
         if (failed instanceof Error e) throw e;
-        assertTrue(client.isTerminated());
+        Assertions.assertTrue(client.isTerminated());
         // ensure all tasks have been successfully completed
         CompletableFuture.allOf(bodies.toArray(new CompletableFuture<?>[0])).get();
     }
@@ -361,7 +359,7 @@ public class HttpClientShutdown implements HttpServerAdapters {
                 bodyCF = responseCF.thenApplyAsync(HttpResponse::body, readerService)
                         .thenApply(HttpClientShutdown::readBody)
                         .thenApply((s) -> {
-                            assertEquals(s, MESSAGE);
+                            ValueAssertions.assertValueEquals(s, MESSAGE);
                             return s;
                         })
                         .thenApply((s) -> {
@@ -408,7 +406,7 @@ public class HttpClientShutdown implements HttpServerAdapters {
         }
         if (failed instanceof Exception ex) throw ex;
         if (failed instanceof Error e) throw e;
-        assertTrue(client.isTerminated());
+        Assertions.assertTrue(client.isTerminated());
     }
 
     // -- Infrastructure

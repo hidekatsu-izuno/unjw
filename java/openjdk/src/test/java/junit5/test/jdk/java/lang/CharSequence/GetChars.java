@@ -21,7 +21,6 @@
  * questions.
  */
 
-import org.testng.Assert;
 
 
 /**
@@ -53,56 +52,56 @@ public class GetChars {
     public void testExactCopy() {
         var dst = new char[4];
         CS.getChars(0, 4, dst, 0);
-        Assert.assertEquals(dst, new char[] {'T', 'e', 's', 't'});
+        openjdk.ValueAssertions.assertValueEquals(dst, new char[] {'T', 'e', 's', 't'});
     }
 
     @org.junit.jupiter.api.Test
     public void testPartialCopy() {
         var dst = new char[2];
         CS.getChars(1, 3, dst, 0);
-        Assert.assertEquals(dst, new char[] {'e', 's'});
+        openjdk.ValueAssertions.assertValueEquals(dst, new char[] {'e', 's'});
     }
 
     @org.junit.jupiter.api.Test
     public void testPositionedCopy() {
         var dst = new char[] {1, 2, 3, 4, 5, 6};
         CS.getChars(0, 4, dst, 1);
-        Assert.assertEquals(dst, new char[] {1, 'T', 'e', 's', 't', 6});
+        openjdk.ValueAssertions.assertValueEquals(dst, new char[] {1, 'T', 'e', 's', 't', 6});
     }
 
     @org.junit.jupiter.api.Test
     public void testSrcBeginIsNegative() {
-        Assert.assertThrows(IndexOutOfBoundsException.class,
+        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class,
                 () -> CS.getChars(-1, 3, new char[4], 0));
     }
 
     @org.junit.jupiter.api.Test
     public void testDstBeginIsNegative() {
-        Assert.assertThrows(IndexOutOfBoundsException.class,
+        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class,
                 () -> CS.getChars(0, 4, new char[4], -1));
     }
 
     @org.junit.jupiter.api.Test
     public void testSrcBeginIsGreaterThanSrcEnd() {
-        Assert.assertThrows(IndexOutOfBoundsException.class,
+        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class,
                 () -> CS.getChars(4, 0, new char[4], 0));
     }
 
     @org.junit.jupiter.api.Test
     public void testSrcEndIsGreaterThanSequenceLength() {
-        Assert.assertThrows(IndexOutOfBoundsException.class,
+        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class,
                 () -> CS.getChars(0, 5, new char[4], 0));
     }
 
     @org.junit.jupiter.api.Test
     public void testRequestedLengthIsGreaterThanDstLength() {
-        Assert.assertThrows(IndexOutOfBoundsException.class,
+        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class,
                 () -> CS.getChars(0, 4, new char[3], 0));
     }
 
     @org.junit.jupiter.api.Test
     public void testDstIsNull() {
-        Assert.assertThrows(NullPointerException.class,
+        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class,
                 () -> CS.getChars(0, 4, null, 0));
     }
 

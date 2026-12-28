@@ -30,6 +30,8 @@
  * @run testng CheckModuleTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.module.ModuleDescriptor;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -41,8 +43,6 @@ import com.sun.tools.jdeps.ModuleAnalyzer;
 
 
 
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertEquals;
 
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
@@ -67,7 +67,7 @@ public class CheckModuleTest {
     public void compileAll() throws Exception {
         CompilerUtils.cleanDir(MODS_DIR);
         modules.forEach(mn ->
-            assertTrue(CompilerUtils.compileModule(SRC_DIR, MODS_DIR, mn)));
+            Assertions.assertTrue(CompilerUtils.compileModule(SRC_DIR, MODS_DIR, mn)));
     }
 
     
@@ -88,7 +88,7 @@ public class CheckModuleTest {
             jdeps.appModulePath(MODS_DIR.toString());
 
             ModuleAnalyzer analyzer = jdeps.getModuleAnalyzer(Set.of(name));
-            assertTrue(analyzer.run(false));
+            Assertions.assertTrue(analyzer.run(false));
             jdeps.dumpOutput(System.err);
 
             ModuleDescriptor[] descriptors = analyzer.descriptors(name);
@@ -153,7 +153,7 @@ public class CheckModuleTest {
             jdeps.appModulePath(MODS_DIR.toString());
 
             ModuleAnalyzer analyzer = jdeps.getModuleAnalyzer(Set.of(name));
-            assertTrue(analyzer.run(false));
+            Assertions.assertTrue(analyzer.run(false));
             jdeps.dumpOutput(System.err);
 
             // compare the module descriptors and the suggested versions
@@ -166,7 +166,7 @@ public class CheckModuleTest {
 
             Map<String, Set<String>> unused = analyzer.unusedQualifiedExports(name);
             // verify unuused qualified exports
-            assertEquals(unused, data[0].exports);
+            ValueAssertions.assertValueEquals(unused, data[0].exports);
         }
     }
 

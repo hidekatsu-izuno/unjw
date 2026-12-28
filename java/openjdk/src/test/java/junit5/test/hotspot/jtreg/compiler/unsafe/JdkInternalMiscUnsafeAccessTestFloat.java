@@ -37,9 +37,9 @@ package compiler.unsafe;
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 
-import static org.testng.Assert.*;
 
 public class JdkInternalMiscUnsafeAccessTestFloat {
     static final int ITERS = Integer.getInteger("iters", 1);
@@ -167,14 +167,14 @@ public class JdkInternalMiscUnsafeAccessTestFloat {
         {
             UNSAFE.putFloat(base, offset, 1.0f);
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 1.0f, "set float value");
+            ValueAssertions.assertValueEquals(x, 1.0f, "set float value");
         }
 
         // Volatile
         {
             UNSAFE.putFloatVolatile(base, offset, 2.0f);
             float x = UNSAFE.getFloatVolatile(base, offset);
-            assertEquals(x, 2.0f, "putVolatile float value");
+            ValueAssertions.assertValueEquals(x, 2.0f, "putVolatile float value");
         }
 
 
@@ -182,14 +182,14 @@ public class JdkInternalMiscUnsafeAccessTestFloat {
         {
             UNSAFE.putFloatRelease(base, offset, 1.0f);
             float x = UNSAFE.getFloatAcquire(base, offset);
-            assertEquals(x, 1.0f, "putRelease float value");
+            ValueAssertions.assertValueEquals(x, 1.0f, "putRelease float value");
         }
 
         // Opaque
         {
             UNSAFE.putFloatOpaque(base, offset, 2.0f);
             float x = UNSAFE.getFloatOpaque(base, offset);
-            assertEquals(x, 2.0f, "putOpaque float value");
+            ValueAssertions.assertValueEquals(x, 2.0f, "putOpaque float value");
         }
 
 
@@ -198,59 +198,59 @@ public class JdkInternalMiscUnsafeAccessTestFloat {
         // Compare
         {
             boolean r = UNSAFE.compareAndSetFloat(base, offset, 1.0f, 2.0f);
-            assertEquals(r, true, "success compareAndSet float");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSet float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 2.0f, "success compareAndSet float value");
+            ValueAssertions.assertValueEquals(x, 2.0f, "success compareAndSet float value");
         }
 
         {
             boolean r = UNSAFE.compareAndSetFloat(base, offset, 1.0f, 3.0f);
-            assertEquals(r, false, "failing compareAndSet float");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSet float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 2.0f, "failing compareAndSet float value");
+            ValueAssertions.assertValueEquals(x, 2.0f, "failing compareAndSet float value");
         }
 
         // Advanced compare
         {
             float r = UNSAFE.compareAndExchangeFloat(base, offset, 2.0f, 1.0f);
-            assertEquals(r, 2.0f, "success compareAndExchange float");
+            ValueAssertions.assertValueEquals(r, 2.0f, "success compareAndExchange float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 1.0f, "success compareAndExchange float value");
+            ValueAssertions.assertValueEquals(x, 1.0f, "success compareAndExchange float value");
         }
 
         {
             float r = UNSAFE.compareAndExchangeFloat(base, offset, 2.0f, 3.0f);
-            assertEquals(r, 1.0f, "failing compareAndExchange float");
+            ValueAssertions.assertValueEquals(r, 1.0f, "failing compareAndExchange float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 1.0f, "failing compareAndExchange float value");
+            ValueAssertions.assertValueEquals(x, 1.0f, "failing compareAndExchange float value");
         }
 
         {
             float r = UNSAFE.compareAndExchangeFloatAcquire(base, offset, 1.0f, 2.0f);
-            assertEquals(r, 1.0f, "success compareAndExchangeAcquire float");
+            ValueAssertions.assertValueEquals(r, 1.0f, "success compareAndExchangeAcquire float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 2.0f, "success compareAndExchangeAcquire float value");
+            ValueAssertions.assertValueEquals(x, 2.0f, "success compareAndExchangeAcquire float value");
         }
 
         {
             float r = UNSAFE.compareAndExchangeFloatAcquire(base, offset, 1.0f, 3.0f);
-            assertEquals(r, 2.0f, "failing compareAndExchangeAcquire float");
+            ValueAssertions.assertValueEquals(r, 2.0f, "failing compareAndExchangeAcquire float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 2.0f, "failing compareAndExchangeAcquire float value");
+            ValueAssertions.assertValueEquals(x, 2.0f, "failing compareAndExchangeAcquire float value");
         }
 
         {
             float r = UNSAFE.compareAndExchangeFloatRelease(base, offset, 2.0f, 1.0f);
-            assertEquals(r, 2.0f, "success compareAndExchangeRelease float");
+            ValueAssertions.assertValueEquals(r, 2.0f, "success compareAndExchangeRelease float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 1.0f, "success compareAndExchangeRelease float value");
+            ValueAssertions.assertValueEquals(x, 1.0f, "success compareAndExchangeRelease float value");
         }
 
         {
             float r = UNSAFE.compareAndExchangeFloatRelease(base, offset, 2.0f, 3.0f);
-            assertEquals(r, 1.0f, "failing compareAndExchangeRelease float");
+            ValueAssertions.assertValueEquals(r, 1.0f, "failing compareAndExchangeRelease float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 1.0f, "failing compareAndExchangeRelease float value");
+            ValueAssertions.assertValueEquals(x, 1.0f, "failing compareAndExchangeRelease float value");
         }
 
         {
@@ -259,16 +259,16 @@ public class JdkInternalMiscUnsafeAccessTestFloat {
                 success = UNSAFE.weakCompareAndSetFloatPlain(base, offset, 1.0f, 2.0f);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetPlain float");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 2.0f, "success weakCompareAndSetPlain float value");
+            ValueAssertions.assertValueEquals(x, 2.0f, "success weakCompareAndSetPlain float value");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetFloatPlain(base, offset, 1.0f, 3.0f);
-            assertEquals(success, false, "failing weakCompareAndSetPlain float");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 2.0f, "failing weakCompareAndSetPlain float value");
+            ValueAssertions.assertValueEquals(x, 2.0f, "failing weakCompareAndSetPlain float value");
         }
 
         {
@@ -277,16 +277,16 @@ public class JdkInternalMiscUnsafeAccessTestFloat {
                 success = UNSAFE.weakCompareAndSetFloatAcquire(base, offset, 2.0f, 1.0f);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetAcquire float");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 1.0f, "success weakCompareAndSetAcquire float");
+            ValueAssertions.assertValueEquals(x, 1.0f, "success weakCompareAndSetAcquire float");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetFloatAcquire(base, offset, 2.0f, 3.0f);
-            assertEquals(success, false, "failing weakCompareAndSetAcquire float");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 1.0f, "failing weakCompareAndSetAcquire float value");
+            ValueAssertions.assertValueEquals(x, 1.0f, "failing weakCompareAndSetAcquire float value");
         }
 
         {
@@ -295,16 +295,16 @@ public class JdkInternalMiscUnsafeAccessTestFloat {
                 success = UNSAFE.weakCompareAndSetFloatRelease(base, offset, 1.0f, 2.0f);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetRelease float");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 2.0f, "success weakCompareAndSetRelease float");
+            ValueAssertions.assertValueEquals(x, 2.0f, "success weakCompareAndSetRelease float");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetFloatRelease(base, offset, 1.0f, 3.0f);
-            assertEquals(success, false, "failing weakCompareAndSetRelease float");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 2.0f, "failing weakCompareAndSetRelease float value");
+            ValueAssertions.assertValueEquals(x, 2.0f, "failing weakCompareAndSetRelease float value");
         }
 
         {
@@ -313,16 +313,16 @@ public class JdkInternalMiscUnsafeAccessTestFloat {
                 success = UNSAFE.weakCompareAndSetFloat(base, offset, 2.0f, 1.0f);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSet float");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 1.0f, "success weakCompareAndSet float");
+            ValueAssertions.assertValueEquals(x, 1.0f, "success weakCompareAndSet float");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetFloat(base, offset, 2.0f, 3.0f);
-            assertEquals(success, false, "failing weakCompareAndSet float");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 1.0f, "failing weakCompareAndSet float value");
+            ValueAssertions.assertValueEquals(x, 1.0f, "failing weakCompareAndSet float value");
         }
 
         UNSAFE.putFloat(base, offset, 2.0f);
@@ -330,9 +330,9 @@ public class JdkInternalMiscUnsafeAccessTestFloat {
         // Compare set and get
         {
             float o = UNSAFE.getAndSetFloat(base, offset, 1.0f);
-            assertEquals(o, 2.0f, "getAndSet float");
+            ValueAssertions.assertValueEquals(o, 2.0f, "getAndSet float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, 1.0f, "getAndSet float value");
+            ValueAssertions.assertValueEquals(x, 1.0f, "getAndSet float value");
         }
 
         UNSAFE.putFloat(base, offset, 1.0f);
@@ -340,9 +340,9 @@ public class JdkInternalMiscUnsafeAccessTestFloat {
         // get and add, add and get
         {
             float o = UNSAFE.getAndAddFloat(base, offset, 2.0f);
-            assertEquals(o, 1.0f, "getAndAdd float");
+            ValueAssertions.assertValueEquals(o, 1.0f, "getAndAdd float");
             float x = UNSAFE.getFloat(base, offset);
-            assertEquals(x, (float)(1.0f + 2.0f), "getAndAdd float");
+            ValueAssertions.assertValueEquals(x, (float)(1.0f + 2.0f), "getAndAdd float");
         }
     }
 
@@ -351,7 +351,7 @@ public class JdkInternalMiscUnsafeAccessTestFloat {
         {
             UNSAFE.putFloat(address, 1.0f);
             float x = UNSAFE.getFloat(address);
-            assertEquals(x, 1.0f, "set float value");
+            ValueAssertions.assertValueEquals(x, 1.0f, "set float value");
         }
     }
 }

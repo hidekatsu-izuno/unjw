@@ -35,6 +35,8 @@
  * @summary Basic tests for java.lang.module.ModuleReader
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -63,7 +65,6 @@ import jdk.test.lib.util.JarUtils;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ModuleReaderTest {
@@ -156,7 +157,7 @@ public class ModuleReaderTest {
         // javac -d mods/$TESTMODULE src/$TESTMODULE/**
         boolean compiled = CompilerUtils.compile(SRC_DIR.resolve(TEST_MODULE),
                                                  MODS_DIR.resolve(TEST_MODULE));
-        assertTrue(compiled, "test module did not compile");
+        Assertions.assertTrue(compiled, "test module did not compile");
     }
 
     /**
@@ -188,36 +189,36 @@ public class ModuleReaderTest {
                 Optional<URI> ouri = reader.find(name);
                 ouri.ifPresent(uri -> {
                     if (name.endsWith("/"))
-                        assertTrue(uri.toString().endsWith("/"));
+                        Assertions.assertTrue(uri.toString().endsWith("/"));
                 });
             }
 
             // test "not found" in java.base module
             for (String name : NOT_BASE_RESOURCES) {
-                assertFalse(reader.find(name).isPresent());
-                assertFalse(reader.open(name).isPresent());
-                assertFalse(reader.read(name).isPresent());
+                Assertions.assertFalse(reader.find(name).isPresent());
+                Assertions.assertFalse(reader.open(name).isPresent());
+                Assertions.assertFalse(reader.read(name).isPresent());
             }
 
             // test nulls
             try {
                 reader.find(null);
-                assertTrue(false);
+                Assertions.assertTrue(false);
             } catch (NullPointerException expected) { }
 
             try {
                 reader.open(null);
-                assertTrue(false);
+                Assertions.assertTrue(false);
             } catch (NullPointerException expected) { }
 
             try {
                 reader.read(null);
-                assertTrue(false);
+                Assertions.assertTrue(false);
             } catch (NullPointerException expected) { }
 
             try {
                 reader.release(null);
-                assertTrue(false);
+                Assertions.assertTrue(false);
             } catch (NullPointerException expected) { }
 
         }
@@ -225,13 +226,13 @@ public class ModuleReaderTest {
         // test closed ModuleReader
         try {
             reader.open(BASE_RESOURCES[0]);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (IOException expected) { }
 
 
         try {
             reader.read(BASE_RESOURCES[0]);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (IOException expected) { }
     }
 
@@ -272,7 +273,7 @@ public class ModuleReaderTest {
             .orElseThrow(() ->
                 new RuntimeException("jmod tool not found")
             );
-        assertEquals(jmodTool.run(System.out, System.out, args), 0);
+        ValueAssertions.assertValueEquals(jmodTool.run(System.out, System.out, args), 0);
 
         test(dir);
     }
@@ -308,32 +309,32 @@ public class ModuleReaderTest {
                 Optional<URI> ouri = reader.find(name);
                 ouri.ifPresent(uri -> {
                     if (name.endsWith("/"))
-                        assertTrue(uri.toString().endsWith("/"));
+                        Assertions.assertTrue(uri.toString().endsWith("/"));
                 });
             }
 
             // test "not found" in test module
             for (String name : NOT_TEST_RESOURCES) {
                 System.out.println("resource: " + name);
-                assertFalse(reader.find(name).isPresent());
-                assertFalse(reader.open(name).isPresent());
-                assertFalse(reader.read(name).isPresent());
+                Assertions.assertFalse(reader.find(name).isPresent());
+                Assertions.assertFalse(reader.open(name).isPresent());
+                Assertions.assertFalse(reader.read(name).isPresent());
             }
 
             // test nulls
             try {
                 reader.find(null);
-                assertTrue(false);
+                Assertions.assertTrue(false);
             } catch (NullPointerException expected) { }
 
             try {
                 reader.open(null);
-                assertTrue(false);
+                Assertions.assertTrue(false);
             } catch (NullPointerException expected) { }
 
             try {
                 reader.read(null);
-                assertTrue(false);
+                Assertions.assertTrue(false);
             } catch (NullPointerException expected) { }
 
             try {
@@ -346,18 +347,18 @@ public class ModuleReaderTest {
         // test closed ModuleReader
         try {
             reader.open(TEST_RESOURCES[0]);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (IOException expected) { }
 
 
         try {
             reader.read(TEST_RESOURCES[0]);
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (IOException expected) { }
 
         try {
             reader.list();
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (IOException expected) { }
     }
 
@@ -368,7 +369,7 @@ public class ModuleReaderTest {
         throws IOException
     {
         Optional<URI> ouri = reader.find(name);
-        assertTrue(ouri.isPresent());
+        Assertions.assertTrue(ouri.isPresent());
 
         URL url = ouri.get().toURL();
         if (!url.getProtocol().equalsIgnoreCase("jmod")) {
@@ -376,7 +377,7 @@ public class ModuleReaderTest {
             uc.setUseCaches(false);
             try (InputStream in = uc.getInputStream()) {
                 byte[] bytes = in.readAllBytes();
-                assertTrue(Arrays.equals(bytes, expectedBytes));
+                Assertions.assertTrue(Arrays.equals(bytes, expectedBytes));
             }
         }
     }
@@ -388,12 +389,12 @@ public class ModuleReaderTest {
         throws IOException
     {
         Optional<InputStream> oin = reader.open(name);
-        assertTrue(oin.isPresent());
+        Assertions.assertTrue(oin.isPresent());
 
         InputStream in = oin.get();
         try (in) {
             byte[] bytes = in.readAllBytes();
-            assertTrue(Arrays.equals(bytes, expectedBytes));
+            Assertions.assertTrue(Arrays.equals(bytes, expectedBytes));
         }
     }
 
@@ -404,15 +405,15 @@ public class ModuleReaderTest {
         throws IOException
     {
         Optional<ByteBuffer> obb = reader.read(name);
-        assertTrue(obb.isPresent());
+        Assertions.assertTrue(obb.isPresent());
 
         ByteBuffer bb = obb.get();
         try {
             int rem = bb.remaining();
-            assertTrue(rem == expectedBytes.length);
+            Assertions.assertTrue(rem == expectedBytes.length);
             byte[] bytes = new byte[rem];
             bb.get(bytes);
-            assertTrue(Arrays.equals(bytes, expectedBytes));
+            Assertions.assertTrue(Arrays.equals(bytes, expectedBytes));
         } finally {
             reader.release(bb);
         }
@@ -427,14 +428,14 @@ public class ModuleReaderTest {
             list = stream.toList();
         }
         Set<String> names = new HashSet<>(list);
-        assertTrue(names.size() == list.size()); // no duplicates
+        Assertions.assertTrue(names.size() == list.size()); // no duplicates
 
-        assertTrue(names.contains("module-info.class"));
-        assertTrue(names.contains(name));
+        Assertions.assertTrue(names.contains("module-info.class"));
+        Assertions.assertTrue(names.contains(name));
 
         // all resources should be locatable via find
         for (String e : names) {
-            assertTrue(reader.find(e).isPresent());
+            Assertions.assertTrue(reader.find(e).isPresent());
         }
     }
 

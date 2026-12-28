@@ -42,6 +42,7 @@
  * @run testng JLinkMultiReleaseJarTest
  */
 
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.lang.invoke.MethodHandle;
@@ -65,7 +66,6 @@ import jdk.internal.jimage.BasicImageReader;
 import jdk.test.lib.process.ProcessTools;
 import jdk.test.lib.process.OutputAnalyzer;
 
-import org.testng.Assert;
 
 
 
@@ -144,7 +144,7 @@ public class JLinkMultiReleaseJarTest {
                               .filter(s -> s.endsWith(".java")));
 
             int rc = JAVAC_TOOL.run(System.out, System.err, args.toArray(String[]::new));
-            Assert.assertEquals(rc, 0);
+            ValueAssertions.assertValueEquals(rc, 0);
         }
     }
 
@@ -163,7 +163,7 @@ public class JLinkMultiReleaseJarTest {
             Set<String> names = Arrays.stream(reader.getEntryNames())
                     .filter(n -> n.startsWith("/m1"))
                     .collect(Collectors.toSet());
-            Assert.assertEquals(names, Set.of(
+            ValueAssertions.assertValueEquals(names, Set.of(
                     "/m1/module-info.class",
                     "/m1/p/Main.class",
                     "/m1/p/Type.class",
@@ -180,11 +180,11 @@ public class JLinkMultiReleaseJarTest {
                     .map(mdr -> mdr.name())
                     .filter(nm -> !nm.equals("java.base"))
                     .collect(Collectors.toSet());
-            Assert.assertEquals(requires, Set.of("java.logging"));
+            ValueAssertions.assertValueEquals(requires, Set.of("java.logging"));
 
             // do we have the right resource?
             b = reader.getResource("/m1/resource.txt");
-            Assert.assertEquals(b, resource);
+            ValueAssertions.assertValueEquals(b, resource);
 
             // do we have the right class?
             b = reader.getResource("/m1/p/Main.class");
@@ -192,7 +192,7 @@ public class JLinkMultiReleaseJarTest {
             MethodHandle getVersion = MethodHandles.lookup()
                     .findVirtual(clazz, "getVersion", MethodType.methodType(int.class));
             int version = (int) getVersion.invoke(clazz.getConstructor().newInstance());
-            Assert.assertEquals(version, JarFile.runtimeVersion().major());
+            ValueAssertions.assertValueEquals(version, JarFile.runtimeVersion().major());
         }
     }
 
@@ -227,7 +227,7 @@ public class JLinkMultiReleaseJarTest {
         String args = "--output " + image + " --add-modules m1 --module-path " +
                 jar + pathsep + jmodsdir.toString();
         int exitCode = JLINK_TOOL.run(System.out, System.err, args.split(" +"));
-        Assert.assertEquals(exitCode, 0);
+        ValueAssertions.assertValueEquals(exitCode, 0);
     }
 
     public void runImage(String image, boolean expected) throws Throwable {
@@ -235,10 +235,10 @@ public class JLinkMultiReleaseJarTest {
         OutputAnalyzer oa = ProcessTools.executeProcess(java.toString(), "-m", "m1/p.Main");
         String sout = oa.getStdout();
         boolean actual = sout.contains("logging found");
-        Assert.assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
         System.out.println(sout);
         System.err.println(oa.getStderr());
-        Assert.assertEquals(oa.getExitValue(), 0);
+        ValueAssertions.assertValueEquals(oa.getExitValue(), 0);
     }
 
     private static class ByteArrayClassLoader extends ClassLoader {

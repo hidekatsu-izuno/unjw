@@ -59,8 +59,9 @@
  */
 package tck.java.time.zone;
 
-import static org.testng.Assert.assertEquals;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -88,7 +89,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_factory_nullMonth() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ZoneOffsetTransitionRule.of(
                     null, 20, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                     OFFSET_0200, OFFSET_0200, OFFSET_0300);
@@ -97,7 +98,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_nullTime() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ZoneOffsetTransitionRule.of(
                     Month.MARCH, 20, DayOfWeek.SUNDAY, null, false, TimeDefinition.WALL,
                     OFFSET_0200, OFFSET_0200, OFFSET_0300);
@@ -106,7 +107,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_nullTimeDefinition() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ZoneOffsetTransitionRule.of(
                     Month.MARCH, 20, DayOfWeek.SUNDAY, TIME_0100, false, null,
                     OFFSET_0200, OFFSET_0200, OFFSET_0300);
@@ -115,7 +116,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_nullStandardOffset() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ZoneOffsetTransitionRule.of(
                     Month.MARCH, 20, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                     null, OFFSET_0200, OFFSET_0300);
@@ -124,7 +125,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_nullOffsetBefore() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ZoneOffsetTransitionRule.of(
                     Month.MARCH, 20, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                     OFFSET_0200, null, OFFSET_0300);
@@ -133,7 +134,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_nullOffsetAfter() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ZoneOffsetTransitionRule.of(
                     Month.MARCH, 20, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                     OFFSET_0200, OFFSET_0200, null);
@@ -142,7 +143,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_invalidDayOfMonthIndicator_tooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ZoneOffsetTransitionRule.of(
                     Month.MARCH, -29, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                     OFFSET_0200, OFFSET_0200, OFFSET_0300);
@@ -151,7 +152,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_invalidDayOfMonthIndicator_zero() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ZoneOffsetTransitionRule.of(
                     Month.MARCH, 0, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                     OFFSET_0200, OFFSET_0200, OFFSET_0300);
@@ -160,7 +161,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_invalidDayOfMonthIndicator_tooLarge() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ZoneOffsetTransitionRule.of(
                     Month.MARCH, 32, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                     OFFSET_0200, OFFSET_0200, OFFSET_0300);
@@ -169,7 +170,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_invalidMidnightFlag() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ZoneOffsetTransitionRule.of(
                     Month.MARCH, 20, DayOfWeek.SUNDAY, TIME_0100, true, TimeDefinition.WALL,
                     OFFSET_0200, OFFSET_0200, OFFSET_0300);
@@ -178,7 +179,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_nonZeroTimeNanos() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ZoneOffsetTransitionRule.of(
                 Month.MARCH, 20, DayOfWeek.SUNDAY, LocalTime.of(1, 2, 3, 400_000_000),
                 false, TimeDefinition.WALL, OFFSET_0200, OFFSET_0200, OFFSET_0300);
@@ -193,15 +194,15 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule test = ZoneOffsetTransitionRule.of(
                 Month.MARCH, 20, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(test.getMonth(), Month.MARCH);
-        assertEquals(test.getDayOfMonthIndicator(), 20);
-        assertEquals(test.getDayOfWeek(), DayOfWeek.SUNDAY);
-        assertEquals(test.getLocalTime(), TIME_0100);
-        assertEquals(test.isMidnightEndOfDay(), false);
-        assertEquals(test.getTimeDefinition(), TimeDefinition.WALL);
-        assertEquals(test.getStandardOffset(), OFFSET_0200);
-        assertEquals(test.getOffsetBefore(), OFFSET_0200);
-        assertEquals(test.getOffsetAfter(), OFFSET_0300);
+        ValueAssertions.assertValueEquals(test.getMonth(), Month.MARCH);
+        ValueAssertions.assertValueEquals(test.getDayOfMonthIndicator(), 20);
+        ValueAssertions.assertValueEquals(test.getDayOfWeek(), DayOfWeek.SUNDAY);
+        ValueAssertions.assertValueEquals(test.getLocalTime(), TIME_0100);
+        ValueAssertions.assertValueEquals(test.isMidnightEndOfDay(), false);
+        ValueAssertions.assertValueEquals(test.getTimeDefinition(), TimeDefinition.WALL);
+        ValueAssertions.assertValueEquals(test.getStandardOffset(), OFFSET_0200);
+        ValueAssertions.assertValueEquals(test.getOffsetBefore(), OFFSET_0200);
+        ValueAssertions.assertValueEquals(test.getOffsetAfter(), OFFSET_0300);
     }
 
     @org.junit.jupiter.api.Test
@@ -209,15 +210,15 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule test = ZoneOffsetTransitionRule.of(
                 Month.MARCH, -1, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(test.getMonth(), Month.MARCH);
-        assertEquals(test.getDayOfMonthIndicator(), -1);
-        assertEquals(test.getDayOfWeek(), DayOfWeek.SUNDAY);
-        assertEquals(test.getLocalTime(), TIME_0100);
-        assertEquals(test.isMidnightEndOfDay(), false);
-        assertEquals(test.getTimeDefinition(), TimeDefinition.WALL);
-        assertEquals(test.getStandardOffset(), OFFSET_0200);
-        assertEquals(test.getOffsetBefore(), OFFSET_0200);
-        assertEquals(test.getOffsetAfter(), OFFSET_0300);
+        ValueAssertions.assertValueEquals(test.getMonth(), Month.MARCH);
+        ValueAssertions.assertValueEquals(test.getDayOfMonthIndicator(), -1);
+        ValueAssertions.assertValueEquals(test.getDayOfWeek(), DayOfWeek.SUNDAY);
+        ValueAssertions.assertValueEquals(test.getLocalTime(), TIME_0100);
+        ValueAssertions.assertValueEquals(test.isMidnightEndOfDay(), false);
+        ValueAssertions.assertValueEquals(test.getTimeDefinition(), TimeDefinition.WALL);
+        ValueAssertions.assertValueEquals(test.getStandardOffset(), OFFSET_0200);
+        ValueAssertions.assertValueEquals(test.getOffsetBefore(), OFFSET_0200);
+        ValueAssertions.assertValueEquals(test.getOffsetAfter(), OFFSET_0300);
     }
 
     @org.junit.jupiter.api.Test
@@ -225,15 +226,15 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule test = ZoneOffsetTransitionRule.of(
                 Month.MARCH, 20, null, TIME_0100, false, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(test.getMonth(), Month.MARCH);
-        assertEquals(test.getDayOfMonthIndicator(), 20);
-        assertEquals(test.getDayOfWeek(), null);
-        assertEquals(test.getLocalTime(), TIME_0100);
-        assertEquals(test.isMidnightEndOfDay(), false);
-        assertEquals(test.getTimeDefinition(), TimeDefinition.WALL);
-        assertEquals(test.getStandardOffset(), OFFSET_0200);
-        assertEquals(test.getOffsetBefore(), OFFSET_0200);
-        assertEquals(test.getOffsetAfter(), OFFSET_0300);
+        ValueAssertions.assertValueEquals(test.getMonth(), Month.MARCH);
+        ValueAssertions.assertValueEquals(test.getDayOfMonthIndicator(), 20);
+        ValueAssertions.assertValueEquals(test.getDayOfWeek(), null);
+        ValueAssertions.assertValueEquals(test.getLocalTime(), TIME_0100);
+        ValueAssertions.assertValueEquals(test.isMidnightEndOfDay(), false);
+        ValueAssertions.assertValueEquals(test.getTimeDefinition(), TimeDefinition.WALL);
+        ValueAssertions.assertValueEquals(test.getStandardOffset(), OFFSET_0200);
+        ValueAssertions.assertValueEquals(test.getOffsetBefore(), OFFSET_0200);
+        ValueAssertions.assertValueEquals(test.getOffsetAfter(), OFFSET_0300);
     }
 
 
@@ -247,7 +248,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
         ZoneOffsetTransition trans = ZoneOffsetTransition.of(
                 LocalDateTime.of(2000, Month.MARCH, 26, 1, 0), OFFSET_0200, OFFSET_0300);
-        assertEquals(test.createTransition(2000), trans);
+        ValueAssertions.assertValueEquals(test.createTransition(2000), trans);
     }
 
     @org.junit.jupiter.api.Test
@@ -257,7 +258,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
                 OFFSET_0200, OFFSET_0300, OFFSET_0200);
         ZoneOffsetTransition trans = ZoneOffsetTransition.of(
                 LocalDateTime.of(2000, Month.MARCH, 27, 0, 0), OFFSET_0300, OFFSET_0200);
-        assertEquals(test.createTransition(2000), trans);
+        ValueAssertions.assertValueEquals(test.createTransition(2000), trans);
     }
 
     @org.junit.jupiter.api.Test
@@ -267,7 +268,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
         ZoneOffsetTransition trans = ZoneOffsetTransition.of(
                 LocalDateTime.of(2000, Month.MARCH, 26, 1, 0), OFFSET_0200, OFFSET_0300);
-        assertEquals(test.createTransition(2000), trans);
+        ValueAssertions.assertValueEquals(test.createTransition(2000), trans);
     }
 
     @org.junit.jupiter.api.Test
@@ -277,7 +278,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
         ZoneOffsetTransition trans = ZoneOffsetTransition.of(
                 LocalDateTime.of(2000, Month.MARCH, 19, 1, 0), OFFSET_0200, OFFSET_0300);
-        assertEquals(test.createTransition(2000), trans);
+        ValueAssertions.assertValueEquals(test.createTransition(2000), trans);
     }
 
     @org.junit.jupiter.api.Test
@@ -287,7 +288,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
         ZoneOffsetTransition trans = ZoneOffsetTransition.of(
                 LocalDateTime.of(2000, Month.MARCH, 26, 1, 0), OFFSET_0200, OFFSET_0300);
-        assertEquals(test.createTransition(2000), trans);
+        ValueAssertions.assertValueEquals(test.createTransition(2000), trans);
     }
 
     @org.junit.jupiter.api.Test
@@ -297,7 +298,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
         ZoneOffsetTransition trans = ZoneOffsetTransition.of(
                 LocalDateTime.of(2000, Month.MARCH, 20, 1, 0), OFFSET_0200, OFFSET_0300);
-        assertEquals(test.createTransition(2000), trans);
+        ValueAssertions.assertValueEquals(test.createTransition(2000), trans);
     }
 
     //-----------------------------------------------------------------------
@@ -311,10 +312,10 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule b = ZoneOffsetTransitionRule.of(
                 Month.APRIL, 20, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(a.equals(a), true);
-        assertEquals(a.equals(b), false);
-        assertEquals(b.equals(a), false);
-        assertEquals(b.equals(b), true);
+        ValueAssertions.assertValueEquals(a.equals(a), true);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(b.equals(a), false);
+        ValueAssertions.assertValueEquals(b.equals(b), true);
     }
 
     @org.junit.jupiter.api.Test
@@ -325,10 +326,10 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule b = ZoneOffsetTransitionRule.of(
                 Month.MARCH, 21, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(a.equals(a), true);
-        assertEquals(a.equals(b), false);
-        assertEquals(b.equals(a), false);
-        assertEquals(b.equals(b), true);
+        ValueAssertions.assertValueEquals(a.equals(a), true);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(b.equals(a), false);
+        ValueAssertions.assertValueEquals(b.equals(b), true);
     }
 
     @org.junit.jupiter.api.Test
@@ -339,10 +340,10 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule b = ZoneOffsetTransitionRule.of(
                 Month.MARCH, 20, DayOfWeek.SATURDAY, TIME_0100, false, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(a.equals(a), true);
-        assertEquals(a.equals(b), false);
-        assertEquals(b.equals(a), false);
-        assertEquals(b.equals(b), true);
+        ValueAssertions.assertValueEquals(a.equals(a), true);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(b.equals(a), false);
+        ValueAssertions.assertValueEquals(b.equals(b), true);
     }
 
     @org.junit.jupiter.api.Test
@@ -353,10 +354,10 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule b = ZoneOffsetTransitionRule.of(
                 Month.MARCH, 20, null, TIME_0100, false, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(a.equals(a), true);
-        assertEquals(a.equals(b), false);
-        assertEquals(b.equals(a), false);
-        assertEquals(b.equals(b), true);
+        ValueAssertions.assertValueEquals(a.equals(a), true);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(b.equals(a), false);
+        ValueAssertions.assertValueEquals(b.equals(b), true);
     }
 
     @org.junit.jupiter.api.Test
@@ -367,10 +368,10 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule b = ZoneOffsetTransitionRule.of(
                 Month.MARCH, 20, DayOfWeek.SUNDAY, LocalTime.MIDNIGHT, false, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(a.equals(a), true);
-        assertEquals(a.equals(b), false);
-        assertEquals(b.equals(a), false);
-        assertEquals(b.equals(b), true);
+        ValueAssertions.assertValueEquals(a.equals(a), true);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(b.equals(a), false);
+        ValueAssertions.assertValueEquals(b.equals(b), true);
     }
 
     @org.junit.jupiter.api.Test
@@ -381,10 +382,10 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule b = ZoneOffsetTransitionRule.of(
                 Month.MARCH, 20, DayOfWeek.SUNDAY, LocalTime.MIDNIGHT, true, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(a.equals(a), true);
-        assertEquals(a.equals(b), false);
-        assertEquals(b.equals(a), false);
-        assertEquals(b.equals(b), true);
+        ValueAssertions.assertValueEquals(a.equals(a), true);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(b.equals(a), false);
+        ValueAssertions.assertValueEquals(b.equals(b), true);
     }
 
     @org.junit.jupiter.api.Test
@@ -395,10 +396,10 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule b = ZoneOffsetTransitionRule.of(
                 Month.MARCH, 20, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.STANDARD,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(a.equals(a), true);
-        assertEquals(a.equals(b), false);
-        assertEquals(b.equals(a), false);
-        assertEquals(b.equals(b), true);
+        ValueAssertions.assertValueEquals(a.equals(a), true);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(b.equals(a), false);
+        ValueAssertions.assertValueEquals(b.equals(b), true);
     }
 
     @org.junit.jupiter.api.Test
@@ -409,10 +410,10 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule b = ZoneOffsetTransitionRule.of(
                 Month.MARCH, 20, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                 OFFSET_0300, OFFSET_0200, OFFSET_0300);
-        assertEquals(a.equals(a), true);
-        assertEquals(a.equals(b), false);
-        assertEquals(b.equals(a), false);
-        assertEquals(b.equals(b), true);
+        ValueAssertions.assertValueEquals(a.equals(a), true);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(b.equals(a), false);
+        ValueAssertions.assertValueEquals(b.equals(b), true);
     }
 
     @org.junit.jupiter.api.Test
@@ -423,10 +424,10 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule b = ZoneOffsetTransitionRule.of(
                 Month.MARCH, 20, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0300, OFFSET_0300);
-        assertEquals(a.equals(a), true);
-        assertEquals(a.equals(b), false);
-        assertEquals(b.equals(a), false);
-        assertEquals(b.equals(b), true);
+        ValueAssertions.assertValueEquals(a.equals(a), true);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(b.equals(a), false);
+        ValueAssertions.assertValueEquals(b.equals(b), true);
     }
 
     @org.junit.jupiter.api.Test
@@ -437,10 +438,10 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule b = ZoneOffsetTransitionRule.of(
                 Month.MARCH, 20, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0200, OFFSET_0200);
-        assertEquals(a.equals(a), true);
-        assertEquals(a.equals(b), false);
-        assertEquals(b.equals(a), false);
-        assertEquals(b.equals(b), true);
+        ValueAssertions.assertValueEquals(a.equals(a), true);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(b.equals(a), false);
+        ValueAssertions.assertValueEquals(b.equals(b), true);
     }
 
     @org.junit.jupiter.api.Test
@@ -448,7 +449,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule a = ZoneOffsetTransitionRule.of(
                 Month.MARCH, 20, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(a.equals("TZDB"), false);
+        ValueAssertions.assertValueEquals(a.equals("TZDB"), false);
     }
 
     @org.junit.jupiter.api.Test
@@ -456,7 +457,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule a = ZoneOffsetTransitionRule.of(
                 Month.MARCH, 20, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(a.equals(null), false);
+        ValueAssertions.assertValueEquals(a.equals(null), false);
     }
 
     //-----------------------------------------------------------------------
@@ -470,7 +471,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule b = ZoneOffsetTransitionRule.of(
                 Month.MARCH, 20, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(a.hashCode(), b.hashCode());
+        ValueAssertions.assertValueEquals(a.hashCode(), b.hashCode());
     }
 
     @org.junit.jupiter.api.Test
@@ -481,7 +482,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule b = ZoneOffsetTransitionRule.of(
                 Month.OCTOBER, 20, null, LocalTime.MIDNIGHT, true, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0300, OFFSET_0200);
-        assertEquals(a.hashCode(), b.hashCode());
+        ValueAssertions.assertValueEquals(a.hashCode(), b.hashCode());
     }
 
     @org.junit.jupiter.api.Test
@@ -492,7 +493,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule b = ZoneOffsetTransitionRule.of(
                 Month.MARCH, -1, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(a.hashCode(), b.hashCode());
+        ValueAssertions.assertValueEquals(a.hashCode(), b.hashCode());
     }
 
     @org.junit.jupiter.api.Test
@@ -503,7 +504,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule b = ZoneOffsetTransitionRule.of(
                 Month.MARCH, 20, null, TIME_0100, false, TimeDefinition.STANDARD,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(a.hashCode(), b.hashCode());
+        ValueAssertions.assertValueEquals(a.hashCode(), b.hashCode());
     }
 
     //-----------------------------------------------------------------------
@@ -514,7 +515,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule test = ZoneOffsetTransitionRule.of(
                 Month.MARCH, 20, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(test.toString(), "TransitionRule[Gap +02:00 to +03:00, SUNDAY on or after MARCH 20 at 01:00 WALL, standard offset +02:00]");
+        ValueAssertions.assertValueEquals(test.toString(), "TransitionRule[Gap +02:00 to +03:00, SUNDAY on or after MARCH 20 at 01:00 WALL, standard offset +02:00]");
     }
 
     @org.junit.jupiter.api.Test
@@ -522,7 +523,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule test = ZoneOffsetTransitionRule.of(
                 Month.OCTOBER, 20, DayOfWeek.SUNDAY, LocalTime.MIDNIGHT, true, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0300, OFFSET_0200);
-        assertEquals(test.toString(), "TransitionRule[Overlap +03:00 to +02:00, SUNDAY on or after OCTOBER 20 at 24:00 WALL, standard offset +02:00]");
+        ValueAssertions.assertValueEquals(test.toString(), "TransitionRule[Overlap +03:00 to +02:00, SUNDAY on or after OCTOBER 20 at 24:00 WALL, standard offset +02:00]");
     }
 
     @org.junit.jupiter.api.Test
@@ -530,7 +531,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule test = ZoneOffsetTransitionRule.of(
                 Month.MARCH, -1, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(test.toString(), "TransitionRule[Gap +02:00 to +03:00, SUNDAY on or before last day of MARCH at 01:00 WALL, standard offset +02:00]");
+        ValueAssertions.assertValueEquals(test.toString(), "TransitionRule[Gap +02:00 to +03:00, SUNDAY on or before last day of MARCH at 01:00 WALL, standard offset +02:00]");
     }
 
     @org.junit.jupiter.api.Test
@@ -538,7 +539,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule test = ZoneOffsetTransitionRule.of(
                 Month.MARCH, -2, DayOfWeek.SUNDAY, TIME_0100, false, TimeDefinition.WALL,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(test.toString(), "TransitionRule[Gap +02:00 to +03:00, SUNDAY on or before last day minus 1 of MARCH at 01:00 WALL, standard offset +02:00]");
+        ValueAssertions.assertValueEquals(test.toString(), "TransitionRule[Gap +02:00 to +03:00, SUNDAY on or before last day minus 1 of MARCH at 01:00 WALL, standard offset +02:00]");
     }
 
     @org.junit.jupiter.api.Test
@@ -546,7 +547,7 @@ public class TCKZoneOffsetTransitionRule extends AbstractTCKTest {
         ZoneOffsetTransitionRule test = ZoneOffsetTransitionRule.of(
                 Month.MARCH, 20, null, TIME_0100, false, TimeDefinition.STANDARD,
                 OFFSET_0200, OFFSET_0200, OFFSET_0300);
-        assertEquals(test.toString(), "TransitionRule[Gap +02:00 to +03:00, MARCH 20 at 01:00 STANDARD, standard offset +02:00]");
+        ValueAssertions.assertValueEquals(test.toString(), "TransitionRule[Gap +02:00 to +03:00, MARCH 20 at 01:00 STANDARD, standard offset +02:00]");
     }
 
 }

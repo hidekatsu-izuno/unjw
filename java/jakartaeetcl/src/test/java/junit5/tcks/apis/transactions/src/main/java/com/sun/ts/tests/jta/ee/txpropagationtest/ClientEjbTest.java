@@ -2,7 +2,6 @@ package com.sun.ts.tests.jta.ee.txpropagationtest;
 
 import com.sun.ts.lib.harness.Fault;
 import com.sun.ts.lib.harness.SetupException;
-import com.sun.ts.lib.harness.Status;
 
 import java.lang.System.Logger;
 import java.net.URL;
@@ -39,11 +38,6 @@ public class ClientEjbTest extends com.sun.ts.tests.jta.ee.txpropagationtest.Cli
 
     private static final Logger logger = System.getLogger(ClientEjbTest.class.getName());
 
-    public static void main(String args[]) {
-        ClientEjbTest tests = new ClientEjbTest();
-        Status s = tests.run(args, System.out, System.err);
-        s.exit();
-    }
 
     @BeforeEach
     void logStartTest(TestInfo testInfo) {

@@ -22,6 +22,7 @@
  */
 package common.config;
 
+import openjdk.ValueAssertions;
 import static common.config.ConfigurationTest.getPath;
 import javax.xml.transform.ErrorListener;
 import javax.xml.transform.Source;
@@ -30,7 +31,6 @@ import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerConfigurationException;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.URIResolver;
-import org.testng.Assert;
 
 
 
@@ -61,7 +61,7 @@ public class TransformerFactoryTest extends TransformerFactory {
 
         TransformerFactory tf = TransformerFactory.newInstance();
         System.clearProperty(ConfigurationTest.SP_CONFIG);
-        Assert.assertEquals(tf.getClass().getName(), expected);
+        ValueAssertions.assertValueEquals(tf.getClass().getName(), expected);
     }
 
     @Override

@@ -22,7 +22,6 @@ package com.sun.ts.tests.jsonb.pluggability.jsonbprovidertests;
 import com.sun.ts.lib.harness.Fault;
 import com.sun.ts.tests.common.base.ServiceEETest;
 import com.sun.ts.lib.harness.SetupException;
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.jsonb.provider.MyJsonbBuilder;
 import com.sun.ts.tests.jsonb.provider.MyJsonbProvider;
@@ -153,11 +152,6 @@ public class ClientJspTest extends ServiceEETest {
     private static final String MY_JSONBROVIDER_CLASS = "com.sun.ts.tests.jsonb.provider.MyJsonbProvider";
     private static final String MY_JSONBBUILDER_CLASS = "com.sun.ts.tests.jsonb.provider.MyJsonbBuilder";
 
-    public static void main(String[] args) {
-        ClientJspTest theTests = new ClientJspTest();
-        Status s = theTests.run(args, System.out, System.err);
-        s.exit();
-    }
 
     /*
      * @class.setup_props: This is needed by the vehicle base classes

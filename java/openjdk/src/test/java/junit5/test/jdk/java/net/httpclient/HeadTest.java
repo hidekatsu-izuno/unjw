@@ -32,6 +32,7 @@
  *       HeadTest
  */
 
+import openjdk.ValueAssertions;
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
@@ -58,7 +59,6 @@ import jdk.httpclient.test.lib.http2.Http2TestServer;
 import static java.lang.System.out;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class HeadTest implements HttpServerAdapters {
@@ -140,10 +140,10 @@ public class HeadTest implements HttpServerAdapters {
 
         out.println("  Got response: " + response);
 
-        assertEquals(response.statusCode(), expResp);
-        assertEquals(response.body(), "");
-        assertEquals(response.headers().firstValue("Content-length").get(), CONTENT_LEN);
-        assertEquals(response.version(), request.version().get());
+        ValueAssertions.assertValueEquals(response.statusCode(), expResp);
+        ValueAssertions.assertValueEquals(response.body(), "");
+        ValueAssertions.assertValueEquals(response.headers().firstValue("Content-length").get(), CONTENT_LEN);
+        ValueAssertions.assertValueEquals(response.version(), request.version().get());
     }
 
     // -- Infrastructure

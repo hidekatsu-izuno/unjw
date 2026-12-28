@@ -41,8 +41,6 @@ import jdk.vm.ci.meta.ResolvedJavaType;
 import java.lang.reflect.Method;
 import java.util.Map;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
 
 /**
  * Tests for {@link JavaMethod}.
@@ -54,7 +52,7 @@ public class TestJavaMethod extends MethodUniverse {
         for (Map.Entry<Method, ResolvedJavaMethod> e : methods.entrySet()) {
             String expected = e.getKey().getName();
             String actual = e.getValue().getName();
-            assertEquals(expected, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
         }
     }
 
@@ -63,14 +61,14 @@ public class TestJavaMethod extends MethodUniverse {
         for (Map.Entry<Method, ResolvedJavaMethod> e : methods.entrySet()) {
             Class<?> expected = e.getKey().getDeclaringClass();
             ResolvedJavaType actual = e.getValue().getDeclaringClass();
-            assertTrue(actual.equals(metaAccess.lookupJavaType(expected)));
+            org.junit.jupiter.api.Assertions.assertTrue(actual.equals(metaAccess.lookupJavaType(expected)));
         }
     }
 
     @org.junit.jupiter.api.Test
     public void getSignatureTest() {
         for (Map.Entry<Method, ResolvedJavaMethod> e : methods.entrySet()) {
-            assertTrue(new NameAndSignature(e.getKey()).signatureEquals(e.getValue()));
+            org.junit.jupiter.api.Assertions.assertTrue(new NameAndSignature(e.getKey()).signatureEquals(e.getValue()));
         }
     }
 }

@@ -21,6 +21,7 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
 import jdk.httpclient.test.lib.common.HttpServerAdapters.HttpTestExchange;
 import jdk.httpclient.test.lib.common.HttpServerAdapters.HttpTestServer;
 import jdk.test.lib.RandomFactory;
@@ -53,8 +54,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static java.lang.System.out;
 import static java.net.http.HttpClient.Version.*;
 import static jdk.httpclient.test.lib.common.HttpServerAdapters.*;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 /*
  * @test
@@ -106,10 +105,10 @@ public class CancelledResponse2 {
                 cf.get();
             } catch (Exception e) {
                 e.printStackTrace();
-                assertTrue(e.getCause() instanceof IOException, "HTTP/2 should cancel with an IOException when the Subscription is cancelled.");
+                Assertions.assertTrue(e.getCause() instanceof IOException, "HTTP/2 should cancel with an IOException when the Subscription is cancelled.");
             }
-            assertTrue(cf.isCompletedExceptionally());
-            assertTrue(cancelled.get());
+            Assertions.assertTrue(cf.isCompletedExceptionally());
+            Assertions.assertTrue(cancelled.get());
         }
     }
 

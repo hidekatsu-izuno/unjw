@@ -224,7 +224,7 @@ public class Basic {
 
     static void assertSetsEqual(Set<String> s1, Set<String> s2) {
         if (!s1.equals(s2)) {
-            org.testng.Assert.assertTrue(false, s1 + " vs " + s2);
+            org.junit.jupiter.api.Assertions.assertTrue(false, s1 + " vs " + s2);
         }
      }
 
@@ -1380,7 +1380,7 @@ public class Basic {
         StringBuilder sb = new StringBuilder();
         for (Object o : failedArgs)
             sb.append(o);
-        org.testng.Assert.assertTrue(false, sb.toString());
+        org.junit.jupiter.api.Assertions.assertTrue(false, sb.toString());
     }
 
     // Standalone entry point.

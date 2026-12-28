@@ -32,6 +32,7 @@
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -39,7 +40,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
@@ -128,7 +128,7 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
         {
             hs.get(TestAccessMode.SET).invokeExact(recv, "foo");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "foo", "set String value");
+            ValueAssertions.assertValueEquals(x, "foo", "set String value");
         }
 
 
@@ -136,21 +136,21 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
         {
             hs.get(TestAccessMode.SET_VOLATILE).invokeExact(recv, "bar");
             String x = (String) hs.get(TestAccessMode.GET_VOLATILE).invokeExact(recv);
-            assertEquals(x, "bar", "setVolatile String value");
+            ValueAssertions.assertValueEquals(x, "bar", "setVolatile String value");
         }
 
         // Lazy
         {
             hs.get(TestAccessMode.SET_RELEASE).invokeExact(recv, "foo");
             String x = (String) hs.get(TestAccessMode.GET_ACQUIRE).invokeExact(recv);
-            assertEquals(x, "foo", "setRelease String value");
+            ValueAssertions.assertValueEquals(x, "foo", "setRelease String value");
         }
 
         // Opaque
         {
             hs.get(TestAccessMode.SET_OPAQUE).invokeExact(recv, "bar");
             String x = (String) hs.get(TestAccessMode.GET_OPAQUE).invokeExact(recv);
-            assertEquals(x, "bar", "setOpaque String value");
+            ValueAssertions.assertValueEquals(x, "bar", "setOpaque String value");
         }
 
         hs.get(TestAccessMode.SET).invokeExact(recv, "foo");
@@ -158,58 +158,58 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
         // Compare
         {
             boolean r = (boolean) hs.get(TestAccessMode.COMPARE_AND_SET).invokeExact(recv, "foo", "bar");
-            assertEquals(r, true, "success compareAndSet String");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSet String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "bar", "success compareAndSet String value");
+            ValueAssertions.assertValueEquals(x, "bar", "success compareAndSet String value");
         }
 
         {
             boolean r = (boolean) hs.get(TestAccessMode.COMPARE_AND_SET).invokeExact(recv, "foo", "baz");
-            assertEquals(r, false, "failing compareAndSet String");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSet String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "bar", "failing compareAndSet String value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing compareAndSet String value");
         }
 
         {
             String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE).invokeExact(recv, "bar", "foo");
-            assertEquals(r, "bar", "success compareAndExchange String");
+            ValueAssertions.assertValueEquals(r, "bar", "success compareAndExchange String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "foo", "success compareAndExchange String value");
+            ValueAssertions.assertValueEquals(x, "foo", "success compareAndExchange String value");
         }
 
         {
             String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE).invokeExact(recv, "bar", "baz");
-            assertEquals(r, "foo", "failing compareAndExchange String");
+            ValueAssertions.assertValueEquals(r, "foo", "failing compareAndExchange String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "foo", "failing compareAndExchange String value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing compareAndExchange String value");
         }
 
         {
             String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_ACQUIRE).invokeExact(recv, "foo", "bar");
-            assertEquals(r, "foo", "success compareAndExchangeAcquire String");
+            ValueAssertions.assertValueEquals(r, "foo", "success compareAndExchangeAcquire String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "bar", "success compareAndExchangeAcquire String value");
+            ValueAssertions.assertValueEquals(x, "bar", "success compareAndExchangeAcquire String value");
         }
 
         {
             String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_ACQUIRE).invokeExact(recv, "foo", "baz");
-            assertEquals(r, "bar", "failing compareAndExchangeAcquire String");
+            ValueAssertions.assertValueEquals(r, "bar", "failing compareAndExchangeAcquire String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "bar", "failing compareAndExchangeAcquire String value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing compareAndExchangeAcquire String value");
         }
 
         {
             String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_RELEASE).invokeExact(recv, "bar", "foo");
-            assertEquals(r, "bar", "success compareAndExchangeRelease String");
+            ValueAssertions.assertValueEquals(r, "bar", "success compareAndExchangeRelease String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "foo", "success compareAndExchangeRelease String value");
+            ValueAssertions.assertValueEquals(x, "foo", "success compareAndExchangeRelease String value");
         }
 
         {
             String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_RELEASE).invokeExact(recv, "bar", "baz");
-            assertEquals(r, "foo", "failing compareAndExchangeRelease String");
+            ValueAssertions.assertValueEquals(r, "foo", "failing compareAndExchangeRelease String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "foo", "failing compareAndExchangeRelease String value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing compareAndExchangeRelease String value");
         }
 
         {
@@ -219,16 +219,16 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
                 success = (boolean) mh.invokeExact(recv, "foo", "bar");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetPlain String");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "bar", "success weakCompareAndSetPlain String value");
+            ValueAssertions.assertValueEquals(x, "bar", "success weakCompareAndSetPlain String value");
         }
 
         {
             boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_PLAIN).invokeExact(recv, "foo", "baz");
-            assertEquals(success, false, "failing weakCompareAndSetPlain String");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "bar", "failing weakCompareAndSetPlain String value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing weakCompareAndSetPlain String value");
         }
 
         {
@@ -238,16 +238,16 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
                 success = (boolean) mh.invokeExact(recv, "bar", "foo");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetAcquire String");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "foo", "success weakCompareAndSetAcquire String");
+            ValueAssertions.assertValueEquals(x, "foo", "success weakCompareAndSetAcquire String");
         }
 
         {
             boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_ACQUIRE).invokeExact(recv, "bar", "baz");
-            assertEquals(success, false, "failing weakCompareAndSetAcquire String");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "foo", "failing weakCompareAndSetAcquire String value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing weakCompareAndSetAcquire String value");
         }
 
         {
@@ -257,16 +257,16 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
                 success = (boolean) mh.invokeExact(recv, "foo", "bar");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetRelease String");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "bar", "success weakCompareAndSetRelease String");
+            ValueAssertions.assertValueEquals(x, "bar", "success weakCompareAndSetRelease String");
         }
 
         {
             boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_RELEASE).invokeExact(recv, "foo", "baz");
-            assertEquals(success, false, "failing weakCompareAndSetRelease String");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "bar", "failing weakCompareAndSetRelease String value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing weakCompareAndSetRelease String value");
         }
 
         {
@@ -276,24 +276,24 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
                 success = (boolean) mh.invokeExact(recv, "bar", "foo");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSet String");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "foo", "success weakCompareAndSet String");
+            ValueAssertions.assertValueEquals(x, "foo", "success weakCompareAndSet String");
         }
 
         {
             boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET).invokeExact(recv, "bar", "baz");
-            assertEquals(success, false, "failing weakCompareAndSet String");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "foo", "failing weakCompareAndSet String value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing weakCompareAndSet String value");
         }
 
         // Compare set and get
         {
             String o = (String) hs.get(TestAccessMode.GET_AND_SET).invokeExact(recv, "bar");
-            assertEquals(o, "foo", "getAndSet String");
+            ValueAssertions.assertValueEquals(o, "foo", "getAndSet String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, "bar", "getAndSet String value");
+            ValueAssertions.assertValueEquals(x, "bar", "getAndSet String value");
         }
 
 
@@ -320,7 +320,7 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
         {
             hs.get(TestAccessMode.SET).invokeExact("foo");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "foo", "set String value");
+            ValueAssertions.assertValueEquals(x, "foo", "set String value");
         }
 
 
@@ -328,21 +328,21 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
         {
             hs.get(TestAccessMode.SET_VOLATILE).invokeExact("bar");
             String x = (String) hs.get(TestAccessMode.GET_VOLATILE).invokeExact();
-            assertEquals(x, "bar", "setVolatile String value");
+            ValueAssertions.assertValueEquals(x, "bar", "setVolatile String value");
         }
 
         // Lazy
         {
             hs.get(TestAccessMode.SET_RELEASE).invokeExact("foo");
             String x = (String) hs.get(TestAccessMode.GET_ACQUIRE).invokeExact();
-            assertEquals(x, "foo", "setRelease String value");
+            ValueAssertions.assertValueEquals(x, "foo", "setRelease String value");
         }
 
         // Opaque
         {
             hs.get(TestAccessMode.SET_OPAQUE).invokeExact("bar");
             String x = (String) hs.get(TestAccessMode.GET_OPAQUE).invokeExact();
-            assertEquals(x, "bar", "setOpaque String value");
+            ValueAssertions.assertValueEquals(x, "bar", "setOpaque String value");
         }
 
         hs.get(TestAccessMode.SET).invokeExact("foo");
@@ -350,58 +350,58 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
         // Compare
         {
             boolean r = (boolean) hs.get(TestAccessMode.COMPARE_AND_SET).invokeExact("foo", "bar");
-            assertEquals(r, true, "success compareAndSet String");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSet String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "bar", "success compareAndSet String value");
+            ValueAssertions.assertValueEquals(x, "bar", "success compareAndSet String value");
         }
 
         {
             boolean r = (boolean) hs.get(TestAccessMode.COMPARE_AND_SET).invokeExact("foo", "baz");
-            assertEquals(r, false, "failing compareAndSet String");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSet String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "bar", "failing compareAndSet String value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing compareAndSet String value");
         }
 
         {
             String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE).invokeExact("bar", "foo");
-            assertEquals(r, "bar", "success compareAndExchange String");
+            ValueAssertions.assertValueEquals(r, "bar", "success compareAndExchange String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "foo", "success compareAndExchange String value");
+            ValueAssertions.assertValueEquals(x, "foo", "success compareAndExchange String value");
         }
 
         {
             String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE).invokeExact("bar", "baz");
-            assertEquals(r, "foo", "failing compareAndExchange String");
+            ValueAssertions.assertValueEquals(r, "foo", "failing compareAndExchange String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "foo", "failing compareAndExchange String value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing compareAndExchange String value");
         }
 
         {
             String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_ACQUIRE).invokeExact("foo", "bar");
-            assertEquals(r, "foo", "success compareAndExchangeAcquire String");
+            ValueAssertions.assertValueEquals(r, "foo", "success compareAndExchangeAcquire String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "bar", "success compareAndExchangeAcquire String value");
+            ValueAssertions.assertValueEquals(x, "bar", "success compareAndExchangeAcquire String value");
         }
 
         {
             String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_ACQUIRE).invokeExact("foo", "baz");
-            assertEquals(r, "bar", "failing compareAndExchangeAcquire String");
+            ValueAssertions.assertValueEquals(r, "bar", "failing compareAndExchangeAcquire String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "bar", "failing compareAndExchangeAcquire String value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing compareAndExchangeAcquire String value");
         }
 
         {
             String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_RELEASE).invokeExact("bar", "foo");
-            assertEquals(r, "bar", "success compareAndExchangeRelease String");
+            ValueAssertions.assertValueEquals(r, "bar", "success compareAndExchangeRelease String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "foo", "success compareAndExchangeRelease String value");
+            ValueAssertions.assertValueEquals(x, "foo", "success compareAndExchangeRelease String value");
         }
 
         {
             String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_RELEASE).invokeExact("bar", "baz");
-            assertEquals(r, "foo", "failing compareAndExchangeRelease String");
+            ValueAssertions.assertValueEquals(r, "foo", "failing compareAndExchangeRelease String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "foo", "failing compareAndExchangeRelease String value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing compareAndExchangeRelease String value");
         }
 
         {
@@ -411,16 +411,16 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
                 success = (boolean) mh.invokeExact("foo", "bar");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetPlain String");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "bar", "success weakCompareAndSetPlain String value");
+            ValueAssertions.assertValueEquals(x, "bar", "success weakCompareAndSetPlain String value");
         }
 
         {
             boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_PLAIN).invokeExact("foo", "baz");
-            assertEquals(success, false, "failing weakCompareAndSetPlain String");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "bar", "failing weakCompareAndSetPlain String value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing weakCompareAndSetPlain String value");
         }
 
         {
@@ -430,17 +430,17 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
                 success = (boolean) mh.invokeExact("bar", "foo");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetAcquire String");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "foo", "success weakCompareAndSetAcquire String");
+            ValueAssertions.assertValueEquals(x, "foo", "success weakCompareAndSetAcquire String");
         }
 
         {
             MethodHandle mh = hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_ACQUIRE);
             boolean success = (boolean) mh.invokeExact("bar", "baz");
-            assertEquals(success, false, "failing weakCompareAndSetAcquire String");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "foo", "failing weakCompareAndSetAcquire String value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing weakCompareAndSetAcquire String value");
         }
 
         {
@@ -450,16 +450,16 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
                 success = (boolean) mh.invokeExact("foo", "bar");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetRelease String");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "bar", "success weakCompareAndSetRelease String");
+            ValueAssertions.assertValueEquals(x, "bar", "success weakCompareAndSetRelease String");
         }
 
         {
             boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_RELEASE).invokeExact("foo", "baz");
-            assertEquals(success, false, "failing weakCompareAndSetRelease String");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "bar", "failing weakCompareAndSetRelease String value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing weakCompareAndSetRelease String value");
         }
 
         {
@@ -469,16 +469,16 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
                 success = (boolean) mh.invokeExact("bar", "foo");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSet String");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "foo", "success weakCompareAndSet String");
+            ValueAssertions.assertValueEquals(x, "foo", "success weakCompareAndSet String");
         }
 
         {
             boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET).invokeExact("bar", "baz");
-            assertEquals(success, false, "failing weakCompareAndSet String");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "foo", "failing weakCompareAndSetRe String value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing weakCompareAndSetRe String value");
         }
 
         // Compare set and get
@@ -486,9 +486,9 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
             hs.get(TestAccessMode.SET).invokeExact("foo");
 
             String o = (String) hs.get(TestAccessMode.GET_AND_SET).invokeExact("bar");
-            assertEquals(o, "foo", "getAndSet String");
+            ValueAssertions.assertValueEquals(o, "foo", "getAndSet String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "bar", "getAndSet String value");
+            ValueAssertions.assertValueEquals(x, "bar", "getAndSet String value");
         }
 
         // Compare set and get
@@ -496,9 +496,9 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
             hs.get(TestAccessMode.SET).invokeExact("foo");
 
             String o = (String) hs.get(TestAccessMode.GET_AND_SET_ACQUIRE).invokeExact("bar");
-            assertEquals(o, "foo", "getAndSetAcquire String");
+            ValueAssertions.assertValueEquals(o, "foo", "getAndSetAcquire String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "bar", "getAndSetAcquire String value");
+            ValueAssertions.assertValueEquals(x, "bar", "getAndSetAcquire String value");
         }
 
         // Compare set and get
@@ -506,9 +506,9 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
             hs.get(TestAccessMode.SET).invokeExact("foo");
 
             String o = (String) hs.get(TestAccessMode.GET_AND_SET_RELEASE).invokeExact("bar");
-            assertEquals(o, "foo", "getAndSetRelease String");
+            ValueAssertions.assertValueEquals(o, "foo", "getAndSetRelease String");
             String x = (String) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, "bar", "getAndSetRelease String value");
+            ValueAssertions.assertValueEquals(x, "bar", "getAndSetRelease String value");
         }
 
 
@@ -538,7 +538,7 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
             {
                 hs.get(TestAccessMode.SET).invokeExact(array, i, "foo");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "foo", "get String value");
+                ValueAssertions.assertValueEquals(x, "foo", "get String value");
             }
 
 
@@ -546,21 +546,21 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
             {
                 hs.get(TestAccessMode.SET_VOLATILE).invokeExact(array, i, "bar");
                 String x = (String) hs.get(TestAccessMode.GET_VOLATILE).invokeExact(array, i);
-                assertEquals(x, "bar", "setVolatile String value");
+                ValueAssertions.assertValueEquals(x, "bar", "setVolatile String value");
             }
 
             // Lazy
             {
                 hs.get(TestAccessMode.SET_RELEASE).invokeExact(array, i, "foo");
                 String x = (String) hs.get(TestAccessMode.GET_ACQUIRE).invokeExact(array, i);
-                assertEquals(x, "foo", "setRelease String value");
+                ValueAssertions.assertValueEquals(x, "foo", "setRelease String value");
             }
 
             // Opaque
             {
                 hs.get(TestAccessMode.SET_OPAQUE).invokeExact(array, i, "bar");
                 String x = (String) hs.get(TestAccessMode.GET_OPAQUE).invokeExact(array, i);
-                assertEquals(x, "bar", "setOpaque String value");
+                ValueAssertions.assertValueEquals(x, "bar", "setOpaque String value");
             }
 
             hs.get(TestAccessMode.SET).invokeExact(array, i, "foo");
@@ -568,58 +568,58 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
             // Compare
             {
                 boolean r = (boolean) hs.get(TestAccessMode.COMPARE_AND_SET).invokeExact(array, i, "foo", "bar");
-                assertEquals(r, true, "success compareAndSet String");
+                ValueAssertions.assertValueEquals(r, true, "success compareAndSet String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "bar", "success compareAndSet String value");
+                ValueAssertions.assertValueEquals(x, "bar", "success compareAndSet String value");
             }
 
             {
                 boolean r = (boolean) hs.get(TestAccessMode.COMPARE_AND_SET).invokeExact(array, i, "foo", "baz");
-                assertEquals(r, false, "failing compareAndSet String");
+                ValueAssertions.assertValueEquals(r, false, "failing compareAndSet String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "bar", "failing compareAndSet String value");
+                ValueAssertions.assertValueEquals(x, "bar", "failing compareAndSet String value");
             }
 
             {
                 String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE).invokeExact(array, i, "bar", "foo");
-                assertEquals(r, "bar", "success compareAndExchange String");
+                ValueAssertions.assertValueEquals(r, "bar", "success compareAndExchange String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "foo", "success compareAndExchange String value");
+                ValueAssertions.assertValueEquals(x, "foo", "success compareAndExchange String value");
             }
 
             {
                 String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE).invokeExact(array, i, "bar", "baz");
-                assertEquals(r, "foo", "failing compareAndExchange String");
+                ValueAssertions.assertValueEquals(r, "foo", "failing compareAndExchange String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "foo", "failing compareAndExchange String value");
+                ValueAssertions.assertValueEquals(x, "foo", "failing compareAndExchange String value");
             }
 
             {
                 String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_ACQUIRE).invokeExact(array, i, "foo", "bar");
-                assertEquals(r, "foo", "success compareAndExchangeAcquire String");
+                ValueAssertions.assertValueEquals(r, "foo", "success compareAndExchangeAcquire String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "bar", "success compareAndExchangeAcquire String value");
+                ValueAssertions.assertValueEquals(x, "bar", "success compareAndExchangeAcquire String value");
             }
 
             {
                 String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_ACQUIRE).invokeExact(array, i, "foo", "baz");
-                assertEquals(r, "bar", "failing compareAndExchangeAcquire String");
+                ValueAssertions.assertValueEquals(r, "bar", "failing compareAndExchangeAcquire String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "bar", "failing compareAndExchangeAcquire String value");
+                ValueAssertions.assertValueEquals(x, "bar", "failing compareAndExchangeAcquire String value");
             }
 
             {
                 String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_RELEASE).invokeExact(array, i, "bar", "foo");
-                assertEquals(r, "bar", "success compareAndExchangeRelease String");
+                ValueAssertions.assertValueEquals(r, "bar", "success compareAndExchangeRelease String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "foo", "success compareAndExchangeRelease String value");
+                ValueAssertions.assertValueEquals(x, "foo", "success compareAndExchangeRelease String value");
             }
 
             {
                 String r = (String) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_RELEASE).invokeExact(array, i, "bar", "baz");
-                assertEquals(r, "foo", "failing compareAndExchangeRelease String");
+                ValueAssertions.assertValueEquals(r, "foo", "failing compareAndExchangeRelease String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "foo", "failing compareAndExchangeRelease String value");
+                ValueAssertions.assertValueEquals(x, "foo", "failing compareAndExchangeRelease String value");
             }
 
             {
@@ -629,16 +629,16 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
                     success = (boolean) mh.invokeExact(array, i, "foo", "bar");
                     if (!success) weakDelay();
                 }
-                assertEquals(success, true, "success weakCompareAndSetPlain String");
+                ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "bar", "success weakCompareAndSetPlain String value");
+                ValueAssertions.assertValueEquals(x, "bar", "success weakCompareAndSetPlain String value");
             }
 
             {
                 boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_PLAIN).invokeExact(array, i, "foo", "baz");
-                assertEquals(success, false, "failing weakCompareAndSetPlain String");
+                ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "bar", "failing weakCompareAndSetPlain String value");
+                ValueAssertions.assertValueEquals(x, "bar", "failing weakCompareAndSetPlain String value");
             }
 
             {
@@ -648,16 +648,16 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
                     success = (boolean) mh.invokeExact(array, i, "bar", "foo");
                     if (!success) weakDelay();
                 }
-                assertEquals(success, true, "success weakCompareAndSetAcquire String");
+                ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "foo", "success weakCompareAndSetAcquire String");
+                ValueAssertions.assertValueEquals(x, "foo", "success weakCompareAndSetAcquire String");
             }
 
             {
                 boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_ACQUIRE).invokeExact(array, i, "bar", "baz");
-                assertEquals(success, false, "failing weakCompareAndSetAcquire String");
+                ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "foo", "failing weakCompareAndSetAcquire String value");
+                ValueAssertions.assertValueEquals(x, "foo", "failing weakCompareAndSetAcquire String value");
             }
 
             {
@@ -667,16 +667,16 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
                     success = (boolean) mh.invokeExact(array, i, "foo", "bar");
                     if (!success) weakDelay();
                 }
-                assertEquals(success, true, "success weakCompareAndSetRelease String");
+                ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "bar", "success weakCompareAndSetRelease String");
+                ValueAssertions.assertValueEquals(x, "bar", "success weakCompareAndSetRelease String");
             }
 
             {
                 boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_ACQUIRE).invokeExact(array, i, "foo", "baz");
-                assertEquals(success, false, "failing weakCompareAndSetAcquire String");
+                ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "bar", "failing weakCompareAndSetAcquire String value");
+                ValueAssertions.assertValueEquals(x, "bar", "failing weakCompareAndSetAcquire String value");
             }
 
             {
@@ -686,16 +686,16 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
                     success = (boolean) mh.invokeExact(array, i, "bar", "foo");
                     if (!success) weakDelay();
                 }
-                assertEquals(success, true, "success weakCompareAndSet String");
+                ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "foo", "success weakCompareAndSet String");
+                ValueAssertions.assertValueEquals(x, "foo", "success weakCompareAndSet String");
             }
 
             {
                 boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET).invokeExact(array, i, "bar", "baz");
-                assertEquals(success, false, "failing weakCompareAndSet String");
+                ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "foo", "failing weakCompareAndSet String value");
+                ValueAssertions.assertValueEquals(x, "foo", "failing weakCompareAndSet String value");
             }
 
             // Compare set and get
@@ -703,27 +703,27 @@ public class VarHandleTestMethodHandleAccessString extends VarHandleBaseTest {
                 hs.get(TestAccessMode.SET).invokeExact(array, i, "foo");
 
                 String o = (String) hs.get(TestAccessMode.GET_AND_SET).invokeExact(array, i, "bar");
-                assertEquals(o, "foo", "getAndSet String");
+                ValueAssertions.assertValueEquals(o, "foo", "getAndSet String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "bar", "getAndSet String value");
+                ValueAssertions.assertValueEquals(x, "bar", "getAndSet String value");
             }
 
             {
                 hs.get(TestAccessMode.SET).invokeExact(array, i, "foo");
 
                 String o = (String) hs.get(TestAccessMode.GET_AND_SET_ACQUIRE).invokeExact(array, i, "bar");
-                assertEquals(o, "foo", "getAndSetAcquire String");
+                ValueAssertions.assertValueEquals(o, "foo", "getAndSetAcquire String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "bar", "getAndSetAcquire String value");
+                ValueAssertions.assertValueEquals(x, "bar", "getAndSetAcquire String value");
             }
 
             {
                 hs.get(TestAccessMode.SET).invokeExact(array, i, "foo");
 
                 String o = (String) hs.get(TestAccessMode.GET_AND_SET_RELEASE).invokeExact(array, i, "bar");
-                assertEquals(o, "foo", "getAndSetRelease String");
+                ValueAssertions.assertValueEquals(o, "foo", "getAndSetRelease String");
                 String x = (String) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, "bar", "getAndSetRelease String value");
+                ValueAssertions.assertValueEquals(x, "bar", "getAndSetRelease String value");
             }
 
 

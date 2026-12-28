@@ -32,8 +32,9 @@
  */
 
 
-import org.testng.Assert;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import test.java.lang.invoke.lib.InstructionHelper;
 
 import java.lang.constant.ConstantDesc;
@@ -61,7 +62,7 @@ public class CondyBSMInvocation {
 
         try {
             mh.invoke();
-            Assert.fail("NoSuchMethodError expected to be thrown");
+            Assertions.fail("NoSuchMethodError expected to be thrown");
         } catch (NoSuchMethodError e) {
         }
     }
@@ -116,7 +117,7 @@ public class CondyBSMInvocation {
 
             try {
                 Object r = mh.invoke();
-                Assert.fail("BootstrapMethodError expected to be thrown for " + bsm);
+                Assertions.fail("BootstrapMethodError expected to be thrown for " + bsm);
             } catch (BootstrapMethodError e) {
             }
         }
@@ -141,7 +142,7 @@ public class CondyBSMInvocation {
 
             try {
                 Object r = mh.invoke();
-                Assert.fail("BootstrapMethodError expected to be thrown for " + bsm);
+                Assertions.fail("BootstrapMethodError expected to be thrown for " + bsm);
             } catch (BootstrapMethodError e) {
             }
         }
@@ -202,7 +203,7 @@ public class CondyBSMInvocation {
 
     static void assertAll(Object... as) {
         for (int i = 0; i < as.length; i++) {
-            Assert.assertEquals(as[i], i);
+            ValueAssertions.assertValueEquals(as[i], i);
         }
     }
 
@@ -219,7 +220,7 @@ public class CondyBSMInvocation {
             );
 
             Object r = mh.invoke();
-            Assert.assertEquals(r, Integer.toString(n));
+            ValueAssertions.assertValueEquals(r, Integer.toString(n));
         }
 
         {
@@ -231,7 +232,7 @@ public class CondyBSMInvocation {
             );
 
             Object r = mh.invoke();
-            Assert.assertEquals(r, Integer.toString(9));
+            ValueAssertions.assertValueEquals(r, Integer.toString(9));
 
         }
     }
@@ -250,10 +251,10 @@ public class CondyBSMInvocation {
 
             try {
                 Object r = mh.invoke();
-                Assert.fail("BootstrapMethodError expected to be thrown for arrity " + n);
+                Assertions.fail("BootstrapMethodError expected to be thrown for arrity " + n);
             } catch (BootstrapMethodError e) {
                 Throwable t = e.getCause();
-                Assert.assertTrue(WrongMethodTypeException.class.isAssignableFrom(t.getClass()));
+                Assertions.assertTrue(WrongMethodTypeException.class.isAssignableFrom(t.getClass()));
             }
         }
     }

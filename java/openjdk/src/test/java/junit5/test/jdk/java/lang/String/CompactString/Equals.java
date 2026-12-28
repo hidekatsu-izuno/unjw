@@ -24,7 +24,6 @@
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -74,7 +73,7 @@ public class Equals extends CompactString {
     public void testEquals(String str, Object obj, boolean expected) {
         map.get(str).forEach(
                 (source, data) -> {
-                    assertEquals(data.equals(obj), expected, String.format(
+                    openjdk.ValueAssertions.assertValueEquals(data.equals(obj), expected, String.format(
                             "testing String(%s).equals(%s), source : %s, ",
                             escapeNonASCIIs(data),
                             escapeNonASCIIs(obj.toString()), source));

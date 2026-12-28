@@ -36,9 +36,7 @@ import q.Bar;
 
 import static java.lang.invoke.MethodHandles.*;
 
-import static org.testng.AssertJUnit.*;
 
-import org.testng.annotations.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestAccessClass {
@@ -54,19 +52,19 @@ public class TestAccessClass {
     @org.junit.jupiter.api.Test
     public void initializerNotRun() throws IllegalAccessException {
         lookup().accessClass(Class1.class);
-        assertFalse(initializedClass1);
+        org.junit.jupiter.api.Assertions.assertFalse(initializedClass1);
     }
 
     @org.junit.jupiter.api.Test
     public void returnsSameClassInSamePackage() throws IllegalAccessException {
         Class<?> aClass = lookup().accessClass(Class1.class);
-        assertEquals(Class1.class, aClass);
+        org.junit.jupiter.api.Assertions.assertEquals(Class1.class, aClass);
     }
 
     @org.junit.jupiter.api.Test
     public void returnsSameArrayClassInSamePackage() throws IllegalAccessException {
         Class<?> aClass = lookup().accessClass(Class1[].class);
-        assertEquals(Class1[].class, aClass);
+        org.junit.jupiter.api.Assertions.assertEquals(Class1[].class, aClass);
     }
 
     

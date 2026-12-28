@@ -30,7 +30,6 @@
  */
 import java.math.BigInteger;
 import static java.math.BigInteger.ONE;
-import org.testng.ITestResult;
 
 
 
@@ -65,11 +64,6 @@ public class LargeValueExceptions {
     private static final int MAX_INTS_HALF = MAX_INTS / 2;
 
     // Print the run time of each sub-test in milliseconds
-    @org.junit.jupiter.api.AfterEach
-    public void getRunTime(ITestResult tr) {
-        long time = tr.getEndMillis() - tr.getStartMillis();
-        System.out.printf("Run time: %d ms%n", time);
-    }
 
     // --- squaring ---
 

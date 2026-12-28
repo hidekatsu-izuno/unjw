@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
@@ -38,7 +40,6 @@ import static java.lang.Long.MAX_VALUE;
 import static java.lang.Long.MIN_VALUE;
 import static java.nio.ByteBuffer.wrap;
 import static java.net.http.HttpResponse.BodySubscribers.buffering;
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -74,12 +75,12 @@ public class BufferingSubscriberErrorCompleteTest {
         s.request(demand);
         gate.arriveAndAwaitAdvance();
 
-        assertEquals(previous + 1, exposingSubscriber.onErrorInvocations);
-        assertTrue(exposingSubscriber.throwable instanceof IllegalArgumentException,
+        ValueAssertions.assertValueEquals(previous + 1, exposingSubscriber.onErrorInvocations);
+        Assertions.assertTrue(exposingSubscriber.throwable instanceof IllegalArgumentException,
                 "Expected IAE, got:" + exposingSubscriber.throwable);
 
         furtherCancelsRequestsShouldBeNoOp(s);
-        assertEquals(exposingSubscriber.onErrorInvocations, 1);
+        ValueAssertions.assertValueEquals(exposingSubscriber.onErrorInvocations, 1);
         executor.shutdown();
     }
 
@@ -120,15 +121,15 @@ public class BufferingSubscriberErrorCompleteTest {
 
         Subscription s = exposingSubscriber.subscription;
 
-        assertEquals(exposingSubscriber.onErrorInvocations, 1);
-        assertEquals(exposingSubscriber.onCompleteInvocations, 0);
-        assertEquals(exposingSubscriber.throwable, t);
-        assertEquals(exposingSubscriber.throwable.getMessage(),
+        ValueAssertions.assertValueEquals(exposingSubscriber.onErrorInvocations, 1);
+        ValueAssertions.assertValueEquals(exposingSubscriber.onCompleteInvocations, 0);
+        ValueAssertions.assertValueEquals(exposingSubscriber.throwable, t);
+        ValueAssertions.assertValueEquals(exposingSubscriber.throwable.getMessage(),
                      "a message from me to me");
 
         furtherCancelsRequestsShouldBeNoOp(s);
-        assertEquals(exposingSubscriber.onErrorInvocations, 1);
-        assertEquals(exposingSubscriber.onCompleteInvocations, 0);
+        ValueAssertions.assertValueEquals(exposingSubscriber.onErrorInvocations, 1);
+        ValueAssertions.assertValueEquals(exposingSubscriber.onCompleteInvocations, 0);
         executor.shutdown();
     }
 
@@ -156,14 +157,14 @@ public class BufferingSubscriberErrorCompleteTest {
 
         Subscription s = exposingSubscriber.subscription;
 
-        assertEquals(exposingSubscriber.onErrorInvocations, 0);
-        assertEquals(exposingSubscriber.onCompleteInvocations, 1);
-        assertEquals(exposingSubscriber.throwable, null);
+        ValueAssertions.assertValueEquals(exposingSubscriber.onErrorInvocations, 0);
+        ValueAssertions.assertValueEquals(exposingSubscriber.onCompleteInvocations, 1);
+        ValueAssertions.assertValueEquals(exposingSubscriber.throwable, null);
 
         furtherCancelsRequestsShouldBeNoOp(s);
-        assertEquals(exposingSubscriber.onErrorInvocations, 0);
-        assertEquals(exposingSubscriber.onCompleteInvocations, 1);
-        assertEquals(exposingSubscriber.throwable, null);
+        ValueAssertions.assertValueEquals(exposingSubscriber.onErrorInvocations, 0);
+        ValueAssertions.assertValueEquals(exposingSubscriber.onCompleteInvocations, 1);
+        ValueAssertions.assertValueEquals(exposingSubscriber.throwable, null);
         executor.shutdown();
     }
 

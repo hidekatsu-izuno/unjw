@@ -2,7 +2,6 @@ package ee.jakarta.tck.persistence.core.annotations.access.field;
 
 import com.sun.ts.lib.harness.Fault;
 import com.sun.ts.lib.harness.SetupException;
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.common.base.ServiceEETest;
 import org.jboss.arquillian.container.test.api.Deployment;
@@ -35,11 +34,6 @@ import java.util.Properties;
 public class Client2AppmanagednotxTest extends ee.jakarta.tck.persistence.core.annotations.access.field.Client2 {
     static final String VEHICLE_ARCHIVE = "jpa_core_annotations_access_field_appmanagedNoTx_vehicle";
 
-    public static void main(String[] args) {
-      Client2AppmanagednotxTest theTests = new Client2AppmanagednotxTest();
-      Status s = theTests.run(args, System.out, System.err);
-      s.exit();
-    }
 
     public void setup(String[] args, Properties p) throws Exception {
         super.setup(args, p);

@@ -23,6 +23,7 @@
 
 package transform;
 
+import openjdk.ValueAssertions;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.util.Properties;
@@ -33,7 +34,6 @@ import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
-import org.testng.Assert;
 
 
 import org.w3c.dom.Document;
@@ -96,7 +96,7 @@ public class OutputPropertiesTest {
             .item(0)
             .getTextContent();
 
-        Assert.assertEquals(resultData, expected);
+        ValueAssertions.assertValueEquals(resultData, expected);
     }
 
     @org.junit.jupiter.api.Test
@@ -125,7 +125,7 @@ public class OutputPropertiesTest {
             String value = properties.getProperty(prNames[i]);
             String msg = "The value of the property '" + prNames[i] + "' should be '"
                     + prValues[i] + "' when the method is '" + prValues[0] + "'. \n";
-            Assert.assertEquals(value, prValues[i], msg);
+            ValueAssertions.assertValueEquals(value, prValues[i], msg);
             System.out.println(
                     prNames[i] + ": actual: " + value + ", expected: " + prValues[i]);
         }

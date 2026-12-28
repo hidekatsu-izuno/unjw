@@ -27,12 +27,12 @@
  * @run testng SealedInterfaceTest
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 
 
-import static org.testng.Assert.*;
 
 public class SealedInterfaceTest {
     sealed interface Intf permits NonSealedInterface {
@@ -45,7 +45,7 @@ public class SealedInterfaceTest {
 
     @org.junit.jupiter.api.Test
     public void testSealedInterface() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Proxy.newProxyInstance(SealedInterfaceTest.class.getClassLoader(),
                     new Class<?>[]{ Intf.class },
                     new InvocationHandler() {

@@ -36,6 +36,7 @@
  */
 //*        -Djdk.internal.httpclient.debug=true
 
+import openjdk.ValueAssertions;
 import jdk.test.lib.net.SimpleSSLContext;
 
 
@@ -80,8 +81,6 @@ import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.net.http.HttpClient.Builder.NO_PROXY;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class EncodedCharsInURI implements HttpServerAdapters {
@@ -265,7 +264,7 @@ public class EncodedCharsInURI implements HttpServerAdapters {
                 } else {
                     out.println("Found expected " + body + " in " + uri);
                 }
-                assertEquals(response.version(), version(uri));
+                ValueAssertions.assertValueEquals(response.version(), version(uri));
             }
         }
     }

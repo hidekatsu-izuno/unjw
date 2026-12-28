@@ -59,8 +59,9 @@
  */
 package tck.java.time.zone;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoUnit.HOURS;
-import static org.testng.Assert.assertEquals;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -88,35 +89,35 @@ public class TCKZoneOffsetTransition extends AbstractTCKTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_factory_nullTransition() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ZoneOffsetTransition.of(null, OFFSET_0100, OFFSET_0200);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_nullOffsetBefore() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ZoneOffsetTransition.of(LocalDateTime.of(2010, 12, 3, 11, 30), null, OFFSET_0200);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_nullOffsetAfter() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ZoneOffsetTransition.of(LocalDateTime.of(2010, 12, 3, 11, 30), OFFSET_0200, null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_sameOffset() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ZoneOffsetTransition.of(LocalDateTime.of(2010, 12, 3, 11, 30), OFFSET_0200, OFFSET_0200);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_noNanos() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             ZoneOffsetTransition.of(LocalDateTime.of(2010, 12, 3, 11, 30, 0, 500), OFFSET_0200, OFFSET_0300);
         });
     }
@@ -129,14 +130,14 @@ public class TCKZoneOffsetTransition extends AbstractTCKTest {
         LocalDateTime before = LocalDateTime.of(2010, 3, 31, 1, 0);
         LocalDateTime after = LocalDateTime.of(2010, 3, 31, 2, 0);
         ZoneOffsetTransition test = ZoneOffsetTransition.of(before, OFFSET_0200, OFFSET_0300);
-        assertEquals(test.isGap(), true);
-        assertEquals(test.isOverlap(), false);
-        assertEquals(test.getDateTimeBefore(), before);
-        assertEquals(test.getDateTimeAfter(), after);
-        assertEquals(test.getInstant(), before.toInstant(OFFSET_0200));
-        assertEquals(test.getOffsetBefore(), OFFSET_0200);
-        assertEquals(test.getOffsetAfter(), OFFSET_0300);
-        assertEquals(test.getDuration(), Duration.of(1, HOURS));
+        ValueAssertions.assertValueEquals(test.isGap(), true);
+        ValueAssertions.assertValueEquals(test.isOverlap(), false);
+        ValueAssertions.assertValueEquals(test.getDateTimeBefore(), before);
+        ValueAssertions.assertValueEquals(test.getDateTimeAfter(), after);
+        ValueAssertions.assertValueEquals(test.getInstant(), before.toInstant(OFFSET_0200));
+        ValueAssertions.assertValueEquals(test.getOffsetBefore(), OFFSET_0200);
+        ValueAssertions.assertValueEquals(test.getOffsetAfter(), OFFSET_0300);
+        ValueAssertions.assertValueEquals(test.getDuration(), Duration.of(1, HOURS));
     }
 
     @org.junit.jupiter.api.Test
@@ -144,14 +145,14 @@ public class TCKZoneOffsetTransition extends AbstractTCKTest {
         LocalDateTime before = LocalDateTime.of(2010, 10, 31, 1, 0);
         LocalDateTime after = LocalDateTime.of(2010, 10, 31, 0, 0);
         ZoneOffsetTransition test = ZoneOffsetTransition.of(before, OFFSET_0300, OFFSET_0200);
-        assertEquals(test.isGap(), false);
-        assertEquals(test.isOverlap(), true);
-        assertEquals(test.getDateTimeBefore(), before);
-        assertEquals(test.getDateTimeAfter(), after);
-        assertEquals(test.getInstant(), before.toInstant(OFFSET_0300));
-        assertEquals(test.getOffsetBefore(), OFFSET_0300);
-        assertEquals(test.getOffsetAfter(), OFFSET_0200);
-        assertEquals(test.getDuration(), Duration.of(-1, HOURS));
+        ValueAssertions.assertValueEquals(test.isGap(), false);
+        ValueAssertions.assertValueEquals(test.isOverlap(), true);
+        ValueAssertions.assertValueEquals(test.getDateTimeBefore(), before);
+        ValueAssertions.assertValueEquals(test.getDateTimeAfter(), after);
+        ValueAssertions.assertValueEquals(test.getInstant(), before.toInstant(OFFSET_0300));
+        ValueAssertions.assertValueEquals(test.getOffsetBefore(), OFFSET_0300);
+        ValueAssertions.assertValueEquals(test.getOffsetAfter(), OFFSET_0200);
+        ValueAssertions.assertValueEquals(test.getDuration(), Duration.of(-1, HOURS));
     }
 
 
@@ -162,22 +163,22 @@ public class TCKZoneOffsetTransition extends AbstractTCKTest {
     public void test_isValidOffset_gap() {
         LocalDateTime ldt = LocalDateTime.of(2010, 3, 31, 1, 0);
         ZoneOffsetTransition test = ZoneOffsetTransition.of(ldt, OFFSET_0200, OFFSET_0300);
-        assertEquals(test.isValidOffset(OFFSET_0100), false);
-        assertEquals(test.isValidOffset(OFFSET_0200), false);
-        assertEquals(test.isValidOffset(OFFSET_0230), false);
-        assertEquals(test.isValidOffset(OFFSET_0300), false);
-        assertEquals(test.isValidOffset(OFFSET_0400), false);
+        ValueAssertions.assertValueEquals(test.isValidOffset(OFFSET_0100), false);
+        ValueAssertions.assertValueEquals(test.isValidOffset(OFFSET_0200), false);
+        ValueAssertions.assertValueEquals(test.isValidOffset(OFFSET_0230), false);
+        ValueAssertions.assertValueEquals(test.isValidOffset(OFFSET_0300), false);
+        ValueAssertions.assertValueEquals(test.isValidOffset(OFFSET_0400), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_isValidOffset_overlap() {
         LocalDateTime ldt = LocalDateTime.of(2010, 10, 31, 1, 0);
         ZoneOffsetTransition test = ZoneOffsetTransition.of(ldt, OFFSET_0300, OFFSET_0200);
-        assertEquals(test.isValidOffset(OFFSET_0100), false);
-        assertEquals(test.isValidOffset(OFFSET_0200), true);
-        assertEquals(test.isValidOffset(OFFSET_0230), false);
-        assertEquals(test.isValidOffset(OFFSET_0300), true);
-        assertEquals(test.isValidOffset(OFFSET_0400), false);
+        ValueAssertions.assertValueEquals(test.isValidOffset(OFFSET_0100), false);
+        ValueAssertions.assertValueEquals(test.isValidOffset(OFFSET_0200), true);
+        ValueAssertions.assertValueEquals(test.isValidOffset(OFFSET_0230), false);
+        ValueAssertions.assertValueEquals(test.isValidOffset(OFFSET_0300), true);
+        ValueAssertions.assertValueEquals(test.isValidOffset(OFFSET_0400), false);
     }
 
     //-----------------------------------------------------------------------
@@ -192,17 +193,17 @@ public class TCKZoneOffsetTransition extends AbstractTCKTest {
         ZoneOffsetTransition c = ZoneOffsetTransition.of(
             LocalDateTime.ofEpochSecond(23875287L + 1, 0, OFFSET_0100), OFFSET_0100,OFFSET_0400);
 
-        assertEquals(a.compareTo(a) == 0, true);
-        assertEquals(a.compareTo(b) < 0, true);
-        assertEquals(a.compareTo(c) < 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(a) == 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(b) < 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(c) < 0, true);
 
-        assertEquals(b.compareTo(a) > 0, true);
-        assertEquals(b.compareTo(b) == 0, true);
-        assertEquals(b.compareTo(c) < 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(a) > 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(b) == 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(c) < 0, true);
 
-        assertEquals(c.compareTo(a) > 0, true);
-        assertEquals(c.compareTo(b) > 0, true);
-        assertEquals(c.compareTo(c) == 0, true);
+        ValueAssertions.assertValueEquals(c.compareTo(a) > 0, true);
+        ValueAssertions.assertValueEquals(c.compareTo(b) > 0, true);
+        ValueAssertions.assertValueEquals(c.compareTo(c) == 0, true);
     }
 
     @org.junit.jupiter.api.Test
@@ -214,17 +215,17 @@ public class TCKZoneOffsetTransition extends AbstractTCKTest {
         ZoneOffsetTransition c = ZoneOffsetTransition.of(
             LocalDateTime.ofEpochSecond(23875287L, 0, OFFSET_0100), OFFSET_0100, OFFSET_0400);
 
-        assertEquals(a.compareTo(a) == 0, true);
-        assertEquals(a.compareTo(b) == 0, true);
-        assertEquals(a.compareTo(c) == 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(a) == 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(b) == 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(c) == 0, true);
 
-        assertEquals(b.compareTo(a) == 0, true);
-        assertEquals(b.compareTo(b) == 0, true);
-        assertEquals(b.compareTo(c) == 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(a) == 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(b) == 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(c) == 0, true);
 
-        assertEquals(c.compareTo(a) == 0, true);
-        assertEquals(c.compareTo(b) == 0, true);
-        assertEquals(c.compareTo(c) == 0, true);
+        ValueAssertions.assertValueEquals(c.compareTo(a) == 0, true);
+        ValueAssertions.assertValueEquals(c.compareTo(b) == 0, true);
+        ValueAssertions.assertValueEquals(c.compareTo(c) == 0, true);
     }
 
     //-----------------------------------------------------------------------
@@ -238,18 +239,18 @@ public class TCKZoneOffsetTransition extends AbstractTCKTest {
         LocalDateTime ldtB = LocalDateTime.of(2010, 10, 31, 1, 0);
         ZoneOffsetTransition b = ZoneOffsetTransition.of(ldtB, OFFSET_0300, OFFSET_0200);
 
-        assertEquals(a1.equals(a1), true);
-        assertEquals(a1.equals(a2), true);
-        assertEquals(a1.equals(b), false);
-        assertEquals(a2.equals(a1), true);
-        assertEquals(a2.equals(a2), true);
-        assertEquals(a2.equals(b), false);
-        assertEquals(b.equals(a1), false);
-        assertEquals(b.equals(a2), false);
-        assertEquals(b.equals(b), true);
+        ValueAssertions.assertValueEquals(a1.equals(a1), true);
+        ValueAssertions.assertValueEquals(a1.equals(a2), true);
+        ValueAssertions.assertValueEquals(a1.equals(b), false);
+        ValueAssertions.assertValueEquals(a2.equals(a1), true);
+        ValueAssertions.assertValueEquals(a2.equals(a2), true);
+        ValueAssertions.assertValueEquals(a2.equals(b), false);
+        ValueAssertions.assertValueEquals(b.equals(a1), false);
+        ValueAssertions.assertValueEquals(b.equals(a2), false);
+        ValueAssertions.assertValueEquals(b.equals(b), true);
 
-        assertEquals(a1.equals(""), false);
-        assertEquals(a1.equals(null), false);
+        ValueAssertions.assertValueEquals(a1.equals(""), false);
+        ValueAssertions.assertValueEquals(a1.equals(null), false);
     }
 
     //-----------------------------------------------------------------------
@@ -263,9 +264,9 @@ public class TCKZoneOffsetTransition extends AbstractTCKTest {
         LocalDateTime ldtB = LocalDateTime.of(2010, 10, 31, 1, 0);
         ZoneOffsetTransition b = ZoneOffsetTransition.of(ldtB, OFFSET_0300, OFFSET_0200);
 
-        assertEquals(a1.hashCode(), a1.hashCode());
-        assertEquals(a1.hashCode(), a2.hashCode());
-        assertEquals(b.hashCode(), b.hashCode());
+        ValueAssertions.assertValueEquals(a1.hashCode(), a1.hashCode());
+        ValueAssertions.assertValueEquals(a1.hashCode(), a2.hashCode());
+        ValueAssertions.assertValueEquals(b.hashCode(), b.hashCode());
     }
 
     //-----------------------------------------------------------------------
@@ -275,14 +276,14 @@ public class TCKZoneOffsetTransition extends AbstractTCKTest {
     public void test_toString_gap() {
         LocalDateTime ldt = LocalDateTime.of(2010, 3, 31, 1, 0);
         ZoneOffsetTransition test = ZoneOffsetTransition.of(ldt, OFFSET_0200, OFFSET_0300);
-        assertEquals(test.toString(), "Transition[Gap at 2010-03-31T01:00+02:00 to +03:00]");
+        ValueAssertions.assertValueEquals(test.toString(), "Transition[Gap at 2010-03-31T01:00+02:00 to +03:00]");
     }
 
     @org.junit.jupiter.api.Test
     public void test_toString_overlap() {
         LocalDateTime ldt = LocalDateTime.of(2010, 10, 31, 1, 0);
         ZoneOffsetTransition test = ZoneOffsetTransition.of(ldt, OFFSET_0300, OFFSET_0200);
-        assertEquals(test.toString(), "Transition[Overlap at 2010-10-31T01:00+03:00 to +02:00]");
+        ValueAssertions.assertValueEquals(test.toString(), "Transition[Overlap at 2010-10-31T01:00+03:00 to +02:00]");
     }
 
 }

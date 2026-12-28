@@ -33,12 +33,12 @@
  * @run testng MultiReleaseJarAwareSJFM
  */
 
-import org.testng.Assert;
 
 
 
 
 
+import openjdk.ValueAssertions;
 import javax.tools.FileObject;
 import javax.tools.JavaFileManager;
 import javax.tools.StandardJavaFileManager;
@@ -185,7 +185,7 @@ public class MultiReleaseJarAwareSJFM {
         MethodType mt = MethodType.methodType(int.class);
         MethodHandle mh = MethodHandles.lookup().findVirtual(versionClass, "getVersion", mt);
         int v = (int)mh.invoke(versionClass.newInstance());
-        Assert.assertEquals(v, expected);
+        ValueAssertions.assertValueEquals(v, expected);
 
         jfm.close();
     }

@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -43,8 +45,6 @@ import com.sun.net.httpserver.SimpleFileServer;
 
 import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.nio.file.StandardOpenOption.CREATE;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 /*
  * @test
@@ -124,11 +124,11 @@ public class IdempotencyAndCommutativityTest {
                                             .method(e.method(), HttpRequest.BodyPublishers.noBody())
                                             .build();
         var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-        assertEquals(response.statusCode(), e.respCode());
+        ValueAssertions.assertValueEquals(response.statusCode(), e.respCode());
         if (e.contentType != null) {
-            assertEquals(response.headers().firstValue("content-type").get(), e.contentType());
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), e.contentType());
         } else {
-            assertTrue(response.headers().firstValue("content-type").isEmpty());
+            Assertions.assertTrue(response.headers().firstValue("content-type").isEmpty());
         }
     }
 

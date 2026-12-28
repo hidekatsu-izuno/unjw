@@ -59,6 +59,8 @@
  */
 package tck.java.time;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.Month.DECEMBER;
 import static java.time.temporal.ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH;
 import static java.time.temporal.ChronoField.ALIGNED_DAY_OF_WEEK_IN_YEAR;
@@ -100,9 +102,6 @@ import static java.time.temporal.ChronoUnit.MINUTES;
 import static java.time.temporal.ChronoUnit.MONTHS;
 import static java.time.temporal.ChronoUnit.NANOS;
 import static java.time.temporal.ChronoUnit.SECONDS;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.time.Clock;
 import java.time.DateTimeException;
@@ -242,7 +241,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
             test = OffsetDateTime.now();
             diff = Math.abs(test.toLocalTime().toNanoOfDay() - expected.toLocalTime().toNanoOfDay());
         }
-        assertTrue(diff < DELTA);
+        Assertions.assertTrue(diff < DELTA);
     }
 
     //-----------------------------------------------------------------------
@@ -254,14 +253,14 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
             Instant instant = Instant.ofEpochSecond(i).plusNanos(123456789L);
             Clock clock = Clock.fixed(instant, ZoneOffset.UTC);
             OffsetDateTime test = OffsetDateTime.now(clock);
-            assertEquals(test.getYear(), 1970);
-            assertEquals(test.getMonth(), Month.JANUARY);
-            assertEquals(test.getDayOfMonth(), (i < 24 * 60 * 60 ? 1 : 2));
-            assertEquals(test.getHour(), (i / (60 * 60)) % 24);
-            assertEquals(test.getMinute(), (i / 60) % 60);
-            assertEquals(test.getSecond(), i % 60);
-            assertEquals(test.getNano(), 123456789);
-            assertEquals(test.getOffset(), ZoneOffset.UTC);
+            ValueAssertions.assertValueEquals(test.getYear(), 1970);
+            ValueAssertions.assertValueEquals(test.getMonth(), Month.JANUARY);
+            ValueAssertions.assertValueEquals(test.getDayOfMonth(), (i < 24 * 60 * 60 ? 1 : 2));
+            ValueAssertions.assertValueEquals(test.getHour(), (i / (60 * 60)) % 24);
+            ValueAssertions.assertValueEquals(test.getMinute(), (i / 60) % 60);
+            ValueAssertions.assertValueEquals(test.getSecond(), i % 60);
+            ValueAssertions.assertValueEquals(test.getNano(), 123456789);
+            ValueAssertions.assertValueEquals(test.getOffset(), ZoneOffset.UTC);
         }
     }
 
@@ -271,14 +270,14 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
             Instant instant = Instant.ofEpochSecond(i).plusNanos(123456789L);
             Clock clock = Clock.fixed(instant.minusSeconds(OFFSET_PONE.getTotalSeconds()), OFFSET_PONE);
             OffsetDateTime test = OffsetDateTime.now(clock);
-            assertEquals(test.getYear(), 1970);
-            assertEquals(test.getMonth(), Month.JANUARY);
-            assertEquals(test.getDayOfMonth(), (i < 24 * 60 * 60) ? 1 : 2);
-            assertEquals(test.getHour(), (i / (60 * 60)) % 24);
-            assertEquals(test.getMinute(), (i / 60) % 60);
-            assertEquals(test.getSecond(), i % 60);
-            assertEquals(test.getNano(), 123456789);
-            assertEquals(test.getOffset(), OFFSET_PONE);
+            ValueAssertions.assertValueEquals(test.getYear(), 1970);
+            ValueAssertions.assertValueEquals(test.getMonth(), Month.JANUARY);
+            ValueAssertions.assertValueEquals(test.getDayOfMonth(), (i < 24 * 60 * 60) ? 1 : 2);
+            ValueAssertions.assertValueEquals(test.getHour(), (i / (60 * 60)) % 24);
+            ValueAssertions.assertValueEquals(test.getMinute(), (i / 60) % 60);
+            ValueAssertions.assertValueEquals(test.getSecond(), i % 60);
+            ValueAssertions.assertValueEquals(test.getNano(), 123456789);
+            ValueAssertions.assertValueEquals(test.getOffset(), OFFSET_PONE);
         }
     }
 
@@ -289,12 +288,12 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
             Instant instant = Instant.ofEpochSecond(i).plusNanos(123456789L);
             Clock clock = Clock.fixed(instant, ZoneOffset.UTC);
             OffsetDateTime test = OffsetDateTime.now(clock);
-            assertEquals(test.getYear(), 1969);
-            assertEquals(test.getMonth(), Month.DECEMBER);
-            assertEquals(test.getDayOfMonth(), 31);
+            ValueAssertions.assertValueEquals(test.getYear(), 1969);
+            ValueAssertions.assertValueEquals(test.getMonth(), Month.DECEMBER);
+            ValueAssertions.assertValueEquals(test.getDayOfMonth(), 31);
             expected = expected.minusSeconds(1);
-            assertEquals(test.toLocalTime(), expected);
-            assertEquals(test.getOffset(), ZoneOffset.UTC);
+            ValueAssertions.assertValueEquals(test.toLocalTime(), expected);
+            ValueAssertions.assertValueEquals(test.getOffset(), ZoneOffset.UTC);
         }
     }
 
@@ -305,41 +304,41 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
             ZoneOffset offset = ZoneOffset.ofHours(i);
             Clock clock = Clock.fixed(base.toInstant(), offset);
             OffsetDateTime test = OffsetDateTime.now(clock);
-            assertEquals(test.getHour(), (12 + i) % 24);
-            assertEquals(test.getMinute(), 0);
-            assertEquals(test.getSecond(), 0);
-            assertEquals(test.getNano(), 0);
-            assertEquals(test.getOffset(), offset);
+            ValueAssertions.assertValueEquals(test.getHour(), (12 + i) % 24);
+            ValueAssertions.assertValueEquals(test.getMinute(), 0);
+            ValueAssertions.assertValueEquals(test.getSecond(), 0);
+            ValueAssertions.assertValueEquals(test.getNano(), 0);
+            ValueAssertions.assertValueEquals(test.getOffset(), offset);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void now_Clock_nullZoneId() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime.now((ZoneId) null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void now_Clock_nullClock() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime.now((Clock) null);
         });
     }
 
     //-----------------------------------------------------------------------
     private void check(OffsetDateTime test, int y, int mo, int d, int h, int m, int s, int n, ZoneOffset offset) {
-        assertEquals(test.getYear(), y);
-        assertEquals(test.getMonth().getValue(), mo);
-        assertEquals(test.getDayOfMonth(), d);
-        assertEquals(test.getHour(), h);
-        assertEquals(test.getMinute(), m);
-        assertEquals(test.getSecond(), s);
-        assertEquals(test.getNano(), n);
-        assertEquals(test.getOffset(), offset);
-        assertEquals(test, test);
-        assertEquals(test.hashCode(), test.hashCode());
-        assertEquals(OffsetDateTime.of(LocalDateTime.of(y, mo, d, h, m, s, n), offset), test);
+        ValueAssertions.assertValueEquals(test.getYear(), y);
+        ValueAssertions.assertValueEquals(test.getMonth().getValue(), mo);
+        ValueAssertions.assertValueEquals(test.getDayOfMonth(), d);
+        ValueAssertions.assertValueEquals(test.getHour(), h);
+        ValueAssertions.assertValueEquals(test.getMinute(), m);
+        ValueAssertions.assertValueEquals(test.getSecond(), s);
+        ValueAssertions.assertValueEquals(test.getNano(), n);
+        ValueAssertions.assertValueEquals(test.getOffset(), offset);
+        ValueAssertions.assertValueEquals(test, test);
+        ValueAssertions.assertValueEquals(test.hashCode(), test.hashCode());
+        ValueAssertions.assertValueEquals(OffsetDateTime.of(LocalDateTime.of(y, mo, d, h, m, s, n), offset), test);
     }
 
     //-----------------------------------------------------------------------
@@ -362,7 +361,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void factory_of_LocalDateLocalTimeZoneOffset_nullLocalDate() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             LocalTime time = LocalTime.of(11, 30, 10, 500);
             OffsetDateTime.of((LocalDate) null, time, OFFSET_PONE);
         });
@@ -370,7 +369,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void factory_of_LocalDateLocalTimeZoneOffset_nullLocalTime() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             LocalDate date = LocalDate.of(2008, 6, 30);
             OffsetDateTime.of(date, (LocalTime) null, OFFSET_PONE);
         });
@@ -378,7 +377,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void factory_of_LocalDateLocalTimeZoneOffset_nullOffset() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             LocalDate date = LocalDate.of(2008, 6, 30);
             LocalTime time = LocalTime.of(11, 30, 10, 500);
             OffsetDateTime.of(date, time, (ZoneOffset) null);
@@ -395,14 +394,14 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void factory_of_LocalDateTimeZoneOffset_nullProvider() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime.of((LocalDateTime) null, OFFSET_PONE);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_of_LocalDateTimeZoneOffset_nullOffset() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             LocalDateTime dt = LocalDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30, 10, 500));
             OffsetDateTime.of(dt, (ZoneOffset) null);
         });
@@ -413,21 +412,21 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_factory_CalendricalObject() {
-        assertEquals(OffsetDateTime.from(
+        ValueAssertions.assertValueEquals(OffsetDateTime.from(
                 OffsetDateTime.of(LocalDate.of(2007, 7, 15), LocalTime.of(17, 30), OFFSET_PONE)),
                 OffsetDateTime.of(LocalDate.of(2007, 7, 15), LocalTime.of(17, 30), OFFSET_PONE));
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_CalendricalObject_invalid_noDerive() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             OffsetDateTime.from(LocalTime.of(12, 30));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_Calendricals_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime.from((TemporalAccessor) null);
         });
     }
@@ -439,33 +438,33 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleToString")
     public void test_parse(int y, int month, int d, int h, int m, int s, int n, String offsetId, String text) {
         OffsetDateTime t = OffsetDateTime.parse(text);
-        assertEquals(t.getYear(), y);
-        assertEquals(t.getMonth().getValue(), month);
-        assertEquals(t.getDayOfMonth(), d);
-        assertEquals(t.getHour(), h);
-        assertEquals(t.getMinute(), m);
-        assertEquals(t.getSecond(), s);
-        assertEquals(t.getNano(), n);
-        assertEquals(t.getOffset().getId(), offsetId);
+        ValueAssertions.assertValueEquals(t.getYear(), y);
+        ValueAssertions.assertValueEquals(t.getMonth().getValue(), month);
+        ValueAssertions.assertValueEquals(t.getDayOfMonth(), d);
+        ValueAssertions.assertValueEquals(t.getHour(), h);
+        ValueAssertions.assertValueEquals(t.getMinute(), m);
+        ValueAssertions.assertValueEquals(t.getSecond(), s);
+        ValueAssertions.assertValueEquals(t.getNano(), n);
+        ValueAssertions.assertValueEquals(t.getOffset().getId(), offsetId);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_illegalValue() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             OffsetDateTime.parse("2008-06-32T11:15+01:00");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_invalidValue() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             OffsetDateTime.parse("2008-06-31T11:15+01:00");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_nullText() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime.parse((String) null);
         });
     }
@@ -477,12 +476,12 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void factory_parse_formatter() {
         DateTimeFormatter f = DateTimeFormatter.ofPattern("y M d H m s XXX");
         OffsetDateTime test = OffsetDateTime.parse("2010 12 3 11 30 0 +01:00", f);
-        assertEquals(test, OffsetDateTime.of(LocalDate.of(2010, 12, 3), LocalTime.of(11, 30), ZoneOffset.ofHours(1)));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(LocalDate.of(2010, 12, 3), LocalTime.of(11, 30), ZoneOffset.ofHours(1)));
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_formatter_nullText() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter f = DateTimeFormatter.ofPattern("y M d H m s");
             OffsetDateTime.parse((String) null, f);
         });
@@ -490,7 +489,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void factory_parse_formatter_nullFormatter() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime.parse("ANY", null);
         });
     }
@@ -498,14 +497,14 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void constructor_nullTime() throws Throwable  {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime.of(null, OFFSET_PONE);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void constructor_nullOffset() throws Throwable  {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime.of(LocalDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30)), null);
         });
     }
@@ -531,19 +530,19 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
         LocalDateTime localDateTime = LocalDateTime.of(localDate, localTime);
         OffsetDateTime a = OffsetDateTime.of(localDateTime, offset);
 
-        assertEquals(a.getYear(), localDate.getYear());
-        assertEquals(a.getMonth(), localDate.getMonth());
-        assertEquals(a.getDayOfMonth(), localDate.getDayOfMonth());
-        assertEquals(a.getDayOfYear(), localDate.getDayOfYear());
-        assertEquals(a.getDayOfWeek(), localDate.getDayOfWeek());
+        ValueAssertions.assertValueEquals(a.getYear(), localDate.getYear());
+        ValueAssertions.assertValueEquals(a.getMonth(), localDate.getMonth());
+        ValueAssertions.assertValueEquals(a.getDayOfMonth(), localDate.getDayOfMonth());
+        ValueAssertions.assertValueEquals(a.getDayOfYear(), localDate.getDayOfYear());
+        ValueAssertions.assertValueEquals(a.getDayOfWeek(), localDate.getDayOfWeek());
 
-        assertEquals(a.getHour(), localDateTime.getHour());
-        assertEquals(a.getMinute(), localDateTime.getMinute());
-        assertEquals(a.getSecond(), localDateTime.getSecond());
-        assertEquals(a.getNano(), localDateTime.getNano());
+        ValueAssertions.assertValueEquals(a.getHour(), localDateTime.getHour());
+        ValueAssertions.assertValueEquals(a.getMinute(), localDateTime.getMinute());
+        ValueAssertions.assertValueEquals(a.getSecond(), localDateTime.getSecond());
+        ValueAssertions.assertValueEquals(a.getNano(), localDateTime.getNano());
 
-        assertEquals(a.toOffsetTime(), OffsetTime.of(localTime, offset));
-        assertEquals(a.toString(), localDateTime.toString() + offset.toString());
+        ValueAssertions.assertValueEquals(a.toOffsetTime(), OffsetTime.of(localTime, offset));
+        ValueAssertions.assertValueEquals(a.toString(), localDateTime.toString() + offset.toString());
     }
 
     //-----------------------------------------------------------------------
@@ -551,37 +550,37 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_isSupported_TemporalField() {
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported((TemporalField) null), false);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.NANO_OF_SECOND), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.NANO_OF_DAY), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.MICRO_OF_SECOND), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.MICRO_OF_DAY), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.MILLI_OF_SECOND), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.MILLI_OF_DAY), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.SECOND_OF_MINUTE), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.SECOND_OF_DAY), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.MINUTE_OF_HOUR), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.MINUTE_OF_DAY), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.HOUR_OF_AMPM), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.CLOCK_HOUR_OF_AMPM), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.HOUR_OF_DAY), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.CLOCK_HOUR_OF_DAY), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.AMPM_OF_DAY), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.DAY_OF_WEEK), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_YEAR), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.DAY_OF_MONTH), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.DAY_OF_YEAR), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.EPOCH_DAY), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.ALIGNED_WEEK_OF_MONTH), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.ALIGNED_WEEK_OF_YEAR), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.MONTH_OF_YEAR), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.PROLEPTIC_MONTH), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.YEAR), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.YEAR_OF_ERA), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.ERA), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.INSTANT_SECONDS), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.OFFSET_SECONDS), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported((TemporalField) null), false);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.NANO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.NANO_OF_DAY), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.MICRO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.MICRO_OF_DAY), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.MILLI_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.MILLI_OF_DAY), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.SECOND_OF_MINUTE), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.SECOND_OF_DAY), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.MINUTE_OF_HOUR), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.MINUTE_OF_DAY), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.HOUR_OF_AMPM), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.CLOCK_HOUR_OF_AMPM), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.HOUR_OF_DAY), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.CLOCK_HOUR_OF_DAY), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.AMPM_OF_DAY), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.DAY_OF_WEEK), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_YEAR), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.DAY_OF_MONTH), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.DAY_OF_YEAR), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.EPOCH_DAY), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.ALIGNED_WEEK_OF_MONTH), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.ALIGNED_WEEK_OF_YEAR), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.MONTH_OF_YEAR), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.PROLEPTIC_MONTH), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.YEAR), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.YEAR_OF_ERA), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.ERA), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.INSTANT_SECONDS), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoField.OFFSET_SECONDS), true);
     }
 
     //-----------------------------------------------------------------------
@@ -589,23 +588,23 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_isSupported_TemporalUnit() {
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported((TemporalUnit) null), false);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.NANOS), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.MICROS), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.MILLIS), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.SECONDS), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.MINUTES), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.HOURS), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.HALF_DAYS), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.DAYS), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.WEEKS), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.MONTHS), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.YEARS), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.DECADES), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.CENTURIES), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.MILLENNIA), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.ERAS), true);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.FOREVER), false);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported((TemporalUnit) null), false);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.NANOS), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.MICROS), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.MILLIS), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.SECONDS), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.MINUTES), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.HOURS), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.HALF_DAYS), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.DAYS), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.WEEKS), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.MONTHS), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.YEARS), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.DECADES), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.CENTURIES), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.MILLENNIA), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.ERAS), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.isSupported(ChronoUnit.FOREVER), false);
     }
 
     //-----------------------------------------------------------------------
@@ -614,40 +613,40 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_get_TemporalField() {
         OffsetDateTime test = OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(12, 30, 40, 987654321), OFFSET_PONE);
-        assertEquals(test.get(ChronoField.YEAR), 2008);
-        assertEquals(test.get(ChronoField.MONTH_OF_YEAR), 6);
-        assertEquals(test.get(ChronoField.DAY_OF_MONTH), 30);
-        assertEquals(test.get(ChronoField.DAY_OF_WEEK), 1);
-        assertEquals(test.get(ChronoField.DAY_OF_YEAR), 182);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.YEAR), 2008);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.MONTH_OF_YEAR), 6);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.DAY_OF_MONTH), 30);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.DAY_OF_WEEK), 1);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.DAY_OF_YEAR), 182);
 
-        assertEquals(test.get(ChronoField.HOUR_OF_DAY), 12);
-        assertEquals(test.get(ChronoField.MINUTE_OF_HOUR), 30);
-        assertEquals(test.get(ChronoField.SECOND_OF_MINUTE), 40);
-        assertEquals(test.get(ChronoField.NANO_OF_SECOND), 987654321);
-        assertEquals(test.get(ChronoField.HOUR_OF_AMPM), 0);
-        assertEquals(test.get(ChronoField.AMPM_OF_DAY), 1);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.HOUR_OF_DAY), 12);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.MINUTE_OF_HOUR), 30);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.SECOND_OF_MINUTE), 40);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.NANO_OF_SECOND), 987654321);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.HOUR_OF_AMPM), 0);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.AMPM_OF_DAY), 1);
 
-        assertEquals(test.get(ChronoField.OFFSET_SECONDS), 3600);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.OFFSET_SECONDS), 3600);
     }
 
     @org.junit.jupiter.api.Test
     public void test_getLong_TemporalField() {
         OffsetDateTime test = OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(12, 30, 40, 987654321), OFFSET_PONE);
-        assertEquals(test.getLong(ChronoField.YEAR), 2008);
-        assertEquals(test.getLong(ChronoField.MONTH_OF_YEAR), 6);
-        assertEquals(test.getLong(ChronoField.DAY_OF_MONTH), 30);
-        assertEquals(test.getLong(ChronoField.DAY_OF_WEEK), 1);
-        assertEquals(test.getLong(ChronoField.DAY_OF_YEAR), 182);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.YEAR), 2008);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.MONTH_OF_YEAR), 6);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.DAY_OF_MONTH), 30);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.DAY_OF_WEEK), 1);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.DAY_OF_YEAR), 182);
 
-        assertEquals(test.getLong(ChronoField.HOUR_OF_DAY), 12);
-        assertEquals(test.getLong(ChronoField.MINUTE_OF_HOUR), 30);
-        assertEquals(test.getLong(ChronoField.SECOND_OF_MINUTE), 40);
-        assertEquals(test.getLong(ChronoField.NANO_OF_SECOND), 987654321);
-        assertEquals(test.getLong(ChronoField.HOUR_OF_AMPM), 0);
-        assertEquals(test.getLong(ChronoField.AMPM_OF_DAY), 1);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.HOUR_OF_DAY), 12);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.MINUTE_OF_HOUR), 30);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.SECOND_OF_MINUTE), 40);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.NANO_OF_SECOND), 987654321);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.HOUR_OF_AMPM), 0);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.AMPM_OF_DAY), 1);
 
-        assertEquals(test.getLong(ChronoField.INSTANT_SECONDS), test.toEpochSecond());
-        assertEquals(test.getLong(ChronoField.OFFSET_SECONDS), 3600);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.INSTANT_SECONDS), test.toEpochSecond());
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.OFFSET_SECONDS), 3600);
     }
 
     //-----------------------------------------------------------------------
@@ -669,18 +668,18 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_query")
     public <T> void test_query(TemporalAccessor temporal, TemporalQuery<T> query, T expected) {
-        assertEquals(temporal.query(query), expected);
+        ValueAssertions.assertValueEquals(temporal.query(query), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_query")
     public <T> void test_queryFrom(TemporalAccessor temporal, TemporalQuery<T> query, T expected) {
-        assertEquals(query.queryFrom(temporal), expected);
+        ValueAssertions.assertValueEquals(query.queryFrom(temporal), expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_query_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_2008_6_30_11_30_59_000000500.query(null);
         });
     }
@@ -715,13 +714,13 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_adjustInto(OffsetDateTime test, Temporal temporal, Temporal expected, Class<?> expectedEx) {
         if (expectedEx == null) {
             Temporal result = test.adjustInto(temporal);
-            assertEquals(result, expected);
+            ValueAssertions.assertValueEquals(result, expected);
         } else {
             try {
                 Temporal result = test.adjustInto(temporal);
-                fail();
+                Assertions.fail();
             } catch (Exception ex) {
-                assertTrue(expectedEx.isInstance(ex));
+                Assertions.assertTrue(expectedEx.isInstance(ex));
             }
         }
     }
@@ -738,61 +737,61 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
                 return sample;
             }
         };
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.with(adjuster), sample);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.with(adjuster), sample);
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_adjustment_LocalDate() {
         OffsetDateTime test = TEST_2008_6_30_11_30_59_000000500.with(LocalDate.of(2012, 9, 3));
-        assertEquals(test, OffsetDateTime.of(LocalDate.of(2012, 9, 3), LocalTime.of(11, 30, 59, 500), OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(LocalDate.of(2012, 9, 3), LocalTime.of(11, 30, 59, 500), OFFSET_PONE));
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_adjustment_LocalTime() {
         OffsetDateTime test = TEST_2008_6_30_11_30_59_000000500.with(LocalTime.of(19, 15));
-        assertEquals(test, OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(19, 15), OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(19, 15), OFFSET_PONE));
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_adjustment_LocalDateTime() {
         OffsetDateTime test = TEST_2008_6_30_11_30_59_000000500.with(LocalDateTime.of(LocalDate.of(2012, 9, 3), LocalTime.of(19, 15)));
-        assertEquals(test, OffsetDateTime.of(LocalDate.of(2012, 9, 3), LocalTime.of(19, 15), OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(LocalDate.of(2012, 9, 3), LocalTime.of(19, 15), OFFSET_PONE));
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_adjustment_OffsetTime() {
         OffsetDateTime test = TEST_2008_6_30_11_30_59_000000500.with(OffsetTime.of(LocalTime.of(19, 15), OFFSET_PTWO));
-        assertEquals(test, OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(19, 15), OFFSET_PTWO));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(19, 15), OFFSET_PTWO));
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_adjustment_OffsetDateTime() {
         OffsetDateTime test = TEST_2008_6_30_11_30_59_000000500.with(OffsetDateTime.of(LocalDate.of(2012, 9, 3), LocalTime.of(19, 15), OFFSET_PTWO));
-        assertEquals(test, OffsetDateTime.of(LocalDate.of(2012, 9, 3), LocalTime.of(19, 15), OFFSET_PTWO));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(LocalDate.of(2012, 9, 3), LocalTime.of(19, 15), OFFSET_PTWO));
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_adjustment_Month() {
         OffsetDateTime test = TEST_2008_6_30_11_30_59_000000500.with(DECEMBER);
-        assertEquals(test, OffsetDateTime.of(LocalDate.of(2008, 12, 30),LocalTime.of(11, 30, 59, 500), OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(LocalDate.of(2008, 12, 30),LocalTime.of(11, 30, 59, 500), OFFSET_PONE));
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_adjustment_ZoneOffset() {
         OffsetDateTime test = TEST_2008_6_30_11_30_59_000000500.with(OFFSET_PTWO);
-        assertEquals(test, OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30, 59, 500), OFFSET_PTWO));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30, 59, 500), OFFSET_PTWO));
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_adjustment_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_2008_6_30_11_30_59_000000500.with((TemporalAdjuster) null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_withOffsetSameLocal_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime base = OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30, 59), OFFSET_PONE);
             base.withOffsetSameLocal(null);
         });
@@ -806,12 +805,12 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
         OffsetDateTime base = OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30, 59), OFFSET_PONE);
         OffsetDateTime test = base.withOffsetSameInstant(OFFSET_PTWO);
         OffsetDateTime expected = OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(12, 30, 59), OFFSET_PTWO);
-        assertEquals(test, expected);
+        ValueAssertions.assertValueEquals(test, expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withOffsetSameInstant_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime base = OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30, 59), OFFSET_PONE);
             base.withOffsetSameInstant(null);
         });
@@ -839,7 +838,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_withFieldLong")
     public void test_with_fieldLong(OffsetDateTime base, TemporalField setField, long setValue, OffsetDateTime expected) {
-        assertEquals(base.with(setField, setValue), expected);
+        ValueAssertions.assertValueEquals(base.with(setField, setValue), expected);
     }
 
     //-----------------------------------------------------------------------
@@ -849,7 +848,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_withYear_normal() {
         OffsetDateTime base = OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30, 59), OFFSET_PONE);
         OffsetDateTime test = base.withYear(2007);
-        assertEquals(test, OffsetDateTime.of(LocalDate.of(2007, 6, 30), LocalTime.of(11, 30, 59), OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(LocalDate.of(2007, 6, 30), LocalTime.of(11, 30, 59), OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -859,7 +858,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_withMonth_normal() {
         OffsetDateTime base = OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30, 59), OFFSET_PONE);
         OffsetDateTime test = base.withMonth(1);
-        assertEquals(test, OffsetDateTime.of(LocalDate.of(2008, 1, 30), LocalTime.of(11, 30, 59), OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(LocalDate.of(2008, 1, 30), LocalTime.of(11, 30, 59), OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -869,7 +868,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_withDayOfMonth_normal() {
         OffsetDateTime base = OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30, 59), OFFSET_PONE);
         OffsetDateTime test = base.withDayOfMonth(15);
-        assertEquals(test, OffsetDateTime.of(LocalDate.of(2008, 6, 15), LocalTime.of(11, 30, 59), OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(LocalDate.of(2008, 6, 15), LocalTime.of(11, 30, 59), OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -878,19 +877,19 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_withDayOfYear_normal() {
         OffsetDateTime t = TEST_2008_6_30_11_30_59_000000500.withDayOfYear(33);
-        assertEquals(t, OffsetDateTime.of(LocalDate.of(2008, 2, 2), LocalTime.of(11, 30, 59, 500), OFFSET_PONE));
+        ValueAssertions.assertValueEquals(t, OffsetDateTime.of(LocalDate.of(2008, 2, 2), LocalTime.of(11, 30, 59, 500), OFFSET_PONE));
     }
 
     @org.junit.jupiter.api.Test
     public void test_withDayOfYear_illegal() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             TEST_2008_6_30_11_30_59_000000500.withDayOfYear(367);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_withDayOfYear_invalid() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             OffsetDateTime.of(LocalDate.of(2007, 2, 2), LocalTime.of(11, 30), OFFSET_PONE).withDayOfYear(366);
         });
     }
@@ -902,7 +901,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_withHour_normal() {
         OffsetDateTime base = OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30, 59), OFFSET_PONE);
         OffsetDateTime test = base.withHour(15);
-        assertEquals(test, OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(15, 30, 59), OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(15, 30, 59), OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -912,7 +911,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_withMinute_normal() {
         OffsetDateTime base = OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30, 59), OFFSET_PONE);
         OffsetDateTime test = base.withMinute(15);
-        assertEquals(test, OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 15, 59), OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 15, 59), OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -922,7 +921,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_withSecond_normal() {
         OffsetDateTime base = OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30, 59), OFFSET_PONE);
         OffsetDateTime test = base.withSecond(15);
-        assertEquals(test, OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30, 15), OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30, 15), OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -932,7 +931,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_withNanoOfSecond_normal() {
         OffsetDateTime base = OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30, 59, 1), OFFSET_PONE);
         OffsetDateTime test = base.withNano(15);
-        assertEquals(test, OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30, 59, 15), OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(LocalDate.of(2008, 6, 30), LocalTime.of(11, 30, 59, 15), OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -940,14 +939,14 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_truncatedTo_normal() {
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.truncatedTo(NANOS), TEST_2008_6_30_11_30_59_000000500);
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.truncatedTo(SECONDS), TEST_2008_6_30_11_30_59_000000500.withNano(0));
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.truncatedTo(DAYS), TEST_2008_6_30_11_30_59_000000500.with(LocalTime.MIDNIGHT));
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.truncatedTo(NANOS), TEST_2008_6_30_11_30_59_000000500);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.truncatedTo(SECONDS), TEST_2008_6_30_11_30_59_000000500.withNano(0));
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.truncatedTo(DAYS), TEST_2008_6_30_11_30_59_000000500.with(LocalTime.MIDNIGHT));
     }
 
     @org.junit.jupiter.api.Test
     public void test_truncatedTo_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_2008_6_30_11_30_59_000000500.truncatedTo(null);
         });
     }
@@ -959,7 +958,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_plus_Period() {
         MockSimplePeriod period = MockSimplePeriod.of(7, ChronoUnit.MONTHS);
         OffsetDateTime t = TEST_2008_6_30_11_30_59_000000500.plus(period);
-        assertEquals(t, OffsetDateTime.of(2009, 1, 30, 11, 30, 59, 500, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(t, OffsetDateTime.of(2009, 1, 30, 11, 30, 59, 500, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -969,18 +968,18 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_plus_Duration() {
         Duration dur = Duration.ofSeconds(62, 3);
         OffsetDateTime t = TEST_2008_6_30_11_30_59_000000500.plus(dur);
-        assertEquals(t, OffsetDateTime.of(2008, 6, 30, 11, 32, 1, 503, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(t, OffsetDateTime.of(2008, 6, 30, 11, 32, 1, 503, OFFSET_PONE));
     }
 
     @org.junit.jupiter.api.Test
     public void test_plus_Duration_zero() {
         OffsetDateTime t = TEST_2008_6_30_11_30_59_000000500.plus(Duration.ZERO);
-        assertEquals(t, TEST_2008_6_30_11_30_59_000000500);
+        ValueAssertions.assertValueEquals(t, TEST_2008_6_30_11_30_59_000000500);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plus_Duration_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_2008_6_30_11_30_59_000000500.plus((Duration) null);
         });
     }
@@ -992,7 +991,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_plusYears() {
         OffsetDateTime base = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
         OffsetDateTime test = base.plusYears(1);
-        assertEquals(test, OffsetDateTime.of(2009, 6, 30, 11, 30, 59, 0, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(2009, 6, 30, 11, 30, 59, 0, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -1002,7 +1001,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_plusMonths() {
         OffsetDateTime base = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
         OffsetDateTime test = base.plusMonths(1);
-        assertEquals(test, OffsetDateTime.of(2008, 7, 30, 11, 30, 59, 0, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(2008, 7, 30, 11, 30, 59, 0, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -1012,7 +1011,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_plusWeeks() {
         OffsetDateTime base = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
         OffsetDateTime test = base.plusWeeks(1);
-        assertEquals(test, OffsetDateTime.of(2008, 7, 7, 11, 30, 59, 0, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(2008, 7, 7, 11, 30, 59, 0, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -1022,7 +1021,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_plusDays() {
         OffsetDateTime base = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
         OffsetDateTime test = base.plusDays(1);
-        assertEquals(test, OffsetDateTime.of(2008, 7, 1, 11, 30, 59, 0, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(2008, 7, 1, 11, 30, 59, 0, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -1032,7 +1031,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_plusHours() {
         OffsetDateTime base = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
         OffsetDateTime test = base.plusHours(13);
-        assertEquals(test, OffsetDateTime.of(2008, 7, 1, 0, 30, 59, 0, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(2008, 7, 1, 0, 30, 59, 0, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -1042,7 +1041,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_plusMinutes() {
         OffsetDateTime base = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
         OffsetDateTime test = base.plusMinutes(30);
-        assertEquals(test, OffsetDateTime.of(2008, 6, 30, 12, 0, 59, 0, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(2008, 6, 30, 12, 0, 59, 0, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -1052,7 +1051,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_plusSeconds() {
         OffsetDateTime base = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
         OffsetDateTime test = base.plusSeconds(1);
-        assertEquals(test, OffsetDateTime.of(2008, 6, 30, 11, 31, 0, 0, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(2008, 6, 30, 11, 31, 0, 0, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -1062,7 +1061,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_plusNanos() {
         OffsetDateTime base = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
         OffsetDateTime test = base.plusNanos(1);
-        assertEquals(test, OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 1, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 1, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -1072,7 +1071,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_minus_Period() {
         MockSimplePeriod period = MockSimplePeriod.of(7, ChronoUnit.MONTHS);
         OffsetDateTime t = TEST_2008_6_30_11_30_59_000000500.minus(period);
-        assertEquals(t, OffsetDateTime.of(2007, 11, 30, 11, 30, 59, 500, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(t, OffsetDateTime.of(2007, 11, 30, 11, 30, 59, 500, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -1082,18 +1081,18 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_minus_Duration() {
         Duration dur = Duration.ofSeconds(62, 3);
         OffsetDateTime t = TEST_2008_6_30_11_30_59_000000500.minus(dur);
-        assertEquals(t, OffsetDateTime.of(2008, 6, 30, 11, 29, 57, 497, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(t, OffsetDateTime.of(2008, 6, 30, 11, 29, 57, 497, OFFSET_PONE));
     }
 
     @org.junit.jupiter.api.Test
     public void test_minus_Duration_zero() {
         OffsetDateTime t = TEST_2008_6_30_11_30_59_000000500.minus(Duration.ZERO);
-        assertEquals(t, TEST_2008_6_30_11_30_59_000000500);
+        ValueAssertions.assertValueEquals(t, TEST_2008_6_30_11_30_59_000000500);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minus_Duration_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_2008_6_30_11_30_59_000000500.minus((Duration) null);
         });
     }
@@ -1105,7 +1104,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_minusYears() {
         OffsetDateTime base = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
         OffsetDateTime test = base.minusYears(1);
-        assertEquals(test, OffsetDateTime.of(2007, 6, 30, 11, 30, 59, 0, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(2007, 6, 30, 11, 30, 59, 0, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -1115,7 +1114,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_minusMonths() {
         OffsetDateTime base = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
         OffsetDateTime test = base.minusMonths(1);
-        assertEquals(test, OffsetDateTime.of(2008, 5, 30, 11, 30, 59, 0, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(2008, 5, 30, 11, 30, 59, 0, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -1125,7 +1124,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_minusWeeks() {
         OffsetDateTime base = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
         OffsetDateTime test = base.minusWeeks(1);
-        assertEquals(test, OffsetDateTime.of(2008, 6, 23, 11, 30, 59, 0, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(2008, 6, 23, 11, 30, 59, 0, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -1135,7 +1134,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_minusDays() {
         OffsetDateTime base = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
         OffsetDateTime test = base.minusDays(1);
-        assertEquals(test, OffsetDateTime.of(2008, 6, 29, 11, 30, 59, 0, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(2008, 6, 29, 11, 30, 59, 0, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -1145,7 +1144,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_minusHours() {
         OffsetDateTime base = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
         OffsetDateTime test = base.minusHours(13);
-        assertEquals(test, OffsetDateTime.of(2008, 6, 29, 22, 30, 59, 0, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(2008, 6, 29, 22, 30, 59, 0, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -1155,7 +1154,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_minusMinutes() {
         OffsetDateTime base = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
         OffsetDateTime test = base.minusMinutes(30);
-        assertEquals(test, OffsetDateTime.of(2008, 6, 30, 11, 0, 59, 0, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(2008, 6, 30, 11, 0, 59, 0, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -1165,7 +1164,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_minusSeconds() {
         OffsetDateTime base = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
         OffsetDateTime test = base.minusSeconds(1);
-        assertEquals(test, OffsetDateTime.of(2008, 6, 30, 11, 30, 58, 0, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(2008, 6, 30, 11, 30, 58, 0, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -1175,7 +1174,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_minusNanos() {
         OffsetDateTime base = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
         OffsetDateTime test = base.minusNanos(1);
-        assertEquals(test, OffsetDateTime.of(2008, 6, 30, 11, 30, 58, 999999999, OFFSET_PONE));
+        ValueAssertions.assertValueEquals(test, OffsetDateTime.of(2008, 6, 30, 11, 30, 58, 999999999, OFFSET_PONE));
     }
 
     //-----------------------------------------------------------------------
@@ -1212,33 +1211,33 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("data_untilUnit")
     public void test_until_TemporalUnit(OffsetDateTime odt1, OffsetDateTime odt2, TemporalUnit unit, long expected) {
         long amount = odt1.until(odt2, unit);
-        assertEquals(amount, expected);
+        ValueAssertions.assertValueEquals(amount, expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_untilUnit")
     public void test_until_TemporalUnit_negated(OffsetDateTime odt1, OffsetDateTime odt2, TemporalUnit unit, long expected) {
         long amount = odt2.until(odt1, unit);
-        assertEquals(amount, -expected);
+        ValueAssertions.assertValueEquals(amount, -expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_untilUnit")
     public void test_until_TemporalUnit_between(OffsetDateTime odt1, OffsetDateTime odt2, TemporalUnit unit, long expected) {
         long amount = unit.between(odt1, odt2);
-        assertEquals(amount, expected);
+        ValueAssertions.assertValueEquals(amount, expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_until_convertedType() {
         OffsetDateTime odt = OffsetDateTime.of(2010, 6, 30, 1, 1, 1, 0, OFFSET_PONE);
         ZonedDateTime zdt = odt.plusSeconds(3).toZonedDateTime();
-        assertEquals(odt.until(zdt, SECONDS), 3);
+        ValueAssertions.assertValueEquals(odt.until(zdt, SECONDS), 3);
     }
 
     @org.junit.jupiter.api.Test
     public void test_until_invalidType() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             OffsetDateTime odt = OffsetDateTime.of(2010, 6, 30, 1, 1, 1, 0, OFFSET_PONE);
             odt.until(Instant.ofEpochSecond(12), SECONDS);
         });
@@ -1246,7 +1245,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_until_invalidTemporalUnit() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             OffsetDateTime odt1 = OffsetDateTime.of(2010, 6, 30, 1, 1, 1, 0, OFFSET_PONE);
             OffsetDateTime odt2 = OffsetDateTime.of(2010, 6, 30, 2, 1, 1, 0, OFFSET_PONE);
             odt1.until(odt2, FOREVER);
@@ -1260,12 +1259,12 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_format_formatter() {
         DateTimeFormatter f = DateTimeFormatter.ofPattern("y M d H m s");
         String t = OffsetDateTime.of(2010, 12, 3, 11, 30, 0, 0, OFFSET_PONE).format(f);
-        assertEquals(t, "2010 12 3 11 30 0");
+        ValueAssertions.assertValueEquals(t, "2010 12 3 11 30 0");
     }
 
     @org.junit.jupiter.api.Test
     public void test_format_formatter_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime.of(2010, 12, 3, 11, 30, 0, 0, OFFSET_PONE).format(null);
         });
     }
@@ -1276,13 +1275,13 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_atZone() {
         OffsetDateTime t = OffsetDateTime.of(2008, 6, 30, 11, 30, 0, 0, OFFSET_MTWO);
-        assertEquals(t.atZoneSameInstant(ZONE_PARIS),
+        ValueAssertions.assertValueEquals(t.atZoneSameInstant(ZONE_PARIS),
                 ZonedDateTime.of(2008, 6, 30, 15, 30, 0, 0, ZONE_PARIS));
     }
 
     @org.junit.jupiter.api.Test
     public void test_atZone_nullTimeZone() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime t = OffsetDateTime.of(2008, 6, 30, 11, 30, 0, 0, OFFSET_PTWO);
             t.atZoneSameInstant((ZoneId) null);
         });
@@ -1294,36 +1293,36 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_atZoneSimilarLocal() {
         OffsetDateTime t = OffsetDateTime.of(2008, 6, 30, 11, 30, 0, 0, OFFSET_MTWO);
-        assertEquals(t.atZoneSimilarLocal(ZONE_PARIS),
+        ValueAssertions.assertValueEquals(t.atZoneSimilarLocal(ZONE_PARIS),
                 ZonedDateTime.of(2008, 6, 30, 11, 30, 0, 0, ZONE_PARIS));
     }
 
     @org.junit.jupiter.api.Test
     public void test_atZoneSimilarLocal_dstGap() {
         OffsetDateTime t = OffsetDateTime.of(2007, 4, 1, 0, 0, 0, 0, OFFSET_MTWO);
-        assertEquals(t.atZoneSimilarLocal(ZONE_GAZA),
+        ValueAssertions.assertValueEquals(t.atZoneSimilarLocal(ZONE_GAZA),
                 ZonedDateTime.of(2007, 4, 1, 1, 0, 0, 0, ZONE_GAZA));
     }
 
     @org.junit.jupiter.api.Test
     public void test_atZone_dstOverlapSummer() {
         OffsetDateTime t = OffsetDateTime.of(2007, 10, 28, 2, 30, 0, 0, OFFSET_PTWO);
-        assertEquals(t.atZoneSimilarLocal(ZONE_PARIS).toLocalDateTime(), t.toLocalDateTime());
-        assertEquals(t.atZoneSimilarLocal(ZONE_PARIS).getOffset(), OFFSET_PTWO);
-        assertEquals(t.atZoneSimilarLocal(ZONE_PARIS).getZone(), ZONE_PARIS);
+        ValueAssertions.assertValueEquals(t.atZoneSimilarLocal(ZONE_PARIS).toLocalDateTime(), t.toLocalDateTime());
+        ValueAssertions.assertValueEquals(t.atZoneSimilarLocal(ZONE_PARIS).getOffset(), OFFSET_PTWO);
+        ValueAssertions.assertValueEquals(t.atZoneSimilarLocal(ZONE_PARIS).getZone(), ZONE_PARIS);
     }
 
     @org.junit.jupiter.api.Test
     public void test_atZone_dstOverlapWinter() {
         OffsetDateTime t = OffsetDateTime.of(2007, 10, 28, 2, 30, 0, 0, OFFSET_PONE);
-        assertEquals(t.atZoneSimilarLocal(ZONE_PARIS).toLocalDateTime(), t.toLocalDateTime());
-        assertEquals(t.atZoneSimilarLocal(ZONE_PARIS).getOffset(), OFFSET_PONE);
-        assertEquals(t.atZoneSimilarLocal(ZONE_PARIS).getZone(), ZONE_PARIS);
+        ValueAssertions.assertValueEquals(t.atZoneSimilarLocal(ZONE_PARIS).toLocalDateTime(), t.toLocalDateTime());
+        ValueAssertions.assertValueEquals(t.atZoneSimilarLocal(ZONE_PARIS).getOffset(), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(t.atZoneSimilarLocal(ZONE_PARIS).getZone(), ZONE_PARIS);
     }
 
     @org.junit.jupiter.api.Test
     public void test_atZoneSimilarLocal_nullTimeZone() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime t = OffsetDateTime.of(2008, 6, 30, 11, 30, 0, 0, OFFSET_PTWO);
             t.atZoneSimilarLocal((ZoneId) null);
         });
@@ -1336,7 +1335,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_toEpochSecond_afterEpoch() {
         for (int i = 0; i < 100000; i++) {
             OffsetDateTime a = OffsetDateTime.of(1970, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC).plusSeconds(i);
-            assertEquals(a.toEpochSecond(), i);
+            ValueAssertions.assertValueEquals(a.toEpochSecond(), i);
         }
     }
 
@@ -1344,7 +1343,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_toEpochSecond_beforeEpoch() {
         for (int i = 0; i < 100000; i++) {
             OffsetDateTime a = OffsetDateTime.of(1970, 1, 1, 0, 0, 0, 0, ZoneOffset.UTC).minusSeconds(i);
-            assertEquals(a.toEpochSecond(), -i);
+            ValueAssertions.assertValueEquals(a.toEpochSecond(), -i);
         }
     }
 
@@ -1355,128 +1354,128 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_compareTo_timeMins() {
         OffsetDateTime a = OffsetDateTime.of(2008, 6, 30, 11, 29, 3, 0, OFFSET_PONE);
         OffsetDateTime b = OffsetDateTime.of(2008, 6, 30, 11, 30, 2, 0, OFFSET_PONE);  // a is before b due to time
-        assertEquals(a.compareTo(b) < 0, true);
-        assertEquals(b.compareTo(a) > 0, true);
-        assertEquals(a.compareTo(a) == 0, true);
-        assertEquals(b.compareTo(b) == 0, true);
-        assertEquals(a.toInstant().compareTo(b.toInstant()) < 0, true);
-        assertEquals(OffsetDateTime.timeLineOrder().compare(a, b) < 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(b) < 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(a) > 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(a) == 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(b) == 0, true);
+        ValueAssertions.assertValueEquals(a.toInstant().compareTo(b.toInstant()) < 0, true);
+        ValueAssertions.assertValueEquals(OffsetDateTime.timeLineOrder().compare(a, b) < 0, true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_compareTo_timeSecs() {
         OffsetDateTime a = OffsetDateTime.of(2008, 6, 30, 11, 29, 2, 0, OFFSET_PONE);
         OffsetDateTime b = OffsetDateTime.of(2008, 6, 30, 11, 29, 3, 0, OFFSET_PONE);  // a is before b due to time
-        assertEquals(a.compareTo(b) < 0, true);
-        assertEquals(b.compareTo(a) > 0, true);
-        assertEquals(a.compareTo(a) == 0, true);
-        assertEquals(b.compareTo(b) == 0, true);
-        assertEquals(a.toInstant().compareTo(b.toInstant()) < 0, true);
-        assertEquals(OffsetDateTime.timeLineOrder().compare(a, b) < 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(b) < 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(a) > 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(a) == 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(b) == 0, true);
+        ValueAssertions.assertValueEquals(a.toInstant().compareTo(b.toInstant()) < 0, true);
+        ValueAssertions.assertValueEquals(OffsetDateTime.timeLineOrder().compare(a, b) < 0, true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_compareTo_timeNanos() {
         OffsetDateTime a = OffsetDateTime.of(2008, 6, 30, 11, 29, 40, 4, OFFSET_PONE);
         OffsetDateTime b = OffsetDateTime.of(2008, 6, 30, 11, 29, 40, 5, OFFSET_PONE);  // a is before b due to time
-        assertEquals(a.compareTo(b) < 0, true);
-        assertEquals(b.compareTo(a) > 0, true);
-        assertEquals(a.compareTo(a) == 0, true);
-        assertEquals(b.compareTo(b) == 0, true);
-        assertEquals(a.toInstant().compareTo(b.toInstant()) < 0, true);
-        assertEquals(OffsetDateTime.timeLineOrder().compare(a, b) < 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(b) < 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(a) > 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(a) == 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(b) == 0, true);
+        ValueAssertions.assertValueEquals(a.toInstant().compareTo(b.toInstant()) < 0, true);
+        ValueAssertions.assertValueEquals(OffsetDateTime.timeLineOrder().compare(a, b) < 0, true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_compareTo_offset() {
         OffsetDateTime a = OffsetDateTime.of(2008, 6, 30, 11, 30, 0, 0, OFFSET_PTWO);
         OffsetDateTime b = OffsetDateTime.of(2008, 6, 30, 11, 30, 0, 0, OFFSET_PONE);  // a is before b due to offset
-        assertEquals(a.compareTo(b) < 0, true);
-        assertEquals(b.compareTo(a) > 0, true);
-        assertEquals(a.compareTo(a) == 0, true);
-        assertEquals(b.compareTo(b) == 0, true);
-        assertEquals(a.toInstant().compareTo(b.toInstant()) < 0, true);
-        assertEquals(OffsetDateTime.timeLineOrder().compare(a, b) < 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(b) < 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(a) > 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(a) == 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(b) == 0, true);
+        ValueAssertions.assertValueEquals(a.toInstant().compareTo(b.toInstant()) < 0, true);
+        ValueAssertions.assertValueEquals(OffsetDateTime.timeLineOrder().compare(a, b) < 0, true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_compareTo_offsetNanos() {
         OffsetDateTime a = OffsetDateTime.of(2008, 6, 30, 11, 30, 40, 6, OFFSET_PTWO);
         OffsetDateTime b = OffsetDateTime.of(2008, 6, 30, 11, 30, 40, 5, OFFSET_PONE);  // a is before b due to offset
-        assertEquals(a.compareTo(b) < 0, true);
-        assertEquals(b.compareTo(a) > 0, true);
-        assertEquals(a.compareTo(a) == 0, true);
-        assertEquals(b.compareTo(b) == 0, true);
-        assertEquals(a.toInstant().compareTo(b.toInstant()) < 0, true);
-        assertEquals(OffsetDateTime.timeLineOrder().compare(a, b) < 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(b) < 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(a) > 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(a) == 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(b) == 0, true);
+        ValueAssertions.assertValueEquals(a.toInstant().compareTo(b.toInstant()) < 0, true);
+        ValueAssertions.assertValueEquals(OffsetDateTime.timeLineOrder().compare(a, b) < 0, true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_compareTo_both() {
         OffsetDateTime a = OffsetDateTime.of(2008, 6, 30, 11, 50, 0, 0, OFFSET_PTWO);
         OffsetDateTime b = OffsetDateTime.of(2008, 6, 30, 11, 20, 0, 0, OFFSET_PONE);  // a is before b on instant scale
-        assertEquals(a.compareTo(b) < 0, true);
-        assertEquals(b.compareTo(a) > 0, true);
-        assertEquals(a.compareTo(a) == 0, true);
-        assertEquals(b.compareTo(b) == 0, true);
-        assertEquals(a.toInstant().compareTo(b.toInstant()) < 0, true);
-        assertEquals(OffsetDateTime.timeLineOrder().compare(a, b) < 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(b) < 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(a) > 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(a) == 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(b) == 0, true);
+        ValueAssertions.assertValueEquals(a.toInstant().compareTo(b.toInstant()) < 0, true);
+        ValueAssertions.assertValueEquals(OffsetDateTime.timeLineOrder().compare(a, b) < 0, true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_compareTo_bothNanos() {
         OffsetDateTime a = OffsetDateTime.of(2008, 6, 30, 11, 20, 40, 4, OFFSET_PTWO);
         OffsetDateTime b = OffsetDateTime.of(2008, 6, 30, 10, 20, 40, 5, OFFSET_PONE);  // a is before b on instant scale
-        assertEquals(a.compareTo(b) < 0, true);
-        assertEquals(b.compareTo(a) > 0, true);
-        assertEquals(a.compareTo(a) == 0, true);
-        assertEquals(b.compareTo(b) == 0, true);
-        assertEquals(a.toInstant().compareTo(b.toInstant()) < 0, true);
-        assertEquals(OffsetDateTime.timeLineOrder().compare(a, b) < 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(b) < 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(a) > 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(a) == 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(b) == 0, true);
+        ValueAssertions.assertValueEquals(a.toInstant().compareTo(b.toInstant()) < 0, true);
+        ValueAssertions.assertValueEquals(OffsetDateTime.timeLineOrder().compare(a, b) < 0, true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_compareTo_bothInstantComparator() {
         OffsetDateTime a = OffsetDateTime.of(2008, 6, 30, 11, 20, 40, 4, OFFSET_PTWO);
         OffsetDateTime b = OffsetDateTime.of(2008, 6, 30, 10, 20, 40, 5, OFFSET_PONE);
-        assertEquals(a.compareTo(b), OffsetDateTime.timeLineOrder().compare(a,b), "for nano != nano, compareTo and timeLineOrder() should be the same");
+        ValueAssertions.assertValueEquals(a.compareTo(b), OffsetDateTime.timeLineOrder().compare(a,b), "for nano != nano, compareTo and timeLineOrder() should be the same");
     }
 
     @org.junit.jupiter.api.Test
     public void test_compareTo_hourDifference() {
         OffsetDateTime a = OffsetDateTime.of(2008, 6, 30, 10, 0, 0, 0, OFFSET_PONE);
         OffsetDateTime b = OffsetDateTime.of(2008, 6, 30, 11, 0, 0, 0, OFFSET_PTWO);  // a is before b despite being same time-line time
-        assertEquals(a.compareTo(b) < 0, true);
-        assertEquals(b.compareTo(a) > 0, true);
-        assertEquals(a.compareTo(a) == 0, true);
-        assertEquals(b.compareTo(b) == 0, true);
-        assertEquals(a.toInstant().compareTo(b.toInstant()) == 0, true);
-        assertEquals(OffsetDateTime.timeLineOrder().compare(a,b) == 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(b) < 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(a) > 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(a) == 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(b) == 0, true);
+        ValueAssertions.assertValueEquals(a.toInstant().compareTo(b.toInstant()) == 0, true);
+        ValueAssertions.assertValueEquals(OffsetDateTime.timeLineOrder().compare(a,b) == 0, true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_compareTo_max() {
         OffsetDateTime a = OffsetDateTime.of(Year.MAX_VALUE, 12, 31, 23, 59, 0, 0, OFFSET_MONE);
         OffsetDateTime b = OffsetDateTime.of(Year.MAX_VALUE, 12, 31, 23, 59, 0, 0, OFFSET_MTWO);  // a is before b due to offset
-        assertEquals(a.compareTo(b) < 0, true);
-        assertEquals(b.compareTo(a) > 0, true);
-        assertEquals(a.compareTo(a) == 0, true);
-        assertEquals(b.compareTo(b) == 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(b) < 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(a) > 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(a) == 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(b) == 0, true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_compareTo_min() {
         OffsetDateTime a = OffsetDateTime.of(Year.MIN_VALUE, 1, 1, 0, 0, 0, 0, OFFSET_PTWO);
         OffsetDateTime b = OffsetDateTime.of(Year.MIN_VALUE, 1, 1, 0, 0, 0, 0, OFFSET_PONE);  // a is before b due to offset
-        assertEquals(a.compareTo(b) < 0, true);
-        assertEquals(b.compareTo(a) > 0, true);
-        assertEquals(a.compareTo(a) == 0, true);
-        assertEquals(b.compareTo(b) == 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(b) < 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(a) > 0, true);
+        ValueAssertions.assertValueEquals(a.compareTo(a) == 0, true);
+        ValueAssertions.assertValueEquals(b.compareTo(b) == 0, true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_compareTo_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime a = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
             a.compareTo(null);
         });
@@ -1485,7 +1484,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void compareToNonOffsetDateTime() {
-        org.junit.jupiter.api.Assertions.assertThrows(ClassCastException.class, () -> {
+        Assertions.assertThrows(ClassCastException.class, () -> {
            Comparable c = TEST_2008_6_30_11_30_59_000000500;
            c.compareTo(new Object());
         });
@@ -1498,71 +1497,71 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_isBeforeIsAfterIsEqual1() {
         OffsetDateTime a = OffsetDateTime.of(2008, 6, 30, 11, 30, 58, 3, OFFSET_PONE);
         OffsetDateTime b = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 2, OFFSET_PONE);  // a is before b due to time
-        assertEquals(a.isBefore(b), true);
-        assertEquals(a.isEqual(b), false);
-        assertEquals(a.isAfter(b), false);
+        ValueAssertions.assertValueEquals(a.isBefore(b), true);
+        ValueAssertions.assertValueEquals(a.isEqual(b), false);
+        ValueAssertions.assertValueEquals(a.isAfter(b), false);
 
-        assertEquals(b.isBefore(a), false);
-        assertEquals(b.isEqual(a), false);
-        assertEquals(b.isAfter(a), true);
+        ValueAssertions.assertValueEquals(b.isBefore(a), false);
+        ValueAssertions.assertValueEquals(b.isEqual(a), false);
+        ValueAssertions.assertValueEquals(b.isAfter(a), true);
 
-        assertEquals(a.isBefore(a), false);
-        assertEquals(b.isBefore(b), false);
+        ValueAssertions.assertValueEquals(a.isBefore(a), false);
+        ValueAssertions.assertValueEquals(b.isBefore(b), false);
 
-        assertEquals(a.isEqual(a), true);
-        assertEquals(b.isEqual(b), true);
+        ValueAssertions.assertValueEquals(a.isEqual(a), true);
+        ValueAssertions.assertValueEquals(b.isEqual(b), true);
 
-        assertEquals(a.isAfter(a), false);
-        assertEquals(b.isAfter(b), false);
+        ValueAssertions.assertValueEquals(a.isAfter(a), false);
+        ValueAssertions.assertValueEquals(b.isAfter(b), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_isBeforeIsAfterIsEqual2() {
         OffsetDateTime a = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 2, OFFSET_PONE);
         OffsetDateTime b = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 3, OFFSET_PONE);  // a is before b due to time
-        assertEquals(a.isBefore(b), true);
-        assertEquals(a.isEqual(b), false);
-        assertEquals(a.isAfter(b), false);
+        ValueAssertions.assertValueEquals(a.isBefore(b), true);
+        ValueAssertions.assertValueEquals(a.isEqual(b), false);
+        ValueAssertions.assertValueEquals(a.isAfter(b), false);
 
-        assertEquals(b.isBefore(a), false);
-        assertEquals(b.isEqual(a), false);
-        assertEquals(b.isAfter(a), true);
+        ValueAssertions.assertValueEquals(b.isBefore(a), false);
+        ValueAssertions.assertValueEquals(b.isEqual(a), false);
+        ValueAssertions.assertValueEquals(b.isAfter(a), true);
 
-        assertEquals(a.isBefore(a), false);
-        assertEquals(b.isBefore(b), false);
+        ValueAssertions.assertValueEquals(a.isBefore(a), false);
+        ValueAssertions.assertValueEquals(b.isBefore(b), false);
 
-        assertEquals(a.isEqual(a), true);
-        assertEquals(b.isEqual(b), true);
+        ValueAssertions.assertValueEquals(a.isEqual(a), true);
+        ValueAssertions.assertValueEquals(b.isEqual(b), true);
 
-        assertEquals(a.isAfter(a), false);
-        assertEquals(b.isAfter(b), false);
+        ValueAssertions.assertValueEquals(a.isAfter(a), false);
+        ValueAssertions.assertValueEquals(b.isAfter(b), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_isBeforeIsAfterIsEqual_instantComparison() {
         OffsetDateTime a = OffsetDateTime.of(2008, 6, 30, 10, 0, 0, 0, OFFSET_PONE);
         OffsetDateTime b = OffsetDateTime.of(2008, 6, 30, 11, 0, 0, 0, OFFSET_PTWO);  // a is same instant as b
-        assertEquals(a.isBefore(b), false);
-        assertEquals(a.isEqual(b), true);
-        assertEquals(a.isAfter(b), false);
+        ValueAssertions.assertValueEquals(a.isBefore(b), false);
+        ValueAssertions.assertValueEquals(a.isEqual(b), true);
+        ValueAssertions.assertValueEquals(a.isAfter(b), false);
 
-        assertEquals(b.isBefore(a), false);
-        assertEquals(b.isEqual(a), true);
-        assertEquals(b.isAfter(a), false);
+        ValueAssertions.assertValueEquals(b.isBefore(a), false);
+        ValueAssertions.assertValueEquals(b.isEqual(a), true);
+        ValueAssertions.assertValueEquals(b.isAfter(a), false);
 
-        assertEquals(a.isBefore(a), false);
-        assertEquals(b.isBefore(b), false);
+        ValueAssertions.assertValueEquals(a.isBefore(a), false);
+        ValueAssertions.assertValueEquals(b.isBefore(b), false);
 
-        assertEquals(a.isEqual(a), true);
-        assertEquals(b.isEqual(b), true);
+        ValueAssertions.assertValueEquals(a.isEqual(a), true);
+        ValueAssertions.assertValueEquals(b.isEqual(b), true);
 
-        assertEquals(a.isAfter(a), false);
-        assertEquals(b.isAfter(b), false);
+        ValueAssertions.assertValueEquals(a.isAfter(a), false);
+        ValueAssertions.assertValueEquals(b.isAfter(b), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_isBefore_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime a = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
             a.isBefore(null);
         });
@@ -1570,7 +1569,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_isEqual_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime a = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
             a.isEqual(null);
         });
@@ -1578,7 +1577,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_isAfter_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             OffsetDateTime a = OffsetDateTime.of(2008, 6, 30, 11, 30, 59, 0, OFFSET_PONE);
             a.isAfter(null);
         });
@@ -1592,15 +1591,15 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_equals_true(int y, int o, int d, int h, int m, int s, int n, ZoneOffset ignored) {
         OffsetDateTime a = OffsetDateTime.of(y, o, d, h, m, s, n, OFFSET_PONE);
         OffsetDateTime b = OffsetDateTime.of(y, o, d, h, m, s, n, OFFSET_PONE);
-        assertEquals(a.equals(b), true);
-        assertEquals(a.hashCode() == b.hashCode(), true);
+        ValueAssertions.assertValueEquals(a.equals(b), true);
+        ValueAssertions.assertValueEquals(a.hashCode() == b.hashCode(), true);
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleTimes")
     public void test_equals_false_year_differs(int y, int o, int d, int h, int m, int s, int n, ZoneOffset ignored) {
         OffsetDateTime a = OffsetDateTime.of(y, o, d, h, m, s, n, OFFSET_PONE);
         OffsetDateTime b = OffsetDateTime.of(y + 1, o, d, h, m, s, n, OFFSET_PONE);
-        assertEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleTimes")
@@ -1608,7 +1607,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
         h = (h == 23 ? 22 : h);
         OffsetDateTime a = OffsetDateTime.of(y, o, d, h, m, s, n, OFFSET_PONE);
         OffsetDateTime b = OffsetDateTime.of(y, o, d, h + 1, m, s, n, OFFSET_PONE);
-        assertEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleTimes")
@@ -1616,7 +1615,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
         m = (m == 59 ? 58 : m);
         OffsetDateTime a = OffsetDateTime.of(y, o, d, h, m, s, n, OFFSET_PONE);
         OffsetDateTime b = OffsetDateTime.of(y, o, d, h, m + 1, s, n, OFFSET_PONE);
-        assertEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleTimes")
@@ -1624,7 +1623,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
         s = (s == 59 ? 58 : s);
         OffsetDateTime a = OffsetDateTime.of(y, o, d, h, m, s, n, OFFSET_PONE);
         OffsetDateTime b = OffsetDateTime.of(y, o, d, h, m, s + 1, n, OFFSET_PONE);
-        assertEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleTimes")
@@ -1632,29 +1631,29 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
         n = (n == 999999999 ? 999999998 : n);
         OffsetDateTime a = OffsetDateTime.of(y, o, d, h, m, s, n, OFFSET_PONE);
         OffsetDateTime b = OffsetDateTime.of(y, o, d, h, m, s, n + 1, OFFSET_PONE);
-        assertEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleTimes")
     public void test_equals_false_offset_differs(int y, int o, int d, int h, int m, int s, int n, ZoneOffset ignored) {
         OffsetDateTime a = OffsetDateTime.of(y, o, d, h, m, s, n, OFFSET_PONE);
         OffsetDateTime b = OffsetDateTime.of(y, o, d, h, m, s, n, OFFSET_PTWO);
-        assertEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_itself_true() {
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.equals(TEST_2008_6_30_11_30_59_000000500), true);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.equals(TEST_2008_6_30_11_30_59_000000500), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_string_false() {
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.equals("2007-07-15"), false);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.equals("2007-07-15"), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_null_false() {
-        assertEquals(TEST_2008_6_30_11_30_59_000000500.equals(null), false);
+        ValueAssertions.assertValueEquals(TEST_2008_6_30_11_30_59_000000500.equals(null), false);
     }
 
     //-----------------------------------------------------------------------
@@ -1679,7 +1678,7 @@ public class TCKOffsetDateTime extends AbstractDateTimeTest {
     public void test_toString(int y, int o, int d, int h, int m, int s, int n, String offsetId, String expected) {
         OffsetDateTime t = OffsetDateTime.of(y, o, d, h, m, s, n, ZoneOffset.of(offsetId));
         String str = t.toString();
-        assertEquals(str, expected);
+        ValueAssertions.assertValueEquals(str, expected);
     }
 
 }

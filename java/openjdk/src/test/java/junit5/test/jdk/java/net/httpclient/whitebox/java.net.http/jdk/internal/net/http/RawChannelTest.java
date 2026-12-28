@@ -23,6 +23,7 @@
 
 package jdk.internal.net.http;
 
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -48,7 +49,6 @@ import jdk.internal.net.http.websocket.WebSocketRequest;
 
 import static java.net.http.HttpResponse.BodyHandlers.discarding;
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.testng.Assert.assertEquals;
 
 /*
  * This test exercises mechanics of _independent_ reads and writes on the
@@ -201,8 +201,8 @@ public class RawChannelTest {
                         }
                     });
             exit.await(); // All done, we need to compare results:
-            assertEquals(clientRead.get(), serverWritten.get());
-            assertEquals(serverRead.get(), clientWritten.get());
+            ValueAssertions.assertValueEquals(clientRead.get(), serverWritten.get());
+            ValueAssertions.assertValueEquals(serverRead.get(), clientWritten.get());
         }
     }
 

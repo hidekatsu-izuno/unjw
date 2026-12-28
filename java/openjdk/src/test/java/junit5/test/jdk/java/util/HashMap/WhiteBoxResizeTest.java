@@ -25,6 +25,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -46,9 +48,6 @@ import java.util.function.Consumer;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertThrows;
 
 /*
  * @test
@@ -165,7 +164,7 @@ public class WhiteBoxResizeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("tableSizeForCases")
     public void tableSizeFor(int arg, int expected) {
-        assertEquals(tableSizeFor(arg), expected);
+        ValueAssertions.assertValueEquals(tableSizeFor(arg), expected);
     }
 
     /*
@@ -184,7 +183,7 @@ public class WhiteBoxResizeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("lazyTableAllocationCases")
     public void lazyTableAllocation(Map<?, ?> map) {
-        assertNull(table(map));
+        Assertions.assertNull(table(map));
     }
 
     /*
@@ -205,7 +204,7 @@ public class WhiteBoxResizeTest {
     public void defaultCapacity(Supplier<Map<String, String>> s) {
         Map<String, String> map = s.get();
         map.put("", "");
-        assertEquals(capacity(map), 16);
+        ValueAssertions.assertValueEquals(capacity(map), 16);
     }
 
     /*
@@ -232,7 +231,7 @@ public class WhiteBoxResizeTest {
     public void requestedCapacity(String label, int cap, Supplier<Map<String, String>> s) {
         Map<String, String> map = s.get();
         map.put("", "");
-        assertEquals(capacity(map), tableSizeFor(cap));
+        ValueAssertions.assertValueEquals(capacity(map), tableSizeFor(cap));
     }
 
     /*
@@ -333,7 +332,7 @@ public class WhiteBoxResizeTest {
                                   Consumer<Map<String, String>> c) {
         Map<String, String> map = s.get();
         c.accept(map);
-        assertEquals(capacity(map), expectedCapacity);
+        ValueAssertions.assertValueEquals(capacity(map), expectedCapacity);
     }
 
     /*
@@ -386,7 +385,7 @@ public class WhiteBoxResizeTest {
                               Supplier<Capacitiable> s) {
         Capacitiable capacitiable = s.get();
         capacitiable.init();
-        assertEquals(capacitiable.capacity(), expectedCapacity);
+        ValueAssertions.assertValueEquals(capacitiable.capacity(), expectedCapacity);
     }
 
     interface Capacitiable {
@@ -458,6 +457,6 @@ public class WhiteBoxResizeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("negativeNumMappings")
     public void testNegativeNumMappings(final IntFunction<?> method, final String methodName) {
-        assertThrows(IllegalArgumentException.class, () -> method.apply(-1));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> method.apply(-1));
     }
 }

@@ -23,6 +23,7 @@
 
 package p1;
 
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandleProxies;
 import java.lang.invoke.MethodHandles;
@@ -34,7 +35,6 @@ import p2.TestIntf;
 
 
 
-import static org.testng.Assert.*;
 
 public class Main {
     public interface A {
@@ -62,10 +62,10 @@ public class Main {
                 "concat", MethodType.methodType(String.class, Object[].class));
         C proxy = MethodHandleProxies.asInterfaceInstance(C.class, target);
 
-        assertEquals(proxy.c("a", "b", "c"), "abc");
-        assertEquals(proxy.aConcat("a", "b", "c"), "[a, b, c]");
-        assertEquals(proxy.aConcat(new Object[] { "a", "b", "c" }), "[a, b, c]");
-        assertEquals(proxy.bConcat(new Object[] { "a", "b", "c" }), "[a, b, c]");
+        ValueAssertions.assertValueEquals(proxy.c("a", "b", "c"), "abc");
+        ValueAssertions.assertValueEquals(proxy.aConcat("a", "b", "c"), "[a, b, c]");
+        ValueAssertions.assertValueEquals(proxy.aConcat(new Object[] { "a", "b", "c" }), "[a, b, c]");
+        ValueAssertions.assertValueEquals(proxy.bConcat(new Object[] { "a", "b", "c" }), "[a, b, c]");
     }
 
     /*
@@ -75,6 +75,6 @@ public class Main {
     public  void modulePrivateInterface() {
         MethodHandle target = MethodHandles.constant(String.class, "test");
         TestIntf t = MethodHandleProxies.asInterfaceInstance(TestIntf.class, target);
-        assertEquals(t.test(), "test");
+        ValueAssertions.assertValueEquals(t.test(), "test");
     }
 }

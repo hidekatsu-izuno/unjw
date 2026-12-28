@@ -21,12 +21,12 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
 import jdk.test.lib.NetworkConfiguration;
 import jdk.test.lib.net.IPSupport;
 
 
 
-import org.testng.Assert.ThrowingRunnable;
 import java.io.IOException;
 import java.net.*;
 import java.nio.channels.*;
@@ -35,8 +35,6 @@ import static java.lang.System.out;
 import static java.net.StandardProtocolFamily.INET;
 import static java.net.StandardProtocolFamily.INET6;
 import static jdk.test.lib.net.IPSupport.*;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
 
 /*
  * @test
@@ -187,11 +185,11 @@ public class ProtocolFamilies {
     {
         try (SocketChannel sc = openSC(ofamily)) {
             SocketAddress addr = getSocketAddress(bfamily);
-            ThrowingRunnable bindOp = () -> sc.bind(addr);
+            org.junit.jupiter.api.function.Executable bindOp = () -> sc.bind(addr);
                 if (expectedException == null)
-                    bindOp.run();
+                    bindOp.execute();
             else
-                assertThrows(expectedException, bindOp);
+                Assertions.assertThrows(expectedException, bindOp);
         }
     }
 
@@ -207,11 +205,11 @@ public class ProtocolFamilies {
     {
         try (ServerSocketChannel ssc = openSSC(ofamily)) {
             SocketAddress addr = getSocketAddress(bfamily);
-            ThrowingRunnable bindOp = () -> ssc.bind(addr);
+            org.junit.jupiter.api.function.Executable bindOp = () -> ssc.bind(addr);
             if (expectedException == null)
-                bindOp.run();
+                bindOp.execute();
             else
-                assertThrows(expectedException, bindOp);
+                Assertions.assertThrows(expectedException, bindOp);
         }
     }
 
@@ -227,11 +225,11 @@ public class ProtocolFamilies {
     {
         try (DatagramChannel dc = openDC(ofamily)) {
             SocketAddress addr = getSocketAddress(bfamily);
-            ThrowingRunnable bindOp = () -> dc.bind(addr);
+            org.junit.jupiter.api.function.Executable bindOp = () -> dc.bind(addr);
             if (expectedException == null)
-                bindOp.run();
+                bindOp.execute();
             else
-                assertThrows(expectedException, bindOp);
+                Assertions.assertThrows(expectedException, bindOp);
         }
     }
 
@@ -277,7 +275,7 @@ public class ProtocolFamilies {
                 if (expectedException == null)
                     sc.connect(saddr);
                 else
-                    assertThrows(expectedException, () -> sc.connect(saddr));
+                    Assertions.assertThrows(expectedException, () -> sc.connect(saddr));
             }
         }
     }
@@ -287,13 +285,13 @@ public class ProtocolFamilies {
     // Tests null handling
     @org.junit.jupiter.api.Test
     public void testNulls() {
-        assertThrows(NPE, () -> SocketChannel.open((ProtocolFamily)null));
-        assertThrows(NPE, () -> ServerSocketChannel.open(null));
-        assertThrows(NPE, () -> DatagramChannel.open(null));
+        Assertions.assertThrows(NPE, () -> SocketChannel.open((ProtocolFamily)null));
+        Assertions.assertThrows(NPE, () -> ServerSocketChannel.open(null));
+        Assertions.assertThrows(NPE, () -> DatagramChannel.open(null));
 
-        assertThrows(NPE, () -> SelectorProvider.provider().openSocketChannel(null));
-        assertThrows(NPE, () -> SelectorProvider.provider().openServerSocketChannel(null));
-        assertThrows(NPE, () -> SelectorProvider.provider().openDatagramChannel(null));
+        Assertions.assertThrows(NPE, () -> SelectorProvider.provider().openSocketChannel(null));
+        Assertions.assertThrows(NPE, () -> SelectorProvider.provider().openServerSocketChannel(null));
+        Assertions.assertThrows(NPE, () -> SelectorProvider.provider().openDatagramChannel(null));
     }
 
     static final ProtocolFamily BAD_PF = () -> "BAD_PROTOCOL_FAMILY";
@@ -301,13 +299,13 @@ public class ProtocolFamilies {
     // Tests UOE handling
     @org.junit.jupiter.api.Test
     public void testUoe() {
-        assertThrows(UOE, () -> SocketChannel.open(BAD_PF));
-        assertThrows(UOE, () -> ServerSocketChannel.open(BAD_PF));
-        assertThrows(UOE, () -> DatagramChannel.open(BAD_PF));
+        Assertions.assertThrows(UOE, () -> SocketChannel.open(BAD_PF));
+        Assertions.assertThrows(UOE, () -> ServerSocketChannel.open(BAD_PF));
+        Assertions.assertThrows(UOE, () -> DatagramChannel.open(BAD_PF));
 
-        assertThrows(UOE, () -> SelectorProvider.provider().openSocketChannel(BAD_PF));
-        assertThrows(UOE, () -> SelectorProvider.provider().openServerSocketChannel(BAD_PF));
-        assertThrows(UOE, () -> SelectorProvider.provider().openDatagramChannel(BAD_PF));
+        Assertions.assertThrows(UOE, () -> SelectorProvider.provider().openSocketChannel(BAD_PF));
+        Assertions.assertThrows(UOE, () -> SelectorProvider.provider().openServerSocketChannel(BAD_PF));
+        Assertions.assertThrows(UOE, () -> SelectorProvider.provider().openDatagramChannel(BAD_PF));
     }
 
     // Helper methods

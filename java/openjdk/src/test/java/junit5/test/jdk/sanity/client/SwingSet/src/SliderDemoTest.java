@@ -28,7 +28,6 @@ import java.util.function.Predicate;
 
 import javax.swing.UIManager;
 
-import static org.testng.AssertJUnit.*;
 
 import org.netbeans.jemmy.drivers.DriverManager;
 import org.netbeans.jemmy.drivers.scrolling.KeyboardJSliderScrollDriver;
@@ -110,8 +109,8 @@ public class SliderDemoTest {
         JSliderOperator jso = new JSliderOperator(jfo,
                 new AccessibleNameChooser(accessibleName));
         checkMoveForward(jso, 40);
-        assertTrue(jso.getPaintTicks());
-        assertEquals(100, jso.getMajorTickSpacing());
+        org.junit.jupiter.api.Assertions.assertTrue(jso.getPaintTicks());
+        org.junit.jupiter.api.Assertions.assertEquals(100, jso.getMajorTickSpacing());
     }
 
     private void minorTicks(JFrameOperator jfo, String accessibleName) {
@@ -122,17 +121,17 @@ public class SliderDemoTest {
             checkMinimum(jso, HORIZONTAL_MINOR_TICKS_SLIDER_MINIMUM);
             checkMoveForward(jso, 2);
             checkSnapToTick(jso, 5, 6);
-            assertEquals(5, jso.getMajorTickSpacing());
-            assertEquals(1, jso.getMinorTickSpacing());
+            org.junit.jupiter.api.Assertions.assertEquals(5, jso.getMajorTickSpacing());
+            org.junit.jupiter.api.Assertions.assertEquals(1, jso.getMinorTickSpacing());
         } else {
             checkMaximum(jso, VERTICAL_MINOR_TICKS_SLIDER_MAXIMUM);
             checkMinimum(jso, VERTICAL_MINOR_TICKS_SLIDER_MINIMUM);
             checkMoveForward(jso, 10);
-            assertEquals(20, jso.getMajorTickSpacing());
-            assertEquals(5, jso.getMinorTickSpacing());
+            org.junit.jupiter.api.Assertions.assertEquals(20, jso.getMajorTickSpacing());
+            org.junit.jupiter.api.Assertions.assertEquals(5, jso.getMinorTickSpacing());
         }
-        assertTrue(jso.getPaintTicks());
-        assertTrue(jso.getPaintLabels());
+        org.junit.jupiter.api.Assertions.assertTrue(jso.getPaintTicks());
+        org.junit.jupiter.api.Assertions.assertTrue(jso.getPaintLabels());
     }
 
     private void disabled(JFrameOperator jfo, String accessibleName)
@@ -143,8 +142,8 @@ public class SliderDemoTest {
         initialvalue = jso.getValue();
         jso.clickMouse(jso.getCenterXForClick(), jso.getCenterYForClick(), 10);
         Thread.sleep(500);
-        assertFalse(jso.hasFocus());
-        assertEquals(initialvalue, jso.getValue());
+        org.junit.jupiter.api.Assertions.assertFalse(jso.hasFocus());
+        org.junit.jupiter.api.Assertions.assertEquals(initialvalue, jso.getValue());
     }
 
     private void checkMaximum(JSliderOperator jso, int maxValue) {

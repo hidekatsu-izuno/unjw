@@ -28,9 +28,10 @@
 
 package test.java.lang.invoke;
 
-import org.testng.Assert;
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.WrongMethodTypeException;
@@ -51,7 +52,7 @@ public class InvokeWithArgumentsTest {
 
         try {
             mh.invokeWithArguments("");
-            Assert.fail("WrongMethodTypeException expected");
+            Assertions.fail("WrongMethodTypeException expected");
         } catch (WrongMethodTypeException e) {}
     }
 
@@ -74,8 +75,8 @@ public class InvokeWithArgumentsTest {
         // unpacked and then packed into a new array before invoking the method
         String[] expected = (String[]) mh.invokeWithArguments(actual);
 
-        Assert.assertTrue(actual != expected, "Array should not pass through");
-        Assert.assertEquals(actual, expected, "Array contents should be equal");
+        Assertions.assertTrue(actual != expected, "Array should not pass through");
+        ValueAssertions.assertValueEquals(actual, expected, "Array contents should be equal");
     }
 
     @org.junit.jupiter.api.Test
@@ -89,8 +90,8 @@ public class InvokeWithArgumentsTest {
         // will cast to Object become the single element of a new Object[] array
         Object[] expected = (Object[]) mh.invokeWithArguments("", actual);
 
-        Assert.assertEquals(1, expected.length, "Array should contain just one element");
-        Assert.assertTrue(actual == expected[0], "Array should pass through");
+        ValueAssertions.assertValueEquals(1, expected.length, "Array should contain just one element");
+        Assertions.assertTrue(actual == expected[0], "Array should pass through");
     }
 
     static void intArray(int... a) {
@@ -102,7 +103,7 @@ public class InvokeWithArgumentsTest {
                                        methodType(void.class, int[].class));
         try {
             mh.invokeWithArguments(null, null);
-            Assert.fail("NullPointerException expected");
+            Assertions.fail("NullPointerException expected");
         } catch (NullPointerException e) {}
     }
 
@@ -112,7 +113,7 @@ public class InvokeWithArgumentsTest {
                                        methodType(void.class, int[].class));
         try {
             mh.invokeWithArguments("A", "B");
-            Assert.fail("ClassCastException expected");
+            Assertions.fail("ClassCastException expected");
         } catch (ClassCastException e) {}
     }
 
@@ -129,7 +130,7 @@ public class InvokeWithArgumentsTest {
 
         try {
             mh.invokeWithArguments("A");
-            Assert.fail("ClassCastException expected");
+            Assertions.fail("ClassCastException expected");
         } catch (ClassCastException e) {}
     }
 }

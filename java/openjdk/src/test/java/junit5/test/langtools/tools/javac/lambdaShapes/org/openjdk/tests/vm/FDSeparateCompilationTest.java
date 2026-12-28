@@ -26,9 +26,9 @@
 
 package org.openjdk.tests.vm;
 
+import org.junit.jupiter.api.Assertions;
 import java.util.*;
 
-import org.testng.ITestResult;
 
 
 
@@ -41,7 +41,6 @@ import org.openjdk.tests.shapegen.Hierarchy;
 import org.openjdk.tests.shapegen.HierarchyGenerator;
 import org.openjdk.tests.shapegen.ClassCase;
 
-import static org.testng.Assert.*;
 import static org.openjdk.tests.separate.SourceModel.*;
 import static org.openjdk.tests.separate.SourceModel.Class;
 import static org.openjdk.tests.separate.SourceModel.Method;
@@ -116,21 +115,13 @@ public class FDSeparateCompilationTest extends TestHarness {
         if (value != null) {
             assertInvokeVirtualEquals(value, specimen, canonicalMethod, EMPTY);
         } else {
-            assertThrows(AbstractMethodError.class, specimen,
+            Assertions.assertThrows(AbstractMethodError.class, specimen,
                 canonicalMethod, EMPTY);
         }
     }
 
-    @org.junit.jupiter.api.AfterEach
-    public void printCaseError(ITestResult result) {
-        if (result.getStatus() == ITestResult.FAILURE) {
-            Hierarchy hs = (Hierarchy)result.getParameters()[0];
-            System.out.println("Separate compilation case " + hs);
-            printCaseDetails(hs);
-        }
-    }
 
-    @AfterSuite
+    @org.junit.jupiter.api.AfterAll
     public void cleanupCompilerCache() {
         Compiler.purgeCache();
     }
@@ -194,7 +185,7 @@ public class FDSeparateCompilationTest extends TestHarness {
                     "String", "m", "return \"" + cc.getName() + "\";",
                     AccessFlag.PUBLIC);
             default:
-                fail("Unknown method type in class");
+                Assertions.fail("Unknown method type in class");
                 return null;
         }
     }

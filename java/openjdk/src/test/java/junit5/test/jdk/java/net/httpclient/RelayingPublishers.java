@@ -21,6 +21,7 @@
  * questions.
  */
 
+import openjdk.ValueAssertions;
 import jdk.test.lib.util.FileUtils;
 
 
@@ -36,7 +37,6 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Flow;
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -59,7 +59,7 @@ public class RelayingPublishers {
         s.future().join();
         // Interestingly enough, it's FileNotFoundException if a file
         // is a directory
-        assertEquals(s.future().join().getClass(), FileNotFoundException.class);
+        ValueAssertions.assertValueEquals(s.future().join().getClass(), FileNotFoundException.class);
     }
 
     @org.junit.jupiter.api.Test
@@ -69,7 +69,7 @@ public class RelayingPublishers {
         FileUtils.deleteFileWithRetry(file);
         CompletableSubscriber<ByteBuffer> s = new CompletableSubscriber<>();
         pub.subscribe(s);
-        assertEquals(s.future().join().getClass(), FileNotFoundException.class);
+        ValueAssertions.assertValueEquals(s.future().join().getClass(), FileNotFoundException.class);
     }
 
     @org.junit.jupiter.api.Test
@@ -79,7 +79,7 @@ public class RelayingPublishers {
         BodyPublisher pub = BodyPublishers.ofByteArrays(bytes);
         CompletableSubscriber<ByteBuffer> s = new CompletableSubscriber<>();
         pub.subscribe(s);
-        assertEquals(s.future().join().getClass(), NullPointerException.class);
+        ValueAssertions.assertValueEquals(s.future().join().getClass(), NullPointerException.class);
     }
 
     static class CompletableSubscriber<T> implements Flow.Subscriber<T> {

@@ -24,9 +24,6 @@
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 /*
  * @test
@@ -69,7 +66,7 @@ public class EqualsIgnoreCase extends CompactString {
         map.get(str)
                 .forEach(
                         (source, data) -> {
-                            assertEquals(
+                            openjdk.ValueAssertions.assertValueEquals(
                                     data.equalsIgnoreCase(anotherString),
                                     expected,
                                     String.format(
@@ -97,10 +94,10 @@ public class EqualsIgnoreCase extends CompactString {
 
                 // If characters fold to the same lowercase, their strings should equalsIgnoreCase:
                 if (caseFoldA == caseFoldB) {
-                    assertTrue(astr.equalsIgnoreCase(bstr),
+                    org.junit.jupiter.api.Assertions.assertTrue(astr.equalsIgnoreCase(bstr),
                             "Expected %s to equalsIgnoreCase %s".formatted(astr, bstr));
                 } else {
-                    assertFalse(astr.equalsIgnoreCase(bstr),
+                    org.junit.jupiter.api.Assertions.assertFalse(astr.equalsIgnoreCase(bstr),
                             "Expected %s to not equalsIgnoreCase %s".formatted(astr, bstr));
                 }
             }

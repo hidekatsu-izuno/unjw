@@ -28,11 +28,11 @@
  * @summary Test removeIf on views of concurrent maps
  */
 
-import static org.testng.Assert.assertEquals;
 
 
 
 
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -148,8 +148,8 @@ public class ConcurrentRemoveIf {
         // Wait for both tasks to complete
         CompletableFuture.allOf(putter, remover).join();
 
-        assertEquals(map.size(), SIZE, "Map size incorrect");
-        map.forEach((k, v) -> assertEquals(v, (Integer)1));
+        ValueAssertions.assertValueEquals(map.size(), SIZE, "Map size incorrect");
+        map.forEach((k, v) -> ValueAssertions.assertValueEquals(v, (Integer)1));
     }
 
     static void fillMap(ConcurrentMap<Integer, Integer> map, int value) {

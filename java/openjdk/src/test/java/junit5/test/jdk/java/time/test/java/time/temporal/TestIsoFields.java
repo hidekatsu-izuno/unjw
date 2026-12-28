@@ -22,12 +22,12 @@
  */
 package test.java.time.temporal;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.IsoFields.DAY_OF_QUARTER;
 import static java.time.temporal.IsoFields.QUARTER_OF_YEAR;
 import static java.time.temporal.IsoFields.WEEK_BASED_YEAR;
 import static java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 import java.time.LocalDate;
 import java.time.chrono.ChronoLocalDate;
@@ -96,13 +96,13 @@ public class TestIsoFields {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_isSupported")
     public void test_isSupported(TemporalField f) {
-        CLDATES.forEach(d -> assertTrue(d.isSupported(f)));
+        CLDATES.forEach(d -> Assertions.assertTrue(d.isSupported(f)));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_range")
     public void test_range(ChronoLocalDate cld, TemporalField f, ValueRange r) {
-        assertEquals(cld.range(f), r);
+        ValueAssertions.assertValueEquals(cld.range(f), r);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -111,9 +111,9 @@ public class TestIsoFields {
         CLDATES.forEach(d -> {
             var min = d.range(f).getMinimum();
             var max = d.range(f).getMaximum();
-            assertEquals(d.with(f, min).getLong(f), min);
-            assertEquals(d.with(f, max).getLong(f), max);
-            assertEquals(d.with(f, val).getLong(f), val);
+            ValueAssertions.assertValueEquals(d.with(f, min).getLong(f), min);
+            ValueAssertions.assertValueEquals(d.with(f, max).getLong(f), max);
+            ValueAssertions.assertValueEquals(d.with(f, val).getLong(f), val);
         });
     }
 }

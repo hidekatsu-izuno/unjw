@@ -23,6 +23,8 @@
 
 package datatype;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
@@ -32,7 +34,6 @@ import javax.xml.datatype.DatatypeFactory;
 import javax.xml.datatype.Duration;
 import javax.xml.namespace.QName;
 
-import org.testng.Assert;
 
 
 
@@ -66,7 +67,7 @@ public class Bug6937964Test {
         DatatypeFactory dtf = DatatypeFactory.newInstance();
         Duration d = dtf.newDurationYearMonth("P20Y15M");
         int years = d.getYears();
-        Assert.assertEquals(years, 21, "Return value should be normalized");
+        ValueAssertions.assertValueEquals(years, 21, "Return value should be normalized");
     }
 
     @org.junit.jupiter.api.Test
@@ -75,7 +76,7 @@ public class Bug6937964Test {
         Duration d = dtf.newDurationYearMonth(671976000000L);
         int years = d.getYears();
         System.out.println("Years: " + years);
-        Assert.assertEquals(years, 21, "Return value should be normalized");
+        ValueAssertions.assertValueEquals(years, 21, "Return value should be normalized");
     }
 
     @org.junit.jupiter.api.Test
@@ -85,7 +86,7 @@ public class Bug6937964Test {
         BigInteger mon = new BigInteger("15");
         Duration d = dtf.newDurationYearMonth(true, year, mon);
         int years = d.getYears();
-        Assert.assertEquals(years, 21, "Return value should be normalized");
+        ValueAssertions.assertValueEquals(years, 21, "Return value should be normalized");
     }
 
     @org.junit.jupiter.api.Test
@@ -93,7 +94,7 @@ public class Bug6937964Test {
         DatatypeFactory dtf = DatatypeFactory.newInstance();
         Duration d = dtf.newDurationYearMonth(true, 20, 15);
         int years = d.getYears();
-        Assert.assertEquals(years, 21, "Return value should be normalized");
+        ValueAssertions.assertValueEquals(years, 21, "Return value should be normalized");
     }
 
     @org.junit.jupiter.api.Test
@@ -101,7 +102,7 @@ public class Bug6937964Test {
         DatatypeFactory dtf = DatatypeFactory.newInstance();
         Duration d = dtf.newDurationDayTime("P1DT23H59M65S");
         int days = d.getDays();
-        Assert.assertEquals(days, 2, "Return value should be normalized");
+        ValueAssertions.assertValueEquals(days, 2, "Return value should be normalized");
     }
 
     @org.junit.jupiter.api.Test
@@ -109,7 +110,7 @@ public class Bug6937964Test {
         DatatypeFactory dtf = DatatypeFactory.newInstance();
         Duration d = dtf.newDurationDayTime(172805000L);
         int days = d.getDays();
-        Assert.assertEquals(days, 2, "Return value should be normalized");
+        ValueAssertions.assertValueEquals(days, 2, "Return value should be normalized");
     }
 
     @org.junit.jupiter.api.Test
@@ -122,7 +123,7 @@ public class Bug6937964Test {
         Duration d = dtf.newDurationDayTime(true, day, hour, min, sec);
         int days = d.getDays();
         System.out.println("Days: " + days);
-        Assert.assertEquals(days, 2, "Return value should be normalized");
+        ValueAssertions.assertValueEquals(days, 2, "Return value should be normalized");
     }
 
     @org.junit.jupiter.api.Test
@@ -131,7 +132,7 @@ public class Bug6937964Test {
         Duration d = dtf.newDurationDayTime(true, 1, 23, 59, 65);
         int days = d.getDays();
         System.out.println("Days: " + days);
-        Assert.assertEquals(days, 2, "Return value should be normalized");
+        ValueAssertions.assertValueEquals(days, 2, "Return value should be normalized");
     }
 
     
@@ -158,7 +159,7 @@ public class Bug6937964Test {
         try {
             datatypeFactory = DatatypeFactory.newInstance();
         } catch (DatatypeConfigurationException datatypeConfigurationException) {
-            Assert.fail(datatypeConfigurationException.toString());
+            Assertions.fail(datatypeConfigurationException.toString());
         }
 
         if (DEBUG) {
@@ -176,7 +177,7 @@ public class Bug6937964Test {
             }
 
             // was this expected to fail?
-            Assert.assertNotEquals(expectedLex, TEST_VALUE_FAIL, "the value \"" + actualLex + "\" is invalid " +
+            ValueAssertions.assertValueNotEquals(expectedLex, TEST_VALUE_FAIL, "the value \"" + actualLex + "\" is invalid " +
                     "yet it created the Duration \"" + duration.toString() + "\"" );
 
             // right XMLSchemaType?
@@ -184,7 +185,7 @@ public class Bug6937964Test {
             // for now due to a bug
             try {
                 QName xmlSchemaType = duration.getXMLSchemaType();
-                Assert.assertEquals(xmlSchemaType, DatatypeConstants.DURATION_YEARMONTH, "Duration created with " +
+                ValueAssertions.assertValueEquals(xmlSchemaType, DatatypeConstants.DURATION_YEARMONTH, "Duration created with " +
                         "XMLSchemaType of\"" + xmlSchemaType + "\" was expected to be \""
                         + DatatypeConstants.DURATION_YEARMONTH + "\" and has the value \"" + duration.toString() + "\"");
                 } catch (IllegalStateException illegalStateException) {
@@ -193,7 +194,7 @@ public class Bug6937964Test {
                 }
 
                 // does it have the right value?
-                Assert.assertEquals(duration.toString(), expectedLex, "Duration created with \"" + actualLex +
+                ValueAssertions.assertValueEquals(duration.toString(), expectedLex, "Duration created with \"" + actualLex +
                         "\" was expected to be \"" + expectedLex + "\" and has the value \"" + duration.toString() + "\"");
                 // Duration created with correct value
             } catch (Exception exception) {
@@ -202,7 +203,7 @@ public class Bug6937964Test {
                 }
 
                 // was this expected to succed?
-                Assert.assertEquals(TEST_VALUE_FAIL, expectedLex, "the value \"" + actualLex + "\" is valid yet " +
+                ValueAssertions.assertValueEquals(TEST_VALUE_FAIL, expectedLex, "the value \"" + actualLex + "\" is valid yet " +
                         "it failed with \"" + exception.toString() + "\"");
                 // expected failure
             }
@@ -235,7 +236,7 @@ public class Bug6937964Test {
         try {
             df = DatatypeFactory.newInstance();
         } catch (DatatypeConfigurationException e) {
-            Assert.fail(e.toString());
+            Assertions.fail(e.toString());
         }
 
         Duration duration = null;
@@ -286,7 +287,7 @@ public class Bug6937964Test {
             }
         }
         if(result.length() > 0) {
-            Assert.fail(result.substring(2));
+            Assertions.fail(result.substring(2));
         }
         System.out.println("OK");
     }

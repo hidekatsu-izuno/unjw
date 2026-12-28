@@ -52,12 +52,6 @@ import static java.lang.reflect.Modifier.isPublic;
 import static java.lang.reflect.Modifier.isStatic;
 import static jdk.vm.ci.meta.MetaUtil.internalNameToJava;
 import static jdk.vm.ci.meta.MetaUtil.toInternalName;
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 
 import java.io.DataInputStream;
 import java.io.IOException;
@@ -85,7 +79,6 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import org.junit.Assert;
 
 
 import jdk.internal.reflect.ConstantPool;
@@ -120,7 +113,7 @@ public class TestResolvedJavaType extends TypeUniverse {
             for (ResolvedJavaType that : javaTypes) {
                 boolean expect = t == that;
                 boolean actual = t.equals(that);
-                assertEquals(expect, actual);
+                org.junit.jupiter.api.Assertions.assertEquals(expect, actual);
             }
         }
     }
@@ -138,7 +131,7 @@ public class TestResolvedJavaType extends TypeUniverse {
         } catch (Throwable e) {
             throw new AssertionError("Could not find annotation PolymorphicSignature in java.lang.invoke.MethodHandle", e);
         }
-        assertNotNull(signaturePolyAnnotation);
+        org.junit.jupiter.api.Assertions.assertNotNull(signaturePolyAnnotation);
         return signaturePolyAnnotation;
     }
 
@@ -149,11 +142,11 @@ public class TestResolvedJavaType extends TypeUniverse {
             Set<Field> reflectionFields = Set.copyOf(getInstanceFields(c, true));
             for (Field f : reflectionFields) {
                 ResolvedJavaField rf = lookupField(type.getInstanceFields(true), f);
-                assertNotNull(rf);
+                org.junit.jupiter.api.Assertions.assertNotNull(rf);
                 long offset = isStatic(f.getModifiers()) ? unsafe.staticFieldOffset(f) : unsafe.objectFieldOffset(f);
                 ResolvedJavaField result = type.findInstanceFieldWithOffset(offset, rf.getJavaKind());
-                assertNotNull(result);
-                assertTrue(fieldsEqual(f, result));
+                org.junit.jupiter.api.Assertions.assertNotNull(result);
+                org.junit.jupiter.api.Assertions.assertTrue(fieldsEqual(f, result));
             }
         }
     }
@@ -164,7 +157,7 @@ public class TestResolvedJavaType extends TypeUniverse {
             ResolvedJavaType type = metaAccess.lookupJavaType(c);
             boolean expected = c.isInterface();
             boolean actual = type.isInterface();
-            assertEquals(expected, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
         }
     }
 
@@ -174,7 +167,7 @@ public class TestResolvedJavaType extends TypeUniverse {
             ResolvedJavaType type = metaAccess.lookupJavaType(c);
             boolean expected = c.isEnum();
             boolean actual = type.isEnum();
-            assertEquals(expected, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
         }
     }
 
@@ -184,7 +177,7 @@ public class TestResolvedJavaType extends TypeUniverse {
             ResolvedJavaType type = metaAccess.lookupJavaType(c);
             boolean expected = !c.isArray() && !c.isPrimitive() && !c.isInterface();
             boolean actual = type.isInstanceClass();
-            assertEquals(expected, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
         }
     }
 
@@ -194,7 +187,7 @@ public class TestResolvedJavaType extends TypeUniverse {
             ResolvedJavaType type = metaAccess.lookupJavaType(c);
             boolean expected = c.isArray();
             boolean actual = type.isArray();
-            assertEquals(expected, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
         }
     }
 
@@ -204,7 +197,7 @@ public class TestResolvedJavaType extends TypeUniverse {
             ResolvedJavaType type = metaAccess.lookupJavaType(c);
             boolean expected = c.isArray() || !isAbstract(c.getModifiers());
             boolean actual = type.isConcrete();
-            assertEquals(expected, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
         }
     }
 
@@ -217,8 +210,8 @@ public class TestResolvedJavaType extends TypeUniverse {
         ResolvedJavaType lambdaType = metaAccess.lookupJavaType(lambda.getClass());
         String typeName = lambdaType.getName();
         String javaName = lambda.getClass().getName();
-        assertEquals(typeName, toInternalName(javaName));
-        assertEquals(javaName, internalNameToJava(typeName, true, true));
+        org.junit.jupiter.api.Assertions.assertEquals(typeName, toInternalName(javaName));
+        org.junit.jupiter.api.Assertions.assertEquals(javaName, internalNameToJava(typeName, true, true));
     }
 
     @org.junit.jupiter.api.Test
@@ -238,7 +231,7 @@ public class TestResolvedJavaType extends TypeUniverse {
                 expected &= ~(Modifier.PUBLIC | Modifier.PRIVATE | Modifier.PROTECTED);
                 actual &= ~(Modifier.PUBLIC | Modifier.PRIVATE | Modifier.PROTECTED);
             }
-            assertEquals(String.format("%s: 0x%x != 0x%x", type, expected, actual), expected, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expected, actual, String.format("%s: 0x%x != 0x%x", type, expected, actual));
         }
     }
 
@@ -253,9 +246,9 @@ public class TestResolvedJavaType extends TypeUniverse {
                 ResolvedJavaType t2 = metaAccess.lookupJavaType(c2);
                 boolean expected = c1.isAssignableFrom(c2);
                 boolean actual = t1.isAssignableFrom(t2);
-                assertEquals(expected, actual);
+                org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
                 if (expected && t1 != t2) {
-                    assertFalse(t2.isAssignableFrom(t1));
+                    org.junit.jupiter.api.Assertions.assertFalse(t2.isAssignableFrom(t1));
                 }
             }
         }
@@ -269,9 +262,9 @@ public class TestResolvedJavaType extends TypeUniverse {
                 ResolvedJavaType cType = metaAccess.lookupJavaType(c);
                 for (ResolvedJavaType t : javaTypes) {
                     if (t.isAssignableFrom(cType)) {
-                        assertTrue(t.isInstance(c));
+                        org.junit.jupiter.api.Assertions.assertTrue(t.isInstance(c));
                     } else {
-                        assertFalse(t.isInstance(c));
+                        org.junit.jupiter.api.Assertions.assertFalse(t.isInstance(c));
                     }
                 }
             }
@@ -285,10 +278,10 @@ public class TestResolvedJavaType extends TypeUniverse {
             Class<?> expected = c.getSuperclass();
             ResolvedJavaType actual = type.getSuperclass();
             if (expected == null) {
-                assertTrue(actual == null);
+                org.junit.jupiter.api.Assertions.assertTrue(actual == null);
             } else {
-                assertNotNull(actual);
-                assertTrue(actual.equals(metaAccess.lookupJavaType(expected)));
+                org.junit.jupiter.api.Assertions.assertNotNull(actual);
+                org.junit.jupiter.api.Assertions.assertTrue(actual.equals(metaAccess.lookupJavaType(expected)));
             }
         }
     }
@@ -299,9 +292,9 @@ public class TestResolvedJavaType extends TypeUniverse {
             ResolvedJavaType type = metaAccess.lookupJavaType(c);
             Class<?>[] expected = c.getInterfaces();
             ResolvedJavaType[] actual = type.getInterfaces();
-            assertEquals(expected.length, actual.length);
+            org.junit.jupiter.api.Assertions.assertEquals(expected.length, actual.length);
             for (int i = 0; i < expected.length; i++) {
-                assertTrue(actual[i].equals(metaAccess.lookupJavaType(expected[i])));
+                org.junit.jupiter.api.Assertions.assertTrue(actual[i].equals(metaAccess.lookupJavaType(expected[i])));
             }
         }
     }
@@ -352,10 +345,10 @@ public class TestResolvedJavaType extends TypeUniverse {
                 Class<?> expected = findLeastCommonAncestor(c1, c2);
                 ResolvedJavaType actual = t1.findLeastCommonAncestor(t2);
                 if (expected == null) {
-                    assertTrue(actual == null);
+                    org.junit.jupiter.api.Assertions.assertTrue(actual == null);
                 } else {
-                    assertNotNull(actual);
-                    assertTrue(actual.equals(metaAccess.lookupJavaType(expected)));
+                    org.junit.jupiter.api.Assertions.assertNotNull(actual);
+                    org.junit.jupiter.api.Assertions.assertTrue(actual.equals(metaAccess.lookupJavaType(expected)));
                 }
             }
         }
@@ -381,7 +374,7 @@ public class TestResolvedJavaType extends TypeUniverse {
                 classData = new byte[is.available()];
                 new DataInputStream(is).readFully(classData);
             } catch (IOException e) {
-                Assert.fail("can't access class: " + name);
+                org.junit.jupiter.api.Assertions.fail("can't access class: " + name);
             }
 
             return defineClass(null, classData, 0, classData.length);
@@ -416,10 +409,10 @@ public class TestResolvedJavaType extends TypeUniverse {
     public void linkExceptionTest() throws ClassNotFoundException {
         HidingClassLoader cl = new HidingClassLoader();
         ResolvedJavaType inner = cl.lookupJavaType(Wrapper.class.getName());
-        assertTrue("expected default methods", inner.hasDefaultMethods());
+        org.junit.jupiter.api.Assertions.assertTrue(inner.hasDefaultMethods(), "expected default methods");
         try {
             inner.link();
-            assertFalse("link should throw an exception", true);
+            org.junit.jupiter.api.Assertions.assertFalse(true, "link should throw an exception");
         } catch (NoClassDefFoundError e) {
         }
     }
@@ -428,7 +421,7 @@ public class TestResolvedJavaType extends TypeUniverse {
     public void hasDefaultMethodsTest() {
         for (Class<?> c : classes) {
             ResolvedJavaType type = metaAccess.lookupJavaType(c);
-            assertEquals(hasDefaultMethods(type), type.hasDefaultMethods());
+            org.junit.jupiter.api.Assertions.assertEquals(hasDefaultMethods(type), type.hasDefaultMethods());
         }
     }
 
@@ -436,7 +429,7 @@ public class TestResolvedJavaType extends TypeUniverse {
     public void declaresDefaultMethodsTest() {
         for (Class<?> c : classes) {
             ResolvedJavaType type = metaAccess.lookupJavaType(c);
-            assertEquals(declaresDefaultMethods(type), type.declaresDefaultMethods());
+            org.junit.jupiter.api.Assertions.assertEquals(declaresDefaultMethods(type), type.declaresDefaultMethods());
         }
     }
 
@@ -496,18 +489,18 @@ public class TestResolvedJavaType extends TypeUniverse {
             // findLeafConcreteSubtype() is conservative
         } else {
             if (expected == null) {
-                assertNull(leafConcreteSubtype);
+                org.junit.jupiter.api.Assertions.assertNull(leafConcreteSubtype);
             } else {
-                assertTrue(leafConcreteSubtype.getResult().equals(expected));
+                org.junit.jupiter.api.Assertions.assertTrue(leafConcreteSubtype.getResult().equals(expected));
             }
-            assertTrue(!type.isLeaf() || leafConcreteSubtype.isAssumptionFree());
+            org.junit.jupiter.api.Assertions.assertTrue(!type.isLeaf() || leafConcreteSubtype.isAssumptionFree());
         }
 
         if (!type.isArray()) {
             ResolvedJavaType arrayType = type.getArrayClass();
             AssumptionResult<ResolvedJavaType> arraySubtype = arrayType.findLeafConcreteSubtype();
             if (arraySubtype != null) {
-                assertEquals(arraySubtype.getResult(), arrayType);
+                org.junit.jupiter.api.Assertions.assertEquals(arraySubtype.getResult(), arrayType);
             } else {
                 // findLeafConcreteSubtype() method is conservative
             }
@@ -610,31 +603,31 @@ public class TestResolvedJavaType extends TypeUniverse {
     @org.junit.jupiter.api.Test
     public void getSingleImplementorTest() {
         ResolvedJavaType iNi = metaAccess.lookupJavaType(NoImplementor.class);
-        assertNull(iNi.getSingleImplementor());
+        org.junit.jupiter.api.Assertions.assertNull(iNi.getSingleImplementor());
 
         ResolvedJavaType iSi = metaAccess.lookupJavaType(SingleImplementorInterface.class);
         ResolvedJavaType cSi = metaAccess.lookupJavaType(SingleConcreteImplementor.class);
-        assertEquals(cSi, iSi.getSingleImplementor());
+        org.junit.jupiter.api.Assertions.assertEquals(cSi, iSi.getSingleImplementor());
 
         ResolvedJavaType iSai = metaAccess.lookupJavaType(SingleAbstractImplementorInterface.class);
         ResolvedJavaType aSai = metaAccess.lookupJavaType(SingleAbstractImplementor.class);
-        assertEquals(aSai, iSai.getSingleImplementor());
+        org.junit.jupiter.api.Assertions.assertEquals(aSai, iSai.getSingleImplementor());
 
         ResolvedJavaType iMi = metaAccess.lookupJavaType(MultiImplementorInterface.class);
         metaAccess.lookupJavaType(ConcreteImplementor1.class);
         metaAccess.lookupJavaType(ConcreteImplementor2.class);
-        assertEquals(iMi, iMi.getSingleImplementor());
+        org.junit.jupiter.api.Assertions.assertEquals(iMi, iMi.getSingleImplementor());
 
         ResolvedJavaType iMai = metaAccess.lookupJavaType(MultipleAbstractImplementorInterface.class);
         metaAccess.lookupJavaType(MultiAbstractImplementor1.class);
         metaAccess.lookupJavaType(MultiAbstractImplementor2.class);
-        assertEquals(iMai, iMai.getSingleImplementor());
+        org.junit.jupiter.api.Assertions.assertEquals(iMai, iMai.getSingleImplementor());
 
         ResolvedJavaType iSai2 = metaAccess.lookupJavaType(SingleAbstractImplementorInterface2.class);
         ResolvedJavaType aSai2 = metaAccess.lookupJavaType(SingleAbstractImplementor2.class);
         metaAccess.lookupJavaType(ConcreteTransitiveImplementor1.class);
         metaAccess.lookupJavaType(ConcreteTransitiveImplementor2.class);
-        assertEquals(aSai2, iSai2.getSingleImplementor());
+        org.junit.jupiter.api.Assertions.assertEquals(aSai2, iSai2.getSingleImplementor());
 
         for (Class<?> c : classes) {
             ResolvedJavaType type = metaAccess.lookupJavaType(c);
@@ -674,9 +667,9 @@ public class TestResolvedJavaType extends TypeUniverse {
             Class<?> expected = c.getComponentType();
             ResolvedJavaType actual = type.getComponentType();
             if (expected == null) {
-                assertNull(actual);
+                org.junit.jupiter.api.Assertions.assertNull(actual);
             } else {
-                assertTrue(actual.equals(metaAccess.lookupJavaType(expected)));
+                org.junit.jupiter.api.Assertions.assertTrue(actual.equals(metaAccess.lookupJavaType(expected)));
             }
         }
     }
@@ -688,7 +681,7 @@ public class TestResolvedJavaType extends TypeUniverse {
                 ResolvedJavaType type = metaAccess.lookupJavaType(c);
                 Class<?> expected = getArrayClass(c);
                 ResolvedJavaType actual = type.getArrayClass();
-                assertTrue(actual.equals(metaAccess.lookupJavaType(expected)));
+                org.junit.jupiter.api.Assertions.assertTrue(actual.equals(metaAccess.lookupJavaType(expected)));
             }
         }
     }
@@ -786,10 +779,10 @@ public class TestResolvedJavaType extends TypeUniverse {
                 for (Method m : c.getDeclaredMethods()) {
                     ResolvedJavaMethod resolved = metaAccess.lookupJavaMethod(m);
                     ResolvedJavaMethod impl = type.resolveMethod(resolved, context);
-                    assertEquals(m.toString(), null, impl);
+                    org.junit.jupiter.api.Assertions.assertEquals(null, impl, m.toString());
                 }
             } else if (c.isPrimitive()) {
-                assertEquals("No methods expected", c.getDeclaredMethods().length, 0);
+                org.junit.jupiter.api.Assertions.assertEquals("No methods expected", c.getDeclaredMethods().length, 0);
             } else {
                 VTable vtable = getVTable(c);
                 for (Method impl : vtable.methods.values()) {
@@ -800,10 +793,10 @@ public class TestResolvedJavaType extends TypeUniverse {
                             ResolvedJavaMethod resolvedMethod = type.resolveMethod(m, context);
                             if (isSignaturePolymorphic(m)) {
                                 // Signature polymorphic methods must not be resolved
-                                assertNull(resolvedMethod);
+                                org.junit.jupiter.api.Assertions.assertNull(resolvedMethod);
                             } else {
                                 ResolvedJavaMethod i = metaAccess.lookupJavaMethod(impl);
-                                assertEquals(m.toString(), i, resolvedMethod);
+                                org.junit.jupiter.api.Assertions.assertEquals(i, resolvedMethod, m.toString());
                             }
                         }
                     }
@@ -814,7 +807,7 @@ public class TestResolvedJavaType extends TypeUniverse {
                 for (Constructor<?> m : c.getDeclaredConstructors()) {
                     ResolvedJavaMethod decl = metaAccess.lookupJavaMethod(m);
                     ResolvedJavaMethod impl = type.resolveMethod(decl, declaringClass);
-                    assertEquals(m.toString(), decl, impl);
+                    org.junit.jupiter.api.Assertions.assertEquals(decl, impl, m.toString());
                 }
                 for (Method m : c.getDeclaredMethods()) {
                     if (isStatic(m.getModifiers())) {
@@ -825,7 +818,7 @@ public class TestResolvedJavaType extends TypeUniverse {
                     ResolvedJavaMethod decl = metaAccess.lookupJavaMethod(m);
                     ResolvedJavaMethod impl = type.resolveMethod(decl, declaringClass);
                     ResolvedJavaMethod expected = isSignaturePolymorphic(decl) ? null : decl;
-                    assertEquals(m.toString(), expected, impl);
+                    org.junit.jupiter.api.Assertions.assertEquals(expected, impl, m.toString());
                 }
             }
         }
@@ -840,10 +833,10 @@ public class TestResolvedJavaType extends TypeUniverse {
                 for (Method m : c.getDeclaredMethods()) {
                     ResolvedJavaMethod resolved = metaAccess.lookupJavaMethod(m);
                     ResolvedJavaMethod impl = type.resolveConcreteMethod(resolved, context);
-                    assertEquals(m.toString(), null, impl);
+                    org.junit.jupiter.api.Assertions.assertEquals(null, impl, m.toString());
                 }
             } else if (c.isPrimitive()) {
-                assertEquals("No methods expected", c.getDeclaredMethods().length, 0);
+                org.junit.jupiter.api.Assertions.assertEquals("No methods expected", c.getDeclaredMethods().length, 0);
             } else {
                 VTable vtable = getVTable(c);
                 for (Method impl : vtable.methods.values()) {
@@ -854,10 +847,10 @@ public class TestResolvedJavaType extends TypeUniverse {
                             ResolvedJavaMethod resolvedMethod = type.resolveConcreteMethod(m, context);
                             if (isSignaturePolymorphic(m)) {
                                 // Signature polymorphic methods must not be resolved
-                                assertNull(String.format("Got: %s", resolvedMethod), resolvedMethod);
+                                org.junit.jupiter.api.Assertions.assertNull(resolvedMethod, String.format("Got: %s", resolvedMethod));
                             } else {
                                 ResolvedJavaMethod i = metaAccess.lookupJavaMethod(impl);
-                                assertEquals(i, resolvedMethod);
+                                org.junit.jupiter.api.Assertions.assertEquals(i, resolvedMethod);
                             }
                         }
                     }
@@ -865,7 +858,7 @@ public class TestResolvedJavaType extends TypeUniverse {
                 for (Method m : c.getDeclaredMethods()) {
                     ResolvedJavaMethod impl = type.resolveConcreteMethod(metaAccess.lookupJavaMethod(m), context);
                     ResolvedJavaMethod expected = isAbstract(m.getModifiers()) ? null : impl;
-                    assertEquals(type + " " + m.toString(), expected, impl);
+                    org.junit.jupiter.api.Assertions.assertEquals(expected, impl, type + " " + m.toString());
                 }
             }
         }
@@ -875,7 +868,7 @@ public class TestResolvedJavaType extends TypeUniverse {
     public void findUniqueConcreteMethodTest() throws NoSuchMethodException {
         ResolvedJavaMethod thisMethod = metaAccess.lookupJavaMethod(getClass().getDeclaredMethod("findUniqueConcreteMethodTest"));
         ResolvedJavaMethod ucm = metaAccess.lookupJavaType(getClass()).findUniqueConcreteMethod(thisMethod).getResult();
-        assertEquals(thisMethod, ucm);
+        org.junit.jupiter.api.Assertions.assertEquals(thisMethod, ucm);
     }
 
     public static List<Field> getInstanceFields(Class<?> c, boolean includeSuperclasses) {
@@ -971,17 +964,17 @@ public class TestResolvedJavaType extends TypeUniverse {
                     Field reflectField = reflectFields.get(reflectFieldIndex++);
                     ResolvedJavaField field2 = lookupField(fields, reflectField);
 
-                    assertEquals("ResolvedJavaType.getInstanceFields order differs from Class.getDeclaredFields", field, field2);
+                    org.junit.jupiter.api.Assertions.assertEquals(field, field2, "ResolvedJavaType.getInstanceFields order differs from Class.getDeclaredFields");
                 }
                 for (ResolvedJavaField rf : fields) {
                     if (!isHiddenFromReflection(rf)) {
-                        assertEquals(rf.toString(), lookupField(reflectFields, rf) != null, !rf.isInternal());
+                        org.junit.jupiter.api.Assertions.assertEquals(lookupField(reflectFields, rf) != null, !rf.isInternal(), rf.toString());
                     }
                 }
 
                 // Test stability of getInstanceFields
                 ResolvedJavaField[] fields2 = type.getInstanceFields(includeSuperclasses);
-                assertArrayEquals(fields, fields2);
+                org.junit.jupiter.api.Assertions.assertArrayEquals(fields, fields2);
             }
         }
     }
@@ -993,17 +986,17 @@ public class TestResolvedJavaType extends TypeUniverse {
             Set<Field> expected = getStaticFields(c);
             ResolvedJavaField[] actual = type.getStaticFields();
             for (Field f : expected) {
-                assertNotNull(lookupField(actual, f));
+                org.junit.jupiter.api.Assertions.assertNotNull(lookupField(actual, f));
             }
             for (ResolvedJavaField rf : actual) {
                 if (!isHiddenFromReflection(rf)) {
-                    assertEquals(lookupField(expected, rf) != null, !rf.isInternal());
+                    org.junit.jupiter.api.Assertions.assertEquals(lookupField(expected, rf) != null, !rf.isInternal());
                 }
             }
 
             // Test stability of getStaticFields
             ResolvedJavaField[] actual2 = type.getStaticFields();
-            assertArrayEquals(actual, actual2);
+            org.junit.jupiter.api.Assertions.assertArrayEquals(actual, actual2);
         }
     }
 
@@ -1015,11 +1008,11 @@ public class TestResolvedJavaType extends TypeUniverse {
             Set<ResolvedJavaMethod> expected = new HashSet<>();
             for (Method m : raw) {
                 ResolvedJavaMethod resolvedMethod = metaAccess.lookupJavaMethod(m);
-                assertNotNull(resolvedMethod);
+                org.junit.jupiter.api.Assertions.assertNotNull(resolvedMethod);
                 expected.add(resolvedMethod);
             }
             Set<ResolvedJavaMethod> actual = new HashSet<>(Arrays.asList(type.getDeclaredMethods()));
-            assertEquals(expected, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
         }
     }
 
@@ -1031,7 +1024,7 @@ public class TestResolvedJavaType extends TypeUniverse {
             Stream<ResolvedJavaMethod> allKnownMethods = Stream.concat(Arrays.stream(type.getDeclaredMethods()), Arrays.stream(type.getDeclaredConstructors()));
             allKnownMethods = Stream.concat(allKnownMethods, Stream.ofNullable(type.getClassInitializer()));
             List<ResolvedJavaMethod> missingMethods = allKnownMethods.filter(m -> !allMethods.contains(m)).toList();
-            assertTrue(missingMethods.toString(), missingMethods.isEmpty());
+            org.junit.jupiter.api.Assertions.assertTrue(missingMethods.isEmpty(), missingMethods.toString());
         }
     }
 
@@ -1059,20 +1052,20 @@ public class TestResolvedJavaType extends TypeUniverse {
     private static ResolvedJavaMethod getClassInitializer(Class<?> c) {
         ResolvedJavaMethod clinit = metaAccess.lookupJavaType(c).getClassInitializer();
         if (clinit != null) {
-            assertEquals(0, clinit.getAnnotations().length);
-            assertEquals(0, clinit.getDeclaredAnnotations().length);
+            org.junit.jupiter.api.Assertions.assertEquals(0, clinit.getAnnotations().length);
+            org.junit.jupiter.api.Assertions.assertEquals(0, clinit.getDeclaredAnnotations().length);
         }
         return clinit;
     }
 
     @org.junit.jupiter.api.Test
     public void getClassInitializerTest() {
-        assertNotNull(getClassInitializer(A.class));
-        assertNotNull(getClassInitializer(D.class));
-        assertNull(getClassInitializer(B.class));
-        assertNull(getClassInitializer(C.class));
-        assertNull(getClassInitializer(int.class));
-        assertNull(getClassInitializer(void.class));
+        org.junit.jupiter.api.Assertions.assertNotNull(getClassInitializer(A.class));
+        org.junit.jupiter.api.Assertions.assertNotNull(getClassInitializer(D.class));
+        org.junit.jupiter.api.Assertions.assertNull(getClassInitializer(B.class));
+        org.junit.jupiter.api.Assertions.assertNull(getClassInitializer(C.class));
+        org.junit.jupiter.api.Assertions.assertNull(getClassInitializer(int.class));
+        org.junit.jupiter.api.Assertions.assertNull(getClassInitializer(void.class));
         for (Class<?> c : classes) {
             getClassInitializer(c);
         }
@@ -1082,7 +1075,7 @@ public class TestResolvedJavaType extends TypeUniverse {
     public void getAnnotationsTest() {
         for (Class<?> c : classes) {
             ResolvedJavaType type = metaAccess.lookupJavaType(c);
-            assertArrayEquals(c.getAnnotations(), type.getAnnotations());
+            org.junit.jupiter.api.Assertions.assertArrayEquals(c.getAnnotations(), type.getAnnotations());
         }
     }
 
@@ -1091,7 +1084,7 @@ public class TestResolvedJavaType extends TypeUniverse {
         for (Class<?> c : classes) {
             ResolvedJavaType type = metaAccess.lookupJavaType(c);
             for (Annotation a : c.getAnnotations()) {
-                assertEquals(a, type.getAnnotation(a.annotationType()));
+                org.junit.jupiter.api.Assertions.assertEquals(a, type.getAnnotation(a.annotationType()));
             }
         }
     }
@@ -1100,20 +1093,20 @@ public class TestResolvedJavaType extends TypeUniverse {
     public void getSourceFileNameTest() {
         Class<?> c = Object.class;
         ResolvedJavaType type = metaAccess.lookupJavaType(c);
-        assertEquals(type.getSourceFileName(), "Object.java");
+        org.junit.jupiter.api.Assertions.assertEquals(type.getSourceFileName(), "Object.java");
     }
 
     @org.junit.jupiter.api.Test
     public void memberClassesTest() {
         for (Class<?> c : classes) {
             ResolvedJavaType type = metaAccess.lookupJavaType(c);
-            assertEquals(c.isLocalClass(), type.isLocal());
-            assertEquals(c.isMemberClass(), type.isMember());
+            org.junit.jupiter.api.Assertions.assertEquals(c.isLocalClass(), type.isLocal());
+            org.junit.jupiter.api.Assertions.assertEquals(c.isMemberClass(), type.isMember());
             Class<?> enclc = c.getEnclosingClass();
             ResolvedJavaType enclt = type.getEnclosingType();
-            assertFalse(enclc == null ^ enclt == null);
+            org.junit.jupiter.api.Assertions.assertFalse(enclc == null ^ enclt == null);
             if (enclc != null) {
-                assertEquals(enclt, metaAccess.lookupJavaType(enclc));
+                org.junit.jupiter.api.Assertions.assertEquals(enclt, metaAccess.lookupJavaType(enclc));
             }
         }
     }
@@ -1124,12 +1117,12 @@ public class TestResolvedJavaType extends TypeUniverse {
             ResolvedJavaType type = metaAccess.lookupJavaType(c);
             ResolvedJavaType arrayType = c != void.class ? metaAccess.lookupJavaType(getArrayClass(c)) : null;
             if (c.isPrimitive()) {
-                assertTrue(type.isLeaf());
-                assertTrue(arrayType == null || arrayType.isLeaf());
+                org.junit.jupiter.api.Assertions.assertTrue(type.isLeaf());
+                org.junit.jupiter.api.Assertions.assertTrue(arrayType == null || arrayType.isLeaf());
             } else {
-                assertTrue(c.toString(), type.isLeaf() == arrayType.isLeaf());
+                org.junit.jupiter.api.Assertions.assertTrue(type.isLeaf() == arrayType.isLeaf(), c.toString());
                 if (!c.isArray()) {
-                    assertTrue(c.toString(), type.isLeaf() == Modifier.isFinal(c.getModifiers()));
+                    org.junit.jupiter.api.Assertions.assertTrue(type.isLeaf() == Modifier.isFinal(c.getModifiers()), c.toString());
                 }
             }
         }
@@ -1149,7 +1142,7 @@ public class TestResolvedJavaType extends TypeUniverse {
             ResolvedJavaType type = metaAccess.lookupJavaType(c);
             if (type.isCloneableWithAllocation()) {
                 // Only Cloneable types should be allocation cloneable
-                assertTrue(c.toString(), cloneable.isAssignableFrom(type));
+                org.junit.jupiter.api.Assertions.assertTrue(cloneable.isAssignableFrom(type), c.toString());
             }
         }
         /*
@@ -1157,7 +1150,7 @@ public class TestResolvedJavaType extends TypeUniverse {
          * platform but assume that at least totally trivial objects should be.
          */
         ResolvedJavaType trivialCloneable = metaAccess.lookupJavaType(TrivialCloneable.class);
-        assertTrue(trivialCloneable.toString(), trivialCloneable.isCloneableWithAllocation());
+        org.junit.jupiter.api.Assertions.assertTrue(trivialCloneable.isCloneableWithAllocation(), trivialCloneable.toString());
     }
 
     @org.junit.jupiter.api.Test
@@ -1165,19 +1158,19 @@ public class TestResolvedJavaType extends TypeUniverse {
         try {
             ResolvedJavaMethod findFoo = metaAccess.lookupJavaType(D.class).findMethod("foo", metaAccess.parseMethodDescriptor("()V"));
             ResolvedJavaMethod expectedFoo = metaAccess.lookupJavaMethod(D.class.getDeclaredMethod("foo"));
-            assertEquals(expectedFoo, findFoo);
+            org.junit.jupiter.api.Assertions.assertEquals(expectedFoo, findFoo);
 
             ResolvedJavaMethod wrongReturnTypeFoo = metaAccess.lookupJavaType(D.class).findMethod("foo", metaAccess.parseMethodDescriptor("()I"));
-            assertNull(wrongReturnTypeFoo);
+            org.junit.jupiter.api.Assertions.assertNull(wrongReturnTypeFoo);
 
             ResolvedJavaMethod wrongArgumentsFoo = metaAccess.lookupJavaType(D.class).findMethod("foo", metaAccess.parseMethodDescriptor("(I)V"));
-            assertNull(wrongArgumentsFoo);
+            org.junit.jupiter.api.Assertions.assertNull(wrongArgumentsFoo);
 
             ResolvedJavaMethod wrongNameFoo = metaAccess.lookupJavaType(D.class).findMethod("bar", metaAccess.parseMethodDescriptor("()V"));
-            assertNull(wrongNameFoo);
+            org.junit.jupiter.api.Assertions.assertNull(wrongNameFoo);
 
             ResolvedJavaMethod wrongClassFoo = metaAccess.lookupJavaType(SubD.class).findMethod("foo", metaAccess.parseMethodDescriptor("()V"));
-            assertNull(wrongClassFoo);
+            org.junit.jupiter.api.Assertions.assertNull(wrongClassFoo);
         } catch (NoSuchMethodException | SecurityException e) {
             throw new RuntimeException(e);
         }
@@ -1210,21 +1203,21 @@ public class TestResolvedJavaType extends TypeUniverse {
         for (Class<?> c : prims) {
             ResolvedJavaType type = metaAccess.lookupJavaType(c);
             AnnotationData ad = type.getAnnotationData(overrideType);
-            Assert.assertNull(String.valueOf(ad), ad);
+            org.junit.jupiter.api.Assertions.assertNull(ad, String.valueOf(ad));
             List<AnnotationData> adArray = type.getAnnotationData(overrideType, overrideType);
-            Assert.assertEquals(0, adArray.size());
+            org.junit.jupiter.api.Assertions.assertEquals(0, adArray.size());
         }
 
         // Test that inherited annotations are handled properly.
         ResolvedJavaType namedType = metaAccess.lookupJavaType(AnnotationTestInput.Named.class);
         AnnotationData ad = metaAccess.lookupJavaType(AnnotationTestInput.OwnName.class).getAnnotationData(namedType);
-        Assert.assertEquals("NonInheritedValue", ad.get("value", String.class));
+        org.junit.jupiter.api.Assertions.assertEquals("NonInheritedValue", ad.get("value", String.class));
         ad = metaAccess.lookupJavaType(AnnotationTestInput.InheritedName1.class).getAnnotationData(namedType);
-        Assert.assertEquals("Super1", ad.get("value", String.class));
+        org.junit.jupiter.api.Assertions.assertEquals("Super1", ad.get("value", String.class));
         ad = metaAccess.lookupJavaType(AnnotationTestInput.InheritedName2.class).getAnnotationData(namedType);
-        Assert.assertEquals("Super2", ad.get("value", String.class));
+        org.junit.jupiter.api.Assertions.assertEquals("Super2", ad.get("value", String.class));
         ad = metaAccess.lookupJavaType(AnnotationTestInput.InheritedName3.class).getAnnotationData(namedType);
-        Assert.assertEquals("Super1", ad.get("value", String.class));
+        org.junit.jupiter.api.Assertions.assertEquals("Super1", ad.get("value", String.class));
     }
 
     // @formatter:off
@@ -1260,9 +1253,9 @@ public class TestResolvedJavaType extends TypeUniverse {
         Set<String> known = new HashSet<>(Arrays.asList(untestedApiMethods));
         for (Method m : ResolvedJavaType.class.getDeclaredMethods()) {
             if (findTestMethod(m) == null) {
-                assertTrue("test missing for " + m, known.contains(m.getName()));
+                org.junit.jupiter.api.Assertions.assertTrue(known.contains(m.getName()), "test missing for " + m);
             } else {
-                assertFalse("test should be removed from untestedApiMethods" + m, known.contains(m.getName()));
+                org.junit.jupiter.api.Assertions.assertFalse(known.contains(m.getName()), "test should be removed from untestedApiMethods" + m);
             }
         }
     }
@@ -1289,7 +1282,7 @@ public class TestResolvedJavaType extends TypeUniverse {
 
             // Check that encoding/decoding produces a stable result
             AnnotationData ad2 = toAnnotated(annotated).getAnnotationData(metaAccess.lookupJavaType(a.annotationType()));
-            assertEquals(ad, ad2);
+            org.junit.jupiter.api.Assertions.assertEquals(ad, ad2);
         }
         if (annotations.size() < 2) {
             return;
@@ -1303,7 +1296,7 @@ public class TestResolvedJavaType extends TypeUniverse {
                             stream().map(a -> metaAccess.lookupJavaType(a.annotationType())).//
                             toArray(ResolvedJavaType[]::new);
             List<AnnotationData> annotationData = toAnnotated(annotated).getAnnotationData(type1, type2, types);
-            assertEquals(2 + types.length, annotationData.size());
+            org.junit.jupiter.api.Assertions.assertEquals(2 + types.length, annotationData.size());
 
             for (int j = 0; j < annotationData.size(); j++) {
                 Annotation a = annotations.get(j);
@@ -1337,7 +1330,7 @@ public class TestResolvedJavaType extends TypeUniverse {
             try {
                 adValue = ad.get(name, Object.class);
             } catch (IllegalArgumentException ex) {
-                assertEquals(aValue.toString(), ex.getMessage());
+                org.junit.jupiter.api.Assertions.assertEquals(aValue.toString(), ex.getMessage());
                 continue;
             }
             try {
@@ -1359,27 +1352,27 @@ public class TestResolvedJavaType extends TypeUniverse {
         } else if (valueType.isArray()) {
             List<?> adList = (List<?>) adValue;
             int length = Array.getLength(aValue);
-            assertEquals(length, adList.size());
+            org.junit.jupiter.api.Assertions.assertEquals(length, adList.size());
             for (int i = 0; i < length; i++) {
                 assertAnnotationElementsEqual(Array.get(aValue, i), adList.get(i));
             }
         } else {
-            assertEquals(aValue.getClass(), adValue.getClass());
-            assertEquals(aValue, adValue);
+            org.junit.jupiter.api.Assertions.assertEquals(aValue.getClass(), adValue.getClass());
+            org.junit.jupiter.api.Assertions.assertEquals(aValue, adValue);
         }
     }
 
     private static void assertClassObjectsEquals(Object aValue, Object adValue) {
         String aName = ((Class<?>) aValue).getName();
         String adName = ((JavaType) adValue).toClassName();
-        assertEquals(aName, adName);
+        org.junit.jupiter.api.Assertions.assertEquals(aName, adName);
     }
 
     private static void assertEnumObjectsEquals(Object aValue, Object adValue) {
         EnumData adEnum = (EnumData) adValue;
         String adEnumName = adEnum.getName();
         String aEnumName = ((Enum<?>) aValue).name();
-        assertEquals(adEnumName, aEnumName);
+        org.junit.jupiter.api.Assertions.assertEquals(adEnumName, aEnumName);
     }
 
     private static void assertAnnotationObjectsEquals(Object aValue, Object adValue) {

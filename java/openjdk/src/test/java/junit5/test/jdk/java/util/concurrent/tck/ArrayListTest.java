@@ -32,34 +32,36 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import junit.framework.Test;
 
 public class ArrayListTest extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
+
+    static class Implementation implements CollectionImplementation {
+        public Class<?> klazz() { return ArrayList.class; }
+        public List emptyCollection() { return new ArrayList(); }
+        public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
+        public boolean isConcurrent() { return false; }
+        public boolean permitsNulls() { return true; }
+    }
+    static class SubListImplementation extends Implementation {
+        public List emptyCollection() {
+            return super.emptyCollection().subList(0, 0);
+        }
     }
 
-    public static Test suite() {
-        class Implementation implements CollectionImplementation {
-            public Class<?> klazz() { return ArrayList.class; }
-            public List emptyCollection() { return new ArrayList(); }
-            public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
-            public boolean isConcurrent() { return false; }
-            public boolean permitsNulls() { return true; }
-        }
-        class SubListImplementation extends Implementation {
-            public List emptyCollection() {
-                return super.emptyCollection().subList(0, 0);
-            }
-        }
-        return newTestSuite(
-                ArrayListTest.class,
-                CollectionTest.testSuite(new Implementation()),
-                CollectionTest.testSuite(new SubListImplementation()));
+    @org.junit.jupiter.api.Nested
+    class ImplementationContract extends Collection8Test {
+        ImplementationContract() { super(new Implementation()); }
+    }
+
+    @org.junit.jupiter.api.Nested
+    class SubListImplementationContract extends Collection8Test {
+        SubListImplementationContract() { super(new SubListImplementation()); }
     }
 
     /**

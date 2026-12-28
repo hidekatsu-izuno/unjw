@@ -24,6 +24,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.List;
@@ -40,7 +42,6 @@ import java.util.stream.Stream;
 
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toSet;
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -67,7 +68,7 @@ public class RandomStreamTest {
     public void testRandomIntStream(final Random random, final int count) {
         final List<Integer> destination = new ArrayList<>(count);
         random.ints().limit(count).forEach(destination::add);
-        assertEquals(destination.size(), count);
+        ValueAssertions.assertValueEquals(destination.size(), count);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -75,7 +76,7 @@ public class RandomStreamTest {
     public void testRandomLongStream(final Random random, final int count) {
         final List<Long> destination = new ArrayList<>(count);
         random.longs().limit(count).forEach(destination::add);
-        assertEquals(destination.size(), count);
+        ValueAssertions.assertValueEquals(destination.size(), count);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -83,8 +84,8 @@ public class RandomStreamTest {
     public void testRandomDoubleStream(final Random random, final int count) {
         final List<Double> destination = new ArrayList<>(count);
         random.doubles().limit(count).forEach(destination::add);
-        random.doubles().limit(count).forEach(d -> assertTrue(d >= 0.0 && d < 1.0));
-        assertEquals(destination.size(), count);
+        random.doubles().limit(count).forEach(d -> Assertions.assertTrue(d >= 0.0 && d < 1.0));
+        ValueAssertions.assertValueEquals(destination.size(), count);
     }
 
     @org.junit.jupiter.api.Test
@@ -98,7 +99,7 @@ public class RandomStreamTest {
 
         final Random r2 = new Random(seed); // same seed
         final int[] b = r2.ints().limit(SIZE).toArray();
-        assertEquals(a, b);
+        ValueAssertions.assertValueEquals(a, b);
     }
 
     @org.junit.jupiter.api.Test
@@ -112,7 +113,7 @@ public class RandomStreamTest {
 
         final Random r2 = new Random(seed); // same seed
         final long[] b = r2.longs().limit(SIZE).toArray();
-        assertEquals(a, b);
+        ValueAssertions.assertValueEquals(a, b);
     }
 
     @org.junit.jupiter.api.Test
@@ -126,7 +127,7 @@ public class RandomStreamTest {
 
         final Random r2 = new Random(seed); // same seed
         final double[] b = r2.doubles().limit(SIZE).toArray();
-        assertEquals(a, b);
+        ValueAssertions.assertValueEquals(a, b);
     }
 
     @org.junit.jupiter.api.Test
@@ -161,6 +162,6 @@ public class RandomStreamTest {
 
         // Count the distinct results, which should equal the number of tasks
         long rc = cfs.stream().map(CompletableFuture::join).distinct().count();
-        assertEquals(rc, tasks);
+        ValueAssertions.assertValueEquals(rc, tasks);
     }
 }

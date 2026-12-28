@@ -59,14 +59,14 @@
  */
 package test.java.time;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
 
 /**
  * Test Instant.
@@ -99,7 +99,7 @@ public class TestInstant extends AbstractTest {
     public void test_epochMillis(String name, long millis) {
         Instant t1 = Instant.ofEpochMilli(millis);
         long m = t1.toEpochMilli();
-        assertEquals(millis, m, name);
+        ValueAssertions.assertValueEquals(millis, m, name);
     }
 
     /**
@@ -112,7 +112,7 @@ public class TestInstant extends AbstractTest {
         var nanoMax = Instant.EPOCH.plusNanos(Long.MAX_VALUE);
         var totalMicros = Instant.EPOCH.until(nanoMax, ChronoUnit.MICROS);
         var plusOneMicro = Instant.EPOCH.until(nanoMax.plusNanos(1000), ChronoUnit.MICROS);
-        assertEquals(plusOneMicro - totalMicros, 1L);
+        ValueAssertions.assertValueEquals(plusOneMicro - totalMicros, 1L);
     }
 
     /**
@@ -121,8 +121,8 @@ public class TestInstant extends AbstractTest {
      */
     @org.junit.jupiter.api.Test
     public void test_millisUntil() {
-        assertEquals(Instant.MIN.until(Instant.MIN.plusSeconds(1), ChronoUnit.MILLIS), 1000L);
-        assertEquals(Instant.MAX.plusSeconds(-1).until(Instant.MAX, ChronoUnit.MILLIS), 1000L);
+        ValueAssertions.assertValueEquals(Instant.MIN.until(Instant.MIN.plusSeconds(1), ChronoUnit.MILLIS), 1000L);
+        ValueAssertions.assertValueEquals(Instant.MAX.plusSeconds(-1).until(Instant.MAX, ChronoUnit.MILLIS), 1000L);
     }
 
     
@@ -143,14 +143,14 @@ public class TestInstant extends AbstractTest {
         Duration result = start.until(end);
         Duration expected = Duration.ofSeconds(end.getEpochSecond() - start.getEpochSecond(),
                 end.getNano() - start.getNano());
-        assertEquals(result, expected);
+        ValueAssertions.assertValueEquals(result, expected);
         expected = Duration.between(start, end);
-        assertEquals(result, expected);
+        ValueAssertions.assertValueEquals(result, expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_until_1arg_NPE() {
-        assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Instant.now().until(null);
         });
     }

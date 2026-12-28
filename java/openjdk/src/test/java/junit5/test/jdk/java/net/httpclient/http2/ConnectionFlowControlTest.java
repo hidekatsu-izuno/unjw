@@ -33,6 +33,8 @@
  *                      ConnectionFlowControlTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -86,10 +88,6 @@ import jdk.test.lib.net.SimpleSSLContext;
 
 import static java.util.List.of;
 import static java.util.Map.entry;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ConnectionFlowControlTest {
@@ -150,7 +148,7 @@ public class ConnectionFlowControlTest {
                         if (i < max - 1) {
                             // the connection window might be exceeded at i == max - 2, which
                             // means that the last request could go on a new connection.
-                            assertEquals(ckey, label, "Unexpected key for " + query);
+                            ValueAssertions.assertValueEquals(ckey, label, "Unexpected key for " + query);
                         }
                     } catch (AssertionError ass) {
                         // since we won't pull all responses, the client
@@ -176,7 +174,7 @@ public class ConnectionFlowControlTest {
                         if (i < max - 1) {
                             // the connection window might be exceeded at i == max - 2, which
                             // means that the last request could go on a new connection.
-                            assertEquals(ckey, label, "Unexpected key for " + query);
+                            ValueAssertions.assertValueEquals(ckey, label, "Unexpected key for " + query);
                         }
                         int wait = uri.startsWith("https://") ? 500 : 250;
                         try (InputStream is = response.body()) {
@@ -214,7 +212,7 @@ public class ConnectionFlowControlTest {
             }
             if (t == null) {
                 // we could fail here if we haven't waited long enough
-                fail("Expected exception, got all responses, should sleep time be raised?");
+                Assertions.fail("Expected exception, got all responses, should sleep time be raised?");
             } else {
                 assertDetailMessage(t, max);
             }
@@ -229,7 +227,7 @@ public class ConnectionFlowControlTest {
             var response = client.send(request, BodyHandlers.ofString());
             if (label != null) {
                 String ckey = response.headers().firstValue("X-Connection-Key").get();
-                assertNotEquals(ckey, label);
+                ValueAssertions.assertValueNotEquals(ckey, label);
                 System.out.printf("last request %s sent on different connection as expected:" +
                         "\n\tlast: %s\n\tprevious: %s%n", query, ckey, label);
             }
@@ -335,12 +333,12 @@ public class ConnectionFlowControlTest {
                     ((BodyOutputStream) os).writeUncontrolled(resp, 0, len);
                     sent += len;
                 }
-                if (sent != window) fail("should have sent %s, sent %s".formatted(window, sent));
+                if (sent != window) Assertions.fail("should have sent %s, sent %s".formatted(window, sent));
             }
             if (t instanceof FCHttp2TestExchange fct) {
                 fct.responseSent(query);
             } else {
-                fail("Exchange is not %s but %s"
+                Assertions.fail("Exchange is not %s but %s"
                         .formatted(FCHttp2TestExchange.class.getName(), t.getClass().getName()));
             }
         }

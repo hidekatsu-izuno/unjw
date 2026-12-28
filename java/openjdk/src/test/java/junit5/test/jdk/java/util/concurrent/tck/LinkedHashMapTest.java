@@ -32,13 +32,14 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import junit.framework.Test;
 
 public class LinkedHashMapTest extends MapTest {
-    public LinkedHashMapTest() { super(new Implementation(), null); }
+    public LinkedHashMapTest() { super(new Implementation()); }
     static class Implementation implements MapImplementation {
         public Class<?> klazz() { return LinkedHashMap.class; }
         public Map emptyMap() { return new LinkedHashMap(); }

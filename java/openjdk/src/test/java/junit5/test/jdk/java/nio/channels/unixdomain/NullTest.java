@@ -27,13 +27,13 @@
  * @run testng NullTest
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.net.ProtocolFamily;
 import java.net.SocketAddress;
 import java.net.UnixDomainSocketAddress;
 import java.nio.channels.*;
 import java.nio.file.Path;
 
-import static org.testng.Assert.assertThrows;
 
 /**
  * Check for NPE
@@ -46,11 +46,11 @@ public class NullTest {
 
     @org.junit.jupiter.api.Test
     public  void runTest() throws Exception {
-        assertThrows(NPE, () -> SocketChannel.open((ProtocolFamily)null));
-        assertThrows(NPE, () -> SocketChannel.open((SocketAddress)null));
-        assertThrows(NPE, () -> ServerSocketChannel.open((ProtocolFamily)null));
-        assertThrows(NPE, () -> UnixDomainSocketAddress.of((Path)null));
-        assertThrows(NPE, () -> UnixDomainSocketAddress.of((String)null));
+        Assertions.assertThrows(NPE, () -> SocketChannel.open((ProtocolFamily)null));
+        Assertions.assertThrows(NPE, () -> SocketChannel.open((SocketAddress)null));
+        Assertions.assertThrows(NPE, () -> ServerSocketChannel.open((ProtocolFamily)null));
+        Assertions.assertThrows(NPE, () -> UnixDomainSocketAddress.of((Path)null));
+        Assertions.assertThrows(NPE, () -> UnixDomainSocketAddress.of((String)null));
     }
 
 }

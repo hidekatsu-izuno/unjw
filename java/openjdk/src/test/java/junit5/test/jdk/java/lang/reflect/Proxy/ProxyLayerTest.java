@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.module.Configuration;
 import java.lang.module.ModuleFinder;
 import java.lang.reflect.InvocationHandler;
@@ -34,7 +36,6 @@ import static jdk.test.lib.process.ProcessTools.executeTestJava;
 
 
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -67,7 +68,7 @@ public class ProxyLayerTest {
     public void compileAll() throws Exception {
         for (String mn : modules) {
             Path msrc = SRC_DIR.resolve(mn);
-            assertTrue(CompilerUtils.compile(msrc, MODS_DIR, "--module-source-path", SRC_DIR.toString()));
+            Assertions.assertTrue(CompilerUtils.compile(msrc, MODS_DIR, "--module-source-path", SRC_DIR.toString()));
         }
     }
 
@@ -87,9 +88,9 @@ public class ProxyLayerTest {
 
         ClassLoader loader = layer.findLoader("m1");
 
-        assertTrue(layer.findModule("m1").isPresent());
-        assertTrue(layer.findModule("m2").isPresent());
-        assertTrue(layer.findModule("m3").isPresent());
+        Assertions.assertTrue(layer.findModule("m1").isPresent());
+        Assertions.assertTrue(layer.findModule("m2").isPresent());
+        Assertions.assertTrue(layer.findModule("m3").isPresent());
 
         Class<?>[] interfaces = new Class<?>[] {
             Class.forName("p.one.I", false, loader),
@@ -100,10 +101,10 @@ public class ProxyLayerTest {
 
         Class<?> proxyClass = o.getClass();
         Package pkg = proxyClass.getPackage();
-        assertTrue(proxyClass.getModule().isNamed());
-        assertTrue(pkg.isSealed());
-        assertTrue(proxyClass.getModule().isExported(pkg.getName()));
-        assertEquals(proxyClass.getModule().getLayer(), null);
+        Assertions.assertTrue(proxyClass.getModule().isNamed());
+        Assertions.assertTrue(pkg.isSealed());
+        Assertions.assertTrue(proxyClass.getModule().isExported(pkg.getName()));
+        ValueAssertions.assertValueEquals(proxyClass.getModule().getLayer(), null);
     }
 
     /**
@@ -122,9 +123,9 @@ public class ProxyLayerTest {
 
         ClassLoader loader = layer.findLoader("m1");
 
-        assertTrue(layer.findModule("m1").isPresent());
-        assertTrue(layer.findModule("m2").isPresent());
-        assertTrue(layer.findModule("m3").isPresent());
+        Assertions.assertTrue(layer.findModule("m1").isPresent());
+        Assertions.assertTrue(layer.findModule("m2").isPresent());
+        Assertions.assertTrue(layer.findModule("m3").isPresent());
 
         Class<?>[] interfaces = new Class<?>[] {
             Class.forName("p.one.internal.J", false, loader),
@@ -132,10 +133,10 @@ public class ProxyLayerTest {
         Object o = Proxy.newProxyInstance(loader, interfaces, handler);
         Class<?> proxyClass = o.getClass();
         Package pkg = proxyClass.getPackage();
-        assertTrue(proxyClass.getModule().isNamed());
-        assertTrue(pkg.isSealed());
-        assertFalse(proxyClass.getModule().isExported(pkg.getName()));
-        assertEquals(proxyClass.getModule().getLayer(), null);
+        Assertions.assertTrue(proxyClass.getModule().isNamed());
+        Assertions.assertTrue(pkg.isSealed());
+        Assertions.assertFalse(proxyClass.getModule().isExported(pkg.getName()));
+        ValueAssertions.assertValueEquals(proxyClass.getModule().getLayer(), null);
     }
 
     /**
@@ -153,9 +154,9 @@ public class ProxyLayerTest {
 
         ClassLoader loader = layer.findLoader("m1");
 
-        assertTrue(layer.findModule("m1").isPresent());
-        assertTrue(layer.findModule("m2").isPresent());
-        assertTrue(layer.findModule("m3").isPresent());
+        Assertions.assertTrue(layer.findModule("m1").isPresent());
+        Assertions.assertTrue(layer.findModule("m2").isPresent());
+        Assertions.assertTrue(layer.findModule("m3").isPresent());
 
         Class<?>[] interfaces = new Class<?>[] {
                 Class.forName("p.one.I", false, loader),

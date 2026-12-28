@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.FilterOutputStream;
 import java.io.IOException;
@@ -50,7 +52,6 @@ import jdk.test.lib.util.JarUtils;
 
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -265,10 +266,10 @@ public class PreserveRawManifestEntryAndDigest {
         for (int i = 0; i < actLines.length && i < expLines.length; i++) {
             String actLine = actLines[i];
             String expLine = expLines[i];
-            assertTrue(actLine.matches("^" + expLine + "$"),
+            Assertions.assertTrue(actLine.matches("^" + expLine + "$"),
                 "\"" + actLine + "\" should have matched \"" + expLine + "\"");
         }
-        assertEquals(actLines.length, expLines.length);
+        ValueAssertions.assertValueEquals(actLines.length, expLines.length);
     }
 
     String test(String name, Function<Manifest, byte[]> mm) throws Exception {
@@ -354,12 +355,12 @@ public class PreserveRawManifestEntryAndDigest {
             if (firstAddedFilename != null) {
                 JarEntry je1 = jar.getJarEntry(firstAddedFilename);
                 jar.getInputStream(je1).readAllBytes();
-                assertTrue(je1.getCodeSigners().length > 0);
+                Assertions.assertTrue(je1.getCodeSigners().length > 0);
             }
             if (secondAddedFilename != null) {
                 JarEntry je2 = jar.getJarEntry(secondAddedFilename);
                 jar.getInputStream(je2).readAllBytes();
-                assertTrue(je2.getCodeSigners().length > 0);
+                Assertions.assertTrue(je2.getCodeSigners().length > 0);
             }
         }
 
@@ -374,11 +375,11 @@ public class PreserveRawManifestEntryAndDigest {
                 String mainAttrsDigKey = (digestalg != null ?
                         (digestalg + "-Digest") : DEF_DIGEST_STR) +
                         "-Manifest-Main-Attributes";
-                assertEquals(sfa.getMainAttributes().getValue(mainAttrsDigKey),
+                ValueAssertions.assertValueEquals(sfa.getMainAttributes().getValue(mainAttrsDigKey),
                              sfb.getMainAttributes().getValue(mainAttrsDigKey));
             }
             if (assertFirstAddedFileDigestsUnchanged) {
-                assertEquals(sfa.getAttributes(firstAddedFilename),
+                ValueAssertions.assertValueEquals(sfa.getAttributes(firstAddedFilename),
                              sfb.getAttributes(firstAddedFilename));
             }
         }
@@ -787,7 +788,7 @@ public class PreserveRawManifestEntryAndDigest {
         // to be added before a new individual section. That both also are valid
         // with either digest or digestWorkaround has been checked by test
         // before.
-        assertEquals(abSigFilesEqual(jarFilename, sf -> sf.getMainAttributes()
+        ValueAssertions.assertValueEquals(abSigFilesEqual(jarFilename, sf -> sf.getMainAttributes()
                     .getValue(DEF_DIGEST_STR + "-Manifest-Main-Attributes")),
                 expectUnchangedDigests);
     }
@@ -818,7 +819,7 @@ public class PreserveRawManifestEntryAndDigest {
                 + trailingSeqEscaped, FILENAME_INITIAL_CONTENTS, null,
                 replaceTrailingLineBreaksManipulation(trailingSeq));
 
-        assertTrue(abSigFilesEqual(jarFilename, sf -> sf.getAttributes(
+        Assertions.assertTrue(abSigFilesEqual(jarFilename, sf -> sf.getAttributes(
                 FILENAME_INITIAL_CONTENTS).getValue(DEF_DIGEST_STR)));
     }
 
@@ -859,7 +860,7 @@ public class PreserveRawManifestEntryAndDigest {
                 return sb.toString().getBytes(UTF_8);
         });
 
-        assertTrue(abSigFilesEqual(jarFilename, sf -> sf.getAttributes(
+        Assertions.assertTrue(abSigFilesEqual(jarFilename, sf -> sf.getAttributes(
                 FILENAME_INITIAL_CONTENTS).getValue(DEF_DIGEST_STR)));
     }
 
@@ -889,7 +890,7 @@ public class PreserveRawManifestEntryAndDigest {
             return sb.toString().getBytes(UTF_8);
         });
 
-        assertTrue(abSigFilesEqual(jarFilename, sf -> sf.getAttributes(
+        Assertions.assertTrue(abSigFilesEqual(jarFilename, sf -> sf.getAttributes(
                 FILENAME_INITIAL_CONTENTS).getValue(DEF_DIGEST_STR)));
     }
 
@@ -921,7 +922,7 @@ public class PreserveRawManifestEntryAndDigest {
                 replaceTrailingLineBreaksManipulation(trailingSeq),
                 null, true, true);
 
-        assertTrue(abSigFilesEqual(jarFilename, sf -> sf.getAttributes(
+        Assertions.assertTrue(abSigFilesEqual(jarFilename, sf -> sf.getAttributes(
                         FILENAME_INITIAL_CONTENTS).getValue(DEF_DIGEST_STR)));
     }
 
@@ -962,7 +963,7 @@ public class PreserveRawManifestEntryAndDigest {
                 return sb.toString().getBytes(UTF_8);
         });
 
-        assertTrue(abSigFilesEqual(jarFilename, sf -> sf.getAttributes(
+        Assertions.assertTrue(abSigFilesEqual(jarFilename, sf -> sf.getAttributes(
                 FILENAME_INITIAL_CONTENTS).getValue(DEF_DIGEST_STR)));
     }
 
@@ -999,7 +1000,7 @@ public class PreserveRawManifestEntryAndDigest {
             return sb.toString().getBytes(UTF_8);
         }, null, true, true);
 
-        assertTrue(abSigFilesEqual(jarFilename, sf -> sf.getAttributes(
+        Assertions.assertTrue(abSigFilesEqual(jarFilename, sf -> sf.getAttributes(
                 FILENAME_INITIAL_CONTENTS).getValue(DEF_DIGEST_STR)));
     }
 

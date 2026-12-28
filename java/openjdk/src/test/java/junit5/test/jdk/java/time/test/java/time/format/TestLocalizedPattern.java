@@ -22,8 +22,9 @@
  */
 package test.java.time.format;
 
-import static org.testng.Assert.assertEquals;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.DateTimeException;
 import java.time.ZonedDateTime;
 import java.time.ZoneId;
@@ -82,13 +83,13 @@ public class TestLocalizedPattern {
     @org.junit.jupiter.params.provider.MethodSource("data_validSkeletons")
     public void test_ofLocalizedPattern(String skeleton, String expected, Locale l) {
         var dtf = DateTimeFormatter.ofLocalizedPattern(skeleton).localizedBy(l);
-        assertEquals(dtf.format(ZDT), expected);
+        ValueAssertions.assertValueEquals(dtf.format(ZDT), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_invalidSkeletons")
     public void test_ofLocalizedPattern_invalid(String skeleton) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             DateTimeFormatter.ofLocalizedPattern(skeleton);
         });
     }
@@ -96,7 +97,7 @@ public class TestLocalizedPattern {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_invalidSkeletons")
     public void test_appendLocalized_invalid(String skeleton) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             new DateTimeFormatterBuilder().appendLocalized(skeleton);
         });
     }
@@ -104,7 +105,7 @@ public class TestLocalizedPattern {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_unavailableSkeletons")
     public void test_ofLocalizedPattern_unavailable(String skeleton) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             DateTimeFormatter.ofLocalizedPattern(skeleton).format(ZDT);
         });
     }
@@ -112,7 +113,7 @@ public class TestLocalizedPattern {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_unavailableSkeletons")
     public void test_getLocalizedDateTimePattern_unavailable(String skeleton) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             DateTimeFormatterBuilder.getLocalizedDateTimePattern(skeleton, IsoChronology.INSTANCE, Locale.US);
         });
     }

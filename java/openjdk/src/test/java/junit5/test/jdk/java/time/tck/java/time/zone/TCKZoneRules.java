@@ -59,11 +59,9 @@
  */
 package tck.java.time.zone;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertTrue;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
@@ -115,7 +113,7 @@ public class TCKZoneRules {
     @org.junit.jupiter.api.Test
     public void test_London() {
         ZoneRules test = europeLondon();
-        assertEquals(test.isFixedOffset(), false);
+        ValueAssertions.assertValueEquals(test.isFixedOffset(), false);
     }
 
     @org.junit.jupiter.api.Test
@@ -124,60 +122,60 @@ public class TCKZoneRules {
         ZonedDateTime old = createZDT(1800, 1, 1, ZoneOffset.UTC);
         Instant instant = old.toInstant();
         ZoneOffset offset = ZoneOffset.ofHoursMinutesSeconds(0, -1, -15);
-        assertEquals(test.getOffset(instant), offset);
+        ValueAssertions.assertValueEquals(test.getOffset(instant), offset);
         checkOffset(test, old.toLocalDateTime(), offset, 1);
-        assertEquals(test.getStandardOffset(instant), offset);
-        assertEquals(test.getDaylightSavings(instant), Duration.ZERO);
-        assertEquals(test.isDaylightSavings(instant), false);
+        ValueAssertions.assertValueEquals(test.getStandardOffset(instant), offset);
+        ValueAssertions.assertValueEquals(test.getDaylightSavings(instant), Duration.ZERO);
+        ValueAssertions.assertValueEquals(test.isDaylightSavings(instant), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_London_getOffset() {
         ZoneRules test = europeLondon();
-        assertEquals(test.getOffset(createInstant(2008, 1, 1, ZoneOffset.UTC)), OFFSET_ZERO);
-        assertEquals(test.getOffset(createInstant(2008, 2, 1, ZoneOffset.UTC)), OFFSET_ZERO);
-        assertEquals(test.getOffset(createInstant(2008, 3, 1, ZoneOffset.UTC)), OFFSET_ZERO);
-        assertEquals(test.getOffset(createInstant(2008, 4, 1, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 5, 1, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 6, 1, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 7, 1, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 8, 1, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 9, 1, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 10, 1, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 11, 1, ZoneOffset.UTC)), OFFSET_ZERO);
-        assertEquals(test.getOffset(createInstant(2008, 12, 1, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 1, 1, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 2, 1, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 1, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 4, 1, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 5, 1, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 6, 1, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 7, 1, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 8, 1, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 9, 1, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 1, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 11, 1, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 12, 1, ZoneOffset.UTC)), OFFSET_ZERO);
     }
 
     @org.junit.jupiter.api.Test
     public void test_London_getOffset_toDST() {
         ZoneRules test = europeLondon();
-        assertEquals(test.getOffset(createInstant(2008, 3, 24, ZoneOffset.UTC)), OFFSET_ZERO);
-        assertEquals(test.getOffset(createInstant(2008, 3, 25, ZoneOffset.UTC)), OFFSET_ZERO);
-        assertEquals(test.getOffset(createInstant(2008, 3, 26, ZoneOffset.UTC)), OFFSET_ZERO);
-        assertEquals(test.getOffset(createInstant(2008, 3, 27, ZoneOffset.UTC)), OFFSET_ZERO);
-        assertEquals(test.getOffset(createInstant(2008, 3, 28, ZoneOffset.UTC)), OFFSET_ZERO);
-        assertEquals(test.getOffset(createInstant(2008, 3, 29, ZoneOffset.UTC)), OFFSET_ZERO);
-        assertEquals(test.getOffset(createInstant(2008, 3, 30, ZoneOffset.UTC)), OFFSET_ZERO);
-        assertEquals(test.getOffset(createInstant(2008, 3, 31, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 24, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 25, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 26, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 27, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 28, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 29, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 30, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 31, ZoneOffset.UTC)), OFFSET_PONE);
         // cutover at 01:00Z
-        assertEquals(test.getOffset(createInstant(2008, 3, 30, 0, 59, 59, 999999999, ZoneOffset.UTC)), OFFSET_ZERO);
-        assertEquals(test.getOffset(createInstant(2008, 3, 30, 1, 0, 0, 0, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 30, 0, 59, 59, 999999999, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 30, 1, 0, 0, 0, ZoneOffset.UTC)), OFFSET_PONE);
     }
 
     @org.junit.jupiter.api.Test
     public void test_London_getOffset_fromDST() {
         ZoneRules test = europeLondon();
-        assertEquals(test.getOffset(createInstant(2008, 10, 24, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 10, 25, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 10, 26, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 10, 27, ZoneOffset.UTC)), OFFSET_ZERO);
-        assertEquals(test.getOffset(createInstant(2008, 10, 28, ZoneOffset.UTC)), OFFSET_ZERO);
-        assertEquals(test.getOffset(createInstant(2008, 10, 29, ZoneOffset.UTC)), OFFSET_ZERO);
-        assertEquals(test.getOffset(createInstant(2008, 10, 30, ZoneOffset.UTC)), OFFSET_ZERO);
-        assertEquals(test.getOffset(createInstant(2008, 10, 31, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 24, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 25, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 26, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 27, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 28, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 29, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 30, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 31, ZoneOffset.UTC)), OFFSET_ZERO);
         // cutover at 01:00Z
-        assertEquals(test.getOffset(createInstant(2008, 10, 26, 0, 59, 59, 999999999, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 10, 26, 1, 0, 0, 0, ZoneOffset.UTC)), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 26, 0, 59, 59, 999999999, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 26, 1, 0, 0, 0, ZoneOffset.UTC)), OFFSET_ZERO);
     }
 
     @org.junit.jupiter.api.Test
@@ -234,25 +232,25 @@ public class TCKZoneRules {
         ZoneRules test = europeLondon();
         final LocalDateTime dateTime = LocalDateTime.of(2008, 3, 30, 1, 0, 0, 0);
         ZoneOffsetTransition trans = checkOffset(test, dateTime, OFFSET_ZERO, GAP);
-        assertEquals(trans.isGap(), true);
-        assertEquals(trans.isOverlap(), false);
-        assertEquals(trans.getOffsetBefore(), OFFSET_ZERO);
-        assertEquals(trans.getOffsetAfter(), OFFSET_PONE);
-        assertEquals(trans.getInstant(), createInstant(2008, 3, 30, 1, 0, ZoneOffset.UTC));
-        assertEquals(trans.getDateTimeBefore(), LocalDateTime.of(2008, 3, 30, 1, 0));
-        assertEquals(trans.getDateTimeAfter(), LocalDateTime.of(2008, 3, 30, 2, 0));
-        assertEquals(trans.isValidOffset(OFFSET_ZERO), false);
-        assertEquals(trans.isValidOffset(OFFSET_PONE), false);
-        assertEquals(trans.isValidOffset(OFFSET_PTWO), false);
-        assertEquals(trans.toString(), "Transition[Gap at 2008-03-30T01:00Z to +01:00]");
+        ValueAssertions.assertValueEquals(trans.isGap(), true);
+        ValueAssertions.assertValueEquals(trans.isOverlap(), false);
+        ValueAssertions.assertValueEquals(trans.getOffsetBefore(), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(trans.getOffsetAfter(), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(trans.getInstant(), createInstant(2008, 3, 30, 1, 0, ZoneOffset.UTC));
+        ValueAssertions.assertValueEquals(trans.getDateTimeBefore(), LocalDateTime.of(2008, 3, 30, 1, 0));
+        ValueAssertions.assertValueEquals(trans.getDateTimeAfter(), LocalDateTime.of(2008, 3, 30, 2, 0));
+        ValueAssertions.assertValueEquals(trans.isValidOffset(OFFSET_ZERO), false);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(OFFSET_PONE), false);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(OFFSET_PTWO), false);
+        ValueAssertions.assertValueEquals(trans.toString(), "Transition[Gap at 2008-03-30T01:00Z to +01:00]");
 
-        assertFalse(trans.equals(null));
-        assertFalse(trans.equals(OFFSET_ZERO));
-        assertTrue(trans.equals(trans));
+        Assertions.assertFalse(trans.equals(null));
+        Assertions.assertFalse(trans.equals(OFFSET_ZERO));
+        Assertions.assertTrue(trans.equals(trans));
 
         final ZoneOffsetTransition otherTrans = test.getTransition(dateTime);
-        assertTrue(trans.equals(otherTrans));
-        assertEquals(trans.hashCode(), otherTrans.hashCode());
+        Assertions.assertTrue(trans.equals(otherTrans));
+        ValueAssertions.assertValueEquals(trans.hashCode(), otherTrans.hashCode());
     }
 
     @org.junit.jupiter.api.Test
@@ -260,26 +258,26 @@ public class TCKZoneRules {
         ZoneRules test = europeLondon();
         final LocalDateTime dateTime = LocalDateTime.of(2008, 10, 26, 1, 0, 0, 0);
         ZoneOffsetTransition trans = checkOffset(test, dateTime, OFFSET_PONE, OVERLAP);
-        assertEquals(trans.isGap(), false);
-        assertEquals(trans.isOverlap(), true);
-        assertEquals(trans.getOffsetBefore(), OFFSET_PONE);
-        assertEquals(trans.getOffsetAfter(), OFFSET_ZERO);
-        assertEquals(trans.getInstant(), createInstant(2008, 10, 26, 1, 0, ZoneOffset.UTC));
-        assertEquals(trans.getDateTimeBefore(), LocalDateTime.of(2008, 10, 26, 2, 0));
-        assertEquals(trans.getDateTimeAfter(), LocalDateTime.of(2008, 10, 26, 1, 0));
-        assertEquals(trans.isValidOffset(ZoneOffset.ofHours(-1)), false);
-        assertEquals(trans.isValidOffset(OFFSET_ZERO), true);
-        assertEquals(trans.isValidOffset(OFFSET_PONE), true);
-        assertEquals(trans.isValidOffset(OFFSET_PTWO), false);
-        assertEquals(trans.toString(), "Transition[Overlap at 2008-10-26T02:00+01:00 to Z]");
+        ValueAssertions.assertValueEquals(trans.isGap(), false);
+        ValueAssertions.assertValueEquals(trans.isOverlap(), true);
+        ValueAssertions.assertValueEquals(trans.getOffsetBefore(), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(trans.getOffsetAfter(), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(trans.getInstant(), createInstant(2008, 10, 26, 1, 0, ZoneOffset.UTC));
+        ValueAssertions.assertValueEquals(trans.getDateTimeBefore(), LocalDateTime.of(2008, 10, 26, 2, 0));
+        ValueAssertions.assertValueEquals(trans.getDateTimeAfter(), LocalDateTime.of(2008, 10, 26, 1, 0));
+        ValueAssertions.assertValueEquals(trans.isValidOffset(ZoneOffset.ofHours(-1)), false);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(OFFSET_ZERO), true);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(OFFSET_PONE), true);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(OFFSET_PTWO), false);
+        ValueAssertions.assertValueEquals(trans.toString(), "Transition[Overlap at 2008-10-26T02:00+01:00 to Z]");
 
-        assertFalse(trans.equals(null));
-        assertFalse(trans.equals(OFFSET_PONE));
-        assertTrue(trans.equals(trans));
+        Assertions.assertFalse(trans.equals(null));
+        Assertions.assertFalse(trans.equals(OFFSET_PONE));
+        Assertions.assertTrue(trans.equals(trans));
 
         final ZoneOffsetTransition otherTrans = test.getTransition(dateTime);
-        assertTrue(trans.equals(otherTrans));
-        assertEquals(trans.hashCode(), otherTrans.hashCode());
+        Assertions.assertTrue(trans.equals(otherTrans));
+        ValueAssertions.assertValueEquals(trans.hashCode(), otherTrans.hashCode());
     }
 
     @org.junit.jupiter.api.Test
@@ -289,11 +287,11 @@ public class TCKZoneRules {
         while (zdt.getYear() < 2010) {
             Instant instant = zdt.toInstant();
             if (zdt.getYear() < 1848) {
-                assertEquals(test.getStandardOffset(instant), ZoneOffset.ofHoursMinutesSeconds(0, -1, -15));
+                ValueAssertions.assertValueEquals(test.getStandardOffset(instant), ZoneOffset.ofHoursMinutesSeconds(0, -1, -15));
             } else if (zdt.getYear() >= 1969 && zdt.getYear() < 1972) {
-                assertEquals(test.getStandardOffset(instant), OFFSET_PONE);
+                ValueAssertions.assertValueEquals(test.getStandardOffset(instant), OFFSET_PONE);
             } else {
-                assertEquals(test.getStandardOffset(instant), OFFSET_ZERO);
+                ValueAssertions.assertValueEquals(test.getStandardOffset(instant), OFFSET_ZERO);
             }
             zdt = zdt.plusMonths(6);
         }
@@ -305,19 +303,19 @@ public class TCKZoneRules {
         List<ZoneOffsetTransition> trans = test.getTransitions();
 
         ZoneOffsetTransition first = trans.get(0);
-        assertEquals(first.getDateTimeBefore(), LocalDateTime.of(1847, 12, 1, 0, 0));
-        assertEquals(first.getOffsetBefore(), ZoneOffset.ofHoursMinutesSeconds(0, -1, -15));
-        assertEquals(first.getOffsetAfter(), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(first.getDateTimeBefore(), LocalDateTime.of(1847, 12, 1, 0, 0));
+        ValueAssertions.assertValueEquals(first.getOffsetBefore(), ZoneOffset.ofHoursMinutesSeconds(0, -1, -15));
+        ValueAssertions.assertValueEquals(first.getOffsetAfter(), OFFSET_ZERO);
 
         ZoneOffsetTransition spring1916 = trans.get(1);
-        assertEquals(spring1916.getDateTimeBefore(), LocalDateTime.of(1916, 5, 21, 2, 0));
-        assertEquals(spring1916.getOffsetBefore(), OFFSET_ZERO);
-        assertEquals(spring1916.getOffsetAfter(), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(spring1916.getDateTimeBefore(), LocalDateTime.of(1916, 5, 21, 2, 0));
+        ValueAssertions.assertValueEquals(spring1916.getOffsetBefore(), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(spring1916.getOffsetAfter(), OFFSET_PONE);
 
         ZoneOffsetTransition autumn1916 = trans.get(2);
-        assertEquals(autumn1916.getDateTimeBefore(), LocalDateTime.of(1916, 10, 1, 3, 0));
-        assertEquals(autumn1916.getOffsetBefore(), OFFSET_PONE);
-        assertEquals(autumn1916.getOffsetAfter(), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(autumn1916.getDateTimeBefore(), LocalDateTime.of(1916, 10, 1, 3, 0));
+        ValueAssertions.assertValueEquals(autumn1916.getOffsetBefore(), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(autumn1916.getOffsetAfter(), OFFSET_ZERO);
 
         ZoneOffsetTransition zot = null;
         Iterator<ZoneOffsetTransition> it = trans.iterator();
@@ -327,81 +325,81 @@ public class TCKZoneRules {
                 break;
             }
         }
-        assertEquals(zot.getDateTimeBefore(), LocalDateTime.of(1990, 3, 25, 1, 0));
-        assertEquals(zot.getOffsetBefore(), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(zot.getDateTimeBefore(), LocalDateTime.of(1990, 3, 25, 1, 0));
+        ValueAssertions.assertValueEquals(zot.getOffsetBefore(), OFFSET_ZERO);
         zot = it.next();
-        assertEquals(zot.getDateTimeBefore(), LocalDateTime.of(1990, 10, 28, 2, 0));
-        assertEquals(zot.getOffsetBefore(), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(zot.getDateTimeBefore(), LocalDateTime.of(1990, 10, 28, 2, 0));
+        ValueAssertions.assertValueEquals(zot.getOffsetBefore(), OFFSET_PONE);
         zot = it.next();
-        assertEquals(zot.getDateTimeBefore(), LocalDateTime.of(1991, 3, 31, 1, 0));
-        assertEquals(zot.getOffsetBefore(), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(zot.getDateTimeBefore(), LocalDateTime.of(1991, 3, 31, 1, 0));
+        ValueAssertions.assertValueEquals(zot.getOffsetBefore(), OFFSET_ZERO);
         zot = it.next();
-        assertEquals(zot.getDateTimeBefore(), LocalDateTime.of(1991, 10, 27, 2, 0));
-        assertEquals(zot.getOffsetBefore(), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(zot.getDateTimeBefore(), LocalDateTime.of(1991, 10, 27, 2, 0));
+        ValueAssertions.assertValueEquals(zot.getOffsetBefore(), OFFSET_PONE);
         zot = it.next();
-        assertEquals(zot.getDateTimeBefore(), LocalDateTime.of(1992, 3, 29, 1, 0));
-        assertEquals(zot.getOffsetBefore(), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(zot.getDateTimeBefore(), LocalDateTime.of(1992, 3, 29, 1, 0));
+        ValueAssertions.assertValueEquals(zot.getOffsetBefore(), OFFSET_ZERO);
         zot = it.next();
-        assertEquals(zot.getDateTimeBefore(), LocalDateTime.of(1992, 10, 25, 2, 0));
-        assertEquals(zot.getOffsetBefore(), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(zot.getDateTimeBefore(), LocalDateTime.of(1992, 10, 25, 2, 0));
+        ValueAssertions.assertValueEquals(zot.getOffsetBefore(), OFFSET_PONE);
         zot = it.next();
-        assertEquals(zot.getDateTimeBefore(), LocalDateTime.of(1993, 3, 28, 1, 0));
-        assertEquals(zot.getOffsetBefore(), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(zot.getDateTimeBefore(), LocalDateTime.of(1993, 3, 28, 1, 0));
+        ValueAssertions.assertValueEquals(zot.getOffsetBefore(), OFFSET_ZERO);
         zot = it.next();
-        assertEquals(zot.getDateTimeBefore(), LocalDateTime.of(1993, 10, 24, 2, 0));
-        assertEquals(zot.getOffsetBefore(), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(zot.getDateTimeBefore(), LocalDateTime.of(1993, 10, 24, 2, 0));
+        ValueAssertions.assertValueEquals(zot.getOffsetBefore(), OFFSET_PONE);
         zot = it.next();
-        assertEquals(zot.getDateTimeBefore(), LocalDateTime.of(1994, 3, 27, 1, 0));
-        assertEquals(zot.getOffsetBefore(), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(zot.getDateTimeBefore(), LocalDateTime.of(1994, 3, 27, 1, 0));
+        ValueAssertions.assertValueEquals(zot.getOffsetBefore(), OFFSET_ZERO);
         zot = it.next();
-        assertEquals(zot.getDateTimeBefore(), LocalDateTime.of(1994, 10, 23, 2, 0));
-        assertEquals(zot.getOffsetBefore(), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(zot.getDateTimeBefore(), LocalDateTime.of(1994, 10, 23, 2, 0));
+        ValueAssertions.assertValueEquals(zot.getOffsetBefore(), OFFSET_PONE);
         zot = it.next();
-        assertEquals(zot.getDateTimeBefore(), LocalDateTime.of(1995, 3, 26, 1, 0));
-        assertEquals(zot.getOffsetBefore(), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(zot.getDateTimeBefore(), LocalDateTime.of(1995, 3, 26, 1, 0));
+        ValueAssertions.assertValueEquals(zot.getOffsetBefore(), OFFSET_ZERO);
         zot = it.next();
-        assertEquals(zot.getDateTimeBefore(), LocalDateTime.of(1995, 10, 22, 2, 0));
-        assertEquals(zot.getOffsetBefore(), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(zot.getDateTimeBefore(), LocalDateTime.of(1995, 10, 22, 2, 0));
+        ValueAssertions.assertValueEquals(zot.getOffsetBefore(), OFFSET_PONE);
         zot = it.next();
-        assertEquals(zot.getDateTimeBefore(), LocalDateTime.of(1996, 3, 31, 1, 0));
-        assertEquals(zot.getOffsetBefore(), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(zot.getDateTimeBefore(), LocalDateTime.of(1996, 3, 31, 1, 0));
+        ValueAssertions.assertValueEquals(zot.getOffsetBefore(), OFFSET_ZERO);
         zot = it.next();
-        assertEquals(zot.getDateTimeBefore(), LocalDateTime.of(1996, 10, 27, 2, 0));
-        assertEquals(zot.getOffsetBefore(), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(zot.getDateTimeBefore(), LocalDateTime.of(1996, 10, 27, 2, 0));
+        ValueAssertions.assertValueEquals(zot.getOffsetBefore(), OFFSET_PONE);
         zot = it.next();
-        assertEquals(zot.getDateTimeBefore(), LocalDateTime.of(1997, 3, 30, 1, 0));
-        assertEquals(zot.getOffsetBefore(), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(zot.getDateTimeBefore(), LocalDateTime.of(1997, 3, 30, 1, 0));
+        ValueAssertions.assertValueEquals(zot.getOffsetBefore(), OFFSET_ZERO);
         zot = it.next();
-        assertEquals(zot.getDateTimeBefore(), LocalDateTime.of(1997, 10, 26, 2, 0));
-        assertEquals(zot.getOffsetBefore(), OFFSET_PONE);
-        assertEquals(it.hasNext(), false);
+        ValueAssertions.assertValueEquals(zot.getDateTimeBefore(), LocalDateTime.of(1997, 10, 26, 2, 0));
+        ValueAssertions.assertValueEquals(zot.getOffsetBefore(), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(it.hasNext(), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_London_getTransitionRules() {
         ZoneRules test = europeLondon();
         List<ZoneOffsetTransitionRule> rules = test.getTransitionRules();
-        assertEquals(rules.size(), 2);
+        ValueAssertions.assertValueEquals(rules.size(), 2);
 
         ZoneOffsetTransitionRule in = rules.get(0);
-        assertEquals(in.getMonth(), Month.MARCH);
-        assertEquals(in.getDayOfMonthIndicator(), 25);  // optimized from -1
-        assertEquals(in.getDayOfWeek(), DayOfWeek.SUNDAY);
-        assertEquals(in.getLocalTime(), LocalTime.of(1, 0));
-        assertEquals(in.getTimeDefinition(), TimeDefinition.UTC);
-        assertEquals(in.getStandardOffset(), OFFSET_ZERO);
-        assertEquals(in.getOffsetBefore(), OFFSET_ZERO);
-        assertEquals(in.getOffsetAfter(), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(in.getMonth(), Month.MARCH);
+        ValueAssertions.assertValueEquals(in.getDayOfMonthIndicator(), 25);  // optimized from -1
+        ValueAssertions.assertValueEquals(in.getDayOfWeek(), DayOfWeek.SUNDAY);
+        ValueAssertions.assertValueEquals(in.getLocalTime(), LocalTime.of(1, 0));
+        ValueAssertions.assertValueEquals(in.getTimeDefinition(), TimeDefinition.UTC);
+        ValueAssertions.assertValueEquals(in.getStandardOffset(), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(in.getOffsetBefore(), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(in.getOffsetAfter(), OFFSET_PONE);
 
         ZoneOffsetTransitionRule out = rules.get(1);
-        assertEquals(out.getMonth(), Month.OCTOBER);
-        assertEquals(out.getDayOfMonthIndicator(), 25);  // optimized from -1
-        assertEquals(out.getDayOfWeek(), DayOfWeek.SUNDAY);
-        assertEquals(out.getLocalTime(), LocalTime.of(1, 0));
-        assertEquals(out.getTimeDefinition(), TimeDefinition.UTC);
-        assertEquals(out.getStandardOffset(), OFFSET_ZERO);
-        assertEquals(out.getOffsetBefore(), OFFSET_PONE);
-        assertEquals(out.getOffsetAfter(), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(out.getMonth(), Month.OCTOBER);
+        ValueAssertions.assertValueEquals(out.getDayOfMonthIndicator(), 25);  // optimized from -1
+        ValueAssertions.assertValueEquals(out.getDayOfWeek(), DayOfWeek.SUNDAY);
+        ValueAssertions.assertValueEquals(out.getLocalTime(), LocalTime.of(1, 0));
+        ValueAssertions.assertValueEquals(out.getTimeDefinition(), TimeDefinition.UTC);
+        ValueAssertions.assertValueEquals(out.getStandardOffset(), OFFSET_ZERO);
+        ValueAssertions.assertValueEquals(out.getOffsetBefore(), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(out.getOffsetAfter(), OFFSET_ZERO);
     }
 
     //-----------------------------------------------------------------------
@@ -411,14 +409,14 @@ public class TCKZoneRules {
         List<ZoneOffsetTransition> trans = test.getTransitions();
 
         ZoneOffsetTransition first = trans.get(0);
-        assertEquals(test.nextTransition(first.getInstant().minusNanos(1)), first);
+        ValueAssertions.assertValueEquals(test.nextTransition(first.getInstant().minusNanos(1)), first);
 
         for (int i = 0; i < trans.size() - 1; i++) {
             ZoneOffsetTransition cur = trans.get(i);
             ZoneOffsetTransition next = trans.get(i + 1);
 
-            assertEquals(test.nextTransition(cur.getInstant()), next);
-            assertEquals(test.nextTransition(next.getInstant().minusNanos(1)), next);
+            ValueAssertions.assertValueEquals(test.nextTransition(cur.getInstant()), next);
+            ValueAssertions.assertValueEquals(test.nextTransition(next.getInstant().minusNanos(1)), next);
         }
     }
 
@@ -429,18 +427,18 @@ public class TCKZoneRules {
         List<ZoneOffsetTransition> trans = test.getTransitions();
 
         ZoneOffsetTransition last = trans.get(trans.size() - 1);
-        assertEquals(test.nextTransition(last.getInstant()), rules.get(0).createTransition(1998));
+        ValueAssertions.assertValueEquals(test.nextTransition(last.getInstant()), rules.get(0).createTransition(1998));
 
         for (int year = 1998; year < 2010; year++) {
             ZoneOffsetTransition a = rules.get(0).createTransition(year);
             ZoneOffsetTransition b = rules.get(1).createTransition(year);
             ZoneOffsetTransition c = rules.get(0).createTransition(year + 1);
 
-            assertEquals(test.nextTransition(a.getInstant()), b);
-            assertEquals(test.nextTransition(b.getInstant().minusNanos(1)), b);
+            ValueAssertions.assertValueEquals(test.nextTransition(a.getInstant()), b);
+            ValueAssertions.assertValueEquals(test.nextTransition(b.getInstant().minusNanos(1)), b);
 
-            assertEquals(test.nextTransition(b.getInstant()), c);
-            assertEquals(test.nextTransition(c.getInstant().minusNanos(1)), c);
+            ValueAssertions.assertValueEquals(test.nextTransition(b.getInstant()), c);
+            ValueAssertions.assertValueEquals(test.nextTransition(c.getInstant().minusNanos(1)), c);
         }
     }
 
@@ -449,7 +447,7 @@ public class TCKZoneRules {
         ZoneRules test = europeLondon();
         List<ZoneOffsetTransitionRule> rules = test.getTransitionRules();
         ZoneOffsetTransition zot = rules.get(1).createTransition(Year.MAX_VALUE);
-        assertEquals(test.nextTransition(zot.getInstant()), null);
+        ValueAssertions.assertValueEquals(test.nextTransition(zot.getInstant()), null);
     }
 
     //-----------------------------------------------------------------------
@@ -459,16 +457,16 @@ public class TCKZoneRules {
         List<ZoneOffsetTransition> trans = test.getTransitions();
 
         ZoneOffsetTransition first = trans.get(0);
-        assertEquals(test.previousTransition(first.getInstant()), null);
-        assertEquals(test.previousTransition(first.getInstant().minusNanos(1)), null);
+        ValueAssertions.assertValueEquals(test.previousTransition(first.getInstant()), null);
+        ValueAssertions.assertValueEquals(test.previousTransition(first.getInstant().minusNanos(1)), null);
 
         for (int i = 0; i < trans.size() - 1; i++) {
             ZoneOffsetTransition prev = trans.get(i);
             ZoneOffsetTransition cur = trans.get(i + 1);
 
-            assertEquals(test.previousTransition(cur.getInstant()), prev);
-            assertEquals(test.previousTransition(prev.getInstant().plusSeconds(1)), prev);
-            assertEquals(test.previousTransition(prev.getInstant().plusNanos(1)), prev);
+            ValueAssertions.assertValueEquals(test.previousTransition(cur.getInstant()), prev);
+            ValueAssertions.assertValueEquals(test.previousTransition(prev.getInstant().plusSeconds(1)), prev);
+            ValueAssertions.assertValueEquals(test.previousTransition(prev.getInstant().plusNanos(1)), prev);
         }
     }
 
@@ -479,13 +477,13 @@ public class TCKZoneRules {
         List<ZoneOffsetTransition> trans = test.getTransitions();
 
         ZoneOffsetTransition last = trans.get(trans.size() - 1);
-        assertEquals(test.previousTransition(last.getInstant().plusSeconds(1)), last);
-        assertEquals(test.previousTransition(last.getInstant().plusNanos(1)), last);
+        ValueAssertions.assertValueEquals(test.previousTransition(last.getInstant().plusSeconds(1)), last);
+        ValueAssertions.assertValueEquals(test.previousTransition(last.getInstant().plusNanos(1)), last);
 
         // Jan 1st of year between transitions and rules
         ZonedDateTime odt = ZonedDateTime.ofInstant(last.getInstant(), last.getOffsetAfter());
         odt = odt.withDayOfYear(1).plusYears(1).with(LocalTime.MIDNIGHT);
-        assertEquals(test.previousTransition(odt.toInstant()), last);
+        ValueAssertions.assertValueEquals(test.previousTransition(odt.toInstant()), last);
 
         // later years
         for (int year = 1998; year < 2010; year++) {
@@ -493,13 +491,13 @@ public class TCKZoneRules {
             ZoneOffsetTransition b = rules.get(1).createTransition(year);
             ZoneOffsetTransition c = rules.get(0).createTransition(year + 1);
 
-            assertEquals(test.previousTransition(c.getInstant()), b);
-            assertEquals(test.previousTransition(b.getInstant().plusSeconds(1)), b);
-            assertEquals(test.previousTransition(b.getInstant().plusNanos(1)), b);
+            ValueAssertions.assertValueEquals(test.previousTransition(c.getInstant()), b);
+            ValueAssertions.assertValueEquals(test.previousTransition(b.getInstant().plusSeconds(1)), b);
+            ValueAssertions.assertValueEquals(test.previousTransition(b.getInstant().plusNanos(1)), b);
 
-            assertEquals(test.previousTransition(b.getInstant()), a);
-            assertEquals(test.previousTransition(a.getInstant().plusSeconds(1)), a);
-            assertEquals(test.previousTransition(a.getInstant().plusNanos(1)), a);
+            ValueAssertions.assertValueEquals(test.previousTransition(b.getInstant()), a);
+            ValueAssertions.assertValueEquals(test.previousTransition(a.getInstant().plusSeconds(1)), a);
+            ValueAssertions.assertValueEquals(test.previousTransition(a.getInstant().plusNanos(1)), a);
         }
     }
 
@@ -513,7 +511,7 @@ public class TCKZoneRules {
     @org.junit.jupiter.api.Test
     public void test_Paris() {
         ZoneRules test = europeParis();
-        assertEquals(test.isFixedOffset(), false);
+        ValueAssertions.assertValueEquals(test.isFixedOffset(), false);
     }
 
     @org.junit.jupiter.api.Test
@@ -522,60 +520,60 @@ public class TCKZoneRules {
         ZonedDateTime old = createZDT(1800, 1, 1, ZoneOffset.UTC);
         Instant instant = old.toInstant();
         ZoneOffset offset = ZoneOffset.ofHoursMinutesSeconds(0, 9, 21);
-        assertEquals(test.getOffset(instant), offset);
+        ValueAssertions.assertValueEquals(test.getOffset(instant), offset);
         checkOffset(test, old.toLocalDateTime(), offset, 1);
-        assertEquals(test.getStandardOffset(instant), offset);
-        assertEquals(test.getDaylightSavings(instant), Duration.ZERO);
-        assertEquals(test.isDaylightSavings(instant), false);
+        ValueAssertions.assertValueEquals(test.getStandardOffset(instant), offset);
+        ValueAssertions.assertValueEquals(test.getDaylightSavings(instant), Duration.ZERO);
+        ValueAssertions.assertValueEquals(test.isDaylightSavings(instant), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_Paris_getOffset() {
         ZoneRules test = europeParis();
-        assertEquals(test.getOffset(createInstant(2008, 1, 1, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 2, 1, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 3, 1, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 4, 1, ZoneOffset.UTC)), OFFSET_PTWO);
-        assertEquals(test.getOffset(createInstant(2008, 5, 1, ZoneOffset.UTC)), OFFSET_PTWO);
-        assertEquals(test.getOffset(createInstant(2008, 6, 1, ZoneOffset.UTC)), OFFSET_PTWO);
-        assertEquals(test.getOffset(createInstant(2008, 7, 1, ZoneOffset.UTC)), OFFSET_PTWO);
-        assertEquals(test.getOffset(createInstant(2008, 8, 1, ZoneOffset.UTC)), OFFSET_PTWO);
-        assertEquals(test.getOffset(createInstant(2008, 9, 1, ZoneOffset.UTC)), OFFSET_PTWO);
-        assertEquals(test.getOffset(createInstant(2008, 10, 1, ZoneOffset.UTC)), OFFSET_PTWO);
-        assertEquals(test.getOffset(createInstant(2008, 11, 1, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 12, 1, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 1, 1, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 2, 1, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 1, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 4, 1, ZoneOffset.UTC)), OFFSET_PTWO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 5, 1, ZoneOffset.UTC)), OFFSET_PTWO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 6, 1, ZoneOffset.UTC)), OFFSET_PTWO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 7, 1, ZoneOffset.UTC)), OFFSET_PTWO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 8, 1, ZoneOffset.UTC)), OFFSET_PTWO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 9, 1, ZoneOffset.UTC)), OFFSET_PTWO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 1, ZoneOffset.UTC)), OFFSET_PTWO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 11, 1, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 12, 1, ZoneOffset.UTC)), OFFSET_PONE);
     }
 
     @org.junit.jupiter.api.Test
     public void test_Paris_getOffset_toDST() {
         ZoneRules test = europeParis();
-        assertEquals(test.getOffset(createInstant(2008, 3, 24, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 3, 25, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 3, 26, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 3, 27, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 3, 28, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 3, 29, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 3, 30, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 3, 31, ZoneOffset.UTC)), OFFSET_PTWO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 24, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 25, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 26, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 27, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 28, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 29, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 30, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 31, ZoneOffset.UTC)), OFFSET_PTWO);
         // cutover at 01:00Z
-        assertEquals(test.getOffset(createInstant(2008, 3, 30, 0, 59, 59, 999999999, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 3, 30, 1, 0, 0, 0, ZoneOffset.UTC)), OFFSET_PTWO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 30, 0, 59, 59, 999999999, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 30, 1, 0, 0, 0, ZoneOffset.UTC)), OFFSET_PTWO);
     }
 
     @org.junit.jupiter.api.Test
     public void test_Paris_getOffset_fromDST() {
         ZoneRules test = europeParis();
-        assertEquals(test.getOffset(createInstant(2008, 10, 24, ZoneOffset.UTC)), OFFSET_PTWO);
-        assertEquals(test.getOffset(createInstant(2008, 10, 25, ZoneOffset.UTC)), OFFSET_PTWO);
-        assertEquals(test.getOffset(createInstant(2008, 10, 26, ZoneOffset.UTC)), OFFSET_PTWO);
-        assertEquals(test.getOffset(createInstant(2008, 10, 27, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 10, 28, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 10, 29, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 10, 30, ZoneOffset.UTC)), OFFSET_PONE);
-        assertEquals(test.getOffset(createInstant(2008, 10, 31, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 24, ZoneOffset.UTC)), OFFSET_PTWO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 25, ZoneOffset.UTC)), OFFSET_PTWO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 26, ZoneOffset.UTC)), OFFSET_PTWO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 27, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 28, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 29, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 30, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 31, ZoneOffset.UTC)), OFFSET_PONE);
         // cutover at 01:00Z
-        assertEquals(test.getOffset(createInstant(2008, 10, 26, 0, 59, 59, 999999999, ZoneOffset.UTC)), OFFSET_PTWO);
-        assertEquals(test.getOffset(createInstant(2008, 10, 26, 1, 0, 0, 0, ZoneOffset.UTC)), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 26, 0, 59, 59, 999999999, ZoneOffset.UTC)), OFFSET_PTWO);
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 26, 1, 0, 0, 0, ZoneOffset.UTC)), OFFSET_PONE);
     }
 
     @org.junit.jupiter.api.Test
@@ -632,23 +630,23 @@ public class TCKZoneRules {
         ZoneRules test = europeParis();
         final LocalDateTime dateTime = LocalDateTime.of(2008, 3, 30, 2, 0, 0, 0);
         ZoneOffsetTransition trans = checkOffset(test, dateTime, OFFSET_PONE, GAP);
-        assertEquals(trans.isGap(), true);
-        assertEquals(trans.isOverlap(), false);
-        assertEquals(trans.getOffsetBefore(), OFFSET_PONE);
-        assertEquals(trans.getOffsetAfter(), OFFSET_PTWO);
-        assertEquals(trans.getInstant(), createInstant(2008, 3, 30, 1, 0, ZoneOffset.UTC));
-        assertEquals(trans.isValidOffset(OFFSET_ZERO), false);
-        assertEquals(trans.isValidOffset(OFFSET_PONE), false);
-        assertEquals(trans.isValidOffset(OFFSET_PTWO), false);
-        assertEquals(trans.toString(), "Transition[Gap at 2008-03-30T02:00+01:00 to +02:00]");
+        ValueAssertions.assertValueEquals(trans.isGap(), true);
+        ValueAssertions.assertValueEquals(trans.isOverlap(), false);
+        ValueAssertions.assertValueEquals(trans.getOffsetBefore(), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(trans.getOffsetAfter(), OFFSET_PTWO);
+        ValueAssertions.assertValueEquals(trans.getInstant(), createInstant(2008, 3, 30, 1, 0, ZoneOffset.UTC));
+        ValueAssertions.assertValueEquals(trans.isValidOffset(OFFSET_ZERO), false);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(OFFSET_PONE), false);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(OFFSET_PTWO), false);
+        ValueAssertions.assertValueEquals(trans.toString(), "Transition[Gap at 2008-03-30T02:00+01:00 to +02:00]");
 
-        assertFalse(trans.equals(null));
-        assertFalse(trans.equals(OFFSET_PONE));
-        assertTrue(trans.equals(trans));
+        Assertions.assertFalse(trans.equals(null));
+        Assertions.assertFalse(trans.equals(OFFSET_PONE));
+        Assertions.assertTrue(trans.equals(trans));
 
         final ZoneOffsetTransition otherTrans = test.getTransition(dateTime);
-        assertTrue(trans.equals(otherTrans));
-        assertEquals(trans.hashCode(), otherTrans.hashCode());
+        Assertions.assertTrue(trans.equals(otherTrans));
+        ValueAssertions.assertValueEquals(trans.hashCode(), otherTrans.hashCode());
     }
 
     @org.junit.jupiter.api.Test
@@ -656,24 +654,24 @@ public class TCKZoneRules {
         ZoneRules test = europeParis();
         final LocalDateTime dateTime = LocalDateTime.of(2008, 10, 26, 2, 0, 0, 0);
         ZoneOffsetTransition trans = checkOffset(test, dateTime, OFFSET_PTWO, OVERLAP);
-        assertEquals(trans.isGap(), false);
-        assertEquals(trans.isOverlap(), true);
-        assertEquals(trans.getOffsetBefore(), OFFSET_PTWO);
-        assertEquals(trans.getOffsetAfter(), OFFSET_PONE);
-        assertEquals(trans.getInstant(), createInstant(2008, 10, 26, 1, 0, ZoneOffset.UTC));
-        assertEquals(trans.isValidOffset(OFFSET_ZERO), false);
-        assertEquals(trans.isValidOffset(OFFSET_PONE), true);
-        assertEquals(trans.isValidOffset(OFFSET_PTWO), true);
-        assertEquals(trans.isValidOffset(ZoneOffset.ofHours(3)), false);
-        assertEquals(trans.toString(), "Transition[Overlap at 2008-10-26T03:00+02:00 to +01:00]");
+        ValueAssertions.assertValueEquals(trans.isGap(), false);
+        ValueAssertions.assertValueEquals(trans.isOverlap(), true);
+        ValueAssertions.assertValueEquals(trans.getOffsetBefore(), OFFSET_PTWO);
+        ValueAssertions.assertValueEquals(trans.getOffsetAfter(), OFFSET_PONE);
+        ValueAssertions.assertValueEquals(trans.getInstant(), createInstant(2008, 10, 26, 1, 0, ZoneOffset.UTC));
+        ValueAssertions.assertValueEquals(trans.isValidOffset(OFFSET_ZERO), false);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(OFFSET_PONE), true);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(OFFSET_PTWO), true);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(ZoneOffset.ofHours(3)), false);
+        ValueAssertions.assertValueEquals(trans.toString(), "Transition[Overlap at 2008-10-26T03:00+02:00 to +01:00]");
 
-        assertFalse(trans.equals(null));
-        assertFalse(trans.equals(OFFSET_PTWO));
-        assertTrue(trans.equals(trans));
+        Assertions.assertFalse(trans.equals(null));
+        Assertions.assertFalse(trans.equals(OFFSET_PTWO));
+        Assertions.assertTrue(trans.equals(trans));
 
         final ZoneOffsetTransition otherTrans = test.getTransition(dateTime);
-        assertTrue(trans.equals(otherTrans));
-        assertEquals(trans.hashCode(), otherTrans.hashCode());
+        Assertions.assertTrue(trans.equals(otherTrans));
+        ValueAssertions.assertValueEquals(trans.hashCode(), otherTrans.hashCode());
     }
 
     @org.junit.jupiter.api.Test
@@ -683,15 +681,15 @@ public class TCKZoneRules {
         while (zdt.getYear() < 2010) {
             Instant instant = zdt.toInstant();
             if (zdt.toLocalDate().isBefore(LocalDate.of(1911, 3, 11))) {
-                assertEquals(test.getStandardOffset(instant), ZoneOffset.ofHoursMinutesSeconds(0, 9, 21));
+                ValueAssertions.assertValueEquals(test.getStandardOffset(instant), ZoneOffset.ofHoursMinutesSeconds(0, 9, 21));
             } else if (zdt.toLocalDate().isBefore(LocalDate.of(1940, 6, 14))) {
-                assertEquals(test.getStandardOffset(instant), OFFSET_ZERO);
+                ValueAssertions.assertValueEquals(test.getStandardOffset(instant), OFFSET_ZERO);
             } else if (zdt.toLocalDate().isBefore(LocalDate.of(1944, 8, 25))) {
-                assertEquals(test.getStandardOffset(instant), OFFSET_PONE);
+                ValueAssertions.assertValueEquals(test.getStandardOffset(instant), OFFSET_PONE);
             } else if (zdt.toLocalDate().isBefore(LocalDate.of(1945, 9, 16))) {
-                assertEquals(test.getStandardOffset(instant), OFFSET_ZERO);
+                ValueAssertions.assertValueEquals(test.getStandardOffset(instant), OFFSET_ZERO);
             } else {
-                assertEquals(test.getStandardOffset(instant), OFFSET_PONE);
+                ValueAssertions.assertValueEquals(test.getStandardOffset(instant), OFFSET_PONE);
             }
             zdt = zdt.plusMonths(6);
         }
@@ -707,7 +705,7 @@ public class TCKZoneRules {
     @org.junit.jupiter.api.Test
     public void test_NewYork() {
         ZoneRules test = americaNewYork();
-        assertEquals(test.isFixedOffset(), false);
+        ValueAssertions.assertValueEquals(test.isFixedOffset(), false);
     }
 
     @org.junit.jupiter.api.Test
@@ -716,73 +714,73 @@ public class TCKZoneRules {
         ZonedDateTime old = createZDT(1800, 1, 1, ZoneOffset.UTC);
         Instant instant = old.toInstant();
         ZoneOffset offset = ZoneOffset.of("-04:56:02");
-        assertEquals(test.getOffset(instant), offset);
+        ValueAssertions.assertValueEquals(test.getOffset(instant), offset);
         checkOffset(test, old.toLocalDateTime(), offset, 1);
-        assertEquals(test.getStandardOffset(instant), offset);
-        assertEquals(test.getDaylightSavings(instant), Duration.ZERO);
-        assertEquals(test.isDaylightSavings(instant), false);
+        ValueAssertions.assertValueEquals(test.getStandardOffset(instant), offset);
+        ValueAssertions.assertValueEquals(test.getDaylightSavings(instant), Duration.ZERO);
+        ValueAssertions.assertValueEquals(test.isDaylightSavings(instant), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_NewYork_getOffset() {
         ZoneRules test = americaNewYork();
         ZoneOffset offset = ZoneOffset.ofHours(-5);
-        assertEquals(test.getOffset(createInstant(2008, 1, 1, offset)), ZoneOffset.ofHours(-5));
-        assertEquals(test.getOffset(createInstant(2008, 2, 1, offset)), ZoneOffset.ofHours(-5));
-        assertEquals(test.getOffset(createInstant(2008, 3, 1, offset)), ZoneOffset.ofHours(-5));
-        assertEquals(test.getOffset(createInstant(2008, 4, 1, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 5, 1, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 6, 1, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 7, 1, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 8, 1, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 9, 1, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 10, 1, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 11, 1, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 12, 1, offset)), ZoneOffset.ofHours(-5));
-        assertEquals(test.getOffset(createInstant(2008, 1, 28, offset)), ZoneOffset.ofHours(-5));
-        assertEquals(test.getOffset(createInstant(2008, 2, 28, offset)), ZoneOffset.ofHours(-5));
-        assertEquals(test.getOffset(createInstant(2008, 3, 28, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 4, 28, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 5, 28, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 6, 28, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 7, 28, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 8, 28, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 9, 28, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 10, 28, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 11, 28, offset)), ZoneOffset.ofHours(-5));
-        assertEquals(test.getOffset(createInstant(2008, 12, 28, offset)), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 1, 1, offset)), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 2, 1, offset)), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 1, offset)), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 4, 1, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 5, 1, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 6, 1, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 7, 1, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 8, 1, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 9, 1, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 1, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 11, 1, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 12, 1, offset)), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 1, 28, offset)), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 2, 28, offset)), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 28, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 4, 28, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 5, 28, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 6, 28, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 7, 28, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 8, 28, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 9, 28, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 10, 28, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 11, 28, offset)), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 12, 28, offset)), ZoneOffset.ofHours(-5));
     }
 
     @org.junit.jupiter.api.Test
     public void test_NewYork_getOffset_toDST() {
         ZoneRules test = americaNewYork();
         ZoneOffset offset = ZoneOffset.ofHours(-5);
-        assertEquals(test.getOffset(createInstant(2008, 3, 8, offset)), ZoneOffset.ofHours(-5));
-        assertEquals(test.getOffset(createInstant(2008, 3, 9, offset)), ZoneOffset.ofHours(-5));
-        assertEquals(test.getOffset(createInstant(2008, 3, 10, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 3, 11, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 3, 12, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 3, 13, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 3, 14, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 8, offset)), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 9, offset)), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 10, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 11, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 12, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 13, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 14, offset)), ZoneOffset.ofHours(-4));
         // cutover at 02:00 local
-        assertEquals(test.getOffset(createInstant(2008, 3, 9, 1, 59, 59, 999999999, offset)), ZoneOffset.ofHours(-5));
-        assertEquals(test.getOffset(createInstant(2008, 3, 9, 2, 0, 0, 0, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 9, 1, 59, 59, 999999999, offset)), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 3, 9, 2, 0, 0, 0, offset)), ZoneOffset.ofHours(-4));
     }
 
     @org.junit.jupiter.api.Test
     public void test_NewYork_getOffset_fromDST() {
         ZoneRules test = americaNewYork();
         ZoneOffset offset = ZoneOffset.ofHours(-4);
-        assertEquals(test.getOffset(createInstant(2008, 11, 1, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 11, 2, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 11, 3, offset)), ZoneOffset.ofHours(-5));
-        assertEquals(test.getOffset(createInstant(2008, 11, 4, offset)), ZoneOffset.ofHours(-5));
-        assertEquals(test.getOffset(createInstant(2008, 11, 5, offset)), ZoneOffset.ofHours(-5));
-        assertEquals(test.getOffset(createInstant(2008, 11, 6, offset)), ZoneOffset.ofHours(-5));
-        assertEquals(test.getOffset(createInstant(2008, 11, 7, offset)), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 11, 1, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 11, 2, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 11, 3, offset)), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 11, 4, offset)), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 11, 5, offset)), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 11, 6, offset)), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 11, 7, offset)), ZoneOffset.ofHours(-5));
         // cutover at 02:00 local
-        assertEquals(test.getOffset(createInstant(2008, 11, 2, 1, 59, 59, 999999999, offset)), ZoneOffset.ofHours(-4));
-        assertEquals(test.getOffset(createInstant(2008, 11, 2, 2, 0, 0, 0, offset)), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 11, 2, 1, 59, 59, 999999999, offset)), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(test.getOffset(createInstant(2008, 11, 2, 2, 0, 0, 0, offset)), ZoneOffset.ofHours(-5));
     }
 
     @org.junit.jupiter.api.Test
@@ -849,23 +847,23 @@ public class TCKZoneRules {
         ZoneRules test = americaNewYork();
         final LocalDateTime dateTime = LocalDateTime.of(2008, 3, 9, 2, 0, 0, 0);
         ZoneOffsetTransition trans = checkOffset(test, dateTime, ZoneOffset.ofHours(-5), GAP);
-        assertEquals(trans.isGap(), true);
-        assertEquals(trans.isOverlap(), false);
-        assertEquals(trans.getOffsetBefore(), ZoneOffset.ofHours(-5));
-        assertEquals(trans.getOffsetAfter(), ZoneOffset.ofHours(-4));
-        assertEquals(trans.getInstant(), createInstant(2008, 3, 9, 2, 0, ZoneOffset.ofHours(-5)));
-        assertEquals(trans.isValidOffset(OFFSET_PTWO), false);
-        assertEquals(trans.isValidOffset(ZoneOffset.ofHours(-5)), false);
-        assertEquals(trans.isValidOffset(ZoneOffset.ofHours(-4)), false);
-        assertEquals(trans.toString(), "Transition[Gap at 2008-03-09T02:00-05:00 to -04:00]");
+        ValueAssertions.assertValueEquals(trans.isGap(), true);
+        ValueAssertions.assertValueEquals(trans.isOverlap(), false);
+        ValueAssertions.assertValueEquals(trans.getOffsetBefore(), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(trans.getOffsetAfter(), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(trans.getInstant(), createInstant(2008, 3, 9, 2, 0, ZoneOffset.ofHours(-5)));
+        ValueAssertions.assertValueEquals(trans.isValidOffset(OFFSET_PTWO), false);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(ZoneOffset.ofHours(-5)), false);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(ZoneOffset.ofHours(-4)), false);
+        ValueAssertions.assertValueEquals(trans.toString(), "Transition[Gap at 2008-03-09T02:00-05:00 to -04:00]");
 
-        assertFalse(trans.equals(null));
-        assertFalse(trans.equals(ZoneOffset.ofHours(-5)));
-        assertTrue(trans.equals(trans));
+        Assertions.assertFalse(trans.equals(null));
+        Assertions.assertFalse(trans.equals(ZoneOffset.ofHours(-5)));
+        Assertions.assertTrue(trans.equals(trans));
 
         final ZoneOffsetTransition otherTrans = test.getTransition(dateTime);
-        assertTrue(trans.equals(otherTrans));
-        assertEquals(trans.hashCode(), otherTrans.hashCode());
+        Assertions.assertTrue(trans.equals(otherTrans));
+        ValueAssertions.assertValueEquals(trans.hashCode(), otherTrans.hashCode());
     }
 
     @org.junit.jupiter.api.Test
@@ -873,24 +871,24 @@ public class TCKZoneRules {
         ZoneRules test = americaNewYork();
         final LocalDateTime dateTime = LocalDateTime.of(2008, 11, 2, 1, 0, 0, 0);
         ZoneOffsetTransition trans = checkOffset(test, dateTime, ZoneOffset.ofHours(-4), OVERLAP);
-        assertEquals(trans.isGap(), false);
-        assertEquals(trans.isOverlap(), true);
-        assertEquals(trans.getOffsetBefore(), ZoneOffset.ofHours(-4));
-        assertEquals(trans.getOffsetAfter(), ZoneOffset.ofHours(-5));
-        assertEquals(trans.getInstant(), createInstant(2008, 11, 2, 2, 0, ZoneOffset.ofHours(-4)));
-        assertEquals(trans.isValidOffset(ZoneOffset.ofHours(-1)), false);
-        assertEquals(trans.isValidOffset(ZoneOffset.ofHours(-5)), true);
-        assertEquals(trans.isValidOffset(ZoneOffset.ofHours(-4)), true);
-        assertEquals(trans.isValidOffset(OFFSET_PTWO), false);
-        assertEquals(trans.toString(), "Transition[Overlap at 2008-11-02T02:00-04:00 to -05:00]");
+        ValueAssertions.assertValueEquals(trans.isGap(), false);
+        ValueAssertions.assertValueEquals(trans.isOverlap(), true);
+        ValueAssertions.assertValueEquals(trans.getOffsetBefore(), ZoneOffset.ofHours(-4));
+        ValueAssertions.assertValueEquals(trans.getOffsetAfter(), ZoneOffset.ofHours(-5));
+        ValueAssertions.assertValueEquals(trans.getInstant(), createInstant(2008, 11, 2, 2, 0, ZoneOffset.ofHours(-4)));
+        ValueAssertions.assertValueEquals(trans.isValidOffset(ZoneOffset.ofHours(-1)), false);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(ZoneOffset.ofHours(-5)), true);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(ZoneOffset.ofHours(-4)), true);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(OFFSET_PTWO), false);
+        ValueAssertions.assertValueEquals(trans.toString(), "Transition[Overlap at 2008-11-02T02:00-04:00 to -05:00]");
 
-        assertFalse(trans.equals(null));
-        assertFalse(trans.equals(ZoneOffset.ofHours(-4)));
-        assertTrue(trans.equals(trans));
+        Assertions.assertFalse(trans.equals(null));
+        Assertions.assertFalse(trans.equals(ZoneOffset.ofHours(-4)));
+        Assertions.assertTrue(trans.equals(trans));
 
         final ZoneOffsetTransition otherTrans = test.getTransition(dateTime);
-        assertTrue(trans.equals(otherTrans));
-        assertEquals(trans.hashCode(), otherTrans.hashCode());
+        Assertions.assertTrue(trans.equals(otherTrans));
+        ValueAssertions.assertValueEquals(trans.hashCode(), otherTrans.hashCode());
     }
 
     @org.junit.jupiter.api.Test
@@ -900,9 +898,9 @@ public class TCKZoneRules {
         while (dateTime.getYear() < 2010) {
             Instant instant = dateTime.toInstant();
             if (dateTime.toLocalDate().isBefore(LocalDate.of(1883, 11, 18))) {
-                assertEquals(test.getStandardOffset(instant), ZoneOffset.of("-04:56:02"));
+                ValueAssertions.assertValueEquals(test.getStandardOffset(instant), ZoneOffset.of("-04:56:02"));
             } else {
-                assertEquals(test.getStandardOffset(instant), ZoneOffset.ofHours(-5));
+                ValueAssertions.assertValueEquals(test.getStandardOffset(instant), ZoneOffset.ofHours(-5));
             }
             dateTime = dateTime.plusMonths(6);
         }
@@ -921,14 +919,14 @@ public class TCKZoneRules {
         List<ZoneOffsetTransition> trans = test.getTransitions();
 
         ZoneOffsetTransition first = trans.get(0);
-        assertEquals(test.nextTransition(first.getInstant().minusNanos(1)), first);
+        ValueAssertions.assertValueEquals(test.nextTransition(first.getInstant().minusNanos(1)), first);
 
         for (int i = 0; i < trans.size() - 1; i++) {
             ZoneOffsetTransition cur = trans.get(i);
             ZoneOffsetTransition next = trans.get(i + 1);
 
-            assertEquals(test.nextTransition(cur.getInstant()), next);
-            assertEquals(test.nextTransition(next.getInstant().minusNanos(1)), next);
+            ValueAssertions.assertValueEquals(test.nextTransition(cur.getInstant()), next);
+            ValueAssertions.assertValueEquals(test.nextTransition(next.getInstant().minusNanos(1)), next);
         }
     }
 
@@ -938,7 +936,7 @@ public class TCKZoneRules {
         List<ZoneOffsetTransition> trans = test.getTransitions();
 
         ZoneOffsetTransition last = trans.get(trans.size() - 1);
-        assertEquals(test.nextTransition(last.getInstant()), null);
+        ValueAssertions.assertValueEquals(test.nextTransition(last.getInstant()), null);
     }
 
     //-----------------------------------------------------------------------
@@ -954,14 +952,14 @@ public class TCKZoneRules {
         List<ZoneOffsetTransition> trans = test.getTransitions();
 
         ZoneOffsetTransition first = trans.get(0);
-        assertEquals(test.nextTransition(first.getInstant().minusNanos(1)), first);
+        ValueAssertions.assertValueEquals(test.nextTransition(first.getInstant().minusNanos(1)), first);
 
         for (int i = 0; i < trans.size() - 1; i++) {
             ZoneOffsetTransition cur = trans.get(i);
             ZoneOffsetTransition next = trans.get(i + 1);
 
-            assertEquals(test.nextTransition(cur.getInstant()), next);
-            assertEquals(test.nextTransition(next.getInstant().minusNanos(1)), next);
+            ValueAssertions.assertValueEquals(test.nextTransition(cur.getInstant()), next);
+            ValueAssertions.assertValueEquals(test.nextTransition(next.getInstant().minusNanos(1)), next);
         }
     }
 
@@ -971,17 +969,17 @@ public class TCKZoneRules {
         ZoneRules test = pacificApia();
         Instant instantBefore = LocalDate.of(2011, 12, 27).atStartOfDay(ZoneOffset.UTC).toInstant();
         ZoneOffsetTransition trans = test.nextTransition(instantBefore);
-        assertEquals(trans.getDateTimeBefore(), LocalDateTime.of(2011, 12, 30, 0, 0));
-        assertEquals(trans.getDateTimeAfter(), LocalDateTime.of(2011, 12, 31, 0, 0));
-        assertEquals(trans.isGap(), true);
-        assertEquals(trans.isOverlap(), false);
-        assertEquals(trans.isValidOffset(ZoneOffset.ofHours(-10)), false);
-        assertEquals(trans.isValidOffset(ZoneOffset.ofHours(+14)), false);
-        assertEquals(trans.getDuration(), Duration.ofHours(24));
-        assertEquals(trans.getInstant(), LocalDateTime.of(2011, 12, 31, 0, 0).toInstant(ZoneOffset.ofHours(+14)));
+        ValueAssertions.assertValueEquals(trans.getDateTimeBefore(), LocalDateTime.of(2011, 12, 30, 0, 0));
+        ValueAssertions.assertValueEquals(trans.getDateTimeAfter(), LocalDateTime.of(2011, 12, 31, 0, 0));
+        ValueAssertions.assertValueEquals(trans.isGap(), true);
+        ValueAssertions.assertValueEquals(trans.isOverlap(), false);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(ZoneOffset.ofHours(-10)), false);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(ZoneOffset.ofHours(+14)), false);
+        ValueAssertions.assertValueEquals(trans.getDuration(), Duration.ofHours(24));
+        ValueAssertions.assertValueEquals(trans.getInstant(), LocalDateTime.of(2011, 12, 31, 0, 0).toInstant(ZoneOffset.ofHours(+14)));
 
         ZonedDateTime zdt = ZonedDateTime.of(2011, 12, 29, 23, 0, 0, 0, ZoneId.of("Pacific/Apia"));
-        assertEquals(zdt.plusHours(2).toLocalDateTime(), LocalDateTime.of(2011, 12, 31, 1, 0));
+        ValueAssertions.assertValueEquals(zdt.plusHours(2).toLocalDateTime(), LocalDateTime.of(2011, 12, 31, 1, 0));
     }
 
     @org.junit.jupiter.api.Test
@@ -990,23 +988,23 @@ public class TCKZoneRules {
         ZoneRules test = pacificApia();
         Instant instantBefore = LocalDate.of(1892, 7, 2).atStartOfDay(ZoneOffset.UTC).toInstant();
         ZoneOffsetTransition trans = test.nextTransition(instantBefore);
-        assertEquals(trans.getDateTimeBefore(), LocalDateTime.of(1892, 7, 5, 0, 0));
-        assertEquals(trans.getDateTimeAfter(), LocalDateTime.of(1892, 7, 4, 0, 0));
-        assertEquals(trans.isGap(), false);
-        assertEquals(trans.isOverlap(), true);
-        assertEquals(trans.isValidOffset(ZoneOffset.ofHoursMinutesSeconds(+12, 33, 4)), true);
-        assertEquals(trans.isValidOffset(ZoneOffset.ofHoursMinutesSeconds(-11, -26, -56)), true);
-        assertEquals(trans.getDuration(), Duration.ofHours(-24));
-        assertEquals(trans.getInstant(), LocalDateTime.of(1892, 7, 4, 0, 0).toInstant(ZoneOffset.ofHoursMinutesSeconds(-11, -26, -56)));
+        ValueAssertions.assertValueEquals(trans.getDateTimeBefore(), LocalDateTime.of(1892, 7, 5, 0, 0));
+        ValueAssertions.assertValueEquals(trans.getDateTimeAfter(), LocalDateTime.of(1892, 7, 4, 0, 0));
+        ValueAssertions.assertValueEquals(trans.isGap(), false);
+        ValueAssertions.assertValueEquals(trans.isOverlap(), true);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(ZoneOffset.ofHoursMinutesSeconds(+12, 33, 4)), true);
+        ValueAssertions.assertValueEquals(trans.isValidOffset(ZoneOffset.ofHoursMinutesSeconds(-11, -26, -56)), true);
+        ValueAssertions.assertValueEquals(trans.getDuration(), Duration.ofHours(-24));
+        ValueAssertions.assertValueEquals(trans.getInstant(), LocalDateTime.of(1892, 7, 4, 0, 0).toInstant(ZoneOffset.ofHoursMinutesSeconds(-11, -26, -56)));
 
         ZonedDateTime zdt = ZonedDateTime.of(1892, 7, 4, 23, 0, 0, 0, ZoneId.of("Pacific/Apia"));
-        assertEquals(zdt.plusHours(2).toLocalDateTime(), LocalDateTime.of(1892, 7, 4, 1, 0, 0));
+        ValueAssertions.assertValueEquals(zdt.plusHours(2).toLocalDateTime(), LocalDateTime.of(1892, 7, 4, 1, 0, 0));
     }
 
     //-------------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_getTransitions_immutable() {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             ZoneRules test = europeParis();
             test.getTransitions().clear();
         });
@@ -1014,7 +1012,7 @@ public class TCKZoneRules {
 
     @org.junit.jupiter.api.Test
     public void test_getTransitionRules_immutable() {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             ZoneRules test = europeParis();
             test.getTransitionRules().clear();
         });
@@ -1077,23 +1075,23 @@ public class TCKZoneRules {
 
          OffsetDateTime before_time_of_stdOffsetTransition1 = OffsetDateTime.of(time_of_stdOffsetTransition1, stdOffset1).minusSeconds(1);
          OffsetDateTime after_time_of_stdOffsetTransition1 = OffsetDateTime.of(time_of_stdOffsetTransition1, stdOffset1).plusSeconds(1);
-         assertEquals(zoneRule.getStandardOffset(before_time_of_stdOffsetTransition1.toInstant()), stdOffset1);
-         assertEquals(zoneRule.getStandardOffset(after_time_of_stdOffsetTransition1.toInstant()), stdOffset2);
+         ValueAssertions.assertValueEquals(zoneRule.getStandardOffset(before_time_of_stdOffsetTransition1.toInstant()), stdOffset1);
+         ValueAssertions.assertValueEquals(zoneRule.getStandardOffset(after_time_of_stdOffsetTransition1.toInstant()), stdOffset2);
 
          OffsetDateTime  before_time_of_wallOffsetTransition1 = OffsetDateTime.of(time_of_wallOffsetTransition1, wallOffset1).minusSeconds(1);
          OffsetDateTime  after_time_of_wallOffsetTransition1 = OffsetDateTime.of(time_of_wallOffsetTransition1, wallOffset1).plusSeconds(1);
-         assertEquals(zoneRule.nextTransition(before_time_of_wallOffsetTransition1.toInstant()), wallOffsetTransition1);
-         assertEquals(zoneRule.nextTransition(after_time_of_wallOffsetTransition1.toInstant()), wallOffsetTransition2);
+         ValueAssertions.assertValueEquals(zoneRule.nextTransition(before_time_of_wallOffsetTransition1.toInstant()), wallOffsetTransition1);
+         ValueAssertions.assertValueEquals(zoneRule.nextTransition(after_time_of_wallOffsetTransition1.toInstant()), wallOffsetTransition2);
 
          OffsetDateTime  before_time_of_wallOffsetTransition2 = OffsetDateTime.of(time_of_wallOffsetTransition2, wallOffset2).minusSeconds(1);
          OffsetDateTime  after_time_of_wallOffsetTransition2 = OffsetDateTime.of(time_of_wallOffsetTransition2, wallOffset2).plusSeconds(1);
-         assertEquals(zoneRule.nextTransition(before_time_of_wallOffsetTransition2.toInstant()), wallOffsetTransition2);
-         assertEquals(zoneRule.nextTransition(after_time_of_wallOffsetTransition2.toInstant()), wallOffsetTransition3);
+         ValueAssertions.assertValueEquals(zoneRule.nextTransition(before_time_of_wallOffsetTransition2.toInstant()), wallOffsetTransition2);
+         ValueAssertions.assertValueEquals(zoneRule.nextTransition(after_time_of_wallOffsetTransition2.toInstant()), wallOffsetTransition3);
 
          OffsetDateTime  before_time_of_wallOffsetTransition3 = OffsetDateTime.of(time_of_wallOffsetTransition3, wallOffset3).minusSeconds(1);
          OffsetDateTime  after_time_of_wallOffsetTransition3 = OffsetDateTime.of(time_of_wallOffsetTransition3, wallOffset3).plusSeconds(1);
-         assertEquals(zoneRule.nextTransition(before_time_of_wallOffsetTransition3.toInstant()), wallOffsetTransition3);
-         assertEquals(zoneRule.nextTransition(after_time_of_wallOffsetTransition3.toInstant()), rule1.createTransition(2014));
+         ValueAssertions.assertValueEquals(zoneRule.nextTransition(before_time_of_wallOffsetTransition3.toInstant()), wallOffsetTransition3);
+         ValueAssertions.assertValueEquals(zoneRule.nextTransition(after_time_of_wallOffsetTransition3.toInstant()), rule1.createTransition(2014));
     }
 
     //-----------------------------------------------------------------------
@@ -1104,31 +1102,31 @@ public class TCKZoneRules {
         ZoneRules test1 = europeLondon();
         ZoneRules test2 = europeParis();
         ZoneRules test2b = europeParis();
-        assertEquals(test1.equals(test2), false);
-        assertEquals(test2.equals(test1), false);
+        ValueAssertions.assertValueEquals(test1.equals(test2), false);
+        ValueAssertions.assertValueEquals(test2.equals(test1), false);
 
-        assertEquals(test1.equals(test1), true);
-        assertEquals(test2.equals(test2), true);
-        assertEquals(test2.equals(test2b), true);
+        ValueAssertions.assertValueEquals(test1.equals(test1), true);
+        ValueAssertions.assertValueEquals(test2.equals(test2), true);
+        ValueAssertions.assertValueEquals(test2.equals(test2b), true);
 
-        assertEquals(test1.hashCode() == test1.hashCode(), true);
-        assertEquals(test2.hashCode() == test2.hashCode(), true);
-        assertEquals(test2.hashCode() == test2b.hashCode(), true);
+        ValueAssertions.assertValueEquals(test1.hashCode() == test1.hashCode(), true);
+        ValueAssertions.assertValueEquals(test2.hashCode() == test2.hashCode(), true);
+        ValueAssertions.assertValueEquals(test2.hashCode() == test2b.hashCode(), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_null() {
-        assertEquals(europeLondon().equals(null), false);
+        ValueAssertions.assertValueEquals(europeLondon().equals(null), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_notZoneRules() {
-        assertEquals(europeLondon().equals("Europe/London"), false);
+        ValueAssertions.assertValueEquals(europeLondon().equals("Europe/London"), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toString() {
-        assertEquals(europeLondon().toString().contains("ZoneRules"), true);
+        ValueAssertions.assertValueEquals(europeLondon().toString().contains("ZoneRules"), true);
     }
 
     //-----------------------------------------------------------------------
@@ -1156,17 +1154,17 @@ public class TCKZoneRules {
 
     private ZoneOffsetTransition checkOffset(ZoneRules rules, LocalDateTime dateTime, ZoneOffset offset, int type) {
         List<ZoneOffset> validOffsets = rules.getValidOffsets(dateTime);
-        assertEquals(validOffsets.size(), type);
-        assertEquals(rules.getOffset(dateTime), offset);
+        ValueAssertions.assertValueEquals(validOffsets.size(), type);
+        ValueAssertions.assertValueEquals(rules.getOffset(dateTime), offset);
         if (type == 1) {
-            assertEquals(validOffsets.get(0), offset);
+            ValueAssertions.assertValueEquals(validOffsets.get(0), offset);
             return null;
         } else {
             ZoneOffsetTransition zot = rules.getTransition(dateTime);
-            assertNotNull(zot);
-            assertEquals(zot.isOverlap(), type == 2);
-            assertEquals(zot.isGap(), type == 0);
-            assertEquals(zot.isValidOffset(offset), type == 2);
+            Assertions.assertNotNull(zot);
+            ValueAssertions.assertValueEquals(zot.isOverlap(), type == 2);
+            ValueAssertions.assertValueEquals(zot.isGap(), type == 0);
+            ValueAssertions.assertValueEquals(zot.isValidOffset(offset), type == 2);
             return zot;
         }
     }

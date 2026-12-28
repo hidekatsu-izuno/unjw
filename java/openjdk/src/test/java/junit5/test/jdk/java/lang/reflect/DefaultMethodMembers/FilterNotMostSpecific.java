@@ -29,6 +29,8 @@
  * @run testng FilterNotMostSpecific
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.reflect.*;
 import java.lang.annotation.*;
 
@@ -42,7 +44,6 @@ import java.util.stream.Stream;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class FilterNotMostSpecific {
@@ -58,11 +59,11 @@ public class FilterNotMostSpecific {
                 try {
                     Method m = iface.getMethod(expected.name(), expected.parameterTypes());
                     if (!assertMatch(expected, m))
-                        fail(failMsg(expected, m, iface));
+                        Assertions.fail(failMsg(expected, m, iface));
                     else
                         match = true;
                 } catch (NoSuchMethodException e) {
-                    fail("expected: " + toMethodString(expected), e);
+                    Assertions.fail("expected: " + toMethodString(expected), e);
                 }
             }
         }
@@ -84,10 +85,10 @@ public class FilterNotMostSpecific {
                 }
             }
             if (!found)
-                fail("On: "+ iface +"\nDid not find " + toMethodString(expected) +
+                Assertions.fail("On: "+ iface +"\nDid not find " + toMethodString(expected) +
                      " among " + foundMethods);
         }
-        assertEquals(foundMethods.size(), expectedMethods.length,
+        ValueAssertions.assertValueEquals(foundMethods.size(), expectedMethods.length,
                 "\non: " + iface +
                 "\nexpected: " + toMethodStrings(expectedMethods) +
                 "\nfound: " + foundMethods + "\n");
@@ -105,11 +106,11 @@ public class FilterNotMostSpecific {
             return false;
 
         if (expected.kind() == MethodKind.ABSTRACT)
-            assertTrue(Modifier.isAbstract(m.getModifiers()), m + " should be ABSTRACT");
+            Assertions.assertTrue(Modifier.isAbstract(m.getModifiers()), m + " should be ABSTRACT");
         else if (expected.kind() == MethodKind.CONCRETE)
-            assertTrue(!Modifier.isAbstract(m.getModifiers()) && !m.isDefault(), m + " should be CONCRETE");
+            Assertions.assertTrue(!Modifier.isAbstract(m.getModifiers()) && !m.isDefault(), m + " should be CONCRETE");
         else if (expected.kind() == MethodKind.DEFAULT)
-            assertTrue(m.isDefault(), m + " should be DEFAULT");
+            Assertions.assertTrue(m.isDefault(), m + " should be DEFAULT");
 
         return true;
     }

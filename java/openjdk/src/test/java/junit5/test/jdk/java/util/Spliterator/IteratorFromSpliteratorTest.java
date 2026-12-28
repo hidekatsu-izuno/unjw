@@ -23,6 +23,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
@@ -34,10 +36,6 @@ import java.util.function.DoubleConsumer;
 import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.fail;
 
 /**
  * @test
@@ -61,13 +59,13 @@ public class IteratorFromSpliteratorTest {
             // it always wraps the resulting iterator into spliterator again, and this limits the use patterns.
             // In particular, calling hasNext() right before forEachRemaining() is not tested.
             // Here we cover such a scenario.
-            assertEquals(iterator.hasNext(), result.size() < input.size());
+            ValueAssertions.assertValueEquals(iterator.hasNext(), result.size() < input.size());
             iterator.forEachRemaining(result::add);
-            iterator.forEachRemaining(x -> fail("Should not be called"));
-            assertFalse(iterator.hasNext());
-            assertThrows(NoSuchElementException.class, iterator::next);
-            iterator.forEachRemaining(x -> fail("Should not be called"));
-            assertEquals(result, input);
+            iterator.forEachRemaining(x -> Assertions.fail("Should not be called"));
+            Assertions.assertFalse(iterator.hasNext());
+            Assertions.assertThrows(NoSuchElementException.class, iterator::next);
+            iterator.forEachRemaining(x -> Assertions.fail("Should not be called"));
+            ValueAssertions.assertValueEquals(result, input);
         }
     }
 
@@ -81,13 +79,13 @@ public class IteratorFromSpliteratorTest {
             while (j++ < input.length && iterator.hasNext()) {
                 result.add(iterator.nextInt());
             }
-            assertEquals(iterator.hasNext(), result.size() < input.length);
+            ValueAssertions.assertValueEquals(iterator.hasNext(), result.size() < input.length);
             iterator.forEachRemaining((IntConsumer) result::add);
-            iterator.forEachRemaining((IntConsumer) (x -> fail("Should not be called")));
-            assertFalse(iterator.hasNext());
-            assertThrows(NoSuchElementException.class, iterator::next);
-            iterator.forEachRemaining((IntConsumer) (x -> fail("Should not be called")));
-            assertEquals(result.stream().mapToInt(x -> x).toArray(), input);
+            iterator.forEachRemaining((IntConsumer) (x -> Assertions.fail("Should not be called")));
+            Assertions.assertFalse(iterator.hasNext());
+            Assertions.assertThrows(NoSuchElementException.class, iterator::next);
+            iterator.forEachRemaining((IntConsumer) (x -> Assertions.fail("Should not be called")));
+            ValueAssertions.assertValueEquals(result.stream().mapToInt(x -> x).toArray(), input);
         }
     }
 
@@ -101,13 +99,13 @@ public class IteratorFromSpliteratorTest {
             while (j++ < input.length && iterator.hasNext()) {
                 result.add(iterator.nextLong());
             }
-            assertEquals(iterator.hasNext(), result.size() < input.length);
+            ValueAssertions.assertValueEquals(iterator.hasNext(), result.size() < input.length);
             iterator.forEachRemaining((LongConsumer) result::add);
-            iterator.forEachRemaining((LongConsumer) (x -> fail("Should not be called")));
-            assertFalse(iterator.hasNext());
-            assertThrows(NoSuchElementException.class, iterator::next);
-            iterator.forEachRemaining((LongConsumer) (x -> fail("Should not be called")));
-            assertEquals(result.stream().mapToLong(x -> x).toArray(), input);
+            iterator.forEachRemaining((LongConsumer) (x -> Assertions.fail("Should not be called")));
+            Assertions.assertFalse(iterator.hasNext());
+            Assertions.assertThrows(NoSuchElementException.class, iterator::next);
+            iterator.forEachRemaining((LongConsumer) (x -> Assertions.fail("Should not be called")));
+            ValueAssertions.assertValueEquals(result.stream().mapToLong(x -> x).toArray(), input);
         }
     }
 
@@ -121,13 +119,13 @@ public class IteratorFromSpliteratorTest {
             while (j++ < input.length && iterator.hasNext()) {
                 result.add(iterator.nextDouble());
             }
-            assertEquals(iterator.hasNext(), result.size() < input.length);
+            ValueAssertions.assertValueEquals(iterator.hasNext(), result.size() < input.length);
             iterator.forEachRemaining((DoubleConsumer) result::add);
-            iterator.forEachRemaining((DoubleConsumer) (x -> fail("Should not be called")));
-            assertFalse(iterator.hasNext());
-            assertThrows(NoSuchElementException.class, iterator::next);
-            iterator.forEachRemaining((DoubleConsumer) (x -> fail("Should not be called")));
-            assertEquals(result.stream().mapToDouble(x -> x).toArray(), input);
+            iterator.forEachRemaining((DoubleConsumer) (x -> Assertions.fail("Should not be called")));
+            Assertions.assertFalse(iterator.hasNext());
+            Assertions.assertThrows(NoSuchElementException.class, iterator::next);
+            iterator.forEachRemaining((DoubleConsumer) (x -> Assertions.fail("Should not be called")));
+            ValueAssertions.assertValueEquals(result.stream().mapToDouble(x -> x).toArray(), input);
         }
     }
 
@@ -140,10 +138,10 @@ public class IteratorFromSpliteratorTest {
             Spliterators.iterator(Spliterators.emptyDoubleSpliterator())
         };
         for (Iterator<?> iterator : iterators) {
-            iterator.forEachRemaining(x -> fail("Should not be called"));
-            assertFalse(iterator.hasNext());
-            iterator.forEachRemaining(x -> fail("Should not be called"));
-            assertThrows(NoSuchElementException.class, iterator::next);
+            iterator.forEachRemaining(x -> Assertions.fail("Should not be called"));
+            Assertions.assertFalse(iterator.hasNext());
+            iterator.forEachRemaining(x -> Assertions.fail("Should not be called"));
+            Assertions.assertThrows(NoSuchElementException.class, iterator::next);
         }
     }
 }

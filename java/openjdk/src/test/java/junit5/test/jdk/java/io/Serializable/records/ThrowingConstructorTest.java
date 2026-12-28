@@ -28,6 +28,8 @@
  * @run testng ThrowingConstructorTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -38,9 +40,6 @@ import java.io.Serializable;
 
 
 import static java.lang.System.out;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
 
 /**
  * If the constructor invocation throws an exception, an
@@ -109,13 +108,13 @@ public class ThrowingConstructorTest {
         out.println("\n---");
         out.println("serializing: " + objectToSerialize);
         byte[] bytes = serialize(objectToSerialize);
-        InvalidObjectException ioe = expectThrows(IOE, () -> deserialize(bytes));
+        InvalidObjectException ioe = Assertions.assertThrows(IOE, () -> deserialize(bytes));
         out.println("caught expected IOE: " + ioe);
         Throwable t = ioe.getCause();
-        assertTrue(t.getClass().equals(expectedExType),
+        Assertions.assertTrue(t.getClass().equals(expectedExType),
                    "Expected:" + expectedExType + ", got:" + t);
         out.println("expected cause " + expectedExType +" : " + t);
-        assertEquals(t.getMessage(), expectedExMessage);
+        ValueAssertions.assertValueEquals(t.getMessage(), expectedExMessage);
     }
 
     //  -- errors ( pass through unwrapped )
@@ -169,11 +168,11 @@ public class ThrowingConstructorTest {
         out.println("\n---");
         out.println("serializing: " + objectToSerialize);
         byte[] bytes = serialize(objectToSerialize);
-        Throwable t = expectThrows(expectedExType, () -> deserialize(bytes));
-        assertTrue(t.getClass().equals(expectedExType),
+        Throwable t = Assertions.assertThrows(expectedExType, () -> deserialize(bytes));
+        Assertions.assertTrue(t.getClass().equals(expectedExType),
                    "Expected:" + expectedExType + ", got:" + t);
         out.println("caught expected " + expectedExType +" : " + t);
-        assertEquals(t.getMessage(), expectedExMessage);
+        ValueAssertions.assertValueEquals(t.getMessage(), expectedExMessage);
     }
 
     // --- infra

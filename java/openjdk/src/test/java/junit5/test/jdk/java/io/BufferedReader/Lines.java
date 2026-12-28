@@ -27,6 +27,8 @@
  * @run testng Lines
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.BufferedReader;
 import java.io.Reader;
 import java.io.StringReader;
@@ -42,7 +44,6 @@ import java.util.Spliterator;
 import java.util.stream.Stream;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import static org.testng.Assert.*;
 
 
 public class Lines {
@@ -157,12 +158,12 @@ public class Lines {
         final int total_lines = e.getValue();
         try (BufferedReader br = new BufferedReader(
                                     new StringReader(data))) {
-            assertEquals(br.lines()
+            ValueAssertions.assertValueEquals(br.lines()
                            .mapToInt(l -> 1).reduce(0, (x, y) -> x + y),
                          total_lines,
                          data + " should produce " + total_lines + " lines.");
         } catch (IOException ioe) {
-            fail("Should not have any exception.");
+            Assertions.fail("Should not have any exception.");
         }
     }
 
@@ -173,13 +174,13 @@ public class Lines {
         // Similar test, also verify MockLineReader is correct
         for (int i = 0; i < 10; i++) {
             try (BufferedReader br = new BufferedReader(new MockLineReader(i))) {
-                assertEquals(br.lines()
-                               .peek(l -> assertTrue(l.matches("^Line \\d+$")))
+                ValueAssertions.assertValueEquals(br.lines()
+                               .peek(l -> Assertions.assertTrue(l.matches("^Line \\d+$")))
                                .mapToInt(l -> 1).reduce(0, (x, y) -> x + y),
                              i,
                              "MockLineReader(" + i + ") should produce " + i + " lines.");
             } catch (IOException ioe) {
-                fail("Unexpected IOException.");
+                Assertions.fail("Unexpected IOException.");
             }
         }
     }
@@ -190,20 +191,20 @@ public class Lines {
         ArrayList<String> ar = new ArrayList<>();
         try (BufferedReader br = new BufferedReader(r)) {
             br.lines().limit(3L).forEach(ar::add);
-            assertEquals(ar.size(), 3, "Should be able to read 3 lines.");
+            ValueAssertions.assertValueEquals(ar.size(), 3, "Should be able to read 3 lines.");
         } catch (UncheckedIOException uioe) {
-            fail("Unexpected UncheckedIOException");
+            Assertions.fail("Unexpected UncheckedIOException");
         }
         r.reset();
         try (BufferedReader br = new BufferedReader(r)) {
             br.lines().forEach(ar::add);
-            fail("Should had thrown UncheckedIOException.");
+            Assertions.fail("Should had thrown UncheckedIOException.");
         } catch (UncheckedIOException uioe) {
-            assertEquals(r.getLineNumber(), 4, "should fail to read 4th line");
-            assertEquals(ar.size(), 6, "3 + 3 lines read");
+            ValueAssertions.assertValueEquals(r.getLineNumber(), 4, "should fail to read 4th line");
+            ValueAssertions.assertValueEquals(ar.size(), 6, "3 + 3 lines read");
         }
         for (int i = 0; i < ar.size(); i++) {
-            assertEquals(ar.get(i), "Line " + (i % 3 + 1));
+            ValueAssertions.assertValueEquals(ar.get(i), "Line " + (i % 3 + 1));
         }
     }
 
@@ -212,18 +213,18 @@ public class Lines {
         MockLineReader r = new MockLineReader(6);
         BufferedReader br = new BufferedReader(r);
         String line = br.readLine();
-        assertEquals(r.getLineNumber(), 1, "Read one line");
+        ValueAssertions.assertValueEquals(r.getLineNumber(), 1, "Read one line");
         Stream<String> s = br.lines();
         Iterator<String> it = s.iterator();
         // Ensure iterate with only next works
         for (int i = 0; i < 5; i++) {
             String str = it.next();
-            assertEquals(str, "Line " + (i + 2), "Addtional five lines");
+            ValueAssertions.assertValueEquals(str, "Line " + (i + 2), "Addtional five lines");
         }
         // NoSuchElementException
         try {
             it.next();
-            fail("Should have run out of lines.");
+            Assertions.fail("Should have run out of lines.");
         } catch (NoSuchElementException nsse) {}
     }
 
@@ -233,22 +234,22 @@ public class Lines {
         LineNumberReader lr = new LineNumberReader(r);
         char[] buf = new char[5];
         lr.read(buf, 0, 5);
-        assertEquals(0, lr.getLineNumber(), "LineNumberReader start with line 0");
-        assertEquals(1, r.getLineNumber(), "MockLineReader start with line 1");
-        assertEquals(new String(buf), "Line ");
+        ValueAssertions.assertValueEquals(0, lr.getLineNumber(), "LineNumberReader start with line 0");
+        ValueAssertions.assertValueEquals(1, r.getLineNumber(), "MockLineReader start with line 1");
+        ValueAssertions.assertValueEquals(new String(buf), "Line ");
         String l1 = lr.readLine();
-        assertEquals(l1, "1", "Remaining of the first line");
-        assertEquals(1, lr.getLineNumber(), "Line 1 is read");
-        assertEquals(1, r.getLineNumber(), "MockLineReader not yet go next line");
+        ValueAssertions.assertValueEquals(l1, "1", "Remaining of the first line");
+        ValueAssertions.assertValueEquals(1, lr.getLineNumber(), "Line 1 is read");
+        ValueAssertions.assertValueEquals(1, r.getLineNumber(), "MockLineReader not yet go next line");
         lr.read(buf, 0, 4);
-        assertEquals(1, lr.getLineNumber(), "In the middle of line 2");
-        assertEquals(new String(buf, 0, 4), "Line");
+        ValueAssertions.assertValueEquals(1, lr.getLineNumber(), "In the middle of line 2");
+        ValueAssertions.assertValueEquals(new String(buf, 0, 4), "Line");
         ArrayList<String> ar = lr.lines()
-             .peek(l -> assertEquals(lr.getLineNumber(), r.getLineNumber()))
+             .peek(l -> ValueAssertions.assertValueEquals(lr.getLineNumber(), r.getLineNumber()))
              .collect(ArrayList::new, ArrayList::add, ArrayList::addAll);
-        assertEquals(ar.get(0), " 2", "Remaining in the second line");
+        ValueAssertions.assertValueEquals(ar.get(0), " 2", "Remaining in the second line");
         for (int i = 1; i < ar.size(); i++) {
-            assertEquals(ar.get(i), "Line " + (i + 2), "Rest are full lines");
+            ValueAssertions.assertValueEquals(ar.get(i), "Line " + (i + 2), "Rest are full lines");
         }
     }
 
@@ -261,31 +262,31 @@ public class Lines {
         Iterator<String> it = s.iterator();
 
         br.read(buf);
-        assertEquals(new String(buf), "Line ");
-        assertEquals(it.next(), "1");
+        ValueAssertions.assertValueEquals(new String(buf), "Line ");
+        ValueAssertions.assertValueEquals(it.next(), "1");
         try {
             s.iterator().next();
-            fail("Should failed on second attempt to get iterator from s");
+            Assertions.fail("Should failed on second attempt to get iterator from s");
         } catch (IllegalStateException ise) {}
         br.read(buf, 0, 2);
-        assertEquals(new String(buf, 0, 2), "Li");
+        ValueAssertions.assertValueEquals(new String(buf, 0, 2), "Li");
         // Get stream again should continue from where left
         // Only read remaining of the line
-        br.lines().limit(1L).forEach(line -> assertEquals(line, "ne 2"));
+        br.lines().limit(1L).forEach(line -> ValueAssertions.assertValueEquals(line, "ne 2"));
         br.read(buf, 0, 2);
-        assertEquals(new String(buf, 0, 2), "Li");
+        ValueAssertions.assertValueEquals(new String(buf, 0, 2), "Li");
         br.read(buf, 0, 2);
-        assertEquals(new String(buf, 0, 2), "ne");
-        assertEquals(it.next(), " 3");
+        ValueAssertions.assertValueEquals(new String(buf, 0, 2), "ne");
+        ValueAssertions.assertValueEquals(it.next(), " 3");
         // Line 4
         br.readLine();
         // interator pick
-        assertEquals(it.next(), "Line 5");
+        ValueAssertions.assertValueEquals(it.next(), "Line 5");
         // Another stream instantiated by lines()
         AtomicInteger line_no = new AtomicInteger(6);
-        br.lines().forEach(l -> assertEquals(l, "Line " + line_no.getAndIncrement()));
+        br.lines().forEach(l -> ValueAssertions.assertValueEquals(l, "Line " + line_no.getAndIncrement()));
         // Read after EOL
-        assertFalse(it.hasNext());
+        Assertions.assertFalse(it.hasNext());
     }
 
     @org.junit.jupiter.api.Test
@@ -293,10 +294,10 @@ public class Lines {
         try (BufferedReader br = new BufferedReader(
                                     new StringReader(""))) {
             Spliterator<String> instance = br.lines().spliterator();
-            assertTrue(instance.hasCharacteristics(Spliterator.NONNULL));
-            assertTrue(instance.hasCharacteristics(Spliterator.ORDERED));
+            Assertions.assertTrue(instance.hasCharacteristics(Spliterator.NONNULL));
+            Assertions.assertTrue(instance.hasCharacteristics(Spliterator.ORDERED));
         } catch (IOException ioe) {
-            fail("Should not have any exception.");
+            Assertions.fail("Should not have any exception.");
         }
     }
 }

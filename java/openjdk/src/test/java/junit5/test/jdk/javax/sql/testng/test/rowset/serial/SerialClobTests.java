@@ -22,13 +22,14 @@
  */
 package test.rowset.serial;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.Reader;
 import java.io.Writer;
 import javax.sql.rowset.serial.SerialClob;
 import javax.sql.rowset.serial.SerialException;
-import static org.testng.Assert.*;
 
 import util.BaseTest;
 import util.StubClob;
@@ -58,7 +59,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test01() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(new StubClob());
             sc.free();
             sc.getCharacterStream();
@@ -71,7 +72,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test02() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(chars);
             sc.free();
             sc.getCharacterStream();
@@ -84,7 +85,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test03() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(new StubClob());
             sc.free();
             sc.getCharacterStream(1, 5);
@@ -97,7 +98,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test04() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(new StubClob());
             sc.free();
             sc.getSubString(1, 1);
@@ -110,7 +111,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test05() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(new StubClob());
             sc.free();
             sc.truncate(1);
@@ -123,7 +124,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test06() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(new StubClob());
             sc.free();
             sc.getAsciiStream();
@@ -135,7 +136,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test07() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(new StubClob());
             sc.free();
             sc.length();
@@ -148,7 +149,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test08() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(new StubClob());
             sc.free();
             sc.position("hello", 1);
@@ -161,7 +162,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test09() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(new StubClob());
             sc.free();
             sc.position(new StubClob(), 1);
@@ -174,7 +175,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test10() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(new StubClob());
             sc.free();
             sc.setAsciiStream(5);
@@ -187,7 +188,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test11() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(new StubClob());
             sc.free();
             sc.setCharacterStream(5);
@@ -200,7 +201,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test12() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(new StubClob());
             sc.free();
             sc.setString(1, "hello");
@@ -213,7 +214,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test13() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(new StubClob());
             sc.free();
             sc.setString(1, "hello", 0, 5);
@@ -226,7 +227,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test14() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(chars);
             sc.getCharacterStream(-1, 5);
         });
@@ -238,7 +239,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test15() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(chars);
             sc.getCharacterStream(0, 5);
         });
@@ -250,7 +251,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test16() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(chars);
             sc.getCharacterStream(1, 100);
         });
@@ -262,7 +263,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test17() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(chars);
             sc.getCharacterStream(1, 0);
         });
@@ -274,7 +275,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test18() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialClob sc = new SerialClob(chars);
             sc.getCharacterStream(100, 5);
         });
@@ -287,7 +288,7 @@ public class SerialClobTests extends BaseTest {
     public void test19() throws Exception {
         SerialClob sc = new SerialClob(chars);
         SerialClob sc1 = (SerialClob) sc.clone();
-        assertTrue(sc.equals(sc1), "SerialClobs not equal");
+        Assertions.assertTrue(sc.equals(sc1), "SerialClobs not equal");
     }
 
     /*
@@ -298,7 +299,7 @@ public class SerialClobTests extends BaseTest {
     public void test20() throws Exception {
         SerialClob sc = new SerialClob(new StubClob());
         InputStream is = sc.getAsciiStream();
-        assertTrue(is != null);
+        Assertions.assertTrue(is != null);
     }
 
     /*
@@ -309,7 +310,7 @@ public class SerialClobTests extends BaseTest {
     public void test21() throws Exception {
         SerialClob sc = new SerialClob(new StubClob());
         Reader is = sc.getCharacterStream();
-        assertTrue(is != null);
+        Assertions.assertTrue(is != null);
     }
 
     /*
@@ -320,7 +321,7 @@ public class SerialClobTests extends BaseTest {
     public void test22() throws Exception {
         SerialClob sc = new SerialClob(chars);
         Reader is = sc.getCharacterStream();
-        assertTrue(is != null);
+        Assertions.assertTrue(is != null);
     }
 
     /*
@@ -331,7 +332,7 @@ public class SerialClobTests extends BaseTest {
     public void test23() throws Exception {
         SerialClob sc = new SerialClob(chars);
         String expected = "world";
-        assertEquals(expected, sc.getSubString(7, 5));
+        ValueAssertions.assertValueEquals(expected, sc.getSubString(7, 5));
     }
 
     /*
@@ -342,7 +343,7 @@ public class SerialClobTests extends BaseTest {
     public void test24() throws Exception {
         SerialClob sc = new SerialClob(new StubClob());
         String expected = "test string";
-        assertEquals(expected, sc.getSubString(5, 11));
+        ValueAssertions.assertValueEquals(expected, sc.getSubString(5, 11));
     }
 
     /*
@@ -355,7 +356,7 @@ public class SerialClobTests extends BaseTest {
         SerialClob sc = new SerialClob(new StubClob());
         String expected = "test string";
         long pos = sc.position(expected, 1);
-        assertEquals(expectedPos, pos);
+        ValueAssertions.assertValueEquals(expectedPos, pos);
     }
 
     /*
@@ -368,7 +369,7 @@ public class SerialClobTests extends BaseTest {
         SerialClob sc = new SerialClob(chars);
         String expected = "test string";
         long pos = sc.position(expected, 1);
-        assertEquals(expectedPos, pos);
+        ValueAssertions.assertValueEquals(expectedPos, pos);
     }
 
     /*
@@ -381,7 +382,7 @@ public class SerialClobTests extends BaseTest {
         SerialClob sc = new SerialClob(new StubClob());
         String expected = "I am Batman";
         long pos = sc.position(expected, 2);
-        assertEquals(expectedPos, pos);
+        ValueAssertions.assertValueEquals(expectedPos, pos);
     }
 
     /*
@@ -394,7 +395,7 @@ public class SerialClobTests extends BaseTest {
         SerialClob sc = new SerialClob(chars);
         String expected = "ello";
         long pos = sc.position(expected, 1);
-        assertEquals(expectedPos, pos);
+        ValueAssertions.assertValueEquals(expectedPos, pos);
     }
 
     /*
@@ -409,7 +410,7 @@ public class SerialClobTests extends BaseTest {
         SerialClob sc = new SerialClob(expected.toCharArray());
         SerialClob sc1 = new SerialClob(buf.toCharArray());
         long pos = sc1.position(sc, 1);
-        assertEquals(expectedPos, pos);
+        ValueAssertions.assertValueEquals(expectedPos, pos);
     }
 
     /*
@@ -423,7 +424,7 @@ public class SerialClobTests extends BaseTest {
         SerialClob sc = new SerialClob(expected.toCharArray());
         SerialClob sc1 = new SerialClob(new StubClob());
         long pos = sc1.position(sc, 1);
-        assertEquals(expectedPos, pos);
+        ValueAssertions.assertValueEquals(expectedPos, pos);
     }
 
     /*
@@ -437,8 +438,8 @@ public class SerialClobTests extends BaseTest {
         String expected = "Hello, I am the Batman!";
         SerialClob sc = new SerialClob(val.toCharArray());
         int written = sc.setString(13, val1);
-        assertEquals(val1.length(), written);
-        assertTrue(expected.equals(sc.getSubString(1, (int) sc.length())));
+        ValueAssertions.assertValueEquals(val1.length(), written);
+        Assertions.assertTrue(expected.equals(sc.getSubString(1, (int) sc.length())));
     }
 
     /*
@@ -456,8 +457,8 @@ public class SerialClobTests extends BaseTest {
         String expected = "Hi, I am the Joker!!!!!";
         SerialClob sc = new SerialClob(val.toCharArray());
         int written = sc.setString(writePos, val1, offset, expectedWritten);
-        assertEquals(written, expectedWritten);
-        assertEquals(sc.getSubString(1, (int) sc.length()), expected);
+        ValueAssertions.assertValueEquals(written, expectedWritten);
+        ValueAssertions.assertValueEquals(sc.getSubString(1, (int) sc.length()), expected);
     }
 
     /*
@@ -468,7 +469,7 @@ public class SerialClobTests extends BaseTest {
     public void test33() throws Exception {
         SerialClob sc = new SerialClob(new StubClob());
         Writer w = sc.setCharacterStream(1);
-        assertTrue(w != null);
+        Assertions.assertTrue(w != null);
     }
 
     /*
@@ -479,7 +480,7 @@ public class SerialClobTests extends BaseTest {
     public void test34() throws Exception {
         SerialClob sc = new SerialClob(new StubClob());
         OutputStream os = sc.setAsciiStream(1);
-        assertTrue(os != null);
+        Assertions.assertTrue(os != null);
     }
 
     /*
@@ -490,10 +491,10 @@ public class SerialClobTests extends BaseTest {
     public void test35() throws Exception {
         SerialClob sc = new SerialClob(new StubClob());
         sc.truncate(0);
-        assertTrue(sc.length() == 0);
+        Assertions.assertTrue(sc.length() == 0);
         sc = new SerialClob(chars);
         sc.truncate(5);
-        assertTrue(sc.length() == 5);
+        Assertions.assertTrue(sc.length() == 5);
     }
 
     /*
@@ -506,7 +507,7 @@ public class SerialClobTests extends BaseTest {
         Reader r = sc.getCharacterStream();
         for (char c : chars) {
             char val = (char) r.read();
-            assertTrue(c == val, val + " does not match " + c);
+            Assertions.assertTrue(c == val, val + " does not match " + c);
         }
     }
 
@@ -522,7 +523,7 @@ public class SerialClobTests extends BaseTest {
         Reader r = sc.getCharacterStream(2, 6);
         for (char c : expected.toCharArray()) {
             char val = (char) r.read();
-            assertTrue(c == val, val + " does not match " + c);
+            Assertions.assertTrue(c == val, val + " does not match " + c);
         }
     }
 
@@ -534,7 +535,7 @@ public class SerialClobTests extends BaseTest {
     public void test38() throws Exception {
         SerialClob sc = new SerialClob(chars);
         SerialClob sc2 = serializeDeserializeObject(sc);
-        assertTrue(sc.equals(sc2), "SerialClobs not equal");
+        Assertions.assertTrue(sc.equals(sc2), "SerialClobs not equal");
     }
 
     /*
@@ -543,7 +544,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test39() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             String val1 = "hello";
             int offset = val1.length() + 1;
             SerialClob sc = new SerialClob(chars);
@@ -565,8 +566,8 @@ public class SerialClobTests extends BaseTest {
         String expected = "Hello, I am the Joker, who are you?!";
         SerialClob sc = new SerialClob(val.toCharArray());
         int written = sc.setString(writePos, val1, offset, expectedWritten);
-        assertEquals(written, expectedWritten);
-        assertEquals(sc.getSubString(1, (int) sc.length()), expected);
+        ValueAssertions.assertValueEquals(written, expectedWritten);
+        ValueAssertions.assertValueEquals(sc.getSubString(1, (int) sc.length()), expected);
     }
 
     /*
@@ -583,8 +584,8 @@ public class SerialClobTests extends BaseTest {
         String expected = "Hi, I am the Joker!";
         SerialClob sc = new SerialClob(val.toCharArray());
         int written = sc.setString(writePos, val1, offset, expectedWritten);
-        assertEquals(written, expectedWritten);
-        assertEquals(sc.getSubString(1, (int) sc.length()), expected);
+        ValueAssertions.assertValueEquals(written, expectedWritten);
+        ValueAssertions.assertValueEquals(sc.getSubString(1, (int) sc.length()), expected);
     }
 
     /*
@@ -592,7 +593,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test42() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             int length = -1;
             SerialClob sc = new SerialClob(chars);
             int written = sc.setString(1, "hello", 1, length);
@@ -605,7 +606,7 @@ public class SerialClobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test43() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             int offset = 1;
             int length = Integer.MAX_VALUE;
             SerialClob sc = new SerialClob(chars);

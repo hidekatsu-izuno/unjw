@@ -22,9 +22,9 @@
  */
 package org.xml.sax.ptests;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNull;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.Enumeration;
 
 
@@ -77,7 +77,7 @@ public class NSSupportTest {
         }
         support.popContext();
 
-        assertEquals(prefixes, new String[]{EMPTY_PREFIX, DC_PREFIX});
+        ValueAssertions.assertValueEquals(prefixes, new String[]{EMPTY_PREFIX, DC_PREFIX});
     }
 
     /**
@@ -92,7 +92,7 @@ public class NSSupportTest {
         support.declarePrefix(DC_PREFIX, PURL_URI);
         parts = support.processName("dc:title", parts, false);
         support.popContext();
-        assertEquals(parts, new String[]{PURL_URI, "title", "dc:title"});
+        ValueAssertions.assertValueEquals(parts, new String[]{PURL_URI, "title", "dc:title"});
     }
 
     /**
@@ -106,7 +106,7 @@ public class NSSupportTest {
         support.declarePrefix(EMPTY_PREFIX, W3_URI);
         parts = support.processName("a", parts, false);
         support.popContext();
-        assertEquals(parts, new String[]{W3_URI, "a", "a"});
+        ValueAssertions.assertValueEquals(parts, new String[]{W3_URI, "a", "a"});
     }
 
 
@@ -121,10 +121,10 @@ public class NSSupportTest {
         support.declarePrefix(EMPTY_PREFIX, W3_URI);
         support.declarePrefix(DC_PREFIX, PURL_URI);
 
-        assertEquals(support.getURI(EMPTY_PREFIX), W3_URI);
-        assertEquals(support.getURI(DC_PREFIX), PURL_URI);
+        ValueAssertions.assertValueEquals(support.getURI(EMPTY_PREFIX), W3_URI);
+        ValueAssertions.assertValueEquals(support.getURI(DC_PREFIX), PURL_URI);
         support.popContext();
-        assertNull(support.getURI(EMPTY_PREFIX));
-        assertNull(support.getURI(DC_PREFIX));
+        Assertions.assertNull(support.getURI(EMPTY_PREFIX));
+        Assertions.assertNull(support.getURI(DC_PREFIX));
     }
 }

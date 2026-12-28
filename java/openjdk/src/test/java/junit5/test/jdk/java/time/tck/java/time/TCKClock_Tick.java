@@ -59,9 +59,9 @@
  */
 package tck.java.time;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertSame;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -87,8 +87,8 @@ public class TCKClock_Tick extends AbstractTCKTest {
     public void test_tick_ClockDuration_250millis() {
         for (int i = 0; i < 1000; i++) {
             Clock test = Clock.tick(Clock.fixed(ZDT.withNano(i * 1000_000).toInstant(), PARIS), Duration.ofMillis(250));
-            assertEquals(test.instant(), ZDT.withNano((i / 250) * 250_000_000).toInstant());
-            assertEquals(test.getZone(), PARIS);
+            ValueAssertions.assertValueEquals(test.instant(), ZDT.withNano((i / 250) * 250_000_000).toInstant());
+            ValueAssertions.assertValueEquals(test.getZone(), PARIS);
         }
     }
 
@@ -96,8 +96,8 @@ public class TCKClock_Tick extends AbstractTCKTest {
     public void test_tick_ClockDuration_250micros() {
         for (int i = 0; i < 1000; i++) {
             Clock test = Clock.tick(Clock.fixed(ZDT.withNano(i * 1000).toInstant(), PARIS), Duration.ofNanos(250_000));
-            assertEquals(test.instant(), ZDT.withNano((i / 250) * 250_000).toInstant());
-            assertEquals(test.getZone(), PARIS);
+            ValueAssertions.assertValueEquals(test.instant(), ZDT.withNano((i / 250) * 250_000).toInstant());
+            ValueAssertions.assertValueEquals(test.getZone(), PARIS);
         }
     }
 
@@ -105,8 +105,8 @@ public class TCKClock_Tick extends AbstractTCKTest {
     public void test_tick_ClockDuration_20nanos() {
         for (int i = 0; i < 1000; i++) {
             Clock test = Clock.tick(Clock.fixed(ZDT.withNano(i).toInstant(), PARIS), Duration.ofNanos(20));
-            assertEquals(test.instant(), ZDT.withNano((i / 20) * 20).toInstant());
-            assertEquals(test.getZone(), PARIS);
+            ValueAssertions.assertValueEquals(test.instant(), ZDT.withNano((i / 20) * 20).toInstant());
+            ValueAssertions.assertValueEquals(test.getZone(), PARIS);
         }
     }
 
@@ -114,68 +114,68 @@ public class TCKClock_Tick extends AbstractTCKTest {
     public void test_tick_ClockDuration_zeroDuration() {
         Clock underlying = Clock.system(PARIS);
         Clock test = Clock.tick(underlying, Duration.ZERO);
-        assertSame(test, underlying);  // spec says same
+        Assertions.assertSame(test, underlying);  // spec says same
     }
 
     @org.junit.jupiter.api.Test
     public void test_tick_ClockDuration_1nsDuration() {
         Clock underlying = Clock.system(PARIS);
         Clock test = Clock.tick(underlying, Duration.ofNanos(1));
-        assertSame(test, underlying);  // spec says same
+        Assertions.assertSame(test, underlying);  // spec says same
     }
 
     @org.junit.jupiter.api.Test
     public void test_tick_ClockDuration_maxDuration() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Clock.tick(Clock.systemUTC(), Duration.ofSeconds(Long.MAX_VALUE));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_tick_ClockDuration_subMilliNotDivisible_123ns() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Clock.tick(Clock.systemUTC(), Duration.ofSeconds(0, 123));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_tick_ClockDuration_subMilliNotDivisible_999ns() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Clock.tick(Clock.systemUTC(), Duration.ofSeconds(0, 999));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_tick_ClockDuration_subMilliNotDivisible_999_999_999ns() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Clock.tick(Clock.systemUTC(), Duration.ofSeconds(0, 999_999_999));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_tick_ClockDuration_negative1ns() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Clock.tick(Clock.systemUTC(), Duration.ofSeconds(0, -1));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_tick_ClockDuration_negative1s() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Clock.tick(Clock.systemUTC(), Duration.ofSeconds(-1));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_tick_ClockDuration_nullClock() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Clock.tick(null, Duration.ZERO);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_tick_ClockDuration_nullDuration() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Clock.tick(Clock.systemUTC(), null);
         });
     }
@@ -184,13 +184,13 @@ public class TCKClock_Tick extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     public void test_tickMillis_ZoneId() throws Exception {
         Clock test = Clock.tickMillis(PARIS);
-        assertEquals(test.getZone(), PARIS);
-        assertEquals(test.instant().getNano() % 1000_000, 0);
+        ValueAssertions.assertValueEquals(test.getZone(), PARIS);
+        ValueAssertions.assertValueEquals(test.instant().getNano() % 1000_000, 0);
     }
 
     @org.junit.jupiter.api.Test
     public void test_tickMillis_ZoneId_nullZoneId() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Clock.tickMillis(null);
         });
     }
@@ -198,15 +198,15 @@ public class TCKClock_Tick extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     public void test_tickSeconds_ZoneId() throws Exception {
         Clock test = Clock.tickSeconds(PARIS);
-        assertEquals(test.getZone(), PARIS);
-        assertEquals(test.instant().getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getZone(), PARIS);
+        ValueAssertions.assertValueEquals(test.instant().getNano(), 0);
         Thread.sleep(100);
-        assertEquals(test.instant().getNano(), 0);
+        ValueAssertions.assertValueEquals(test.instant().getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void test_tickSeconds_ZoneId_nullZoneId() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Clock.tickSeconds(null);
         });
     }
@@ -215,15 +215,15 @@ public class TCKClock_Tick extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     public void test_tickMinutes_ZoneId() {
         Clock test = Clock.tickMinutes(PARIS);
-        assertEquals(test.getZone(), PARIS);
+        ValueAssertions.assertValueEquals(test.getZone(), PARIS);
         Instant instant = test.instant();
-        assertEquals(instant.getEpochSecond() % 60, 0);
-        assertEquals(instant.getNano(), 0);
+        ValueAssertions.assertValueEquals(instant.getEpochSecond() % 60, 0);
+        ValueAssertions.assertValueEquals(instant.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void test_tickMinutes_ZoneId_nullZoneId() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Clock.tickMinutes(null);
         });
     }
@@ -233,20 +233,20 @@ public class TCKClock_Tick extends AbstractTCKTest {
     public void test_withZone() {
         Clock test = Clock.tick(Clock.system(PARIS), Duration.ofMillis(500));
         Clock changed = test.withZone(MOSCOW);
-        assertEquals(test.getZone(), PARIS);
-        assertEquals(changed.getZone(), MOSCOW);
+        ValueAssertions.assertValueEquals(test.getZone(), PARIS);
+        ValueAssertions.assertValueEquals(changed.getZone(), MOSCOW);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withZone_equal() {
         Clock test = Clock.tick(Clock.system(PARIS), Duration.ofMillis(500));
         Clock changed = test.withZone(PARIS);
-        assertEquals(test, changed);
+        ValueAssertions.assertValueEquals(test, changed);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withZone_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Clock.tick(Clock.system(PARIS), Duration.ofMillis(500)).withZone(null);
         });
     }
@@ -256,33 +256,33 @@ public class TCKClock_Tick extends AbstractTCKTest {
     public void test__equals() {
         Clock a = Clock.tick(Clock.system(PARIS), Duration.ofMillis(500));
         Clock b = Clock.tick(Clock.system(PARIS), Duration.ofMillis(500));
-        assertEquals(a.equals(a), true);
-        assertEquals(a.equals(b), true);
-        assertEquals(b.equals(a), true);
-        assertEquals(b.equals(b), true);
+        ValueAssertions.assertValueEquals(a.equals(a), true);
+        ValueAssertions.assertValueEquals(a.equals(b), true);
+        ValueAssertions.assertValueEquals(b.equals(a), true);
+        ValueAssertions.assertValueEquals(b.equals(b), true);
 
         Clock c = Clock.tick(Clock.system(MOSCOW), Duration.ofMillis(500));
-        assertEquals(a.equals(c), false);
+        ValueAssertions.assertValueEquals(a.equals(c), false);
 
         Clock d = Clock.tick(Clock.system(PARIS), Duration.ofMillis(499));
-        assertEquals(a.equals(d), false);
+        ValueAssertions.assertValueEquals(a.equals(d), false);
 
-        assertEquals(a.equals(null), false);
-        assertEquals(a.equals("other type"), false);
-        assertEquals(a.equals(Clock.systemUTC()), false);
+        ValueAssertions.assertValueEquals(a.equals(null), false);
+        ValueAssertions.assertValueEquals(a.equals("other type"), false);
+        ValueAssertions.assertValueEquals(a.equals(Clock.systemUTC()), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_hashCode() {
         Clock a = Clock.tick(Clock.system(PARIS), Duration.ofMillis(500));
         Clock b = Clock.tick(Clock.system(PARIS), Duration.ofMillis(500));
-        assertEquals(a.hashCode(), a.hashCode());
-        assertEquals(a.hashCode(), b.hashCode());
+        ValueAssertions.assertValueEquals(a.hashCode(), a.hashCode());
+        ValueAssertions.assertValueEquals(a.hashCode(), b.hashCode());
 
         Clock c = Clock.tick(Clock.system(MOSCOW), Duration.ofMillis(500));
-        assertEquals(a.hashCode() == c.hashCode(), false);
+        ValueAssertions.assertValueEquals(a.hashCode() == c.hashCode(), false);
 
         Clock d = Clock.tick(Clock.system(PARIS), Duration.ofMillis(499));
-        assertEquals(a.hashCode() == d.hashCode(), false);
+        ValueAssertions.assertValueEquals(a.hashCode() == d.hashCode(), false);
     }
 }

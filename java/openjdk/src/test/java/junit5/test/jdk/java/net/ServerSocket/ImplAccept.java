@@ -42,7 +42,7 @@ import java.net.SocketOption;
 import java.net.StandardSocketOptions;
 import java.io.IOException;
 
-import org.junit.*;
+import org.junit.jupiter.api.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class ImplAccept {

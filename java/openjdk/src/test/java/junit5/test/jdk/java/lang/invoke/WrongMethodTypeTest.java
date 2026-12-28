@@ -33,9 +33,7 @@ import java.lang.invoke.WrongMethodTypeException;
 
 import static java.lang.invoke.MethodType.methodType;
 
-import static org.testng.AssertJUnit.*;
 
-import org.testng.annotations.*;
 
 public class WrongMethodTypeTest {
     static final Lookup LOOKUP = MethodHandles.lookup();
@@ -46,9 +44,9 @@ public class WrongMethodTypeTest {
         try {
             MethodHandle mh = LOOKUP.findStatic(WrongMethodTypeTest.class, "m", methodType(int.class, int.class));
             boolean b = (boolean)mh.invokeExact();
-            fail("Expected WrongMethodTypeException");
+            org.junit.jupiter.api.Assertions.fail("Expected WrongMethodTypeException");
         } catch (WrongMethodTypeException ex) {
-            assertEquals(expectedMessage, ex.getMessage());
+            org.junit.jupiter.api.Assertions.assertEquals(expectedMessage, ex.getMessage());
         }
     }
 
@@ -60,7 +58,7 @@ public class WrongMethodTypeTest {
         try {
             Void o = (Void) vh.get();
         } catch (WrongMethodTypeException ex) {
-            assertEquals(expectedMessage, ex.getMessage());
+            org.junit.jupiter.api.Assertions.assertEquals(expectedMessage, ex.getMessage());
         }
     }
 
@@ -72,7 +70,7 @@ public class WrongMethodTypeTest {
         try {
             int o = (int) vh.get(new WrongMethodTypeTest());
         } catch (WrongMethodTypeException ex) {
-            assertEquals(expectedMessage, ex.getMessage());
+            org.junit.jupiter.api.Assertions.assertEquals(expectedMessage, ex.getMessage());
         }
     }
 

@@ -31,6 +31,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -42,7 +44,6 @@ import java.util.NoSuchElementException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -130,18 +131,18 @@ public class EnumerationAsIterator {
         Iterator<?> i = s.get().asIterator();
         int count = 0;
         while (i.hasNext()) {
-            assertTrue(i.hasNext());
+            Assertions.assertTrue(i.hasNext());
 
             i.next();
             count++;
         }
-        assertEquals(count, exp.size());
+        ValueAssertions.assertValueEquals(count, exp.size());
 
-        assertFalse(i.hasNext());
+        Assertions.assertFalse(i.hasNext());
 
         try {
             i.next();
-            fail();
+            Assertions.fail();
         } catch (NoSuchElementException e) {
         }
     }
@@ -154,15 +155,15 @@ public class EnumerationAsIterator {
         Iterator<?> i = s.get().asIterator();
         AtomicInteger ai = new AtomicInteger();
         i.forEachRemaining(e -> ai.getAndIncrement());
-        assertEquals(ai.get(), exp.size());
+        ValueAssertions.assertValueEquals(ai.get(), exp.size());
         i.forEachRemaining(e -> ai.getAndIncrement());
-        assertEquals(ai.get(), exp.size());
+        ValueAssertions.assertValueEquals(ai.get(), exp.size());
 
-        assertFalse(i.hasNext());
+        Assertions.assertFalse(i.hasNext());
 
         try {
             i.next();
-            fail();
+            Assertions.fail();
         } catch (NoSuchElementException e) {
         }
     }
@@ -179,15 +180,15 @@ public class EnumerationAsIterator {
             ai.getAndIncrement();
         }
         i.forEachRemaining(e -> ai.getAndIncrement());
-        assertEquals(ai.get(), exp.size());
+        ValueAssertions.assertValueEquals(ai.get(), exp.size());
         i.forEachRemaining(e -> ai.getAndIncrement());
-        assertEquals(ai.get(), exp.size());
+        ValueAssertions.assertValueEquals(ai.get(), exp.size());
 
-        assertFalse(i.hasNext());
+        Assertions.assertFalse(i.hasNext());
 
         try {
             i.next();
-            fail();
+            Assertions.fail();
         } catch (NoSuchElementException e) {
         }
     }
@@ -195,7 +196,7 @@ public class EnumerationAsIterator {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("all")
     public void contents(String description, Supplier<Enumeration<?>> s, Collection<?> exp) {
-        assertEquals(copy(s.get()), exp);
+        ValueAssertions.assertValueEquals(copy(s.get()), exp);
     }
 
     private List<?> copy(Enumeration<?> input) {
@@ -209,7 +210,7 @@ public class EnumerationAsIterator {
     public void removeThrowsAfterAdvancingE(String description,
                                             Supplier<Enumeration<?>> s,
                                             Collection<?> exp) {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             Enumeration<?> e = s.get();
             e.nextElement();
             e.asIterator().remove();
@@ -221,7 +222,7 @@ public class EnumerationAsIterator {
     public void removeThrowsAfterAdvancingI(String description,
                                             Supplier<Enumeration<?>> s,
                                             Collection<?> exp) {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             Iterator<?> i = s.get().asIterator();
             i.next();
             i.remove();

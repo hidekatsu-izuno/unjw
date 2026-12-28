@@ -22,10 +22,10 @@
  */
 package common.config;
 
+import openjdk.ValueAssertions;
 import static common.config.ConfigurationTest.SP_CONFIG;
 import static common.config.ConfigurationTest.getPath;
 import javax.xml.parsers.DocumentBuilderFactory;
-import org.testng.Assert;
 
 
 
@@ -61,6 +61,6 @@ public class DOMImplTest0 {
         }
         DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
         System.clearProperty(SP_CONFIG);
-        Assert.assertEquals(dbf.getClass().getName(), expected);
+        ValueAssertions.assertValueEquals(dbf.getClass().getName(), expected);
     }
 }

@@ -38,7 +38,6 @@ import static com.sun.swingset3.demos.internalframe.InternalFrameDemo.PALETTE_X;
 import static com.sun.swingset3.demos.internalframe.InternalFrameDemo.PALETTE_Y;
 import static com.sun.swingset3.demos.internalframe.InternalFrameDemo.RESIZABLE_LABEL;
 import static org.jemmy2ext.JemmyExt.EXACT_STRING_COMPARATOR;
-import static org.testng.AssertJUnit.assertFalse;
 
 import java.awt.Dimension;
 import java.awt.Point;
@@ -169,8 +168,8 @@ public class InternalFrameDemoTest {
         // keeping some delay before checking the internal frame property
         // as it is a negative scenario
         Thread.sleep(DELAY);
-        assertFalse("Internal Frame should not be iconified when parent frame"
-                + " alone is iconified.", internalFrameOperator.isIcon());
+        org.junit.jupiter.api.Assertions.assertFalse(internalFrameOperator.isIcon(), "Internal Frame should not be iconified when parent frame"
+                + " alone is iconified.");
         parentFrameOperator.deiconify();
         // TODO This is a workaround for JDK-8210638, this delay has to remove
         // after fixing this bug, this is an unstable code.
@@ -185,8 +184,8 @@ public class InternalFrameDemoTest {
         // keeping some delay before checking the internal frame property
         // as it is a negative scenario
         Thread.sleep(DELAY);
-        assertFalse("Internal Frame should not be maximized when parent frame"
-                + " alone is maximized.", internalFrameOperator.isMaximum());
+        org.junit.jupiter.api.Assertions.assertFalse(internalFrameOperator.isMaximum(), "Internal Frame should not be maximized when parent frame"
+                + " alone is maximized.");
         parentFrameOperator.demaximize();
         // TODO This is a workaround for JDK-8210638, this delay has to remove
         // after fixing this bug, this is an unstable code.

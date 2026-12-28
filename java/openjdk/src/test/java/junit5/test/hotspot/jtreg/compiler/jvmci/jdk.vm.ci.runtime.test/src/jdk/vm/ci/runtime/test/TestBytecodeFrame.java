@@ -44,18 +44,17 @@ import jdk.vm.ci.meta.ResolvedJavaMethod;
 import java.util.Map;
 import java.util.Iterator;
 
-import org.junit.Assert;
 
 public class TestBytecodeFrame extends MethodUniverse {
 
     private static void assertEquals(BytecodeFrame f1, BytecodeFrame f2) {
-        Assert.assertEquals(f1, f2);
-        Assert.assertEquals(f1.hashCode(), f2.hashCode());
+        org.junit.jupiter.api.Assertions.assertEquals(f1, f2);
+        org.junit.jupiter.api.Assertions.assertEquals(f1.hashCode(), f2.hashCode());
     }
 
     private static void assertNotEquals(BytecodeFrame f1, BytecodeFrame f2) {
-        Assert.assertNotEquals(f1, f2);
-        Assert.assertNotEquals(f1.hashCode(), f2.hashCode());
+        org.junit.jupiter.api.Assertions.assertNotEquals(f1, f2);
+        org.junit.jupiter.api.Assertions.assertNotEquals(f1.hashCode(), f2.hashCode());
     }
 
     /**

@@ -30,12 +30,12 @@
  * @run testng/othervm -Xmx4g -XX:+CompactStrings MergeTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.StringJoiner;
 import java.util.stream.Stream;
 
 import static jdk.internal.util.ArraysSupport.SOFT_MAX_ARRAY_LENGTH;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 
 public class MergeTest {
@@ -71,7 +71,7 @@ public class MergeTest {
 
     @org.junit.jupiter.api.Test
     public void testNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             StringJoiner sj = new StringJoiner(",", "{", "}");
             sj.merge(null);
         });
@@ -86,7 +86,7 @@ public class MergeTest {
             Stream.of("d", "e", "f").forEachOrdered(other::add);
 
             sj.merge(other);
-            assertEquals(sj.toString(), fixes.pre0 + "a,b,c,d,e,f" + fixes.suf0);
+            ValueAssertions.assertValueEquals(sj.toString(), fixes.pre0 + "a,b,c,d,e,f" + fixes.suf0);
         });
     }
 
@@ -98,11 +98,11 @@ public class MergeTest {
             Stream.of("a", "b", "c").forEachOrdered(sj::add);
 
             sj.merge(other);
-            assertEquals(sj.toString(), fixes.pre0 + "a,b,c" + fixes.suf0);
+            ValueAssertions.assertValueEquals(sj.toString(), fixes.pre0 + "a,b,c" + fixes.suf0);
 
             other.setEmptyValue("EMPTY");
             sj.merge(other);
-            assertEquals(sj.toString(), fixes.pre0 + "a,b,c" + fixes.suf0);
+            ValueAssertions.assertValueEquals(sj.toString(), fixes.pre0 + "a,b,c" + fixes.suf0);
         });
     }
 
@@ -114,12 +114,12 @@ public class MergeTest {
             Stream.of("d", "e", "f").forEachOrdered(other::add);
 
             sj.merge(other);
-            assertEquals(sj.toString(), fixes.pre0 + "d:e:f" + fixes.suf0);
+            ValueAssertions.assertValueEquals(sj.toString(), fixes.pre0 + "d:e:f" + fixes.suf0);
 
             sj = new StringJoiner(",", fixes.pre0, fixes.suf0).setEmptyValue("EMPTY");
-            assertEquals(sj.toString(), "EMPTY");
+            ValueAssertions.assertValueEquals(sj.toString(), "EMPTY");
             sj.merge(other);
-            assertEquals(sj.toString(), fixes.pre0 + "d:e:f" + fixes.suf0);
+            ValueAssertions.assertValueEquals(sj.toString(), fixes.pre0 + "d:e:f" + fixes.suf0);
         });
     }
 
@@ -130,16 +130,16 @@ public class MergeTest {
             StringJoiner other = new StringJoiner(":", fixes.pre1, fixes.suf1);
 
             sj.merge(other);
-            assertEquals(sj.toString(), fixes.pre0 + fixes.suf0);
+            ValueAssertions.assertValueEquals(sj.toString(), fixes.pre0 + fixes.suf0);
 
             other.setEmptyValue("NOTHING");
             sj.merge(other);
-            assertEquals(sj.toString(), fixes.pre0 + fixes.suf0);
+            ValueAssertions.assertValueEquals(sj.toString(), fixes.pre0 + fixes.suf0);
 
             sj = new StringJoiner(",", fixes.pre0, fixes.suf0).setEmptyValue("EMPTY");
-            assertEquals(sj.toString(), "EMPTY");
+            ValueAssertions.assertValueEquals(sj.toString(), "EMPTY");
             sj.merge(other);
-            assertEquals(sj.toString(), "EMPTY");
+            ValueAssertions.assertValueEquals(sj.toString(), "EMPTY");
         });
     }
 
@@ -151,10 +151,10 @@ public class MergeTest {
             StringJoiner o2 = new StringJoiner(",", "<", ">").setEmptyValue("Empty2");
 
             o1.merge(o2);
-            assertEquals(o1.toString(), "Empty1");
+            ValueAssertions.assertValueEquals(o1.toString(), "Empty1");
 
             sj.merge(o1);
-            assertEquals(sj.toString(), fixes.pre0 + fixes.suf0);
+            ValueAssertions.assertValueEquals(sj.toString(), fixes.pre0 + fixes.suf0);
         });
     }
 
@@ -167,7 +167,7 @@ public class MergeTest {
             Stream.of("d", "e", "f").forEachOrdered(other::add);
 
             sj.merge(other);
-            assertEquals(sj.toString(), fixes.pre0 + "a,b,c,d:e:f" + fixes.suf0);
+            ValueAssertions.assertValueEquals(sj.toString(), fixes.pre0 + "a,b,c,d:e:f" + fixes.suf0);
         });
     }
 
@@ -175,8 +175,8 @@ public class MergeTest {
     public void testMergeSelf() {
         fixesStream().forEach(fixes -> {
             final StringJoiner sj = new StringJoiner(",", fixes.pre0, fixes.suf0).add("a").add("b");
-            assertEquals(sj.merge(sj).toString(), fixes.pre0 + "a,b,a,b" + fixes.suf0);
-            assertEquals(sj.merge(sj).toString(), fixes.pre0 + "a,b,a,b,a,b,a,b" + fixes.suf0);
+            ValueAssertions.assertValueEquals(sj.merge(sj).toString(), fixes.pre0 + "a,b,a,b" + fixes.suf0);
+            ValueAssertions.assertValueEquals(sj.merge(sj).toString(), fixes.pre0 + "a,b,a,b,a,b,a,b" + fixes.suf0);
         });
     }
 
@@ -190,7 +190,7 @@ public class MergeTest {
             StringJoiner sj2 = new StringJoiner("", "", "");
             sj2.add(maxString);
             sj1.merge(sj2);
-            fail("Should have thrown OutOfMemoryError");
+            Assertions.fail("Should have thrown OutOfMemoryError");
         } catch (OutOfMemoryError ex) {
             // okay
         }

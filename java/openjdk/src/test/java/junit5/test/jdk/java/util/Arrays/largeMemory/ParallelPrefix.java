@@ -30,6 +30,8 @@
  * @run testng/othervm -Xms256m -Xmx1024m ParallelPrefix
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.management.ManagementFactory;
 import java.util.Arrays;
 import java.util.function.BinaryOperator;
@@ -40,7 +42,6 @@ import java.util.function.LongBinaryOperator;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import com.sun.management.OperatingSystemMXBean;
-import static org.testng.Assert.*;
 
 
 
@@ -61,7 +62,7 @@ public class ParallelPrefix {
 
     private static int[] arraySizeCollection;
 
-    @BeforeSuite
+    @org.junit.jupiter.api.BeforeAll
     public static void setup() {
         java.lang.management.OperatingSystemMXBean bean =
                 ManagementFactory.getOperatingSystemMXBean();
@@ -263,21 +264,21 @@ public class ParallelPrefix {
 
     // "library" code
 
-    private void assertThrowsNPE(ThrowingRunnable r) {
-        assertThrows(NullPointerException.class, r);
+    private void assertThrowsNPE(org.junit.jupiter.api.function.Executable r) {
+        Assertions.assertThrows(NullPointerException.class, r);
     }
 
-    private void assertThrowsIAE(ThrowingRunnable r) {
-        assertThrows(IllegalArgumentException.class, r);
+    private void assertThrowsIAE(org.junit.jupiter.api.function.Executable r) {
+        Assertions.assertThrows(IllegalArgumentException.class, r);
     }
 
-    private void assertThrowsAIOOB(ThrowingRunnable r) {
-        assertThrows(ArrayIndexOutOfBoundsException.class, r);
+    private void assertThrowsAIOOB(org.junit.jupiter.api.function.Executable r) {
+        Assertions.assertThrows(ArrayIndexOutOfBoundsException.class, r);
     }
 
     static void assertArraysEqual(int[] actual, int[] expected) {
         try {
-            assertEquals(actual, expected, "");
+            ValueAssertions.assertValueEquals(actual, expected, "");
         } catch (AssertionError x) {
             throw new AssertionError(String.format("Expected:%s, actual:%s",
                     Arrays.toString(expected), Arrays.toString(actual)), x);
@@ -286,7 +287,7 @@ public class ParallelPrefix {
 
     static void assertArraysEqual(long[] actual, long[] expected) {
         try {
-            assertEquals(actual, expected, "");
+            ValueAssertions.assertValueEquals(actual, expected, "");
         } catch (AssertionError x) {
             throw new AssertionError(String.format("Expected:%s, actual:%s",
                     Arrays.toString(expected), Arrays.toString(actual)), x);
@@ -295,7 +296,7 @@ public class ParallelPrefix {
 
     static void assertArraysEqual(double[] actual, double[] expected) {
         try {
-            assertEquals(actual, expected, "");
+            ValueAssertions.assertValueEquals(actual, expected, "");
         } catch (AssertionError x) {
             throw new AssertionError(String.format("Expected:%s, actual:%s",
                     Arrays.toString(expected), Arrays.toString(actual)), x);
@@ -304,7 +305,7 @@ public class ParallelPrefix {
 
     static void assertArraysEqual(String[] actual, String[] expected) {
         try {
-            assertEquals(actual, expected, "");
+            ValueAssertions.assertValueEquals(actual, expected, "");
         } catch (AssertionError x) {
             throw new AssertionError(String.format("Expected:%s, actual:%s",
                     Arrays.toString(expected), Arrays.toString(actual)), x);

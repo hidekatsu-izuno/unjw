@@ -33,19 +33,18 @@
 package jdk.vm.ci.runtime.test;
 
 import jdk.vm.ci.meta.JavaConstant;
-import org.junit.Assert;
 
 
 public class ConstantTest extends FieldUniverse {
 
     @org.junit.jupiter.api.Test
     public void testNegativeZero() {
-        Assert.assertTrue("Constant for 0.0f must be different from -0.0f", JavaConstant.FLOAT_0 != JavaConstant.forFloat(-0.0F));
-        Assert.assertTrue("Constant for 0.0d must be different from -0.0d", JavaConstant.DOUBLE_0 != JavaConstant.forDouble(-0.0d));
+        org.junit.jupiter.api.Assertions.assertTrue(JavaConstant.FLOAT_0 != JavaConstant.forFloat(-0.0F), "Constant for 0.0f must be different from -0.0f");
+        org.junit.jupiter.api.Assertions.assertTrue(JavaConstant.DOUBLE_0 != JavaConstant.forDouble(-0.0d), "Constant for 0.0d must be different from -0.0d");
     }
 
     @org.junit.jupiter.api.Test
     public void testNullIsNull() {
-        Assert.assertTrue(JavaConstant.NULL_POINTER.isNull());
+        org.junit.jupiter.api.Assertions.assertTrue(JavaConstant.NULL_POINTER.isNull());
     }
 }

@@ -31,6 +31,8 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -61,20 +63,12 @@ import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.NANOSECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 /**
  * Tests for ForkJoinPool and ForkJoinWorkerThread additions in JDK 20.
  */
 public class ForkJoinPool20Test extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
 
-    public static Test suite() {
-        return new TestSuite(ForkJoinPool20Test.class);
-    }
 
     /**
      * Test that tasks submitted with externalSubmit execute.

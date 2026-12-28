@@ -26,8 +26,8 @@
  * @run testng/othervm/native --enable-native-access=ALL-UNNAMED TestScope
  */
 
-import org.testng.annotations.*;
 
+import openjdk.ValueAssertions;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.SymbolLookup;
@@ -37,7 +37,6 @@ import java.nio.IntBuffer;
 import java.util.HexFormat;
 import java.util.stream.LongStream;
 
-import static org.testng.Assert.*;
 
 public class TestScope {
 
@@ -49,36 +48,36 @@ public class TestScope {
     public void testDifferentArrayScope() {
         MemorySegment.Scope scope1 = MemorySegment.ofArray(new byte[10]).scope();
         MemorySegment.Scope scope2 = MemorySegment.ofArray(new byte[10]).scope();
-        assertNotEquals(scope1, scope2);
+        ValueAssertions.assertValueNotEquals(scope1, scope2);
     }
 
     @org.junit.jupiter.api.Test
     public void testDifferentBufferScope() {
         MemorySegment.Scope scope1 = MemorySegment.ofBuffer(ByteBuffer.allocateDirect(10)).scope();
         MemorySegment.Scope scope2 = MemorySegment.ofBuffer(ByteBuffer.allocateDirect(10)).scope();
-        assertNotEquals(scope1, scope2);
+        ValueAssertions.assertValueNotEquals(scope1, scope2);
     }
 
     @org.junit.jupiter.api.Test
     public void testDifferentArenaScope() {
         MemorySegment.Scope scope1 = Arena.ofAuto().allocate(10).scope();
         MemorySegment.Scope scope2 = Arena.ofAuto().allocate(10).scope();
-        assertNotEquals(scope1, scope2);
+        ValueAssertions.assertValueNotEquals(scope1, scope2);
     }
 
     @org.junit.jupiter.api.Test
     public void testSameArrayScope() {
         byte[] arr = new byte[10];
-        assertEquals(MemorySegment.ofArray(arr).scope(), MemorySegment.ofArray(arr).scope());
+        ValueAssertions.assertValueEquals(MemorySegment.ofArray(arr).scope(), MemorySegment.ofArray(arr).scope());
         ByteBuffer buf = ByteBuffer.wrap(arr);
-        assertEquals(MemorySegment.ofArray(arr).scope(), MemorySegment.ofBuffer(buf).scope());
+        ValueAssertions.assertValueEquals(MemorySegment.ofArray(arr).scope(), MemorySegment.ofBuffer(buf).scope());
         testDerivedBufferScope(MemorySegment.ofArray(arr));
     }
 
     @org.junit.jupiter.api.Test
     public void testSameBufferScope() {
         ByteBuffer buf = ByteBuffer.allocateDirect(10);
-        assertEquals(MemorySegment.ofBuffer(buf).scope(), MemorySegment.ofBuffer(buf).scope());
+        ValueAssertions.assertValueEquals(MemorySegment.ofBuffer(buf).scope(), MemorySegment.ofBuffer(buf).scope());
         testDerivedBufferScope(MemorySegment.ofBuffer(buf));
     }
 
@@ -87,7 +86,7 @@ public class TestScope {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment segment1 = arena.allocate(10);
             MemorySegment segment2 = arena.allocate(10);
-            assertEquals(segment1.scope(), segment2.scope());
+            ValueAssertions.assertValueEquals(segment1.scope(), segment2.scope());
             testDerivedBufferScope(segment1);
         }
     }
@@ -96,9 +95,9 @@ public class TestScope {
     public void testSameNativeScope() {
         MemorySegment segment1 = MemorySegment.ofAddress(42);
         MemorySegment segment2 = MemorySegment.ofAddress(43);
-        assertEquals(segment1.scope(), segment2.scope());
-        assertEquals(segment1.scope(), segment2.reinterpret(10).scope());
-        assertEquals(segment1.scope(), Arena.global().scope());
+        ValueAssertions.assertValueEquals(segment1.scope(), segment2.scope());
+        ValueAssertions.assertValueEquals(segment1.scope(), segment2.reinterpret(10).scope());
+        ValueAssertions.assertValueEquals(segment1.scope(), Arena.global().scope());
         testDerivedBufferScope(segment1.reinterpret(10));
     }
 
@@ -107,7 +106,7 @@ public class TestScope {
         SymbolLookup loaderLookup = SymbolLookup.loaderLookup();
         MemorySegment segment1 = loaderLookup.find("f").get();
         MemorySegment segment2 = loaderLookup.find("c").get();
-        assertEquals(segment1.scope(), segment2.scope());
+        ValueAssertions.assertValueEquals(segment1.scope(), segment2.scope());
         testDerivedBufferScope(segment1.reinterpret(10));
     }
 
@@ -138,13 +137,13 @@ public class TestScope {
     void testDerivedBufferScope(MemorySegment segment) {
         ByteBuffer buffer = segment.asByteBuffer();
         MemorySegment.Scope expectedScope = segment.scope();
-        assertEquals(MemorySegment.ofBuffer(buffer).scope(), expectedScope);
+        ValueAssertions.assertValueEquals(MemorySegment.ofBuffer(buffer).scope(), expectedScope);
         // buffer slices should have same scope
         ByteBuffer slice = buffer.slice(0, 2);
-        assertEquals(expectedScope, MemorySegment.ofBuffer(slice).scope());
+        ValueAssertions.assertValueEquals(expectedScope, MemorySegment.ofBuffer(slice).scope());
         // buffer views should have same scope
         IntBuffer view = buffer.asIntBuffer();
-        assertEquals(expectedScope, MemorySegment.ofBuffer(view).scope());
+        ValueAssertions.assertValueEquals(expectedScope, MemorySegment.ofBuffer(view).scope());
     }
 
     private static final MemorySegment ZEROED_MEMORY = MemorySegment.ofArray(new byte[8102]);
@@ -153,7 +152,7 @@ public class TestScope {
         long byteSize = ZEROED_MEMORY.byteSize();
         var segment = arena.allocate(byteSize, Long.BYTES);
         long mismatch = ZEROED_MEMORY.mismatch(segment);
-        assertEquals(mismatch, -1);
+        ValueAssertions.assertValueEquals(mismatch, -1);
     }
 
 }

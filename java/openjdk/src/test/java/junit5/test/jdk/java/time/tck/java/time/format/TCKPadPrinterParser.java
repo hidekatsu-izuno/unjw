@@ -59,10 +59,10 @@
  */
 package tck.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.DAY_OF_MONTH;
 import static java.time.temporal.ChronoField.MONTH_OF_YEAR;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
 
 import java.text.ParsePosition;
 import java.time.format.DateTimeFormatterBuilder;
@@ -92,7 +92,7 @@ public class TCKPadPrinterParser {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_parse_negativePosition() {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             builder.padNext(3, '-').appendLiteral('Z');
             builder.toFormatter().parseUnresolved("--Z", new ParsePosition(-1));
         });
@@ -100,7 +100,7 @@ public class TCKPadPrinterParser {
 
     @org.junit.jupiter.api.Test
     public void test_parse_offEndPosition() {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             builder.padNext(3, '-').appendLiteral('Z');
             builder.toFormatter().parseUnresolved("--Z", new ParsePosition(4));
         });
@@ -136,13 +136,13 @@ public class TCKPadPrinterParser {
     public void test_parseStrict(String text, int expectedIndex, int expectedErrorIndex, Number expectedMonth) {
         builder.padNext(3, '#').appendValue(MONTH_OF_YEAR, 1, 3, SignStyle.NORMAL);
         TemporalAccessor parsed = builder.toFormatter().parseUnresolved(text, pos);
-        assertEquals(pos.getIndex(), expectedIndex);
-        assertEquals(pos.getErrorIndex(), expectedErrorIndex);
+        ValueAssertions.assertValueEquals(pos.getIndex(), expectedIndex);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), expectedErrorIndex);
         if (expectedMonth != null) {
-            assertEquals(parsed.isSupported(MONTH_OF_YEAR), true);
-            assertEquals(parsed.getLong(MONTH_OF_YEAR), expectedMonth.longValue());
+            ValueAssertions.assertValueEquals(parsed.isSupported(MONTH_OF_YEAR), true);
+            ValueAssertions.assertValueEquals(parsed.getLong(MONTH_OF_YEAR), expectedMonth.longValue());
         } else {
-            assertEquals(parsed, null);
+            ValueAssertions.assertValueEquals(parsed, null);
         }
     }
 
@@ -178,13 +178,13 @@ public class TCKPadPrinterParser {
     public void test_parseLenient(String text, int expectedIndex, int expectedErrorIndex, Number expectedMonth) {
         builder.parseLenient().padNext(3, '#').appendValue(MONTH_OF_YEAR, 1, 3, SignStyle.NORMAL);
         TemporalAccessor parsed = builder.toFormatter().parseUnresolved(text, pos);
-        assertEquals(pos.getIndex(), expectedIndex);
-        assertEquals(pos.getErrorIndex(), expectedErrorIndex);
+        ValueAssertions.assertValueEquals(pos.getIndex(), expectedIndex);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), expectedErrorIndex);
         if (expectedMonth != null) {
-            assertEquals(parsed.isSupported(MONTH_OF_YEAR), true);
-            assertEquals(parsed.getLong(MONTH_OF_YEAR), expectedMonth.longValue());
+            ValueAssertions.assertValueEquals(parsed.isSupported(MONTH_OF_YEAR), true);
+            ValueAssertions.assertValueEquals(parsed.getLong(MONTH_OF_YEAR), expectedMonth.longValue());
         } else {
-            assertEquals(parsed, null);
+            ValueAssertions.assertValueEquals(parsed, null);
         }
     }
 
@@ -193,19 +193,19 @@ public class TCKPadPrinterParser {
     public void test_parse_decoratedStartsWithPad() {
         builder.padNext(8, '-').appendLiteral("-HELLO-");
         TemporalAccessor parsed = builder.toFormatter().parseUnresolved("--HELLO-", pos);
-        assertEquals(pos.getIndex(), 0);
-        assertEquals(pos.getErrorIndex(), 2);
-        assertEquals(parsed, null);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 0);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), 2);
+        ValueAssertions.assertValueEquals(parsed, null);
     }
 
     @org.junit.jupiter.api.Test
     public void test_parse_decoratedStartsWithPad_number() {
         builder.padNext(3, '-').appendValue(MONTH_OF_YEAR, 1, 2, SignStyle.NORMAL);
         TemporalAccessor parsed = builder.toFormatter().parseUnresolved("--2", pos);
-        assertEquals(pos.getIndex(), 3);
-        assertEquals(pos.getErrorIndex(), -1);
-        assertEquals(parsed.isSupported(MONTH_OF_YEAR), true);
-        assertEquals(parsed.getLong(MONTH_OF_YEAR), 2L);  // +2, not -2
+        ValueAssertions.assertValueEquals(pos.getIndex(), 3);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), -1);
+        ValueAssertions.assertValueEquals(parsed.isSupported(MONTH_OF_YEAR), true);
+        ValueAssertions.assertValueEquals(parsed.getLong(MONTH_OF_YEAR), 2L);  // +2, not -2
     }
 
     //-----------------------------------------------------------------------
@@ -213,18 +213,18 @@ public class TCKPadPrinterParser {
     public void test_parse_decoratedEmpty_strict() {
         builder.padNext(4, '-').optionalStart().appendValue(DAY_OF_MONTH).optionalEnd();
         TemporalAccessor parsed = builder.toFormatter().parseUnresolved("----", pos);
-        assertEquals(pos.getIndex(), 4);
-        assertEquals(pos.getErrorIndex(), -1);
-        assertNotNull(parsed);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 4);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), -1);
+        Assertions.assertNotNull(parsed);
     }
 
     @org.junit.jupiter.api.Test
     public void test_parse_decoratedEmpty_lenient() {
         builder.parseLenient().padNext(4, '-').optionalStart().appendValue(DAY_OF_MONTH).optionalEnd();
         TemporalAccessor parsed = builder.toFormatter().parseUnresolved("----", pos);
-        assertEquals(pos.getIndex(), 4);
-        assertEquals(pos.getErrorIndex(), -1);
-        assertNotNull(parsed);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 4);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), -1);
+        Assertions.assertNotNull(parsed);
     }
 
 }

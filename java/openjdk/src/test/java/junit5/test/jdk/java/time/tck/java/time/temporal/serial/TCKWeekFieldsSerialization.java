@@ -54,9 +54,9 @@
  */
 package tck.java.time.temporal.serial;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 
@@ -112,9 +112,9 @@ public class TCKWeekFieldsSerialization extends AbstractTCKTest {
         System.arraycopy(good1, 0, val, 105, good1.length);
         try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(val))) {
             Object o = in.readObject();
-            assertEquals(o, WeekFields.of(DayOfWeek.MONDAY, 5), "Should be MONDAY, min = 5");
+            ValueAssertions.assertValueEquals(o, WeekFields.of(DayOfWeek.MONDAY, 5), "Should be MONDAY, min = 5");
         } catch (Exception ioe) {
-            fail("Unexpected exception " + ioe);
+            Assertions.fail("Unexpected exception " + ioe);
         }
 
         // (minimalDays < 1) {
@@ -123,7 +123,7 @@ public class TCKWeekFieldsSerialization extends AbstractTCKTest {
         System.arraycopy(bad1, 0, val, 105, bad1.length);
         try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(val))) {
             in.readObject();
-            fail("Invalid minimalDays < 1 " + WeekFields.class.getName());
+            Assertions.fail("Invalid minimalDays < 1 " + WeekFields.class.getName());
         } catch (Exception ioe) {
             // Expected exception
         }
@@ -134,7 +134,7 @@ public class TCKWeekFieldsSerialization extends AbstractTCKTest {
         System.arraycopy(bad2, 0, val, 105, bad2.length);
         try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(val))) {
             in.readObject();
-            fail("Invalid minimalDays > 7 " + WeekFields.class.getName());
+            Assertions.fail("Invalid minimalDays > 7 " + WeekFields.class.getName());
         } catch (Exception ioe) {
             // Expected exception
         }
@@ -145,7 +145,7 @@ public class TCKWeekFieldsSerialization extends AbstractTCKTest {
         System.arraycopy(bad3, 0, val, 105 + 4, bad3.length);
         try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(val))) {
             in.readObject();
-            fail("Invalid startDay == null " + WeekFields.class.getName());
+            Assertions.fail("Invalid startDay == null " + WeekFields.class.getName());
         } catch (Exception ioe) {
             // Expected exception
         }

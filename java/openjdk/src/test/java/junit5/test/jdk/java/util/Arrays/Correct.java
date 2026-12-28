@@ -29,12 +29,11 @@
  * @key randomness
  */
 
+import openjdk.ValueAssertions;
 import java.util.*;
 
 
 
-import static org.testng.Assert.fail;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class Correct {
@@ -51,7 +50,7 @@ public class Correct {
             Integer[] array2 = Arrays.copyOf(array1, array1.length);
             Arrays.sort(array1, array1.length/3, array1.length/2);
             stupidSort(array2, array2.length/3, array2.length/2);
-            assertEquals(array1, array2, "Arrays did not match. size=" + size);
+            ValueAssertions.assertValueEquals(array1, array2, "Arrays did not match. size=" + size);
         }
     }
 
@@ -64,7 +63,7 @@ public class Correct {
             Integer[] array2 = Arrays.copyOf(array1, array1.length);
             Arrays.sort(array1, array1.length/3, array1.length/2, comparator);
             stupidSort(array2, array2.length/3, array2.length/2, comparator);
-            assertEquals(array1, array2, "Arrays did not match. size=" + size);
+            ValueAssertions.assertValueEquals(array1, array2, "Arrays did not match. size=" + size);
         }
     }
 

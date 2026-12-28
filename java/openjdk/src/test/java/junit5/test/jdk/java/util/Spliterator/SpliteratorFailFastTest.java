@@ -21,6 +21,7 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.ConcurrentModificationException;
@@ -39,11 +40,9 @@ import java.util.Vector;
 import java.util.WeakHashMap;
 import java.util.function.Supplier;
 
-import org.testng.Assert.ThrowingRunnable;
 
 
 
-import static org.testng.Assert.assertThrows;
 
 /**
  * @test
@@ -181,8 +180,8 @@ public class SpliteratorFailFastTest extends SpliteratorLateBindingFailFastHelpe
         }
     }
 
-    private void assertThrowsCME(ThrowingRunnable r) {
-        assertThrows(ConcurrentModificationException.class, r);
+    private void assertThrowsCME(org.junit.jupiter.api.function.Executable r) {
+        Assertions.assertThrows(ConcurrentModificationException.class, r);
     }
 
 }

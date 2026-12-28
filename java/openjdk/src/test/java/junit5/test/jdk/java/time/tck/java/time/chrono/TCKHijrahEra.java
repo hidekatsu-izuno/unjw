@@ -54,9 +54,9 @@
  */
 package tck.java.time.chrono;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.ERA;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 import java.time.chrono.Era;
 import java.time.chrono.HijrahChronology;
@@ -84,11 +84,11 @@ public class TCKHijrahEra {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_of_eras")
     public void test_valueOf(HijrahEra era , String eraName, int eraValue) {
-        assertEquals(era.getValue(), eraValue);
+        ValueAssertions.assertValueEquals(era.getValue(), eraValue);
 
-        assertEquals(HijrahChronology.INSTANCE.eraOf(eraValue), era);
-        assertEquals(HijrahEra.of(eraValue), era);
-        assertEquals(HijrahEra.valueOf(eraName), era);
+        ValueAssertions.assertValueEquals(HijrahChronology.INSTANCE.eraOf(eraValue), era);
+        ValueAssertions.assertValueEquals(HijrahEra.of(eraValue), era);
+        ValueAssertions.assertValueEquals(HijrahEra.valueOf(eraName), era);
     }
 
     //-----------------------------------------------------------------------
@@ -98,9 +98,9 @@ public class TCKHijrahEra {
     public void test_values() {
         List<Era> eraList = HijrahChronology.INSTANCE.eras();
         HijrahEra[] eras = HijrahEra.values();
-        assertEquals(eraList.size(), eras.length);
+        ValueAssertions.assertValueEquals(eraList.size(), eras.length);
         for (HijrahEra era : eras) {
-            assertTrue(eraList.contains(era));
+            Assertions.assertTrue(eraList.contains(era));
         }
     }
 
@@ -110,7 +110,7 @@ public class TCKHijrahEra {
     @org.junit.jupiter.api.Test
     public void test_range() {
         for (HijrahEra era : HijrahEra.values()) {
-            assertEquals(era.range(ERA), ValueRange.of(1, 1));
+            ValueAssertions.assertValueEquals(era.range(ERA), ValueRange.of(1, 1));
         }
     }
 

@@ -35,8 +35,8 @@
 
 package test.java.time.format;
 
-import static org.testng.Assert.assertEquals;
 
+import openjdk.ValueAssertions;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -80,27 +80,27 @@ public class TestLocalizedOffsetPrinterParser {
         ZonedDateTime zdt = ldt.atZone(offset);
 
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendLocalizedOffset(style).toFormatter(locale);
-        assertEquals(f.format(odt), expected);
-        assertEquals(f.format(zdt), expected);
-        assertEquals(f.parse(expected, ZoneOffset::from), offset);
+        ValueAssertions.assertValueEquals(f.format(odt), expected);
+        ValueAssertions.assertValueEquals(f.format(zdt), expected);
+        ValueAssertions.assertValueEquals(f.parse(expected, ZoneOffset::from), offset);
 
         if (style == TextStyle.FULL) {
             f = new DateTimeFormatterBuilder().appendPattern("ZZZZ").toFormatter(locale);
-            assertEquals(f.format(odt), expected);
-            assertEquals(f.format(zdt), expected);
-            assertEquals(f.parse(expected, ZoneOffset::from), offset);
+            ValueAssertions.assertValueEquals(f.format(odt), expected);
+            ValueAssertions.assertValueEquals(f.format(zdt), expected);
+            ValueAssertions.assertValueEquals(f.parse(expected, ZoneOffset::from), offset);
 
             f = new DateTimeFormatterBuilder().appendPattern("OOOO").toFormatter(locale);
-            assertEquals(f.format(odt), expected);
-            assertEquals(f.format(zdt), expected);
-            assertEquals(f.parse(expected, ZoneOffset::from), offset);
+            ValueAssertions.assertValueEquals(f.format(odt), expected);
+            ValueAssertions.assertValueEquals(f.format(zdt), expected);
+            ValueAssertions.assertValueEquals(f.parse(expected, ZoneOffset::from), offset);
         }
 
         if (style == TextStyle.SHORT) {
             f = new DateTimeFormatterBuilder().appendPattern("O").toFormatter(locale);
-            assertEquals(f.format(odt), expected);
-            assertEquals(f.format(zdt), expected);
-            assertEquals(f.parse(expected, ZoneOffset::from), offset);
+            ValueAssertions.assertValueEquals(f.format(odt), expected);
+            ValueAssertions.assertValueEquals(f.format(zdt), expected);
+            ValueAssertions.assertValueEquals(f.parse(expected, ZoneOffset::from), offset);
         }
 
     }

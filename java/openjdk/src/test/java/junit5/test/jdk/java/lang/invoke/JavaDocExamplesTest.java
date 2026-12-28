@@ -29,6 +29,8 @@
 
 package test.java.lang.invoke;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.StringWriter;
 import java.lang.invoke.*;
 import static java.lang.invoke.MethodHandles.*;
@@ -36,8 +38,6 @@ import static java.lang.invoke.MethodType.*;
 
 import java.util.*;
 
-import org.testng.*;
-import org.testng.annotations.*;
 
 /**
  * @author jrose
@@ -350,14 +350,14 @@ assertEquals("boojum", (String) catTrace.invokeExact("boo", "jum"));
     static void assertEquals(Object exp, Object act) {
         if (verbosity > 0)
             System.out.println("result: "+act);
-        Assert.assertEquals(exp, act);
+        ValueAssertions.assertValueEquals(exp, act);
     }
 
     static void assertTrue(boolean b) {
         if (verbosity > 0) {
             System.out.println("result: " + b);
         }
-        Assert.assertTrue(b);
+        Assertions.assertTrue(b);
     }
 
     @org.junit.jupiter.api.Test public void testMethodHandlesSummary() throws Throwable {
@@ -942,7 +942,7 @@ assertTrue((int) compare2FromArray.invoke(Arrays.copyOfRange(ints, 2, 4), cmp) =
     }
 
     /* ---- TEMPLATE ----
-    @Test public void testFoo() throws Throwable {
+    @org.junit.jupiter.api.Test public void testFoo() throws Throwable {
         {{
 {} /// JAVADOC
 {}

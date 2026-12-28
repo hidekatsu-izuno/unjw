@@ -29,6 +29,8 @@
  * @modules java.base/jdk.internal.util
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.internal.util.Preconditions;
 
 
@@ -40,7 +42,6 @@ import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.IntSupplier;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class CheckIndex {
@@ -54,11 +55,11 @@ public class CheckIndex {
     static BiFunction<String, List<Number>, AssertingOutOfBoundsException> assertingOutOfBounds(
             String message, String expCheckKind, Integer... expArgs) {
         return (checkKind, args) -> {
-            assertEquals(checkKind, expCheckKind);
-            assertEquals(args, List.of(expArgs));
+            ValueAssertions.assertValueEquals(checkKind, expCheckKind);
+            ValueAssertions.assertValueEquals(args, List.of(expArgs));
             try {
                 args.clear();
-                fail("Out of bounds List<Integer> argument should be unmodifiable");
+                Assertions.fail("Out of bounds List<Integer> argument should be unmodifiable");
             } catch (Exception e)  {
             }
             return new AssertingOutOfBoundsException(message);
@@ -68,8 +69,8 @@ public class CheckIndex {
     static BiFunction<String, List<Number>, AssertingOutOfBoundsException> assertingOutOfBoundsReturnNull(
             String expCheckKind, Integer... expArgs) {
         return (checkKind, args) -> {
-            assertEquals(checkKind, expCheckKind);
-            assertEquals(args, List.of(expArgs));
+            ValueAssertions.assertValueEquals(checkKind, expCheckKind);
+            ValueAssertions.assertValueEquals(args, List.of(expArgs));
             return null;
         };
     }
@@ -102,17 +103,17 @@ public class CheckIndex {
             try {
                 int rIndex = s.getAsInt();
                 if (!withinBounds)
-                    fail(String.format(
+                    Assertions.fail(String.format(
                             "Index %d is out of bounds of [0, %d), but was reported to be within bounds", index, length));
-                assertEquals(rIndex, index);
+                ValueAssertions.assertValueEquals(rIndex, index);
             }
             catch (RuntimeException e) {
-                assertTrue(ec.isInstance(e));
+                Assertions.assertTrue(ec.isInstance(e));
                 if (withinBounds)
-                    fail(String.format(
+                    Assertions.fail(String.format(
                             "Index %d is within bounds of [0, %d), but was reported to be out of bounds", index, length));
                 else
-                    assertEquals(e.getMessage(), expectedMessage);
+                    ValueAssertions.assertValueEquals(e.getMessage(), expectedMessage);
             }
         };
 
@@ -165,17 +166,17 @@ public class CheckIndex {
             try {
                 int rIndex = s.getAsInt();
                 if (!withinBounds)
-                    fail(String.format(
+                    Assertions.fail(String.format(
                             "Range [%d, %d) is out of bounds of [0, %d), but was reported to be withing bounds", fromIndex, toIndex, length));
-                assertEquals(rIndex, fromIndex);
+                ValueAssertions.assertValueEquals(rIndex, fromIndex);
             }
             catch (RuntimeException e) {
-                assertTrue(ec.isInstance(e));
+                Assertions.assertTrue(ec.isInstance(e));
                 if (withinBounds)
-                    fail(String.format(
+                    Assertions.fail(String.format(
                             "Range [%d, %d) is within bounds of [0, %d), but was reported to be out of bounds", fromIndex, toIndex, length));
                 else
-                    assertEquals(e.getMessage(), expectedMessage);
+                    ValueAssertions.assertValueEquals(e.getMessage(), expectedMessage);
             }
         };
 
@@ -235,17 +236,17 @@ public class CheckIndex {
             try {
                 int rIndex = s.getAsInt();
                 if (!withinBounds)
-                    fail(String.format(
+                    Assertions.fail(String.format(
                             "Range [%d, %d + %d) is out of bounds of [0, %d), but was reported to be withing bounds", fromIndex, fromIndex, size, length));
-                assertEquals(rIndex, fromIndex);
+                ValueAssertions.assertValueEquals(rIndex, fromIndex);
             }
             catch (RuntimeException e) {
-                assertTrue(ec.isInstance(e));
+                Assertions.assertTrue(ec.isInstance(e));
                 if (withinBounds)
-                    fail(String.format(
+                    Assertions.fail(String.format(
                             "Range [%d, %d + %d) is within bounds of [0, %d), but was reported to be out of bounds", fromIndex, fromIndex, size, length));
                 else
-                    assertEquals(e.getMessage(), expectedMessage);
+                    ValueAssertions.assertValueEquals(e.getMessage(), expectedMessage);
             }
         };
 
@@ -292,6 +293,6 @@ public class CheckIndex {
         messages.add(f.apply("checkNullArguments", null).getMessage());
         messages.add(f.apply(null, List.of(-1)).getMessage());
 
-        assertEquals(messages.size(), messages.stream().distinct().count());
+        ValueAssertions.assertValueEquals(messages.size(), messages.stream().distinct().count());
     }
 }

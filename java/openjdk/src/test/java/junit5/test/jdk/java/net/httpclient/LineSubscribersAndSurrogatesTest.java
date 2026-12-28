@@ -21,6 +21,7 @@
  * questions.
  */
 
+import openjdk.ValueAssertions;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -45,7 +46,6 @@ import java.util.stream.Stream;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.charset.StandardCharsets.UTF_16;
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -104,8 +104,8 @@ public class LineSubscribersAndSurrogatesTest {
             ByteArrayInputStream bais = new ByteArrayInputStream(bytes);
             BufferedReader reader = new BufferedReader(new InputStreamReader(bais, UTF_8));
             String resp2 = reader.lines().collect(Collectors.joining(""));
-            assertEquals(resp, resp2);
-            assertEquals(subscriber.list, List.of("Bient\u00f4t",
+            ValueAssertions.assertValueEquals(resp, resp2);
+            ValueAssertions.assertValueEquals(subscriber.list, List.of("Bient\u00f4t",
                     " nous plongerons",
                     " dans",
                     " les",
@@ -147,10 +147,10 @@ public class LineSubscribersAndSurrogatesTest {
                 "",
                 " fr\u00f4\ud801\udc00des\r",
                 " t\u00e9n\u00e8bres\r");
-        assertEquals(subscriber.list, expected);
-        assertEquals(resp, Stream.of(text.split("\n")).collect(Collectors.joining("")));
-        assertEquals(resp, expected.stream().collect(Collectors.joining("")));
-        assertEquals(subscriber.list, lines(text, "\n"));
+        ValueAssertions.assertValueEquals(subscriber.list, expected);
+        ValueAssertions.assertValueEquals(resp, Stream.of(text.split("\n")).collect(Collectors.joining("")));
+        ValueAssertions.assertValueEquals(resp, expected.stream().collect(Collectors.joining("")));
+        ValueAssertions.assertValueEquals(subscriber.list, lines(text, "\n"));
     }
 
 
@@ -172,14 +172,14 @@ public class LineSubscribersAndSurrogatesTest {
         publisher.close();
         String resp = bodySubscriber.getBody().toCompletableFuture().get();
         System.out.println("***** Got: " + resp);
-        assertEquals(resp, text.replace("\r", ""));
-        assertEquals(subscriber.list, List.of("Bient\u00f4t",
+        ValueAssertions.assertValueEquals(resp, text.replace("\r", ""));
+        ValueAssertions.assertValueEquals(subscriber.list, List.of("Bient\u00f4t",
                 "\n nous plongerons",
                 "\n dans",
                 " les fr\u00f4\ud801\udc00des",
                 "\n t\u00e9n\u00e8bres",
                 ""));
-        assertEquals(subscriber.list, lines(text, "\r"));
+        ValueAssertions.assertValueEquals(subscriber.list, lines(text, "\r"));
     }
 
     @org.junit.jupiter.api.Test
@@ -200,12 +200,12 @@ public class LineSubscribersAndSurrogatesTest {
         publisher.close();
         String resp = bodySubscriber.getBody().toCompletableFuture().get();
         System.out.println("***** Got: " + resp);
-        assertEquals(resp, text.replace("\r\n",""));
-        assertEquals(subscriber.list, List.of("Bient\u00f4t",
+        ValueAssertions.assertValueEquals(resp, text.replace("\r\n",""));
+        ValueAssertions.assertValueEquals(subscriber.list, List.of("Bient\u00f4t",
                 " nous plongerons",
                 " dans\r les fr\u00f4\ud801\udc00des",
                 " t\u00e9n\u00e8bres"));
-        assertEquals(subscriber.list, lines(text, "\r\n"));
+        ValueAssertions.assertValueEquals(subscriber.list, lines(text, "\r\n"));
     }
 
 
@@ -234,9 +234,9 @@ public class LineSubscribersAndSurrogatesTest {
                 "",
                 " fr\u00f4\ud801\udc00des",
                 " t\u00e9n\u00e8bres");
-        assertEquals(subscriber.list, expected);
-        assertEquals(resp, expected.stream().collect(Collectors.joining("")));
-        assertEquals(subscriber.list, lines(text, null));
+        ValueAssertions.assertValueEquals(subscriber.list, expected);
+        ValueAssertions.assertValueEquals(resp, expected.stream().collect(Collectors.joining("")));
+        ValueAssertions.assertValueEquals(subscriber.list, lines(text, null));
     }
 
     @org.junit.jupiter.api.Test
@@ -265,9 +265,9 @@ public class LineSubscribersAndSurrogatesTest {
                 " fr\u00f4\ud801\udc00des",
                 " t\u00e9n\u00e8bres",
                 "");
-        assertEquals(resp, expected.stream().collect(Collectors.joining("")));
-        assertEquals(subscriber.list, expected);
-        assertEquals(subscriber.list, lines(text, null));
+        ValueAssertions.assertValueEquals(resp, expected.stream().collect(Collectors.joining("")));
+        ValueAssertions.assertValueEquals(subscriber.list, expected);
+        ValueAssertions.assertValueEquals(subscriber.list, lines(text, null));
     }
 
     void testStringWithoutFinisherBR() throws Exception {
@@ -293,9 +293,9 @@ public class LineSubscribersAndSurrogatesTest {
                 "",
                 " fr\u00f4\ud801\udc00des",
                 " t\u00e9n\u00e8bres");
-        assertEquals(subscriber.text, expected.stream().collect(Collectors.joining("")));
-        assertEquals(subscriber.list, expected);
-        assertEquals(subscriber.list, lines(text, null));
+        ValueAssertions.assertValueEquals(subscriber.text, expected.stream().collect(Collectors.joining("")));
+        ValueAssertions.assertValueEquals(subscriber.list, expected);
+        ValueAssertions.assertValueEquals(subscriber.list, lines(text, null));
     }
 
 

@@ -23,15 +23,14 @@
 
 package javax.xml.datatype.ptests;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static javax.xml.datatype.DatatypeConstants.DAYS;
 import static javax.xml.datatype.DatatypeConstants.HOURS;
 import static javax.xml.datatype.DatatypeConstants.MINUTES;
 import static javax.xml.datatype.DatatypeConstants.MONTHS;
 import static javax.xml.datatype.DatatypeConstants.SECONDS;
 import static javax.xml.datatype.DatatypeConstants.YEARS;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
@@ -44,7 +43,6 @@ import javax.xml.datatype.DatatypeFactory;
 import javax.xml.datatype.Duration;
 import javax.xml.namespace.QName;
 
-import org.testng.Assert;
 
 
 
@@ -108,7 +106,7 @@ public class DurationTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getIllegalNumberDuration")
     public void checkDurationNumberNeg(boolean isPositive, int years, int months, int days, int hours, int minutes, int seconds) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             datatypeFactory.newDuration(isPositive, years, months, days, hours, minutes, seconds);
         });
     }
@@ -156,7 +154,7 @@ public class DurationTest {
     @org.junit.jupiter.params.provider.MethodSource("getIllegalBigIntegerDuration")
     public void checkBigIntegerDurationNeg(boolean isPositive, BigInteger years, BigInteger months, BigInteger days, BigInteger hours, BigInteger minutes,
             BigDecimal seconds) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             datatypeFactory.newDuration(isPositive, years, months, days, hours, minutes, seconds);
         });
     }
@@ -211,10 +209,10 @@ public class DurationTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getIllegalLexicalDuration")
     public void checkLexicalDurationNeg(String lexRepresentation) {
-        Throwable thrown = org.junit.jupiter.api.Assertions.assertThrows(Throwable.class, () -> {
+        Throwable thrown = Assertions.assertThrows(Throwable.class, () -> {
             datatypeFactory.newDuration(lexRepresentation);
         });
-        org.junit.jupiter.api.Assertions.assertTrue(NullPointerException.class.isInstance(thrown) || IllegalArgumentException.class.isInstance(thrown));
+        Assertions.assertTrue(NullPointerException.class.isInstance(thrown) || IllegalArgumentException.class.isInstance(thrown));
     }
 
     
@@ -230,7 +228,7 @@ public class DurationTest {
     public void checkDurationEqual(String lexRepresentation1, String lexRepresentation2) {
         Duration duration1 = datatypeFactory.newDuration(lexRepresentation1);
         Duration duration2 = datatypeFactory.newDuration(lexRepresentation2);
-        assertTrue(duration1.equals(duration2));
+        Assertions.assertTrue(duration1.equals(duration2));
     }
 
     
@@ -250,7 +248,7 @@ public class DurationTest {
     public void checkDurationCompare(String lexRepresentation1, String lexRepresentation2) {
         Duration duration1 = datatypeFactory.newDuration(lexRepresentation1);
         Duration duration2 = datatypeFactory.newDuration(lexRepresentation2);
-        assertTrue(duration1.compare(duration2) == DatatypeConstants.GREATER);
+        Assertions.assertTrue(duration1.compare(duration2) == DatatypeConstants.GREATER);
     }
 
     
@@ -268,7 +266,7 @@ public class DurationTest {
     public void checkDurationNotEqual(String lexRepresentation1, String lexRepresentation2) {
         Duration duration1 = datatypeFactory.newDuration(lexRepresentation1);
         Duration duration2 = datatypeFactory.newDuration(lexRepresentation2);
-        Assert.assertNotEquals(duration1, duration2);
+        ValueAssertions.assertValueNotEquals(duration1, duration2);
     }
 
     
@@ -286,7 +284,7 @@ public class DurationTest {
     @org.junit.jupiter.params.provider.MethodSource("getDurationAndSign")
     public void checkDurationSign(String lexRepresentation, int sign) {
         Duration duration = datatypeFactory.newDuration(lexRepresentation);
-        assertEquals(duration.getSign(), sign);
+        ValueAssertions.assertValueEquals(duration.getSign(), sign);
     }
 
     /*
@@ -297,9 +295,9 @@ public class DurationTest {
         Duration durationPos = datatypeFactory.newDuration("P1Y0M0DT0H0M0S");
         Duration durationNeg = datatypeFactory.newDuration("-P1Y0M0DT0H0M0S");
 
-        assertEquals(durationPos.negate(), durationNeg);
-        assertEquals(durationNeg.negate(), durationPos);
-        assertEquals(durationPos.negate().negate(), durationPos);
+        ValueAssertions.assertValueEquals(durationPos.negate(), durationNeg);
+        ValueAssertions.assertValueEquals(durationNeg.negate(), durationPos);
+        ValueAssertions.assertValueEquals(durationPos.negate().negate(), durationPos);
 
     }
 
@@ -312,13 +310,13 @@ public class DurationTest {
         Duration shorter = datatypeFactory.newDuration("P1Y1M1DT1H1M1S");
         Duration longer = datatypeFactory.newDuration("P2Y1M1DT1H1M1S");
 
-        assertTrue(shorter.isShorterThan(longer));
-        assertFalse(longer.isShorterThan(shorter));
-        assertFalse(shorter.isShorterThan(shorter));
+        Assertions.assertTrue(shorter.isShorterThan(longer));
+        Assertions.assertFalse(longer.isShorterThan(shorter));
+        Assertions.assertFalse(shorter.isShorterThan(shorter));
 
-        assertTrue(longer.isLongerThan(shorter));
-        assertFalse(shorter.isLongerThan(longer));
-        assertFalse(shorter.isLongerThan(shorter));
+        Assertions.assertTrue(longer.isLongerThan(shorter));
+        Assertions.assertFalse(shorter.isLongerThan(longer));
+        Assertions.assertFalse(shorter.isLongerThan(shorter));
     }
 
     /*
@@ -329,33 +327,33 @@ public class DurationTest {
         Duration duration1 = datatypeFactory.newDuration(true, 1, 1, 1, 1, 1, 1);
         Duration duration2 = datatypeFactory.newDuration(true, 0, 0, 0, 0, 0, 0);
 
-        assertTrue(duration1.isSet(YEARS));
-        assertTrue(duration1.isSet(MONTHS));
-        assertTrue(duration1.isSet(DAYS));
-        assertTrue(duration1.isSet(HOURS));
-        assertTrue(duration1.isSet(MINUTES));
-        assertTrue(duration1.isSet(SECONDS));
+        Assertions.assertTrue(duration1.isSet(YEARS));
+        Assertions.assertTrue(duration1.isSet(MONTHS));
+        Assertions.assertTrue(duration1.isSet(DAYS));
+        Assertions.assertTrue(duration1.isSet(HOURS));
+        Assertions.assertTrue(duration1.isSet(MINUTES));
+        Assertions.assertTrue(duration1.isSet(SECONDS));
 
-        assertTrue(duration2.isSet(YEARS));
-        assertTrue(duration2.isSet(MONTHS));
-        assertTrue(duration2.isSet(DAYS));
-        assertTrue(duration2.isSet(HOURS));
-        assertTrue(duration2.isSet(MINUTES));
-        assertTrue(duration2.isSet(SECONDS));
+        Assertions.assertTrue(duration2.isSet(YEARS));
+        Assertions.assertTrue(duration2.isSet(MONTHS));
+        Assertions.assertTrue(duration2.isSet(DAYS));
+        Assertions.assertTrue(duration2.isSet(HOURS));
+        Assertions.assertTrue(duration2.isSet(MINUTES));
+        Assertions.assertTrue(duration2.isSet(SECONDS));
 
         Duration duration66 = datatypeFactory.newDuration(true, null, null, zero, null, null, null);
-        assertFalse(duration66.isSet(YEARS));
-        assertFalse(duration66.isSet(MONTHS));
-        assertFalse(duration66.isSet(HOURS));
-        assertFalse(duration66.isSet(MINUTES));
-        assertFalse(duration66.isSet(SECONDS));
+        Assertions.assertFalse(duration66.isSet(YEARS));
+        Assertions.assertFalse(duration66.isSet(MONTHS));
+        Assertions.assertFalse(duration66.isSet(HOURS));
+        Assertions.assertFalse(duration66.isSet(MINUTES));
+        Assertions.assertFalse(duration66.isSet(SECONDS));
 
         Duration duration3 = datatypeFactory.newDuration("P1D");
-        assertFalse(duration3.isSet(YEARS));
-        assertFalse(duration3.isSet(MONTHS));
-        assertFalse(duration3.isSet(HOURS));
-        assertFalse(duration3.isSet(MINUTES));
-        assertFalse(duration3.isSet(SECONDS));
+        Assertions.assertFalse(duration3.isSet(YEARS));
+        Assertions.assertFalse(duration3.isSet(MONTHS));
+        Assertions.assertFalse(duration3.isSet(HOURS));
+        Assertions.assertFalse(duration3.isSet(MINUTES));
+        Assertions.assertFalse(duration3.isSet(SECONDS));
     }
 
     /*
@@ -363,7 +361,7 @@ public class DurationTest {
      */
     @org.junit.jupiter.api.Test
     public void checkDurationIsSetNeg() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Duration duration = datatypeFactory.newDuration(true, 0, 0, 0, 0, 0, 0);
             duration.isSet(null);
         });
@@ -375,7 +373,7 @@ public class DurationTest {
      */
     @org.junit.jupiter.api.Test
     public void checkDurationGetFieldNeg() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Duration duration67 = datatypeFactory.newDuration("P1Y1M1DT1H1M1S");
             duration67.getField(null);
         });
@@ -398,12 +396,12 @@ public class DurationTest {
             BigDecimal seconds) {
         Duration duration = datatypeFactory.newDuration(lexRepresentation);
 
-        assertEquals(duration.getField(YEARS), years);
-        assertEquals(duration.getField(MONTHS), months);
-        assertEquals(duration.getField(DAYS), days);
-        assertEquals(duration.getField(HOURS), hours);
-        assertEquals(duration.getField(MINUTES), minutes);
-        assertEquals(duration.getField(SECONDS), seconds);
+        ValueAssertions.assertValueEquals(duration.getField(YEARS), years);
+        ValueAssertions.assertValueEquals(duration.getField(MONTHS), months);
+        ValueAssertions.assertValueEquals(duration.getField(DAYS), days);
+        ValueAssertions.assertValueEquals(duration.getField(HOURS), hours);
+        ValueAssertions.assertValueEquals(duration.getField(MINUTES), minutes);
+        ValueAssertions.assertValueEquals(duration.getField(SECONDS), seconds);
     }
 
     
@@ -424,9 +422,9 @@ public class DurationTest {
     @org.junit.jupiter.params.provider.MethodSource("getNumberAndString")
     public void checkDurationToString(boolean isPositive, int years, int months, int days, int hours, int minutes, int seconds, String lexical) {
         Duration duration = datatypeFactory.newDuration(isPositive,  years,  months,  days,  hours,  minutes,  seconds);
-        assertEquals(duration.toString(), lexical);
+        ValueAssertions.assertValueEquals(duration.toString(), lexical);
 
-        assertEquals(datatypeFactory.newDuration(duration.toString()), duration);
+        ValueAssertions.assertValueEquals(datatypeFactory.newDuration(duration.toString()), duration);
     }
 
     
@@ -460,7 +458,7 @@ public class DurationTest {
     @org.junit.jupiter.params.provider.MethodSource("getDurationAndField")
     public void checkDurationGetOneField(String lexRepresentation, Function<Duration, Integer> getter, int value) {
         Duration duration = datatypeFactory.newDuration(lexRepresentation);
-        assertEquals(getter.apply(duration).intValue(), value);
+        ValueAssertions.assertValueEquals(getter.apply(duration).intValue(), value);
     }
 
     /*
@@ -469,7 +467,7 @@ public class DurationTest {
     @org.junit.jupiter.api.Test
     public void checkDurationGetSecondsField() {
         Duration duration85 = datatypeFactory.newDuration("P1Y1M1DT1H1M100000000S");
-        assertEquals((duration85.getField(SECONDS)).intValue(), 100000000);
+        ValueAssertions.assertValueEquals((duration85.getField(SECONDS)).intValue(), 100000000);
     }
 
     /*
@@ -480,7 +478,7 @@ public class DurationTest {
     public void checkDurationGetTimeInMillis() {
         Duration duration86 = datatypeFactory.newDuration("PT1M1S");
         Calendar calendar86 = Calendar.getInstance();
-        assertEquals(duration86.getTimeInMillis(calendar86), 61000);
+        ValueAssertions.assertValueEquals(duration86.getTimeInMillis(calendar86), 61000);
     }
 
     /*
@@ -490,7 +488,7 @@ public class DurationTest {
      */
     @org.junit.jupiter.api.Test
     public void checkDurationGetTimeInMillisNeg() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Duration duration87 = datatypeFactory.newDuration("PT1M1S");
             Calendar calendar87 = null;
             duration87.getTimeInMillis(calendar87);
@@ -518,7 +516,7 @@ public class DurationTest {
         Duration duration2 = datatypeFactory.newDuration(lexRepresentation2);
         int hash1 = duration1.hashCode();
         int hash2 = duration2.hashCode();
-        assertTrue(hash1 == hash2, " generated hash1 : " + hash1 + " generated hash2 : " + hash2);
+        Assertions.assertTrue(hash1 == hash2, " generated hash1 : " + hash1 + " generated hash2 : " + hash2);
     }
 
     
@@ -540,7 +538,7 @@ public class DurationTest {
         Duration durationAdd = datatypeFactory.newDuration(addVal);
         Duration durationResult = datatypeFactory.newDuration(result);
 
-        assertEquals(durationInit.add(durationAdd), durationResult);
+        ValueAssertions.assertValueEquals(durationInit.add(durationAdd), durationResult);
     }
 
     
@@ -559,13 +557,13 @@ public class DurationTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getDurationsForAddNeg")
     public void checkDurationAddNeg(String initVal, String addVal) {
-        Throwable thrown = org.junit.jupiter.api.Assertions.assertThrows(Throwable.class, () -> {
+        Throwable thrown = Assertions.assertThrows(Throwable.class, () -> {
             Duration durationInit = datatypeFactory.newDuration(initVal);
             Duration durationAdd = addVal == null ? null : datatypeFactory.newDuration(addVal);
     
             durationInit.add(durationAdd);
         });
-        org.junit.jupiter.api.Assertions.assertTrue(NullPointerException.class.isInstance(thrown) || IllegalStateException.class.isInstance(thrown));
+        Assertions.assertTrue(NullPointerException.class.isInstance(thrown) || IllegalStateException.class.isInstance(thrown));
     }
 
     /*
@@ -576,7 +574,7 @@ public class DurationTest {
      */
     @org.junit.jupiter.api.Test
     public void checkDurationCompareLarge() {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             String duration1Lex = "P100000000000000000000D";
             String duration2Lex = "PT2400000000000000000000H";
     
@@ -598,18 +596,18 @@ public class DurationTest {
         // DURATION
         Duration duration = datatypeFactory.newDuration("P1Y1M1DT1H1M1S");
         QName duration_xmlSchemaType = duration.getXMLSchemaType();
-        assertEquals(duration_xmlSchemaType, DatatypeConstants.DURATION, "Expected DatatypeConstants.DURATION, returned " + duration_xmlSchemaType.toString());
+        ValueAssertions.assertValueEquals(duration_xmlSchemaType, DatatypeConstants.DURATION, "Expected DatatypeConstants.DURATION, returned " + duration_xmlSchemaType.toString());
 
         // DURATION_DAYTIME
         Duration duration_dayTime = datatypeFactory.newDuration("P1DT1H1M1S");
         QName duration_dayTime_xmlSchemaType = duration_dayTime.getXMLSchemaType();
-        assertEquals(duration_dayTime_xmlSchemaType, DatatypeConstants.DURATION_DAYTIME, "Expected DatatypeConstants.DURATION_DAYTIME, returned "
+        ValueAssertions.assertValueEquals(duration_dayTime_xmlSchemaType, DatatypeConstants.DURATION_DAYTIME, "Expected DatatypeConstants.DURATION_DAYTIME, returned "
                 + duration_dayTime_xmlSchemaType.toString());
 
         // DURATION_YEARMONTH
         Duration duration_yearMonth = datatypeFactory.newDuration("P1Y1M");
         QName duration_yearMonth_xmlSchemaType = duration_yearMonth.getXMLSchemaType();
-        assertEquals(duration_yearMonth_xmlSchemaType, DatatypeConstants.DURATION_YEARMONTH, "Expected DatatypeConstants.DURATION_YEARMONTH, returned "
+        ValueAssertions.assertValueEquals(duration_yearMonth_xmlSchemaType, DatatypeConstants.DURATION_YEARMONTH, "Expected DatatypeConstants.DURATION_YEARMONTH, returned "
                 + duration_yearMonth_xmlSchemaType.toString());
 
     }

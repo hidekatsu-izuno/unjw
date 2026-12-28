@@ -21,10 +21,11 @@
  * questions.
  */
 
-import org.testng.Assert;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
@@ -67,7 +68,7 @@ public class PipelineLeaksFD {
         Set<PipeRecord> pipesBefore = myPipes();
         if (pipesBefore.size() < 3) {
             System.out.println(pipesBefore);
-            Assert.fail("There should be at least 3 pipes before, (0, 1, 2)");
+            Assertions.fail("There should be at least 3 pipes before, (0, 1, 2)");
         }
 
         List<Process> processes = ProcessBuilder.startPipeline(builders);
@@ -86,10 +87,10 @@ public class PipelineLeaksFD {
             try (BufferedReader inputStream = p.inputReader();
                  BufferedReader errorStream = p.errorReader()) {
                 String outActual = inputStream.readLine();
-                Assert.assertEquals(outActual, expectedOut, "stdout, process[ " + i + "]: " + p);
+                ValueAssertions.assertValueEquals(outActual, expectedOut, "stdout, process[ " + i + "]: " + p);
 
                 String errActual = errorStream.readLine();
-                Assert.assertEquals(errActual, expectedErr, "stderr, process[ " + i + "]: " + p);
+                ValueAssertions.assertValueEquals(errActual, expectedErr, "stderr, process[ " + i + "]: " + p);
             }
         }
 
@@ -103,7 +104,7 @@ public class PipelineLeaksFD {
             Set<PipeRecord> extra = new HashSet<>(pipesAfter);
             extra.removeAll(pipesBefore);
             printPipes(extra, "Extra pipes in pipesAfter");
-            Assert.fail("More or fewer pipes than expected");
+            Assertions.fail("More or fewer pipes than expected");
         }
     }
 

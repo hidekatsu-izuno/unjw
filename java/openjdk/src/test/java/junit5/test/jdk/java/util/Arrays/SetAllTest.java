@@ -31,16 +31,14 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.Arrays;
 import java.util.function.IntFunction;
 import java.util.function.IntToDoubleFunction;
 import java.util.function.IntToLongFunction;
 import java.util.function.IntUnaryOperator;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -111,12 +109,12 @@ public class SetAllTest {
     public void testSetAllString(String name, int size, IntFunction<String> generator, String[] expected) {
         String[] result = new String[size];
         Arrays.setAll(result, generator);
-        assertEquals(result, expected, "setAll(String[], IntFunction<String>) case " + name + " failed.");
+        ValueAssertions.assertValueEquals(result, expected, "setAll(String[], IntFunction<String>) case " + name + " failed.");
 
         // ensure fresh array
         result = new String[size];
         Arrays.parallelSetAll(result, generator);
-        assertEquals(result, expected, "parallelSetAll(String[], IntFunction<String>) case " + name + " failed.");
+        ValueAssertions.assertValueEquals(result, expected, "parallelSetAll(String[], IntFunction<String>) case " + name + " failed.");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -124,12 +122,12 @@ public class SetAllTest {
     public void testSetAllInt(String name, int size, IntUnaryOperator generator, int[] expected) {
         int[] result = new int[size];
         Arrays.setAll(result, generator);
-        assertEquals(result, expected, "setAll(int[], IntUnaryOperator) case " + name + " failed.");
+        ValueAssertions.assertValueEquals(result, expected, "setAll(int[], IntUnaryOperator) case " + name + " failed.");
 
         // ensure fresh array
         result = new int[size];
         Arrays.parallelSetAll(result, generator);
-        assertEquals(result, expected, "parallelSetAll(int[], IntUnaryOperator) case " + name + " failed.");
+        ValueAssertions.assertValueEquals(result, expected, "parallelSetAll(int[], IntUnaryOperator) case " + name + " failed.");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -137,21 +135,21 @@ public class SetAllTest {
     public void testSetAllLong(String name, int size, IntToLongFunction generator, long[] expected) {
         long[] result = new long[size];
         Arrays.setAll(result, generator);
-        assertEquals(result, expected, "setAll(long[], IntToLongFunction) case " + name + " failed.");
+        ValueAssertions.assertValueEquals(result, expected, "setAll(long[], IntToLongFunction) case " + name + " failed.");
 
         // ensure fresh array
         result = new long[size];
         Arrays.parallelSetAll(result, generator);
-        assertEquals(result, expected, "parallelSetAll(long[], IntToLongFunction) case " + name + " failed.");
+        ValueAssertions.assertValueEquals(result, expected, "parallelSetAll(long[], IntToLongFunction) case " + name + " failed.");
     }
 
     private void assertDoubleArrayEquals(double[] actual, double[] expected, double delta, String msg) {
         if (actual.length != expected.length) {
-            fail(msg + ": length mismatch, expected " + expected.length + ", got " + actual.length);
+            Assertions.fail(msg + ": length mismatch, expected " + expected.length + ", got " + actual.length);
         }
 
         for (int i = 0; i < actual.length; i++) {
-            assertEquals(actual[i], expected[i], delta, msg + "(mismatch at index " + i + ")");
+            ValueAssertions.assertValueEquals(actual[i], expected[i], delta, msg + "(mismatch at index " + i + ")");
         }
     }
 
@@ -173,25 +171,25 @@ public class SetAllTest {
         String[] ar = new String[2];
         try {
             Arrays.setAll(null, (IntFunction<String>) i -> "X");
-            fail("Arrays.setAll(null, foo) should throw NPE");
+            Assertions.fail("Arrays.setAll(null, foo) should throw NPE");
         } catch (NullPointerException npe) {
             // expected
         }
         try {
             Arrays.parallelSetAll(null, (IntFunction<String>) i -> "X");
-            fail("Arrays.parallelSetAll(null, foo) should throw NPE");
+            Assertions.fail("Arrays.parallelSetAll(null, foo) should throw NPE");
         } catch (NullPointerException npe) {
             // expected
         }
         try {
             Arrays.setAll(ar, null);
-            fail("Arrays.setAll(array, null) should throw NPE");
+            Assertions.fail("Arrays.setAll(array, null) should throw NPE");
         } catch (NullPointerException npe) {
             // expected
         }
         try {
             Arrays.parallelSetAll(ar, null);
-            fail("Arrays.parallelSetAll(array, null) should throw NPE");
+            Assertions.fail("Arrays.parallelSetAll(array, null) should throw NPE");
         } catch (NullPointerException npe) {
             // expected
         }
@@ -202,25 +200,25 @@ public class SetAllTest {
         int[] ar = new int[2];
         try {
             Arrays.setAll(null, (IntUnaryOperator) i -> i);
-            fail("Arrays.setAll(null, foo) should throw NPE");
+            Assertions.fail("Arrays.setAll(null, foo) should throw NPE");
         } catch (NullPointerException npe) {
             // expected
         }
         try {
             Arrays.parallelSetAll(null, (IntUnaryOperator) i -> i);
-            fail("Arrays.parallelSetAll(null, foo) should throw NPE");
+            Assertions.fail("Arrays.parallelSetAll(null, foo) should throw NPE");
         } catch (NullPointerException npe) {
             // expected
         }
         try {
             Arrays.setAll(ar, null);
-            fail("Arrays.setAll(array, null) should throw NPE");
+            Assertions.fail("Arrays.setAll(array, null) should throw NPE");
         } catch (NullPointerException npe) {
             // expected
         }
         try {
             Arrays.parallelSetAll(ar, null);
-            fail("Arrays.parallelSetAll(array, null) should throw NPE");
+            Assertions.fail("Arrays.parallelSetAll(array, null) should throw NPE");
         } catch (NullPointerException npe) {
             // expected
         }
@@ -231,25 +229,25 @@ public class SetAllTest {
         long[] ar = new long[2];
         try {
             Arrays.setAll(null, (IntToLongFunction) i -> Long.MAX_VALUE);
-            fail("Arrays.setAll(null, foo) should throw NPE");
+            Assertions.fail("Arrays.setAll(null, foo) should throw NPE");
         } catch (NullPointerException npe) {
             // expected
         }
         try {
             Arrays.parallelSetAll(null, (IntToLongFunction) i -> Long.MAX_VALUE);
-            fail("Arrays.parallelSetAll(null, foo) should throw NPE");
+            Assertions.fail("Arrays.parallelSetAll(null, foo) should throw NPE");
         } catch (NullPointerException npe) {
             // expected
         }
         try {
             Arrays.setAll(ar, null);
-            fail("Arrays.setAll(array, null) should throw NPE");
+            Assertions.fail("Arrays.setAll(array, null) should throw NPE");
         } catch (NullPointerException npe) {
             // expected
         }
         try {
             Arrays.parallelSetAll(ar, null);
-            fail("Arrays.parallelSetAll(array, null) should throw NPE");
+            Assertions.fail("Arrays.parallelSetAll(array, null) should throw NPE");
         } catch (NullPointerException npe) {
             // expected
         }
@@ -260,25 +258,25 @@ public class SetAllTest {
         double[] ar = new double[2];
         try {
             Arrays.setAll(null, (IntToDoubleFunction) i -> Math.E);
-            fail("Arrays.setAll(null, foo) should throw NPE");
+            Assertions.fail("Arrays.setAll(null, foo) should throw NPE");
         } catch (NullPointerException npe) {
             // expected
         }
         try {
             Arrays.parallelSetAll(null, (IntToDoubleFunction) i -> Math.E);
-            fail("Arrays.parallelSetAll(null, foo) should throw NPE");
+            Assertions.fail("Arrays.parallelSetAll(null, foo) should throw NPE");
         } catch (NullPointerException npe) {
             // expected
         }
         try {
             Arrays.setAll(ar, null);
-            fail("Arrays.setAll(array, null) should throw NPE");
+            Assertions.fail("Arrays.setAll(array, null) should throw NPE");
         } catch (NullPointerException npe) {
             // expected
         }
         try {
             Arrays.parallelSetAll(ar, null);
-            fail("Arrays.parallelSetAll(array, null) should throw NPE");
+            Assertions.fail("Arrays.parallelSetAll(array, null) should throw NPE");
         } catch (NullPointerException npe) {
             // expected
         }

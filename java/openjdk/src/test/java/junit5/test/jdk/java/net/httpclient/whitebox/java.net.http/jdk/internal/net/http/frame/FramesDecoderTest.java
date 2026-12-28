@@ -23,15 +23,15 @@
 
 package jdk.internal.net.http.frame;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
-import org.testng.Assert;
 
 import static java.lang.System.out;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.*;
 
 public class FramesDecoderTest {
 
@@ -66,20 +66,20 @@ public class FramesDecoderTest {
         TestFrameProcessor testFrameProcessor = new TestFrameProcessor() {
             @Override
             public void processFrame(Http2Frame frame) throws IOException {
-                assertTrue(frame instanceof DataFrame);
+                Assertions.assertTrue(frame instanceof DataFrame);
                 DataFrame dataFrame = (DataFrame) frame;
                 List<ByteBuffer> list = dataFrame.getData();
-                assertEquals(list.size(), 1);
+                ValueAssertions.assertValueEquals(list.size(), 1);
                 ByteBuffer data = list.get(0);
                 byte[] bytes = new byte[data.remaining()];
                 data.get(bytes);
                 if (count == 0) {
-                    assertEquals(new String(bytes, UTF_8), "XXXX");
+                    ValueAssertions.assertValueEquals(new String(bytes, UTF_8), "XXXX");
                     out.println("First data received:" + data);
-                    assertEquals(data.position(), data.limit());  // since bytes read
-                    assertEquals(data.limit(), data.capacity());
+                    ValueAssertions.assertValueEquals(data.position(), data.limit());  // since bytes read
+                    ValueAssertions.assertValueEquals(data.limit(), data.capacity());
                 } else {
-                    assertEquals(new String(bytes, UTF_8), "YYYY");
+                    ValueAssertions.assertValueEquals(new String(bytes, UTF_8), "YYYY");
                     out.println("Second data received:" + data);
                 }
                 count++;
@@ -89,7 +89,7 @@ public class FramesDecoderTest {
 
         out.println("Sending " + combined + " to decoder: ");
         decoder.decode(combined);
-        Assert.assertEquals(testFrameProcessor.numberOfFramesDecoded(), 2);
+        ValueAssertions.assertValueEquals(testFrameProcessor.numberOfFramesDecoded(), 2);
     }
 
 
@@ -116,18 +116,18 @@ public class FramesDecoderTest {
         TestFrameProcessor testFrameProcessor = new TestFrameProcessor() {
             @Override
             public void processFrame(Http2Frame frame) throws IOException {
-                assertTrue(frame instanceof DataFrame);
+                Assertions.assertTrue(frame instanceof DataFrame);
                 DataFrame dataFrame = (DataFrame) frame;
                 List<ByteBuffer> list = dataFrame.getData();
-                assertEquals(list.size(), 1);
+                ValueAssertions.assertValueEquals(list.size(), 1);
                 ByteBuffer data = list.get(0);
                 byte[] bytes = new byte[data.remaining()];
                 data.get(bytes);
-                assertEquals(new String(bytes, UTF_8), "XXXX");
+                ValueAssertions.assertValueEquals(new String(bytes, UTF_8), "XXXX");
                 out.println("First data received:" + data);
-                assertEquals(data.position(), data.limit());  // since bytes read
+                ValueAssertions.assertValueEquals(data.position(), data.limit());  // since bytes read
                 //assertNotEquals(data.limit(), data.capacity());
-                assertEquals(data.capacity(), 1024 - 9 /*frame header*/);
+                ValueAssertions.assertValueEquals(data.capacity(), 1024 - 9 /*frame header*/);
                 count++;
             }
         };
@@ -135,6 +135,6 @@ public class FramesDecoderTest {
 
         out.println("Sending " + combined + " to decoder: ");
         decoder.decode(combined);
-        Assert.assertEquals(testFrameProcessor.numberOfFramesDecoded(), 1);
+        ValueAssertions.assertValueEquals(testFrameProcessor.numberOfFramesDecoded(), 1);
     }
 }

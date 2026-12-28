@@ -33,6 +33,8 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 import java.util.ArrayList;
@@ -46,30 +48,21 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.SynchronousQueue;
 
-import junit.framework.Test;
 
 public class SynchronousQueueTest extends JSR166TestCase {
 
-    public static class Fair extends BlockingQueueTest {
+    @org.junit.jupiter.api.Nested
+    class Fair extends BlockingQueueTest {
         protected BlockingQueue emptyCollection() {
             return new SynchronousQueue(true);
         }
     }
 
-    public static class NonFair extends BlockingQueueTest {
+    @org.junit.jupiter.api.Nested
+    class NonFair extends BlockingQueueTest {
         protected BlockingQueue emptyCollection() {
             return new SynchronousQueue(false);
         }
-    }
-
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-
-    public static Test suite() {
-        return newTestSuite(SynchronousQueueTest.class,
-                            new Fair().testSuite(),
-                            new NonFair().testSuite());
     }
 
     /**

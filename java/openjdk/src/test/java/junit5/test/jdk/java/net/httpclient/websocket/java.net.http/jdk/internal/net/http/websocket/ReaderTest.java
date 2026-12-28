@@ -24,6 +24,7 @@
 package jdk.internal.net.http.websocket;
 
 
+import openjdk.ValueAssertions;
 import jdk.internal.net.http.websocket.Frame.Opcode;
 
 import java.nio.ByteBuffer;
@@ -35,7 +36,6 @@ import java.util.function.IntUnaryOperator;
 
 import static java.util.OptionalInt.empty;
 import static java.util.OptionalInt.of;
-import static org.testng.Assert.assertEquals;
 import static jdk.internal.net.http.websocket.TestSupport.assertThrows;
 import static jdk.internal.net.http.websocket.TestSupport.forEachBufferPartition;
 
@@ -128,15 +128,15 @@ public class ReaderTest {
                     for (ByteBuffer b : buffers) {
                         r.readFrame(b, c);
                     }
-                    assertEquals(fin, c.fin());
-                    assertEquals(rsv1, c.rsv1());
-                    assertEquals(rsv2, c.rsv2());
-                    assertEquals(rsv3, c.rsv3());
-                    assertEquals(opcode, c.opcode());
-                    assertEquals(mask.isPresent(), c.mask());
-                    assertEquals(payloadLen, c.payloadLen());
-                    assertEquals(mask, c.maskingKey());
-                    assertEquals(payloadLen == 0, c.isEndFrame());
+                    ValueAssertions.assertValueEquals(fin, c.fin());
+                    ValueAssertions.assertValueEquals(rsv1, c.rsv1());
+                    ValueAssertions.assertValueEquals(rsv2, c.rsv2());
+                    ValueAssertions.assertValueEquals(rsv3, c.rsv3());
+                    ValueAssertions.assertValueEquals(opcode, c.opcode());
+                    ValueAssertions.assertValueEquals(mask.isPresent(), c.mask());
+                    ValueAssertions.assertValueEquals(payloadLen, c.payloadLen());
+                    ValueAssertions.assertValueEquals(mask, c.maskingKey());
+                    ValueAssertions.assertValueEquals(payloadLen == 0, c.isEndFrame());
                 });
     }
 

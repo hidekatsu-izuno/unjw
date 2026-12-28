@@ -27,7 +27,6 @@
  * @run junit DelegatingIteratorForEachRemaining
  */
 
-import org.junit.Assert;
 
 
 import java.util.Collection;
@@ -166,7 +165,7 @@ public class DelegatingIteratorForEachRemaining {
     static<E> void assertThrowingIterator(Iterator<E> iterator) {
         try {
             iterator.forEachRemaining((entry) -> {});
-            Assert.fail();
+            org.junit.jupiter.api.Assertions.fail();
         } catch (UnsupportedOperationException expected) {
         }
     }
@@ -206,7 +205,7 @@ public class DelegatingIteratorForEachRemaining {
     public void testUnmodifiableForEachRemainingNPE() {
         final Iterator<?> it = Collections.unmodifiableMap(Map.of()).entrySet().iterator();
         // pass null action and expect a NPE
-        Assert.assertThrows(NullPointerException.class, () -> it.forEachRemaining(null));
+        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> it.forEachRemaining(null));
     }
 
     /**
@@ -219,6 +218,6 @@ public class DelegatingIteratorForEachRemaining {
         final Iterator<?> it = Collections.checkedMap(Map.of(), String.class,
                 String.class).entrySet().iterator();
         // pass null "action" and expect it to fail with NPE
-        Assert.assertThrows(NullPointerException.class, () -> it.forEachRemaining(null));
+        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> it.forEachRemaining(null));
     }
 }

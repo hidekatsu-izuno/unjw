@@ -32,14 +32,13 @@
  * @run testng/othervm -Djdk.internal.httpclient.debug=true
  *                     CancelStreamedBodyTest
  */
+import openjdk.ValueAssertions;
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
 import jdk.internal.net.http.common.OperationTrackers.Tracker;
 import jdk.test.lib.RandomFactory;
 import jdk.test.lib.net.SimpleSSLContext;
-import org.testng.ITestContext;
-import org.testng.ITestResult;
 import org.opentest4j.TestAbortedException;
 
 
@@ -86,9 +85,6 @@ import static java.lang.System.out;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class CancelStreamedBodyTest implements HttpServerAdapters {
@@ -157,15 +153,21 @@ public class CancelStreamedBodyTest implements HttpServerAdapters {
         var skip = skiptests.get();
         if (skip != null) throw skip;
     }
-    static String name(ITestResult result) {
-        var params = result.getParameters();
-        return result.getName()
-                + (params == null ? "()" : Arrays.toString(result.getParameters()));
-    }
+    private static final java.util.concurrent.ConcurrentMap<String, Throwable> jupiterFailures =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    @org.junit.jupiter.api.extension.RegisterExtension
+    static final org.junit.jupiter.api.extension.TestWatcher failureLog =
+            new org.junit.jupiter.api.extension.TestWatcher() {
+                @Override
+                public void testFailed(org.junit.jupiter.api.extension.ExtensionContext test, Throwable cause) {
+                    jupiterFailures.put(test.getUniqueId(), cause);
+                }
+            };
 
     @org.junit.jupiter.api.BeforeEach
-    void beforeMethod(ITestContext context) {
-        if (stopAfterFirstFailure() && context.getFailedTests().size() > 0) {
+    void beforeMethod() {
+        if (stopAfterFirstFailure() && !jupiterFailures.isEmpty()) {
             if (skiptests.get() == null) {
                 TestAbortedException skip = new TestAbortedException("some tests failed");
                 skip.setStackTrace(new StackTraceElement[0]);
@@ -175,10 +177,9 @@ public class CancelStreamedBodyTest implements HttpServerAdapters {
     }
 
     @org.junit.jupiter.api.AfterAll
-    static final void printFailedTests(ITestContext context) {
+    static final void printFailedTests() {
         out.println("\n=========================");
-        var failed = context.getFailedTests().getAllResults().stream()
-                .collect(Collectors.toMap(r -> name(r), ITestResult::getThrowable));
+        var failed = jupiterFailures;
         FAILURES.putAll(failed);
         try {
             out.printf("%n%sCreated %d servers and %d clients%n",
@@ -273,7 +274,7 @@ public class CancelStreamedBodyTest implements HttpServerAdapters {
             for (int j = 0; j < 2; j++) {
                 try (Stream<String> body = client.send(req, BodyHandlers.ofLines()).body()) {
                     lines = body.limit(j).toList();
-                    assertEquals(lines, BODY.replaceAll("\\||\\?", "")
+                    ValueAssertions.assertValueEquals(lines, BODY.replaceAll("\\||\\?", "")
                             .lines().limit(j).toList());
                 }
                 // Only check our still alive client for outstanding operations
@@ -316,7 +317,7 @@ public class CancelStreamedBodyTest implements HttpServerAdapters {
                 try (InputStream is = client.send(req, BodyHandlers.ofInputStream()).body()) {
                     for (int k = 0; k < j; k++) {
                         read = is.read();
-                        assertEquals(read, BODY.charAt(k));
+                        ValueAssertions.assertValueEquals(read, BODY.charAt(k));
                     }
                 }
                 // Only check our still alive client for outstanding operations

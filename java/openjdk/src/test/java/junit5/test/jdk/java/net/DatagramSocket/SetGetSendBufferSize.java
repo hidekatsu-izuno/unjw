@@ -31,6 +31,8 @@
  * @run testng/othervm -Djava.net.preferIPv4Stack=true SetGetSendBufferSize
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.test.lib.Platform;
 import jdk.test.lib.net.IPSupport;
 
@@ -42,9 +44,6 @@ import java.net.MulticastSocket;
 import java.net.SocketException;
 import java.nio.channels.DatagramChannel;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class SetGetSendBufferSize {
@@ -72,7 +71,7 @@ public class SetGetSendBufferSize {
 
         try (var socket = supplier.open()) {
             for (int i : invalidArgs) {
-                Exception ex = expectThrows(IAE, () -> socket.setSendBufferSize(i));
+                Exception ex = Assertions.assertThrows(IAE, () -> socket.setSendBufferSize(i));
                 System.out.println(name + " got expected exception: " + ex);
             }
         }
@@ -86,7 +85,7 @@ public class SetGetSendBufferSize {
         try (var socket = supplier.open()) {
             for (int i : validArgs) {
                 socket.setSendBufferSize(i);
-                assertEquals(socket.getSendBufferSize(), i, name);
+                ValueAssertions.assertValueEquals(socket.getSendBufferSize(), i, name);
             }
         }
     }
@@ -96,9 +95,9 @@ public class SetGetSendBufferSize {
     public void testInitialSendBufferSize(String name, DatagramSocketSupplier supplier) throws IOException {
         if (Platform.isOSX()) {
             try (var socket = supplier.open()){
-                assertTrue(socket.getSendBufferSize() >= 65507, name);
+                Assertions.assertTrue(socket.getSendBufferSize() >= 65507, name);
                 if (IPSupport.hasIPv6() && !IPSupport.preferIPv4Stack()) {
-                    assertEquals(socket.getSendBufferSize(), 65527, name);
+                    ValueAssertions.assertValueEquals(socket.getSendBufferSize(), 65527, name);
                 }
             }
         }
@@ -110,10 +109,10 @@ public class SetGetSendBufferSize {
         var socket = supplier.open();
         socket.close();
 
-        Exception setException = expectThrows(SE, () -> socket.setSendBufferSize(2345));
+        Exception setException = Assertions.assertThrows(SE, () -> socket.setSendBufferSize(2345));
         System.out.println(name + " got expected exception: " + setException);
 
-        Exception getException = expectThrows(SE, () -> socket.getSendBufferSize());
+        Exception getException = Assertions.assertThrows(SE, () -> socket.getSendBufferSize());
         System.out.println(name + " got expected exception: " + getException);
     }
 }

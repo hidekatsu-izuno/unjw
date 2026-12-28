@@ -24,91 +24,91 @@
 package jdk.internal.net.http;
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static jdk.internal.net.http.frame.SettingsFrame.DEFAULT_INITIAL_WINDOW_SIZE;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
 
 public class WindowControllerTest {
 
     @org.junit.jupiter.api.Test
     public void testConnectionWindowOverflow() {
         WindowController wc = new WindowController();
-        assertEquals(wc.connectionWindowSize(), DEFAULT_INITIAL_WINDOW_SIZE);
-        assertEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
-        assertEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
-        assertEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
-        assertEquals(wc.connectionWindowSize(), DEFAULT_INITIAL_WINDOW_SIZE);
+        ValueAssertions.assertValueEquals(wc.connectionWindowSize(), DEFAULT_INITIAL_WINDOW_SIZE);
+        ValueAssertions.assertValueEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
+        ValueAssertions.assertValueEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
+        ValueAssertions.assertValueEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
+        ValueAssertions.assertValueEquals(wc.connectionWindowSize(), DEFAULT_INITIAL_WINDOW_SIZE);
 
         wc.registerStream(1, DEFAULT_INITIAL_WINDOW_SIZE);
         wc.tryAcquire(DEFAULT_INITIAL_WINDOW_SIZE - 1, 1, null);
-        assertEquals(wc.connectionWindowSize(), 1);
-        assertEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
-        assertEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
-        assertEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
-        assertEquals(wc.connectionWindowSize(), 1);
+        ValueAssertions.assertValueEquals(wc.connectionWindowSize(), 1);
+        ValueAssertions.assertValueEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
+        ValueAssertions.assertValueEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
+        ValueAssertions.assertValueEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
+        ValueAssertions.assertValueEquals(wc.connectionWindowSize(), 1);
 
         wc.increaseConnectionWindow(Integer.MAX_VALUE - 1 -1);
-        assertEquals(wc.connectionWindowSize(), Integer.MAX_VALUE - 1);
-        assertEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
-        assertEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
-        assertEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
-        assertEquals(wc.connectionWindowSize(), Integer.MAX_VALUE - 1);
+        ValueAssertions.assertValueEquals(wc.connectionWindowSize(), Integer.MAX_VALUE - 1);
+        ValueAssertions.assertValueEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
+        ValueAssertions.assertValueEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
+        ValueAssertions.assertValueEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
+        ValueAssertions.assertValueEquals(wc.connectionWindowSize(), Integer.MAX_VALUE - 1);
 
         wc.increaseConnectionWindow(1);
-        assertEquals(wc.connectionWindowSize(), Integer.MAX_VALUE);
-        assertEquals(wc.increaseConnectionWindow(1), false);
-        assertEquals(wc.increaseConnectionWindow(100), false);
-        assertEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
-        assertEquals(wc.connectionWindowSize(), Integer.MAX_VALUE);
+        ValueAssertions.assertValueEquals(wc.connectionWindowSize(), Integer.MAX_VALUE);
+        ValueAssertions.assertValueEquals(wc.increaseConnectionWindow(1), false);
+        ValueAssertions.assertValueEquals(wc.increaseConnectionWindow(100), false);
+        ValueAssertions.assertValueEquals(wc.increaseConnectionWindow(Integer.MAX_VALUE), false);
+        ValueAssertions.assertValueEquals(wc.connectionWindowSize(), Integer.MAX_VALUE);
     }
 
     @org.junit.jupiter.api.Test
     public void testStreamWindowOverflow() {
         WindowController wc = new WindowController();
         wc.registerStream(1, DEFAULT_INITIAL_WINDOW_SIZE);
-        assertEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 1), false);
-        assertEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 1), false);
-        assertEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 1), false);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 1), false);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 1), false);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 1), false);
 
         wc.registerStream(3, DEFAULT_INITIAL_WINDOW_SIZE);
-        assertEquals(wc.increaseStreamWindow(100, 3), true);
-        assertEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 3), false);
-        assertEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 3), false);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(100, 3), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 3), false);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 3), false);
 
         wc.registerStream(5, 0);
-        assertEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 5), true);
-        assertEquals(wc.increaseStreamWindow(1, 5), false);
-        assertEquals(wc.increaseStreamWindow(1, 5), false);
-        assertEquals(wc.increaseStreamWindow(10, 5), false);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 5), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 5), false);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 5), false);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(10, 5), false);
 
         wc.registerStream(7, -1);
-        assertEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 7), true);
-        assertEquals(wc.increaseStreamWindow(1, 7), true);
-        assertEquals(wc.increaseStreamWindow(1, 7), false);
-        assertEquals(wc.increaseStreamWindow(10, 7), false);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 7), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 7), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 7), false);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(10, 7), false);
 
         wc.registerStream(9, -1);
-        assertEquals(wc.increaseStreamWindow(1, 9), true);
-        assertEquals(wc.increaseStreamWindow(1, 9), true);
-        assertEquals(wc.increaseStreamWindow(1, 9), true);
-        assertEquals(wc.increaseStreamWindow(10, 9), true);
-        assertEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 9), false);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 9), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 9), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 9), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(10, 9), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 9), false);
 
         wc.registerStream(11, -10);
-        assertEquals(wc.increaseStreamWindow(1, 11), true);
-        assertEquals(wc.increaseStreamWindow(1, 11), true);
-        assertEquals(wc.increaseStreamWindow(1, 11), true);
-        assertEquals(wc.increaseStreamWindow(1, 11), true);
-        assertEquals(wc.increaseStreamWindow(1, 11), true);
-        assertEquals(wc.increaseStreamWindow(1, 11), true);
-        assertEquals(wc.increaseStreamWindow(1, 11), true);
-        assertEquals(wc.increaseStreamWindow(1, 11), true);
-        assertEquals(wc.increaseStreamWindow(1, 11), true);
-        assertEquals(wc.increaseStreamWindow(1, 11), true);
-        assertEquals(wc.increaseStreamWindow(1, 11), true);
-        assertEquals(wc.streamWindowSize(11), 1);
-        assertEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 11), false);
-        assertEquals(wc.streamWindowSize(11), 1);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 11), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 11), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 11), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 11), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 11), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 11), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 11), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 11), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 11), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 11), true);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(1, 11), true);
+        ValueAssertions.assertValueEquals(wc.streamWindowSize(11), 1);
+        ValueAssertions.assertValueEquals(wc.increaseStreamWindow(Integer.MAX_VALUE, 11), false);
+        ValueAssertions.assertValueEquals(wc.streamWindowSize(11), 1);
     }
 
     @org.junit.jupiter.api.Test
@@ -125,9 +125,9 @@ public class WindowControllerTest {
         wc.tryAcquire(51, 5 , null);
 
         wc.adjustActiveStreams(-200);
-        assertEquals(wc.streamWindowSize(1), -149);
-        assertEquals(wc.streamWindowSize(3), -150);
-        assertEquals(wc.streamWindowSize(5), -151);
+        ValueAssertions.assertValueEquals(wc.streamWindowSize(1), -149);
+        ValueAssertions.assertValueEquals(wc.streamWindowSize(3), -150);
+        ValueAssertions.assertValueEquals(wc.streamWindowSize(5), -151);
     }
 
     static final Class<InternalError> IE = InternalError.class;
@@ -137,11 +137,11 @@ public class WindowControllerTest {
         WindowController wc = new WindowController();
         wc.registerStream(1, 999);
         wc.removeStream(1);
-        assertThrows(IE, () -> wc.tryAcquire(5, 1, null));
+        Assertions.assertThrows(IE, () -> wc.tryAcquire(5, 1, null));
 
         wc.registerStream(3, 999);
         wc.tryAcquire(998, 3, null);
         wc.removeStream(3);
-        assertThrows(IE, () -> wc.tryAcquire(5, 1, null));
+        Assertions.assertThrows(IE, () -> wc.tryAcquire(5, 1, null));
     }
 }

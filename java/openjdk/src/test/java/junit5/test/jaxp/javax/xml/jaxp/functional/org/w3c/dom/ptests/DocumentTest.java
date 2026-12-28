@@ -22,11 +22,10 @@
  */
 package org.w3c.dom.ptests;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static javax.xml.XMLConstants.XMLNS_ATTRIBUTE_NS_URI;
 import static javax.xml.XMLConstants.XML_NS_URI;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.fail;
 import static org.w3c.dom.DOMException.NAMESPACE_ERR;
 import static org.w3c.dom.ptests.DOMTestUtil.DOMEXCEPTION_EXPECTED;
 import static org.w3c.dom.ptests.DOMTestUtil.createDOMWithNS;
@@ -65,7 +64,7 @@ public class DocumentTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getInvalidNamespaceURI")
     public void testCreateAttributeNSNeg(String namespaceURI, String name) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DOMException.class, () -> {
+        Assertions.assertThrows(DOMException.class, () -> {
             Document document = createDOMWithNS("DocumentTest01.xml");
             document.createAttributeNS(namespaceURI, name);
         });
@@ -88,8 +87,8 @@ public class DocumentTest {
     public void testCreateAttributeNS(String namespaceURI, String name) throws Exception {
         Document document = createDOMWithNS("DocumentTest01.xml");
         Attr attr = document.createAttributeNS(namespaceURI, name);
-        assertEquals(attr.getNamespaceURI(), namespaceURI);
-        assertEquals(attr.getName(), name);
+        ValueAssertions.assertValueEquals(attr.getNamespaceURI(), namespaceURI);
+        ValueAssertions.assertValueEquals(attr.getName(), name);
     }
 
     
@@ -107,7 +106,7 @@ public class DocumentTest {
     public void testGetElementsByTagNameNS(String localName, int number) throws Exception {
         Document document = createDOMWithNS("DocumentTest01.xml");
         NodeList nodeList = document.getElementsByTagNameNS("urn:BooksAreUs.org:BookInfo", localName);
-        assertEquals(nodeList.getLength(), number);
+        ValueAssertions.assertValueEquals(nodeList.getLength(), number);
     }
 
     /*
@@ -120,9 +119,9 @@ public class DocumentTest {
         Document document = createDOMWithNS("DocumentTest01.xml");
         try {
             document.createElementNS(namespaceURI, name);
-            fail(DOMEXCEPTION_EXPECTED);
+            Assertions.fail(DOMEXCEPTION_EXPECTED);
         } catch (DOMException e) {
-            assertEquals(e.code, NAMESPACE_ERR);
+            ValueAssertions.assertValueEquals(e.code, NAMESPACE_ERR);
         }
     }
 
@@ -136,9 +135,9 @@ public class DocumentTest {
         final String localName = "novel";
         Document document = createDOMWithNS("DocumentTest01.xml");
         Element element = document.createElementNS(nsURI, name);
-        assertEquals(element.getNamespaceURI(), nsURI);
-        assertEquals(element.getNodeName(), name);
-        assertEquals(element.getLocalName(), localName);
+        ValueAssertions.assertValueEquals(element.getNamespaceURI(), nsURI);
+        ValueAssertions.assertValueEquals(element.getNodeName(), name);
+        ValueAssertions.assertValueEquals(element.getLocalName(), localName);
     }
 
     /*
@@ -153,7 +152,7 @@ public class DocumentTest {
         Element child = (Element) childList.item(1);
         Attr a = document.createAttributeNS("urn:BooksAreUs.org:BookInfo", "attributeNew");
         child.setAttributeNode(a);
-        assertNotNull(child.getAttributeNodeNS("urn:BooksAreUs.org:BookInfo", "attributeNew"));
+        Assertions.assertNotNull(child.getAttributeNodeNS("urn:BooksAreUs.org:BookInfo", "attributeNew"));
     }
 
     /*
@@ -167,7 +166,7 @@ public class DocumentTest {
         NodeList childList = nodeList.item(0).getChildNodes();
         Element child = (Element) childList.item(1);
         Element elem = document.createElementNS("urn:BooksAreUs.org:BookInfonew", "newElement");
-        assertNotNull(child.appendChild(elem));
+        Assertions.assertNotNull(child.appendChild(elem));
     }
 
     /*
@@ -175,7 +174,7 @@ public class DocumentTest {
      */
     @org.junit.jupiter.api.Test
     public void testCreateElementNeg() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DOMException.class, () -> {
+        Assertions.assertThrows(DOMException.class, () -> {
             Document doc = createNewDocument();
             doc.createElement("!nc$%^*(!");
         });

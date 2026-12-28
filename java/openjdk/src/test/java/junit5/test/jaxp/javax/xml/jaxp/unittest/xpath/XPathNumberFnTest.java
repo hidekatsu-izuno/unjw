@@ -22,9 +22,9 @@
  */
 package xpath;
 
-import org.testng.Assert;
 
 
+import org.junit.jupiter.api.Assertions;
 import org.w3c.dom.Document;
 
 import javax.xml.xpath.XPathExpressionException;
@@ -159,7 +159,7 @@ public class XPathNumberFnTest extends XPathTestBase {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getExceptionExp")
     void testExceptionOnEval(String exp) {
-        Assert.assertThrows(XPathExpressionException.class, () -> testEval(doc,
+        Assertions.assertThrows(XPathExpressionException.class, () -> testEval(doc,
                 exp));
     }
 }

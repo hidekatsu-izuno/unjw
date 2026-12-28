@@ -27,12 +27,13 @@
  * @run testng StringJoinTest
  * @author Jim Gish
  */
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.StringJoiner;
 
 
-import static org.testng.Assert.*;
 
 
 public class StringJoinTest {
@@ -57,9 +58,9 @@ public class StringJoinTest {
         String expectedResult = BEGIN + DASH + JIM + DASH + JOHN + DASH + AND_JOE;
         String result = String.join(DASH, BEGIN, JIM, JOHN, AND_JOE);
 
-        assertEquals(result, expectedResult, "BEGIN.join(DASH, JIM, JOHN, AND_JOE)");
+        ValueAssertions.assertValueEquals(result, expectedResult, "BEGIN.join(DASH, JIM, JOHN, AND_JOE)");
         // test with just one element
-        assertEquals(String.join(DASH, BEGIN), BEGIN);
+        ValueAssertions.assertValueEquals(String.join(DASH, BEGIN), BEGIN);
     }
 
     @org.junit.jupiter.api.Test
@@ -68,7 +69,7 @@ public class StringJoinTest {
         String[] theBs = {BILL, BOB, AND_BO};
         String result = String.join(DASH, theBs);
         String expectedResult = BILL + DASH + BOB + DASH + AND_BO;
-        assertEquals(result, expectedResult, "String.join(DASH, theBs)");
+        ValueAssertions.assertValueEquals(result, expectedResult, "String.join(DASH, theBs)");
     }
 
     @org.junit.jupiter.api.Test
@@ -76,12 +77,12 @@ public class StringJoinTest {
         // check a non-null join of Object[] with String elements
         String[] empties = {};
         String result = String.join(DASH, empties);
-        assertEquals(result, "", "String.join(DASH, empties)");
+        ValueAssertions.assertValueEquals(result, "", "String.join(DASH, empties)");
     }
 
     @org.junit.jupiter.api.Test
     public void testJoinNullStringArray() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             // check a non-null join of Object[] with String elements
             String[] empties = null;
             String result = String.join(DASH, empties);
@@ -90,7 +91,7 @@ public class StringJoinTest {
 
     @org.junit.jupiter.api.Test
     public void testJoinNullIterableStringList() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             // check join of an Iterables
             List<CharSequence> theZsList = null;
             String.join(DASH, theZsList);
@@ -104,7 +105,7 @@ public class StringJoinTest {
         theZsList.add(ZEKE);
         theZsList.add(ZACK);
         theZsList.add(AND_ZOE);
-        assertEquals(String.join(DASH, theZsList), ZEKE + DASH + ZACK + DASH
+        ValueAssertions.assertValueEquals(String.join(DASH, theZsList), ZEKE + DASH + ZACK + DASH
                 + AND_ZOE, "String.join(DASH, theZsList))");
     }
 
@@ -112,15 +113,15 @@ public class StringJoinTest {
     public void testJoinNullStringList() {
         List<CharSequence> nullList = null;
         try {
-            assertEquals( String.join( DASH, nullList ), "null" );
-            fail("Null container should cause NPE");
+            ValueAssertions.assertValueEquals( String.join( DASH, nullList ), "null" );
+            Assertions.fail("Null container should cause NPE");
         } catch (NullPointerException npe) {}
-        assertEquals(String.join(DASH, null, null), "null" + DASH + "null");
+        ValueAssertions.assertValueEquals(String.join(DASH, null, null), "null" + DASH + "null");
     }
 
     @org.junit.jupiter.api.Test
     public void testJoinNullDelimiter() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             String.join(null, JIM, JOHN);
         });
     }
@@ -130,9 +131,9 @@ public class StringJoinTest {
         // 8267529: Ensure that joining zero or one latin-1 Strings with a UTF-16
         // delimiter produce a String with a latin-1 coder, since the delimiter
         // is not added.
-        assertEquals("", new StringJoiner("\u2013").toString());
-        assertEquals("foo", new StringJoiner("\u2013").add("foo").toString());
-        assertEquals("", String.join("\u2013"));
-        assertEquals("foo", String.join("\u2013", "foo"));
+        ValueAssertions.assertValueEquals("", new StringJoiner("\u2013").toString());
+        ValueAssertions.assertValueEquals("foo", new StringJoiner("\u2013").add("foo").toString());
+        ValueAssertions.assertValueEquals("", String.join("\u2013"));
+        ValueAssertions.assertValueEquals("foo", String.join("\u2013", "foo"));
     }
 }

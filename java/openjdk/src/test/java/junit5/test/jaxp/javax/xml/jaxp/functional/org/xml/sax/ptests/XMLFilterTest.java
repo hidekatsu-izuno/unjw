@@ -22,9 +22,7 @@
  */
 package org.xml.sax.ptests;
 
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertTrue;
+import org.junit.jupiter.api.Assertions;
 import static org.xml.sax.ptests.SAXTestConst.XML_DIR;
 
 import java.io.FileInputStream;
@@ -65,7 +63,7 @@ public class XMLFilterTest {
     public void contentHandler01() {
         XMLFilterImpl xmlFilter = new XMLFilterImpl();
         xmlFilter.setContentHandler(xmlFilter);
-        assertNotNull(xmlFilter.getContentHandler());
+        Assertions.assertNotNull(xmlFilter.getContentHandler());
     }
 
     /**
@@ -83,7 +81,7 @@ public class XMLFilterTest {
     public void entity01() {
         XMLFilterImpl xmlFilter = new XMLFilterImpl();
         xmlFilter.setEntityResolver(xmlFilter);
-        assertNotNull(xmlFilter.getEntityResolver());
+        Assertions.assertNotNull(xmlFilter.getEntityResolver());
     }
 
     /**
@@ -101,7 +99,7 @@ public class XMLFilterTest {
     public void dtdHandler01() {
         XMLFilterImpl xmlFilter = new XMLFilterImpl();
         xmlFilter.setDTDHandler(xmlFilter);
-        assertNotNull(xmlFilter.getDTDHandler());
+        Assertions.assertNotNull(xmlFilter.getDTDHandler());
     }
 
     /**
@@ -119,7 +117,7 @@ public class XMLFilterTest {
     public void errorHandler01() {
         XMLFilterImpl xmlFilter = new XMLFilterImpl();
         xmlFilter.setErrorHandler(xmlFilter);
-        assertNotNull(xmlFilter.getErrorHandler());
+        Assertions.assertNotNull(xmlFilter.getErrorHandler());
     }
 
     /**
@@ -143,7 +141,7 @@ public class XMLFilterTest {
 
         XMLFilterImpl xmlFilter = new XMLFilterImpl();
         xmlFilter.setParent(xmlReader);
-        assertTrue(xmlFilter.getFeature(NAMESPACES));
+        Assertions.assertTrue(xmlFilter.getFeature(NAMESPACES));
     }
 
     /**
@@ -157,7 +155,7 @@ public class XMLFilterTest {
         spf.setNamespaceAware(true);
         XMLFilterImpl xmlFilter = new XMLFilterImpl();
         xmlFilter.setParent(spf.newSAXParser().getXMLReader());
-        assertFalse(xmlFilter.getFeature(NAMESPACE_PREFIXES));
+        Assertions.assertFalse(xmlFilter.getFeature(NAMESPACE_PREFIXES));
     }
 
     /**
@@ -168,7 +166,7 @@ public class XMLFilterTest {
      */
     @org.junit.jupiter.api.Test
     public void getFeature03() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
+        Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
             new XMLFilterImpl().getFeature("no-meaning-feature");
         });
     }
@@ -187,9 +185,9 @@ public class XMLFilterTest {
         XMLFilterImpl xmlFilter = new XMLFilterImpl();
         xmlFilter.setParent(spf.newSAXParser().getXMLReader());
         xmlFilter.setFeature(NAMESPACES, false);
-        assertFalse(xmlFilter.getFeature(NAMESPACES));
+        Assertions.assertFalse(xmlFilter.getFeature(NAMESPACES));
         xmlFilter.setFeature(NAMESPACES, true);
-        assertTrue(xmlFilter.getFeature(NAMESPACES));
+        Assertions.assertTrue(xmlFilter.getFeature(NAMESPACES));
     }
 
     /**
@@ -206,9 +204,9 @@ public class XMLFilterTest {
         XMLFilterImpl xmlFilter = new XMLFilterImpl();
         xmlFilter.setParent(spf.newSAXParser().getXMLReader());
         xmlFilter.setFeature(NAMESPACE_PREFIXES, false);
-        assertFalse(xmlFilter.getFeature(NAMESPACE_PREFIXES));
+        Assertions.assertFalse(xmlFilter.getFeature(NAMESPACE_PREFIXES));
         xmlFilter.setFeature(NAMESPACE_PREFIXES, true);
-        assertTrue(xmlFilter.getFeature(NAMESPACE_PREFIXES));
+        Assertions.assertTrue(xmlFilter.getFeature(NAMESPACE_PREFIXES));
     }
 
     /**
@@ -218,7 +216,7 @@ public class XMLFilterTest {
      */
     @org.junit.jupiter.api.Test
     public void parse01() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             new XMLFilterImpl().parse((InputSource)null);
         });
     }
@@ -230,7 +228,7 @@ public class XMLFilterTest {
      */
     @org.junit.jupiter.api.Test
     public void parse02() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             try(FileInputStream fis = new FileInputStream(XML_DIR + "invalid.xml")) {
                 new XMLFilterImpl().parse(new InputSource(fis));
             }
@@ -244,7 +242,7 @@ public class XMLFilterTest {
      */
     @org.junit.jupiter.api.Test
     public void parse03() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             try(FileInputStream fis = new FileInputStream(XML_DIR + "correct2.xml")) {
                 new XMLFilterImpl().parse(new InputSource(fis));
             }

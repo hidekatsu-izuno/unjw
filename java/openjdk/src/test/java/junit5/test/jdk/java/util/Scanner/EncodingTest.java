@@ -21,6 +21,7 @@
  * questions.
  */
 
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileWriter;
@@ -29,7 +30,6 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Paths;
 import java.util.Scanner;
-import org.testng.Assert;
 
 
 
@@ -89,7 +89,7 @@ public class EncodingTest {
                 Scanner s2 = getScanner(type, file2.getPath(), null, charset);) {
             String result1 = s1.findInLine(TEST_STRING);
             String result2 = s2.findInLine(TEST_STRING);
-            Assert.assertEquals(result1, result2);
+            ValueAssertions.assertValueEquals(result1, result2);
         }
     }
 

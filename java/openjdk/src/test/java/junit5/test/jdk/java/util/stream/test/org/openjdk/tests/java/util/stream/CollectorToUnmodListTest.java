@@ -22,6 +22,7 @@
  */
 package org.openjdk.tests.java.util.stream;
 
+import org.junit.jupiter.api.Assertions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
@@ -29,7 +30,6 @@ import java.util.stream.Collector;
 import java.util.stream.Collectors;
 
 
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -47,6 +47,6 @@ public class CollectorToUnmodListTest {
             }
         };
         var finisher = (Function<List<String>, List<String>>)Collectors.<String>toUnmodifiableList().finisher();
-        assertThrows(IllegalArgumentException.class, () -> finisher.apply(in));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> finisher.apply(in));
   }
 }

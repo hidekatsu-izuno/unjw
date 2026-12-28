@@ -29,6 +29,8 @@
  * @run testng/othervm TestSocketChannels
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.Arena;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -43,10 +45,8 @@ import java.util.stream.Stream;
 
 import java.lang.foreign.MemorySegment;
 
-import org.testng.annotations.*;
 
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
-import static org.testng.Assert.*;
 
 /**
  * Tests consisting of buffer views with synchronous NIO network channels.
@@ -67,12 +67,12 @@ public class TestSocketChannels extends AbstractChannelsTest {
             Arena drop = arenaSupplier.get();
             ByteBuffer bb = segmentBufferOfSize(drop, 16);
             drop.close();
-            assertMessage(expectThrows(ISE, () -> channel.read(bb)),                           "Already closed");
-            assertMessage(expectThrows(ISE, () -> channel.read(new ByteBuffer[] {bb})),        "Already closed");
-            assertMessage(expectThrows(ISE, () -> channel.read(new ByteBuffer[] {bb}, 0, 1)),  "Already closed");
-            assertMessage(expectThrows(ISE, () -> channel.write(bb)),                          "Already closed");
-            assertMessage(expectThrows(ISE, () -> channel.write(new ByteBuffer[] {bb})),       "Already closed");
-            assertMessage(expectThrows(ISE, () -> channel.write(new ByteBuffer[] {bb}, 0 ,1)), "Already closed");
+            assertMessage(Assertions.assertThrows(ISE, () -> channel.read(bb)),                           "Already closed");
+            assertMessage(Assertions.assertThrows(ISE, () -> channel.read(new ByteBuffer[] {bb})),        "Already closed");
+            assertMessage(Assertions.assertThrows(ISE, () -> channel.read(new ByteBuffer[] {bb}, 0, 1)),  "Already closed");
+            assertMessage(Assertions.assertThrows(ISE, () -> channel.write(bb)),                          "Already closed");
+            assertMessage(Assertions.assertThrows(ISE, () -> channel.write(new ByteBuffer[] {bb})),       "Already closed");
+            assertMessage(Assertions.assertThrows(ISE, () -> channel.write(new ByteBuffer[] {bb}, 0 ,1)), "Already closed");
         }
     }
 
@@ -87,10 +87,10 @@ public class TestSocketChannels extends AbstractChannelsTest {
             Arena drop = arenaSupplier.get();
             ByteBuffer[] buffers = segmentBuffersOfSize(8, drop, 16);
             drop.close();
-            assertMessage(expectThrows(ISE, () -> channel.write(buffers)),       "Already closed");
-            assertMessage(expectThrows(ISE, () -> channel.read(buffers)),        "Already closed");
-            assertMessage(expectThrows(ISE, () -> channel.write(buffers, 0 ,8)), "Already closed");
-            assertMessage(expectThrows(ISE, () -> channel.read(buffers, 0, 8)),  "Already closed");
+            assertMessage(Assertions.assertThrows(ISE, () -> channel.write(buffers)),       "Already closed");
+            assertMessage(Assertions.assertThrows(ISE, () -> channel.read(buffers)),        "Already closed");
+            assertMessage(Assertions.assertThrows(ISE, () -> channel.write(buffers, 0 ,8)), "Already closed");
+            assertMessage(Assertions.assertThrows(ISE, () -> channel.read(buffers, 0, 8)),  "Already closed");
         }
     }
 
@@ -113,9 +113,9 @@ public class TestSocketChannels extends AbstractChannelsTest {
             }
             ByteBuffer bb1 = segment1.asByteBuffer();
             ByteBuffer bb2 = segment2.asByteBuffer();
-            assertEquals(sc1.write(bb1), 10);
-            assertEquals(sc2.read(bb2), 10);
-            assertEquals(bb2.flip(), ByteBuffer.wrap(new byte[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}));
+            ValueAssertions.assertValueEquals(sc1.write(bb1), 10);
+            ValueAssertions.assertValueEquals(sc2.read(bb2), 10);
+            ValueAssertions.assertValueEquals(bb2.flip(), ByteBuffer.wrap(new byte[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}));
         }
     }
 
@@ -131,9 +131,9 @@ public class TestSocketChannels extends AbstractChannelsTest {
             }
             ByteBuffer bb1 = segment1.asByteBuffer();
             ByteBuffer bb2 = segment2.asByteBuffer();
-            assertEquals(sc1.write(bb1), 10);
-            assertEquals(sc2.read(bb2), 10);
-            assertEquals(bb2.flip(), ByteBuffer.wrap(new byte[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}));
+            ValueAssertions.assertValueEquals(sc1.write(bb1), 10);
+            ValueAssertions.assertValueEquals(sc2.read(bb2), 10);
+            ValueAssertions.assertValueEquals(bb2.flip(), ByteBuffer.wrap(new byte[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9}));
         }
     }
 
@@ -149,7 +149,7 @@ public class TestSocketChannels extends AbstractChannelsTest {
             Arena scope = drop;
             var segment = scope.allocate(10, 1);
             ByteBuffer bb = segment.asByteBuffer();
-            List<ThrowingRunnable> ioOps = List.of(
+            List<org.junit.jupiter.api.function.Executable> ioOps = List.of(
                     () -> channel.write(bb),
                     () -> channel.read(bb),
                     () -> channel.write(new ByteBuffer[] {bb}),
@@ -159,7 +159,7 @@ public class TestSocketChannels extends AbstractChannelsTest {
             );
             for (var ioOp : ioOps) {
                 AtomicReference<Exception> exception = new AtomicReference<>();
-                Runnable task = () -> exception.set(expectThrows(WTE, ioOp));
+                Runnable task = () -> exception.set(Assertions.assertThrows(WTE, ioOp));
                 var t = new Thread(task);
                 t.start();
                 t.join();
@@ -181,9 +181,9 @@ public class TestSocketChannels extends AbstractChannelsTest {
             var writeBuffers = mixedBuffersOfSize(32, drop, 64);
             var readBuffers = mixedBuffersOfSize(32, drop, 64);
             long expectedCount = remaining(writeBuffers);
-            assertEquals(writeNBytes(sc1, writeBuffers, 0, 32, expectedCount), expectedCount);
-            assertEquals(readNBytes(sc2, readBuffers, 0, 32, expectedCount), expectedCount);
-            assertEquals(flip(readBuffers), clear(writeBuffers));
+            ValueAssertions.assertValueEquals(writeNBytes(sc1, writeBuffers, 0, 32, expectedCount), expectedCount);
+            ValueAssertions.assertValueEquals(readNBytes(sc2, readBuffers, 0, 32, expectedCount), expectedCount);
+            ValueAssertions.assertValueEquals(flip(readBuffers), clear(writeBuffers));
         }
     }
 
@@ -205,9 +205,9 @@ public class TestSocketChannels extends AbstractChannelsTest {
                                     .toArray(ByteBuffer[]::new);
 
             long expectedCount = remaining(writeBuffers);
-            assertEquals(writeNBytes(sc1, writeBuffers, 0, 32, expectedCount), expectedCount);
-            assertEquals(readNBytes(sc2, readBuffers, 0, 32, expectedCount), expectedCount);
-            assertEquals(flip(readBuffers), clear(writeBuffers));
+            ValueAssertions.assertValueEquals(writeNBytes(sc1, writeBuffers, 0, 32, expectedCount), expectedCount);
+            ValueAssertions.assertValueEquals(readNBytes(sc2, readBuffers, 0, 32, expectedCount), expectedCount);
+            ValueAssertions.assertValueEquals(flip(readBuffers), clear(writeBuffers));
         }
     }
 
@@ -227,7 +227,7 @@ public class TestSocketChannels extends AbstractChannelsTest {
         long total = 0L;
         do {
             long n = channel.write(buffers, offset, len);
-            assertTrue(n > 0, "got:" + n);
+            Assertions.assertTrue(n > 0, "got:" + n);
             total += n;
         } while (total < bytes);
         return total;
@@ -241,7 +241,7 @@ public class TestSocketChannels extends AbstractChannelsTest {
         long total = 0L;
         do {
             long n = channel.read(buffers, offset, len);
-            assertTrue(n > 0, "got:" + n);
+            Assertions.assertTrue(n > 0, "got:" + n);
             total += n;
         } while (total < bytes);
         return total;

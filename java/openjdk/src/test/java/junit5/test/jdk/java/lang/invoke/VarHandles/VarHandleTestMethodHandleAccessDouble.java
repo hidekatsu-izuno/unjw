@@ -32,6 +32,7 @@
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
@@ -39,7 +40,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
@@ -128,7 +128,7 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
         {
             hs.get(TestAccessMode.SET).invokeExact(recv, 1.0d);
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 1.0d, "set double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "set double value");
         }
 
 
@@ -136,21 +136,21 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
         {
             hs.get(TestAccessMode.SET_VOLATILE).invokeExact(recv, 2.0d);
             double x = (double) hs.get(TestAccessMode.GET_VOLATILE).invokeExact(recv);
-            assertEquals(x, 2.0d, "setVolatile double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "setVolatile double value");
         }
 
         // Lazy
         {
             hs.get(TestAccessMode.SET_RELEASE).invokeExact(recv, 1.0d);
             double x = (double) hs.get(TestAccessMode.GET_ACQUIRE).invokeExact(recv);
-            assertEquals(x, 1.0d, "setRelease double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "setRelease double value");
         }
 
         // Opaque
         {
             hs.get(TestAccessMode.SET_OPAQUE).invokeExact(recv, 2.0d);
             double x = (double) hs.get(TestAccessMode.GET_OPAQUE).invokeExact(recv);
-            assertEquals(x, 2.0d, "setOpaque double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "setOpaque double value");
         }
 
         hs.get(TestAccessMode.SET).invokeExact(recv, 1.0d);
@@ -158,58 +158,58 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
         // Compare
         {
             boolean r = (boolean) hs.get(TestAccessMode.COMPARE_AND_SET).invokeExact(recv, 1.0d, 2.0d);
-            assertEquals(r, true, "success compareAndSet double");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSet double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 2.0d, "success compareAndSet double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success compareAndSet double value");
         }
 
         {
             boolean r = (boolean) hs.get(TestAccessMode.COMPARE_AND_SET).invokeExact(recv, 1.0d, 3.0d);
-            assertEquals(r, false, "failing compareAndSet double");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSet double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 2.0d, "failing compareAndSet double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing compareAndSet double value");
         }
 
         {
             double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE).invokeExact(recv, 2.0d, 1.0d);
-            assertEquals(r, 2.0d, "success compareAndExchange double");
+            ValueAssertions.assertValueEquals(r, 2.0d, "success compareAndExchange double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 1.0d, "success compareAndExchange double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success compareAndExchange double value");
         }
 
         {
             double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE).invokeExact(recv, 2.0d, 3.0d);
-            assertEquals(r, 1.0d, "failing compareAndExchange double");
+            ValueAssertions.assertValueEquals(r, 1.0d, "failing compareAndExchange double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 1.0d, "failing compareAndExchange double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing compareAndExchange double value");
         }
 
         {
             double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_ACQUIRE).invokeExact(recv, 1.0d, 2.0d);
-            assertEquals(r, 1.0d, "success compareAndExchangeAcquire double");
+            ValueAssertions.assertValueEquals(r, 1.0d, "success compareAndExchangeAcquire double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 2.0d, "success compareAndExchangeAcquire double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success compareAndExchangeAcquire double value");
         }
 
         {
             double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_ACQUIRE).invokeExact(recv, 1.0d, 3.0d);
-            assertEquals(r, 2.0d, "failing compareAndExchangeAcquire double");
+            ValueAssertions.assertValueEquals(r, 2.0d, "failing compareAndExchangeAcquire double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 2.0d, "failing compareAndExchangeAcquire double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing compareAndExchangeAcquire double value");
         }
 
         {
             double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_RELEASE).invokeExact(recv, 2.0d, 1.0d);
-            assertEquals(r, 2.0d, "success compareAndExchangeRelease double");
+            ValueAssertions.assertValueEquals(r, 2.0d, "success compareAndExchangeRelease double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 1.0d, "success compareAndExchangeRelease double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success compareAndExchangeRelease double value");
         }
 
         {
             double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_RELEASE).invokeExact(recv, 2.0d, 3.0d);
-            assertEquals(r, 1.0d, "failing compareAndExchangeRelease double");
+            ValueAssertions.assertValueEquals(r, 1.0d, "failing compareAndExchangeRelease double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 1.0d, "failing compareAndExchangeRelease double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing compareAndExchangeRelease double value");
         }
 
         {
@@ -219,16 +219,16 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
                 success = (boolean) mh.invokeExact(recv, 1.0d, 2.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetPlain double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 2.0d, "success weakCompareAndSetPlain double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success weakCompareAndSetPlain double value");
         }
 
         {
             boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_PLAIN).invokeExact(recv, 1.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSetPlain double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 2.0d, "failing weakCompareAndSetPlain double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing weakCompareAndSetPlain double value");
         }
 
         {
@@ -238,16 +238,16 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
                 success = (boolean) mh.invokeExact(recv, 2.0d, 1.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetAcquire double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 1.0d, "success weakCompareAndSetAcquire double");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success weakCompareAndSetAcquire double");
         }
 
         {
             boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_ACQUIRE).invokeExact(recv, 2.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSetAcquire double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 1.0d, "failing weakCompareAndSetAcquire double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing weakCompareAndSetAcquire double value");
         }
 
         {
@@ -257,16 +257,16 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
                 success = (boolean) mh.invokeExact(recv, 1.0d, 2.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetRelease double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 2.0d, "success weakCompareAndSetRelease double");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success weakCompareAndSetRelease double");
         }
 
         {
             boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_RELEASE).invokeExact(recv, 1.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSetRelease double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 2.0d, "failing weakCompareAndSetRelease double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing weakCompareAndSetRelease double value");
         }
 
         {
@@ -276,24 +276,24 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
                 success = (boolean) mh.invokeExact(recv, 2.0d, 1.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSet double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 1.0d, "success weakCompareAndSet double");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success weakCompareAndSet double");
         }
 
         {
             boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET).invokeExact(recv, 2.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSet double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 1.0d, "failing weakCompareAndSet double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing weakCompareAndSet double value");
         }
 
         // Compare set and get
         {
             double o = (double) hs.get(TestAccessMode.GET_AND_SET).invokeExact(recv, 2.0d);
-            assertEquals(o, 1.0d, "getAndSet double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndSet double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, 2.0d, "getAndSet double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "getAndSet double value");
         }
 
         // get and add, add and get
@@ -301,27 +301,27 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
             hs.get(TestAccessMode.SET).invokeExact(recv, 1.0d);
 
             double o = (double) hs.get(TestAccessMode.GET_AND_ADD).invokeExact(recv, 2.0d);
-            assertEquals(o, 1.0d, "getAndAdd double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndAdd double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, (double)(1.0d + 2.0d), "getAndAdd double value");
+            ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAdd double value");
         }
 
         {
             hs.get(TestAccessMode.SET).invokeExact(recv, 1.0d);
 
             double o = (double) hs.get(TestAccessMode.GET_AND_ADD_ACQUIRE).invokeExact(recv, 2.0d);
-            assertEquals(o, 1.0d, "getAndAddAcquire double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndAddAcquire double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, (double)(1.0d + 2.0d), "getAndAddAcquire double value");
+            ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAddAcquire double value");
         }
 
         {
             hs.get(TestAccessMode.SET).invokeExact(recv, 1.0d);
 
             double o = (double) hs.get(TestAccessMode.GET_AND_ADD_RELEASE).invokeExact(recv, 2.0d);
-            assertEquals(o, 1.0d, "getAndAddRelease double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndAddRelease double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact(recv);
-            assertEquals(x, (double)(1.0d + 2.0d), "getAndAddRelease double value");
+            ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAddRelease double value");
         }
 
     }
@@ -342,7 +342,7 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
         {
             hs.get(TestAccessMode.SET).invokeExact(1.0d);
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 1.0d, "set double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "set double value");
         }
 
 
@@ -350,21 +350,21 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
         {
             hs.get(TestAccessMode.SET_VOLATILE).invokeExact(2.0d);
             double x = (double) hs.get(TestAccessMode.GET_VOLATILE).invokeExact();
-            assertEquals(x, 2.0d, "setVolatile double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "setVolatile double value");
         }
 
         // Lazy
         {
             hs.get(TestAccessMode.SET_RELEASE).invokeExact(1.0d);
             double x = (double) hs.get(TestAccessMode.GET_ACQUIRE).invokeExact();
-            assertEquals(x, 1.0d, "setRelease double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "setRelease double value");
         }
 
         // Opaque
         {
             hs.get(TestAccessMode.SET_OPAQUE).invokeExact(2.0d);
             double x = (double) hs.get(TestAccessMode.GET_OPAQUE).invokeExact();
-            assertEquals(x, 2.0d, "setOpaque double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "setOpaque double value");
         }
 
         hs.get(TestAccessMode.SET).invokeExact(1.0d);
@@ -372,58 +372,58 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
         // Compare
         {
             boolean r = (boolean) hs.get(TestAccessMode.COMPARE_AND_SET).invokeExact(1.0d, 2.0d);
-            assertEquals(r, true, "success compareAndSet double");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSet double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 2.0d, "success compareAndSet double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success compareAndSet double value");
         }
 
         {
             boolean r = (boolean) hs.get(TestAccessMode.COMPARE_AND_SET).invokeExact(1.0d, 3.0d);
-            assertEquals(r, false, "failing compareAndSet double");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSet double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 2.0d, "failing compareAndSet double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing compareAndSet double value");
         }
 
         {
             double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE).invokeExact(2.0d, 1.0d);
-            assertEquals(r, 2.0d, "success compareAndExchange double");
+            ValueAssertions.assertValueEquals(r, 2.0d, "success compareAndExchange double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 1.0d, "success compareAndExchange double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success compareAndExchange double value");
         }
 
         {
             double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE).invokeExact(2.0d, 3.0d);
-            assertEquals(r, 1.0d, "failing compareAndExchange double");
+            ValueAssertions.assertValueEquals(r, 1.0d, "failing compareAndExchange double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 1.0d, "failing compareAndExchange double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing compareAndExchange double value");
         }
 
         {
             double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_ACQUIRE).invokeExact(1.0d, 2.0d);
-            assertEquals(r, 1.0d, "success compareAndExchangeAcquire double");
+            ValueAssertions.assertValueEquals(r, 1.0d, "success compareAndExchangeAcquire double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 2.0d, "success compareAndExchangeAcquire double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success compareAndExchangeAcquire double value");
         }
 
         {
             double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_ACQUIRE).invokeExact(1.0d, 3.0d);
-            assertEquals(r, 2.0d, "failing compareAndExchangeAcquire double");
+            ValueAssertions.assertValueEquals(r, 2.0d, "failing compareAndExchangeAcquire double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 2.0d, "failing compareAndExchangeAcquire double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing compareAndExchangeAcquire double value");
         }
 
         {
             double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_RELEASE).invokeExact(2.0d, 1.0d);
-            assertEquals(r, 2.0d, "success compareAndExchangeRelease double");
+            ValueAssertions.assertValueEquals(r, 2.0d, "success compareAndExchangeRelease double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 1.0d, "success compareAndExchangeRelease double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success compareAndExchangeRelease double value");
         }
 
         {
             double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_RELEASE).invokeExact(2.0d, 3.0d);
-            assertEquals(r, 1.0d, "failing compareAndExchangeRelease double");
+            ValueAssertions.assertValueEquals(r, 1.0d, "failing compareAndExchangeRelease double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 1.0d, "failing compareAndExchangeRelease double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing compareAndExchangeRelease double value");
         }
 
         {
@@ -433,16 +433,16 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
                 success = (boolean) mh.invokeExact(1.0d, 2.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetPlain double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 2.0d, "success weakCompareAndSetPlain double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success weakCompareAndSetPlain double value");
         }
 
         {
             boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_PLAIN).invokeExact(1.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSetPlain double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 2.0d, "failing weakCompareAndSetPlain double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing weakCompareAndSetPlain double value");
         }
 
         {
@@ -452,17 +452,17 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
                 success = (boolean) mh.invokeExact(2.0d, 1.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetAcquire double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 1.0d, "success weakCompareAndSetAcquire double");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success weakCompareAndSetAcquire double");
         }
 
         {
             MethodHandle mh = hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_ACQUIRE);
             boolean success = (boolean) mh.invokeExact(2.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSetAcquire double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 1.0d, "failing weakCompareAndSetAcquire double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing weakCompareAndSetAcquire double value");
         }
 
         {
@@ -472,16 +472,16 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
                 success = (boolean) mh.invokeExact(1.0d, 2.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetRelease double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 2.0d, "success weakCompareAndSetRelease double");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success weakCompareAndSetRelease double");
         }
 
         {
             boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_RELEASE).invokeExact(1.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSetRelease double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 2.0d, "failing weakCompareAndSetRelease double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing weakCompareAndSetRelease double value");
         }
 
         {
@@ -491,16 +491,16 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
                 success = (boolean) mh.invokeExact(2.0d, 1.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSet double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 1.0d, "success weakCompareAndSet double");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success weakCompareAndSet double");
         }
 
         {
             boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET).invokeExact(2.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSet double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 1.0d, "failing weakCompareAndSetRe double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing weakCompareAndSetRe double value");
         }
 
         // Compare set and get
@@ -508,9 +508,9 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
             hs.get(TestAccessMode.SET).invokeExact(1.0d);
 
             double o = (double) hs.get(TestAccessMode.GET_AND_SET).invokeExact(2.0d);
-            assertEquals(o, 1.0d, "getAndSet double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndSet double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 2.0d, "getAndSet double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "getAndSet double value");
         }
 
         // Compare set and get
@@ -518,9 +518,9 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
             hs.get(TestAccessMode.SET).invokeExact(1.0d);
 
             double o = (double) hs.get(TestAccessMode.GET_AND_SET_ACQUIRE).invokeExact(2.0d);
-            assertEquals(o, 1.0d, "getAndSetAcquire double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndSetAcquire double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 2.0d, "getAndSetAcquire double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "getAndSetAcquire double value");
         }
 
         // Compare set and get
@@ -528,9 +528,9 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
             hs.get(TestAccessMode.SET).invokeExact(1.0d);
 
             double o = (double) hs.get(TestAccessMode.GET_AND_SET_RELEASE).invokeExact(2.0d);
-            assertEquals(o, 1.0d, "getAndSetRelease double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndSetRelease double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, 2.0d, "getAndSetRelease double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "getAndSetRelease double value");
         }
 
         // get and add, add and get
@@ -538,27 +538,27 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
             hs.get(TestAccessMode.SET).invokeExact(1.0d);
 
             double o = (double) hs.get(TestAccessMode.GET_AND_ADD).invokeExact(2.0d);
-            assertEquals(o, 1.0d, "getAndAdd double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndAdd double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, (double)(1.0d + 2.0d), "getAndAdd double value");
+            ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAdd double value");
         }
 
         {
             hs.get(TestAccessMode.SET).invokeExact(1.0d);
 
             double o = (double) hs.get(TestAccessMode.GET_AND_ADD_ACQUIRE).invokeExact(2.0d);
-            assertEquals(o, 1.0d, "getAndAddAcquire double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndAddAcquire double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, (double)(1.0d + 2.0d), "getAndAddAcquire double value");
+            ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAddAcquire double value");
         }
 
         {
             hs.get(TestAccessMode.SET).invokeExact(1.0d);
 
             double o = (double) hs.get(TestAccessMode.GET_AND_ADD_RELEASE).invokeExact(2.0d);
-            assertEquals(o, 1.0d, "getAndAddRelease double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndAddRelease double");
             double x = (double) hs.get(TestAccessMode.GET).invokeExact();
-            assertEquals(x, (double)(1.0d + 2.0d), "getAndAddRelease double value");
+            ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAddRelease double value");
         }
 
     }
@@ -582,7 +582,7 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
             {
                 hs.get(TestAccessMode.SET).invokeExact(array, i, 1.0d);
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 1.0d, "get double value");
+                ValueAssertions.assertValueEquals(x, 1.0d, "get double value");
             }
 
 
@@ -590,21 +590,21 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
             {
                 hs.get(TestAccessMode.SET_VOLATILE).invokeExact(array, i, 2.0d);
                 double x = (double) hs.get(TestAccessMode.GET_VOLATILE).invokeExact(array, i);
-                assertEquals(x, 2.0d, "setVolatile double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "setVolatile double value");
             }
 
             // Lazy
             {
                 hs.get(TestAccessMode.SET_RELEASE).invokeExact(array, i, 1.0d);
                 double x = (double) hs.get(TestAccessMode.GET_ACQUIRE).invokeExact(array, i);
-                assertEquals(x, 1.0d, "setRelease double value");
+                ValueAssertions.assertValueEquals(x, 1.0d, "setRelease double value");
             }
 
             // Opaque
             {
                 hs.get(TestAccessMode.SET_OPAQUE).invokeExact(array, i, 2.0d);
                 double x = (double) hs.get(TestAccessMode.GET_OPAQUE).invokeExact(array, i);
-                assertEquals(x, 2.0d, "setOpaque double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "setOpaque double value");
             }
 
             hs.get(TestAccessMode.SET).invokeExact(array, i, 1.0d);
@@ -612,58 +612,58 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
             // Compare
             {
                 boolean r = (boolean) hs.get(TestAccessMode.COMPARE_AND_SET).invokeExact(array, i, 1.0d, 2.0d);
-                assertEquals(r, true, "success compareAndSet double");
+                ValueAssertions.assertValueEquals(r, true, "success compareAndSet double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 2.0d, "success compareAndSet double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "success compareAndSet double value");
             }
 
             {
                 boolean r = (boolean) hs.get(TestAccessMode.COMPARE_AND_SET).invokeExact(array, i, 1.0d, 3.0d);
-                assertEquals(r, false, "failing compareAndSet double");
+                ValueAssertions.assertValueEquals(r, false, "failing compareAndSet double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 2.0d, "failing compareAndSet double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "failing compareAndSet double value");
             }
 
             {
                 double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE).invokeExact(array, i, 2.0d, 1.0d);
-                assertEquals(r, 2.0d, "success compareAndExchange double");
+                ValueAssertions.assertValueEquals(r, 2.0d, "success compareAndExchange double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 1.0d, "success compareAndExchange double value");
+                ValueAssertions.assertValueEquals(x, 1.0d, "success compareAndExchange double value");
             }
 
             {
                 double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE).invokeExact(array, i, 2.0d, 3.0d);
-                assertEquals(r, 1.0d, "failing compareAndExchange double");
+                ValueAssertions.assertValueEquals(r, 1.0d, "failing compareAndExchange double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 1.0d, "failing compareAndExchange double value");
+                ValueAssertions.assertValueEquals(x, 1.0d, "failing compareAndExchange double value");
             }
 
             {
                 double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_ACQUIRE).invokeExact(array, i, 1.0d, 2.0d);
-                assertEquals(r, 1.0d, "success compareAndExchangeAcquire double");
+                ValueAssertions.assertValueEquals(r, 1.0d, "success compareAndExchangeAcquire double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 2.0d, "success compareAndExchangeAcquire double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "success compareAndExchangeAcquire double value");
             }
 
             {
                 double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_ACQUIRE).invokeExact(array, i, 1.0d, 3.0d);
-                assertEquals(r, 2.0d, "failing compareAndExchangeAcquire double");
+                ValueAssertions.assertValueEquals(r, 2.0d, "failing compareAndExchangeAcquire double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 2.0d, "failing compareAndExchangeAcquire double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "failing compareAndExchangeAcquire double value");
             }
 
             {
                 double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_RELEASE).invokeExact(array, i, 2.0d, 1.0d);
-                assertEquals(r, 2.0d, "success compareAndExchangeRelease double");
+                ValueAssertions.assertValueEquals(r, 2.0d, "success compareAndExchangeRelease double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 1.0d, "success compareAndExchangeRelease double value");
+                ValueAssertions.assertValueEquals(x, 1.0d, "success compareAndExchangeRelease double value");
             }
 
             {
                 double r = (double) hs.get(TestAccessMode.COMPARE_AND_EXCHANGE_RELEASE).invokeExact(array, i, 2.0d, 3.0d);
-                assertEquals(r, 1.0d, "failing compareAndExchangeRelease double");
+                ValueAssertions.assertValueEquals(r, 1.0d, "failing compareAndExchangeRelease double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 1.0d, "failing compareAndExchangeRelease double value");
+                ValueAssertions.assertValueEquals(x, 1.0d, "failing compareAndExchangeRelease double value");
             }
 
             {
@@ -673,16 +673,16 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
                     success = (boolean) mh.invokeExact(array, i, 1.0d, 2.0d);
                     if (!success) weakDelay();
                 }
-                assertEquals(success, true, "success weakCompareAndSetPlain double");
+                ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 2.0d, "success weakCompareAndSetPlain double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "success weakCompareAndSetPlain double value");
             }
 
             {
                 boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_PLAIN).invokeExact(array, i, 1.0d, 3.0d);
-                assertEquals(success, false, "failing weakCompareAndSetPlain double");
+                ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 2.0d, "failing weakCompareAndSetPlain double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "failing weakCompareAndSetPlain double value");
             }
 
             {
@@ -692,16 +692,16 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
                     success = (boolean) mh.invokeExact(array, i, 2.0d, 1.0d);
                     if (!success) weakDelay();
                 }
-                assertEquals(success, true, "success weakCompareAndSetAcquire double");
+                ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 1.0d, "success weakCompareAndSetAcquire double");
+                ValueAssertions.assertValueEquals(x, 1.0d, "success weakCompareAndSetAcquire double");
             }
 
             {
                 boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_ACQUIRE).invokeExact(array, i, 2.0d, 3.0d);
-                assertEquals(success, false, "failing weakCompareAndSetAcquire double");
+                ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 1.0d, "failing weakCompareAndSetAcquire double value");
+                ValueAssertions.assertValueEquals(x, 1.0d, "failing weakCompareAndSetAcquire double value");
             }
 
             {
@@ -711,16 +711,16 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
                     success = (boolean) mh.invokeExact(array, i, 1.0d, 2.0d);
                     if (!success) weakDelay();
                 }
-                assertEquals(success, true, "success weakCompareAndSetRelease double");
+                ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 2.0d, "success weakCompareAndSetRelease double");
+                ValueAssertions.assertValueEquals(x, 2.0d, "success weakCompareAndSetRelease double");
             }
 
             {
                 boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET_ACQUIRE).invokeExact(array, i, 1.0d, 3.0d);
-                assertEquals(success, false, "failing weakCompareAndSetAcquire double");
+                ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 2.0d, "failing weakCompareAndSetAcquire double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "failing weakCompareAndSetAcquire double value");
             }
 
             {
@@ -730,16 +730,16 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
                     success = (boolean) mh.invokeExact(array, i, 2.0d, 1.0d);
                     if (!success) weakDelay();
                 }
-                assertEquals(success, true, "success weakCompareAndSet double");
+                ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 1.0d, "success weakCompareAndSet double");
+                ValueAssertions.assertValueEquals(x, 1.0d, "success weakCompareAndSet double");
             }
 
             {
                 boolean success = (boolean) hs.get(TestAccessMode.WEAK_COMPARE_AND_SET).invokeExact(array, i, 2.0d, 3.0d);
-                assertEquals(success, false, "failing weakCompareAndSet double");
+                ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 1.0d, "failing weakCompareAndSet double value");
+                ValueAssertions.assertValueEquals(x, 1.0d, "failing weakCompareAndSet double value");
             }
 
             // Compare set and get
@@ -747,27 +747,27 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
                 hs.get(TestAccessMode.SET).invokeExact(array, i, 1.0d);
 
                 double o = (double) hs.get(TestAccessMode.GET_AND_SET).invokeExact(array, i, 2.0d);
-                assertEquals(o, 1.0d, "getAndSet double");
+                ValueAssertions.assertValueEquals(o, 1.0d, "getAndSet double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 2.0d, "getAndSet double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "getAndSet double value");
             }
 
             {
                 hs.get(TestAccessMode.SET).invokeExact(array, i, 1.0d);
 
                 double o = (double) hs.get(TestAccessMode.GET_AND_SET_ACQUIRE).invokeExact(array, i, 2.0d);
-                assertEquals(o, 1.0d, "getAndSetAcquire double");
+                ValueAssertions.assertValueEquals(o, 1.0d, "getAndSetAcquire double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 2.0d, "getAndSetAcquire double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "getAndSetAcquire double value");
             }
 
             {
                 hs.get(TestAccessMode.SET).invokeExact(array, i, 1.0d);
 
                 double o = (double) hs.get(TestAccessMode.GET_AND_SET_RELEASE).invokeExact(array, i, 2.0d);
-                assertEquals(o, 1.0d, "getAndSetRelease double");
+                ValueAssertions.assertValueEquals(o, 1.0d, "getAndSetRelease double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, 2.0d, "getAndSetRelease double value");
+                ValueAssertions.assertValueEquals(x, 2.0d, "getAndSetRelease double value");
             }
 
             // get and add, add and get
@@ -775,27 +775,27 @@ public class VarHandleTestMethodHandleAccessDouble extends VarHandleBaseTest {
                 hs.get(TestAccessMode.SET).invokeExact(array, i, 1.0d);
 
                 double o = (double) hs.get(TestAccessMode.GET_AND_ADD).invokeExact(array, i, 2.0d);
-                assertEquals(o, 1.0d, "getAndAdd double");
+                ValueAssertions.assertValueEquals(o, 1.0d, "getAndAdd double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, (double)(1.0d + 2.0d), "getAndAdd double value");
+                ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAdd double value");
             }
 
             {
                 hs.get(TestAccessMode.SET).invokeExact(array, i, 1.0d);
 
                 double o = (double) hs.get(TestAccessMode.GET_AND_ADD_ACQUIRE).invokeExact(array, i, 2.0d);
-                assertEquals(o, 1.0d, "getAndAddAcquire double");
+                ValueAssertions.assertValueEquals(o, 1.0d, "getAndAddAcquire double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, (double)(1.0d + 2.0d), "getAndAddAcquire double value");
+                ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAddAcquire double value");
             }
 
             {
                 hs.get(TestAccessMode.SET).invokeExact(array, i, 1.0d);
 
                 double o = (double) hs.get(TestAccessMode.GET_AND_ADD_RELEASE).invokeExact(array, i, 2.0d);
-                assertEquals(o, 1.0d, "getAndAddRelease double");
+                ValueAssertions.assertValueEquals(o, 1.0d, "getAndAddRelease double");
                 double x = (double) hs.get(TestAccessMode.GET).invokeExact(array, i);
-                assertEquals(x, (double)(1.0d + 2.0d), "getAndAddRelease double value");
+                ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAddRelease double value");
             }
 
         }

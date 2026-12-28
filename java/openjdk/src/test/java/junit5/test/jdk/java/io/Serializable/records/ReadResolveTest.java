@@ -28,6 +28,7 @@
  * @run testng ReadResolveTest
  */
 
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -39,7 +40,6 @@ import java.io.Serializable;
 
 import static java.lang.String.format;
 import static java.lang.System.out;
-import static org.testng.Assert.assertEquals;
 
 /**
  * Tests records being used as a serial proxy.
@@ -111,7 +111,7 @@ public class ReadResolveTest {
         out.println("serializing : " + objectToSerialize);
         Object deserializedObj = serializeDeserialize(objectToSerialize);
         out.println("deserialized: " + deserializedObj);
-        assertEquals(deserializedObj, objectToSerialize);
+        ValueAssertions.assertValueEquals(deserializedObj, objectToSerialize);
     }
 
     // -- null replacement
@@ -130,7 +130,7 @@ public class ReadResolveTest {
         out.println("serializing : " + objectToSerialize);
         Object deserializedObj = serializeDeserialize(objectToSerialize);
         out.println("deserialized: " + deserializedObj);
-        assertEquals(deserializedObj, null);
+        ValueAssertions.assertValueEquals(deserializedObj, null);
     }
 
     // --- infra

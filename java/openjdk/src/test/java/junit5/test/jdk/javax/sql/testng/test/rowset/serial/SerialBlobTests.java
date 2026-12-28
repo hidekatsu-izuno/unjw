@@ -22,12 +22,13 @@
  */
 package test.rowset.serial;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Arrays;
 import javax.sql.rowset.serial.SerialBlob;
 import javax.sql.rowset.serial.SerialException;
-import static org.testng.Assert.*;
 
 import util.BaseTest;
 import util.StubBlob;
@@ -52,7 +53,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test01() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(new StubBlob());
             sb.free();
             sb.getBinaryStream();
@@ -65,7 +66,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test02() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(new StubBlob());
             sb.free();
             sb.getBinaryStream(1, 5);
@@ -78,7 +79,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test03() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(new StubBlob());
             sb.free();
             sb.getBytes(1, 1);
@@ -91,7 +92,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test04() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(new StubBlob());
             sb.free();
             sb.length();
@@ -104,7 +105,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test05() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(new StubBlob());
             sb.free();
             sb.position(new byte[5], 1);
@@ -117,7 +118,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test06() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(new StubBlob());
             sb.free();
             sb.position(new StubBlob(), 1);
@@ -130,7 +131,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test07() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(new StubBlob());
             sb.free();
             sb.setBinaryStream(5);
@@ -143,7 +144,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test08() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(new StubBlob());
             sb.free();
             sb.setBytes(1, new byte[5]);
@@ -156,7 +157,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test09() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(new StubBlob());
             sb.free();
             sb.setBytes(1, new byte[10], 0, 5);
@@ -169,7 +170,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test10() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(new StubBlob());
             sb.free();
             sb.truncate(1);
@@ -186,7 +187,7 @@ public class SerialBlobTests extends BaseTest {
         InputStream is = sb.getBinaryStream(1, 3);
         for (byte b : expected) {
             byte val = (byte) is.read();
-            assertTrue(b == val, val + " does not match " + b);
+            Assertions.assertTrue(b == val, val + " does not match " + b);
         }
     }
 
@@ -195,7 +196,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test12() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(bytes);
             InputStream is = sb.getBinaryStream(-1, 3);
         });
@@ -206,7 +207,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test13() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(bytes);
             InputStream is = sb.getBinaryStream(0, 3);
         });
@@ -218,7 +219,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test14() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(bytes);
             InputStream is = sb.getBinaryStream(0, 3);
         });
@@ -229,7 +230,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test15() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(bytes);
             InputStream is = sb.getBinaryStream(1, 0);
         });
@@ -240,7 +241,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test16() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(bytes);
             InputStream is = sb.getBinaryStream(1, 6);
         });
@@ -251,7 +252,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test17() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(bytes);
             InputStream is = sb.getBinaryStream(bytes.length + 2, 6);
         });
@@ -264,7 +265,7 @@ public class SerialBlobTests extends BaseTest {
     public void test18() throws Exception {
         SerialBlob sb = new SerialBlob(bytes);
         SerialBlob sb2 = (SerialBlob) sb.clone();
-        assertTrue(
+        Assertions.assertTrue(
                 Arrays.equals(sb.getBytes(1, (int) sb.length()),
                         sb2.getBytes(1, (int) sb2.length())),
                 "arrays do not match ");
@@ -275,7 +276,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test19() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(bytes);
             sb.free();
             SerialBlob sb2 = (SerialBlob) sb.clone();
@@ -291,7 +292,7 @@ public class SerialBlobTests extends BaseTest {
     public void test20() throws Exception {
         SerialBlob sb = new SerialBlob(bytes);
         SerialBlob sb2 = serializeDeserializeObject(sb);
-        assertTrue(sb.equals(sb2), "SerialBlob not equal");
+        Assertions.assertTrue(sb.equals(sb2), "SerialBlob not equal");
     }
 
     /*
@@ -300,7 +301,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test21() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialBlob sb = new SerialBlob(bytes);
             sb.setBinaryStream(3);
         });
@@ -317,8 +318,8 @@ public class SerialBlobTests extends BaseTest {
         byte[] expected = new byte[]{1, 7, 8, 9, 5};
         SerialBlob sb = new SerialBlob(bytes);
         int written = sb.setBytes(2, diff);
-        assertEquals(written, diff.length);
-        assertTrue(
+        ValueAssertions.assertValueEquals(written, diff.length);
+        Assertions.assertTrue(
                 Arrays.equals(sb.getBytes(1, (int) sb.length()),
                         expected),
                 "arrays do not match ");
@@ -336,8 +337,8 @@ public class SerialBlobTests extends BaseTest {
         byte[] expected = new byte[]{1, 8, 9, 0, 5};
         SerialBlob sb = new SerialBlob(bytes);
         int written = sb.setBytes(2, diff, 1, bytesToWrite);
-        assertEquals(written, bytesToWrite);
-        assertTrue(
+        ValueAssertions.assertValueEquals(written, bytesToWrite);
+        Assertions.assertTrue(
                 Arrays.equals(sb.getBytes(1, (int) sb.length()),
                         expected),
                 "arrays do not match ");
@@ -351,10 +352,10 @@ public class SerialBlobTests extends BaseTest {
     public void test24() throws Exception {
         SerialBlob sb = new SerialBlob(bytes);
         sb.truncate(0);
-        assertTrue(sb.length() == 0);
+        Assertions.assertTrue(sb.length() == 0);
         sb = new SerialBlob(bytes);
         sb.truncate(3);
-        assertTrue(sb.length() == 3);
+        Assertions.assertTrue(sb.length() == 3);
     }
 
     /*
@@ -367,7 +368,7 @@ public class SerialBlobTests extends BaseTest {
         InputStream is = sb.getBinaryStream();
         for (byte b : expected) {
             byte val = (byte) is.read();
-            assertTrue(b == val, val + " does not match " + b);
+            Assertions.assertTrue(b == val, val + " does not match " + b);
         }
     }
 
@@ -378,7 +379,7 @@ public class SerialBlobTests extends BaseTest {
     public void test26() throws Exception {
         SerialBlob sb = new SerialBlob(new StubBlob());
         OutputStream os = sb.setBinaryStream(0);
-        assertTrue(os != null);
+        Assertions.assertTrue(os != null);
     }
 
     /*
@@ -391,7 +392,7 @@ public class SerialBlobTests extends BaseTest {
         byte[] pattern = new byte[]{3, 4};
         SerialBlob sb = new SerialBlob(bytes);
         long pos = sb.position(pattern, 1);
-        assertEquals(pos, expectedPos);
+        ValueAssertions.assertValueEquals(pos, expectedPos);
     }
 
     /*
@@ -404,7 +405,7 @@ public class SerialBlobTests extends BaseTest {
         byte[] pattern = new byte[]{3, 4, 5};
         SerialBlob sb = new SerialBlob(bytes);
         long pos = sb.position(pattern, 2);
-        assertEquals(pos, expectedPos);
+        ValueAssertions.assertValueEquals(pos, expectedPos);
     }
 
     /*
@@ -417,7 +418,7 @@ public class SerialBlobTests extends BaseTest {
         byte[] pattern = new byte[]{4, 6};
         SerialBlob sb = new SerialBlob(new StubBlob());
         long pos = sb.position(pattern, 1);
-        assertEquals(pos, expectedPos);
+        ValueAssertions.assertValueEquals(pos, expectedPos);
     }
 
     /*
@@ -430,7 +431,7 @@ public class SerialBlobTests extends BaseTest {
         byte[] pattern = new byte[]{6, 8};
         SerialBlob sb = new SerialBlob(new StubBlob());
         long pos = sb.position(pattern, 2);
-        assertEquals(pos, expectedPos);
+        ValueAssertions.assertValueEquals(pos, expectedPos);
     }
 
     /*
@@ -447,8 +448,8 @@ public class SerialBlobTests extends BaseTest {
         byte[] expected = new byte[]{1, 2, 3, 4, 7};
         SerialBlob sb = new SerialBlob(bytes);
         int written = sb.setBytes(writePos, diff, 0, bytesToWrite);
-        assertEquals(written, bytesToWrite);
-        assertEquals(sb.getBytes(1, (int) sb.length()), expected);
+        ValueAssertions.assertValueEquals(written, bytesToWrite);
+        ValueAssertions.assertValueEquals(sb.getBytes(1, (int) sb.length()), expected);
     }
 
     /*
@@ -464,8 +465,8 @@ public class SerialBlobTests extends BaseTest {
         byte[] expected = new byte[]{1, 2, 3, 4, 8, 9};
         SerialBlob sb = new SerialBlob(bytes);
         int written = sb.setBytes(writePos, diff, 1, bytesToWrite);
-        assertEquals(written, bytesToWrite);
-        assertEquals(sb.getBytes(1, (int) sb.length()), expected);
+        ValueAssertions.assertValueEquals(written, bytesToWrite);
+        ValueAssertions.assertValueEquals(sb.getBytes(1, (int) sb.length()), expected);
     }
 
     /*
@@ -481,8 +482,8 @@ public class SerialBlobTests extends BaseTest {
         byte[] expected = new byte[]{1, 2, 3, 4, 5, 8, 9, 0};
         SerialBlob sb = new SerialBlob(bytes);
         int written = sb.setBytes(writePos, diff, 1, bytesToWrite);
-        assertEquals(written, bytesToWrite);
-        assertEquals(sb.getBytes(1, (int) sb.length()), expected);
+        ValueAssertions.assertValueEquals(written, bytesToWrite);
+        ValueAssertions.assertValueEquals(sb.getBytes(1, (int) sb.length()), expected);
     }
 
     /*
@@ -490,7 +491,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test34() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             int length = -1;
             SerialBlob sb = new SerialBlob(bytes);
             int written = sb.setBytes(1, new byte[]{1}, 1, length);
@@ -503,7 +504,7 @@ public class SerialBlobTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test35() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             int offset = 1;
             int length = Integer.MAX_VALUE;
             SerialBlob sb = new SerialBlob(bytes);

@@ -59,9 +59,9 @@
  */
 package test.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.*;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 import java.text.ParsePosition;
 import java.time.DateTimeException;
@@ -93,7 +93,7 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_print_emptyCalendrical() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             getFormatter(NANO_OF_SECOND, 0, 9, true).formatTo(EMPTY_DTA, buf);
         });
     }
@@ -114,7 +114,7 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_oob_nanos")
     public void test_print_oob_nanos(long value) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             getFormatter(NANO_OF_SECOND, 0, 9, true).formatTo(new MockFieldValue(NANO_OF_SECOND, value), buf);
         });
     }
@@ -135,7 +135,7 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_oob_micros")
     public void test_print_oob_micros(long value) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             getFormatter(MICRO_OF_SECOND, 0, 9, true).formatTo(new MockFieldValue(MICRO_OF_SECOND, value), buf);
         });
     }
@@ -144,14 +144,14 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
     public void test_print_append() throws Exception {
         buf.append("EXISTING");
         getFormatter(NANO_OF_SECOND, 0, 9, true).formatTo(LocalTime.of(12, 30, 40, 3), buf);
-        assertEquals(buf.toString(), "EXISTING.000000003");
+        ValueAssertions.assertValueEquals(buf.toString(), "EXISTING.000000003");
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_append_micros() throws Exception {
         buf.append("EXISTING");
         getFormatter(MICRO_OF_SECOND, 0, 6, true).formatTo(LocalTime.of(12, 30, 40, 3000), buf);
-        assertEquals(buf.toString(), "EXISTING.000003");
+        ValueAssertions.assertValueEquals(buf.toString(), "EXISTING.000003");
     }
 
     //-----------------------------------------------------------------------
@@ -282,9 +282,9 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
     public void test_print_nanos(int minWidth, int maxWidth, int value, String result) throws Exception {
         getFormatter(NANO_OF_SECOND,  minWidth, maxWidth, true).formatTo(new MockFieldValue(NANO_OF_SECOND, value), buf);
         if (result == null) {
-            fail("Expected exception");
+            Assertions.fail("Expected exception");
         }
-        assertEquals(buf.toString(), result);
+        ValueAssertions.assertValueEquals(buf.toString(), result);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -292,9 +292,9 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
     public void test_print_nanos_noDecimalPoint(int minWidth, int maxWidth, int value, String result) throws Exception {
         getFormatter(NANO_OF_SECOND,  minWidth, maxWidth, false).formatTo(new MockFieldValue(NANO_OF_SECOND, value), buf);
         if (result == null) {
-            fail("Expected exception");
+            Assertions.fail("Expected exception");
         }
-        assertEquals(buf.toString(), (result.startsWith(".") ? result.substring(1) : result));
+        ValueAssertions.assertValueEquals(buf.toString(), (result.startsWith(".") ? result.substring(1) : result));
     }
 
     //-----------------------------------------------------------------------
@@ -360,9 +360,9 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
     public void test_print_micros(int minWidth, int maxWidth, int value, String result) throws Exception {
         getFormatter(MICRO_OF_SECOND,  minWidth, maxWidth, true).formatTo(new MockFieldValue(MICRO_OF_SECOND, value), buf);
         if (result == null) {
-            fail("Expected exception");
+            Assertions.fail("Expected exception");
         }
-        assertEquals(buf.toString(), result);
+        ValueAssertions.assertValueEquals(buf.toString(), result);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -370,9 +370,9 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
     public void test_print_micros_noDecimalPoint(int minWidth, int maxWidth, int value, String result) throws Exception {
         getFormatter(MICRO_OF_SECOND,  minWidth, maxWidth, false).formatTo(new MockFieldValue(MICRO_OF_SECOND, value), buf);
         if (result == null) {
-            fail("Expected exception");
+            Assertions.fail("Expected exception");
         }
-        assertEquals(buf.toString(), (result.startsWith(".") ? result.substring(1) : result));
+        ValueAssertions.assertValueEquals(buf.toString(), (result.startsWith(".") ? result.substring(1) : result));
     }
 
     //-----------------------------------------------------------------------
@@ -404,9 +404,9 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
     public void test_print_seconds(int minWidth, int maxWidth, int value, String result) throws Exception {
         getFormatter(SECOND_OF_MINUTE, minWidth, maxWidth, true).formatTo(new MockFieldValue(SECOND_OF_MINUTE, value), buf);
         if (result == null) {
-            fail("Expected exception");
+            Assertions.fail("Expected exception");
         }
-        assertEquals(buf.toString(), result);
+        ValueAssertions.assertValueEquals(buf.toString(), result);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -414,9 +414,9 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
     public void test_print_seconds_noDecimalPoint(int minWidth, int maxWidth, int value, String result) throws Exception {
         getFormatter(SECOND_OF_MINUTE, minWidth, maxWidth, false).formatTo(new MockFieldValue(SECOND_OF_MINUTE, value), buf);
         if (result == null) {
-            fail("Expected exception");
+            Assertions.fail("Expected exception");
         }
-        assertEquals(buf.toString(), (result.startsWith(".") ? result.substring(1) : result));
+        ValueAssertions.assertValueEquals(buf.toString(), (result.startsWith(".") ? result.substring(1) : result));
     }
 
     //-----------------------------------------------------------------------
@@ -428,7 +428,7 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
         ParsePosition pos = new ParsePosition(0);
         int expectedValue = fixParsedValue(maxWidth, value);
         TemporalAccessor parsed = getFormatter(NANO_OF_SECOND, minWidth, maxWidth, true).parseUnresolved(result, pos);
-        assertEquals(pos.getIndex(), result.length());
+        ValueAssertions.assertValueEquals(pos.getIndex(), result.length());
         assertParsed(parsed, NANO_OF_SECOND, value == 0 && minWidth == 0 ? null : (long) expectedValue);
     }
 
@@ -437,7 +437,7 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
     public void test_reverseParse_noDecimalPoint(int minWidth, int maxWidth, int value, String result) throws Exception {
         ParsePosition pos = new ParsePosition((result.startsWith(".") ? 1 : 0));
         TemporalAccessor parsed = getFormatter(NANO_OF_SECOND, minWidth, maxWidth, false).parseUnresolved(result, pos);
-        assertEquals(pos.getIndex(), result.length());
+        ValueAssertions.assertValueEquals(pos.getIndex(), result.length());
         int expectedValue = fixParsedValue(maxWidth, value);
         assertParsed(parsed, NANO_OF_SECOND, value == 0 && minWidth == 0 ? null : (long) expectedValue);
     }
@@ -448,7 +448,7 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
         ParsePosition pos = new ParsePosition(0);
         int expectedValue = fixParsedValue(maxWidth, value);
         TemporalAccessor parsed = getFormatter(NANO_OF_SECOND, minWidth, maxWidth, true).parseUnresolved(result + " ", pos);
-        assertEquals(pos.getIndex(), result.length());
+        ValueAssertions.assertValueEquals(pos.getIndex(), result.length());
         assertParsed(parsed, NANO_OF_SECOND, value == 0 && minWidth == 0 ? null : (long) expectedValue);
     }
 
@@ -467,7 +467,7 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
         ParsePosition pos = new ParsePosition(1);
         int expectedValue = fixParsedValue(maxWidth, value);
         TemporalAccessor parsed = getFormatter(NANO_OF_SECOND, minWidth, maxWidth, true).parseUnresolved(" " + result, pos);
-        assertEquals(pos.getIndex(), result.length() + 1);
+        ValueAssertions.assertValueEquals(pos.getIndex(), result.length() + 1);
         assertParsed(parsed, NANO_OF_SECOND, value == 0 && minWidth == 0 ? null : (long) expectedValue);
     }
 
@@ -484,16 +484,16 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
     public void test_reverseParse_seconds(int minWidth, int maxWidth, int value, String result) throws Exception {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter(SECOND_OF_MINUTE, minWidth, maxWidth, true).parseUnresolved(result, pos);
-        assertEquals(pos.getIndex(), result.length());
+        ValueAssertions.assertValueEquals(pos.getIndex(), result.length());
         assertParsed(parsed, SECOND_OF_MINUTE, value == 0 && minWidth == 0 ? null : (long) value);
     }
 
     private void assertParsed(TemporalAccessor parsed, TemporalField field, Long value) {
         if (value == null) {
-            assertEquals(parsed.isSupported(field), false);
+            ValueAssertions.assertValueEquals(parsed.isSupported(field), false);
         } else {
-            assertEquals(parsed.isSupported(field), true);
-            assertEquals(parsed.getLong(field), (long) value);
+            ValueAssertions.assertValueEquals(parsed.isSupported(field), true);
+            ValueAssertions.assertValueEquals(parsed.getLong(field), (long) value);
         }
     }
 
@@ -516,8 +516,8 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
     public void test_parse_nothing(TemporalField field, int min, int max, boolean decimalPoint, String text, int pos, int expected) {
         ParsePosition ppos = new ParsePosition(pos);
         TemporalAccessor parsed = getFormatter(field, min, max, decimalPoint).parseUnresolved(text, ppos);
-        assertEquals(ppos.getErrorIndex(), expected);
-        assertEquals(parsed, null);
+        ValueAssertions.assertValueEquals(ppos.getErrorIndex(), expected);
+        ValueAssertions.assertValueEquals(parsed, null);
     }
 
     
@@ -532,7 +532,7 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_parseMinWidth")
     public void test_parse_minWidth(TemporalField field, int min, int max, boolean decimalPoint, String text) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             builder
                 .appendFraction(field, min, max, decimalPoint)
                 .appendLiteral("x")
@@ -544,12 +544,12 @@ public class TestFractionPrinterParser extends AbstractTestPrinterParser {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_toString() throws Exception {
-        assertEquals(getFormatter(NANO_OF_SECOND, 3, 6, true).toString(), "Fraction(NanoOfSecond,3,6,DecimalPoint)");
+        ValueAssertions.assertValueEquals(getFormatter(NANO_OF_SECOND, 3, 6, true).toString(), "Fraction(NanoOfSecond,3,6,DecimalPoint)");
     }
 
     @org.junit.jupiter.api.Test
     public void test_toString_noDecimalPoint() throws Exception {
-        assertEquals(getFormatter(NANO_OF_SECOND, 3, 6, false).toString(), "Fraction(NanoOfSecond,3,6)");
+        ValueAssertions.assertValueEquals(getFormatter(NANO_OF_SECOND, 3, 6, false).toString(), "Fraction(NanoOfSecond,3,6)");
     }
 
 }

@@ -59,6 +59,8 @@
  */
 package test.java.time.temporal;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH;
 import static java.time.temporal.ChronoField.ALIGNED_DAY_OF_WEEK_IN_YEAR;
 import static java.time.temporal.ChronoField.ALIGNED_WEEK_OF_MONTH;
@@ -70,8 +72,6 @@ import static java.time.temporal.ChronoField.EPOCH_DAY;
 import static java.time.temporal.ChronoField.MONTH_OF_YEAR;
 import static java.time.temporal.ChronoField.PROLEPTIC_MONTH;
 import static java.time.temporal.ChronoField.YEAR;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -151,11 +151,11 @@ public class TestDateTimeBuilderCombinations {
         TemporalAccessor parsed = dtfb.toFormatter().parse(str);
         if (query == LocalDate.class) {
             if (expectedVal != null) {
-                assertEquals(parsed.query(LocalDate::from), expectedVal);
+                ValueAssertions.assertValueEquals(parsed.query(LocalDate::from), expectedVal);
             } else {
                 try {
                     parsed.query(LocalDate::from);
-                    fail();
+                    Assertions.fail();
                 } catch (DateTimeException ex) {
                     // expected
                 }
@@ -205,9 +205,9 @@ public class TestDateTimeBuilderCombinations {
         String str = value1.toString();
         TemporalAccessor temporal = f.parse(str);
         if (expectedVal != null) {
-            assertEquals(temporal.getLong(expectedField), expectedVal.longValue());
+            ValueAssertions.assertValueEquals(temporal.getLong(expectedField), expectedVal.longValue());
         } else {
-            assertEquals(temporal.isSupported(expectedField), false);
+            ValueAssertions.assertValueEquals(temporal.isSupported(expectedField), false);
         }
     }
 

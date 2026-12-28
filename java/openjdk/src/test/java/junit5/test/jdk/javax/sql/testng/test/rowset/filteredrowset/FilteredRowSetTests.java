@@ -22,13 +22,12 @@
  */
 package test.rowset.filteredrowset;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.sql.SQLException;
 import javax.sql.RowSet;
 import javax.sql.rowset.FilteredRowSet;
 import javax.sql.rowset.Predicate;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertTrue;
 
 
 
@@ -57,7 +56,7 @@ public class FilteredRowSetTests extends CommonWebRowSetTests {
      */
     @org.junit.jupiter.api.Test
     public void FilteredRowSetTest0000() throws SQLException {
-        assertNull(frs.getFilter());
+        Assertions.assertNull(frs.getFilter());
     }
 
     /*
@@ -68,9 +67,9 @@ public class FilteredRowSetTests extends CommonWebRowSetTests {
     public void FilteredRowSetTest0001() throws SQLException {
         Predicate p = new PrimaryKeyFilter(0, 100030, 1);
         frs.setFilter(p);
-        assertTrue(frs.getFilter().equals(p));
+        Assertions.assertTrue(frs.getFilter().equals(p));
         frs.setFilter(null);
-        assertNull(frs.getFilter());
+        Assertions.assertNull(frs.getFilter());
     }
 
     /*
@@ -83,7 +82,7 @@ public class FilteredRowSetTests extends CommonWebRowSetTests {
             10023, 10040, 10042, 10024, 10039, 10041, 10035, 10037, 10034
         };
         frs.setFilter(new PrimaryKeyFilter(10000, 10999, 1));
-        assertEquals(getPrimaryKeys(frs), expectedKeys);
+        ValueAssertions.assertValueEquals(getPrimaryKeys(frs), expectedKeys);
     }
 
     /*
@@ -96,7 +95,7 @@ public class FilteredRowSetTests extends CommonWebRowSetTests {
             10023, 10040, 10042, 10024, 10039, 10041, 10035, 10037, 10034
         };
         frs.setFilter(new PrimaryKeyFilter(10000, 10999, "STORE_ID"));
-        assertEquals(getPrimaryKeys(frs), expectedKeys);
+        ValueAssertions.assertValueEquals(getPrimaryKeys(frs), expectedKeys);
 
     }
 
@@ -111,7 +110,7 @@ public class FilteredRowSetTests extends CommonWebRowSetTests {
         };
         String[] cityArray = {"SF", "LA"};
         frs.setFilter(new CityFilter(cityArray, 2));
-        assertEquals(getPrimaryKeys(frs), expectedKeys);
+        ValueAssertions.assertValueEquals(getPrimaryKeys(frs), expectedKeys);
     }
 
     /*
@@ -125,7 +124,7 @@ public class FilteredRowSetTests extends CommonWebRowSetTests {
         };
         String[] cityArray = {"SF", "LA"};
         frs.setFilter(new CityFilter(cityArray, "CITY"));
-        assertEquals(getPrimaryKeys(frs), expectedKeys);
+        ValueAssertions.assertValueEquals(getPrimaryKeys(frs), expectedKeys);
     }
 
 

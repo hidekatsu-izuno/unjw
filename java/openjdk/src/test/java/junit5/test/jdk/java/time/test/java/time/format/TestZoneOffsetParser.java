@@ -59,9 +59,9 @@
  */
 package test.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.OFFSET_SECONDS;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 import java.text.ParsePosition;
 import java.time.ZoneOffset;
@@ -92,7 +92,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
         try {
             getFormatter(pattern, noOffsetText).parseUnresolved(text, new ParsePosition(pos));
         } catch (RuntimeException ex) {
-            assertTrue(expected.isInstance(ex));
+            Assertions.assertTrue(expected.isInstance(ex));
         }
     }
 
@@ -101,7 +101,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_exactMatch_UTC() throws Exception {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter("+HH:MM:ss", "Z").parseUnresolved("Z", pos);
-        assertEquals(pos.getIndex(), 1);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 1);
         assertParsed(parsed, ZoneOffset.UTC);
     }
 
@@ -109,7 +109,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_startStringMatch_UTC() throws Exception {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter("+HH:MM:ss", "Z").parseUnresolved("ZOTHER", pos);
-        assertEquals(pos.getIndex(), 1);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 1);
         assertParsed(parsed, ZoneOffset.UTC);
     }
 
@@ -117,7 +117,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_midStringMatch_UTC() throws Exception {
         ParsePosition pos = new ParsePosition(5);
         TemporalAccessor parsed = getFormatter("+HH:MM:ss", "Z").parseUnresolved("OTHERZOTHER", pos);
-        assertEquals(pos.getIndex(), 6);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 6);
         assertParsed(parsed, ZoneOffset.UTC);
     }
 
@@ -125,7 +125,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_endStringMatch_UTC() throws Exception {
         ParsePosition pos = new ParsePosition(5);
         TemporalAccessor parsed = getFormatter("+HH:MM:ss", "Z").parseUnresolved("OTHERZ", pos);
-        assertEquals(pos.getIndex(), 6);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 6);
         assertParsed(parsed, ZoneOffset.UTC);
     }
 
@@ -134,7 +134,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_exactMatch_UTC_EmptyUTC() throws Exception {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter("+HH:MM:ss", "").parseUnresolved("", pos);
-        assertEquals(pos.getIndex(), 0);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 0);
         assertParsed(parsed, ZoneOffset.UTC);
     }
 
@@ -142,7 +142,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_startStringMatch_UTC_EmptyUTC() throws Exception {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter("+HH:MM:ss", "").parseUnresolved("OTHER", pos);
-        assertEquals(pos.getIndex(), 0);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 0);
         assertParsed(parsed, ZoneOffset.UTC);
     }
 
@@ -150,7 +150,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_midStringMatch_UTC_EmptyUTC() throws Exception {
         ParsePosition pos = new ParsePosition(5);
         TemporalAccessor parsed = getFormatter("+HH:MM:ss", "").parseUnresolved("OTHEROTHER", pos);
-        assertEquals(pos.getIndex(), 5);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 5);
         assertParsed(parsed, ZoneOffset.UTC);
     }
 
@@ -158,7 +158,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_endStringMatch_UTC_EmptyUTC() throws Exception {
         ParsePosition pos = new ParsePosition(5);
         TemporalAccessor parsed = getFormatter("+HH:MM:ss", "").parseUnresolved("OTHER", pos);
-        assertEquals(pos.getIndex(), 5);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 5);
         assertParsed(parsed, ZoneOffset.UTC);
     }
 
@@ -243,7 +243,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_exactMatch(String pattern, String parse, ZoneOffset expected) throws Exception {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter(pattern, "Z").parseUnresolved(parse, pos);
-        assertEquals(pos.getIndex(), parse.length());
+        ValueAssertions.assertValueEquals(pos.getIndex(), parse.length());
         assertParsed(parsed, expected);
     }
 
@@ -252,7 +252,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_startStringMatch(String pattern, String parse, ZoneOffset expected) throws Exception {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter(pattern, "Z").parseUnresolved(parse + ":OTHER", pos);
-        assertEquals(pos.getIndex(), parse.length());
+        ValueAssertions.assertValueEquals(pos.getIndex(), parse.length());
         assertParsed(parsed, expected);
     }
 
@@ -261,7 +261,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_midStringMatch(String pattern, String parse, ZoneOffset expected) throws Exception {
         ParsePosition pos = new ParsePosition(5);
         TemporalAccessor parsed = getFormatter(pattern, "Z").parseUnresolved("OTHER" + parse + ":OTHER", pos);
-        assertEquals(pos.getIndex(), parse.length() + 5);
+        ValueAssertions.assertValueEquals(pos.getIndex(), parse.length() + 5);
         assertParsed(parsed, expected);
     }
 
@@ -270,7 +270,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_endStringMatch(String pattern, String parse, ZoneOffset expected) throws Exception {
         ParsePosition pos = new ParsePosition(5);
         TemporalAccessor parsed = getFormatter(pattern, "Z").parseUnresolved("OTHER" + parse, pos);
-        assertEquals(pos.getIndex(), parse.length() + 5);
+        ValueAssertions.assertValueEquals(pos.getIndex(), parse.length() + 5);
         assertParsed(parsed, expected);
     }
 
@@ -279,7 +279,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_exactMatch_EmptyUTC(String pattern, String parse, ZoneOffset expected) throws Exception {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter(pattern, "").parseUnresolved(parse, pos);
-        assertEquals(pos.getIndex(), parse.length());
+        ValueAssertions.assertValueEquals(pos.getIndex(), parse.length());
         assertParsed(parsed, expected);
     }
 
@@ -288,7 +288,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_startStringMatch_EmptyUTC(String pattern, String parse, ZoneOffset expected) throws Exception {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter(pattern, "").parseUnresolved(parse + ":OTHER", pos);
-        assertEquals(pos.getIndex(), parse.length());
+        ValueAssertions.assertValueEquals(pos.getIndex(), parse.length());
         assertParsed(parsed, expected);
     }
 
@@ -297,7 +297,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_midStringMatch_EmptyUTC(String pattern, String parse, ZoneOffset expected) throws Exception {
         ParsePosition pos = new ParsePosition(5);
         TemporalAccessor parsed = getFormatter(pattern, "").parseUnresolved("OTHER" + parse + ":OTHER", pos);
-        assertEquals(pos.getIndex(), parse.length() + 5);
+        ValueAssertions.assertValueEquals(pos.getIndex(), parse.length() + 5);
         assertParsed(parsed, expected);
     }
 
@@ -306,7 +306,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_endStringMatch_EmptyUTC(String pattern, String parse, ZoneOffset expected) throws Exception {
         ParsePosition pos = new ParsePosition(5);
         TemporalAccessor parsed = getFormatter(pattern, "").parseUnresolved("OTHER" + parse, pos);
-        assertEquals(pos.getIndex(), parse.length() + 5);
+        ValueAssertions.assertValueEquals(pos.getIndex(), parse.length() + 5);
         assertParsed(parsed, expected);
     }
 
@@ -342,8 +342,8 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_bigOffsets(String pattern, String parse, long offsetSecs) throws Exception {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter(pattern, "").parseUnresolved(parse, pos);
-        assertEquals(pos.getIndex(), parse.length());
-        assertEquals(parsed.getLong(OFFSET_SECONDS), offsetSecs);
+        ValueAssertions.assertValueEquals(pos.getIndex(), parse.length());
+        ValueAssertions.assertValueEquals(parsed.getLong(OFFSET_SECONDS), offsetSecs);
     }
 
     //-----------------------------------------------------------------------
@@ -414,8 +414,8 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
     public void test_parse_invalid(String pattern, String parse, int expectedPosition) throws Exception {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter(pattern, "Z").parseUnresolved(parse, pos);
-        assertEquals(pos.getErrorIndex(), expectedPosition);
-        assertEquals(parsed, null);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), expectedPosition);
+        ValueAssertions.assertValueEquals(parsed, null);
     }
 
     //-----------------------------------------------------------------------
@@ -426,7 +426,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
         setCaseSensitive(true);
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter("+HH:MM:ss", "Z").parseUnresolved("Z", pos);
-        assertEquals(pos.getIndex(), 1);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 1);
         assertParsed(parsed, ZoneOffset.UTC);
     }
 
@@ -435,8 +435,8 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
         setCaseSensitive(true);
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter("+HH:MM:ss", "Z").parseUnresolved("z", pos);
-        assertEquals(pos.getErrorIndex(), 0);
-        assertEquals(parsed, null);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), 0);
+        ValueAssertions.assertValueEquals(parsed, null);
     }
 
     @org.junit.jupiter.api.Test
@@ -444,7 +444,7 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
         setCaseSensitive(false);
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter("+HH:MM:ss", "Z").parseUnresolved("Z", pos);
-        assertEquals(pos.getIndex(), 1);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 1);
         assertParsed(parsed, ZoneOffset.UTC);
     }
 
@@ -453,16 +453,16 @@ public class TestZoneOffsetParser extends AbstractTestPrinterParser {
         setCaseSensitive(false);
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed = getFormatter("+HH:MM:ss", "Z").parseUnresolved("z", pos);
-        assertEquals(pos.getIndex(), 1);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 1);
         assertParsed(parsed, ZoneOffset.UTC);
     }
 
     private void assertParsed(TemporalAccessor parsed, ZoneOffset expectedOffset) {
         if (expectedOffset == null) {
-            assertEquals(parsed, null);
+            ValueAssertions.assertValueEquals(parsed, null);
         } else {
-            assertEquals(parsed.isSupported(OFFSET_SECONDS), true);
-            assertEquals(parsed.getLong(OFFSET_SECONDS), (long) expectedOffset.getTotalSeconds());
+            ValueAssertions.assertValueEquals(parsed.isSupported(OFFSET_SECONDS), true);
+            ValueAssertions.assertValueEquals(parsed.getLong(OFFSET_SECONDS), (long) expectedOffset.getTotalSeconds());
         }
     }
 

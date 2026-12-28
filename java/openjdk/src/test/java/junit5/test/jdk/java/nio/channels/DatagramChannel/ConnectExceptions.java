@@ -28,6 +28,7 @@
  * @run testng ConnectExceptions
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.*;
 import java.net.*;
 import java.nio.*;
@@ -35,7 +36,6 @@ import java.nio.channels.*;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ConnectExceptions {
@@ -63,7 +63,7 @@ public class ConnectExceptions {
 
     @org.junit.jupiter.api.Test
     public  void unsupportedAddressTypeException() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedAddressTypeException.class, () -> {
+        Assertions.assertThrows(UnsupportedAddressTypeException.class, () -> {
             rcvChannel.connect(sender);
             sndChannel.connect(new SocketAddress() {});
         });
@@ -71,7 +71,7 @@ public class ConnectExceptions {
 
     @org.junit.jupiter.api.Test
     public  void unresolvedAddressException() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(UnresolvedAddressException.class, () -> {
+        Assertions.assertThrows(UnresolvedAddressException.class, () -> {
             String host = TestUtil.UNRESOLVABLE_HOST;
             InetSocketAddress unresolvable = new InetSocketAddress (host, 37);
             sndChannel.connect(unresolvable);
@@ -80,7 +80,7 @@ public class ConnectExceptions {
 
     @org.junit.jupiter.api.Test
     public  void alreadyConnectedException() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(AlreadyConnectedException.class, () -> {
+        Assertions.assertThrows(AlreadyConnectedException.class, () -> {
             sndChannel.connect(receiver);
             InetSocketAddress random = new InetSocketAddress(0);
             sndChannel.connect(random);

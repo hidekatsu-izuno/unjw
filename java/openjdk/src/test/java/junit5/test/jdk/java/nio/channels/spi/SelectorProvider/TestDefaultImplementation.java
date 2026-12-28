@@ -30,14 +30,13 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.net.ProtocolFamily;
 import java.nio.channels.*;
 import java.nio.channels.spi.AbstractSelector;
 import java.nio.channels.spi.SelectorProvider;
 
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertThrows;
 
 public class TestDefaultImplementation {
     static final Class<UnsupportedOperationException> UOE = UnsupportedOperationException.class;
@@ -48,13 +47,13 @@ public class TestDefaultImplementation {
     public void testSelectorProvider() throws IOException {
         CustomSelectorProviderImpl customSpi = new CustomSelectorProviderImpl();
 
-        assertNull(customSpi.inheritedChannel());
+        Assertions.assertNull(customSpi.inheritedChannel());
 
-        assertThrows(NPE, () -> customSpi.openSocketChannel(null));
-        assertThrows(NPE, () -> customSpi.openServerSocketChannel(null));
+        Assertions.assertThrows(NPE, () -> customSpi.openSocketChannel(null));
+        Assertions.assertThrows(NPE, () -> customSpi.openServerSocketChannel(null));
 
-        assertThrows(UOE, () -> customSpi.openSocketChannel(BAD_PF));
-        assertThrows(UOE, () -> customSpi.openServerSocketChannel(BAD_PF));
+        Assertions.assertThrows(UOE, () -> customSpi.openSocketChannel(BAD_PF));
+        Assertions.assertThrows(UOE, () -> customSpi.openServerSocketChannel(BAD_PF));
     }
 
     // A concrete subclass of SelectorProvider, in order to test the

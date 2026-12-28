@@ -32,6 +32,8 @@
  * @run testng/othervm -Djdk.internal.httpclient.debug=true HandshakeUrlEncodingTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsServer;
@@ -60,9 +62,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import static java.net.http.HttpClient.Builder.NO_PROXY;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.fail;
 import static java.lang.System.out;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
@@ -112,25 +111,25 @@ public class HandshakeUrlEncodingTest {
                 client.newWebSocketBuilder()
                     .buildAsync(URI.create(uri), new WebSocket.Listener() { })
                     .join();
-                fail("Expected to throw");
+                Assertions.fail("Expected to throw");
             } catch (CompletionException ce) {
                 final Throwable t = getCompletionCause(ce);
                 if (!(t instanceof WebSocketHandshakeException)) {
                     throw new AssertionError("Unexpected exception", t);
                 }
                 final WebSocketHandshakeException wse = (WebSocketHandshakeException) t;
-                assertNotNull(wse.getResponse());
-                assertNotNull(wse.getResponse().uri());
-                assertNotNull(wse.getResponse().statusCode());
+                Assertions.assertNotNull(wse.getResponse());
+                Assertions.assertNotNull(wse.getResponse().uri());
+                Assertions.assertNotNull(wse.getResponse().statusCode());
                 final String rawQuery = wse.getResponse().uri().getRawQuery();
                 final String expectedRawQuery = "&raw=abc+def/ghi=xyz&encoded=abc%2Bdef%2Fghi%3Dxyz";
-                assertEquals(rawQuery, expectedRawQuery);
+                ValueAssertions.assertValueEquals(rawQuery, expectedRawQuery);
                 final String body = (String) wse.getResponse().body();
                 final String expectedBody = "/?" + expectedRawQuery;
-                assertEquals(body, expectedBody);
+                ValueAssertions.assertValueEquals(body, expectedBody);
                 out.println("Status code is " + wse.getResponse().statusCode());
                 out.println("Response is " + wse.getResponse());
-                assertEquals(wse.getResponse().statusCode(), 400);
+                ValueAssertions.assertValueEquals(wse.getResponse().statusCode(), 400);
             }
         }
     }

@@ -28,9 +28,10 @@
  * @run testng/othervm TestSegmentAllocators
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.*;
 
-import org.testng.annotations.*;
 
 import java.lang.foreign.Arena;
 import java.lang.invoke.VarHandle;
@@ -50,7 +51,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestSegmentAllocators {
@@ -80,23 +80,23 @@ public class TestSegmentAllocators {
                     SegmentAllocator allocator = allocationFactory.allocator(alignedLayout.byteSize() * ELEMS, arena);
                     for (int i = 0; i < elems; i++) {
                         MemorySegment address = allocationFunction.allocate(allocator, alignedLayout, value);
-                        assertEquals(address.byteSize(), alignedLayout.byteSize());
+                        ValueAssertions.assertValueEquals(address.byteSize(), alignedLayout.byteSize());
                         addressList.add(address);
                         VarHandle handle = handleFactory.apply(alignedLayout);
-                        assertEquals(value, handle.get(address, 0L));
+                        ValueAssertions.assertValueEquals(value, handle.get(address, 0L));
                     }
                     boolean isBound = allocationFactory.isBound();
                     try {
                         allocationFunction.allocate(allocator, alignedLayout, value);
-                        assertFalse(isBound);
+                        Assertions.assertFalse(isBound);
                     } catch (IndexOutOfBoundsException ex) {
                         //failure is expected if bound
-                        assertTrue(isBound);
+                        Assertions.assertTrue(isBound);
                     }
                 }
                 // addresses should be invalid now
                 for (MemorySegment address : addressList) {
-                    assertFalse(address.scope().isAlive());
+                    Assertions.assertFalse(address.scope().isAlive());
                 }
             }
         }
@@ -106,14 +106,14 @@ public class TestSegmentAllocators {
 
     @org.junit.jupiter.api.Test
     public void testReadOnlySlicingAllocator() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             SegmentAllocator.slicingAllocator(MemorySegment.ofArray(new int[0]).asReadOnly());
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testReadOnlyPrefixAllocator() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             SegmentAllocator.prefixAllocator(MemorySegment.ofArray(new int[0]).asReadOnly());
         });
     }
@@ -125,9 +125,9 @@ public class TestSegmentAllocators {
                 SegmentAllocator allocator = SegmentAllocator.slicingAllocator(arena.allocate(i * 2 + 1));
                 MemorySegment address = allocator.allocate(i, i);
                 //check size
-                assertEquals(address.byteSize(), i);
+                ValueAssertions.assertValueEquals(address.byteSize(), i);
                 //check alignment
-                assertEquals(address.address() % i, 0);
+                ValueAssertions.assertValueEquals(address.address() % i, 0);
             }
         }
     }
@@ -136,7 +136,7 @@ public class TestSegmentAllocators {
     public void testTooBigForBoundedArena() {
         try (Arena arena = Arena.ofConfined()) {
             SegmentAllocator allocator = SegmentAllocator.slicingAllocator(arena.allocate(10));
-            assertThrows(IndexOutOfBoundsException.class, () -> allocator.allocate(12));
+            Assertions.assertThrows(IndexOutOfBoundsException.class, () -> allocator.allocate(12));
             allocator.allocate(5);
         }
     }
@@ -144,7 +144,7 @@ public class TestSegmentAllocators {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("allocators")
     public void testBadAllocationSize(SegmentAllocator allocator) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             allocator.allocate(-1);
         });
     }
@@ -152,7 +152,7 @@ public class TestSegmentAllocators {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("allocators")
     public void testBadAllocationAlignZero(SegmentAllocator allocator) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             allocator.allocate(1, 0);
         });
     }
@@ -160,7 +160,7 @@ public class TestSegmentAllocators {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("allocators")
     public void testBadAllocationAlignNeg(SegmentAllocator allocator) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             allocator.allocate(1, -1);
         });
     }
@@ -168,7 +168,7 @@ public class TestSegmentAllocators {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("allocators")
     public void testBadAllocationAlignNotPowerTwo(SegmentAllocator allocator) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             allocator.allocate(1, 3);
         });
     }
@@ -176,7 +176,7 @@ public class TestSegmentAllocators {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("allocators")
     public void testBadAllocationArrayNegSize(SegmentAllocator allocator) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             allocator.allocate(ValueLayout.JAVA_BYTE, -1);
         });
     }
@@ -184,14 +184,14 @@ public class TestSegmentAllocators {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("allocators")
     public void testBadAllocationArrayOverflow(SegmentAllocator allocator) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             allocator.allocate(ValueLayout.JAVA_LONG,  Long.MAX_VALUE);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadArenaNullReturn() {
-        org.junit.jupiter.api.Assertions.assertThrows(OutOfMemoryError.class, () -> {
+        Assertions.assertThrows(OutOfMemoryError.class, () -> {
             try (Arena arena = Arena.ofConfined()) {
                 arena.allocate(Long.MAX_VALUE, 2);
             }
@@ -200,7 +200,7 @@ public class TestSegmentAllocators {
 
     @org.junit.jupiter.api.Test
     public void testArenaAllocateFromHeapSegment() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             try (Arena arena = Arena.ofConfined()) {
                 var heapSegment = MemorySegment.ofArray(new int[]{1});
                 arena.allocateFrom(ValueLayout.ADDRESS, heapSegment);
@@ -210,7 +210,7 @@ public class TestSegmentAllocators {
 
     @org.junit.jupiter.api.Test
     public void testAllocatorAllocateFromHeapSegment() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             try (Arena arena = Arena.ofConfined()) {
                 SegmentAllocator allocator = SegmentAllocator.prefixAllocator(arena.allocate(16));
                 var heapSegment = MemorySegment.ofArray(new int[]{1});
@@ -234,22 +234,22 @@ public class TestSegmentAllocators {
             var sourceElementLayout = ValueLayout.JAVA_INT;
 
             // IllegalArgumentException if {@code elementLayout.byteSize() != sourceElementLayout.byteSize()}
-            assertThrows(IllegalArgumentException.class, () ->
+            Assertions.assertThrows(IllegalArgumentException.class, () ->
                     arena.allocateFrom(elementLayout, source, ValueLayout.JAVA_BYTE, 0, 1)
             );
 
             // IllegalArgumentException if source segment/offset
             // are <a href="MemorySegment.html#segment-alignment">incompatible with the alignment constraint</a>
             // in the source element layout
-            assertThrows(IllegalArgumentException.class, () ->
+            Assertions.assertThrows(IllegalArgumentException.class, () ->
                     arena.allocateFrom(elementLayout, source.asSlice(1), sourceElementLayout, 0, 1)
             );
-            assertThrows(IllegalArgumentException.class, () ->
+            Assertions.assertThrows(IllegalArgumentException.class, () ->
                     arena.allocateFrom(elementLayout, source, sourceElementLayout, 1, 1)
             );
 
             // IllegalArgumentException if {@code elementLayout.byteAlignment() > elementLayout.byteSize()}
-            assertThrows(IllegalArgumentException.class, () ->
+            Assertions.assertThrows(IllegalArgumentException.class, () ->
                     arena.allocateFrom(elementLayout.withByteAlignment(elementLayout.byteAlignment() * 2), source, sourceElementLayout, 1, 1)
             );
 
@@ -262,30 +262,30 @@ public class TestSegmentAllocators {
             CompletableFuture<Arena> future = CompletableFuture.supplyAsync(Arena::ofConfined);
             try {
                 Arena otherThreadArena = future.get();
-                assertThrows(WrongThreadException.class, () ->
+                Assertions.assertThrows(WrongThreadException.class, () ->
                         otherThreadArena.allocateFrom(elementLayout, source, sourceElementLayout, 0, 1)
                 );
             } catch (ExecutionException | InterruptedException e) {
-                fail("Unable to create arena", e);
+                Assertions.fail("Unable to create arena", e);
             }
 
             // IllegalArgumentException if {@code elementCount * sourceElementLayout.byteSize()} overflows
-            assertThrows(IllegalArgumentException.class, () ->
+            Assertions.assertThrows(IllegalArgumentException.class, () ->
                     arena.allocateFrom(elementLayout, source, sourceElementLayout, 0, Long.MAX_VALUE)
             );
 
             // IndexOutOfBoundsException if {@code sourceOffset > source.byteSize() - (elementCount * sourceElementLayout.byteSize())}
-            assertThrows(IndexOutOfBoundsException.class, () ->
+            Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
                     arena.allocateFrom(elementLayout, source, sourceElementLayout, source.byteSize() - (1 * sourceElementLayout.byteAlignment()) + elementLayout.byteSize(), 1)
             );
 
             // IndexOutOfBoundsException if {@code sourceOffset < 0}
-            assertThrows(IndexOutOfBoundsException.class, () ->
+            Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
                     arena.allocateFrom(elementLayout, source, sourceElementLayout, -elementLayout.byteSize(), 1)
             );
 
             // IllegalArgumentException if {@code elementCount < 0}
-            assertThrows(IllegalArgumentException.class, () ->
+            Assertions.assertThrows(IllegalArgumentException.class, () ->
                     arena.allocateFrom(elementLayout, source, sourceElementLayout, 0, -1)
             );
 
@@ -316,7 +316,7 @@ public class TestSegmentAllocators {
         allocator.allocateFrom(ValueLayout.JAVA_FLOAT);
         allocator.allocateFrom(ValueLayout.JAVA_LONG);
         allocator.allocateFrom(ValueLayout.JAVA_DOUBLE);
-        assertEquals(calls.get(), 7);
+        ValueAssertions.assertValueEquals(calls.get(), 7);
     }
 
     @org.junit.jupiter.api.Test
@@ -335,7 +335,7 @@ public class TestSegmentAllocators {
             };
         };
         allocator.allocateFrom("Hello");
-        assertEquals(calls.get(), 1);
+        ValueAssertions.assertValueEquals(calls.get(), 1);
     }
 
 
@@ -352,7 +352,7 @@ public class TestSegmentAllocators {
                 SegmentAllocator allocator = allocationFactory.allocator(100, arena);
                 MemorySegment address = allocationFunction.allocate(allocator, layout, arr);
                 Z found = arrayHelper.toArray(address, layout);
-                assertEquals(found, arr);
+                ValueAssertions.assertValueEquals(found, arr);
             }
         }
     }
@@ -369,12 +369,12 @@ public class TestSegmentAllocators {
             try (arena) {
                 SegmentAllocator allocator = allocationFactory.allocator(100, arena);
                 MemorySegment segment = allocationFunction.allocate(allocator, layout, arr);
-                assertThrows(UnsupportedOperationException.class, segment::load);
-                assertThrows(UnsupportedOperationException.class, segment::unload);
-                assertThrows(UnsupportedOperationException.class, segment::isLoaded);
-                assertThrows(UnsupportedOperationException.class, segment::force);
-                assertFalse(segment.isMapped());
-                assertTrue(segment.isNative());
+                Assertions.assertThrows(UnsupportedOperationException.class, segment::load);
+                Assertions.assertThrows(UnsupportedOperationException.class, segment::unload);
+                Assertions.assertThrows(UnsupportedOperationException.class, segment::isLoaded);
+                Assertions.assertThrows(UnsupportedOperationException.class, segment::force);
+                Assertions.assertFalse(segment.isMapped());
+                Assertions.assertTrue(segment.isNative());
             }
         }
     }

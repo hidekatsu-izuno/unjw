@@ -23,11 +23,12 @@
 
 package datatype;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import javax.xml.datatype.DatatypeConfigurationException;
 import javax.xml.datatype.DatatypeFactory;
 import javax.xml.datatype.XMLGregorianCalendar;
 
-import org.testng.Assert;
 
 
 
@@ -51,21 +52,21 @@ public class Bug6320118 {
     @org.junit.jupiter.api.Test
     public void test1() {
         XMLGregorianCalendar calendar = df.newXMLGregorianCalendar(1970, 1, 1, 24, 0, 0, 0, 0);
-        Assert.assertEquals(calendar.getYear(), 1970);
-        Assert.assertEquals(calendar.getMonth(), 1);
-        Assert.assertEquals(calendar.getDay(), 2);
-        Assert.assertEquals(calendar.getHour(), 0, "hour 24 needs to be treated as hour 0 of next day");
+        ValueAssertions.assertValueEquals(calendar.getYear(), 1970);
+        ValueAssertions.assertValueEquals(calendar.getMonth(), 1);
+        ValueAssertions.assertValueEquals(calendar.getDay(), 2);
+        ValueAssertions.assertValueEquals(calendar.getHour(), 0, "hour 24 needs to be treated as hour 0 of next day");
     }
 
     @org.junit.jupiter.api.Test
     public void test2() {
         XMLGregorianCalendar calendar = df.newXMLGregorianCalendarTime(24, 0, 0, 0);
-        Assert.assertEquals(calendar.getHour(), 0, "hour 24 needs to be treated as hour 0 of next day");
+        ValueAssertions.assertValueEquals(calendar.getHour(), 0, "hour 24 needs to be treated as hour 0 of next day");
     }
 
     @org.junit.jupiter.api.Test
     public void test3() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             XMLGregorianCalendar calendar = df.newXMLGregorianCalendar();
             // Must fail as other params are not 0 but undefined
             calendar.setHour(24);
@@ -76,7 +77,7 @@ public class Bug6320118 {
     public void test4() {
         XMLGregorianCalendar calendar = df.newXMLGregorianCalendar();
         calendar.setTime(24, 0, 0, 0);
-        Assert.assertEquals(calendar.getHour(), 0, "hour 24 needs to be treated as hour 0 of next day");
+        ValueAssertions.assertValueEquals(calendar.getHour(), 0, "hour 24 needs to be treated as hour 0 of next day");
     }
 
 }

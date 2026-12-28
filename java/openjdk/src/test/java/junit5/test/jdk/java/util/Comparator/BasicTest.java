@@ -30,6 +30,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.function.Function;
@@ -37,7 +39,6 @@ import java.util.function.ToDoubleFunction;
 import java.util.function.ToIntFunction;
 import java.util.function.ToLongFunction;
 
-import static org.testng.Assert.*;
 
 
 public class BasicTest {
@@ -79,9 +80,9 @@ public class BasicTest {
 
     private<T> void assertComparisons(T[] things, Comparator<T> comp, int[] comparisons) {
         for (int i=0; i<comparisons.length; i++) {
-            assertEquals(comparisons.length + 1, things.length);
-            assertEquals(comparisons[i], comp.compare(things[i], things[i+1]));
-            assertEquals(-comparisons[i], comp.compare(things[i+1], things[i]));
+            ValueAssertions.assertValueEquals(comparisons.length + 1, things.length);
+            ValueAssertions.assertValueEquals(comparisons[i], comp.compare(things[i], things[i+1]));
+            ValueAssertions.assertValueEquals(-comparisons[i], comp.compare(things[i+1], things[i]));
         }
     }
 
@@ -157,13 +158,13 @@ public class BasicTest {
         Comparator<String> cmpr = Comparator.reverseOrder();
         Comparator<String> cmp = cmpr.reversed();
 
-        assertEquals(cmp.reversed(), cmpr);
-        assertEquals(0, cmp.compare("a", "a"));
-        assertEquals(0, cmpr.compare("a", "a"));
-        assertTrue(cmp.compare("a", "b") < 0);
-        assertTrue(cmpr.compare("a", "b") > 0);
-        assertTrue(cmp.compare("b", "a") > 0);
-        assertTrue(cmpr.compare("b", "a") < 0);
+        ValueAssertions.assertValueEquals(cmp.reversed(), cmpr);
+        ValueAssertions.assertValueEquals(0, cmp.compare("a", "a"));
+        ValueAssertions.assertValueEquals(0, cmpr.compare("a", "a"));
+        Assertions.assertTrue(cmp.compare("a", "b") < 0);
+        Assertions.assertTrue(cmpr.compare("a", "b") > 0);
+        Assertions.assertTrue(cmp.compare("b", "a") > 0);
+        Assertions.assertTrue(cmpr.compare("b", "a") < 0);
     }
 
     @org.junit.jupiter.api.Test
@@ -171,20 +172,20 @@ public class BasicTest {
         Comparator<String> cmp = (s1, s2) -> s1.length() - s2.length();
         Comparator<String> cmpr = cmp.reversed();
 
-        assertEquals(cmpr.reversed(), cmp);
-        assertEquals(0, cmp.compare("abc", "def"));
-        assertEquals(0, cmpr.compare("abc", "def"));
-        assertTrue(cmp.compare("abcd", "def") > 0);
-        assertTrue(cmpr.compare("abcd", "def") < 0);
-        assertTrue(cmp.compare("abc", "defg") < 0);
-        assertTrue(cmpr.compare("abc", "defg") > 0);
+        ValueAssertions.assertValueEquals(cmpr.reversed(), cmp);
+        ValueAssertions.assertValueEquals(0, cmp.compare("abc", "def"));
+        ValueAssertions.assertValueEquals(0, cmpr.compare("abc", "def"));
+        Assertions.assertTrue(cmp.compare("abcd", "def") > 0);
+        Assertions.assertTrue(cmpr.compare("abcd", "def") < 0);
+        Assertions.assertTrue(cmp.compare("abc", "defg") < 0);
+        Assertions.assertTrue(cmpr.compare("abc", "defg") > 0);
     }
 
     private <T> void assertComparison(Comparator<T> cmp, T less, T greater) {
-        assertTrue(cmp.compare(less, greater) < 0, "less");
-        assertTrue(cmp.compare(less, less) == 0, "equal");
-        assertTrue(cmp.compare(greater, greater) == 0, "equal");
-        assertTrue(cmp.compare(greater, less) > 0, "greater");
+        Assertions.assertTrue(cmp.compare(less, greater) < 0, "less");
+        Assertions.assertTrue(cmp.compare(less, less) == 0, "equal");
+        Assertions.assertTrue(cmp.compare(greater, greater) == 0, "equal");
+        Assertions.assertTrue(cmp.compare(greater, less) > 0, "greater");
     }
 
     private static class People {
@@ -256,7 +257,7 @@ public class BasicTest {
         assertComparison(strcmp, null, "abc");
         assertComparison(strcmp, "ab", "abc");
         assertComparison(strcmp, "abc", "def");
-        assertEquals(0, strcmp.compare("abc", "ABC"));
+        ValueAssertions.assertValueEquals(0, strcmp.compare("abc", "ABC"));
 
         // Ensure reverse still handle null properly
         Comparator<String> strcmp2 = strcmp.reversed().thenComparing(Comparator.naturalOrder());
@@ -268,11 +269,11 @@ public class BasicTest {
         // Considering non-null values to be equal
         Comparator<String> blind = Comparator.nullsFirst(null);
         assertComparison(blind, null, "abc");
-        assertEquals(0, blind.compare("abc", "def"));
+        ValueAssertions.assertValueEquals(0, blind.compare("abc", "def"));
         // reverse still consider non-null values to be equal
         strcmp = blind.reversed();
         assertComparison(strcmp, "abc", null);
-        assertEquals(0, strcmp.compare("abc", "def"));
+        ValueAssertions.assertValueEquals(0, strcmp.compare("abc", "def"));
         // chain with another comparator to compare non-nulls
         strcmp = blind.thenComparing(Comparator.naturalOrder());
         assertComparison(strcmp, null, "abc");
@@ -306,11 +307,11 @@ public class BasicTest {
         // Considering non-null values to be equal
         Comparator<String> blind = Comparator.nullsLast(null);
         assertComparison(blind, "abc", null);
-        assertEquals(0, blind.compare("abc", "def"));
+        ValueAssertions.assertValueEquals(0, blind.compare("abc", "def"));
         // reverse still consider non-null values to be equal
         strcmp = blind.reversed();
         assertComparison(strcmp, null, "abc");
-        assertEquals(0, strcmp.compare("abc", "def"));
+        ValueAssertions.assertValueEquals(0, strcmp.compare("abc", "def"));
         // chain with another comparator to compare non-nulls
         strcmp = blind.thenComparing(Comparator.naturalOrder());
         assertComparison(strcmp, "abc", null);
@@ -324,57 +325,57 @@ public class BasicTest {
         Comparator<String> second = Comparator.naturalOrder();
         Comparator<String> composed = first.thenComparing(second);
 
-        assertTrue(composed.compare("abcdefg", "abcdef") < 0);
-        assertTrue(composed.compare("abcdef", "abcdefg") > 0);
-        assertTrue(composed.compare("abcdef", "abcdef") == 0);
-        assertTrue(composed.compare("abcdef", "ghijkl") < 0);
-        assertTrue(composed.compare("ghijkl", "abcdefg") > 0);
+        Assertions.assertTrue(composed.compare("abcdefg", "abcdef") < 0);
+        Assertions.assertTrue(composed.compare("abcdef", "abcdefg") > 0);
+        Assertions.assertTrue(composed.compare("abcdef", "abcdef") == 0);
+        Assertions.assertTrue(composed.compare("abcdef", "ghijkl") < 0);
+        Assertions.assertTrue(composed.compare("ghijkl", "abcdefg") > 0);
     }
 
     @org.junit.jupiter.api.Test
     public void testNulls() {
         try {
             Comparator.<String>naturalOrder().compare("abc", (String) null);
-            fail("expected NPE with naturalOrder");
+            Assertions.fail("expected NPE with naturalOrder");
         } catch (NullPointerException npe) {}
         try {
             Comparator.<String>naturalOrder().compare((String) null, "abc");
-            fail("expected NPE with naturalOrder");
+            Assertions.fail("expected NPE with naturalOrder");
         } catch (NullPointerException npe) {}
 
         try {
             Comparator.<String>reverseOrder().compare("abc", (String) null);
-            fail("expected NPE with naturalOrder");
+            Assertions.fail("expected NPE with naturalOrder");
         } catch (NullPointerException npe) {}
         try {
             Comparator.<String>reverseOrder().compare((String) null, "abc");
-            fail("expected NPE with naturalOrder");
+            Assertions.fail("expected NPE with naturalOrder");
         } catch (NullPointerException npe) {}
 
         try {
             Comparator<People> cmp = Comparator.comparing(null, Comparator.<String>naturalOrder());
-            fail("comparing(null, cmp) should throw NPE");
+            Assertions.fail("comparing(null, cmp) should throw NPE");
         } catch (NullPointerException npe) {}
         try {
             Comparator<People> cmp = Comparator.comparing(People::getFirstName, null);
-            fail("comparing(f, null) should throw NPE");
+            Assertions.fail("comparing(f, null) should throw NPE");
         } catch (NullPointerException npe) {}
 
         try {
             Comparator<People> cmp = Comparator.comparing(null);
-            fail("comparing(null) should throw NPE");
+            Assertions.fail("comparing(null) should throw NPE");
         } catch (NullPointerException npe) {}
         try {
             Comparator<People> cmp = Comparator.comparingInt(null);
-            fail("comparing(null) should throw NPE");
+            Assertions.fail("comparing(null) should throw NPE");
         } catch (NullPointerException npe) {}
         try {
             Comparator<People> cmp = Comparator.comparingLong(null);
-            fail("comparing(null) should throw NPE");
+            Assertions.fail("comparing(null) should throw NPE");
         } catch (NullPointerException npe) {}
         try {
             Comparator<People> cmp = Comparator.comparingDouble(null);
-            fail("comparing(null) should throw NPE");
+            Assertions.fail("comparing(null) should throw NPE");
         } catch (NullPointerException npe) {}
     }
 
@@ -383,22 +384,22 @@ public class BasicTest {
         var naturalOrder = Comparator.<String>naturalOrder();
         var reverseOrder = Comparator.<String>reverseOrder();
 
-        assertEquals(
+        ValueAssertions.assertValueEquals(
                 naturalOrder,
                 Collections.reverseOrder(reverseOrder),
                 "Comparator.naturalOrder() and Collections.reverseOrder(Comparator.reverseOrder()) not equal");
 
-        assertEquals(
+        ValueAssertions.assertValueEquals(
                 reverseOrder,
                 Collections.reverseOrder(naturalOrder),
                 "Comparator.reverseOrder() and Collections.reverseOrder(Comparator.naturalOrder()) not equal");
 
-        assertEquals(
+        ValueAssertions.assertValueEquals(
                 naturalOrder.reversed(),
                 reverseOrder,
                 "Comparator.naturalOrder().reversed() amd Comparator.reverseOrder() not equal");
 
-        assertEquals(
+        ValueAssertions.assertValueEquals(
                 reverseOrder.reversed(),
                 naturalOrder,
                 "Comparator.reverseOrder().reversed() and Comparator.naturalOrder() not equal");

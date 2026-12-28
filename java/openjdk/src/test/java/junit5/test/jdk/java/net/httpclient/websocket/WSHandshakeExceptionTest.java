@@ -32,6 +32,8 @@
  * @run testng/othervm -Djdk.internal.httpclient.debug=true WSHandshakeExceptionTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsServer;
@@ -62,10 +64,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import static java.net.http.HttpClient.Builder.NO_PROXY;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 import static java.lang.System.out;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
@@ -125,29 +123,29 @@ public class WSHandshakeExceptionTest {
                 client.newWebSocketBuilder()
                       .buildAsync(URI.create(uri), new WebSocket.Listener() { })
                       .join();
-                fail("Expected to throw");
+                Assertions.fail("Expected to throw");
             } catch (CompletionException ce) {
                 Throwable t = getCompletionCause(ce);
                 if (!(t instanceof WebSocketHandshakeException)) {
                     throw new AssertionError("Unexpected exception", t);
                 }
                 WebSocketHandshakeException wse = (WebSocketHandshakeException) t;
-                assertNotNull(wse.getResponse());
-                assertNotNull(wse.getResponse().body());
-                assertEquals(wse.getResponse().body().getClass(), String.class);
+                Assertions.assertNotNull(wse.getResponse());
+                Assertions.assertNotNull(wse.getResponse().body());
+                ValueAssertions.assertValueEquals(wse.getResponse().body().getClass(), String.class);
                 String body = (String)wse.getResponse().body();
                 out.println("Status code is " + wse.getResponse().statusCode());
                 out.println("Response is " + body);
                 if(uri.contains("/nonutf8body")) {
                     // the invalid sequence 0xFF should have been replaced
                     // by the replacement character (U+FFFD)
-                    assertTrue(body.equals("\ufffd"));
+                    Assertions.assertTrue(body.equals("\ufffd"));
                 }
                 else {
                     // default HttpServer 404 body expected
-                    assertTrue(body.contains("404"));
+                    Assertions.assertTrue(body.contains("404"));
                 }
-                assertEquals(wse.getResponse().statusCode(), 404);
+                ValueAssertions.assertValueEquals(wse.getResponse().statusCode(), 404);
             }
         }
     }

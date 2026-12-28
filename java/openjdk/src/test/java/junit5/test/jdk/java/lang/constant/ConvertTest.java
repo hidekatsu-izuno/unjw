@@ -29,10 +29,11 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.ConstantBootstraps;
 import java.math.BigInteger;
 
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ConvertTest {
@@ -49,7 +50,7 @@ public class ConvertTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("cceInputs")
     public void testBadConversion(Class<?> dstType, Object value) {
-        org.junit.jupiter.api.Assertions.assertThrows(ClassCastException.class, () -> {
+        Assertions.assertThrows(ClassCastException.class, () -> {
             ConstantBootstraps.explicitCast(null, null, dstType, value);
         });
     }
@@ -78,7 +79,7 @@ public class ConvertTest {
     @org.junit.jupiter.params.provider.MethodSource("goodInputs")
     public void testSuccess(Class<?> dstType, Object value, Object expected) {
         Object actual = ConstantBootstraps.explicitCast(null, null, dstType, value);
-        assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
     }
 
 }

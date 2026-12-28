@@ -178,7 +178,10 @@ public class MotifFileChooserUI extends BasicFileChooserUI {
                 if(prop.equals(JFileChooser.SELECTED_FILE_CHANGED_PROPERTY)) {
                     File f = (File) e.getNewValue();
                     if(f != null) {
-                        setFileName(getFileChooser().getName(f));
+                        setFileName(fc.getName(f));
+                    } else if (e.getOldValue() instanceof File old
+                            && java.util.Objects.equals(fc.getName(old), getFileName())) {
+                        setFileName(null);
                     }
                 } else if (prop.equals(JFileChooser.SELECTED_FILES_CHANGED_PROPERTY)) {
                     File[] files = (File[]) e.getNewValue();
@@ -210,10 +213,15 @@ public class MotifFileChooserUI extends BasicFileChooserUI {
                             setDirectoryName(((File)e.getNewValue()).getAbsolutePath());
                         }
                         if ((getFileChooser().getFileSelectionMode() == JFileChooser.DIRECTORIES_ONLY) && !getFileChooser().isMultiSelectionEnabled()) {
-                            setFileName(getDirectoryName());
+                            File selected = fc.getSelectedFile();
+                            setFileName(selected != null && fc.getFileSystemView().isParent(currentDirectory, selected)
+                                    && selected.isDirectory() ? fc.getName(selected) : getDirectoryName());
                         }
                     }
                 } else if(prop.equals(JFileChooser.FILE_SELECTION_MODE_CHANGED_PROPERTY)) {
+                    if (approveButton != null) {
+                        approveButton.setToolTipText(getApproveButtonToolTipText(getFileChooser()));
+                    }
                     if (fileNameLabel != null) {
                         populateFileNameLabel();
                     }

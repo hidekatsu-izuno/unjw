@@ -22,6 +22,7 @@
  */
 package transform;
 
+import org.junit.jupiter.api.Assertions;
 import java.io.BufferedWriter;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -39,7 +40,6 @@ import javax.xml.transform.TransformerException;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.stream.StreamResult;
-import org.testng.Assert;
 
 import org.w3c.dom.DOMImplementation;
 import org.w3c.dom.Document;
@@ -80,7 +80,7 @@ public class SerializationTest {
      */
     @org.junit.jupiter.api.Test
     public void testTrasformer() throws Exception {
-        Assert.assertThrows(AssertionError.class,
+        Assertions.assertThrows(AssertionError.class,
                 () -> export(new ByteArrayOutputStream()));
     }
 
@@ -152,7 +152,7 @@ public class SerializationTest {
      */
     @org.junit.jupiter.api.Test
     public void testParser() throws Exception {
-        Assert.assertThrows(InvalidPreferencesFormatException.class, () -> {
+        Assertions.assertThrows(InvalidPreferencesFormatException.class, () -> {
             Preferences.importPreferences(
                     new FileInputStream(new File(SRC_DIR + "/preferences.xml")));
         });

@@ -25,11 +25,11 @@ package java.util.stream;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.*;
 import java.util.function.LongConsumer;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -52,8 +52,8 @@ public class SpinedBufferLongTest extends AbstractSpinedBufferTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("createLongSpinedBuffer")
     public void testLongSpliterator(long[] array, SpinedBuffer.OfLong sb) {
-        assertEquals(sb.count(), array.length);
-        assertEquals(sb.count(), sb.spliterator().getExactSizeIfKnown());
+        ValueAssertions.assertValueEquals(sb.count(), array.length);
+        ValueAssertions.assertValueEquals(sb.count(), sb.spliterator().getExactSizeIfKnown());
 
         SpliteratorTestHelper.testLongSpliterator(sb::spliterator);
     }
@@ -67,18 +67,18 @@ public class SpinedBufferLongTest extends AbstractSpinedBufferTest {
         long lastSplitSize = spliterator.getExactSizeIfKnown();
         splitSizes += lastSplitSize;
 
-        assertEquals(splitSizes, array.length);
+        ValueAssertions.assertValueEquals(splitSizes, array.length);
 
         List<Long> contentOfLastSplit = new ArrayList<>();
         spliterator.forEachRemaining((LongConsumer) contentOfLastSplit::add);
 
-        assertEquals(contentOfLastSplit.size(), lastSplitSize);
+        ValueAssertions.assertValueEquals(contentOfLastSplit.size(), lastSplitSize);
 
         List<Long> end = Arrays.stream(array)
                 .boxed()
                 .skip(array.length - lastSplitSize)
                 .collect(Collectors.toList());
-        assertEquals(contentOfLastSplit, end);
+        ValueAssertions.assertValueEquals(contentOfLastSplit, end);
     }
 
     @org.junit.jupiter.api.Test
@@ -94,21 +94,21 @@ public class SpinedBufferLongTest extends AbstractSpinedBufferTest {
         for (int i = 0; i < TEST_SIZE; i++) {
             list2.add(it.nextLong());
         }
-        assertFalse(it.hasNext());
-        assertEquals(list1, list2);
+        Assertions.assertFalse(it.hasNext());
+        ValueAssertions.assertValueEquals(list1, list2);
 
         for (int i = 0; i < TEST_SIZE; i++) {
-            assertEquals(sb.get(i), i, Long.toString(i));
+            ValueAssertions.assertValueEquals(sb.get(i), i, Long.toString(i));
         }
 
         list2.clear();
         sb.forEach((long i) -> list2.add(i));
-        assertEquals(list1, list2);
+        ValueAssertions.assertValueEquals(list1, list2);
         long[] array = sb.asPrimitiveArray();
         list2.clear();
         for (long i : array) {
             list2.add(i);
         }
-        assertEquals(list1, list2);
+        ValueAssertions.assertValueEquals(list1, list2);
     }
 }

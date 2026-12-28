@@ -27,6 +27,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -50,7 +52,6 @@ import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -245,15 +246,15 @@ public class ZipFileDuplicateEntryTest {
             if (DEBUG) {
                 System.out.printf("    Entry:%s, found:%s%n", ENTRY_NAME, ze != null);
             }
-            assertNotNull(ze);
-            assertTrue(ze.isDirectory());
+            Assertions.assertNotNull(ze);
+            Assertions.assertTrue(ze.isDirectory());
             try (InputStream in = zip.getInputStream(ze)) {
                 byte[] bytes = in.readAllBytes();
                 if (DEBUG) {
                     System.out.printf("name: %s, isDirectory: %s, payload= %s%n",
                             ze.getName(), ze.isDirectory(), new String(bytes));
                 }
-                assertEquals(bytes, DIR_ENTRY.bytes,
+                ValueAssertions.assertValueEquals(bytes, DIR_ENTRY.bytes,
                         String.format("Expected payload: %s",
                                 new String(DIR_ENTRY.bytes)));
             }
@@ -277,14 +278,14 @@ public class ZipFileDuplicateEntryTest {
             if (DEBUG) {
                 System.out.printf("    Entry:%s, found:%s%n", entry.name, ze != null);
             }
-            assertNotNull(ze);
+            Assertions.assertNotNull(ze);
             try (InputStream in = zip.getInputStream(ze)) {
                 byte[] bytes = in.readAllBytes();
                 if (DEBUG) {
                     System.out.printf("name: %s, isDirectory: %s, payload= %s%n",
                             ze.getName(), ze.isDirectory(), new String(bytes));
                 }
-                assertEquals(entry.bytes, bytes,
+                ValueAssertions.assertValueEquals(entry.bytes, bytes,
                         String.format("Expected payload: %s", new String(entry.bytes)));
             }
         }
@@ -305,14 +306,14 @@ public class ZipFileDuplicateEntryTest {
             if (DEBUG) {
                 System.out.printf("    Entry:%s, found:%s%n", ENTRY_NAME, ze != null);
             }
-            assertNotNull(ze);
+            Assertions.assertNotNull(ze);
             try (InputStream in = zip.getInputStream(ze)) {
                 byte[] bytes = in.readAllBytes();
                 if (DEBUG) {
                     System.out.printf("name: %s, isDirectory: %s, payload= %s%n",
                             ze.getName(), ze.isDirectory(), new String(bytes));
                 }
-                assertEquals(bytes, DUPLICATE_FILE_ENTRY.bytes,
+                ValueAssertions.assertValueEquals(bytes, DUPLICATE_FILE_ENTRY.bytes,
                         String.format("Expected payload: %s", new String(DUPLICATE_FILE_ENTRY.bytes)));
             }
         }
@@ -330,7 +331,7 @@ public class ZipFileDuplicateEntryTest {
         try (ZipInputStream zis = new ZipInputStream(
                 new FileInputStream(ZIP_FILE.toFile()))) {
             ZipEntry zipEntry = zis.getNextEntry();
-            assertNotNull(zipEntry);
+            Assertions.assertNotNull(zipEntry);
             while (zipEntry != null) {
                 Entry e;
                 if (zipEntry.getName().equals(FILE_ENTRY.name)) {
@@ -341,8 +342,8 @@ public class ZipFileDuplicateEntryTest {
                     throw new RuntimeException(
                             String.format("Invalid Zip entry: %s", zipEntry.getName()));
                 }
-                assertEquals(zipEntry.getMethod(), e.method);
-                assertEquals(zis.readAllBytes(), e.bytes,
+                ValueAssertions.assertValueEquals(zipEntry.getMethod(), e.method);
+                ValueAssertions.assertValueEquals(zis.readAllBytes(), e.bytes,
                         String.format("Expected payload: %s", new String(e.bytes)));
                 zipEntry = zis.getNextEntry();
             }
@@ -360,9 +361,9 @@ public class ZipFileDuplicateEntryTest {
         System.out.printf("%n%n**** ZipFileStreamTest ***%n");
         try (ZipFile zf = new ZipFile(ZIP_FILE.toFile())) {
             List<? extends ZipEntry> entries = zf.stream().collect(Collectors.toList());
-            assertEquals(EXPECTED_ENTRIES.size(), entries.size());
+            ValueAssertions.assertValueEquals(EXPECTED_ENTRIES.size(), entries.size());
             for (ZipEntry e : entries) {
-                assertTrue(EXPECTED_ENTRIES.contains(e.getName()));
+                Assertions.assertTrue(EXPECTED_ENTRIES.contains(e.getName()));
             }
         }
     }
@@ -380,19 +381,19 @@ public class ZipFileDuplicateEntryTest {
         System.out.printf("%n%n**** JarFileInputStreamTest ***%n");
         try (JarFile jarFile = new JarFile(TEST_JAR.toFile())) {
             JarEntry je = jarFile.getJarEntry(entry.name);
-            assertNotNull(je);
+            Assertions.assertNotNull(je);
             if (DEBUG) {
                 System.out.printf("Entry Name: %s, method: %s, Expected Method: %s%n",
                         entry.name, je.getMethod(), entry.method);
             }
-            assertEquals(entry.method, je.getMethod());
+            ValueAssertions.assertValueEquals(entry.method, je.getMethod());
             try (InputStream in = jarFile.getInputStream(je)) {
                 byte[] bytes = in.readAllBytes();
                 if (DEBUG) {
                     System.out.printf("bytes= %s, expected=%s%n",
                             new String(bytes), new String(entry.bytes));
                 }
-                assertEquals(bytes, entry.bytes,
+                ValueAssertions.assertValueEquals(bytes, entry.bytes,
                         String.format("Expected payload: %s", new String(entry.bytes)));
             }
         }
@@ -410,7 +411,7 @@ public class ZipFileDuplicateEntryTest {
         try (JarInputStream jis = new JarInputStream(
                 new FileInputStream(TEST_JAR.toFile()))) {
             JarEntry jarEntry = jis.getNextJarEntry();
-            assertNotNull(jarEntry);
+            Assertions.assertNotNull(jarEntry);
             while (jarEntry != null) {
                 Entry e;
                 if (jarEntry.getName().equals(FILE_ENTRY.name)) {
@@ -421,8 +422,8 @@ public class ZipFileDuplicateEntryTest {
                     throw new RuntimeException(
                             String.format("Invalid Jar entry: %s", jarEntry.getName()));
                 }
-                assertEquals(jarEntry.getMethod(), e.method);
-                assertEquals(jis.readAllBytes(), e.bytes,
+                ValueAssertions.assertValueEquals(jarEntry.getMethod(), e.method);
+                ValueAssertions.assertValueEquals(jis.readAllBytes(), e.bytes,
                         String.format("Expected payload: %s", new String(e.bytes)));
                 jarEntry = jis.getNextJarEntry();
             }
@@ -448,15 +449,15 @@ public class ZipFileDuplicateEntryTest {
         con.connect();
         JarEntry je = con.getJarEntry();
         try (JarFile jarFile = con.getJarFile()) {
-            assertNotNull(je);
-            assertNotNull(jarFile);
-            assertNull(con.getAttributes());
-            assertNull(con.getMainAttributes());
-            assertNull(con.getManifest());
-            assertEquals(je.getName(), entry.name);
-            assertEquals(con.getEntryName(), entry.name);
-            assertEquals(je.getMethod(), entry.method);
-            assertEquals(con.getJarFileURL(), TEST_JAR.toUri().toURL());
+            Assertions.assertNotNull(je);
+            Assertions.assertNotNull(jarFile);
+            Assertions.assertNull(con.getAttributes());
+            Assertions.assertNull(con.getMainAttributes());
+            Assertions.assertNull(con.getManifest());
+            ValueAssertions.assertValueEquals(je.getName(), entry.name);
+            ValueAssertions.assertValueEquals(con.getEntryName(), entry.name);
+            ValueAssertions.assertValueEquals(je.getMethod(), entry.method);
+            ValueAssertions.assertValueEquals(con.getJarFileURL(), TEST_JAR.toUri().toURL());
             if (DEBUG) {
                 System.out.printf("   getEntryName: %s,  getJarFileURL:%s%n",
                         con.getEntryName(), con.getJarFileURL());
@@ -468,7 +469,7 @@ public class ZipFileDuplicateEntryTest {
                 if (DEBUG) {
                     System.out.printf("   Bytes read:%s%n", new String(bytes));
                 }
-                assertEquals(bytes, entry.bytes,
+                ValueAssertions.assertValueEquals(bytes, entry.bytes,
                         String.format("Expected payload: %s", new String(entry.bytes)));
             }
         }
@@ -485,9 +486,9 @@ public class ZipFileDuplicateEntryTest {
         System.out.printf("%n%n**** JarFileStreamTest ***%n");
         try (JarFile jf = new JarFile(TEST_JAR.toFile())) {
             List<? extends JarEntry> entries = jf.stream().collect(Collectors.toList());
-            assertEquals(EXPECTED_ENTRIES.size(), jf.size());
+            ValueAssertions.assertValueEquals(EXPECTED_ENTRIES.size(), jf.size());
             for (JarEntry e : entries) {
-                assertTrue(EXPECTED_ENTRIES.contains(e.getName()));
+                Assertions.assertTrue(EXPECTED_ENTRIES.contains(e.getName()));
             }
         }
     }

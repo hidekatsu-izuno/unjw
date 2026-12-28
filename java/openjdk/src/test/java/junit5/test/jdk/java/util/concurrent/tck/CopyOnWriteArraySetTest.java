@@ -33,6 +33,8 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -41,23 +43,19 @@ import java.util.NoSuchElementException;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArraySet;
 
-import junit.framework.Test;
 
 public class CopyOnWriteArraySetTest extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
+    static class Implementation implements CollectionImplementation {
+        public Class<?> klazz() { return CopyOnWriteArraySet.class; }
+        public Set emptyCollection() { return new CopyOnWriteArraySet(); }
+        public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
+        public boolean isConcurrent() { return true; }
+        public boolean permitsNulls() { return true; }
     }
-    public static Test suite() {
-        class Implementation implements CollectionImplementation {
-            public Class<?> klazz() { return CopyOnWriteArraySet.class; }
-            public Set emptyCollection() { return new CopyOnWriteArraySet(); }
-            public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
-            public boolean isConcurrent() { return true; }
-            public boolean permitsNulls() { return true; }
-        }
-        return newTestSuite(
-                CopyOnWriteArraySetTest.class,
-                CollectionTest.testSuite(new Implementation()));
+
+    @org.junit.jupiter.api.Nested
+    class ImplementationContract extends Collection8Test {
+        ImplementationContract() { super(new Implementation()); }
     }
 
     static CopyOnWriteArraySet<Item> populatedSet(int n) {

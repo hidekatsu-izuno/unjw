@@ -59,6 +59,8 @@
  */
 package tck.java.time;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.AMPM_OF_DAY;
 import static java.time.temporal.ChronoField.CLOCK_HOUR_OF_AMPM;
 import static java.time.temporal.ChronoField.CLOCK_HOUR_OF_DAY;
@@ -86,11 +88,6 @@ import static java.time.temporal.ChronoUnit.NANOS;
 import static java.time.temporal.ChronoUnit.SECONDS;
 import static java.time.temporal.ChronoUnit.WEEKS;
 import static java.time.temporal.ChronoUnit.YEARS;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.time.Clock;
 import java.time.DateTimeException;
@@ -197,13 +194,13 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
 
     private void check(LocalTime test, int h, int m, int s, int n) {
-        assertEquals(test.getHour(), h);
-        assertEquals(test.getMinute(), m);
-        assertEquals(test.getSecond(), s);
-        assertEquals(test.getNano(), n);
-        assertEquals(test, test);
-        assertEquals(test.hashCode(), test.hashCode());
-        assertEquals(LocalTime.of(h, m, s, n), test);
+        ValueAssertions.assertValueEquals(test.getHour(), h);
+        ValueAssertions.assertValueEquals(test.getMinute(), m);
+        ValueAssertions.assertValueEquals(test.getSecond(), s);
+        ValueAssertions.assertValueEquals(test.getNano(), n);
+        ValueAssertions.assertValueEquals(test, test);
+        ValueAssertions.assertValueEquals(test.hashCode(), test.hashCode());
+        ValueAssertions.assertValueEquals(LocalTime.of(h, m, s, n), test);
     }
 
     //-----------------------------------------------------------------------
@@ -234,7 +231,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void now_ZoneId_nullZoneId() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             LocalTime.now((ZoneId) null);
         });
     }
@@ -244,7 +241,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
         ZoneId zone = ZoneId.of("UTC+01:02:03");
         LocalTime expected = LocalTime.now(Clock.system(zone));
         LocalTime test = LocalTime.now(zone);
-        assertEquals(Duration.between(expected, test).truncatedTo(ChronoUnit.SECONDS),
+        ValueAssertions.assertValueEquals(Duration.between(expected, test).truncatedTo(ChronoUnit.SECONDS),
                 Duration.ZERO);
     }
 
@@ -253,7 +250,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void now_Clock_nullClock() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             LocalTime.now((Clock) null);
         });
     }
@@ -264,10 +261,10 @@ public class TCKLocalTime extends AbstractDateTimeTest {
             Instant instant = Instant.ofEpochSecond(i, 8);
             Clock clock = Clock.fixed(instant, ZoneOffset.UTC);
             LocalTime test = LocalTime.now(clock);
-            assertEquals(test.getHour(), (i / (60 * 60)) % 24);
-            assertEquals(test.getMinute(), (i / 60) % 60);
-            assertEquals(test.getSecond(), i % 60);
-            assertEquals(test.getNano(), 8);
+            ValueAssertions.assertValueEquals(test.getHour(), (i / (60 * 60)) % 24);
+            ValueAssertions.assertValueEquals(test.getMinute(), (i / 60) % 60);
+            ValueAssertions.assertValueEquals(test.getSecond(), i % 60);
+            ValueAssertions.assertValueEquals(test.getNano(), 8);
         }
     }
 
@@ -277,10 +274,10 @@ public class TCKLocalTime extends AbstractDateTimeTest {
             Instant instant = Instant.ofEpochSecond(i, 8);
             Clock clock = Clock.fixed(instant, ZoneOffset.UTC);
             LocalTime test = LocalTime.now(clock);
-            assertEquals(test.getHour(), ((i + 24 * 60 * 60) / (60 * 60)) % 24);
-            assertEquals(test.getMinute(), ((i + 24 * 60 * 60) / 60) % 60);
-            assertEquals(test.getSecond(), (i + 24 * 60 * 60) % 60);
-            assertEquals(test.getNano(), 8);
+            ValueAssertions.assertValueEquals(test.getHour(), ((i + 24 * 60 * 60) / (60 * 60)) % 24);
+            ValueAssertions.assertValueEquals(test.getMinute(), ((i + 24 * 60 * 60) / 60) % 60);
+            ValueAssertions.assertValueEquals(test.getSecond(), (i + 24 * 60 * 60) % 60);
+            ValueAssertions.assertValueEquals(test.getNano(), 8);
         }
     }
 
@@ -289,20 +286,20 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void now_Clock_max() {
         Clock clock = Clock.fixed(Instant.MAX, ZoneOffset.UTC);
         LocalTime test = LocalTime.now(clock);
-        assertEquals(test.getHour(), 23);
-        assertEquals(test.getMinute(), 59);
-        assertEquals(test.getSecond(), 59);
-        assertEquals(test.getNano(), 999_999_999);
+        ValueAssertions.assertValueEquals(test.getHour(), 23);
+        ValueAssertions.assertValueEquals(test.getMinute(), 59);
+        ValueAssertions.assertValueEquals(test.getSecond(), 59);
+        ValueAssertions.assertValueEquals(test.getNano(), 999_999_999);
     }
 
     @org.junit.jupiter.api.Test
     public void now_Clock_min() {
         Clock clock = Clock.fixed(Instant.MIN, ZoneOffset.UTC);
         LocalTime test = LocalTime.now(clock);
-        assertEquals(test.getHour(), 0);
-        assertEquals(test.getMinute(), 0);
-        assertEquals(test.getSecond(), 0);
-        assertEquals(test.getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getHour(), 0);
+        ValueAssertions.assertValueEquals(test.getMinute(), 0);
+        ValueAssertions.assertValueEquals(test.getSecond(), 0);
+        ValueAssertions.assertValueEquals(test.getNano(), 0);
     }
 
     //-----------------------------------------------------------------------
@@ -316,28 +313,28 @@ public class TCKLocalTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void factory_time_2ints_hourTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(-1, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_time_2ints_hourTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(24, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_time_2ints_minuteTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(0, -1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_time_2ints_minuteTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(0, 60);
         });
     }
@@ -351,42 +348,42 @@ public class TCKLocalTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void factory_time_3ints_hourTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(-1, 0, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_time_3ints_hourTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(24, 0, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_time_3ints_minuteTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(0, -1, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_time_3ints_minuteTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(0, 60, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_time_3ints_secondTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(0, 0, -1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_time_3ints_secondTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(0, 0, 60);
         });
     }
@@ -402,56 +399,56 @@ public class TCKLocalTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void factory_time_4ints_hourTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(-1, 0, 0, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_time_4ints_hourTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(24, 0, 0, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_time_4ints_minuteTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(0, -1, 0, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_time_4ints_minuteTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(0, 60, 0, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_time_4ints_secondTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(0, 0, -1, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_time_4ints_secondTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(0, 0, 60, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_time_4ints_nanoTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(0, 0, 0, -1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_time_4ints_nanoTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.of(0, 0, 0, 1000000000);
         });
     }
@@ -476,19 +473,19 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("data_instantFactory")
      public void factory_ofInstant(Instant instant, ZoneId zone, LocalTime expected) {
          LocalTime test = LocalTime.ofInstant(instant, zone);
-         assertEquals(test, expected);
+         ValueAssertions.assertValueEquals(test, expected);
      }
 
      @org.junit.jupiter.api.Test
      public void factory_ofInstant_nullInstant() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
              LocalTime.ofInstant((Instant) null, ZONE_PARIS);
          });
     }
 
      @org.junit.jupiter.api.Test
      public void factory_ofInstant_nullZone() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
              LocalTime.ofInstant(Instant.EPOCH, (ZoneId) null);
          });
     }
@@ -504,14 +501,14 @@ public class TCKLocalTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void factory_ofSecondOfDay_tooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.ofSecondOfDay(-1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_ofSecondOfDay_tooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.ofSecondOfDay(24 * 60 * 60);
         });
     }
@@ -527,14 +524,14 @@ public class TCKLocalTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void factory_ofNanoOfDay_tooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.ofNanoOfDay(-1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_ofNanoOfDay_tooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.ofNanoOfDay(24 * 60 * 60 * 1000000000L);
         });
     }
@@ -544,20 +541,20 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAccessor() {
-        assertEquals(LocalTime.from(LocalTime.of(17, 30)), LocalTime.of(17, 30));
-        assertEquals(LocalTime.from(LocalDateTime.of(2012, 5, 1, 17, 30)), LocalTime.of(17, 30));
+        ValueAssertions.assertValueEquals(LocalTime.from(LocalTime.of(17, 30)), LocalTime.of(17, 30));
+        ValueAssertions.assertValueEquals(LocalTime.from(LocalDateTime.of(2012, 5, 1, 17, 30)), LocalTime.of(17, 30));
     }
 
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAccessor_invalid_noDerive() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime.from(LocalDate.of(2007, 7, 15));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAccessor_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             LocalTime.from((TemporalAccessor) null);
         });
     }
@@ -569,11 +566,11 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleToString")
     public void factory_parse_validText(int h, int m, int s, int n, String parsable) {
         LocalTime t = LocalTime.parse(parsable);
-        assertNotNull(t, parsable);
-        assertEquals(t.getHour(), h);
-        assertEquals(t.getMinute(), m);
-        assertEquals(t.getSecond(), s);
-        assertEquals(t.getNano(), n);
+        Assertions.assertNotNull(t, parsable);
+        ValueAssertions.assertValueEquals(t.getHour(), h);
+        ValueAssertions.assertValueEquals(t.getMinute(), m);
+        ValueAssertions.assertValueEquals(t.getSecond(), s);
+        ValueAssertions.assertValueEquals(t.getNano(), n);
     }
 
     
@@ -594,7 +591,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleBadParse")
     public void factory_parse_invalidText(String unparsable) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             LocalTime.parse(unparsable);
         });
     }
@@ -602,21 +599,21 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------s
     @org.junit.jupiter.api.Test
     public void factory_parse_illegalHour() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             LocalTime.parse("25:00");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_illegalMinute() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             LocalTime.parse("12:60");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_illegalSecond() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             LocalTime.parse("12:12:60");
         });
     }
@@ -624,7 +621,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------s
     @org.junit.jupiter.api.Test
     public void factory_parse_nullTest() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             LocalTime.parse((String) null);
         });
     }
@@ -636,12 +633,12 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void factory_parse_formatter() {
         DateTimeFormatter f = DateTimeFormatter.ofPattern("H m s");
         LocalTime test = LocalTime.parse("14 30 40", f);
-        assertEquals(test, LocalTime.of(14, 30, 40));
+        ValueAssertions.assertValueEquals(test, LocalTime.of(14, 30, 40));
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_formatter_nullText() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter f = DateTimeFormatter.ofPattern("H m s");
             LocalTime.parse((String) null, f);
         });
@@ -649,7 +646,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void factory_parse_formatter_nullFormatter() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             LocalTime.parse("ANY", null);
         });
     }
@@ -659,37 +656,37 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_isSupported_TemporalField() {
-        assertEquals(TEST_12_30_40_987654321.isSupported((TemporalField) null), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.NANO_OF_SECOND), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.NANO_OF_DAY), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.MICRO_OF_SECOND), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.MICRO_OF_DAY), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.MILLI_OF_SECOND), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.MILLI_OF_DAY), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.SECOND_OF_MINUTE), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.SECOND_OF_DAY), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.MINUTE_OF_HOUR), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.MINUTE_OF_DAY), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.HOUR_OF_AMPM), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.CLOCK_HOUR_OF_AMPM), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.HOUR_OF_DAY), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.CLOCK_HOUR_OF_DAY), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.AMPM_OF_DAY), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.DAY_OF_WEEK), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_YEAR), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.DAY_OF_MONTH), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.DAY_OF_YEAR), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.EPOCH_DAY), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.ALIGNED_WEEK_OF_MONTH), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.ALIGNED_WEEK_OF_YEAR), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.MONTH_OF_YEAR), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.PROLEPTIC_MONTH), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.YEAR), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.YEAR_OF_ERA), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.ERA), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.INSTANT_SECONDS), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoField.OFFSET_SECONDS), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported((TemporalField) null), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.NANO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.NANO_OF_DAY), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.MICRO_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.MICRO_OF_DAY), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.MILLI_OF_SECOND), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.MILLI_OF_DAY), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.SECOND_OF_MINUTE), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.SECOND_OF_DAY), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.MINUTE_OF_HOUR), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.MINUTE_OF_DAY), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.HOUR_OF_AMPM), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.CLOCK_HOUR_OF_AMPM), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.HOUR_OF_DAY), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.CLOCK_HOUR_OF_DAY), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.AMPM_OF_DAY), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.DAY_OF_WEEK), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_YEAR), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.DAY_OF_MONTH), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.DAY_OF_YEAR), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.EPOCH_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.ALIGNED_WEEK_OF_MONTH), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.ALIGNED_WEEK_OF_YEAR), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.MONTH_OF_YEAR), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.PROLEPTIC_MONTH), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.YEAR), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.YEAR_OF_ERA), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.ERA), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.INSTANT_SECONDS), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoField.OFFSET_SECONDS), false);
     }
 
     //-----------------------------------------------------------------------
@@ -697,23 +694,23 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_isSupported_TemporalUnit() {
-        assertEquals(TEST_12_30_40_987654321.isSupported((TemporalUnit) null), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.NANOS), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.MICROS), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.MILLIS), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.SECONDS), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.MINUTES), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.HOURS), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.HALF_DAYS), true);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.DAYS), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.WEEKS), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.MONTHS), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.YEARS), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.DECADES), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.CENTURIES), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.MILLENNIA), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.ERAS), false);
-        assertEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.FOREVER), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported((TemporalUnit) null), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.NANOS), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.MICROS), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.MILLIS), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.SECONDS), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.MINUTES), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.HOURS), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.HALF_DAYS), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.DAYS), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.WEEKS), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.MONTHS), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.YEARS), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.DECADES), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.CENTURIES), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.MILLENNIA), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.ERAS), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.isSupported(ChronoUnit.FOREVER), false);
     }
 
     //-----------------------------------------------------------------------
@@ -722,33 +719,33 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_get_TemporalField() {
         LocalTime test = TEST_12_30_40_987654321;
-        assertEquals(test.get(ChronoField.HOUR_OF_DAY), 12);
-        assertEquals(test.get(ChronoField.MINUTE_OF_HOUR), 30);
-        assertEquals(test.get(ChronoField.SECOND_OF_MINUTE), 40);
-        assertEquals(test.get(ChronoField.NANO_OF_SECOND), 987654321);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.HOUR_OF_DAY), 12);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.MINUTE_OF_HOUR), 30);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.SECOND_OF_MINUTE), 40);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.NANO_OF_SECOND), 987654321);
 
-        assertEquals(test.get(ChronoField.SECOND_OF_DAY), 12 * 3600 + 30 * 60 + 40);
-        assertEquals(test.get(ChronoField.MINUTE_OF_DAY), 12 * 60 + 30);
-        assertEquals(test.get(ChronoField.HOUR_OF_AMPM), 0);
-        assertEquals(test.get(ChronoField.CLOCK_HOUR_OF_AMPM), 12);
-        assertEquals(test.get(ChronoField.CLOCK_HOUR_OF_DAY), 12);
-        assertEquals(test.get(ChronoField.AMPM_OF_DAY), 1);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.SECOND_OF_DAY), 12 * 3600 + 30 * 60 + 40);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.MINUTE_OF_DAY), 12 * 60 + 30);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.HOUR_OF_AMPM), 0);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.CLOCK_HOUR_OF_AMPM), 12);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.CLOCK_HOUR_OF_DAY), 12);
+        ValueAssertions.assertValueEquals(test.get(ChronoField.AMPM_OF_DAY), 1);
     }
 
     @org.junit.jupiter.api.Test
     public void test_getLong_TemporalField() {
         LocalTime test = TEST_12_30_40_987654321;
-        assertEquals(test.getLong(ChronoField.HOUR_OF_DAY), 12);
-        assertEquals(test.getLong(ChronoField.MINUTE_OF_HOUR), 30);
-        assertEquals(test.getLong(ChronoField.SECOND_OF_MINUTE), 40);
-        assertEquals(test.getLong(ChronoField.NANO_OF_SECOND), 987654321);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.HOUR_OF_DAY), 12);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.MINUTE_OF_HOUR), 30);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.SECOND_OF_MINUTE), 40);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.NANO_OF_SECOND), 987654321);
 
-        assertEquals(test.getLong(ChronoField.SECOND_OF_DAY), 12 * 3600 + 30 * 60 + 40);
-        assertEquals(test.getLong(ChronoField.MINUTE_OF_DAY), 12 * 60 + 30);
-        assertEquals(test.getLong(ChronoField.HOUR_OF_AMPM), 0);
-        assertEquals(test.getLong(ChronoField.CLOCK_HOUR_OF_AMPM), 12);
-        assertEquals(test.getLong(ChronoField.CLOCK_HOUR_OF_DAY), 12);
-        assertEquals(test.getLong(ChronoField.AMPM_OF_DAY), 1);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.SECOND_OF_DAY), 12 * 3600 + 30 * 60 + 40);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.MINUTE_OF_DAY), 12 * 60 + 30);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.HOUR_OF_AMPM), 0);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.CLOCK_HOUR_OF_AMPM), 12);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.CLOCK_HOUR_OF_DAY), 12);
+        ValueAssertions.assertValueEquals(test.getLong(ChronoField.AMPM_OF_DAY), 1);
     }
 
     //-----------------------------------------------------------------------
@@ -770,18 +767,18 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_query")
     public <T> void test_query(TemporalAccessor temporal, TemporalQuery<T> query, T expected) {
-        assertEquals(temporal.query(query), expected);
+        ValueAssertions.assertValueEquals(temporal.query(query), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_query")
     public <T> void test_queryFrom(TemporalAccessor temporal, TemporalQuery<T> query, T expected) {
-        assertEquals(query.queryFrom(temporal), expected);
+        ValueAssertions.assertValueEquals(query.queryFrom(temporal), expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_query_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12_30_40_987654321.query(null);
         });
     }
@@ -816,10 +813,10 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleTimes")
     public void test_get(int h, int m, int s, int ns) {
         LocalTime a = LocalTime.of(h, m, s, ns);
-        assertEquals(a.getHour(), h);
-        assertEquals(a.getMinute(), m);
-        assertEquals(a.getSecond(), s);
-        assertEquals(a.getNano(), ns);
+        ValueAssertions.assertValueEquals(a.getHour(), h);
+        ValueAssertions.assertValueEquals(a.getMinute(), m);
+        ValueAssertions.assertValueEquals(a.getSecond(), s);
+        ValueAssertions.assertValueEquals(a.getNano(), ns);
     }
 
     //-----------------------------------------------------------------------
@@ -856,13 +853,13 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_adjustInto(LocalTime test, Temporal temporal, Temporal expected, Class<?> expectedEx) {
         if (expectedEx == null) {
             Temporal result = test.adjustInto(temporal);
-            assertEquals(result, expected);
+            ValueAssertions.assertValueEquals(result, expected);
         } else {
             try {
                 Temporal result = test.adjustInto(temporal);
-                fail();
+                Assertions.fail();
             } catch (Exception ex) {
-                assertTrue(expectedEx.isInstance(ex));
+                Assertions.assertTrue(expectedEx.isInstance(ex));
             }
         }
     }
@@ -879,12 +876,12 @@ public class TCKLocalTime extends AbstractDateTimeTest {
                 return sample;
             }
         };
-        assertEquals(TEST_12_30_40_987654321.with(adjuster), sample);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.with(adjuster), sample);
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_adjustment_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12_30_40_987654321.with((TemporalAdjuster) null);
         });
     }
@@ -912,10 +909,10 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_with_longTemporalField_nanoOfSecond() {
         for (long i : testPoints(1_000_000_000L)) {
             LocalTime test = TEST_12_30_40_987654321.with(NANO_OF_SECOND, i);
-            assertEquals(test.get(NANO_OF_SECOND),  i);
-            assertEquals(test.get(HOUR_OF_DAY), TEST_12_30_40_987654321.get(HOUR_OF_DAY));
-            assertEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
-            assertEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
+            ValueAssertions.assertValueEquals(test.get(NANO_OF_SECOND),  i);
+            ValueAssertions.assertValueEquals(test.get(HOUR_OF_DAY), TEST_12_30_40_987654321.get(HOUR_OF_DAY));
+            ValueAssertions.assertValueEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
+            ValueAssertions.assertValueEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
         }
     }
 
@@ -925,7 +922,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_with_longTemporalField_nanoOfDay() {
         for (long i : testPoints(86_400_000_000_000L)) {
             LocalTime test = TEST_12_30_40_987654321.with(NANO_OF_DAY, i);
-            assertEquals(test, LocalTime.ofNanoOfDay(i));
+            ValueAssertions.assertValueEquals(test, LocalTime.ofNanoOfDay(i));
         }
     }
 
@@ -936,10 +933,10 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_with_longTemporalField_microOfSecond() {
         for (long i : testPoints(1_000_000L)) {
             LocalTime test = TEST_12_30_40_987654321.with(MICRO_OF_SECOND, i);
-            assertEquals(test.get(NANO_OF_SECOND),  i * 1_000);
-            assertEquals(test.get(HOUR_OF_DAY), TEST_12_30_40_987654321.get(HOUR_OF_DAY));
-            assertEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
-            assertEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
+            ValueAssertions.assertValueEquals(test.get(NANO_OF_SECOND),  i * 1_000);
+            ValueAssertions.assertValueEquals(test.get(HOUR_OF_DAY), TEST_12_30_40_987654321.get(HOUR_OF_DAY));
+            ValueAssertions.assertValueEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
+            ValueAssertions.assertValueEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
         }
     }
 
@@ -950,7 +947,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_with_longTemporalField_microOfDay() {
         for (long i : testPoints(86_400_000_000L)) {
             LocalTime test = TEST_12_30_40_987654321.with(MICRO_OF_DAY, i);
-            assertEquals(test, LocalTime.ofNanoOfDay(i * 1000));
+            ValueAssertions.assertValueEquals(test, LocalTime.ofNanoOfDay(i * 1000));
         }
     }
 
@@ -961,10 +958,10 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_with_longTemporalField_milliOfSecond() {
         for (long i : testPoints(1_000L)) {
             LocalTime test = TEST_12_30_40_987654321.with(MILLI_OF_SECOND, i);
-            assertEquals(test.get(NANO_OF_SECOND),  i * 1_000_000);
-            assertEquals(test.get(HOUR_OF_DAY), TEST_12_30_40_987654321.get(HOUR_OF_DAY));
-            assertEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
-            assertEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
+            ValueAssertions.assertValueEquals(test.get(NANO_OF_SECOND),  i * 1_000_000);
+            ValueAssertions.assertValueEquals(test.get(HOUR_OF_DAY), TEST_12_30_40_987654321.get(HOUR_OF_DAY));
+            ValueAssertions.assertValueEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
+            ValueAssertions.assertValueEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
         }
     }
 
@@ -975,7 +972,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_with_longTemporalField_milliOfDay() {
         for (long i : testPoints(86_400_000L)) {
             LocalTime test = TEST_12_30_40_987654321.with(MILLI_OF_DAY, i);
-            assertEquals(test, LocalTime.ofNanoOfDay(i * 1_000_000));
+            ValueAssertions.assertValueEquals(test, LocalTime.ofNanoOfDay(i * 1_000_000));
         }
     }
 
@@ -985,10 +982,10 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_with_longTemporalField_secondOfMinute() {
         for (long i : testPoints(60L)) {
             LocalTime test = TEST_12_30_40_987654321.with(SECOND_OF_MINUTE, i);
-            assertEquals(test.get(SECOND_OF_MINUTE), i);
-            assertEquals(test.get(HOUR_OF_DAY), TEST_12_30_40_987654321.get(HOUR_OF_DAY));
-            assertEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
-            assertEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
+            ValueAssertions.assertValueEquals(test.get(SECOND_OF_MINUTE), i);
+            ValueAssertions.assertValueEquals(test.get(HOUR_OF_DAY), TEST_12_30_40_987654321.get(HOUR_OF_DAY));
+            ValueAssertions.assertValueEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
+            ValueAssertions.assertValueEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
         }
     }
 
@@ -998,8 +995,8 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_with_longTemporalField_secondOfDay() {
         for (long i : testPoints(24 * 60 * 60)) {
             LocalTime test = TEST_12_30_40_987654321.with(SECOND_OF_DAY, i);
-            assertEquals(test.get(SECOND_OF_DAY), i);
-            assertEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
+            ValueAssertions.assertValueEquals(test.get(SECOND_OF_DAY), i);
+            ValueAssertions.assertValueEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
         }
     }
 
@@ -1009,10 +1006,10 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_with_longTemporalField_minuteOfHour() {
         for (long i : testPoints(60)) {
             LocalTime test = TEST_12_30_40_987654321.with(MINUTE_OF_HOUR, i);
-            assertEquals(test.get(MINUTE_OF_HOUR), i);
-            assertEquals(test.get(HOUR_OF_DAY), TEST_12_30_40_987654321.get(HOUR_OF_DAY));
-            assertEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
-            assertEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
+            ValueAssertions.assertValueEquals(test.get(MINUTE_OF_HOUR), i);
+            ValueAssertions.assertValueEquals(test.get(HOUR_OF_DAY), TEST_12_30_40_987654321.get(HOUR_OF_DAY));
+            ValueAssertions.assertValueEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
+            ValueAssertions.assertValueEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
         }
     }
 
@@ -1022,9 +1019,9 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_with_longTemporalField_minuteOfDay() {
         for (long i : testPoints(24 * 60)) {
             LocalTime test = TEST_12_30_40_987654321.with(MINUTE_OF_DAY, i);
-            assertEquals(test.get(MINUTE_OF_DAY), i);
-            assertEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
-            assertEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
+            ValueAssertions.assertValueEquals(test.get(MINUTE_OF_DAY), i);
+            ValueAssertions.assertValueEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
+            ValueAssertions.assertValueEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
         }
     }
 
@@ -1034,11 +1031,11 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_with_longTemporalField_hourOfAmPm() {
         for (int i = 0; i < 12; i++) {
             LocalTime test = TEST_12_30_40_987654321.with(HOUR_OF_AMPM, i);
-            assertEquals(test.get(HOUR_OF_AMPM), i);
-            assertEquals(test.get(AMPM_OF_DAY), TEST_12_30_40_987654321.get(AMPM_OF_DAY));
-            assertEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
-            assertEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
-            assertEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
+            ValueAssertions.assertValueEquals(test.get(HOUR_OF_AMPM), i);
+            ValueAssertions.assertValueEquals(test.get(AMPM_OF_DAY), TEST_12_30_40_987654321.get(AMPM_OF_DAY));
+            ValueAssertions.assertValueEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
+            ValueAssertions.assertValueEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
+            ValueAssertions.assertValueEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
         }
     }
 
@@ -1048,11 +1045,11 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_with_longTemporalField_clockHourOfAmPm() {
         for (int i = 1; i <= 12; i++) {
             LocalTime test = TEST_12_30_40_987654321.with(CLOCK_HOUR_OF_AMPM, i);
-            assertEquals(test.get(CLOCK_HOUR_OF_AMPM), i);
-            assertEquals(test.get(AMPM_OF_DAY), TEST_12_30_40_987654321.get(AMPM_OF_DAY));
-            assertEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
-            assertEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
-            assertEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
+            ValueAssertions.assertValueEquals(test.get(CLOCK_HOUR_OF_AMPM), i);
+            ValueAssertions.assertValueEquals(test.get(AMPM_OF_DAY), TEST_12_30_40_987654321.get(AMPM_OF_DAY));
+            ValueAssertions.assertValueEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
+            ValueAssertions.assertValueEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
+            ValueAssertions.assertValueEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
         }
     }
 
@@ -1062,10 +1059,10 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_with_longTemporalField_hourOfDay() {
         for (int i = 0; i < 24; i++) {
             LocalTime test = TEST_12_30_40_987654321.with(HOUR_OF_DAY, i);
-            assertEquals(test.get(HOUR_OF_DAY), i);
-            assertEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
-            assertEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
-            assertEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
+            ValueAssertions.assertValueEquals(test.get(HOUR_OF_DAY), i);
+            ValueAssertions.assertValueEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
+            ValueAssertions.assertValueEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
+            ValueAssertions.assertValueEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
         }
     }
 
@@ -1075,10 +1072,10 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_with_longTemporalField_clockHourOfDay() {
         for (int i = 1; i <= 24; i++) {
             LocalTime test = TEST_12_30_40_987654321.with(CLOCK_HOUR_OF_DAY, i);
-            assertEquals(test.get(CLOCK_HOUR_OF_DAY), i);
-            assertEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
-            assertEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
-            assertEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
+            ValueAssertions.assertValueEquals(test.get(CLOCK_HOUR_OF_DAY), i);
+            ValueAssertions.assertValueEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
+            ValueAssertions.assertValueEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
+            ValueAssertions.assertValueEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
         }
     }
 
@@ -1088,11 +1085,11 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_with_longTemporalField_amPmOfDay() {
         for (int i = 0; i <= 1; i++) {
             LocalTime test = TEST_12_30_40_987654321.with(AMPM_OF_DAY, i);
-            assertEquals(test.get(AMPM_OF_DAY), i);
-            assertEquals(test.get(HOUR_OF_AMPM), TEST_12_30_40_987654321.get(HOUR_OF_AMPM));
-            assertEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
-            assertEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
-            assertEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
+            ValueAssertions.assertValueEquals(test.get(AMPM_OF_DAY), i);
+            ValueAssertions.assertValueEquals(test.get(HOUR_OF_AMPM), TEST_12_30_40_987654321.get(HOUR_OF_AMPM));
+            ValueAssertions.assertValueEquals(test.get(MINUTE_OF_HOUR), TEST_12_30_40_987654321.get(MINUTE_OF_HOUR));
+            ValueAssertions.assertValueEquals(test.get(SECOND_OF_MINUTE), TEST_12_30_40_987654321.get(SECOND_OF_MINUTE));
+            ValueAssertions.assertValueEquals(test.get(NANO_OF_SECOND), TEST_12_30_40_987654321.get(NANO_OF_SECOND));
         }
     }
 
@@ -1154,7 +1151,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_with_longTemporalField_invalid(TemporalField field, LocalTime base, long newValue) {
         try {
             base.with(field, newValue);
-            fail("Field should not be allowed " + field);
+            Assertions.fail("Field should not be allowed " + field);
         } catch (DateTimeException ex) {
             // expected
         }
@@ -1163,7 +1160,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     // All other {@code ChronoField} instances will throw an {@code UnsupportedTemporalTypeException}.
     @org.junit.jupiter.api.Test
     public void test_with_longTemporalField_otherChronoField() {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedTemporalTypeException.class, () -> {
+        Assertions.assertThrows(UnsupportedTemporalTypeException.class, () -> {
             TEST_12_30_40_987654321.with(ChronoField.DAY_OF_MONTH, 1);
         });
     }
@@ -1201,20 +1198,20 @@ public class TCKLocalTime extends AbstractDateTimeTest {
                 throw new UnsupportedOperationException();
             }
             public <R extends Temporal> R adjustInto(R temporal, long newValue) {
-                assertEquals(temporal, base);
-                assertEquals(newValue, 12L);
+                ValueAssertions.assertValueEquals(temporal, base);
+                ValueAssertions.assertValueEquals(newValue, 12L);
                 @SuppressWarnings("unchecked")
                 R r = (R) result;
                 return r;
             }
         };
         LocalTime test = base.with(field, 12L);
-        assertSame(test, result);
+        Assertions.assertSame(test, result);
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_longTemporalField_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12_30_40_987654321.with((TemporalField) null, 1);
         });
     }
@@ -1227,38 +1224,38 @@ public class TCKLocalTime extends AbstractDateTimeTest {
         LocalTime t = TEST_12_30_40_987654321;
         for (int i = 0; i < 24; i++) {
             t = t.withHour(i);
-            assertEquals(t.getHour(), i);
+            ValueAssertions.assertValueEquals(t.getHour(), i);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void test_withHour_noChange_equal() {
         LocalTime t = TEST_12_30_40_987654321.withHour(12);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withHour_toMidnight_equal() {
         LocalTime t = LocalTime.of(1, 0).withHour(0);
-        assertEquals(t, LocalTime.MIDNIGHT);
+        ValueAssertions.assertValueEquals(t, LocalTime.MIDNIGHT);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withHour_toMidday_equal() {
         LocalTime t = LocalTime.of(1, 0).withHour(12);
-        assertEquals(t, LocalTime.NOON);
+        ValueAssertions.assertValueEquals(t, LocalTime.NOON);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withHour_hourTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             TEST_12_30_40_987654321.withHour(-1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_withHour_hourTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             TEST_12_30_40_987654321.withHour(24);
         });
     }
@@ -1271,38 +1268,38 @@ public class TCKLocalTime extends AbstractDateTimeTest {
         LocalTime t = TEST_12_30_40_987654321;
         for (int i = 0; i < 60; i++) {
             t = t.withMinute(i);
-            assertEquals(t.getMinute(), i);
+            ValueAssertions.assertValueEquals(t.getMinute(), i);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void test_withMinute_noChange_equal() {
         LocalTime t = TEST_12_30_40_987654321.withMinute(30);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withMinute_toMidnight_equal() {
         LocalTime t = LocalTime.of(0, 1).withMinute(0);
-        assertEquals(t, LocalTime.MIDNIGHT);
+        ValueAssertions.assertValueEquals(t, LocalTime.MIDNIGHT);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withMinute_toMidday_equals() {
         LocalTime t = LocalTime.of(12, 1).withMinute(0);
-        assertEquals(t, LocalTime.NOON);
+        ValueAssertions.assertValueEquals(t, LocalTime.NOON);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withMinute_minuteTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             TEST_12_30_40_987654321.withMinute(-1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_withMinute_minuteTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             TEST_12_30_40_987654321.withMinute(60);
         });
     }
@@ -1315,38 +1312,38 @@ public class TCKLocalTime extends AbstractDateTimeTest {
         LocalTime t = TEST_12_30_40_987654321;
         for (int i = 0; i < 60; i++) {
             t = t.withSecond(i);
-            assertEquals(t.getSecond(), i);
+            ValueAssertions.assertValueEquals(t.getSecond(), i);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void test_withSecond_noChange_equal() {
         LocalTime t = TEST_12_30_40_987654321.withSecond(40);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withSecond_toMidnight_equal() {
         LocalTime t = LocalTime.of(0, 0, 1).withSecond(0);
-        assertEquals(t, LocalTime.MIDNIGHT);
+        ValueAssertions.assertValueEquals(t, LocalTime.MIDNIGHT);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withSecond_toMidday_equal() {
         LocalTime t = LocalTime.of(12, 0, 1).withSecond(0);
-        assertEquals(t, LocalTime.NOON);
+        ValueAssertions.assertValueEquals(t, LocalTime.NOON);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withSecond_secondTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             TEST_12_30_40_987654321.withSecond(-1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_withSecond_secondTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             TEST_12_30_40_987654321.withSecond(60);
         });
     }
@@ -1358,43 +1355,43 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_withNanoOfSecond_normal() {
         LocalTime t = TEST_12_30_40_987654321;
         t = t.withNano(1);
-        assertEquals(t.getNano(), 1);
+        ValueAssertions.assertValueEquals(t.getNano(), 1);
         t = t.withNano(10);
-        assertEquals(t.getNano(), 10);
+        ValueAssertions.assertValueEquals(t.getNano(), 10);
         t = t.withNano(100);
-        assertEquals(t.getNano(), 100);
+        ValueAssertions.assertValueEquals(t.getNano(), 100);
         t = t.withNano(999999999);
-        assertEquals(t.getNano(), 999999999);
+        ValueAssertions.assertValueEquals(t.getNano(), 999999999);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withNanoOfSecond_noChange_equal() {
         LocalTime t = TEST_12_30_40_987654321.withNano(987654321);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withNanoOfSecond_toMidnight_equal() {
         LocalTime t = LocalTime.of(0, 0, 0, 1).withNano(0);
-        assertEquals(t, LocalTime.MIDNIGHT);
+        ValueAssertions.assertValueEquals(t, LocalTime.MIDNIGHT);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withNanoOfSecond_toMidday_equal() {
         LocalTime t = LocalTime.of(12, 0, 0, 1).withNano(0);
-        assertEquals(t, LocalTime.NOON);
+        ValueAssertions.assertValueEquals(t, LocalTime.NOON);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withNanoOfSecond_nanoTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             TEST_12_30_40_987654321.withNano(-1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_withNanoOfSecond_nanoTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             TEST_12_30_40_987654321.withNano(1000000000);
         });
     }
@@ -1492,7 +1489,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_truncatedToValid")
     public void test_truncatedTo_valid(LocalTime input, TemporalUnit unit, LocalTime expected) {
-        assertEquals(input.truncatedTo(unit), expected);
+        ValueAssertions.assertValueEquals(input.truncatedTo(unit), expected);
     }
 
     
@@ -1508,14 +1505,14 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_truncatedToInvalid")
     public void test_truncatedTo_invalid(LocalTime input, TemporalUnit unit) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             input.truncatedTo(unit);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_truncatedTo_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12_30_40_987654321.truncatedTo(null);
         });
     }
@@ -1527,33 +1524,33 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_plus_TemporalAmount_positiveHours() {
         TemporalAmount period = MockSimplePeriod.of(7, ChronoUnit.HOURS);
         LocalTime t = TEST_12_30_40_987654321.plus(period);
-        assertEquals(t, LocalTime.of(19, 30, 40, 987654321));
+        ValueAssertions.assertValueEquals(t, LocalTime.of(19, 30, 40, 987654321));
     }
 
     @org.junit.jupiter.api.Test
     public void test_plus_TemporalAmount_negativeMinutes() {
         TemporalAmount period = MockSimplePeriod.of(-25, ChronoUnit.MINUTES);
         LocalTime t = TEST_12_30_40_987654321.plus(period);
-        assertEquals(t, LocalTime.of(12, 5, 40, 987654321));
+        ValueAssertions.assertValueEquals(t, LocalTime.of(12, 5, 40, 987654321));
     }
 
     @org.junit.jupiter.api.Test
     public void test_plus_TemporalAmount_zero() {
         TemporalAmount period = Period.ZERO;
         LocalTime t = TEST_12_30_40_987654321.plus(period);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plus_TemporalAmount_wrap() {
         TemporalAmount p = MockSimplePeriod.of(1, HOURS);
         LocalTime t = LocalTime.of(23, 30).plus(p);
-        assertEquals(t, LocalTime.of(0, 30));
+        ValueAssertions.assertValueEquals(t, LocalTime.of(0, 30));
     }
 
     @org.junit.jupiter.api.Test
     public void test_plus_TemporalAmount_dateNotAllowed() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             TemporalAmount period = MockSimplePeriod.of(7, ChronoUnit.MONTHS);
             TEST_12_30_40_987654321.plus(period);
         });
@@ -1561,7 +1558,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_plus_TemporalAmount_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12_30_40_987654321.plus((TemporalAmount) null);
         });
     }
@@ -1572,19 +1569,19 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_plus_longTemporalUnit_positiveHours() {
         LocalTime t = TEST_12_30_40_987654321.plus(7, ChronoUnit.HOURS);
-        assertEquals(t, LocalTime.of(19, 30, 40, 987654321));
+        ValueAssertions.assertValueEquals(t, LocalTime.of(19, 30, 40, 987654321));
     }
 
     @org.junit.jupiter.api.Test
     public void test_plus_longTemporalUnit_negativeMinutes() {
         LocalTime t = TEST_12_30_40_987654321.plus(-25, ChronoUnit.MINUTES);
-        assertEquals(t, LocalTime.of(12, 5, 40, 987654321));
+        ValueAssertions.assertValueEquals(t, LocalTime.of(12, 5, 40, 987654321));
     }
 
     @org.junit.jupiter.api.Test
     public void test_plus_longTemporalUnit_zero() {
         LocalTime t = TEST_12_30_40_987654321.plus(0, ChronoUnit.MINUTES);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
@@ -1592,7 +1589,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
         for (TemporalUnit unit : INVALID_UNITS) {
             try {
                 TEST_12_30_40_987654321.plus(1, unit);
-                fail("Unit should not be allowed " + unit);
+                Assertions.fail("Unit should not be allowed " + unit);
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -1601,7 +1598,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_plus_longTemporalUnit_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12_30_40_987654321.plus(1, (TemporalUnit) null);
         });
     }
@@ -1614,7 +1611,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
         LocalTime t = LocalTime.MIDNIGHT;
         for (int i = 0; i < 50; i++) {
             t = t.plusHours(1);
-            assertEquals(t.getHour(), (i + 1) % 24);
+            ValueAssertions.assertValueEquals(t.getHour(), (i + 1) % 24);
         }
     }
 
@@ -1623,7 +1620,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
         LocalTime base = LocalTime.MIDNIGHT;
         for (int i = -50; i < 50; i++) {
             LocalTime t = base.plusHours(i);
-            assertEquals(t.getHour(), (i + 72) % 24);
+            ValueAssertions.assertValueEquals(t.getHour(), (i + 72) % 24);
         }
     }
 
@@ -1632,33 +1629,33 @@ public class TCKLocalTime extends AbstractDateTimeTest {
         LocalTime base = LocalTime.of(1, 0);
         for (int i = -50; i < 50; i++) {
             LocalTime t = base.plusHours(i);
-            assertEquals(t.getHour(), (1 + i + 72) % 24);
+            ValueAssertions.assertValueEquals(t.getHour(), (1 + i + 72) % 24);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusHours_noChange_equal() {
         LocalTime t = TEST_12_30_40_987654321.plusHours(0);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusHours_toMidnight_equal() {
         LocalTime t = LocalTime.of(23, 0).plusHours(1);
-        assertEquals(t, LocalTime.MIDNIGHT);
+        ValueAssertions.assertValueEquals(t, LocalTime.MIDNIGHT);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusHours_toMidday_equal() {
         LocalTime t = LocalTime.of(11, 0).plusHours(1);
-        assertEquals(t, LocalTime.NOON);
+        ValueAssertions.assertValueEquals(t, LocalTime.NOON);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusHours_big() {
         LocalTime t = LocalTime.of(2, 30).plusHours(Long.MAX_VALUE);
         int hours = (int) (Long.MAX_VALUE % 24L);
-        assertEquals(t, LocalTime.of(2, 30).plusHours(hours));
+        ValueAssertions.assertValueEquals(t, LocalTime.of(2, 30).plusHours(hours));
     }
 
     //-----------------------------------------------------------------------
@@ -1676,8 +1673,8 @@ public class TCKLocalTime extends AbstractDateTimeTest {
                 hour++;
                 min = 0;
             }
-            assertEquals(t.getHour(), hour);
-            assertEquals(t.getMinute(), min);
+            ValueAssertions.assertValueEquals(t.getHour(), hour);
+            ValueAssertions.assertValueEquals(t.getMinute(), min);
         }
     }
 
@@ -1701,40 +1698,40 @@ public class TCKLocalTime extends AbstractDateTimeTest {
                 hour = 0;
                 min = i;
             }
-            assertEquals(t.getHour(), hour);
-            assertEquals(t.getMinute(), min);
+            ValueAssertions.assertValueEquals(t.getHour(), hour);
+            ValueAssertions.assertValueEquals(t.getMinute(), min);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusMinutes_noChange_equal() {
         LocalTime t = TEST_12_30_40_987654321.plusMinutes(0);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusMinutes_noChange_oneDay_equal() {
         LocalTime t = TEST_12_30_40_987654321.plusMinutes(24 * 60);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusMinutes_toMidnight_equal() {
         LocalTime t = LocalTime.of(23, 59).plusMinutes(1);
-        assertEquals(t, LocalTime.MIDNIGHT);
+        ValueAssertions.assertValueEquals(t, LocalTime.MIDNIGHT);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusMinutes_toMidday_equal() {
         LocalTime t = LocalTime.of(11, 59).plusMinutes(1);
-        assertEquals(t, LocalTime.NOON);
+        ValueAssertions.assertValueEquals(t, LocalTime.NOON);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusMinutes_big() {
         LocalTime t = LocalTime.of(2, 30).plusMinutes(Long.MAX_VALUE);
         int mins = (int) (Long.MAX_VALUE % (24L * 60L));
-        assertEquals(t, LocalTime.of(2, 30).plusMinutes(mins));
+        ValueAssertions.assertValueEquals(t, LocalTime.of(2, 30).plusMinutes(mins));
     }
 
     //-----------------------------------------------------------------------
@@ -1757,9 +1754,9 @@ public class TCKLocalTime extends AbstractDateTimeTest {
                 hour++;
                 min = 0;
             }
-            assertEquals(t.getHour(), hour);
-            assertEquals(t.getMinute(), min);
-            assertEquals(t.getSecond(), sec);
+            ValueAssertions.assertValueEquals(t.getHour(), hour);
+            ValueAssertions.assertValueEquals(t.getMinute(), min);
+            ValueAssertions.assertValueEquals(t.getSecond(), sec);
         }
     }
 
@@ -1810,33 +1807,33 @@ public class TCKLocalTime extends AbstractDateTimeTest {
         LocalTime base = LocalTime.MIDNIGHT;
         LocalTime t = base.plusSeconds(seconds);
 
-        assertEquals(hour, t.getHour());
-        assertEquals(min, t.getMinute());
-        assertEquals(sec, t.getSecond());
+        ValueAssertions.assertValueEquals(hour, t.getHour());
+        ValueAssertions.assertValueEquals(min, t.getMinute());
+        ValueAssertions.assertValueEquals(sec, t.getSecond());
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusSeconds_noChange_equal() {
         LocalTime t = TEST_12_30_40_987654321.plusSeconds(0);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusSeconds_noChange_oneDay_equal() {
         LocalTime t = TEST_12_30_40_987654321.plusSeconds(24 * 60 * 60);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusSeconds_toMidnight_equal() {
         LocalTime t = LocalTime.of(23, 59, 59).plusSeconds(1);
-        assertEquals(t, LocalTime.MIDNIGHT);
+        ValueAssertions.assertValueEquals(t, LocalTime.MIDNIGHT);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusSeconds_toMidday_equal() {
         LocalTime t = LocalTime.of(11, 59, 59).plusSeconds(1);
-        assertEquals(t, LocalTime.NOON);
+        ValueAssertions.assertValueEquals(t, LocalTime.NOON);
     }
 
     //-----------------------------------------------------------------------
@@ -1864,10 +1861,10 @@ public class TCKLocalTime extends AbstractDateTimeTest {
                 hour++;
                 min = 0;
             }
-            assertEquals(t.getHour(), hour);
-            assertEquals(t.getMinute(), min);
-            assertEquals(t.getSecond(), sec);
-            assertEquals(t.getNano(), nanos);
+            ValueAssertions.assertValueEquals(t.getHour(), hour);
+            ValueAssertions.assertValueEquals(t.getMinute(), min);
+            ValueAssertions.assertValueEquals(t.getSecond(), sec);
+            ValueAssertions.assertValueEquals(t.getNano(), nanos);
         }
     }
 
@@ -1924,34 +1921,34 @@ public class TCKLocalTime extends AbstractDateTimeTest {
         LocalTime base = LocalTime.MIDNIGHT;
         LocalTime t = base.plusNanos(nanoseconds);
 
-        assertEquals(hour, t.getHour());
-        assertEquals(min, t.getMinute());
-        assertEquals(sec, t.getSecond());
-        assertEquals(nanos, t.getNano());
+        ValueAssertions.assertValueEquals(hour, t.getHour());
+        ValueAssertions.assertValueEquals(min, t.getMinute());
+        ValueAssertions.assertValueEquals(sec, t.getSecond());
+        ValueAssertions.assertValueEquals(nanos, t.getNano());
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusNanos_noChange_equal() {
         LocalTime t = TEST_12_30_40_987654321.plusNanos(0);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusNanos_noChange_oneDay_equal() {
         LocalTime t = TEST_12_30_40_987654321.plusNanos(24 * 60 * 60 * 1000000000L);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusNanos_toMidnight_equal() {
         LocalTime t = LocalTime.of(23, 59, 59, 999999999).plusNanos(1);
-        assertEquals(t, LocalTime.MIDNIGHT);
+        ValueAssertions.assertValueEquals(t, LocalTime.MIDNIGHT);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusNanos_toMidday_equal() {
         LocalTime t = LocalTime.of(11, 59, 59, 999999999).plusNanos(1);
-        assertEquals(t, LocalTime.NOON);
+        ValueAssertions.assertValueEquals(t, LocalTime.NOON);
     }
 
     //-----------------------------------------------------------------------
@@ -1961,33 +1958,33 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_minus_TemporalAmount_positiveHours() {
         TemporalAmount period = MockSimplePeriod.of(7, ChronoUnit.HOURS);
         LocalTime t = TEST_12_30_40_987654321.minus(period);
-        assertEquals(t, LocalTime.of(5, 30, 40, 987654321));
+        ValueAssertions.assertValueEquals(t, LocalTime.of(5, 30, 40, 987654321));
     }
 
     @org.junit.jupiter.api.Test
     public void test_minus_TemporalAmount_negativeMinutes() {
         TemporalAmount period = MockSimplePeriod.of(-25, ChronoUnit.MINUTES);
         LocalTime t = TEST_12_30_40_987654321.minus(period);
-        assertEquals(t, LocalTime.of(12, 55, 40, 987654321));
+        ValueAssertions.assertValueEquals(t, LocalTime.of(12, 55, 40, 987654321));
     }
 
     @org.junit.jupiter.api.Test
     public void test_minus_TemporalAmount_zero() {
         TemporalAmount period = Period.ZERO;
         LocalTime t = TEST_12_30_40_987654321.minus(period);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minus_TemporalAmount_wrap() {
         TemporalAmount p = MockSimplePeriod.of(1, HOURS);
         LocalTime t = LocalTime.of(0, 30).minus(p);
-        assertEquals(t, LocalTime.of(23, 30));
+        ValueAssertions.assertValueEquals(t, LocalTime.of(23, 30));
     }
 
     @org.junit.jupiter.api.Test
     public void test_minus_TemporalAmount_dateNotAllowed() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             TemporalAmount period = MockSimplePeriod.of(7, ChronoUnit.MONTHS);
             TEST_12_30_40_987654321.minus(period);
         });
@@ -1995,7 +1992,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_minus_TemporalAmount_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12_30_40_987654321.minus((TemporalAmount) null);
         });
     }
@@ -2006,19 +2003,19 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_minus_longTemporalUnit_positiveHours() {
         LocalTime t = TEST_12_30_40_987654321.minus(7, ChronoUnit.HOURS);
-        assertEquals(t, LocalTime.of(5, 30, 40, 987654321));
+        ValueAssertions.assertValueEquals(t, LocalTime.of(5, 30, 40, 987654321));
     }
 
     @org.junit.jupiter.api.Test
     public void test_minus_longTemporalUnit_negativeMinutes() {
         LocalTime t = TEST_12_30_40_987654321.minus(-25, ChronoUnit.MINUTES);
-        assertEquals(t, LocalTime.of(12, 55, 40, 987654321));
+        ValueAssertions.assertValueEquals(t, LocalTime.of(12, 55, 40, 987654321));
     }
 
     @org.junit.jupiter.api.Test
     public void test_minus_longTemporalUnit_zero() {
         LocalTime t = TEST_12_30_40_987654321.minus(0, ChronoUnit.MINUTES);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
@@ -2026,7 +2023,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
         for (TemporalUnit unit : INVALID_UNITS) {
             try {
                 TEST_12_30_40_987654321.minus(1, unit);
-                fail("Unit should not be allowed " + unit);
+                Assertions.fail("Unit should not be allowed " + unit);
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -2035,7 +2032,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_minus_longTemporalUnit_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12_30_40_987654321.minus(1, (TemporalUnit) null);
         });
     }
@@ -2048,7 +2045,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
         LocalTime t = LocalTime.MIDNIGHT;
         for (int i = 0; i < 50; i++) {
             t = t.minusHours(1);
-            assertEquals(t.getHour(), (((-i + 23) % 24) + 24) % 24, String.valueOf(i));
+            ValueAssertions.assertValueEquals(t.getHour(), (((-i + 23) % 24) + 24) % 24, String.valueOf(i));
         }
     }
 
@@ -2057,7 +2054,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
         LocalTime base = LocalTime.MIDNIGHT;
         for (int i = -50; i < 50; i++) {
             LocalTime t = base.minusHours(i);
-            assertEquals(t.getHour(), ((-i % 24) + 24) % 24);
+            ValueAssertions.assertValueEquals(t.getHour(), ((-i % 24) + 24) % 24);
         }
     }
 
@@ -2066,33 +2063,33 @@ public class TCKLocalTime extends AbstractDateTimeTest {
         LocalTime base = LocalTime.of(1, 0);
         for (int i = -50; i < 50; i++) {
             LocalTime t = base.minusHours(i);
-            assertEquals(t.getHour(), (1 + (-i % 24) + 24) % 24);
+            ValueAssertions.assertValueEquals(t.getHour(), (1 + (-i % 24) + 24) % 24);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusHours_noChange_equal() {
         LocalTime t = TEST_12_30_40_987654321.minusHours(0);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusHours_toMidnight_equal() {
         LocalTime t = LocalTime.of(1, 0).minusHours(1);
-        assertEquals(t, LocalTime.MIDNIGHT);
+        ValueAssertions.assertValueEquals(t, LocalTime.MIDNIGHT);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusHours_toMidday_equal() {
         LocalTime t = LocalTime.of(13, 0).minusHours(1);
-        assertEquals(t, LocalTime.NOON);
+        ValueAssertions.assertValueEquals(t, LocalTime.NOON);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusHours_big() {
         LocalTime t = LocalTime.of(2, 30).minusHours(Long.MAX_VALUE);
         int hours = (int) (Long.MAX_VALUE % 24L);
-        assertEquals(t, LocalTime.of(2, 30).minusHours(hours));
+        ValueAssertions.assertValueEquals(t, LocalTime.of(2, 30).minusHours(hours));
     }
 
     //-----------------------------------------------------------------------
@@ -2114,8 +2111,8 @@ public class TCKLocalTime extends AbstractDateTimeTest {
                     hour = 23;
                 }
             }
-            assertEquals(t.getHour(), hour);
-            assertEquals(t.getMinute(), min);
+            ValueAssertions.assertValueEquals(t.getHour(), hour);
+            ValueAssertions.assertValueEquals(t.getMinute(), min);
         }
     }
 
@@ -2137,40 +2134,40 @@ public class TCKLocalTime extends AbstractDateTimeTest {
                 }
             }
 
-            assertEquals(t.getHour(), hour);
-            assertEquals(t.getMinute(), min);
+            ValueAssertions.assertValueEquals(t.getHour(), hour);
+            ValueAssertions.assertValueEquals(t.getMinute(), min);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusMinutes_noChange_equal() {
         LocalTime t = TEST_12_30_40_987654321.minusMinutes(0);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusMinutes_noChange_oneDay_equal() {
         LocalTime t = TEST_12_30_40_987654321.minusMinutes(24 * 60);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusMinutes_toMidnight_equal() {
         LocalTime t = LocalTime.of(0, 1).minusMinutes(1);
-        assertEquals(t, LocalTime.MIDNIGHT);
+        ValueAssertions.assertValueEquals(t, LocalTime.MIDNIGHT);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusMinutes_toMidday_equals() {
         LocalTime t = LocalTime.of(12, 1).minusMinutes(1);
-        assertEquals(t, LocalTime.NOON);
+        ValueAssertions.assertValueEquals(t, LocalTime.NOON);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusMinutes_big() {
         LocalTime t = LocalTime.of(2, 30).minusMinutes(Long.MAX_VALUE);
         int mins = (int) (Long.MAX_VALUE % (24L * 60L));
-        assertEquals(t, LocalTime.of(2, 30).minusMinutes(mins));
+        ValueAssertions.assertValueEquals(t, LocalTime.of(2, 30).minusMinutes(mins));
     }
 
     //-----------------------------------------------------------------------
@@ -2198,9 +2195,9 @@ public class TCKLocalTime extends AbstractDateTimeTest {
                     }
                 }
             }
-            assertEquals(t.getHour(), hour);
-            assertEquals(t.getMinute(), min);
-            assertEquals(t.getSecond(), sec);
+            ValueAssertions.assertValueEquals(t.getHour(), hour);
+            ValueAssertions.assertValueEquals(t.getMinute(), min);
+            ValueAssertions.assertValueEquals(t.getSecond(), sec);
         }
     }
 
@@ -2251,40 +2248,40 @@ public class TCKLocalTime extends AbstractDateTimeTest {
         LocalTime base = LocalTime.MIDNIGHT;
         LocalTime t = base.minusSeconds(seconds);
 
-        assertEquals(t.getHour(), hour);
-        assertEquals(t.getMinute(), min);
-        assertEquals(t.getSecond(), sec);
+        ValueAssertions.assertValueEquals(t.getHour(), hour);
+        ValueAssertions.assertValueEquals(t.getMinute(), min);
+        ValueAssertions.assertValueEquals(t.getSecond(), sec);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusSeconds_noChange_equal() {
         LocalTime t = TEST_12_30_40_987654321.minusSeconds(0);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusSeconds_noChange_oneDay_equal() {
         LocalTime t = TEST_12_30_40_987654321.minusSeconds(24 * 60 * 60);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusSeconds_toMidnight_equal() {
         LocalTime t = LocalTime.of(0, 0, 1).minusSeconds(1);
-        assertEquals(t, LocalTime.MIDNIGHT);
+        ValueAssertions.assertValueEquals(t, LocalTime.MIDNIGHT);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusSeconds_toMidday_equal() {
         LocalTime t = LocalTime.of(12, 0, 1).minusSeconds(1);
-        assertEquals(t, LocalTime.NOON);
+        ValueAssertions.assertValueEquals(t, LocalTime.NOON);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusSeconds_big() {
         LocalTime t = LocalTime.of(2, 30).minusSeconds(Long.MAX_VALUE);
         int secs = (int) (Long.MAX_VALUE % (24L * 60L * 60L));
-        assertEquals(t, LocalTime.of(2, 30).minusSeconds(secs));
+        ValueAssertions.assertValueEquals(t, LocalTime.of(2, 30).minusSeconds(secs));
     }
 
     //-----------------------------------------------------------------------
@@ -2320,10 +2317,10 @@ public class TCKLocalTime extends AbstractDateTimeTest {
                 }
             }
 
-            assertEquals(t.getHour(), hour);
-            assertEquals(t.getMinute(), min);
-            assertEquals(t.getSecond(), sec);
-            assertEquals(t.getNano(), nanos);
+            ValueAssertions.assertValueEquals(t.getHour(), hour);
+            ValueAssertions.assertValueEquals(t.getMinute(), min);
+            ValueAssertions.assertValueEquals(t.getSecond(), sec);
+            ValueAssertions.assertValueEquals(t.getNano(), nanos);
         }
     }
 
@@ -2380,34 +2377,34 @@ public class TCKLocalTime extends AbstractDateTimeTest {
         LocalTime base = LocalTime.MIDNIGHT;
         LocalTime t = base.minusNanos(nanoseconds);
 
-        assertEquals(hour, t.getHour());
-        assertEquals(min, t.getMinute());
-        assertEquals(sec, t.getSecond());
-        assertEquals(nanos, t.getNano());
+        ValueAssertions.assertValueEquals(hour, t.getHour());
+        ValueAssertions.assertValueEquals(min, t.getMinute());
+        ValueAssertions.assertValueEquals(sec, t.getSecond());
+        ValueAssertions.assertValueEquals(nanos, t.getNano());
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusNanos_noChange_equal() {
         LocalTime t = TEST_12_30_40_987654321.minusNanos(0);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusNanos_noChange_oneDay_equal() {
         LocalTime t = TEST_12_30_40_987654321.minusNanos(24 * 60 * 60 * 1000000000L);
-        assertEquals(t, TEST_12_30_40_987654321);
+        ValueAssertions.assertValueEquals(t, TEST_12_30_40_987654321);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusNanos_toMidnight_equal() {
         LocalTime t = LocalTime.of(0, 0, 0, 1).minusNanos(1);
-        assertEquals(t, LocalTime.MIDNIGHT);
+        ValueAssertions.assertValueEquals(t, LocalTime.MIDNIGHT);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusNanos_toMidday_equal() {
         LocalTime t = LocalTime.of(12, 0, 0, 1).minusNanos(1);
-        assertEquals(t, LocalTime.NOON);
+        ValueAssertions.assertValueEquals(t, LocalTime.NOON);
     }
 
     //-----------------------------------------------------------------------
@@ -2453,33 +2450,33 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("data_periodUntilUnit")
     public void test_until_TemporalUnit(LocalTime time1, LocalTime time2, TemporalUnit unit, long expected) {
         long amount = time1.until(time2, unit);
-        assertEquals(amount, expected);
+        ValueAssertions.assertValueEquals(amount, expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_periodUntilUnit")
     public void test_until_TemporalUnit_negated(LocalTime time1, LocalTime time2, TemporalUnit unit, long expected) {
         long amount = time2.until(time1, unit);
-        assertEquals(amount, -expected);
+        ValueAssertions.assertValueEquals(amount, -expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_periodUntilUnit")
     public void test_until_TemporalUnit_between(LocalTime time1, LocalTime time2, TemporalUnit unit, long expected) {
         long amount = unit.between(time1, time2);
-        assertEquals(amount, expected);
+        ValueAssertions.assertValueEquals(amount, expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_until_convertedType() {
         LocalTime start = LocalTime.of(11, 30);
         LocalDateTime end = start.plusSeconds(2).atDate(LocalDate.of(2010, 6, 30));
-        assertEquals(start.until(end, SECONDS), 2);
+        ValueAssertions.assertValueEquals(start.until(end, SECONDS), 2);
     }
 
     @org.junit.jupiter.api.Test
     public void test_until_invalidType() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             LocalTime start = LocalTime.of(11, 30);
             start.until(LocalDate.of(2010, 6, 30), SECONDS);
         });
@@ -2487,21 +2484,21 @@ public class TCKLocalTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_until_TemporalUnit_unsupportedUnit() {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedTemporalTypeException.class, () -> {
+        Assertions.assertThrows(UnsupportedTemporalTypeException.class, () -> {
             TEST_12_30_40_987654321.until(TEST_12_30_40_987654321, DAYS);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_until_TemporalUnit_nullEnd() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12_30_40_987654321.until(null, HOURS);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_until_TemporalUnit_nullUnit() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12_30_40_987654321.until(TEST_12_30_40_987654321, null);
         });
     }
@@ -2513,12 +2510,12 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_format_formatter() {
         DateTimeFormatter f = DateTimeFormatter.ofPattern("H m s");
         String t = LocalTime.of(11, 30, 45).format(f);
-        assertEquals(t, "11 30 45");
+        ValueAssertions.assertValueEquals(t, "11 30 45");
     }
 
     @org.junit.jupiter.api.Test
     public void test_format_formatter_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             LocalTime.of(11, 30, 45).format(null);
         });
     }
@@ -2529,12 +2526,12 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_atDate() {
         LocalTime t = LocalTime.of(11, 30);
-        assertEquals(t.atDate(LocalDate.of(2012, 6, 30)), LocalDateTime.of(2012, 6, 30, 11, 30));
+        ValueAssertions.assertValueEquals(t.atDate(LocalDate.of(2012, 6, 30)), LocalDateTime.of(2012, 6, 30, 11, 30));
     }
 
     @org.junit.jupiter.api.Test
     public void test_atDate_nullDate() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12_30_40_987654321.atDate((LocalDate) null);
         });
     }
@@ -2545,12 +2542,12 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_atOffset() {
         LocalTime t = LocalTime.of(11, 30);
-        assertEquals(t.atOffset(OFFSET_PTWO), OffsetTime.of(LocalTime.of(11, 30), OFFSET_PTWO));
+        ValueAssertions.assertValueEquals(t.atOffset(OFFSET_PTWO), OffsetTime.of(LocalTime.of(11, 30), OFFSET_PTWO));
     }
 
     @org.junit.jupiter.api.Test
     public void test_atOffset_nullZoneOffset() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             LocalTime t = LocalTime.of(11, 30);
             t.atOffset((ZoneOffset) null);
         });
@@ -2563,7 +2560,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_toSecondOfDay() {
         LocalTime t = LocalTime.of(0, 0);
         for (int i = 0; i < 24 * 60 * 60; i++) {
-            assertEquals(t.toSecondOfDay(), i);
+            ValueAssertions.assertValueEquals(t.toSecondOfDay(), i);
             t = t.plusSeconds(1);
         }
     }
@@ -2589,7 +2586,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider__toEpochSecond")
     public void test_toEpochSecond(long actual, long expected) {
-        assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
     }
 
     //-----------------------------------------------------------------------
@@ -2599,7 +2596,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_toSecondOfDay_fromNanoOfDay_symmetry() {
         LocalTime t = LocalTime.of(0, 0);
         for (int i = 0; i < 24 * 60 * 60; i++) {
-            assertEquals(LocalTime.ofSecondOfDay(t.toSecondOfDay()), t);
+            ValueAssertions.assertValueEquals(LocalTime.ofSecondOfDay(t.toSecondOfDay()), t);
             t = t.plusSeconds(1);
         }
     }
@@ -2611,13 +2608,13 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_toNanoOfDay() {
         LocalTime t = LocalTime.of(0, 0);
         for (int i = 0; i < 1000000; i++) {
-            assertEquals(t.toNanoOfDay(), i);
+            ValueAssertions.assertValueEquals(t.toNanoOfDay(), i);
             t = t.plusNanos(1);
         }
         t = LocalTime.of(0, 0);
         for (int i = 1; i <= 1000000; i++) {
             t = t.minusNanos(1);
-            assertEquals(t.toNanoOfDay(), 24 * 60 * 60 * 1000000000L - i);
+            ValueAssertions.assertValueEquals(t.toNanoOfDay(), 24 * 60 * 60 * 1000000000L - i);
         }
     }
 
@@ -2625,13 +2622,13 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_toNanoOfDay_fromNanoOfDay_symmetry() {
         LocalTime t = LocalTime.of(0, 0);
         for (int i = 0; i < 1000000; i++) {
-            assertEquals(LocalTime.ofNanoOfDay(t.toNanoOfDay()), t);
+            ValueAssertions.assertValueEquals(LocalTime.ofNanoOfDay(t.toNanoOfDay()), t);
             t = t.plusNanos(1);
         }
         t = LocalTime.of(0, 0);
         for (int i = 1; i <= 1000000; i++) {
             t = t.minusNanos(1);
-            assertEquals(LocalTime.ofNanoOfDay(t.toNanoOfDay()), t);
+            ValueAssertions.assertValueEquals(LocalTime.ofNanoOfDay(t.toNanoOfDay()), t);
         }
     }
 
@@ -2674,20 +2671,20 @@ public class TCKLocalTime extends AbstractDateTimeTest {
             for (int j = 0; j < localTimes.length; j++) {
                 LocalTime b = localTimes[j];
                 if (i < j) {
-                    assertTrue(a.compareTo(b) < 0, a + " <=> " + b);
-                    assertEquals(a.isBefore(b), true, a + " <=> " + b);
-                    assertEquals(a.isAfter(b), false, a + " <=> " + b);
-                    assertEquals(a.equals(b), false, a + " <=> " + b);
+                    Assertions.assertTrue(a.compareTo(b) < 0, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isBefore(b), true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isAfter(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), false, a + " <=> " + b);
                 } else if (i > j) {
-                    assertTrue(a.compareTo(b) > 0, a + " <=> " + b);
-                    assertEquals(a.isBefore(b), false, a + " <=> " + b);
-                    assertEquals(a.isAfter(b), true, a + " <=> " + b);
-                    assertEquals(a.equals(b), false, a + " <=> " + b);
+                    Assertions.assertTrue(a.compareTo(b) > 0, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isBefore(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isAfter(b), true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), false, a + " <=> " + b);
                 } else {
-                    assertEquals(a.compareTo(b), 0, a + " <=> " + b);
-                    assertEquals(a.isBefore(b), false, a + " <=> " + b);
-                    assertEquals(a.isAfter(b), false, a + " <=> " + b);
-                    assertEquals(a.equals(b), true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.compareTo(b), 0, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isBefore(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isAfter(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), true, a + " <=> " + b);
                 }
             }
         }
@@ -2695,21 +2692,21 @@ public class TCKLocalTime extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_compareTo_ObjectNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12_30_40_987654321.compareTo(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_isBefore_ObjectNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12_30_40_987654321.isBefore(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_isAfter_ObjectNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_12_30_40_987654321.isAfter(null);
         });
     }
@@ -2717,7 +2714,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     @SuppressWarnings({"unchecked", "rawtypes"})
     public void compareToNonLocalTime() {
-        org.junit.jupiter.api.Assertions.assertThrows(ClassCastException.class, () -> {
+        Assertions.assertThrows(ClassCastException.class, () -> {
            Comparable c = TEST_12_30_40_987654321;
            c.compareTo(new Object());
         });
@@ -2731,50 +2728,50 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_equals_true(int h, int m, int s, int n) {
         LocalTime a = LocalTime.of(h, m, s, n);
         LocalTime b = LocalTime.of(h, m, s, n);
-        assertEquals(a.equals(b), true);
+        ValueAssertions.assertValueEquals(a.equals(b), true);
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleTimes")
     public void test_equals_false_hour_differs(int h, int m, int s, int n) {
         LocalTime a = LocalTime.of(h, m, s, n);
         LocalTime b = LocalTime.of(h + 1, m, s, n);
-        assertEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleTimes")
     public void test_equals_false_minute_differs(int h, int m, int s, int n) {
         LocalTime a = LocalTime.of(h, m, s, n);
         LocalTime b = LocalTime.of(h, m + 1, s, n);
-        assertEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleTimes")
     public void test_equals_false_second_differs(int h, int m, int s, int n) {
         LocalTime a = LocalTime.of(h, m, s, n);
         LocalTime b = LocalTime.of(h, m, s + 1, n);
-        assertEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleTimes")
     public void test_equals_false_nano_differs(int h, int m, int s, int n) {
         LocalTime a = LocalTime.of(h, m, s, n);
         LocalTime b = LocalTime.of(h, m, s, n + 1);
-        assertEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_itself_true() {
-        assertEquals(TEST_12_30_40_987654321.equals(TEST_12_30_40_987654321), true);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.equals(TEST_12_30_40_987654321), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_string_false() {
-        assertEquals(TEST_12_30_40_987654321.equals("2007-07-15"), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.equals("2007-07-15"), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_null_false() {
-        assertEquals(TEST_12_30_40_987654321.equals(null), false);
+        ValueAssertions.assertValueEquals(TEST_12_30_40_987654321.equals(null), false);
     }
 
     //-----------------------------------------------------------------------
@@ -2785,7 +2782,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_hashCode_same(int h, int m, int s, int n) {
         LocalTime a = LocalTime.of(h, m, s, n);
         LocalTime b = LocalTime.of(h, m, s, n);
-        assertEquals(a.hashCode(), b.hashCode());
+        ValueAssertions.assertValueEquals(a.hashCode(), b.hashCode());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -2793,7 +2790,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_hashCode_hour_differs(int h, int m, int s, int n) {
         LocalTime a = LocalTime.of(h, m, s, n);
         LocalTime b = LocalTime.of(h + 1, m, s, n);
-        assertEquals(a.hashCode() == b.hashCode(), false);
+        ValueAssertions.assertValueEquals(a.hashCode() == b.hashCode(), false);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -2801,7 +2798,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_hashCode_minute_differs(int h, int m, int s, int n) {
         LocalTime a = LocalTime.of(h, m, s, n);
         LocalTime b = LocalTime.of(h, m + 1, s, n);
-        assertEquals(a.hashCode() == b.hashCode(), false);
+        ValueAssertions.assertValueEquals(a.hashCode() == b.hashCode(), false);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -2809,7 +2806,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_hashCode_second_differs(int h, int m, int s, int n) {
         LocalTime a = LocalTime.of(h, m, s, n);
         LocalTime b = LocalTime.of(h, m, s + 1, n);
-        assertEquals(a.hashCode() == b.hashCode(), false);
+        ValueAssertions.assertValueEquals(a.hashCode() == b.hashCode(), false);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -2817,7 +2814,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_hashCode_nano_differs(int h, int m, int s, int n) {
         LocalTime a = LocalTime.of(h, m, s, n);
         LocalTime b = LocalTime.of(h, m, s, n + 1);
-        assertEquals(a.hashCode() == b.hashCode(), false);
+        ValueAssertions.assertValueEquals(a.hashCode() == b.hashCode(), false);
     }
 
     //-----------------------------------------------------------------------
@@ -2860,7 +2857,7 @@ public class TCKLocalTime extends AbstractDateTimeTest {
     public void test_toString(int h, int m, int s, int n, String expected) {
         LocalTime t = LocalTime.of(h, m, s, n);
         String str = t.toString();
-        assertEquals(str, expected);
+        ValueAssertions.assertValueEquals(str, expected);
     }
 
     private LocalTime time(int hour, int min, int sec, int nano) {

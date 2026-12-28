@@ -31,6 +31,8 @@
 
 package jdk.jdeprscan;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.io.UnsupportedEncodingException;
@@ -40,8 +42,6 @@ import java.util.List;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 import com.sun.tools.jdeprscan.CSV;
 import com.sun.tools.jdeprscan.CSVParseException;
@@ -71,8 +71,8 @@ public class TestCSV {
      */
     void checkString(String expected) {
         String actual = result();
-        assertTrue(actual.endsWith(NL));
-        assertEquals(actual.substring(0, actual.length() - NL.length()), expected);
+        Assertions.assertTrue(actual.endsWith(NL));
+        ValueAssertions.assertValueEquals(actual.substring(0, actual.length() - NL.length()), expected);
     }
 
     
@@ -114,7 +114,7 @@ public class TestCSV {
     @org.junit.jupiter.params.provider.MethodSource("getCSVData")
     public void roundTrip(String input, List<String> parsed) {
         List<String> actual = CSV.split(input);
-        assertEquals(actual, parsed);
+        ValueAssertions.assertValueEquals(actual, parsed);
         CSV.write(out, actual.toArray());
         checkString(input);
     }
@@ -122,32 +122,32 @@ public class TestCSV {
     // won't round-trip
     @org.junit.jupiter.api.Test
     public void testExtraQuote() {
-        assertEquals(CSV.split("a,\"b\",c"), List.of("a", "b", "c"));
+        ValueAssertions.assertValueEquals(CSV.split("a,\"b\",c"), List.of("a", "b", "c"));
     }
 
     // won't round-trip
     @org.junit.jupiter.api.Test
     public void testEmptyQuote() {
-        assertEquals(CSV.split("a,\"\",b"), List.of("a", "", "b"));
+        ValueAssertions.assertValueEquals(CSV.split("a,\"\",b"), List.of("a", "", "b"));
     }
 
     @org.junit.jupiter.api.Test
     public void errorUnexpectedQuote() {
-        org.junit.jupiter.api.Assertions.assertThrows(CSVParseException.class, () -> {
+        Assertions.assertThrows(CSVParseException.class, () -> {
             CSV.split("ab\"cd");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void errorCharacterAfterQuote() {
-        org.junit.jupiter.api.Assertions.assertThrows(CSVParseException.class, () -> {
+        Assertions.assertThrows(CSVParseException.class, () -> {
             CSV.split("a,\"b\"c,d");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void errorUnclosedQuote() {
-        org.junit.jupiter.api.Assertions.assertThrows(CSVParseException.class, () -> {
+        Assertions.assertThrows(CSVParseException.class, () -> {
             CSV.split("a,\"b");
         });
     }

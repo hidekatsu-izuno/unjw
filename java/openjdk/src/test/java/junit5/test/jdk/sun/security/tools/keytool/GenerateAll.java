@@ -30,6 +30,7 @@
  * @run testng/timeout=300 GenerateAll
  */
 
+import openjdk.ValueAssertions;
 import jdk.test.lib.SecurityTools;
 import jdk.test.lib.process.OutputAnalyzer;
 import jdk.test.lib.security.DerUtils;
@@ -38,7 +39,6 @@ import jdk.test.lib.util.JarUtils;
 
 
 
-import static org.testng.Assert.*;
 
 import static sun.security.util.KnownOIDs.*;
 
@@ -186,7 +186,7 @@ public class GenerateAll {
         byte[] crt = read(alias + ".self");
         DerUtils.checkAlg(crt, "020", sigOID);  // tbsCertificate.signature
         DerUtils.checkAlg(crt, "0600", keyOID); // tbsCertificate.subjectPublicKeyInfo.algorithm
-        assertEquals(
+        ValueAssertions.assertValueEquals(
                 DerUtils.innerDerValue(crt, "02"),   // tbsCertificate.signature
                 DerUtils.innerDerValue(crt, "1"));   // signatureAlgorithm
 
@@ -196,7 +196,7 @@ public class GenerateAll {
 
         byte[] crl = read(alias + ".crl");
         DerUtils.checkAlg(crl, "000", sigOID);  // tbsCertList.signature
-        assertEquals(
+        ValueAssertions.assertValueEquals(
                 DerUtils.innerDerValue(crl, "00"),   // tbsCertList.signature
                 DerUtils.innerDerValue(crl, "1"));   // signatureAlgorithm
 

@@ -54,9 +54,9 @@
  */
 package tck.java.time.chrono;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.ERA;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 import java.time.chrono.Era;
 import java.time.chrono.IsoChronology;
@@ -85,9 +85,9 @@ public class TCKIsoEra {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_of_eras")
     public void test_valueOf(IsoEra era , String eraName, int eraValue) {
-        assertEquals(era.getValue(), eraValue);
-        assertEquals(IsoEra.of(eraValue), era);
-        assertEquals(IsoEra.valueOf(eraName), era);
+        ValueAssertions.assertValueEquals(era.getValue(), eraValue);
+        ValueAssertions.assertValueEquals(IsoEra.of(eraValue), era);
+        ValueAssertions.assertValueEquals(IsoEra.valueOf(eraName), era);
     }
 
     //-----------------------------------------------------------------------
@@ -97,9 +97,9 @@ public class TCKIsoEra {
     public void test_values() {
         List<Era> eraList = IsoChronology.INSTANCE.eras();
         IsoEra[] eras = IsoEra.values();
-        assertEquals(eraList.size(), eras.length);
+        ValueAssertions.assertValueEquals(eraList.size(), eras.length);
         for (IsoEra era : eras) {
-            assertTrue(eraList.contains(era));
+            Assertions.assertTrue(eraList.contains(era));
         }
     }
 
@@ -109,7 +109,7 @@ public class TCKIsoEra {
     @org.junit.jupiter.api.Test
     public void test_range() {
         for (IsoEra era : IsoEra.values()) {
-            assertEquals(era.range(ERA), ValueRange.of(0, 1));
+            ValueAssertions.assertValueEquals(era.range(ERA), ValueRange.of(0, 1));
         }
     }
 

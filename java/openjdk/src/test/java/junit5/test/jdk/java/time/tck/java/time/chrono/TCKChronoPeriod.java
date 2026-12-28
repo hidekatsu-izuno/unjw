@@ -54,11 +54,12 @@
  */
 package tck.java.time.chrono;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoUnit.DAYS;
 import static java.time.temporal.ChronoUnit.HOURS;
 import static java.time.temporal.ChronoUnit.MONTHS;
 import static java.time.temporal.ChronoUnit.YEARS;
-import static org.testng.Assert.assertEquals;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -113,22 +114,22 @@ public class TCKChronoPeriod {
 
         ObjectInputStream in = new ObjectInputStream(bais);
         ChronoPeriod ser = (ChronoPeriod) in.readObject();
-        assertEquals(ser, period, "deserialized ChronoPeriod is wrong");
+        ValueAssertions.assertValueEquals(ser, period, "deserialized ChronoPeriod is wrong");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_of_calendars")
     public void test_get(Chronology chrono) {
         ChronoPeriod period = chrono.period(1, 2, 3);
-        assertEquals(period.get(YEARS), 1);
-        assertEquals(period.get(MONTHS), 2);
-        assertEquals(period.get(DAYS), 3);
+        ValueAssertions.assertValueEquals(period.get(YEARS), 1);
+        ValueAssertions.assertValueEquals(period.get(MONTHS), 2);
+        ValueAssertions.assertValueEquals(period.get(DAYS), 3);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_of_calendars")
     public void test_get_unsupported(Chronology chrono) {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedTemporalTypeException.class, () -> {
+        Assertions.assertThrows(UnsupportedTemporalTypeException.class, () -> {
             ChronoPeriod period = chrono.period(1, 2, 3);
             period.get(HOURS);
         });
@@ -138,33 +139,33 @@ public class TCKChronoPeriod {
     @org.junit.jupiter.params.provider.MethodSource("data_of_calendars")
     public void test_getUnits(Chronology chrono) {
         ChronoPeriod period = chrono.period(1, 2, 3);
-        assertEquals(period.getUnits().size(), 3);
-        assertEquals(period.getUnits().get(0), YEARS);
-        assertEquals(period.getUnits().get(1), MONTHS);
-        assertEquals(period.getUnits().get(2), DAYS);
+        ValueAssertions.assertValueEquals(period.getUnits().size(), 3);
+        ValueAssertions.assertValueEquals(period.getUnits().get(0), YEARS);
+        ValueAssertions.assertValueEquals(period.getUnits().get(1), MONTHS);
+        ValueAssertions.assertValueEquals(period.getUnits().get(2), DAYS);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_of_calendars")
     public void test_getChronology(Chronology chrono) {
         ChronoPeriod period = chrono.period(1, 2, 3);
-        assertEquals(period.getChronology(), chrono);
+        ValueAssertions.assertValueEquals(period.getChronology(), chrono);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_of_calendars")
     public void test_isZero_isNegative(Chronology chrono) {
         ChronoPeriod periodPositive = chrono.period(1, 2, 3);
-        assertEquals(periodPositive.isZero(), false);
-        assertEquals(periodPositive.isNegative(), false);
+        ValueAssertions.assertValueEquals(periodPositive.isZero(), false);
+        ValueAssertions.assertValueEquals(periodPositive.isNegative(), false);
 
         ChronoPeriod periodZero = chrono.period(0, 0, 0);
-        assertEquals(periodZero.isZero(), true);
-        assertEquals(periodZero.isNegative(), false);
+        ValueAssertions.assertValueEquals(periodZero.isZero(), true);
+        ValueAssertions.assertValueEquals(periodZero.isNegative(), false);
 
         ChronoPeriod periodNegative = chrono.period(-1, 0, 0);
-        assertEquals(periodNegative.isZero(), false);
-        assertEquals(periodNegative.isNegative(), true);
+        ValueAssertions.assertValueEquals(periodNegative.isZero(), false);
+        ValueAssertions.assertValueEquals(periodNegative.isNegative(), true);
     }
 
     //-----------------------------------------------------------------------
@@ -174,13 +175,13 @@ public class TCKChronoPeriod {
         ChronoPeriod period = chrono.period(1, 2, 3);
         ChronoPeriod period2 = chrono.period(2, 3, 4);
         ChronoPeriod result = period.plus(period2);
-        assertEquals(result, chrono.period(3, 5, 7));
+        ValueAssertions.assertValueEquals(result, chrono.period(3, 5, 7));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_of_calendars")
     public void test_plus_wrongChrono(Chronology chrono) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ChronoPeriod period = chrono.period(1, 2, 3);
             ChronoPeriod isoPeriod = Period.of(2, 3, 4);
             ChronoPeriod thaiPeriod = ThaiBuddhistChronology.INSTANCE.period(2, 3, 4);
@@ -196,13 +197,13 @@ public class TCKChronoPeriod {
         ChronoPeriod period = chrono.period(1, 2, 3);
         ChronoPeriod period2 = chrono.period(2, 3, 4);
         ChronoPeriod result = period.minus(period2);
-        assertEquals(result, chrono.period(-1, -1, -1));
+        ValueAssertions.assertValueEquals(result, chrono.period(-1, -1, -1));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_of_calendars")
     public void test_minus_wrongChrono(Chronology chrono) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ChronoPeriod period = chrono.period(1, 2, 3);
             ChronoPeriod isoPeriod = Period.of(2, 3, 4);
             ChronoPeriod thaiPeriod = ThaiBuddhistChronology.INSTANCE.period(2, 3, 4);
@@ -219,13 +220,13 @@ public class TCKChronoPeriod {
         ChronoPeriod period = chrono.period(1, 2, 3);
         ChronoLocalDate date = chrono.dateNow();
         Temporal result = period.addTo(date);
-        assertEquals(result, date.plus(14, MONTHS).plus(3, DAYS));
+        ValueAssertions.assertValueEquals(result, date.plus(14, MONTHS).plus(3, DAYS));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_of_calendars")
     public void test_addTo_wrongChrono(Chronology chrono) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ChronoPeriod period = chrono.period(1, 2, 3);
             ChronoLocalDate isoDate = LocalDate.of(2000, 1, 1);
             ChronoLocalDate thaiDate = ThaiBuddhistChronology.INSTANCE.date(2000, 1, 1);
@@ -241,13 +242,13 @@ public class TCKChronoPeriod {
         ChronoPeriod period = chrono.period(1, 2, 3);
         ChronoLocalDate date = chrono.dateNow();
         Temporal result = period.subtractFrom(date);
-        assertEquals(result, date.minus(14, MONTHS).minus(3, DAYS));
+        ValueAssertions.assertValueEquals(result, date.minus(14, MONTHS).minus(3, DAYS));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_of_calendars")
     public void test_subtractFrom_wrongChrono(Chronology chrono) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ChronoPeriod period = chrono.period(1, 2, 3);
             ChronoLocalDate isoDate = LocalDate.of(2000, 1, 1);
             ChronoLocalDate thaiDate = ThaiBuddhistChronology.INSTANCE.date(2000, 1, 1);
@@ -262,14 +263,14 @@ public class TCKChronoPeriod {
     @org.junit.jupiter.params.provider.MethodSource("data_of_calendars")
     public void test_negated(Chronology chrono) {
         ChronoPeriod period = chrono.period(1, 2, 3);
-        assertEquals(period.negated(), chrono.period(-1, -2, -3));
+        ValueAssertions.assertValueEquals(period.negated(), chrono.period(-1, -2, -3));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_of_calendars")
     public void test_multipliedBy(Chronology chrono) {
         ChronoPeriod period = chrono.period(1, 2, 3);
-        assertEquals(period.multipliedBy(3), chrono.period(3, 6, 9));
+        ValueAssertions.assertValueEquals(period.multipliedBy(3), chrono.period(3, 6, 9));
     }
 
     //-----------------------------------------------------------------------
@@ -278,11 +279,11 @@ public class TCKChronoPeriod {
     public void test_equals_equal(Chronology chrono) {
         ChronoPeriod a1 = chrono.period(1, 2, 3);
         ChronoPeriod a2 = chrono.period(1, 2, 3);
-        assertEquals(a1, a1);
-        assertEquals(a1, a2);
-        assertEquals(a2, a1);
-        assertEquals(a2, a2);
-        assertEquals(a1.hashCode(), a2.hashCode());
+        ValueAssertions.assertValueEquals(a1, a1);
+        ValueAssertions.assertValueEquals(a1, a2);
+        ValueAssertions.assertValueEquals(a2, a1);
+        ValueAssertions.assertValueEquals(a2, a2);
+        ValueAssertions.assertValueEquals(a1.hashCode(), a2.hashCode());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -290,10 +291,10 @@ public class TCKChronoPeriod {
     public void test_equals_notEqual(Chronology chrono) {
         ChronoPeriod a = chrono.period(1, 2, 3);
         ChronoPeriod b = chrono.period(2, 2, 3);
-        assertEquals(a.equals(b), false);
-        assertEquals(b.equals(a), false);
-        assertEquals(a.equals(""), false);
-        assertEquals(a.equals(null), false);
+        ValueAssertions.assertValueEquals(a.equals(b), false);
+        ValueAssertions.assertValueEquals(b.equals(a), false);
+        ValueAssertions.assertValueEquals(a.equals(""), false);
+        ValueAssertions.assertValueEquals(a.equals(null), false);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -301,7 +302,7 @@ public class TCKChronoPeriod {
     public void test_toString(Chronology chrono) {
         ChronoPeriod period = chrono.period(1, 2, 3);
         if (period instanceof Period == false) {
-            assertEquals(period.toString(), chrono.getId() + " P1Y2M3D");
+            ValueAssertions.assertValueEquals(period.toString(), chrono.getId() + " P1Y2M3D");
         }
     }
 

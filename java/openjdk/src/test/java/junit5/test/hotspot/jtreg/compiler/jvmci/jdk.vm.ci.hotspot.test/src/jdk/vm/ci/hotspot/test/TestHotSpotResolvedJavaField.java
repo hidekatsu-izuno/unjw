@@ -35,9 +35,9 @@
 
 package jdk.vm.ci.hotspot.test;
 
-import org.testng.Assert;
 
 
+import openjdk.ValueAssertions;
 import jdk.vm.ci.hotspot.HotSpotResolvedJavaFieldHelper;
 import jdk.vm.ci.meta.ResolvedJavaField;
 
@@ -49,7 +49,7 @@ public class TestHotSpotResolvedJavaField {
         int[] valid = {0, 1, max - 1, max};
         for (int index : valid) {
             ResolvedJavaField field = HotSpotResolvedJavaFieldHelper.createField(null, null, 0, 0, 0, index);
-            Assert.assertEquals(HotSpotResolvedJavaFieldHelper.getIndex(field), index);
+            ValueAssertions.assertValueEquals(HotSpotResolvedJavaFieldHelper.getIndex(field), index);
         }
     }
 
@@ -60,7 +60,7 @@ public class TestHotSpotResolvedJavaField {
         int[] valid = {min, min + 1, -2, 0, 1, max - 1, max};
         for (int offset : valid) {
             ResolvedJavaField field = HotSpotResolvedJavaFieldHelper.createField(null, null, offset, 0, 0, 0);
-            Assert.assertEquals(field.getOffset(), offset);
+            ValueAssertions.assertValueEquals(field.getOffset(), offset);
         }
     }
 }

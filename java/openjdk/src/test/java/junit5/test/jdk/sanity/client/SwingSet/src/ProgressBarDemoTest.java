@@ -26,7 +26,6 @@ import com.sun.swingset3.demos.progressbar.ProgressBarDemo;
 import static com.sun.swingset3.demos.progressbar.ProgressBarDemo.*;
 import java.awt.Component;
 import javax.swing.UIManager;
-import static org.testng.AssertJUnit.*;
 
 import org.netbeans.jemmy.ClassReference;
 import org.netbeans.jemmy.ComponentChooser;
@@ -117,9 +116,9 @@ public class ProgressBarDemoTest {
         System.out.println("progress = " + progress);
 
         //Check that progress par has progressed and Start Button Disabled
-        assertTrue("Progress Bar Progressing (progress > 0, actual value: " + progress + ")", progress > 0);
-        assertFalse("Start Button Disabled", startButton.isEnabled());
-        assertTrue("Stop Button Enabled", stopButton.isEnabled());
+        org.junit.jupiter.api.Assertions.assertTrue(progress > 0, "Progress Bar Progressing (progress > 0, actual value: " + progress + ")");
+        org.junit.jupiter.api.Assertions.assertFalse(startButton.isEnabled(), "Start Button Disabled");
+        org.junit.jupiter.api.Assertions.assertTrue(stopButton.isEnabled(), "Stop Button Enabled");
 
         //Wait a liitle bit longer then Press stop get progress
         progressBar.waitState(new ComponentChooser() {
@@ -142,12 +141,11 @@ public class ProgressBarDemoTest {
         int interimProgress = progressBar.getValue();
 
         // Check that progress par has Stopped and Start Button Disabled
-        assertTrue("Progress Bar Stopped "
+        org.junit.jupiter.api.Assertions.assertTrue(interimProgress > progress, "Progress Bar Stopped "
                 + "(interimProgress, actual value: " + interimProgress + " "
-                + "> progress, actual value: " + progress + ")",
-                interimProgress > progress);
-        assertTrue("Start Button Enabled", startButton.isEnabled());
-        assertFalse("Stop Button Disabled", stopButton.isEnabled());
+                + "> progress, actual value: " + progress + ")");
+        org.junit.jupiter.api.Assertions.assertTrue(startButton.isEnabled(), "Start Button Enabled");
+        org.junit.jupiter.api.Assertions.assertFalse(stopButton.isEnabled(), "Stop Button Disabled");
     }
 
     // Check progess bar progression and start/stop button disabled/enabled states
@@ -164,9 +162,9 @@ public class ProgressBarDemoTest {
 
         startButton.waitComponentEnabled();
 
-        assertEquals("Complete Progress", progressBar.getMaximum(), progressBar.getValue());
-        assertTrue("Start Button Enabled", startButton.isEnabled());
-        assertFalse("Stop Button Disabled", stopButton.isEnabled());
+        org.junit.jupiter.api.Assertions.assertEquals(progressBar.getMaximum(), progressBar.getValue(), "Complete Progress");
+        org.junit.jupiter.api.Assertions.assertTrue(startButton.isEnabled(), "Start Button Enabled");
+        org.junit.jupiter.api.Assertions.assertFalse(stopButton.isEnabled(), "Stop Button Disabled");
     }
 
 }

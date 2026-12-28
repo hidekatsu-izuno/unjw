@@ -584,6 +584,11 @@ public class BasicFileChooserUI extends FileChooserUI {
 
         if (fc.getDialogType() == JFileChooser.OPEN_DIALOG
                 || fc.getDialogType() == JFileChooser.CUSTOM_DIALOG) {
+            if (fc.getDialogType() == JFileChooser.OPEN_DIALOG
+                    && fc.getFileSelectionMode() == JFileChooser.DIRECTORIES_ONLY
+                    && directoryOpenButtonToolTipText != null) {
+                return directoryOpenButtonToolTipText;
+            }
             return openButtonToolTipText;
         } else if (fc.getDialogType() == JFileChooser.SAVE_DIALOG) {
             return saveButtonToolTipText;

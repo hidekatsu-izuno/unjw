@@ -20,7 +20,7 @@ import java.io.StringWriter;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
-import com.sun.ts.lib.util.TestUtil;
+
 
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
@@ -1107,7 +1107,7 @@ public class SimpleValues {
     try (final JsonWriter writer = Json.createWriter(strWriter)) {
       writer.write(value);
     } catch (JsonException ex) {
-      TestUtil.logMsg(
+      System.out.println(
           "Could not initialize JSON data: " + ex.getLocalizedMessage());
       throw ex;
     }

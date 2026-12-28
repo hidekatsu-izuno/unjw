@@ -37,9 +37,9 @@ package compiler.unsafe;
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 
-import static org.testng.Assert.*;
 
 public class SunMiscUnsafeAccessTestChar {
     static final int ITERS = Integer.getInteger("iters", 1);
@@ -167,14 +167,14 @@ public class SunMiscUnsafeAccessTestChar {
         {
             UNSAFE.putChar(base, offset, '\u0123');
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u0123', "set char value");
+            ValueAssertions.assertValueEquals(x, '\u0123', "set char value");
         }
 
         // Volatile
         {
             UNSAFE.putCharVolatile(base, offset, '\u4567');
             char x = UNSAFE.getCharVolatile(base, offset);
-            assertEquals(x, '\u4567', "putVolatile char value");
+            ValueAssertions.assertValueEquals(x, '\u4567', "putVolatile char value");
         }
 
 
@@ -188,7 +188,7 @@ public class SunMiscUnsafeAccessTestChar {
         {
             UNSAFE.putChar(address, '\u0123');
             char x = UNSAFE.getChar(address);
-            assertEquals(x, '\u0123', "set char value");
+            ValueAssertions.assertValueEquals(x, '\u0123', "set char value");
         }
     }
 }

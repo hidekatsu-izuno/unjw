@@ -26,7 +26,6 @@
  * @run testng/othervm MemoryLayoutPrincipalTotalityTest
  */
 
-import org.testng.annotations.*;
 
 import java.lang.foreign.*;
 

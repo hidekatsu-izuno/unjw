@@ -27,6 +27,7 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -37,7 +38,6 @@ import java.util.jar.JarFile;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -857,7 +857,7 @@ public class GetInputStreamNPETest {
             ZipEntry ze = jf.getEntry(CEN_FILENAME_TO_MODIFY);
             var is = jf.getInputStream(ze);
             byte[] cnt = is.readAllBytes();
-            assertNotNull(cnt);
+            Assertions.assertNotNull(cnt);
         }
     }
 
@@ -877,7 +877,7 @@ public class GetInputStreamNPETest {
             ZipEntry ze = jf.getEntry(CEN_FILENAME_TO_MODIFY);
             var is = jf.getInputStream(ze);
             byte[] cnt = is.readAllBytes();
-            assertNotNull(cnt);
+            Assertions.assertNotNull(cnt);
         }
     }
 
@@ -896,7 +896,7 @@ public class GetInputStreamNPETest {
             ZipEntry ze = jf.getEntry(CEN_FILENAME_TO_MODIFY);
             var is = jf.getInputStream(ze);
             byte[] cnt = is.readAllBytes();
-            assertNotNull(cnt);
+            Assertions.assertNotNull(cnt);
         }
     }
 
@@ -914,10 +914,10 @@ public class GetInputStreamNPETest {
         try (JarFile jf = new JarFile(jar.toFile(), verify)) {
             // The entry will not be found resulting in the ZipEntry being null
             ZipEntry ze = jf.getEntry(CEN_FILENAME_TO_MODIFY);
-            var ex= expectThrows(NullPointerException.class,
+            var ex= Assertions.assertThrows(NullPointerException.class,
                     () -> jf.getInputStream(ze) );
             // Validate that we receive the expected message from Objects.requireNonNull
-            assertTrue( ex != null && ex.getMessage().equals("ze"));
+            Assertions.assertTrue( ex != null && ex.getMessage().equals("ze"));
         }
     }
 
@@ -934,10 +934,10 @@ public class GetInputStreamNPETest {
         try (ZipFile jf = new ZipFile(jar.toFile())) {
             // The entry will not be found resulting in the ZipEntry being null
             ZipEntry ze = jf.getEntry(CEN_FILENAME_TO_MODIFY);
-            var ex= expectThrows(NullPointerException.class,
+            var ex= Assertions.assertThrows(NullPointerException.class,
                     () -> jf.getInputStream(ze) );
             // Validate that we receive the expected message from Objects.requireNonNull
-            assertTrue( ex != null && ex.getMessage().equals("entry"));
+            Assertions.assertTrue( ex != null && ex.getMessage().equals("entry"));
         }
     }
 
@@ -958,7 +958,7 @@ public class GetInputStreamNPETest {
             var ze = new ZipEntry(ZIP_ENTRY_THAT_DOES_NOT_EXIST);
             var is = jf.getInputStream(ze);
             // As the ZipEntry cannot be found, the returned InputStream is null
-            assertNull(is);
+            Assertions.assertNull(is);
         }
     }
 
@@ -977,7 +977,7 @@ public class GetInputStreamNPETest {
             var ze = new ZipEntry(ZIP_ENTRY_THAT_DOES_NOT_EXIST);
             var is = jf.getInputStream(ze);
             // As the ZipEntry cannot be found, the returned InputStream is null
-            assertNull(is);
+            Assertions.assertNull(is);
         }
     }
 
@@ -996,7 +996,7 @@ public class GetInputStreamNPETest {
             var je = new JarEntry(ZIP_ENTRY_THAT_DOES_NOT_EXIST);
             var is = jf.getInputStream(je);
             // As the JarEntry cannot be found, the returned InputStream is null
-            assertNull(is);
+            Assertions.assertNull(is);
         }
     }
 
@@ -1017,7 +1017,7 @@ public class GetInputStreamNPETest {
             var ze = new InvalidZipEntry(CEN_FILENAME_TO_MODIFY);
             var is = jf.getInputStream(ze);
             // As the ZipEntry cannot be found, the returned InputStream is null
-            assertNull(is);
+            Assertions.assertNull(is);
         }
     }
 

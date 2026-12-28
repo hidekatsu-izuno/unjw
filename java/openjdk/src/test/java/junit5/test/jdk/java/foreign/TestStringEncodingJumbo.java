@@ -21,8 +21,9 @@
  * questions.
  */
 
-import org.testng.annotations.*;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.lang.foreign.Arena;
@@ -34,7 +35,6 @@ import java.nio.file.Paths;
 import java.util.function.Consumer;
 
 import static java.lang.foreign.ValueLayout.*;
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -53,7 +53,7 @@ public class TestStringEncodingJumbo {
             segment.fill((byte) 1);
             segment.set(JAVA_BYTE, Integer.MAX_VALUE + 10L, (byte) 0);
             String big = segment.getString(100);
-            assertEquals(big.length(), Integer.MAX_VALUE - (100 - 10));
+            ValueAssertions.assertValueEquals(big.length(), Integer.MAX_VALUE - (100 - 10));
         });
     }
 
@@ -62,7 +62,7 @@ public class TestStringEncodingJumbo {
         testWithJumboSegment("testStringLargerThanMaxInt", segment -> {
             segment.fill((byte) 1);
             segment.set(JAVA_BYTE, Integer.MAX_VALUE + 10L, (byte) 0);
-            assertThrows(IllegalArgumentException.class, () -> {
+            Assertions.assertThrows(IllegalArgumentException.class, () -> {
                 segment.getString(0);
             });
         });

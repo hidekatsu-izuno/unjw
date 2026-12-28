@@ -22,8 +22,9 @@
  *
  */
 
-import org.testng.annotations.*;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystem;
@@ -40,7 +41,6 @@ import java.util.zip.ZipFile;
 import static java.lang.Boolean.TRUE;
 import static java.lang.String.format;
 import static java.util.stream.Collectors.joining;
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -197,7 +197,7 @@ public class LargeEntriesTest {
 
             // Now run the Main-Class specified the Manifest
             runJar(jar.getFileName().toString()).assertSuccess()
-                    .validate(r -> assertTrue(r.output.matches("\\AMain\\Z")));
+                    .validate(r -> Assertions.assertTrue(r.output.matches("\\AMain\\Z")));
 
             verify(jar, compression, entries, isTrue(env, "forceZIP64End"),
                     ADDITIONAL_JAR_ENTRIES);
@@ -323,16 +323,16 @@ public class LargeEntriesTest {
         // check entries with ZIP API
         try (ZipFile zf = new ZipFile(zipfile.toFile())) {
             // check entry count
-            assertEquals(entries, zf.size());
+            ValueAssertions.assertValueEquals(entries, zf.size());
 
             // check compression method and content of each entry
             for (int i = start; i < entries; i++) {
                 ZipEntry ze = zf.getEntry("Entry-" + i);
-                assertNotNull(ze);
-                assertEquals(method, ze.getMethod());
+                Assertions.assertNotNull(ze);
+                ValueAssertions.assertValueEquals(method, ze.getMethod());
                 try (InputStream is = zf.getInputStream(ze)) {
                     byte[] bytes = is.readAllBytes();
-                    assertTrue(Arrays.equals(bytes, ZIP_FILE_ENTRY));
+                    Assertions.assertTrue(Arrays.equals(bytes, ZIP_FILE_ENTRY));
                 }
             }
         }
@@ -346,13 +346,13 @@ public class LargeEntriesTest {
                             path.getFileName() != null &&
                             path.getFileName().toString().equals("META-INF")))
                     .count();
-            assertEquals(entries, count);
+            ValueAssertions.assertValueEquals(entries, count);
 
             // check content of each entry
             for (int i = start; i < entries; i++) {
                 Path file = fs.getPath("Entry-" + i);
                 byte[] bytes = Files.readAllBytes(file);
-                assertTrue(Arrays.equals(bytes, ZIP_FILE_ENTRY));
+                Assertions.assertTrue(Arrays.equals(bytes, ZIP_FILE_ENTRY));
             }
         }
 
@@ -363,7 +363,7 @@ public class LargeEntriesTest {
         boolean requireZip64 = entries >= ZIP64_ENTRIES || isZip64Forced;
         System.out.printf(" isZip64Forced = %s, foundZip64= %s, requireZip64= %s%n",
                 isZip64Forced, foundZip64, requireZip64);
-        assertEquals(requireZip64, foundZip64);
+        ValueAssertions.assertValueEquals(requireZip64, foundZip64);
 
 
     }
@@ -519,7 +519,7 @@ public class LargeEntriesTest {
          * @return This Result object
          */
         Result assertSuccess() {
-            assertEquals(ec, 0, format("Expected ec 0, received: %s, output [%s]", ec, output));
+            ValueAssertions.assertValueEquals(ec, 0, format("Expected ec 0, received: %s, output [%s]", ec, output));
             return this;
         }
 

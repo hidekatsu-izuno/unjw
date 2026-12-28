@@ -32,6 +32,8 @@
  * @run testng/othervm -Djdk.internal.httpclient.debug=true DependentActionsTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.lang.StackWalker.StackFrame;
@@ -89,8 +91,6 @@ import static java.lang.String.format;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.util.stream.Collectors.toList;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class DependentActionsTest implements HttpServerAdapters {
@@ -269,7 +269,7 @@ public class DependentActionsTest implements HttpServerAdapters {
                             BodyHandlers.ofString());
             HttpResponse<String> response = client.send(req, handler);
             String body = response.body();
-            assertEquals(URI.create(body).getPath(), URI.create(uri).getPath());
+            ValueAssertions.assertValueEquals(URI.create(body).getPath(), URI.create(uri).getPath());
         }
     }
 
@@ -450,7 +450,7 @@ public class DependentActionsTest implements HttpServerAdapters {
                 throw new RuntimeException("Test failed in "
                         + w + ": " + response, error);
             }
-            assertEquals(result, List.of(response.request().uri().getPath()));
+            ValueAssertions.assertValueEquals(result, List.of(response.request().uri().getPath()));
         } finally {
             staller.reset();
         }
@@ -542,7 +542,7 @@ public class DependentActionsTest implements HttpServerAdapters {
         @Override
         public void onNext(List<ByteBuffer> item) {
             // out.println("onNext " + item);
-            assertTrue(onSubscribeCalled);
+            Assertions.assertTrue(onSubscribeCalled);
             stalling.accept(Where.ON_NEXT);
             subscriber.onNext(item);
         }
@@ -550,7 +550,7 @@ public class DependentActionsTest implements HttpServerAdapters {
         @Override
         public void onError(Throwable throwable) {
             //out.println("onError");
-            assertTrue(onSubscribeCalled);
+            Assertions.assertTrue(onSubscribeCalled);
             stalling.accept(Where.ON_ERROR);
             subscriber.onError(throwable);
         }
@@ -558,7 +558,7 @@ public class DependentActionsTest implements HttpServerAdapters {
         @Override
         public void onComplete() {
             //out.println("onComplete");
-            assertTrue(onSubscribeCalled, "onComplete called before onSubscribe");
+            Assertions.assertTrue(onSubscribeCalled, "onComplete called before onSubscribe");
             stalling.accept(Where.ON_COMPLETE);
             subscriber.onComplete();
         }

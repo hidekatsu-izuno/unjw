@@ -23,6 +23,8 @@
 
 package stream.XMLStreamWriterTest;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -35,7 +37,6 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.stream.XMLStreamWriter;
 
-import org.testng.Assert;
 
 
 
@@ -65,7 +66,7 @@ public class SurrogatesTest {
     @org.junit.jupiter.params.provider.MethodSource("getInvalidData")
     public void xmlWithUnbalancedSurrogatesTest(String content)
             throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(XMLStreamException.class, () -> {
+        Assertions.assertThrows(XMLStreamException.class, () -> {
             generateAndReadXml(content);
         });
     }
@@ -140,7 +141,7 @@ public class SurrogatesTest {
                         inTestElement = false;
                         String content = sb.toString();
                         System.out.println(ename + " text:'" + content + "' expected:'" + expectedContent+"'");
-                        Assert.assertEquals(content, expectedContent);
+                        ValueAssertions.assertValueEquals(content, expectedContent);
                         sb.setLength(0);
                     }
                     break;

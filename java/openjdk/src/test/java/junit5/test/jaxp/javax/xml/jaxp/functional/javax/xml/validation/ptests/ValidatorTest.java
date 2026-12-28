@@ -22,12 +22,10 @@
  */
 package javax.xml.validation.ptests;
 
+import org.junit.jupiter.api.Assertions;
 import static javax.xml.XMLConstants.W3C_XML_SCHEMA_NS_URI;
 import static javax.xml.validation.ptests.ValidationTestConst.XML_DIR;
 import static jaxp.library.JAXPTestUtilities.filenameToURL;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertSame;
 
 import java.io.File;
 import java.io.IOException;
@@ -69,7 +67,7 @@ public class ValidatorTest {
     public void setup() throws SAXException, IOException, ParserConfigurationException {
         schema = SchemaFactory.newInstance(W3C_XML_SCHEMA_NS_URI).newSchema(new File(XML_DIR + "test.xsd"));
 
-        assertNotNull(schema);
+        Assertions.assertNotNull(schema);
 
         xmlFileUri = filenameToURL(XML_DIR + "test.xml");
 
@@ -87,9 +85,9 @@ public class ValidatorTest {
 
     @org.junit.jupiter.api.Test
     public void testValidateNullSource() throws SAXException, IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Validator validator = getValidator();
-            assertNotNull(validator);
+            Assertions.assertNotNull(validator);
             validator.validate(null);
         });
     }
@@ -97,11 +95,11 @@ public class ValidatorTest {
     @org.junit.jupiter.api.Test
     public void testErrorHandler() {
         Validator validator = getValidator();
-        assertNull(validator.getErrorHandler(), "When Validator is created, initially ErrorHandler should not be set.");
+        Assertions.assertNull(validator.getErrorHandler(), "When Validator is created, initially ErrorHandler should not be set.");
 
         ErrorHandler mh = new MyErrorHandler();
         validator.setErrorHandler(mh);
-        assertSame(validator.getErrorHandler(), mh);
+        Assertions.assertSame(validator.getErrorHandler(), mh);
 
     }
 
@@ -124,7 +122,7 @@ public class ValidatorTest {
 
     @org.junit.jupiter.api.Test
     public void testGetUnrecognizedProperty() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
+        Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
             Validator validator = getValidator();
             validator.getProperty(UNRECOGNIZED_NAME);
     
@@ -133,7 +131,7 @@ public class ValidatorTest {
 
     @org.junit.jupiter.api.Test
     public void testSetUnrecognizedProperty() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
+        Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
             Validator validator = getValidator();
             validator.setProperty(UNRECOGNIZED_NAME, "test");
         });
@@ -141,9 +139,9 @@ public class ValidatorTest {
 
     @org.junit.jupiter.api.Test
     public void testGetNullProperty() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Validator validator = getValidator();
-            assertNotNull(validator);
+            Assertions.assertNotNull(validator);
             validator.getProperty(null);
     
         });
@@ -151,16 +149,16 @@ public class ValidatorTest {
 
     @org.junit.jupiter.api.Test
     public void testSetNullProperty() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Validator validator = getValidator();
-            assertNotNull(validator);
+            Assertions.assertNotNull(validator);
             validator.setProperty(null, "test");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testGetUnrecognizedFeature() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
+        Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
             Validator validator = getValidator();
             validator.getFeature(UNRECOGNIZED_NAME);
     
@@ -169,7 +167,7 @@ public class ValidatorTest {
 
     @org.junit.jupiter.api.Test
     public void testSetUnrecognizedFeature() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
+        Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
             Validator validator = getValidator();
             validator.setFeature(UNRECOGNIZED_NAME, true);
         });
@@ -177,9 +175,9 @@ public class ValidatorTest {
 
     @org.junit.jupiter.api.Test
     public void testGetNullFeature() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Validator validator = getValidator();
-            assertNotNull(validator);
+            Assertions.assertNotNull(validator);
             validator.getFeature(null);
     
         });
@@ -187,9 +185,9 @@ public class ValidatorTest {
 
     @org.junit.jupiter.api.Test
     public void testSetNullFeature() throws SAXNotRecognizedException, SAXNotSupportedException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Validator validator = getValidator();
-            assertNotNull(validator);
+            Assertions.assertNotNull(validator);
             validator.setFeature(null, true);
         });
     }

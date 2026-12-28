@@ -22,12 +22,10 @@
  */
 package org.w3c.dom.ptests;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static jaxp.library.JAXPTestUtilities.USER_DIR;
 import static jaxp.library.JAXPTestUtilities.compareWithGold;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotEquals;
-import static org.testng.Assert.assertTrue;
 import static org.w3c.dom.ptests.DOMTestUtil.GOLDEN_DIR;
 import static org.w3c.dom.ptests.DOMTestUtil.createDOM;
 import static org.w3c.dom.ptests.DOMTestUtil.createDOMWithNS;
@@ -85,7 +83,7 @@ public class NodeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getFeatureSupportedList")
     public void testHasFeature(Node node, String feature, String version, boolean supported) {
-        assertEquals(node.isSupported(feature, version), supported);
+        ValueAssertions.assertValueEquals(node.isSupported(feature, version), supported);
     }
 
     /*
@@ -100,7 +98,7 @@ public class NodeTest {
         Node node =  document.getElementsByTagName("title").item(0);
         node.appendChild(document.createTextNode("test"));
         root.normalize();
-        assertEquals(node.getChildNodes().item(0).getNodeValue(), "Typographytest");
+        ValueAssertions.assertValueEquals(node.getChildNodes().item(0).getNodeValue(), "Typographytest");
     }
 
     /*
@@ -114,8 +112,8 @@ public class NodeTest {
         Node node = nodeList.item(0);
         Node cloneNode = node.cloneNode(true);
 
-        assertTrue(node.isEqualNode(cloneNode));
-        assertNotEquals(node, cloneNode);
+        Assertions.assertTrue(node.isEqualNode(cloneNode));
+        ValueAssertions.assertValueNotEquals(node, cloneNode);
 
         nodeList = document.getElementsByTagName("html");
         Node node2 = nodeList.item(0);
@@ -135,14 +133,14 @@ public class NodeTest {
         Node clone = importedNode.cloneNode(true);
 
         Node retNode = document.importNode(importedNode, true);
-        assertTrue(clone.isEqualNode(importedNode)); //verify importedNode is not changed
-        assertNotEquals(retNode, importedNode);
-        assertTrue(importedNode.isEqualNode(retNode));
+        Assertions.assertTrue(clone.isEqualNode(importedNode)); //verify importedNode is not changed
+        ValueAssertions.assertValueNotEquals(retNode, importedNode);
+        Assertions.assertTrue(importedNode.isEqualNode(retNode));
 
         retNode = document.importNode(importedNode, false);
-        assertTrue(clone.isEqualNode(importedNode)); //verify importedNode is not changed
-        assertEquals(retNode.getNodeName(), importedNode.getNodeName());
-        assertFalse(importedNode.isEqualNode(retNode));
+        Assertions.assertTrue(clone.isEqualNode(importedNode)); //verify importedNode is not changed
+        ValueAssertions.assertValueEquals(retNode.getNodeName(), importedNode.getNodeName());
+        Assertions.assertFalse(importedNode.isEqualNode(retNode));
     }
 
     /*
@@ -159,7 +157,7 @@ public class NodeTest {
         String outputfile = USER_DIR + "InsertBefore.out";
         String goldfile = GOLDEN_DIR + "InsertBeforeGF.out";
         outputXml(document, outputfile);
-        assertTrue(compareWithGold(goldfile, outputfile));
+        Assertions.assertTrue(compareWithGold(goldfile, outputfile));
     }
 
 
@@ -177,7 +175,7 @@ public class NodeTest {
         String outputfile = USER_DIR + "ReplaceChild3.out";
         String goldfile = GOLDEN_DIR + "ReplaceChild3GF.out";
         outputXml(document, outputfile);
-        assertTrue(compareWithGold(goldfile, outputfile));
+        Assertions.assertTrue(compareWithGold(goldfile, outputfile));
     }
 
     /*
@@ -187,7 +185,7 @@ public class NodeTest {
      */
     @org.junit.jupiter.api.Test
     public void testReplaceChildNeg() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DOMException.class, () -> {
+        Assertions.assertThrows(DOMException.class, () -> {
             Document document = createDOM("Node04.xml");
             Document doc2 = createNewDocument();
     

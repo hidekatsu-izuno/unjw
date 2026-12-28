@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -53,9 +55,6 @@ import jdk.test.lib.RandomFactory;
 import static java.lang.String.format;
 import static java.nio.file.StandardOpenOption.*;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 /*
  * @test
@@ -85,15 +84,15 @@ public class TransferTo {
         InputStreamProvider inputStreamProvider = byteArrayInput();
 
         // tests empty input stream
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                 () -> inputStreamProvider.input().transferTo(null));
 
         // tests single-byte input stream
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                 () -> inputStreamProvider.input((byte) 1).transferTo(null));
 
         // tests dual-byte input stream
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                 () -> inputStreamProvider.input((byte) 1, (byte) 2).transferTo(null));
     }
 
@@ -183,11 +182,11 @@ public class TransferTo {
             int count = inBytes.length - posIn;
             int expected = count - bufferBytes;
 
-            assertEquals(reported, expected,
+            ValueAssertions.assertValueEquals(reported, expected,
                     format("transferred %d bytes but should report %d", reported, expected));
 
             byte[] outBytes = recorder.get().get();
-            assertTrue(Arrays.equals(inBytes, posIn, posIn + count,
+            Assertions.assertTrue(Arrays.equals(inBytes, posIn, posIn + count,
                     outBytes, posOut, posOut + count),
                     format("inBytes.length=%d, outBytes.length=%d", count, outBytes.length));
 
@@ -198,11 +197,11 @@ public class TransferTo {
                 reported = in.transferTo(out);
                 expected = count - bufferBytes;
 
-                assertEquals(reported, expected,
+                ValueAssertions.assertValueEquals(reported, expected,
                         format("replayed %d bytes but should report %d", reported, expected));
 
                 outBytes = recorder.get().get();
-                assertTrue(Arrays.equals(inBytes, posIn + bufferBytes, inBytes.length,
+                Assertions.assertTrue(Arrays.equals(inBytes, posIn + bufferBytes, inBytes.length,
                         outBytes, posOut + count, outBytes.length),
                         format("inBytes.length=%d, outBytes.length=%d",
                                 inBytes.length - posIn - bufferBytes,

@@ -28,6 +28,8 @@
  * @run testng/othervm TestLinker
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.internal.foreign.CABI;
 import jdk.internal.foreign.abi.fallback.FallbackLinker;
 
@@ -47,7 +49,6 @@ import java.util.List;
 
 import static java.lang.foreign.MemoryLayout.*;
 import static java.lang.foreign.ValueLayout.*;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestLinker extends NativeTestHelper {
@@ -63,7 +64,7 @@ public class TestLinker extends NativeTestHelper {
         MethodHandle mh1 = linker.downcallHandle(l1.descriptor(), l1.options());
         MethodHandle mh2 = linker.downcallHandle(l2.descriptor(), l2.options());
         // assert that these are 2 distinct link request. No caching allowed
-        assertNotSame(mh1, mh2);
+        Assertions.assertNotSame(mh1, mh2);
     }
 
     
@@ -83,7 +84,7 @@ public class TestLinker extends NativeTestHelper {
         MethodHandle mh1 = linker.downcallHandle(f1);
         MethodHandle mh2 = linker.downcallHandle(f2);
         // assert that these are the same link request, even though layout names differ
-        assertSame(mh1, mh2);
+        Assertions.assertSame(mh1, mh2);
     }
 
     
@@ -134,7 +135,7 @@ public class TestLinker extends NativeTestHelper {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidIndexCases")
     public void testInvalidOption(int invalidIndex) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Linker.Option option = Linker.Option.firstVariadicArg(invalidIndex);
             FunctionDescriptor desc = FunctionDescriptor.ofVoid();
             Linker.nativeLinker().downcallHandle(desc, option); // throws
@@ -143,7 +144,7 @@ public class TestLinker extends NativeTestHelper {
 
     @org.junit.jupiter.api.Test
     public void testInvalidPreservedValueName() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Linker.Option.captureCallState("foo"); // throws
         });
     }
@@ -152,8 +153,8 @@ public class TestLinker extends NativeTestHelper {
     @org.junit.jupiter.params.provider.MethodSource("canonicalTypeNames")
     public void testCanonicalLayouts(String typeName) {
         MemoryLayout layout = LINKER.canonicalLayouts().get(typeName);
-        assertNotNull(layout);
-        assertTrue(layout instanceof ValueLayout);
+        Assertions.assertNotNull(layout);
+        Assertions.assertTrue(layout instanceof ValueLayout);
     }
 
     @org.junit.jupiter.api.Test
@@ -163,8 +164,8 @@ public class TestLinker extends NativeTestHelper {
         StructLayout struct = MemoryLayout.structLayout(sequence);
         FunctionDescriptor fd = FunctionDescriptor.of(struct, struct);
         Linker linker = Linker.nativeLinker();
-        var x = expectThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
-        assertTrue(x.getMessage().contains("not supported because a sequence of a padding layout is not allowed"));
+        var x = Assertions.assertThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
+        Assertions.assertTrue(x.getMessage().contains("not supported because a sequence of a padding layout is not allowed"));
     }
 
     @org.junit.jupiter.api.Test
@@ -173,8 +174,8 @@ public class TestLinker extends NativeTestHelper {
         StructLayout struct = MemoryLayout.structLayout(padding);
         FunctionDescriptor fd = FunctionDescriptor.of(struct, struct);
         Linker linker = Linker.nativeLinker();
-        var x = expectThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
-        assertTrue(x.getMessage().contains("is non-empty and only has padding layouts"));
+        var x = Assertions.assertThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
+        Assertions.assertTrue(x.getMessage().contains("is non-empty and only has padding layouts"));
     }
 
     @org.junit.jupiter.api.Test
@@ -186,8 +187,8 @@ public class TestLinker extends NativeTestHelper {
         var struct = MemoryLayout.structLayout(JAVA_BYTE, padding1, padding2, JAVA_INT);
 
         var fd = FunctionDescriptor.of(struct, struct, struct);
-        var e = expectThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
-        assertEquals(e.getMessage(),
+        var e = Assertions.assertThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
+        ValueAssertions.assertValueEquals(e.getMessage(),
                 "The padding layout x2 was preceded by another padding layout x1 in " + struct);
     }
 
@@ -204,8 +205,8 @@ public class TestLinker extends NativeTestHelper {
         var union = MemoryLayout.unionLayout(struct32, padding32);
         var struct = MemoryLayout.structLayout(JAVA_BYTE, padding1, padding2, padding4, padding8, padding16, union);
         var fd = FunctionDescriptor.of(struct, struct, struct);
-        var e = expectThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
-        assertEquals(e.getMessage(),
+        var e = Assertions.assertThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
+        ValueAssertions.assertValueEquals(e.getMessage(),
                 "The padding layout x2 was preceded by another padding layout x1 in " + struct);
     }
 
@@ -214,8 +215,8 @@ public class TestLinker extends NativeTestHelper {
         Linker linker = Linker.nativeLinker();
         var union = MemoryLayout.unionLayout(MemoryLayout.paddingLayout(3), ValueLayout.JAVA_INT);
         var fd = FunctionDescriptor.of(union, union, union);
-        var e = expectThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
-        assertEquals(e.getMessage(), "Superfluous padding x3 in " + union);
+        var e = Assertions.assertThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
+        ValueAssertions.assertValueEquals(e.getMessage(), "Superfluous padding x3 in " + union);
     }
 
     @org.junit.jupiter.api.Test
@@ -223,8 +224,8 @@ public class TestLinker extends NativeTestHelper {
         Linker linker = Linker.nativeLinker();
         var union = MemoryLayout.unionLayout(MemoryLayout.paddingLayout(4), ValueLayout.JAVA_INT);
         var fd = FunctionDescriptor.of(union, union, union);
-        var e = expectThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
-        assertEquals(e.getMessage(), "Superfluous padding x4 in " + union);
+        var e = Assertions.assertThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
+        ValueAssertions.assertValueEquals(e.getMessage(), "Superfluous padding x4 in " + union);
     }
 
     @org.junit.jupiter.api.Test
@@ -232,8 +233,8 @@ public class TestLinker extends NativeTestHelper {
         Linker linker = Linker.nativeLinker();
         var union = MemoryLayout.unionLayout(MemoryLayout.paddingLayout(5), ValueLayout.JAVA_INT);
         var fd = FunctionDescriptor.of(union, union, union);
-        var e = expectThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
-        assertEquals(e.getMessage(), "Layout '" + union + "' has unexpected size: 5 != 4");
+        var e = Assertions.assertThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
+        ValueAssertions.assertValueEquals(e.getMessage(), "Layout '" + union + "' has unexpected size: 5 != 4");
     }
 
     @org.junit.jupiter.api.Test
@@ -245,8 +246,8 @@ public class TestLinker extends NativeTestHelper {
                 MemoryLayout.paddingLayout(16),
                 MemoryLayout.paddingLayout(16));
         var fd = FunctionDescriptor.of(union, union, union);
-        var e = expectThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
-        assertEquals(e.getMessage(), "More than one padding in " + union);
+        var e = Assertions.assertThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
+        ValueAssertions.assertValueEquals(e.getMessage(), "More than one padding in " + union);
     }
 
     @org.junit.jupiter.api.Test
@@ -259,8 +260,8 @@ public class TestLinker extends NativeTestHelper {
         var fd = FunctionDescriptor.of(struct8a8, struct8a8, struct8a8);
         if (linker.getClass().equals(FallbackLinker.class)) {
             // The fallback linker does not support empty layouts (FFI_BAD_TYPEDEF)
-            var iae = expectThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
-            assertTrue(iae.getMessage().contains("is empty"));
+            var iae = Assertions.assertThrows(IllegalArgumentException.class, () -> linker.downcallHandle(fd));
+            Assertions.assertTrue(iae.getMessage().contains("is empty"));
         } else {
             linker.downcallHandle(fd);
         }
@@ -285,7 +286,7 @@ public class TestLinker extends NativeTestHelper {
 
     @org.junit.jupiter.api.Test
     public void testCanonicalLayoutsUnmodifiable() {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             LINKER.canonicalLayouts().put("asdf", C_INT);
         });
     }

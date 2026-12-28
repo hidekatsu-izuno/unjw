@@ -28,6 +28,8 @@
  *      with malformed input before EOF
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -39,8 +41,6 @@ import java.util.stream.IntStream;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -68,14 +68,14 @@ public class StatefulDecoderNearEOF {
             // Issue read() as many as numSucessReads which should not fail
             IntStream.rangeClosed(1, numSucessReads).forEach(i -> {
                 try {
-                    assertEquals(r.read(), (int)ba[i * 2]);
+                    ValueAssertions.assertValueEquals(r.read(), (int)ba[i * 2]);
                 } catch (IOException e) {
                     throw new UncheckedIOException(e);
                 }
             });
 
             // Final dangling high surrogate should throw an exception
-            assertThrows(MalformedInputException.class, () -> r.read());
+            Assertions.assertThrows(MalformedInputException.class, () -> r.read());
         }
     }
 }

@@ -29,6 +29,8 @@
  * @run testng/othervm HttpHandlersTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -49,7 +51,6 @@ import com.sun.net.httpserver.*;
 
 import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class HttpHandlersTest {
@@ -75,22 +76,22 @@ public class HttpHandlersTest {
     @org.junit.jupiter.api.Test
     public void testNull() {
         final var handler = new TestHandler();
-        assertThrows(NPE, () -> HttpHandlers.handleOrElse(null, handler, new TestHandler()));
-        assertThrows(NPE, () -> HttpHandlers.handleOrElse(p -> true, null, handler));
-        assertThrows(NPE, () -> HttpHandlers.handleOrElse(p -> true, handler, null));
+        Assertions.assertThrows(NPE, () -> HttpHandlers.handleOrElse(null, handler, new TestHandler()));
+        Assertions.assertThrows(NPE, () -> HttpHandlers.handleOrElse(p -> true, null, handler));
+        Assertions.assertThrows(NPE, () -> HttpHandlers.handleOrElse(p -> true, handler, null));
 
         final var headers = new Headers();
         final var body = "";
-        assertThrows(NPE, () -> HttpHandlers.of(200, null, body));
-        assertThrows(NPE, () -> HttpHandlers.of(200, headers, null));
+        Assertions.assertThrows(NPE, () -> HttpHandlers.of(200, null, body));
+        Assertions.assertThrows(NPE, () -> HttpHandlers.of(200, headers, null));
     }
 
     @org.junit.jupiter.api.Test
     public void testOfStatusCode() {
         final var headers = new Headers();
         final var body = "";
-        assertThrows(IAE, () -> HttpHandlers.of(99, headers, body));
-        assertThrows(IAE, () -> HttpHandlers.of(1000, headers, body));
+        Assertions.assertThrows(IAE, () -> HttpHandlers.of(99, headers, body));
+        Assertions.assertThrows(IAE, () -> HttpHandlers.of(1000, headers, body));
     }
 
     @org.junit.jupiter.api.Test
@@ -103,12 +104,12 @@ public class HttpHandlersTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertTrue(response.headers().map().containsKey("date"));
-            assertEquals(response.headers().firstValue("foo").get(), "bar");
-            assertEquals(response.headers().firstValue("content-length").get(), "0");
-            assertEquals(response.headers().map().size(), 3);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.body(), "");
+            Assertions.assertTrue(response.headers().map().containsKey("date"));
+            ValueAssertions.assertValueEquals(response.headers().firstValue("foo").get(), "bar");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), "0");
+            ValueAssertions.assertValueEquals(response.headers().map().size(), 3);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.body(), "");
         } finally {
             server.stop(0);
         }
@@ -125,12 +126,12 @@ public class HttpHandlersTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertTrue(response.headers().map().containsKey("date"));
-            assertEquals(response.headers().firstValue("foo").get(), "bar");
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.headers().map().size(), 3);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.body(), "hello world");
+            Assertions.assertTrue(response.headers().map().containsKey("date"));
+            ValueAssertions.assertValueEquals(response.headers().firstValue("foo").get(), "bar");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.headers().map().size(), 3);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.body(), "hello world");
         } finally {
             server.stop(0);
         }
@@ -148,10 +149,10 @@ public class HttpHandlersTest {
             var request = HttpRequest.newBuilder(uri(server, ""))
                     .method("HEAD", BodyPublishers.noBody()).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertTrue(response.headers().map().containsKey("date"));
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.headers().map().size(), 2);
-            assertEquals(response.statusCode(), 200);
+            Assertions.assertTrue(response.headers().map().containsKey("date"));
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.headers().map().size(), 2);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
         } finally {
             server.stop(0);
         }
@@ -169,11 +170,11 @@ public class HttpHandlersTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertNotEquals(response.headers().firstValue("date").get(), "12345");
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.headers().map().size(), 2);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.body(), "hello world");
+            ValueAssertions.assertValueNotEquals(response.headers().firstValue("date").get(), "12345");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.headers().map().size(), 2);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.body(), "hello world");
         } finally {
             server.stop(0);
         }
@@ -194,8 +195,8 @@ public class HttpHandlersTest {
                     throw new RuntimeException("getRequestBody");
                 }
             };
-            var t = expectThrows(RE, () -> h.handle(exchange));
-            assertEquals(t.getMessage(), "getRequestBody");
+            var t = Assertions.assertThrows(RE, () -> h.handle(exchange));
+            ValueAssertions.assertValueEquals(t.getMessage(), "getRequestBody");
         }
         {
             var exchange = new ThrowingHttpExchange() {
@@ -203,8 +204,8 @@ public class HttpHandlersTest {
                     throw new RuntimeException("getResponseHeaders");
                 }
             };
-            var t = expectThrows(RE, () -> h.handle(exchange));
-            assertEquals(t.getMessage(), "getResponseHeaders");
+            var t = Assertions.assertThrows(RE, () -> h.handle(exchange));
+            ValueAssertions.assertValueEquals(t.getMessage(), "getResponseHeaders");
         }
         {
             var exchange = new ThrowingHttpExchange() {
@@ -212,8 +213,8 @@ public class HttpHandlersTest {
                     throw new RuntimeException("sendResponseHeaders");
                 }
             };
-            var t = expectThrows(RE, () -> h.handle(exchange));
-            assertEquals(t.getMessage(), "sendResponseHeaders");
+            var t = Assertions.assertThrows(RE, () -> h.handle(exchange));
+            ValueAssertions.assertValueEquals(t.getMessage(), "sendResponseHeaders");
         }
         {
             var exchange = new ThrowingHttpExchange() {
@@ -222,8 +223,8 @@ public class HttpHandlersTest {
                 }
             };
             if (!body.isEmpty()) {  // getResponseBody not called if no responseBody
-                var t = expectThrows(RE, () -> h.handle(exchange));
-                assertEquals(t.getMessage(), "getResponseBody");
+                var t = Assertions.assertThrows(RE, () -> h.handle(exchange));
+                ValueAssertions.assertValueEquals(t.getMessage(), "getResponseBody");
             }
         }
         {
@@ -232,8 +233,8 @@ public class HttpHandlersTest {
                     throw new RuntimeException("close");
                 }
             };
-            var t = expectThrows(RE, () -> h.handle(exchange));
-            assertEquals(t.getMessage(), "close");
+            var t = Assertions.assertThrows(RE, () -> h.handle(exchange));
+            ValueAssertions.assertValueEquals(t.getMessage(), "close");
         }
     }
 
@@ -249,8 +250,8 @@ public class HttpHandlersTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.body(), "TestHandler-1");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.body(), "TestHandler-1");
         } finally {
             server.stop(0);
         }
@@ -268,8 +269,8 @@ public class HttpHandlersTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.body(), "TestHandler-2");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.body(), "TestHandler-2");
         } finally {
             server.stop(0);
         }
@@ -289,8 +290,8 @@ public class HttpHandlersTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.body(), "TestHandler-2");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.body(), "TestHandler-2");
         } finally {
             server.stop(0);
         }

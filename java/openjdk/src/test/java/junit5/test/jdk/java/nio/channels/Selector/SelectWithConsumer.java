@@ -32,6 +32,7 @@
  * @run testng/othervm -Djava.nio.channels.spi.SelectorProvider=sun.nio.ch.WindowsSelectorProvider SelectWithConsumer
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.Closeable;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -51,7 +52,6 @@ import static java.util.concurrent.TimeUnit.*;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -82,41 +82,41 @@ public class SelectWithConsumer {
         // select(Consumer)
         notifiedOps.set(0);
         int n = sel.select(k -> {
-            assertTrue(Thread.currentThread() == callerThread);
-            assertTrue(k == key);
+            Assertions.assertTrue(Thread.currentThread() == callerThread);
+            Assertions.assertTrue(k == key);
             int readyOps = key.readyOps();
-            assertTrue((readyOps & interestOps) != 0);
-            assertTrue((readyOps & notifiedOps.get()) == 0);
+            Assertions.assertTrue((readyOps & interestOps) != 0);
+            Assertions.assertTrue((readyOps & notifiedOps.get()) == 0);
             notifiedOps.set(notifiedOps.get() | readyOps);
         });
-        assertTrue((n == 1) ^ (expectedOps == 0));
-        assertTrue(notifiedOps.get() == expectedOps);
+        Assertions.assertTrue((n == 1) ^ (expectedOps == 0));
+        Assertions.assertTrue(notifiedOps.get() == expectedOps);
 
         // select(Consumer, timeout)
         notifiedOps.set(0);
         n = sel.select(k -> {
-            assertTrue(Thread.currentThread() == callerThread);
-            assertTrue(k == key);
+            Assertions.assertTrue(Thread.currentThread() == callerThread);
+            Assertions.assertTrue(k == key);
             int readyOps = key.readyOps();
-            assertTrue((readyOps & interestOps) != 0);
-            assertTrue((readyOps & notifiedOps.get()) == 0);
+            Assertions.assertTrue((readyOps & interestOps) != 0);
+            Assertions.assertTrue((readyOps & notifiedOps.get()) == 0);
             notifiedOps.set(notifiedOps.get() | readyOps);
         }, 1000);
-        assertTrue((n == 1) ^ (expectedOps == 0));
-        assertTrue(notifiedOps.get() == expectedOps);
+        Assertions.assertTrue((n == 1) ^ (expectedOps == 0));
+        Assertions.assertTrue(notifiedOps.get() == expectedOps);
 
         // selectNow(Consumer)
         notifiedOps.set(0);
         n = sel.selectNow(k -> {
-            assertTrue(Thread.currentThread() == callerThread);
-            assertTrue(k == key);
+            Assertions.assertTrue(Thread.currentThread() == callerThread);
+            Assertions.assertTrue(k == key);
             int readyOps = key.readyOps();
-            assertTrue((readyOps & interestOps) != 0);
-            assertTrue((readyOps & notifiedOps.get()) == 0);
+            Assertions.assertTrue((readyOps & interestOps) != 0);
+            Assertions.assertTrue((readyOps & notifiedOps.get()) == 0);
             notifiedOps.set(notifiedOps.get() | readyOps);
         });
-        assertTrue((n == 1) ^ (expectedOps == 0));
-        assertTrue(notifiedOps.get() == expectedOps);
+        Assertions.assertTrue((n == 1) ^ (expectedOps == 0));
+        Assertions.assertTrue(notifiedOps.get() == expectedOps);
     }
 
     /**
@@ -208,7 +208,7 @@ public class SelectWithConsumer {
 
             // wait for key1 to be readable
             sel.select();
-            assertTrue(key2.isWritable());
+            Assertions.assertTrue(key2.isWritable());
             while (!key1.isReadable()) {
                 Thread.sleep(20);
                 sel.select();
@@ -219,29 +219,29 @@ public class SelectWithConsumer {
             // select(Consumer)
             counter.set(0);
             int n = sel.select(k -> {
-                assertTrue(k == key1 || k == key2);
+                Assertions.assertTrue(k == key1 || k == key2);
                 counter.incrementAndGet();
             });
-            assertTrue(n == 2);
-            assertTrue(counter.get() == 2);
+            Assertions.assertTrue(n == 2);
+            Assertions.assertTrue(counter.get() == 2);
 
             // select(Consumer, timeout)
             counter.set(0);
             n = sel.select(k -> {
-                assertTrue(k == key1 || k == key2);
+                Assertions.assertTrue(k == key1 || k == key2);
                 counter.incrementAndGet();
             }, 1000);
-            assertTrue(n == 2);
-            assertTrue(counter.get() == 2);
+            Assertions.assertTrue(n == 2);
+            Assertions.assertTrue(counter.get() == 2);
 
             // selectNow(Consumer)
             counter.set(0);
             n = sel.selectNow(k -> {
-                assertTrue(k == key1 || k == key2);
+                Assertions.assertTrue(k == key1 || k == key2);
                 counter.incrementAndGet();
             });
-            assertTrue(n == 2);
-            assertTrue(counter.get() == 2);
+            Assertions.assertTrue(n == 2);
+            Assertions.assertTrue(counter.get() == 2);
         } finally {
             closePipe(p);
         }
@@ -317,9 +317,9 @@ public class SelectWithConsumer {
             source.configureBlocking(false);
             source.register(sel, SelectionKey.OP_READ);
             long start = millisTime();
-            int n = sel.select(k -> assertTrue(false), 1000L);
+            int n = sel.select(k -> Assertions.assertTrue(false), 1000L);
             expectDuration(start, 500, Long.MAX_VALUE);
-            assertTrue(n == 0);
+            Assertions.assertTrue(n == 0);
         } finally {
             closePipe(p);
         }
@@ -333,17 +333,17 @@ public class SelectWithConsumer {
         // select(Consumer)
         try (Selector sel = Selector.open()) {
             sel.wakeup();
-            int n = sel.select(k -> assertTrue(false));
-            assertTrue(n == 0);
+            int n = sel.select(k -> Assertions.assertTrue(false));
+            Assertions.assertTrue(n == 0);
         }
 
         // select(Consumer, timeout)
         try (Selector sel = Selector.open()) {
             sel.wakeup();
             long start = millisTime();
-            int n = sel.select(k -> assertTrue(false), 60*1000);
+            int n = sel.select(k -> Assertions.assertTrue(false), 60*1000);
             expectDuration(start, 0, 20_000);
-            assertTrue(n == 0);
+            Assertions.assertTrue(n == 0);
         }
     }
 
@@ -355,17 +355,17 @@ public class SelectWithConsumer {
         // select(Consumer)
         try (Selector sel = Selector.open()) {
             scheduleWakeup(sel, 1, SECONDS);
-            int n = sel.select(k -> assertTrue(false));
-            assertTrue(n == 0);
+            int n = sel.select(k -> Assertions.assertTrue(false));
+            Assertions.assertTrue(n == 0);
         }
 
         // select(Consumer, timeout)
         try (Selector sel = Selector.open()) {
             scheduleWakeup(sel, 1, SECONDS);
             long start = millisTime();
-            int n = sel.select(k -> assertTrue(false), 60*1000);
+            int n = sel.select(k -> Assertions.assertTrue(false), 60*1000);
             expectDuration(start, 0, 20_000);
-            assertTrue(n == 0);
+            Assertions.assertTrue(n == 0);
         }
     }
 
@@ -377,10 +377,10 @@ public class SelectWithConsumer {
         // select(Consumer)
         try (Selector sel = Selector.open()) {
             Thread.currentThread().interrupt();
-            int n = sel.select(k -> assertTrue(false));
-            assertTrue(n == 0);
-            assertTrue(Thread.currentThread().isInterrupted());
-            assertTrue(sel.isOpen());
+            int n = sel.select(k -> Assertions.assertTrue(false));
+            Assertions.assertTrue(n == 0);
+            Assertions.assertTrue(Thread.currentThread().isInterrupted());
+            Assertions.assertTrue(sel.isOpen());
         } finally {
             Thread.currentThread().interrupted();  // clear interrupt status
         }
@@ -389,11 +389,11 @@ public class SelectWithConsumer {
         try (Selector sel = Selector.open()) {
             Thread.currentThread().interrupt();
             long start = millisTime();
-            int n = sel.select(k -> assertTrue(false), 60*1000);
+            int n = sel.select(k -> Assertions.assertTrue(false), 60*1000);
             expectDuration(start, 0, 20_000);
-            assertTrue(n == 0);
-            assertTrue(Thread.currentThread().isInterrupted());
-            assertTrue(sel.isOpen());
+            Assertions.assertTrue(n == 0);
+            Assertions.assertTrue(Thread.currentThread().isInterrupted());
+            Assertions.assertTrue(sel.isOpen());
         } finally {
             Thread.currentThread().interrupted();  // clear interrupt status
         }
@@ -407,10 +407,10 @@ public class SelectWithConsumer {
         // select(Consumer)
         try (Selector sel = Selector.open()) {
             scheduleInterrupt(Thread.currentThread(), 1, SECONDS);
-            int n = sel.select(k -> assertTrue(false));
-            assertTrue(n == 0);
-            assertTrue(Thread.currentThread().isInterrupted());
-            assertTrue(sel.isOpen());
+            int n = sel.select(k -> Assertions.assertTrue(false));
+            Assertions.assertTrue(n == 0);
+            Assertions.assertTrue(Thread.currentThread().isInterrupted());
+            Assertions.assertTrue(sel.isOpen());
         } finally {
             Thread.currentThread().interrupted();  // clear interrupt status
         }
@@ -418,10 +418,10 @@ public class SelectWithConsumer {
         // select(Consumer, timeout)
         try (Selector sel = Selector.open()) {
             scheduleInterrupt(Thread.currentThread(), 1, SECONDS);
-            int n = sel.select(k -> assertTrue(false), 60*1000);
-            assertTrue(n == 0);
-            assertTrue(Thread.currentThread().isInterrupted());
-            assertTrue(sel.isOpen());
+            int n = sel.select(k -> Assertions.assertTrue(false), 60*1000);
+            Assertions.assertTrue(n == 0);
+            Assertions.assertTrue(Thread.currentThread().isInterrupted());
+            Assertions.assertTrue(sel.isOpen());
         } finally {
             Thread.currentThread().interrupted();  // clear interrupt status
         }
@@ -432,26 +432,26 @@ public class SelectWithConsumer {
      */
     @org.junit.jupiter.api.Test
     public void testClosedSelector1() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(ClosedSelectorException.class, () -> {
+        Assertions.assertThrows(ClosedSelectorException.class, () -> {
             Selector sel = Selector.open();
             sel.close();
-            sel.select(k -> assertTrue(false));
+            sel.select(k -> Assertions.assertTrue(false));
         });
     }
     @org.junit.jupiter.api.Test
     public void testClosedSelector2() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(ClosedSelectorException.class, () -> {
+        Assertions.assertThrows(ClosedSelectorException.class, () -> {
             Selector sel = Selector.open();
             sel.close();
-            sel.select(k -> assertTrue(false), 1000);
+            sel.select(k -> Assertions.assertTrue(false), 1000);
         });
     }
     @org.junit.jupiter.api.Test
     public void testClosedSelector3() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(ClosedSelectorException.class, () -> {
+        Assertions.assertThrows(ClosedSelectorException.class, () -> {
             Selector sel = Selector.open();
             sel.close();
-            sel.selectNow(k -> assertTrue(false));
+            sel.selectNow(k -> Assertions.assertTrue(false));
         });
     }
 
@@ -463,9 +463,9 @@ public class SelectWithConsumer {
         // select(Consumer)
         try (Selector sel = Selector.open()) {
             scheduleClose(sel, 3, SECONDS);
-            int n = sel.select(k -> assertTrue(false));
-            assertTrue(n == 0);
-            assertFalse(sel.isOpen());
+            int n = sel.select(k -> Assertions.assertTrue(false));
+            Assertions.assertTrue(n == 0);
+            Assertions.assertFalse(sel.isOpen());
         }
 
         // select(Consumer, timeout)
@@ -473,15 +473,15 @@ public class SelectWithConsumer {
             long before = System.nanoTime();
             scheduleClose(sel, 3, SECONDS);
             long start = System.nanoTime();
-            int n = sel.select(k -> assertTrue(false), 60*1000);
+            int n = sel.select(k -> Assertions.assertTrue(false), 60*1000);
             long after = System.nanoTime();
             long selectDuration = (after - start) / 1000000;
             long scheduleDuration = (start - before) / 1000000;
-            assertTrue(n == 0);
-            assertTrue(selectDuration > 2000 && selectDuration < 10*1000,
+            Assertions.assertTrue(n == 0);
+            Assertions.assertTrue(selectDuration > 2000 && selectDuration < 10*1000,
                     "select took " + selectDuration + " ms schedule took " +
                     scheduleDuration + " ms");
-            assertFalse(sel.isOpen());
+            Assertions.assertFalse(sel.isOpen());
         }
     }
 
@@ -490,7 +490,7 @@ public class SelectWithConsumer {
      */
     @org.junit.jupiter.api.Test
     public void testActionClosingSelector() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(ClosedSelectorException.class, () -> {
+        Assertions.assertThrows(ClosedSelectorException.class, () -> {
             Pipe p = Pipe.open();
             try (Selector sel = Selector.open()) {
                 Pipe.SourceChannel source = p.source();
@@ -503,7 +503,7 @@ public class SelectWithConsumer {
     
                 // should relay ClosedSelectorException
                 sel.select(k -> {
-                    assertTrue(k == key);
+                    Assertions.assertTrue(k == key);
                     try {
                         sel.close();
                     } catch (IOException ioe) { }
@@ -532,26 +532,26 @@ public class SelectWithConsumer {
 
             // select(Consumer)
             sel.select(k -> {
-                assertTrue(k == key);
-                assertTrue(Thread.holdsLock(sel));
-                assertFalse(Thread.holdsLock(sel.keys()));
-                assertTrue(Thread.holdsLock(sel.selectedKeys()));
+                Assertions.assertTrue(k == key);
+                Assertions.assertTrue(Thread.holdsLock(sel));
+                Assertions.assertFalse(Thread.holdsLock(sel.keys()));
+                Assertions.assertTrue(Thread.holdsLock(sel.selectedKeys()));
             });
 
             // select(Consumer, timeout)
             sel.select(k -> {
-                assertTrue(k == key);
-                assertTrue(Thread.holdsLock(sel));
-                assertFalse(Thread.holdsLock(sel.keys()));
-                assertTrue(Thread.holdsLock(sel.selectedKeys()));
+                Assertions.assertTrue(k == key);
+                Assertions.assertTrue(Thread.holdsLock(sel));
+                Assertions.assertFalse(Thread.holdsLock(sel.keys()));
+                Assertions.assertTrue(Thread.holdsLock(sel.selectedKeys()));
             }, 1000L);
 
             // selectNow(Consumer)
             sel.selectNow(k -> {
-                assertTrue(k == key);
-                assertTrue(Thread.holdsLock(sel));
-                assertFalse(Thread.holdsLock(sel.keys()));
-                assertTrue(Thread.holdsLock(sel.selectedKeys()));
+                Assertions.assertTrue(k == key);
+                Assertions.assertTrue(Thread.holdsLock(sel));
+                Assertions.assertFalse(Thread.holdsLock(sel.keys()));
+                Assertions.assertTrue(Thread.holdsLock(sel.selectedKeys()));
             });
         } finally {
             closePipe(p);
@@ -584,28 +584,28 @@ public class SelectWithConsumer {
             SelectionKey key2 = sink.register(sel, SelectionKey.OP_WRITE);
             sel.selectNow();
 
-            assertTrue(sel.keys().contains(key1));
-            assertTrue(sel.keys().contains(key2));
-            assertTrue(sel.selectedKeys().contains(key1));
-            assertTrue(sel.selectedKeys().contains(key2));
+            Assertions.assertTrue(sel.keys().contains(key1));
+            Assertions.assertTrue(sel.keys().contains(key2));
+            Assertions.assertTrue(sel.selectedKeys().contains(key1));
+            Assertions.assertTrue(sel.selectedKeys().contains(key2));
 
             // cancel key1
             key1.cancel();
-            int n = sel.selectNow(k -> assertTrue(k == key2));
-            assertTrue(n == 1);
-            assertFalse(sel.keys().contains(key1));
-            assertTrue(sel.keys().contains(key2));
-            assertFalse(sel.selectedKeys().contains(key1));
-            assertTrue(sel.selectedKeys().contains(key2));
+            int n = sel.selectNow(k -> Assertions.assertTrue(k == key2));
+            Assertions.assertTrue(n == 1);
+            Assertions.assertFalse(sel.keys().contains(key1));
+            Assertions.assertTrue(sel.keys().contains(key2));
+            Assertions.assertFalse(sel.selectedKeys().contains(key1));
+            Assertions.assertTrue(sel.selectedKeys().contains(key2));
 
             // cancel key2
             key2.cancel();
-            n = sel.selectNow(k -> assertTrue(false));
-            assertTrue(n == 0);
-            assertFalse(sel.keys().contains(key1));
-            assertFalse(sel.keys().contains(key2));
-            assertFalse(sel.selectedKeys().contains(key1));
-            assertFalse(sel.selectedKeys().contains(key2));
+            n = sel.selectNow(k -> Assertions.assertTrue(false));
+            Assertions.assertTrue(n == 0);
+            Assertions.assertFalse(sel.keys().contains(key1));
+            Assertions.assertFalse(sel.keys().contains(key2));
+            Assertions.assertFalse(sel.selectedKeys().contains(key1));
+            Assertions.assertFalse(sel.selectedKeys().contains(key2));
         } finally {
             closePipe(p);
         }
@@ -629,13 +629,13 @@ public class SelectWithConsumer {
             int n = sel.select(k -> {
                 try {
                     sel.select();
-                    assertTrue(false);
+                    Assertions.assertTrue(false);
                 } catch (IOException ioe) {
                     throw new RuntimeException(ioe);
                 } catch (IllegalStateException expected) {
                 }
             });
-            assertTrue(n == 1);
+            Assertions.assertTrue(n == 1);
         } finally {
             closePipe(p);
         }
@@ -659,13 +659,13 @@ public class SelectWithConsumer {
             int n = sel.select(k -> {
                 try {
                     sel.selectNow();
-                    assertTrue(false);
+                    Assertions.assertTrue(false);
                 } catch (IOException ioe) {
                     throw new RuntimeException(ioe);
                 } catch (IllegalStateException expected) {
                 }
             });
-            assertTrue(n == 1);
+            Assertions.assertTrue(n == 1);
         } finally {
             closePipe(p);
         }
@@ -688,14 +688,14 @@ public class SelectWithConsumer {
             source.register(sel, SelectionKey.OP_READ);
             int n = sel.select(k -> {
                 try {
-                    sel.select(x -> assertTrue(false));
-                    assertTrue(false);
+                    sel.select(x -> Assertions.assertTrue(false));
+                    Assertions.assertTrue(false);
                 } catch (IOException ioe) {
                     throw new RuntimeException(ioe);
                 } catch (IllegalStateException expected) {
                 }
             });
-            assertTrue(n == 1);
+            Assertions.assertTrue(n == 1);
         } finally {
             closePipe(p);
         }
@@ -706,7 +706,7 @@ public class SelectWithConsumer {
      */
     @org.junit.jupiter.api.Test
     public void testNegativeTimeout() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             try (Selector sel = Selector.open()) {
                 sel.select(k -> { }, -1L);
             }
@@ -718,7 +718,7 @@ public class SelectWithConsumer {
      */
     @org.junit.jupiter.api.Test
     public void testNull1() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             try (Selector sel = Selector.open()) {
                 sel.select(null);
             }
@@ -726,7 +726,7 @@ public class SelectWithConsumer {
     }
     @org.junit.jupiter.api.Test
     public void testNull2() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             try (Selector sel = Selector.open()) {
                 sel.select(null, 1000);
             }
@@ -734,7 +734,7 @@ public class SelectWithConsumer {
     }
     @org.junit.jupiter.api.Test
     public void testNull3() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             try (Selector sel = Selector.open()) {
                 sel.selectNow(null);
             }
@@ -814,9 +814,9 @@ public class SelectWithConsumer {
      */
     private static void expectDuration(long start, long min, long max) {
         long duration = millisTime() - start;
-        assertTrue(duration >= min,
+        Assertions.assertTrue(duration >= min,
                 "Duration " + duration + "ms, expected >= " + min + "ms");
-        assertTrue(duration <= max,
+        Assertions.assertTrue(duration <= max,
                 "Duration " + duration + "ms, expected <= " + max + "ms");
     }
 }

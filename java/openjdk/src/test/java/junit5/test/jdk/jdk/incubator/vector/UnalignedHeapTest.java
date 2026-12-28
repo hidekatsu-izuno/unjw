@@ -27,6 +27,7 @@
  * @run testng UnalignedHeapTest
  */
 
+import openjdk.ValueAssertions;
 import jdk.incubator.vector.ByteVector;
 import jdk.incubator.vector.DoubleVector;
 import jdk.incubator.vector.FloatVector;
@@ -37,7 +38,6 @@ import jdk.incubator.vector.Vector;
 import jdk.incubator.vector.VectorSpecies;
 
 
-import static org.testng.Assert.*;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
@@ -59,7 +59,7 @@ public class UnalignedHeapTest {
             Vector<Byte> vector = species.fromMemorySegment(segment, 0, ByteOrder.nativeOrder());
             byte[] expected = segment.asSlice(0, species.vectorByteSize()).toArray(ValueLayout.JAVA_BYTE);
             byte[] actual = (byte[]) vector.toArray();
-            assertEquals(actual, expected, species.toString());
+            ValueAssertions.assertValueEquals(actual, expected, species.toString());
         }
     }
 
@@ -72,7 +72,7 @@ public class UnalignedHeapTest {
             Vector<Short> vector = species.fromMemorySegment(segment, 0, ByteOrder.nativeOrder());
             short[] expected = segment.asSlice(0, species.vectorByteSize()).toArray(ValueLayout.JAVA_SHORT_UNALIGNED);
             short[] actual = (short[]) vector.toArray();
-            assertEquals(actual, expected, species.toString());
+            ValueAssertions.assertValueEquals(actual, expected, species.toString());
         }
     }
 
@@ -83,7 +83,7 @@ public class UnalignedHeapTest {
             Vector<Integer> vector = species.fromMemorySegment(segment, 0, ByteOrder.nativeOrder());
             int[] expected = segment.asSlice(0, species.vectorByteSize()).toArray(ValueLayout.JAVA_INT_UNALIGNED);
             int[] actual = vector.toIntArray();
-            assertEquals(actual, expected, species.toString());
+            ValueAssertions.assertValueEquals(actual, expected, species.toString());
         }
     }
 
@@ -96,7 +96,7 @@ public class UnalignedHeapTest {
             Vector<Float> vector = species.fromMemorySegment(segment, 0, ByteOrder.nativeOrder());
             float[] expected = segment.asSlice(0, species.vectorByteSize()).toArray(ValueLayout.JAVA_FLOAT_UNALIGNED);
             float[] actual = (float[]) vector.toArray();
-            assertEquals(actual, expected, species.toString());
+            ValueAssertions.assertValueEquals(actual, expected, species.toString());
         }
     }
 
@@ -109,7 +109,7 @@ public class UnalignedHeapTest {
             Vector<Long> vector = species.fromMemorySegment(segment, 0, ByteOrder.nativeOrder());
             long[] expected = segment.asSlice(0, species.vectorByteSize()).toArray(ValueLayout.JAVA_LONG_UNALIGNED);
             long[] actual = (long[]) vector.toArray();
-            assertEquals(actual, expected, species.toString());
+            ValueAssertions.assertValueEquals(actual, expected, species.toString());
         }
     }
 
@@ -122,7 +122,7 @@ public class UnalignedHeapTest {
             Vector<Double> vector = species.fromMemorySegment(segment, 0, ByteOrder.nativeOrder());
             double[] expected = segment.asSlice(0, species.vectorByteSize()).toArray(ValueLayout.JAVA_DOUBLE_UNALIGNED);
             double[] actual = (double[]) vector.toArray();
-            assertEquals(actual, expected, species.toString());
+            ValueAssertions.assertValueEquals(actual, expected, species.toString());
         }
     }
 

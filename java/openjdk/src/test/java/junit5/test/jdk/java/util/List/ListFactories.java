@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -40,13 +42,6 @@ import java.util.stream.Stream;
 
 import static java.util.Arrays.asList;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotEquals;
-import static org.testng.Assert.assertNotSame;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 /*
  * @test
@@ -158,7 +153,7 @@ public class ListFactories {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("all")
     public void cannotAddLast(List<String> act, List<String> exp) {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             act.add("x");
         });
     }
@@ -166,7 +161,7 @@ public class ListFactories {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("all")
     public void cannotAddFirst(List<String> act, List<String> exp) {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             act.add(0, "x");
         });
     }
@@ -174,7 +169,7 @@ public class ListFactories {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("nonempty")
     public void cannotRemove(List<String> act, List<String> exp) {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             act.remove(0);
         });
     }
@@ -182,7 +177,7 @@ public class ListFactories {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("nonempty")
     public void cannotSet(List<String> act, List<String> exp) {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             act.set(0, "x");
         });
     }
@@ -190,89 +185,89 @@ public class ListFactories {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("all")
     public void contentsMatch(List<String> act, List<String> exp) {
-        assertEquals(act, exp);
+        ValueAssertions.assertValueEquals(act, exp);
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed1() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             List.of((Object)null); // force one-arg overload
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed2a() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             List.of("a", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed2b() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             List.of(null, "b");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed3() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             List.of("a", "b", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed4() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             List.of("a", "b", "c", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed5() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             List.of("a", "b", "c", "d", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed6() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             List.of("a", "b", "c", "d", "e", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed7() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             List.of("a", "b", "c", "d", "e", "f", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed8() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             List.of("a", "b", "c", "d", "e", "f", "g", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed9() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             List.of("a", "b", "c", "d", "e", "f", "g", "h", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowed10() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             List.of("a", "b", "c", "d", "e", "f", "g", "h", "i", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void nullDisallowedN() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             String[] array = stringArray.clone();
             array[0] = null;
             List.of(array);
@@ -281,7 +276,7 @@ public class ListFactories {
 
     @org.junit.jupiter.api.Test
     public void nullArrayDisallowed() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             List.of((Object[])null);
         });
     }
@@ -291,13 +286,13 @@ public class ListFactories {
         String[] array = stringArray.clone();
         List<String> list = List.of(array);
         array[0] = "xyzzy";
-        assertEquals(list, Arrays.asList(stringArray));
+        ValueAssertions.assertValueEquals(list, Arrays.asList(stringArray));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("all")
     public void containsNullShouldThrowNPE(List<String> act, List<String> exp) {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             act.contains(null);
         });
     }
@@ -305,7 +300,7 @@ public class ListFactories {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("all")
     public void indexOfNullShouldThrowNPE(List<String> act, List<String> exp) {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             act.indexOf(null);
         });
     }
@@ -313,7 +308,7 @@ public class ListFactories {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("all")
     public void lastIndexOfNullShouldThrowNPE(List<String> act, List<String> exp) {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             act.lastIndexOf(null);
         });
     }
@@ -322,7 +317,7 @@ public class ListFactories {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("sublists")
     public void isNotSerializable(List<String> act, List<String> exp) {
-        assertFalse(act instanceof Serializable);
+        Assertions.assertFalse(act instanceof Serializable);
     }
 
     // ... but List.of() should be
@@ -331,8 +326,8 @@ public class ListFactories {
     public void serialEquality(List<String> act, List<String> exp) {
         // assume that act.equals(exp) tested elsewhere
         List<String> copy = serialClone(act);
-        assertEquals(act, copy);
-        assertEquals(copy, exp);
+        ValueAssertions.assertValueEquals(act, copy);
+        ValueAssertions.assertValueEquals(copy, exp);
     }
 
     @SuppressWarnings("unchecked")
@@ -359,8 +354,8 @@ public class ListFactories {
         List<Integer> orig = genList();
         List<Integer> copy = List.copyOf(orig);
 
-        assertEquals(orig, copy);
-        assertEquals(copy, orig);
+        ValueAssertions.assertValueEquals(orig, copy);
+        ValueAssertions.assertValueEquals(copy, orig);
     }
 
     @org.junit.jupiter.api.Test
@@ -369,8 +364,8 @@ public class ListFactories {
         List<Integer> copy = List.copyOf(orig);
         orig.add(4);
 
-        assertNotEquals(orig, copy);
-        assertNotEquals(copy, orig);
+        ValueAssertions.assertValueNotEquals(orig, copy);
+        ValueAssertions.assertValueNotEquals(copy, orig);
     }
 
     @org.junit.jupiter.api.Test
@@ -379,8 +374,8 @@ public class ListFactories {
         List<Integer> copy1 = List.copyOf(orig);
         List<Integer> copy2 = List.copyOf(copy1);
 
-        assertNotSame(orig, copy1);
-        assertSame(copy1, copy2);
+        Assertions.assertNotSame(orig, copy1);
+        Assertions.assertSame(copy1, copy2);
     }
 
     @org.junit.jupiter.api.Test
@@ -389,7 +384,7 @@ public class ListFactories {
         List<Integer> sub = orig.subList(0, 3);
         List<Integer> copy = List.copyOf(sub);
 
-        assertNotSame(sub, copy);
+        Assertions.assertNotSame(sub, copy);
     }
 
     @org.junit.jupiter.api.Test
@@ -398,26 +393,26 @@ public class ListFactories {
         List<Integer> sub = orig.subList(0, 3).subList(0, 2);
         List<Integer> copy = List.copyOf(sub);
 
-        assertNotSame(sub, copy);
+        Assertions.assertNotSame(sub, copy);
     }
 
     @org.junit.jupiter.api.Test
     public void copyOfRejectsNullCollection() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             List<Integer> list = List.copyOf(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void copyOfRejectsNullElements() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             List<Integer> list = List.copyOf(Arrays.asList(1, null, 3));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void copyOfRejectsNullElements2() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             List<String> list = List.copyOf(Stream.of("a", null, "c").toList());
         });
     }
@@ -427,7 +422,7 @@ public class ListFactories {
         List<String> orig = Stream.of("a", "b", "c").toList();
         List<String> copy = List.copyOf(orig);
 
-        assertNotSame(orig, copy);
+        Assertions.assertNotSame(orig, copy);
     }
 
     @org.junit.jupiter.api.Test
@@ -437,7 +432,7 @@ public class ListFactories {
         it.next();
         try {
             ((ListIterator<Integer>) it).previous();
-            fail("ListIterator operation succeeded on Iterator");
+            Assertions.fail("ListIterator operation succeeded on Iterator");
         } catch (ClassCastException|UnsupportedOperationException ignore) { }
     }
 }

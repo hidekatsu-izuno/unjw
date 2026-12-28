@@ -27,6 +27,8 @@
  * @run testng FileServerHandlerTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -46,7 +48,6 @@ import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.SimpleFileServer;
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class FileServerHandlerTest {
@@ -66,8 +67,8 @@ public class FileServerHandlerTest {
         var handler = SimpleFileServer.createFileHandler(CWD);
         var exchange = new MethodHttpExchange(requestMethod);
         handler.handle(exchange);
-        assertEquals(exchange.rCode, 405);
-        assertEquals(exchange.getResponseHeaders().getFirst("allow"), "HEAD, GET");
+        ValueAssertions.assertValueEquals(exchange.rCode, 405);
+        ValueAssertions.assertValueEquals(exchange.getResponseHeaders().getFirst("allow"), "HEAD, GET");
     }
 
     
@@ -82,7 +83,7 @@ public class FileServerHandlerTest {
         var handler = SimpleFileServer.createFileHandler(CWD);
         var exchange = new MethodHttpExchange(requestMethod);
         handler.handle(exchange);
-        assertEquals(exchange.rCode, 501);
+        ValueAssertions.assertValueEquals(exchange.rCode, 501);
     }
 
     // 301 and 404 response codes tested in SimpleFileServerTest
@@ -96,8 +97,8 @@ public class FileServerHandlerTest {
                     throw new RuntimeException("getRequestBody");
                 }
             };
-            var t = expectThrows(RE, () -> h.handle(exchange));
-            assertEquals(t.getMessage(), "getRequestBody");
+            var t = Assertions.assertThrows(RE, () -> h.handle(exchange));
+            ValueAssertions.assertValueEquals(t.getMessage(), "getRequestBody");
         }
         {
             var exchange = new ThrowingHttpExchange("GET") {
@@ -105,8 +106,8 @@ public class FileServerHandlerTest {
                     throw new RuntimeException("getResponseHeaders");
                 }
             };
-            var t = expectThrows(RE, () -> h.handle(exchange));
-            assertEquals(t.getMessage(), "getResponseHeaders");
+            var t = Assertions.assertThrows(RE, () -> h.handle(exchange));
+            ValueAssertions.assertValueEquals(t.getMessage(), "getResponseHeaders");
         }
         {
             var exchange = new ThrowingHttpExchange("GET") {
@@ -114,8 +115,8 @@ public class FileServerHandlerTest {
                     throw new RuntimeException("sendResponseHeaders");
                 }
             };
-            var t = expectThrows(RE, () -> h.handle(exchange));
-            assertEquals(t.getMessage(), "sendResponseHeaders");
+            var t = Assertions.assertThrows(RE, () -> h.handle(exchange));
+            ValueAssertions.assertValueEquals(t.getMessage(), "sendResponseHeaders");
         }
         {
             var exchange = new ThrowingHttpExchange("GET") {
@@ -123,8 +124,8 @@ public class FileServerHandlerTest {
                     throw new RuntimeException("getResponseBody");
                 }
             };
-            var t = expectThrows(RE, () -> h.handle(exchange));
-            assertEquals(t.getMessage(), "getResponseBody");
+            var t = Assertions.assertThrows(RE, () -> h.handle(exchange));
+            ValueAssertions.assertValueEquals(t.getMessage(), "getResponseBody");
         }
         {
             var exchange = new ThrowingHttpExchange("GET") {
@@ -132,8 +133,8 @@ public class FileServerHandlerTest {
                     throw new RuntimeException("close");
                 }
             };
-            var t = expectThrows(RE, () -> h.handle(exchange));
-            assertEquals(t.getMessage(), "close");
+            var t = Assertions.assertThrows(RE, () -> h.handle(exchange));
+            ValueAssertions.assertValueEquals(t.getMessage(), "close");
         }
     }
 

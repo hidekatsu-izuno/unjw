@@ -27,6 +27,8 @@
  * @run testng/othervm/timeout=600 --enable-native-access=ALL-UNNAMED TestByteBuffer
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.*;
 import java.lang.foreign.MemoryLayout.PathElement;
 
@@ -70,11 +72,9 @@ import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.opentest4j.TestAbortedException;
-import org.testng.annotations.*;
 import sun.nio.ch.DirectBuffer;
 
 import static java.lang.foreign.ValueLayout.*;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestByteBuffer {
@@ -128,9 +128,9 @@ public class TestByteBuffer {
         for (long i = 0; i < count ; i++) {
             int index;
             float value;
-            assertEquals(index = bb.getInt(), (int)indexHandle.get(base, 0L, i));
-            assertEquals(value = bb.getFloat(), (float)valueHandle.get(base, 0L, i));
-            assertEquals(value, index / 500f);
+            ValueAssertions.assertValueEquals(index = bb.getInt(), (int)indexHandle.get(base, 0L, i));
+            ValueAssertions.assertValueEquals(value = bb.getFloat(), (float)valueHandle.get(base, 0L, i));
+            ValueAssertions.assertValueEquals(value, index / 500f);
         }
     }
 
@@ -157,13 +157,13 @@ public class TestByteBuffer {
                 Object bufferValue = bufferExtractor.apply(z);
                 Object handleViewValue = handleExtractor.apply(segmentBufferView, j - i);
                 if (handleValue instanceof Number) {
-                    assertEquals(((Number)handleValue).longValue(), j);
-                    assertEquals(((Number)bufferValue).longValue(), j);
-                    assertEquals(((Number)handleViewValue).longValue(), j);
+                    ValueAssertions.assertValueEquals(((Number)handleValue).longValue(), j);
+                    ValueAssertions.assertValueEquals(((Number)bufferValue).longValue(), j);
+                    ValueAssertions.assertValueEquals(((Number)handleViewValue).longValue(), j);
                 } else {
-                    assertEquals((long)(char)handleValue, j);
-                    assertEquals((long)(char)bufferValue, j);
-                    assertEquals((long)(char)handleViewValue, j);
+                    ValueAssertions.assertValueEquals((long)(char)handleValue, j);
+                    ValueAssertions.assertValueEquals((long)(char)bufferValue, j);
+                    ValueAssertions.assertValueEquals((long)(char)handleViewValue, j);
                 }
             }
         }
@@ -193,7 +193,7 @@ public class TestByteBuffer {
     @org.junit.jupiter.api.Test
     public void testChannel() throws Throwable {
         File f = new File("test.out");
-        assertTrue(f.createNewFile());
+        Assertions.assertTrue(f.createNewFile());
         f.deleteOnExit();
 
         //write to channel
@@ -219,13 +219,13 @@ public class TestByteBuffer {
         try (Arena arena = Arena.ofConfined();
              FileChannel fileChannel = FileChannel.open(tempPath, StandardOpenOption.READ, StandardOpenOption.WRITE)) {
             MemorySegment segment = fileChannel.map(FileChannel.MapMode.READ_WRITE, 0L, 8L, arena);
-            assertFalse(segment.isReadOnly());
+            Assertions.assertFalse(segment.isReadOnly());
         }
 
         try (Arena arena = Arena.ofConfined();
              FileChannel fileChannel = FileChannel.open(tempPath, StandardOpenOption.READ)) {
             MemorySegment segment = fileChannel.map(FileChannel.MapMode.READ_ONLY, 0L, 8L, arena);
-            assertTrue(segment.isReadOnly());
+            Assertions.assertTrue(segment.isReadOnly());
         }
     }
 
@@ -254,7 +254,7 @@ public class TestByteBuffer {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("mappedOps")
     public void testMappedSegmentOperations(MappedSegmentOp mappedBufferOp) throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             File f = new File("test3.out");
             f.createNewFile();
             f.deleteOnExit();
@@ -262,8 +262,8 @@ public class TestByteBuffer {
             Arena arena = Arena.ofConfined();
             try (FileChannel fileChannel = FileChannel.open(f.toPath(), StandardOpenOption.READ, StandardOpenOption.WRITE)) {
                 MemorySegment segment = fileChannel.map(FileChannel.MapMode.READ_WRITE, 0L, 8L, arena);
-                assertTrue(segment.isMapped());
-                assertTrue(segment.toString().contains("mapped"));
+                Assertions.assertTrue(segment.isMapped());
+                Assertions.assertTrue(segment.toString().contains("mapped"));
                 arena.close();
                 mappedBufferOp.apply(segment);
             }
@@ -305,14 +305,14 @@ public class TestByteBuffer {
     public void testAsByteBufferFromNonByteArray(MemorySegment segment) {
         if (!segment.heapBase().map(a -> a instanceof byte[]).get()) {
             // This should not work as the segment is not backed by a byte array
-            assertThrows(UnsupportedOperationException.class, segment::asByteBuffer);
+            Assertions.assertThrows(UnsupportedOperationException.class, segment::asByteBuffer);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void testMappedSegmentAsByteBuffer() throws Throwable {
         File f = new File("test4.out");
-        assertTrue(f.createNewFile());
+        Assertions.assertTrue(f.createNewFile());
         f.deleteOnExit();
 
         for (var mapOption : List.of(FileChannel.MapMode.READ_WRITE, FileChannel.MapMode.READ_ONLY, FileChannel.MapMode.PRIVATE)) {
@@ -325,9 +325,9 @@ public class TestByteBuffer {
                     segment.isLoaded();
                     segment.unload();
                     ByteBuffer byteBuffer = segment.asByteBuffer();
-                    assertEquals(byteBuffer.capacity(), segment.byteSize());
-                    assertEquals(byteBuffer.isReadOnly(), segment.isReadOnly());
-                    assertTrue(byteBuffer.isDirect());
+                    ValueAssertions.assertValueEquals(byteBuffer.capacity(), segment.byteSize());
+                    ValueAssertions.assertValueEquals(byteBuffer.isReadOnly(), segment.isReadOnly());
+                    Assertions.assertTrue(byteBuffer.isDirect());
                 } catch (IOException e) {
                     if (e.getMessage().equals("Function not implemented"))
                         throw new TestAbortedException(e.getMessage(), e);
@@ -398,19 +398,19 @@ public class TestByteBuffer {
         //outside of session!!
         try {
             method.invoke(bb, args);
-            fail("Exception expected");
+            Assertions.fail("Exception expected");
         } catch (InvocationTargetException ex) {
             Throwable cause = ex.getCause();
             if (cause instanceof IllegalStateException) {
                 //all get/set buffer operation should fail because of the session check
-                assertTrue(ex.getCause().getMessage().contains("Already closed"));
+                Assertions.assertTrue(ex.getCause().getMessage().contains("Already closed"));
             } else {
                 //all other exceptions were unexpected - fail
-                fail("Unexpected exception", cause);
+                Assertions.fail("Unexpected exception", cause);
             }
         } catch (Throwable ex) {
             //unexpected exception - fail
-            fail("Unexpected exception", ex);
+            Assertions.fail("Unexpected exception", ex);
         }
     }
 
@@ -430,7 +430,7 @@ public class TestByteBuffer {
                     //skip
                 } catch (Throwable ex) {
                     //should not fail - segment is alive!
-                    fail();
+                    Assertions.fail();
                 }
             }
         }
@@ -439,13 +439,13 @@ public class TestByteBuffer {
                 MethodHandle handle = e.getKey().bindTo(bufferHandle)
                         .asSpreader(Object[].class, e.getValue().length);
                 handle.invoke(e.getValue());
-                fail();
+                Assertions.fail();
             } catch (IllegalStateException ex) {
-                assertTrue(ex.getMessage().contains("Already closed"));
+                Assertions.assertTrue(ex.getMessage().contains("Already closed"));
             } catch (UnsupportedOperationException ex) {
                 //skip
             } catch (Throwable ex) {
-                fail();
+                Assertions.fail();
             }
         }
     }
@@ -456,11 +456,11 @@ public class TestByteBuffer {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment segment = arena.allocate(bytes);
             Buffer bb = bufferFactory.apply(segment.asByteBuffer());
-            assertTrue(bb.isDirect());
+            Assertions.assertTrue(bb.isDirect());
             DirectBuffer directBuffer = ((DirectBuffer)bb);
-            assertEquals(directBuffer.address(), segment.address());
-            assertTrue((directBuffer.attachment() == null) == (bb instanceof ByteBuffer));
-            assertTrue(directBuffer.cleaner() == null);
+            ValueAssertions.assertValueEquals(directBuffer.address(), segment.address());
+            Assertions.assertTrue((directBuffer.attachment() == null) == (bb instanceof ByteBuffer));
+            Assertions.assertTrue(directBuffer.cleaner() == null);
         }
     }
 
@@ -519,7 +519,7 @@ public class TestByteBuffer {
 
     @org.junit.jupiter.api.Test
     public void testBufferOnClosedSession() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             MemorySegment leaked;
             try (Arena arena = Arena.ofConfined()) {
                 leaked = arena.allocate(bytes);
@@ -531,7 +531,7 @@ public class TestByteBuffer {
 
     @org.junit.jupiter.api.Test
     public void testTooBigForByteBuffer() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             MemorySegment segment = MemorySegment.NULL.reinterpret(Integer.MAX_VALUE + 10L);
             segment.asByteBuffer();
         });
@@ -539,7 +539,7 @@ public class TestByteBuffer {
 
     @org.junit.jupiter.api.Test
     public void testBadMapNegativeSize() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             File f = new File("testNeg1.out");
             f.createNewFile();
             f.deleteOnExit();
@@ -551,7 +551,7 @@ public class TestByteBuffer {
 
     @org.junit.jupiter.api.Test
     public void testBadMapNegativeOffset() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             File f = new File("testNeg2.out");
             f.createNewFile();
             f.deleteOnExit();
@@ -582,7 +582,7 @@ public class TestByteBuffer {
             try (Arena arena = Arena.ofConfined();
                  FileChannel fileChannel = FileChannel.open(f.toPath(), StandardOpenOption.READ)) {
                 MemorySegment segment = fileChannel.map(FileChannel.MapMode.READ_ONLY, offset, SIZE - offset, arena);
-                assertEquals(segment.get(JAVA_BYTE, 0), offset);
+                ValueAssertions.assertValueEquals(segment.get(JAVA_BYTE, 0), offset);
             }
         }
     }
@@ -596,37 +596,37 @@ public class TestByteBuffer {
         try (Arena arena = Arena.ofConfined();
              FileChannel fileChannel = FileChannel.open(f.toPath(), StandardOpenOption.READ, StandardOpenOption.WRITE)) {
             MemorySegment segment = fileChannel.map(FileChannel.MapMode.READ_WRITE, 0L, 0L, arena);
-            assertEquals(segment.byteSize(), 0);
-            assertEquals(segment.isMapped(), true);
-            assertFalse(segment.isReadOnly());
+            ValueAssertions.assertValueEquals(segment.byteSize(), 0);
+            ValueAssertions.assertValueEquals(segment.isMapped(), true);
+            Assertions.assertFalse(segment.isReadOnly());
             segment.force();
             segment.load();
             segment.isLoaded();
             segment.unload();
             ByteBuffer byteBuffer = segment.asByteBuffer();
-            assertEquals(byteBuffer.capacity(), 0);
-            assertFalse(byteBuffer.isReadOnly());
+            ValueAssertions.assertValueEquals(byteBuffer.capacity(), 0);
+            Assertions.assertFalse(byteBuffer.isReadOnly());
         }
         //RO
         try (Arena arena = Arena.ofConfined();
              FileChannel fileChannel = FileChannel.open(f.toPath(), StandardOpenOption.READ)) {
             MemorySegment segment = fileChannel.map(FileChannel.MapMode.READ_ONLY, 0L, 0L, arena);
-            assertEquals(segment.byteSize(), 0);
-            assertEquals(segment.isMapped(), true);
-            assertTrue(segment.isReadOnly());
+            ValueAssertions.assertValueEquals(segment.byteSize(), 0);
+            ValueAssertions.assertValueEquals(segment.isMapped(), true);
+            Assertions.assertTrue(segment.isReadOnly());
             segment.force();
             segment.load();
             segment.isLoaded();
             segment.unload();
             ByteBuffer byteBuffer = segment.asByteBuffer();
-            assertEquals(byteBuffer.capacity(), 0);
-            assertTrue(byteBuffer.isReadOnly());
+            ValueAssertions.assertValueEquals(byteBuffer.capacity(), 0);
+            Assertions.assertTrue(byteBuffer.isReadOnly());
         }
     }
 
     @org.junit.jupiter.api.Test
     public void testMapCustomPath() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             Path path = Path.of(URI.create("jrt:/"));
             try (FileChannel fileChannel = FileChannel.open(path, StandardOpenOption.READ, StandardOpenOption.WRITE)) {
                 fileChannel.map(FileChannel.MapMode.READ_WRITE, 0L, 0L, Arena.ofAuto());
@@ -667,13 +667,13 @@ public class TestByteBuffer {
         ByteBuffer rwBuffer = ByteBuffer.wrap(new byte[4]);
         {
             MemorySegment segment = MemorySegment.ofBuffer(rwBuffer);
-            assertFalse(segment.isReadOnly());
+            Assertions.assertFalse(segment.isReadOnly());
         }
 
         {
             ByteBuffer roBuffer = rwBuffer.asReadOnlyBuffer();
             MemorySegment segment = MemorySegment.ofBuffer(roBuffer);
-            assertTrue(segment.isReadOnly());
+            Assertions.assertTrue(segment.isReadOnly());
         }
     }
 
@@ -703,16 +703,16 @@ public class TestByteBuffer {
     @org.junit.jupiter.params.provider.MethodSource("bufferSources")
     public void testBufferToSegment(ByteBuffer bb, Predicate<MemorySegment> segmentChecker) {
         MemorySegment segment = MemorySegment.ofBuffer(bb);
-        assertEquals(segment.isReadOnly(), bb.isReadOnly());
-        assertTrue(segmentChecker.test(segment));
-        assertTrue(segmentChecker.test(segment.asSlice(0, segment.byteSize())));
-        assertEquals(bb.capacity(), segment.byteSize());
+        ValueAssertions.assertValueEquals(segment.isReadOnly(), bb.isReadOnly());
+        Assertions.assertTrue(segmentChecker.test(segment));
+        Assertions.assertTrue(segmentChecker.test(segment.asSlice(0, segment.byteSize())));
+        ValueAssertions.assertValueEquals(bb.capacity(), segment.byteSize());
         //another round trip
         segment = MemorySegment.ofBuffer(segment.asByteBuffer());
-        assertEquals(segment.isReadOnly(), bb.isReadOnly());
-        assertTrue(segmentChecker.test(segment));
-        assertTrue(segmentChecker.test(segment.asSlice(0, segment.byteSize())));
-        assertEquals(bb.capacity(), segment.byteSize());
+        ValueAssertions.assertValueEquals(segment.isReadOnly(), bb.isReadOnly());
+        Assertions.assertTrue(segmentChecker.test(segment));
+        Assertions.assertTrue(segmentChecker.test(segment.asSlice(0, segment.byteSize())));
+        ValueAssertions.assertValueEquals(bb.capacity(), segment.byteSize());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -720,9 +720,9 @@ public class TestByteBuffer {
     public void bufferProperties(ByteBuffer bb, Predicate<MemorySegment> _unused) {
         MemorySegment segment = MemorySegment.ofBuffer(bb);
         ByteBuffer buffer = segment.asByteBuffer();
-        assertEquals(buffer.position(), 0);
-        assertEquals(buffer.capacity(), segment.byteSize());
-        assertEquals(buffer.limit(), segment.byteSize());
+        ValueAssertions.assertValueEquals(buffer.position(), 0);
+        ValueAssertions.assertValueEquals(buffer.capacity(), segment.byteSize());
+        ValueAssertions.assertValueEquals(buffer.limit(), segment.byteSize());
     }
 
     @org.junit.jupiter.api.Test
@@ -731,8 +731,8 @@ public class TestByteBuffer {
             MemorySegment ms = arena.allocate(4, 1);
             MemorySegment msNoAccess = ms.asReadOnly();
             MemorySegment msRoundTrip = MemorySegment.ofBuffer(msNoAccess.asByteBuffer());
-            assertEquals(msRoundTrip.scope(), ms.scope());
-            assertEquals(msNoAccess.isReadOnly(), msRoundTrip.isReadOnly());
+            ValueAssertions.assertValueEquals(msRoundTrip.scope(), ms.scope());
+            ValueAssertions.assertValueEquals(msNoAccess.isReadOnly(), msRoundTrip.isReadOnly());
         }
     }
 
@@ -740,21 +740,21 @@ public class TestByteBuffer {
     @org.junit.jupiter.params.provider.MethodSource("bufferFactories")
     public void testDerivedBufferScopes(Supplier<Buffer> bufferFactory) {
         MemorySegment segment = MemorySegment.ofBuffer(bufferFactory.get());
-        assertEquals(segment.scope(), segment.scope());
+        ValueAssertions.assertValueEquals(segment.scope(), segment.scope());
         // one level
-        assertEquals(segment.asSlice(0).scope(), segment.scope());
-        assertEquals(segment.asReadOnly().scope(), segment.scope());
+        ValueAssertions.assertValueEquals(segment.asSlice(0).scope(), segment.scope());
+        ValueAssertions.assertValueEquals(segment.asReadOnly().scope(), segment.scope());
         // two levels
-        assertEquals(segment.asSlice(0).asReadOnly().scope(), segment.scope());
-        assertEquals(segment.asReadOnly().asSlice(0).scope(), segment.scope());
+        ValueAssertions.assertValueEquals(segment.asSlice(0).asReadOnly().scope(), segment.scope());
+        ValueAssertions.assertValueEquals(segment.asReadOnly().asSlice(0).scope(), segment.scope());
         // check fresh every time
         MemorySegment another = MemorySegment.ofBuffer(bufferFactory.get());
-        assertNotEquals(segment.scope(), another.scope());
+        ValueAssertions.assertValueNotEquals(segment.scope(), another.scope());
     }
 
     @org.junit.jupiter.api.Test
     public void testDeadAccessOnClosedBufferSegment() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             Arena arena = Arena.ofConfined();
             MemorySegment s1 = arena.allocate(JAVA_INT);
             MemorySegment s2 = MemorySegment.ofBuffer(s1.asByteBuffer());
@@ -778,11 +778,11 @@ public class TestByteBuffer {
                 segment.set(JAVA_BYTE, i, (byte) i);
             }
             ByteBuffer bb = segment.asByteBuffer();
-            assertEquals(channel.write(bb), 10);
+            ValueAssertions.assertValueEquals(channel.write(bb), 10);
             segment.fill((byte)0x00);
-            assertEquals(bb.clear(), ByteBuffer.wrap(new byte[] {0, 0, 0, 0, 0, 0, 0, 0, 0, 0}));
-            assertEquals(channel.position(0).read(bb.clear()), 10);
-            assertEquals(bb.flip(), ByteBuffer.wrap(new byte[] {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}));
+            ValueAssertions.assertValueEquals(bb.clear(), ByteBuffer.wrap(new byte[] {0, 0, 0, 0, 0, 0, 0, 0, 0, 0}));
+            ValueAssertions.assertValueEquals(channel.position(0).read(bb.clear()), 10);
+            ValueAssertions.assertValueEquals(bb.flip(), ByteBuffer.wrap(new byte[] {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}));
         }
     }
 
@@ -801,12 +801,12 @@ public class TestByteBuffer {
             }
             ByteBuffer bb = segment.asByteBuffer();
             arena.close();
-            assertThrows(ISE, () -> channel.read(bb));
-            assertThrows(ISE, () -> channel.read(new ByteBuffer[] {bb}));
-            assertThrows(ISE, () -> channel.read(new ByteBuffer[] {bb}, 0, 1));
-            assertThrows(ISE, () -> channel.write(bb));
-            assertThrows(ISE, () -> channel.write(new ByteBuffer[] {bb}));
-            assertThrows(ISE, () -> channel.write(new ByteBuffer[] {bb}, 0 ,1));
+            Assertions.assertThrows(ISE, () -> channel.read(bb));
+            Assertions.assertThrows(ISE, () -> channel.read(new ByteBuffer[] {bb}));
+            Assertions.assertThrows(ISE, () -> channel.read(new ByteBuffer[] {bb}, 0, 1));
+            Assertions.assertThrows(ISE, () -> channel.write(bb));
+            Assertions.assertThrows(ISE, () -> channel.write(new ByteBuffer[] {bb}));
+            Assertions.assertThrows(ISE, () -> channel.write(new ByteBuffer[] {bb}, 0 ,1));
         }
     }
 
@@ -818,13 +818,13 @@ public class TestByteBuffer {
             var slice = segment.asSlice(4, newSize);
 
             var bytes = slice.toArray(JAVA_BYTE);
-            assertEquals(newSize, bytes.length);
+            ValueAssertions.assertValueEquals(newSize, bytes.length);
 
             var buffer = slice.asByteBuffer();
             // Fails for heap segments, but passes for native segments:
-            assertEquals(0, buffer.position());
-            assertEquals(newSize, buffer.limit());
-            assertEquals(newSize, buffer.capacity());
+            ValueAssertions.assertValueEquals(0, buffer.position());
+            ValueAssertions.assertValueEquals(newSize, buffer.limit());
+            ValueAssertions.assertValueEquals(newSize, buffer.capacity());
         }
     }
 

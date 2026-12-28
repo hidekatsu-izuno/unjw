@@ -22,8 +22,8 @@
  */
 package common.config;
 
+import openjdk.ValueAssertions;
 import javax.xml.xpath.XPathFactory;
-import org.testng.Assert;
 
 
 
@@ -62,6 +62,6 @@ public class XPathPropertyTest0 extends ConfigurationTest {
         }
         XPathFactory xf = XPathFactory.newInstance();
         System.clearProperty(ConfigurationTest.SP_CONFIG);
-        Assert.assertEquals(xf.getProperty(property), expected);
+        ValueAssertions.assertValueEquals(xf.getProperty(property), expected);
     }
 }

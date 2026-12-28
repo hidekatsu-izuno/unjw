@@ -31,7 +31,6 @@ import java.lang.invoke.MethodHandle;
 import java.io.Serializable;
 import java.util.Arrays;
 
-import static org.junit.Assert.*;
 
 /* @test
  * @summary unit tests for value-type conversion utilities
@@ -73,10 +72,10 @@ public class ValueConversionsTest {
             for (int n = -5; n < 10; n++) {
                 Object box = src.wrap(n);
                 switch (src) {
-                    case VOID:   assertEquals(box, null); break;
+                    case VOID:   org.junit.jupiter.api.Assertions.assertEquals(box, null); break;
                     case OBJECT: box = box.toString(); break;
-                    case SHORT:  assertEquals(box.getClass(), Short.class); break;
-                    default:     assertEquals(box.getClass(), src.wrapperType()); break;
+                    case SHORT:  org.junit.jupiter.api.Assertions.assertEquals(box.getClass(), Short.class); break;
+                    default:     org.junit.jupiter.api.Assertions.assertEquals(box.getClass(), src.wrapperType()); break;
                 }
                 MethodHandle unboxer;
                 if (doCast)
@@ -98,8 +97,7 @@ public class ValueConversionsTest {
                 if (expectThrow) {
                     expResult = "(need an exception)";
                 }
-                assertEquals("(doCast,expectThrow,dst,src,n,box)="+Arrays.asList(doCast,expectThrow,dst,src,n,box),
-                             expResult, result);
+                org.junit.jupiter.api.Assertions.assertEquals(expResult, result, "(doCast,expectThrow,dst,src,n,box)="+Arrays.asList(doCast,expectThrow,dst,src,n,box));
             }
         } catch (RuntimeException ex) {
             if (expectThrow)  return;
@@ -128,8 +126,7 @@ public class ValueConversionsTest {
                     case SHORT:   result = (Short)   boxer.invokeExact((short)n); break;
                     case BOOLEAN: result = (Boolean) boxer.invokeExact((n & 1) != 0); break;
                 }
-                assertEquals("(dst,src,n,box)="+Arrays.asList(w,w,n,box),
-                             expResult, result);
+                org.junit.jupiter.api.Assertions.assertEquals(expResult, result, "(dst,src,n,box)="+Arrays.asList(w,w,n,box));
             }
         }
     }
@@ -157,7 +154,7 @@ public class ValueConversionsTest {
         final long tvalInit = tval;
         MethodHandle conv = ValueConversions.convertPrimitive(src, dst);
         MethodType convType = MethodType.methodType(dst.primitiveType(), src.primitiveType());
-        assertEquals(convType, conv.type());
+        org.junit.jupiter.api.Assertions.assertEquals(convType, conv.type());
         MethodHandle converter = conv.asType(conv.type().changeReturnType(Object.class));
         for (;;) {
             long n = tval;
@@ -175,8 +172,7 @@ public class ValueConversionsTest {
                 case BOOLEAN: result = converter.invokeExact((n & 1) != 0); break;
                 default:  throw new AssertionError();
             }
-            assertEquals("(src,dst,n,testValue)="+Arrays.asList(src,dst,"0x"+Long.toHexString(n),testValue),
-                         expResult, result);
+            org.junit.jupiter.api.Assertions.assertEquals(expResult, result, "(src,dst,n,testValue)="+Arrays.asList(src,dst,"0x"+Long.toHexString(n),testValue));
             if (testSingleCase)  break;
             // next test value:
             tval = nextTestValue(tval);

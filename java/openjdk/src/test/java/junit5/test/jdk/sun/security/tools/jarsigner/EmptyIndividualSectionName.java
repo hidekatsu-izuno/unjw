@@ -21,6 +21,7 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.ByteArrayInputStream;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
@@ -34,7 +35,6 @@ import jdk.test.lib.SecurityTools;
 
 
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -84,7 +84,7 @@ public class EmptyIndividualSectionName {
         byte[] mfBytes = Utils.readJarManifestBytes(jarFilename);
         Utils.echoManifest(mfBytes, "manifest");
         mf = new Manifest(new ByteArrayInputStream(mfBytes));
-        assertNotNull(mf.getAttributes(sectionName));
+        Assertions.assertNotNull(mf.getAttributes(sectionName));
         byte[] sfBytes = Utils.readJarEntryBytes(jarFilename, "META-INF/A.SF");
         Utils.echoManifest(sfBytes, "signature file META-INF/A.SF");
         return new Manifest(new ByteArrayInputStream(sfBytes));
@@ -98,7 +98,7 @@ public class EmptyIndividualSectionName {
     @org.junit.jupiter.api.Test
     public void testNameNotEmpty() throws Exception {
         String sectionName = "X";
-        assertNotNull(test(sectionName, null).getAttributes(sectionName));
+        Assertions.assertNotNull(test(sectionName, null).getAttributes(sectionName));
     }
 
     /**
@@ -115,7 +115,7 @@ public class EmptyIndividualSectionName {
     @org.junit.jupiter.api.Test
     public void testNameEmpty() throws Exception {
         String sectionName = "";
-        assertNotNull(test(sectionName, null).getAttributes(sectionName));
+        Assertions.assertNotNull(test(sectionName, null).getAttributes(sectionName));
     }
 
     /**
@@ -133,7 +133,7 @@ public class EmptyIndividualSectionName {
             Method getTrustedAttributes = m.getClass()
                     .getDeclaredMethod("getTrustedAttributes", String.class);
             getTrustedAttributes.setAccessible(true);
-            assertThrows(SecurityException.class, () ->
+            Assertions.assertThrows(SecurityException.class, () ->
                     getTrustedAttributes.invoke(m, sectionName));
         }
     }

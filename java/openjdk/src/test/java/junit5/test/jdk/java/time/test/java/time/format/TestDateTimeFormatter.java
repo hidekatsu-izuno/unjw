@@ -59,12 +59,9 @@
  */
 package test.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.DAY_OF_MONTH;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.time.DateTimeException;
 import java.time.DayOfWeek;
@@ -112,7 +109,7 @@ public class TestDateTimeFormatter {
                                           .toFormatter(Locale.ENGLISH)
                                           .withDecimalStyle(DecimalStyle.STANDARD);
         DateTimeFormatter test = base.withLocale(Locale.ENGLISH);
-        assertSame(test, base);
+        Assertions.assertSame(test, base);
     }
 
     @org.junit.jupiter.api.Test
@@ -154,13 +151,13 @@ public class TestDateTimeFormatter {
         TemporalAccessor temporal = f.parse("2010-06-30");
         try {
             function.apply(temporal);
-            fail("Should have failed");
+            Assertions.fail("Should have failed");
         } catch (DateTimeException ex) {
             String msg = ex.getMessage();
-            assertTrue(msg.contains(expectedText), msg);
-            assertTrue(msg.contains("Year"), msg);
-            assertTrue(msg.contains("MinuteOfHour"), msg);
-            assertTrue(msg.contains("DayOfMonth"), msg);
+            Assertions.assertTrue(msg.contains(expectedText), msg);
+            Assertions.assertTrue(msg.contains("Year"), msg);
+            Assertions.assertTrue(msg.contains("MinuteOfHour"), msg);
+            Assertions.assertTrue(msg.contains("DayOfMonth"), msg);
         }
     }
 
@@ -169,13 +166,13 @@ public class TestDateTimeFormatter {
         TemporalAccessor temporal = f.parse("11:30:56");
         try {
             function.apply(temporal);
-            fail("Should have failed");
+            Assertions.fail("Should have failed");
         } catch (DateTimeException ex) {
             String msg = ex.getMessage();
-            assertTrue(msg.contains(expectedText), msg);
-            assertTrue(msg.contains("HourOfDay"), msg);
-            assertTrue(msg.contains("MonthOfYear"), msg);
-            assertTrue(msg.contains("SecondOfMinute"), msg);
+            Assertions.assertTrue(msg.contains(expectedText), msg);
+            Assertions.assertTrue(msg.contains("HourOfDay"), msg);
+            Assertions.assertTrue(msg.contains("MonthOfYear"), msg);
+            Assertions.assertTrue(msg.contains("SecondOfMinute"), msg);
         }
     }
 
@@ -184,7 +181,7 @@ public class TestDateTimeFormatter {
         DateTimeFormatter f = DateTimeFormatter.ofPattern("HH:mm:ss");
         TemporalAccessor temporal = f.parse("11:30:56");
         String msg = temporal.toString();
-        assertTrue(msg.contains("11:30:56"), msg);
+        Assertions.assertTrue(msg.contains("11:30:56"), msg);
     }
 
     @org.junit.jupiter.api.Test
@@ -192,7 +189,7 @@ public class TestDateTimeFormatter {
         DateTimeFormatter f = DateTimeFormatter.ofPattern("yyyy-MM-dd");
         TemporalAccessor temporal = f.parse("2010-06-30");
         String msg = temporal.toString();
-        assertTrue(msg.contains("2010-06-30"), msg);
+        Assertions.assertTrue(msg.contains("2010-06-30"), msg);
     }
 
     @org.junit.jupiter.api.Test
@@ -200,8 +197,8 @@ public class TestDateTimeFormatter {
         DateTimeFormatter f = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
         TemporalAccessor temporal = f.parse("2010-06-30 11:30:56");
         String msg = temporal.toString();
-        assertTrue(msg.contains("2010-06-30"), msg);
-        assertTrue(msg.contains("11:30:56"), msg);
+        Assertions.assertTrue(msg.contains("2010-06-30"), msg);
+        Assertions.assertTrue(msg.contains("11:30:56"), msg);
     }
 
     
@@ -220,15 +217,15 @@ public class TestDateTimeFormatter {
         DateTimeFormatter fmt = DateTimeFormatter.ofPattern(pattern);
         try {
             fmt.format(temporal);
-            fail("Format using \"" + pattern + "\" with " +
+            Assertions.fail("Format using \"" + pattern + "\" with " +
                     temporal + " should have failed");
         } catch (DateTimeException dte) {
             String msg = dte.getMessage();
             // Verify message contains the type that is missing and the temporal value
-            assertTrue(msg.contains(queryName),
+            Assertions.assertTrue(msg.contains(queryName),
                     String.format("\"%s\" missing from %s", queryName, msg));
             String s = temporal.toString();
-            assertTrue(msg.contains(s),
+            Assertions.assertTrue(msg.contains(s),
                     String.format("\"%s\" missing from %s", s, msg));
         }
 
@@ -243,13 +240,13 @@ public class TestDateTimeFormatter {
         LocalTime now = LocalTime.now();
         try {
             fmt.format(now);
-            fail("Format using appendZoneId() should have failed");
+            Assertions.fail("Format using appendZoneId() should have failed");
         } catch (DateTimeException dte) {
             String msg = dte.getMessage();
             // Verify message contains the type that is missing and the temporal value
-            assertTrue(msg.contains("ZoneId"),
+            Assertions.assertTrue(msg.contains("ZoneId"),
                     String.format("\"%s\" missing from %s", "ZoneId", msg));
-            assertTrue(msg.contains(chrono.toString()),
+            Assertions.assertTrue(msg.contains(chrono.toString()),
                     String.format("\"%s\" missing from %s", chrono.toString(), msg));
         }
 
@@ -264,13 +261,13 @@ public class TestDateTimeFormatter {
         LocalTime now = LocalTime.now();
         try {
             fmt.format(now);
-            fail("Format using appendChronologyId() should have failed");
+            Assertions.fail("Format using appendChronologyId() should have failed");
         } catch (DateTimeException dte) {
             String msg = dte.getMessage();
             // Verify message contains the type that is missing and the temporal value
-            assertTrue(msg.contains("Chronology"),
+            Assertions.assertTrue(msg.contains("Chronology"),
                     String.format("\"%s\" missing from %s", "Chronology", msg));
-            assertTrue(msg.contains(zone.toString()),
+            Assertions.assertTrue(msg.contains(zone.toString()),
                     String.format("\"%s\" missing from %s", zone.toString(), msg));
         }
 
@@ -328,9 +325,9 @@ public class TestDateTimeFormatter {
     public void test_week_53(String weekDate, Locale locale, LocalDate expected) {
         var f = STRICT_WEEK.withLocale(locale);
         if (expected != null) {
-            assertEquals(LocalDate.parse(weekDate, f), expected);
+            ValueAssertions.assertValueEquals(LocalDate.parse(weekDate, f), expected);
         } else {
-            assertThrows(DateTimeException.class, () -> {
+            Assertions.assertThrows(DateTimeException.class, () -> {
                 LocalDate.parse(weekDate, f);
             });
         }

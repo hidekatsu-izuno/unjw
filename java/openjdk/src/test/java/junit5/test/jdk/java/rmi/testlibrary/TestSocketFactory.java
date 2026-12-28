@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
@@ -44,7 +46,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-import org.testng.Assert;
 
 
 
@@ -838,9 +839,9 @@ public class TestSocketFactory extends RMISocketFactory
                 System.out.printf("actual: %s%n", Arrays.toString(actual));
                 System.out.printf("expected: %s%n", Arrays.toString(expected));
             }
-            Assert.assertEquals(actual, expected, "match/replace fail");
+            ValueAssertions.assertValueEquals(actual, expected, "match/replace fail");
         } catch (IOException ioe) {
-            Assert.fail("unexpected exception", ioe);
+            Assertions.fail("unexpected exception", ioe);
         }
     }
 }

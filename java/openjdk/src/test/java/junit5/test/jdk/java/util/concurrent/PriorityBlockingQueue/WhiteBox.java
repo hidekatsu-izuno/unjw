@@ -39,9 +39,9 @@
  * @summary White box tests of implementation details
  */
 
-import static org.testng.Assert.*;
 
 
+import org.junit.jupiter.api.Assertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
@@ -96,7 +96,7 @@ public class WhiteBox {
         PriorityQueue pq = new PriorityQueue();
         List<Consumer<Queue>> frobbers = List.of(
             q -> q.add(42),
-            q -> assertTrue(q.offer(86)),
+            q -> Assertions.assertTrue(q.offer(86)),
             q -> q.poll(),
             q -> q.peek(),
             q -> {
@@ -111,7 +111,7 @@ public class WhiteBox {
             frobber.accept(pbq);
             assertInvariants(pbq);
             assertInvariants(pq);
-            assertTrue(Arrays.equals(pq.toArray(), pbq.toArray()));
+            Assertions.assertTrue(Arrays.equals(pq.toArray(), pbq.toArray()));
         }
     }
 
@@ -141,19 +141,19 @@ public class WhiteBox {
         Iterator it = q.iterator();
         while (it.hasNext()) {
             Object e = it.next();
-            assertTrue(replay.contains(e));
+            Assertions.assertTrue(replay.contains(e));
             if (rnd.nextBoolean()) {
                 it.remove();
                 if (rnd.nextBoolean())
-                    assertThrows(IllegalStateException.class,
+                    Assertions.assertThrows(IllegalStateException.class,
                                  () -> it.remove());
-                assertTrue(replay.remove(e));
+                Assertions.assertTrue(replay.remove(e));
             }
             assertInvariants(q);
         }
         for (Object e; (e = q.poll()) != null; )
-            assertTrue(replay.remove(e));
-        assertTrue(replay.isEmpty());
+            Assertions.assertTrue(replay.remove(e));
+        Assertions.assertTrue(replay.isEmpty());
     }
 
     @org.junit.jupiter.api.Test
@@ -183,13 +183,13 @@ public class WhiteBox {
             e -> {
                 if (rnd.nextBoolean())
                     return false;
-                assertTrue(replay.remove(e));
+                Assertions.assertTrue(replay.remove(e));
                 return true;
             });
         assertInvariants(q);
         for (Object e; (e = q.poll()) != null; )
-            assertTrue(replay.remove(e));
-        assertTrue(replay.isEmpty());
+            Assertions.assertTrue(replay.remove(e));
+        Assertions.assertTrue(replay.isEmpty());
     }
 
     byte[] serialBytes(Object o) {
@@ -211,8 +211,8 @@ public class WhiteBox {
             ObjectInputStream ois = new ObjectInputStream
                 (new ByteArrayInputStream(serialBytes(o)));
             T clone = (T) ois.readObject();
-            assertNotSame(o, clone);
-            assertSame(o.getClass(), clone.getClass());
+            Assertions.assertNotSame(o, clone);
+            Assertions.assertSame(o.getClass(), clone.getClass());
             return clone;
         } catch (Exception fail) {
             throw new AssertionError(fail);
@@ -245,19 +245,19 @@ public class WhiteBox {
     }
 
     void assertHeap(Object[] es, int size, Comparator cmp) {
-        assertTrue(es.length > 0);
-        assertTrue(size >= 0 && size <= es.length);
+        Assertions.assertTrue(es.length > 0);
+        Assertions.assertTrue(size >= 0 && size <= es.length);
         if (size < es.length)
-            assertNull(es[size]);
+            Assertions.assertNull(es[size]);
         if (size > 0)
-            assertNotNull(es[size - 1]);
+            Assertions.assertNotNull(es[size - 1]);
         for (int i = 0; i <= size / 2; i++) {
             int leftChild = 2 * i + 1;
             int rightChild = leftChild + 1;
             if (leftChild < size)
-                assertTrue(cmp(es[i], es[leftChild], cmp) <= 0);
+                Assertions.assertTrue(cmp(es[i], es[leftChild], cmp) <= 0);
             if (rightChild < size)
-                assertTrue(cmp(es[i], es[rightChild], cmp) <= 0);
+                Assertions.assertTrue(cmp(es[i], es[rightChild], cmp) <= 0);
         }
     }
 

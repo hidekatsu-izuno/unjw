@@ -22,7 +22,6 @@ package com.sun.ts.tests.jsonb.cdi.customizedmapping.serializers;
 
 import com.sun.ts.lib.harness.Fault;
 import com.sun.ts.lib.harness.SetupException;
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.common.base.ServiceEETest;
 import com.sun.ts.tests.jsonb.cdi.customizedmapping.serializers.model.Animal;
@@ -69,11 +68,6 @@ public class SerializersCustomizationCDIServletTest extends SerializersCustomiza
 
     private final Jsonb jsonb = JsonbBuilder.create();
 
-    public static void main(String[] args) {
-        SerializersCustomizationCDIServletTest t = new SerializersCustomizationCDIServletTest();
-        Status s = t.run(args, System.out, System.err);
-        s.exit();
-    }
 
     private static final Logger logger = System.getLogger(SerializersCustomizationCDIServletTest.class.getName());
 

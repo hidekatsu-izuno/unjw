@@ -21,10 +21,11 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
-import org.testng.Assert;
 
 
 
@@ -86,7 +87,7 @@ public class EncodingTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getParameters")
     public void testIllegalArgument(ParameterType type) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             String encoded = URLEncoder.encode("http://www.xyz.com/find?key=\u0100\u0101",
                     StandardCharsets.UTF_8.name());
             String illegal = "%" + encoded;
@@ -113,7 +114,7 @@ public class EncodingTest {
         String encoded = URLEncoder.encode(s, StandardCharsets.UTF_8.name());
         String returned1 = URLDecoder.decode(encoded, StandardCharsets.UTF_8.name());
         String returned2 = URLDecoder.decode(encoded, StandardCharsets.UTF_8);
-        Assert.assertEquals(returned1, returned2);
+        ValueAssertions.assertValueEquals(returned1, returned2);
     }
 
     String charactersRange(char c1, char c2) {

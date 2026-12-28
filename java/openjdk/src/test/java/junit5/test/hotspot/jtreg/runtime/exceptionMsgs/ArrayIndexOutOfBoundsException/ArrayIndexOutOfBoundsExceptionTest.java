@@ -38,6 +38,8 @@
  * @run testng/othervm -Xcomp -XX:TieredStopAtLevel=1 ArrayIndexOutOfBoundsExceptionTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
@@ -46,11 +48,6 @@ import java.util.ArrayList;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 /**
  * Tests the detailed messages of the ArrayIndexOutOfBoundsException.
@@ -153,178 +150,178 @@ public class ArrayIndexOutOfBoundsExceptionTest {
 
         try {
             System.out.println(za1[-5]);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index -5 out of bounds for length 0");
         }
 
         try {
             System.out.println(ba1[0]);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 0 out of bounds for length 0");
         }
 
         try {
             System.out.println(sa1[0]);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 0 out of bounds for length 0");
         }
 
         try {
             System.out.println(ca1[0]);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 0 out of bounds for length 0");
         }
 
         try {
             System.out.println(ia1[0]);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 0 out of bounds for length 0");
         }
 
         try {
             System.out.println(la1[0]);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 0 out of bounds for length 0");
         }
 
         try {
             System.out.println(fa1[0]);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 0 out of bounds for length 0");
         }
 
         try {
             System.out.println(da1[0]);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 0 out of bounds for length 0");
         }
 
         try {
             System.out.println(oa1[12]);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 12 out of bounds for length 10");
         }
 
         try {
             System.out.println(za1[0] = false);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 0 out of bounds for length 0");
         }
 
         try {
             System.out.println(ba1[0] = 0);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 0 out of bounds for length 0");
         }
 
         try {
             System.out.println(sa1[0] = 0);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 0 out of bounds for length 0");
         }
 
         try {
             System.out.println(ca1[0] = 0);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 0 out of bounds for length 0");
         }
 
         try {
             System.out.println(ia1[0] = 0);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 0 out of bounds for length 0");
         }
 
         try {
             System.out.println(la1[0] = 0);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 0 out of bounds for length 0");
         }
 
         try {
             System.out.println(fa1[0] = 0);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 0 out of bounds for length 0");
         }
 
         try {
             System.out.println(da1[0] = 0);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 0 out of bounds for length 0");
         }
 
         try {
             System.out.println(oa1[-2] = null);
-            fail();
+            Assertions.fail();
         }
         catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index -2 out of bounds for length 10");
         }
 
         try {
-            assertTrue((ArrayGenerator.arrayReturner(false))[0] == null);
-            fail();
+            Assertions.assertTrue((ArrayGenerator.arrayReturner(false))[0] == null);
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 0 out of bounds for length 0");
         }
         try {
             staticArray[0] = 2;
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 0 out of bounds for length 0");
         }
 
@@ -332,41 +329,41 @@ public class ArrayIndexOutOfBoundsExceptionTest {
 
         try {
             System.arraycopy(oa1, -17, oa2, 0, 5);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "arraycopy: source index -17 out of bounds for object array[10]");
         }
 
         try {
             System.arraycopy(oa1, 2, oa2, -18, 5);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "arraycopy: destination index -18 out of bounds for object array[5]");
         }
 
         try {
             System.arraycopy(oa1, 2, oa2, 0, -19);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "arraycopy: length -19 is negative");
         }
 
         try {
             System.arraycopy(oa1, 8, oa2, 0, 5);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "arraycopy: last source index 13 out of bounds for object array[10]");
         }
 
         try {
             System.arraycopy(oa1, 1, oa2, 0, 7);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "arraycopy: last destination index 7 out of bounds for object array[5]");
         }
 
@@ -374,41 +371,41 @@ public class ArrayIndexOutOfBoundsExceptionTest {
 
         try {
             System.arraycopy(da2, -17, da3, 0, 5);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "arraycopy: source index -17 out of bounds for double[10]");
         }
 
         try {
             System.arraycopy(da2, 2, da3, -18, 5);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "arraycopy: destination index -18 out of bounds for double[5]");
         }
 
         try {
             System.arraycopy(da2, 2, da3, 0, -19);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "arraycopy: length -19 is negative");
         }
 
         try {
             System.arraycopy(da2, 8, da3, 0, 5);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "arraycopy: last source index 13 out of bounds for double[10]");
         }
 
         try {
             System.arraycopy(da2, 1, da3, 0, 7);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "arraycopy: last destination index 7 out of bounds for double[5]");
         }
 
@@ -416,57 +413,57 @@ public class ArrayIndexOutOfBoundsExceptionTest {
 
         try {
             System.arraycopy(za2, -17, za3, 0, 5);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "arraycopy: source index -17 out of bounds for boolean[10]");
         }
 
         try {
             System.arraycopy(ba2, 2, ba3, -18, 5);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "arraycopy: destination index -18 out of bounds for byte[5]");
         }
 
         try {
             System.arraycopy(sa2, 2, sa3, 0, -19);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "arraycopy: length -19 is negative");
         }
 
         try {
             System.arraycopy(ca2, 8, ca3, 0, 5);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "arraycopy: last source index 13 out of bounds for char[10]");
         }
 
         try {
             System.arraycopy(ia2, 2, ia3, 0, -19);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "arraycopy: length -19 is negative");
         }
 
         try {
             System.arraycopy(la2, 1, la3, 0, 7);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "arraycopy: last destination index 7 out of bounds for long[5]");
         }
 
         try {
             System.arraycopy(fa2, 1, fa3, 0, 7);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "arraycopy: last destination index 7 out of bounds for float[5]");
         }
 
@@ -476,31 +473,31 @@ public class ArrayIndexOutOfBoundsExceptionTest {
 
         try {
             System.out.println(doNativeArrayLoad(oa2, 77));
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 77 out of bounds for length 5");
         }
         try {
             System.out.println(doNativeArrayLoad(oa1, -1));
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index -1 out of bounds for length 10");
         }
 
         try {
             doNativeArrayStore(oa1, "Some String", Integer.MIN_VALUE);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index -2147483648 out of bounds for length 10");
         }
         try {
             doNativeArrayStore(oa1, "Some String", 13);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Index 13 out of bounds for length 10");
         }
 
@@ -510,50 +507,50 @@ public class ArrayIndexOutOfBoundsExceptionTest {
         // Boolean, len negative.
         try {
             doNativeBooleanArrayRegionLoad(za2, 3, -77);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Length -77 is negative");
         }
         // Boolean, index negative.
         try {
             doNativeBooleanArrayRegionLoad(za2, -3, 3);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region -3..0 out of bounds for length 10");
         }
         // Boolean, index+len too big.
         try {
             doNativeBooleanArrayRegionLoad(za2, 3, Integer.MAX_VALUE-1);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region 3..2147483649 out of bounds for length 10");
         }
         // Native array region stores
         // Boolean, len negative.
         try {
             doNativeBooleanArrayRegionStore(za2, 3, -77);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Length -77 is negative");
         }
         // Boolean, index negative.
         try {
             doNativeBooleanArrayRegionStore(za2, -3, 3);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region -3..0 out of bounds for length 10");
         }
         // Boolean, index+len too big.
         try {
             doNativeBooleanArrayRegionStore(za2, 3, Integer.MAX_VALUE);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region 3..2147483650 out of bounds for length 10");
         }
 
@@ -563,50 +560,50 @@ public class ArrayIndexOutOfBoundsExceptionTest {
         // Byte, len negative.
         try {
             doNativeByteArrayRegionLoad(ba1, 3, -77);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Length -77 is negative");
         }
         // Byte, index negative.
         try {
             doNativeByteArrayRegionLoad(ba1, -3, 3);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region -3..0 out of bounds for length 0");
         }
         // Byte, index+len too big.
         try {
             doNativeByteArrayRegionLoad(ba2, 3, Integer.MAX_VALUE-1);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region 3..2147483649 out of bounds for length 10");
         }
         // Native array region stores
         // Byte, len negative.
         try {
             doNativeByteArrayRegionStore(ba2, 3, -77);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Length -77 is negative");
         }
         // Byte, index negative.
         try {
             doNativeByteArrayRegionStore(ba2, -3, 3);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region -3..0 out of bounds for length 10");
         }
         // Byte, index+len too big.
         try {
             doNativeByteArrayRegionStore(ba2, 3, Integer.MAX_VALUE);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region 3..2147483650 out of bounds for length 10");
         }
 
@@ -616,50 +613,50 @@ public class ArrayIndexOutOfBoundsExceptionTest {
         // Short, len negative.
         try {
             doNativeShortArrayRegionLoad(sa2, 3, -77);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Length -77 is negative");
         }
         // Short, index negative.
         try {
             doNativeShortArrayRegionLoad(sa2, -3, 3);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region -3..0 out of bounds for length 10");
         }
         // Short, index+len too big.
         try {
             doNativeShortArrayRegionLoad(sa2, 3, Integer.MAX_VALUE-1);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region 3..2147483649 out of bounds for length 10");
         }
         // Native array region stores
         // Short, len negative.
         try {
             doNativeShortArrayRegionStore(sa2, 3, -77);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Length -77 is negative");
         }
         // Short, index negative.
         try {
             doNativeShortArrayRegionStore(sa2, -3, 3);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region -3..0 out of bounds for length 10");
         }
         // Short, index+len too big.
         try {
             doNativeShortArrayRegionStore(sa2, 3, Integer.MAX_VALUE);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region 3..2147483650 out of bounds for length 10");
         }
 
@@ -669,50 +666,50 @@ public class ArrayIndexOutOfBoundsExceptionTest {
         // Char, len negative.
         try {
             doNativeCharArrayRegionLoad(ca2, 3, -77);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Length -77 is negative");
         }
         // Char, index negative.
         try {
             doNativeCharArrayRegionLoad(ca2, -3, 3);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region -3..0 out of bounds for length 10");
         }
         // Char, index+len too big.
         try {
             doNativeCharArrayRegionLoad(ca2, 3, Integer.MAX_VALUE-1);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region 3..2147483649 out of bounds for length 10");
         }
         // Native array region stores
         // Char, len negative.
         try {
             doNativeCharArrayRegionStore(ca2, 3, -77);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Length -77 is negative");
         }
         // Char, index negative.
         try {
             doNativeCharArrayRegionStore(ca2, -3, 3);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region -3..0 out of bounds for length 10");
         }
         // Char, index+len too big.
         try {
             doNativeCharArrayRegionStore(ca2, 3, Integer.MAX_VALUE);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region 3..2147483650 out of bounds for length 10");
         }
 
@@ -722,50 +719,50 @@ public class ArrayIndexOutOfBoundsExceptionTest {
         // Int, len negative.
         try {
             doNativeIntArrayRegionLoad(ia2, 3, -77);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Length -77 is negative");
         }
         // Int, index negative.
         try {
             doNativeIntArrayRegionLoad(ia2, -3, 3);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region -3..0 out of bounds for length 10");
         }
         // Int, index+len too big.
         try {
             doNativeIntArrayRegionLoad(ia2, 3, Integer.MAX_VALUE-1);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region 3..2147483649 out of bounds for length 10");
         }
         // Native array region stores
         // Int, len negative.
         try {
             doNativeIntArrayRegionStore(ia2, 3, -77);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Length -77 is negative");
         }
         // Int, index negative.
         try {
             doNativeIntArrayRegionStore(ia2, -3, 3);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region -3..0 out of bounds for length 10");
         }
         // Int, index+len too big.
         try {
             doNativeIntArrayRegionStore(ia2, 3, Integer.MAX_VALUE);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region 3..2147483650 out of bounds for length 10");
         }
 
@@ -775,50 +772,50 @@ public class ArrayIndexOutOfBoundsExceptionTest {
         // Long, len negative.
         try {
             doNativeLongArrayRegionLoad(la2, 3, -77);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Length -77 is negative");
         }
         // Long, index negative.
         try {
             doNativeLongArrayRegionLoad(la2, -3, 3);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region -3..0 out of bounds for length 10");
         }
         // Long, index+len too big.
         try {
             doNativeLongArrayRegionLoad(la2, 3, Integer.MAX_VALUE-1);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region 3..2147483649 out of bounds for length 10");
         }
         // Native array region stores
         // Long, len negative.
         try {
             doNativeLongArrayRegionStore(la2, 3, -77);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Length -77 is negative");
         }
         // Long, index negative.
         try {
             doNativeLongArrayRegionStore(la2, -3, 3);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region -3..0 out of bounds for length 10");
         }
         // Long, index+len too big.
         try {
             doNativeLongArrayRegionStore(la2, 3, Integer.MAX_VALUE);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region 3..2147483650 out of bounds for length 10");
         }
 
@@ -828,50 +825,50 @@ public class ArrayIndexOutOfBoundsExceptionTest {
         // Float, len negative.
         try {
             doNativeFloatArrayRegionLoad(fa2, 3, -77);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Length -77 is negative");
         }
         // Float, index negative.
         try {
             doNativeFloatArrayRegionLoad(fa2, -3, 3);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region -3..0 out of bounds for length 10");
         }
         // Float, index+len too big.
         try {
             doNativeFloatArrayRegionLoad(fa2, 3, Integer.MAX_VALUE-1);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region 3..2147483649 out of bounds for length 10");
         }
         // Native array region stores
         // Float, len negative.
         try {
             doNativeFloatArrayRegionStore(fa2, 3, -77);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Length -77 is negative");
         }
         // Float, index negative.
         try {
             doNativeFloatArrayRegionStore(fa2, -3, 3);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region -3..0 out of bounds for length 10");
         }
         // Float, index+len too big.
         try {
             doNativeFloatArrayRegionStore(fa2, 3, Integer.MAX_VALUE);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region 3..2147483650 out of bounds for length 10");
         }
 
@@ -881,50 +878,50 @@ public class ArrayIndexOutOfBoundsExceptionTest {
         // Double, len negative.
         try {
             doNativeDoubleArrayRegionLoad(da2, 3, -77);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Length -77 is negative");
         }
         // Double, index negative.
         try {
             doNativeDoubleArrayRegionLoad(da2, -3, 3);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region -3..0 out of bounds for length 10");
         }
         // Double, index+len too big.
         try {
             doNativeDoubleArrayRegionLoad(da2, 3, Integer.MAX_VALUE-1);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region 3..2147483649 out of bounds for length 10");
         }
         // Native array region stores
         // Double, len negative.
         try {
             doNativeDoubleArrayRegionStore(da2, 3, -77);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Length -77 is negative");
         }
         // Double, index negative.
         try {
             doNativeDoubleArrayRegionStore(da2, -3, 3);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region -3..0 out of bounds for length 10");
         }
         // Double, index+len too big.
         try {
             doNativeDoubleArrayRegionStore(da2, 3, Integer.MAX_VALUE);
-            fail();
+            Assertions.fail();
         } catch (ArrayIndexOutOfBoundsException e) {
-            assertEquals(e.getMessage(),
+            ValueAssertions.assertValueEquals(e.getMessage(),
                 "Array region 3..2147483650 out of bounds for length 10");
         }
     }

@@ -59,6 +59,8 @@
  */
 package test.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.format.DateTimeFormatter.ISO_LOCAL_TIME;
 import static java.time.temporal.ChronoField.DAY_OF_MONTH;
 import static java.time.temporal.ChronoField.DAY_OF_WEEK;
@@ -66,9 +68,6 @@ import static java.time.temporal.ChronoField.HOUR_OF_DAY;
 import static java.time.temporal.ChronoField.MINUTE_OF_HOUR;
 import static java.time.temporal.ChronoField.MONTH_OF_YEAR;
 import static java.time.temporal.ChronoField.YEAR;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.fail;
 
 import java.text.ParsePosition;
 import java.time.LocalDate;
@@ -117,7 +116,7 @@ public class TestDateTimeFormatterBuilder {
     @org.junit.jupiter.api.Test
     public void test_toFormatter_empty() throws Exception {
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "");
+        ValueAssertions.assertValueEquals(f.toString(), "");
     }
 
     //-----------------------------------------------------------------------
@@ -125,14 +124,14 @@ public class TestDateTimeFormatterBuilder {
     public void test_parseCaseSensitive() throws Exception {
         builder.parseCaseSensitive();
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "ParseCaseSensitive(true)");
+        ValueAssertions.assertValueEquals(f.toString(), "ParseCaseSensitive(true)");
     }
 
     @org.junit.jupiter.api.Test
     public void test_parseCaseInsensitive() throws Exception {
         builder.parseCaseInsensitive();
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "ParseCaseSensitive(false)");
+        ValueAssertions.assertValueEquals(f.toString(), "ParseCaseSensitive(false)");
     }
 
     //-----------------------------------------------------------------------
@@ -140,14 +139,14 @@ public class TestDateTimeFormatterBuilder {
     public void test_parseStrict() throws Exception {
         builder.parseStrict();
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "ParseStrict(true)");
+        ValueAssertions.assertValueEquals(f.toString(), "ParseStrict(true)");
     }
 
     @org.junit.jupiter.api.Test
     public void test_parseLenient() throws Exception {
         builder.parseLenient();
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "ParseStrict(false)");
+        ValueAssertions.assertValueEquals(f.toString(), "ParseStrict(false)");
     }
 
     //-----------------------------------------------------------------------
@@ -155,12 +154,12 @@ public class TestDateTimeFormatterBuilder {
     public void test_appendValue_1arg() throws Exception {
         builder.appendValue(DAY_OF_MONTH);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Value(DayOfMonth)");
+        ValueAssertions.assertValueEquals(f.toString(), "Value(DayOfMonth)");
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendValue_1arg_null() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             builder.appendValue(null);
         });
     }
@@ -170,26 +169,26 @@ public class TestDateTimeFormatterBuilder {
     public void test_appendValue_2arg() throws Exception {
         builder.appendValue(DAY_OF_MONTH, 3);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Value(DayOfMonth,3)");
+        ValueAssertions.assertValueEquals(f.toString(), "Value(DayOfMonth,3)");
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendValue_2arg_null() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             builder.appendValue(null, 3);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendValue_2arg_widthTooSmall() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendValue(DAY_OF_MONTH, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendValue_2arg_widthTooBig() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendValue(DAY_OF_MONTH, 20);
         });
     }
@@ -199,54 +198,54 @@ public class TestDateTimeFormatterBuilder {
     public void test_appendValue_3arg() throws Exception {
         builder.appendValue(DAY_OF_MONTH, 2, 3, SignStyle.NORMAL);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Value(DayOfMonth,2,3,NORMAL)");
+        ValueAssertions.assertValueEquals(f.toString(), "Value(DayOfMonth,2,3,NORMAL)");
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendValue_3arg_nullField() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             builder.appendValue(null, 2, 3, SignStyle.NORMAL);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendValue_3arg_minWidthTooSmall() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendValue(DAY_OF_MONTH, 0, 2, SignStyle.NORMAL);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendValue_3arg_minWidthTooBig() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendValue(DAY_OF_MONTH, 20, 2, SignStyle.NORMAL);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendValue_3arg_maxWidthTooSmall() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendValue(DAY_OF_MONTH, 2, 0, SignStyle.NORMAL);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendValue_3arg_maxWidthTooBig() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendValue(DAY_OF_MONTH, 2, 20, SignStyle.NORMAL);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendValue_3arg_maxWidthMinWidth() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendValue(DAY_OF_MONTH, 4, 2, SignStyle.NORMAL);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendValue_3arg_nullSignStyle() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             builder.appendValue(DAY_OF_MONTH, 2, 3, null);
         });
     }
@@ -256,30 +255,30 @@ public class TestDateTimeFormatterBuilder {
     public void test_appendValue_subsequent2_parse3() throws Exception {
         builder.appendValue(MONTH_OF_YEAR, 1, 2, SignStyle.NORMAL).appendValue(DAY_OF_MONTH, 2);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Value(MonthOfYear,1,2,NORMAL)Value(DayOfMonth,2)");
+        ValueAssertions.assertValueEquals(f.toString(), "Value(MonthOfYear,1,2,NORMAL)Value(DayOfMonth,2)");
         TemporalAccessor parsed = f.parseUnresolved("123", new ParsePosition(0));
-        assertEquals(parsed.getLong(MONTH_OF_YEAR), 1L);
-        assertEquals(parsed.getLong(DAY_OF_MONTH), 23L);
+        ValueAssertions.assertValueEquals(parsed.getLong(MONTH_OF_YEAR), 1L);
+        ValueAssertions.assertValueEquals(parsed.getLong(DAY_OF_MONTH), 23L);
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendValue_subsequent2_parse4() throws Exception {
         builder.appendValue(MONTH_OF_YEAR, 1, 2, SignStyle.NORMAL).appendValue(DAY_OF_MONTH, 2);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Value(MonthOfYear,1,2,NORMAL)Value(DayOfMonth,2)");
+        ValueAssertions.assertValueEquals(f.toString(), "Value(MonthOfYear,1,2,NORMAL)Value(DayOfMonth,2)");
         TemporalAccessor parsed = f.parseUnresolved("0123", new ParsePosition(0));
-        assertEquals(parsed.getLong(MONTH_OF_YEAR), 1L);
-        assertEquals(parsed.getLong(DAY_OF_MONTH), 23L);
+        ValueAssertions.assertValueEquals(parsed.getLong(MONTH_OF_YEAR), 1L);
+        ValueAssertions.assertValueEquals(parsed.getLong(DAY_OF_MONTH), 23L);
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendValue_subsequent2_parse5() throws Exception {
         builder.appendValue(MONTH_OF_YEAR, 1, 2, SignStyle.NORMAL).appendValue(DAY_OF_MONTH, 2).appendLiteral('4');
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Value(MonthOfYear,1,2,NORMAL)Value(DayOfMonth,2)'4'");
+        ValueAssertions.assertValueEquals(f.toString(), "Value(MonthOfYear,1,2,NORMAL)Value(DayOfMonth,2)'4'");
         TemporalAccessor parsed = f.parseUnresolved("01234", new ParsePosition(0));
-        assertEquals(parsed.getLong(MONTH_OF_YEAR), 1L);
-        assertEquals(parsed.getLong(DAY_OF_MONTH), 23L);
+        ValueAssertions.assertValueEquals(parsed.getLong(MONTH_OF_YEAR), 1L);
+        ValueAssertions.assertValueEquals(parsed.getLong(DAY_OF_MONTH), 23L);
     }
 
     @org.junit.jupiter.api.Test
@@ -289,17 +288,17 @@ public class TestDateTimeFormatterBuilder {
             .appendValue(MONTH_OF_YEAR, 2)
             .appendValue(DAY_OF_MONTH, 2);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Value(Year,4,10,EXCEEDS_PAD)Value(MonthOfYear,2)Value(DayOfMonth,2)");
+        ValueAssertions.assertValueEquals(f.toString(), "Value(Year,4,10,EXCEEDS_PAD)Value(MonthOfYear,2)Value(DayOfMonth,2)");
         TemporalAccessor parsed = f.parseUnresolved("20090630", new ParsePosition(0));
-        assertEquals(parsed.getLong(YEAR), 2009L);
-        assertEquals(parsed.getLong(MONTH_OF_YEAR), 6L);
-        assertEquals(parsed.getLong(DAY_OF_MONTH), 30L);
+        ValueAssertions.assertValueEquals(parsed.getLong(YEAR), 2009L);
+        ValueAssertions.assertValueEquals(parsed.getLong(MONTH_OF_YEAR), 6L);
+        ValueAssertions.assertValueEquals(parsed.getLong(DAY_OF_MONTH), 30L);
     }
 
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_appendValueReduced_null() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             builder.appendValueReduced(null, 2, 2, 2000);
         });
     }
@@ -308,21 +307,21 @@ public class TestDateTimeFormatterBuilder {
     public void test_appendValueReduced() throws Exception {
         builder.appendValueReduced(YEAR, 2, 2, 2000);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "ReducedValue(Year,2,2,2000)");
+        ValueAssertions.assertValueEquals(f.toString(), "ReducedValue(Year,2,2,2000)");
         TemporalAccessor parsed = f.parseUnresolved("12", new ParsePosition(0));
-        assertEquals(parsed.getLong(YEAR), 2012L);
+        ValueAssertions.assertValueEquals(parsed.getLong(YEAR), 2012L);
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendValueReduced_subsequent_parse() throws Exception {
         builder.appendValue(MONTH_OF_YEAR, 1, 2, SignStyle.NORMAL).appendValueReduced(YEAR, 2, 2, 2000);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Value(MonthOfYear,1,2,NORMAL)ReducedValue(Year,2,2,2000)");
+        ValueAssertions.assertValueEquals(f.toString(), "Value(MonthOfYear,1,2,NORMAL)ReducedValue(Year,2,2,2000)");
         ParsePosition ppos = new ParsePosition(0);
         TemporalAccessor parsed = f.parseUnresolved("123", ppos);
-        assertNotNull(parsed, "Parse failed: " + ppos.toString());
-        assertEquals(parsed.getLong(MONTH_OF_YEAR), 1L);
-        assertEquals(parsed.getLong(YEAR), 2023L);
+        Assertions.assertNotNull(parsed, "Parse failed: " + ppos.toString());
+        ValueAssertions.assertValueEquals(parsed.getLong(MONTH_OF_YEAR), 1L);
+        ValueAssertions.assertValueEquals(parsed.getLong(YEAR), 2023L);
     }
 
     //-----------------------------------------------------------------------
@@ -332,54 +331,54 @@ public class TestDateTimeFormatterBuilder {
     public void test_appendFraction_4arg() throws Exception {
         builder.appendFraction(MINUTE_OF_HOUR, 1, 9, false);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Fraction(MinuteOfHour,1,9)");
+        ValueAssertions.assertValueEquals(f.toString(), "Fraction(MinuteOfHour,1,9)");
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendFraction_4arg_nullRule() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             builder.appendFraction(null, 1, 9, false);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendFraction_4arg_invalidRuleNotFixedSet() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendFraction(DAY_OF_MONTH, 1, 9, false);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendFraction_4arg_minTooSmall() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendFraction(MINUTE_OF_HOUR, -1, 9, false);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendFraction_4arg_minTooBig() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendFraction(MINUTE_OF_HOUR, 10, 9, false);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendFraction_4arg_maxTooSmall() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendFraction(MINUTE_OF_HOUR, 0, -1, false);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendFraction_4arg_maxTooBig() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendFraction(MINUTE_OF_HOUR, 1, 10, false);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendFraction_4arg_maxWidthMinWidth() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendFraction(MINUTE_OF_HOUR, 9, 3, false);
         });
     }
@@ -391,12 +390,12 @@ public class TestDateTimeFormatterBuilder {
     public void test_appendText_1arg() throws Exception {
         builder.appendText(MONTH_OF_YEAR);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Text(MonthOfYear)");
+        ValueAssertions.assertValueEquals(f.toString(), "Text(MonthOfYear)");
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendText_1arg_null() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             builder.appendText(null);
         });
     }
@@ -406,19 +405,19 @@ public class TestDateTimeFormatterBuilder {
     public void test_appendText_2arg() throws Exception {
         builder.appendText(MONTH_OF_YEAR, TextStyle.SHORT);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Text(MonthOfYear,SHORT)");
+        ValueAssertions.assertValueEquals(f.toString(), "Text(MonthOfYear,SHORT)");
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendText_2arg_nullRule() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             builder.appendText(null, TextStyle.SHORT);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendText_2arg_nullStyle() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             builder.appendText(MONTH_OF_YEAR, (TextStyle) null);
         });
     }
@@ -441,19 +440,19 @@ public class TestDateTimeFormatterBuilder {
         map.put(12L, "DBR");
         builder.appendText(MONTH_OF_YEAR, map);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Text(MonthOfYear)");  // TODO: toString should be different?
+        ValueAssertions.assertValueEquals(f.toString(), "Text(MonthOfYear)");  // TODO: toString should be different?
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendTextMap_nullRule() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             builder.appendText(null, new HashMap<Long, String>());
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendTextMap_nullStyle() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             builder.appendText(MONTH_OF_YEAR, (Map<Long, String>) null);
         });
     }
@@ -465,7 +464,7 @@ public class TestDateTimeFormatterBuilder {
     public void test_appendOffsetId() throws Exception {
         builder.appendOffsetId();
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Offset(+HH:MM:ss,'Z')");
+        ValueAssertions.assertValueEquals(f.toString(), "Offset(+HH:MM:ss,'Z')");
     }
 
     
@@ -521,7 +520,7 @@ public class TestDateTimeFormatterBuilder {
         builder.appendOffset(pattern, "Z");
         DateTimeFormatter f = builder.toFormatter();
         ZoneOffset offset = ZoneOffset.ofHoursMinutesSeconds(h, m, s);
-        assertEquals(f.format(offset), expected);
+        ValueAssertions.assertValueEquals(f.format(offset), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -531,7 +530,7 @@ public class TestDateTimeFormatterBuilder {
         DateTimeFormatter f = builder.toFormatter();
         ZoneOffset offset = ZoneOffset.ofHoursMinutesSeconds(h, m, s);
         ZoneOffset parsed = f.parse(expected, ZoneOffset::from);
-        assertEquals(f.format(parsed), expected);
+        ValueAssertions.assertValueEquals(f.format(parsed), expected);
     }
 
     
@@ -552,21 +551,21 @@ public class TestDateTimeFormatterBuilder {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_badOffsetPatterns")
     public void test_appendOffset_badPattern(String pattern) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendOffset(pattern, "Z");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendOffset_3arg_nullText() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             builder.appendOffset("+HH:MM", null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendOffset_3arg_nullPattern() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             builder.appendOffset(null, "Z");
         });
     }
@@ -578,19 +577,19 @@ public class TestDateTimeFormatterBuilder {
     public void test_appendZoneId() throws Exception {
         builder.appendZoneId();
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "ZoneId()");
+        ValueAssertions.assertValueEquals(f.toString(), "ZoneId()");
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendZoneText_1arg() throws Exception {
         builder.appendZoneText(TextStyle.FULL);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "ZoneText(FULL)");
+        ValueAssertions.assertValueEquals(f.toString(), "ZoneText(FULL)");
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendZoneText_1arg_nullText() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             builder.appendZoneText(null);
         });
     }
@@ -602,12 +601,12 @@ public class TestDateTimeFormatterBuilder {
     public void test_appendDayPeriodText_1arg() throws Exception {
         builder.appendDayPeriodText(TextStyle.FULL);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "DayPeriod(FULL)");
+        ValueAssertions.assertValueEquals(f.toString(), "DayPeriod(FULL)");
     }
 
     @org.junit.jupiter.api.Test
     public void test_appendDayPeriodText_1arg_nullText() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             builder.appendDayPeriodText(null);
         });
     }
@@ -656,7 +655,7 @@ public class TestDateTimeFormatterBuilder {
         builder.appendDayPeriodText(ts);
         LocalTime t = LocalTime.of(hod, moh);
         DateTimeFormatter f = builder.toFormatter().withLocale(l);
-        assertEquals(f.format(t), expected);
+        ValueAssertions.assertValueEquals(f.format(t), expected);
     }
 
     
@@ -707,8 +706,8 @@ public class TestDateTimeFormatterBuilder {
         builder.appendDayPeriodText(ts);
         DateTimeFormatter f = builder.toFormatter().withLocale(l);
         var p = f.parse(dayPeriod);
-        assertEquals(p.getLong(HOUR_OF_DAY), hod);
-        assertEquals(p.getLong(MINUTE_OF_HOUR), moh);
+        ValueAssertions.assertValueEquals(p.getLong(HOUR_OF_DAY), hod);
+        ValueAssertions.assertValueEquals(p.getLong(MINUTE_OF_HOUR), moh);
     }
 
     
@@ -733,7 +732,7 @@ public class TestDateTimeFormatterBuilder {
         builder.appendPattern(pattern);
         DateTimeFormatter f = builder.toFormatter().withLocale(Locale.US);
         var p = f.parse(hourDayPeriod);
-        assertEquals(p.getLong(HOUR_OF_DAY), expected);
+        ValueAssertions.assertValueEquals(p.getLong(HOUR_OF_DAY), expected);
     }
 
     
@@ -750,8 +749,8 @@ public class TestDateTimeFormatterBuilder {
         builder.appendPattern(pattern);
         DateTimeFormatter f = builder.toFormatter().withLocale(Locale.US);
         var p = f.parse(dateTime);
-        assertEquals(p.getLong(DAY_OF_MONTH), expectedDOM);
-        assertEquals(p.getLong(HOUR_OF_DAY), expectedHOD);
+        ValueAssertions.assertValueEquals(p.getLong(DAY_OF_MONTH), expectedDOM);
+        ValueAssertions.assertValueEquals(p.getLong(HOUR_OF_DAY), expectedHOD);
     }
 
     
@@ -826,7 +825,7 @@ public class TestDateTimeFormatterBuilder {
                 throw new RuntimeException("DateTimeParseException should be thrown");
             }
         } catch (DateTimeParseException e) {
-            assertEquals(e.getCause().getMessage(),
+            ValueAssertions.assertValueEquals(e.getCause().getMessage(),
                     "Conflict found: Resolved time " + dayPeriod.substring(0, 5) + " conflicts with " +
                     "DayPeriod(" + periodRange + ")");
         }
@@ -871,8 +870,8 @@ public class TestDateTimeFormatterBuilder {
             if (rs != ResolverStyle.LENIENT) {
                 throw new RuntimeException("DateTimeParseException should be thrown");
             }
-            assertEquals(p.getLong(HOUR_OF_DAY), expected);
-            assertEquals(p.query(DateTimeFormatter.parsedExcessDays()), expectedExcessDays);
+            ValueAssertions.assertValueEquals(p.getLong(HOUR_OF_DAY), expected);
+            ValueAssertions.assertValueEquals(p.query(DateTimeFormatter.parsedExcessDays()), expectedExcessDays);
         } catch (DateTimeParseException e) {
             // exception successfully thrown
         }
@@ -880,7 +879,7 @@ public class TestDateTimeFormatterBuilder {
 
     @org.junit.jupiter.api.Test
     public void test_dayPeriodParseStrictNoTime() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             builder.appendPattern("B");
             DateTimeFormatter f = builder.toFormatter().withLocale(Locale.US).withResolverStyle(ResolverStyle.STRICT);
             LocalTime.parse("at night", f);
@@ -950,10 +949,10 @@ public class TestDateTimeFormatterBuilder {
                 .appendPattern(" B")
                 .toFormatter()
                 .withLocale(Locale.US);
-        assertEquals((long)dtf.parse("0 in the morning").getLong(ChronoField.HOUR_OF_DAY), 6L);
+        ValueAssertions.assertValueEquals((long)dtf.parse("0 in the morning").getLong(ChronoField.HOUR_OF_DAY), 6L);
         try {
             dtf.parse("0 at night");
-            fail("DateTimeParseException should be thrown");
+            Assertions.fail("DateTimeParseException should be thrown");
         } catch (DateTimeParseException e) {
             // success
         }
@@ -965,12 +964,12 @@ public class TestDateTimeFormatterBuilder {
     @org.junit.jupiter.api.Test
     public void test_padNext_1arg() {
         builder.appendValue(MONTH_OF_YEAR).appendLiteral(':').padNext(2).appendValue(DAY_OF_MONTH);
-        assertEquals(builder.toFormatter().format(LocalDate.of(2013, 2, 1)), "2: 1");
+        ValueAssertions.assertValueEquals(builder.toFormatter().format(LocalDate.of(2013, 2, 1)), "2: 1");
     }
 
     @org.junit.jupiter.api.Test
     public void test_padNext_1arg_invalidWidth() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.padNext(0);
         });
     }
@@ -979,12 +978,12 @@ public class TestDateTimeFormatterBuilder {
     @org.junit.jupiter.api.Test
     public void test_padNext_2arg_dash() throws Exception {
         builder.appendValue(MONTH_OF_YEAR).appendLiteral(':').padNext(2, '-').appendValue(DAY_OF_MONTH);
-        assertEquals(builder.toFormatter().format(LocalDate.of(2013, 2, 1)), "2:-1");
+        ValueAssertions.assertValueEquals(builder.toFormatter().format(LocalDate.of(2013, 2, 1)), "2:-1");
     }
 
     @org.junit.jupiter.api.Test
     public void test_padNext_2arg_invalidWidth() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.padNext(0, '-');
         });
     }
@@ -995,8 +994,8 @@ public class TestDateTimeFormatterBuilder {
         builder.appendValue(MONTH_OF_YEAR).appendLiteral(':')
                 .padNext(5).optionalStart().appendValue(DAY_OF_MONTH).optionalEnd()
                 .appendLiteral(':').appendValue(YEAR);
-        assertEquals(builder.toFormatter().format(LocalDate.of(2013, 2, 1)), "2:    1:2013");
-        assertEquals(builder.toFormatter().format(YearMonth.of(2013, 2)), "2:     :2013");
+        ValueAssertions.assertValueEquals(builder.toFormatter().format(LocalDate.of(2013, 2, 1)), "2:    1:2013");
+        ValueAssertions.assertValueEquals(builder.toFormatter().format(YearMonth.of(2013, 2)), "2:     :2013");
     }
 
     //-----------------------------------------------------------------------
@@ -1006,21 +1005,21 @@ public class TestDateTimeFormatterBuilder {
     public void test_optionalStart_noEnd() throws Exception {
         builder.appendValue(MONTH_OF_YEAR).optionalStart().appendValue(DAY_OF_MONTH).appendValue(DAY_OF_WEEK);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Value(MonthOfYear)[Value(DayOfMonth)Value(DayOfWeek)]");
+        ValueAssertions.assertValueEquals(f.toString(), "Value(MonthOfYear)[Value(DayOfMonth)Value(DayOfWeek)]");
     }
 
     @org.junit.jupiter.api.Test
     public void test_optionalStart2_noEnd() throws Exception {
         builder.appendValue(MONTH_OF_YEAR).optionalStart().appendValue(DAY_OF_MONTH).optionalStart().appendValue(DAY_OF_WEEK);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Value(MonthOfYear)[Value(DayOfMonth)[Value(DayOfWeek)]]");
+        ValueAssertions.assertValueEquals(f.toString(), "Value(MonthOfYear)[Value(DayOfMonth)[Value(DayOfWeek)]]");
     }
 
     @org.junit.jupiter.api.Test
     public void test_optionalStart_doubleStart() throws Exception {
         builder.appendValue(MONTH_OF_YEAR).optionalStart().optionalStart().appendValue(DAY_OF_MONTH);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Value(MonthOfYear)[[Value(DayOfMonth)]]");
+        ValueAssertions.assertValueEquals(f.toString(), "Value(MonthOfYear)[[Value(DayOfMonth)]]");
     }
 
     //-----------------------------------------------------------------------
@@ -1028,7 +1027,7 @@ public class TestDateTimeFormatterBuilder {
     public void test_optionalEnd() throws Exception {
         builder.appendValue(MONTH_OF_YEAR).optionalStart().appendValue(DAY_OF_MONTH).optionalEnd().appendValue(DAY_OF_WEEK);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Value(MonthOfYear)[Value(DayOfMonth)]Value(DayOfWeek)");
+        ValueAssertions.assertValueEquals(f.toString(), "Value(MonthOfYear)[Value(DayOfMonth)]Value(DayOfWeek)");
     }
 
     @org.junit.jupiter.api.Test
@@ -1036,33 +1035,33 @@ public class TestDateTimeFormatterBuilder {
         builder.appendValue(MONTH_OF_YEAR).optionalStart().appendValue(DAY_OF_MONTH)
             .optionalStart().appendValue(DAY_OF_WEEK).optionalEnd().appendValue(DAY_OF_MONTH).optionalEnd();
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Value(MonthOfYear)[Value(DayOfMonth)[Value(DayOfWeek)]Value(DayOfMonth)]");
+        ValueAssertions.assertValueEquals(f.toString(), "Value(MonthOfYear)[Value(DayOfMonth)[Value(DayOfWeek)]Value(DayOfMonth)]");
     }
 
     @org.junit.jupiter.api.Test
     public void test_optionalEnd_doubleStartSingleEnd() throws Exception {
         builder.appendValue(MONTH_OF_YEAR).optionalStart().optionalStart().appendValue(DAY_OF_MONTH).optionalEnd();
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Value(MonthOfYear)[[Value(DayOfMonth)]]");
+        ValueAssertions.assertValueEquals(f.toString(), "Value(MonthOfYear)[[Value(DayOfMonth)]]");
     }
 
     @org.junit.jupiter.api.Test
     public void test_optionalEnd_doubleStartDoubleEnd() throws Exception {
         builder.appendValue(MONTH_OF_YEAR).optionalStart().optionalStart().appendValue(DAY_OF_MONTH).optionalEnd().optionalEnd();
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Value(MonthOfYear)[[Value(DayOfMonth)]]");
+        ValueAssertions.assertValueEquals(f.toString(), "Value(MonthOfYear)[[Value(DayOfMonth)]]");
     }
 
     @org.junit.jupiter.api.Test
     public void test_optionalStartEnd_immediateStartEnd() throws Exception {
         builder.appendValue(MONTH_OF_YEAR).optionalStart().optionalEnd().appendValue(DAY_OF_MONTH);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), "Value(MonthOfYear)Value(DayOfMonth)");
+        ValueAssertions.assertValueEquals(f.toString(), "Value(MonthOfYear)Value(DayOfMonth)");
     }
 
     @org.junit.jupiter.api.Test
     public void test_optionalEnd_noStart() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             builder.optionalEnd();
         });
     }
@@ -1243,7 +1242,7 @@ public class TestDateTimeFormatterBuilder {
     public void test_appendPattern_valid(String input, String expected) throws Exception {
         builder.appendPattern(input);
         DateTimeFormatter f = builder.toFormatter();
-        assertEquals(f.toString(), expected);
+        ValueAssertions.assertValueEquals(f.toString(), expected);
     }
 
     //-----------------------------------------------------------------------
@@ -1321,7 +1320,7 @@ public class TestDateTimeFormatterBuilder {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("dataInvalid")
     public void test_appendPattern_invalid(String input) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             try {
                 builder.appendPattern(input);
             } catch (IllegalArgumentException ex) {
@@ -1354,26 +1353,26 @@ public class TestDateTimeFormatterBuilder {
     public void test_getLocalizedDateTimePattern(FormatStyle dateStyle, FormatStyle timeStyle,
             Chronology chrono, Locale locale, String expected) {
         String actual = DateTimeFormatterBuilder.getLocalizedDateTimePattern(dateStyle, timeStyle, chrono, locale);
-        assertEquals(actual, expected, "Pattern " + convertNonAscii(actual));
+        ValueAssertions.assertValueEquals(actual, expected, "Pattern " + convertNonAscii(actual));
     }
 
     @org.junit.jupiter.api.Test
     public void test_getLocalizedDateTimePatternIAE() {
-        org.junit.jupiter.api.Assertions.assertThrows(java.lang.IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(java.lang.IllegalArgumentException.class, () -> {
             DateTimeFormatterBuilder.getLocalizedDateTimePattern(null, null, IsoChronology.INSTANCE, Locale.US);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_getLocalizedChronoNPE() {
-        org.junit.jupiter.api.Assertions.assertThrows(java.lang.NullPointerException.class, () -> {
+        Assertions.assertThrows(java.lang.NullPointerException.class, () -> {
             DateTimeFormatterBuilder.getLocalizedDateTimePattern(FormatStyle.SHORT, FormatStyle.SHORT, null, Locale.US);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_getLocalizedLocaleNPE() {
-        org.junit.jupiter.api.Assertions.assertThrows(java.lang.NullPointerException.class, () -> {
+        Assertions.assertThrows(java.lang.NullPointerException.class, () -> {
             DateTimeFormatterBuilder.getLocalizedDateTimePattern(FormatStyle.SHORT, FormatStyle.SHORT, IsoChronology.INSTANCE, null);
         });
     }

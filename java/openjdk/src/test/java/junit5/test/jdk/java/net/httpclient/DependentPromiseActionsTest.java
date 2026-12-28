@@ -32,6 +32,8 @@
  * @run testng/othervm -Djdk.internal.httpclient.debug=true DependentPromiseActionsTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.lang.StackWalker.StackFrame;
@@ -88,8 +90,6 @@ import static java.lang.System.out;
 import static java.lang.String.format;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class DependentPromiseActionsTest implements HttpServerAdapters {
@@ -277,15 +277,15 @@ public class DependentPromiseActionsTest implements HttpServerAdapters {
             HttpResponse<Stream<String>> response =
                     client.sendAsync(req, BodyHandlers.ofLines(), pushHandler).get();
             String body = response.body().collect(Collectors.joining("|"));
-            assertEquals(URI.create(body).getPath(), URI.create(uri).getPath());
+            ValueAssertions.assertValueEquals(URI.create(body).getPath(), URI.create(uri).getPath());
             for (HttpRequest promised : pushPromises.keySet()) {
                 out.printf("%s Received promise: %s%n\tresponse: %s%n",
                         now(), promised, pushPromises.get(promised).get());
                 String promisedBody = pushPromises.get(promised).get().body()
                         .collect(Collectors.joining("|"));
-                assertEquals(promisedBody, promised.uri().toASCIIString());
+                ValueAssertions.assertValueEquals(promisedBody, promised.uri().toASCIIString());
             }
-            assertEquals(3, pushPromises.size());
+            ValueAssertions.assertValueEquals(3, pushPromises.size());
         }
     }
 
@@ -536,7 +536,7 @@ public class DependentPromiseActionsTest implements HttpServerAdapters {
                 throw new RuntimeException("Test failed in "
                         + w + ": " + uri, error);
             }
-            assertEquals(result, List.of(response.request().uri().toASCIIString()));
+            ValueAssertions.assertValueEquals(result, List.of(response.request().uri().toASCIIString()));
         } finally {
             staller.reset();
         }
@@ -551,10 +551,10 @@ public class DependentPromiseActionsTest implements HttpServerAdapters {
         for (HttpRequest req : ph.promiseMap.keySet()) {
             finish(w, ph.promiseMap.get(req), extractor);
         }
-        assertEquals(ph.promiseMap.size(), 3,
+        ValueAssertions.assertValueEquals(ph.promiseMap.size(), 3,
                 "Expected 3 push promises for " + w + " in "
                         + response.request().uri());
-        assertEquals(result, List.of(response.request().uri().toASCIIString()));
+        ValueAssertions.assertValueEquals(result, List.of(response.request().uri().toASCIIString()));
 
     }
 
@@ -634,7 +634,7 @@ public class DependentPromiseActionsTest implements HttpServerAdapters {
         @Override
         public void onNext(List<ByteBuffer> item) {
             // out.println("onNext " + item);
-            assertTrue(onSubscribeCalled);
+            Assertions.assertTrue(onSubscribeCalled);
             stalling.accept(Where.ON_NEXT);
             subscriber.onNext(item);
         }
@@ -642,7 +642,7 @@ public class DependentPromiseActionsTest implements HttpServerAdapters {
         @Override
         public void onError(Throwable throwable) {
             //out.println("onError");
-            assertTrue(onSubscribeCalled);
+            Assertions.assertTrue(onSubscribeCalled);
             stalling.accept(Where.ON_ERROR);
             subscriber.onError(throwable);
         }
@@ -650,7 +650,7 @@ public class DependentPromiseActionsTest implements HttpServerAdapters {
         @Override
         public void onComplete() {
             //out.println("onComplete");
-            assertTrue(onSubscribeCalled, "onComplete called before onSubscribe");
+            Assertions.assertTrue(onSubscribeCalled, "onComplete called before onSubscribe");
             stalling.accept(Where.ON_COMPLETE);
             subscriber.onComplete();
         }

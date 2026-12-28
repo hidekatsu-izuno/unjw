@@ -21,12 +21,12 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.Arrays;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 /*
  * @test
@@ -64,12 +64,12 @@ public class CompactStringBuilder {
         check(new StringBuilder(ORIGIN).delete(0, 1), "");
         check(new StringBuilder(ORIGIN).delete(0, 0), "A");
         check(new StringBuilder(ORIGIN).deleteCharAt(0), "");
-        assertEquals(new StringBuilder(ORIGIN).indexOf("A", 0), 0);
-        assertEquals(new StringBuilder(ORIGIN).indexOf("\uFF21", 0), -1);
-        assertEquals(new StringBuilder(ORIGIN).indexOf("", 0), 0);
-        assertEquals(new StringBuilder(ORIGIN).insert(1, "\uD801\uDC00")
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("A", 0), 0);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("\uFF21", 0), -1);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("", 0), 0);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).insert(1, "\uD801\uDC00")
                 .indexOf("A", 0), 0);
-        assertEquals(new StringBuilder(ORIGIN).insert(0, "\uD801\uDC00")
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).insert(0, "\uD801\uDC00")
                 .indexOf("A", 0), 2);
         check(new StringBuilder(ORIGIN).insert(0, new char[] {}), "A");
         check(new StringBuilder(ORIGIN).insert(1, new char[] { '\uFF21' }),
@@ -83,9 +83,9 @@ public class CompactStringBuilder {
         check(new StringBuilder(ORIGIN).insert(0, ""), "A");
         check(new StringBuilder(ORIGIN).insert(0, "\uFF21"), "\uFF21A");
         check(new StringBuilder(ORIGIN).insert(1, "\uFF21"), "A\uFF21");
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf("A"), 0);
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf("\uFF21"), -1);
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf(""), 1);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf("A"), 0);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf("\uFF21"), -1);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf(""), 1);
         check(new StringBuilder(ORIGIN).replace(0, 0, "\uFF21"), "\uFF21A");
         check(new StringBuilder(ORIGIN).replace(0, 1, "\uFF21"), "\uFF21");
         checkSetCharAt(new StringBuilder(ORIGIN), 0, '\uFF21', "\uFF21");
@@ -108,9 +108,9 @@ public class CompactStringBuilder {
         check(new StringBuilder(ORIGIN).delete(0, 1), "");
         check(new StringBuilder(ORIGIN).delete(0, 0), "\uFF21");
         check(new StringBuilder(ORIGIN).deleteCharAt(0), "");
-        assertEquals(new StringBuilder(ORIGIN).indexOf("A", 0), -1);
-        assertEquals(new StringBuilder(ORIGIN).indexOf("\uFF21", 0), 0);
-        assertEquals(new StringBuilder(ORIGIN).indexOf("", 0), 0);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("A", 0), -1);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("\uFF21", 0), 0);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("", 0), 0);
         check(new StringBuilder(ORIGIN).insert(0, new char[] {}), "\uFF21");
         check(new StringBuilder(ORIGIN).insert(1, new char[] { 'A' }), "\uFF21A");
         check(new StringBuilder(ORIGIN).insert(0, new char[] { 'A' }), "A\uFF21");
@@ -121,9 +121,9 @@ public class CompactStringBuilder {
         check(new StringBuilder(ORIGIN).insert(0, ""), "\uFF21");
         check(new StringBuilder(ORIGIN).insert(0, "A"), "A\uFF21");
         check(new StringBuilder(ORIGIN).insert(1, "A"), "\uFF21A");
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf("A"), -1);
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf("\uFF21"), 0);
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf(""), 1);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf("A"), -1);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf("\uFF21"), 0);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf(""), 1);
         check(new StringBuilder(ORIGIN).replace(0, 0, "A"), "A\uFF21");
         check(new StringBuilder(ORIGIN).replace(0, 1, "A"), "A");
         checkSetCharAt(new StringBuilder(ORIGIN), 0, 'A', "A");
@@ -143,16 +143,16 @@ public class CompactStringBuilder {
         check(new StringBuilder(ORIGIN).delete(1, 2), "\uFF21");
         check(new StringBuilder(ORIGIN).deleteCharAt(1), "\uFF21");
         check(new StringBuilder(ORIGIN).deleteCharAt(0), "A");
-        assertEquals(new StringBuilder(ORIGIN).indexOf("A", 0), 1);
-        assertEquals(new StringBuilder(ORIGIN).indexOf("\uFF21", 0), 0);
-        assertEquals(new StringBuilder(ORIGIN).indexOf("", 0), 0);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("A", 0), 1);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("\uFF21", 0), 0);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("", 0), 0);
         check(new StringBuilder(ORIGIN).insert(1, new char[] { 'A' }),
                 "\uFF21AA");
         check(new StringBuilder(ORIGIN).insert(0, new char[] { '\uFF21' }),
                 "\uFF21\uFF21A");
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf("A"), 1);
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf("\uFF21"), 0);
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf(""), 2);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf("A"), 1);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf("\uFF21"), 0);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf(""), 2);
         check(new StringBuilder(ORIGIN).replace(0, 0, "A"), "A\uFF21A");
         check(new StringBuilder(ORIGIN).replace(0, 1, "A"), "AA");
         checkSetCharAt(new StringBuilder(ORIGIN), 0, 'A', "AA");
@@ -182,11 +182,11 @@ public class CompactStringBuilder {
     public void testCompactStringBuilderForDuplicatedMixedA1() {
         final String ORIGIN = "\uFF21A\uFF21A\uFF21A\uFF21A\uFF21A";
         checkSetLength(new StringBuilder(ORIGIN), 1, "\uFF21");
-        assertEquals(new StringBuilder(ORIGIN).indexOf("A", 5), 5);
-        assertEquals(new StringBuilder(ORIGIN).indexOf("\uFF21", 5), 6);
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf("A"), 9);
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf("\uFF21"), 8);
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf(""), 10);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("A", 5), 5);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("\uFF21", 5), 6);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf("A"), 9);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf("\uFF21"), 8);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf(""), 10);
         check(new StringBuilder(ORIGIN).substring(9), "A");
         check(new StringBuilder(ORIGIN).substring(8), "\uFF21A");
     }
@@ -198,10 +198,10 @@ public class CompactStringBuilder {
     public void testCompactStringBuilderForDuplicatedMixedA2() {
         final String ORIGIN = "A\uFF21A\uFF21A\uFF21A\uFF21A\uFF21";
         checkSetLength(new StringBuilder(ORIGIN), 1, "A");
-        assertEquals(new StringBuilder(ORIGIN).indexOf("A", 5), 6);
-        assertEquals(new StringBuilder(ORIGIN).indexOf("\uFF21", 5), 5);
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf("A"), 8);
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf("\uFF21"), 9);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("A", 5), 6);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("\uFF21", 5), 5);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf("A"), 8);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf("\uFF21"), 9);
         check(new StringBuilder(ORIGIN).substring(9), "\uFF21");
         check(new StringBuilder(ORIGIN).substring(8), "A\uFF21");
     }
@@ -219,36 +219,36 @@ public class CompactStringBuilder {
                 "\uD801\uDC00\uD801\uDC01A");
         check(new StringBuilder(ORIGIN).appendCodePoint('\uFF21'),
                 "\uD801\uDC00\uD801\uDC01\uFF21");
-        assertEquals(new StringBuilder(ORIGIN).charAt(0), '\uD801');
-        assertEquals(new StringBuilder(ORIGIN).codePointAt(0),
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).charAt(0), '\uD801');
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointAt(0),
                 Character.codePointAt(ORIGIN, 0));
-        assertEquals(new StringBuilder(ORIGIN).codePointAt(1),
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointAt(1),
                 Character.codePointAt(ORIGIN, 1));
-        assertEquals(new StringBuilder(ORIGIN).codePointBefore(2),
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointBefore(2),
                 Character.codePointAt(ORIGIN, 0));
-        assertEquals(new StringBuilder(ORIGIN).codePointCount(1, 3), 2);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointCount(1, 3), 2);
         check(new StringBuilder(ORIGIN).delete(0, 2), "\uD801\uDC01");
         check(new StringBuilder(ORIGIN).delete(0, 3), "\uDC01");
         check(new StringBuilder(ORIGIN).deleteCharAt(1), "\uD801\uD801\uDC01");
         checkGetChars(new StringBuilder(ORIGIN), 0, 3, new char[] { '\uD801',
                 '\uDC00', '\uD801' });
-        assertEquals(new StringBuilder(ORIGIN).indexOf("\uD801\uDC01"), 2);
-        assertEquals(new StringBuilder(ORIGIN).indexOf("\uDC01"), 3);
-        assertEquals(new StringBuilder(ORIGIN).indexOf("\uFF21"), -1);
-        assertEquals(new StringBuilder(ORIGIN).indexOf("A"), -1);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("\uD801\uDC01"), 2);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("\uDC01"), 3);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("\uFF21"), -1);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("A"), -1);
         check(new StringBuilder(ORIGIN).insert(0, "\uFF21"),
                 "\uFF21\uD801\uDC00\uD801\uDC01");
         check(new StringBuilder(ORIGIN).insert(1, "\uFF21"),
                 "\uD801\uFF21\uDC00\uD801\uDC01");
         check(new StringBuilder(ORIGIN).insert(1, "A"),
                 "\uD801A\uDC00\uD801\uDC01");
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf("\uDC00\uD801"), 1);
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf("\uD801"), 2);
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf("\uFF21"), -1);
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf("A"), -1);
-        assertEquals(new StringBuilder(ORIGIN).length(), 4);
-        assertEquals(new StringBuilder(ORIGIN).offsetByCodePoints(1, 1), 2);
-        assertEquals(new StringBuilder(ORIGIN).offsetByCodePoints(0, 1), 2);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf("\uDC00\uD801"), 1);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf("\uD801"), 2);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf("\uFF21"), -1);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf("A"), -1);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).length(), 4);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).offsetByCodePoints(1, 1), 2);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).offsetByCodePoints(0, 1), 2);
         check(new StringBuilder(ORIGIN).replace(0, 2, "A"), "A\uD801\uDC01");
         check(new StringBuilder(ORIGIN).replace(0, 3, "A"), "A\uDC01");
         check(new StringBuilder(ORIGIN).replace(0, 2, "\uFF21"),
@@ -269,23 +269,23 @@ public class CompactStringBuilder {
     @org.junit.jupiter.api.Test
     public void testCompactStringForSupplementaryCodePointMixed1() {
         final String ORIGIN = "A\uD801\uDC00\uFF21";
-        assertEquals(new StringBuilder(ORIGIN).codePointBefore(3),
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointBefore(3),
                 Character.codePointAt(ORIGIN, 1));
-        assertEquals(new StringBuilder(ORIGIN).codePointBefore(2), '\uD801');
-        assertEquals(new StringBuilder(ORIGIN).codePointBefore(1), 'A');
-        assertEquals(new StringBuilder(ORIGIN).codePointCount(0, 3), 2);
-        assertEquals(new StringBuilder(ORIGIN).codePointCount(0, 4), 3);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointBefore(2), '\uD801');
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointBefore(1), 'A');
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointCount(0, 3), 2);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointCount(0, 4), 3);
         check(new StringBuilder(ORIGIN).delete(0, 1), "\uD801\uDC00\uFF21");
         check(new StringBuilder(ORIGIN).delete(0, 1).delete(2, 3),
                 "\uD801\uDC00");
         check(new StringBuilder(ORIGIN).deleteCharAt(3).deleteCharAt(0),
                 "\uD801\uDC00");
-        assertEquals(new StringBuilder(ORIGIN).indexOf("\uFF21"), 3);
-        assertEquals(new StringBuilder(ORIGIN).indexOf("A"), 0);
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf("\uFF21"), 3);
-        assertEquals(new StringBuilder(ORIGIN).lastIndexOf("A"), 0);
-        assertEquals(new StringBuilder(ORIGIN).offsetByCodePoints(0, 1), 1);
-        assertEquals(new StringBuilder(ORIGIN).offsetByCodePoints(1, 1), 3);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("\uFF21"), 3);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("A"), 0);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf("\uFF21"), 3);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).lastIndexOf("A"), 0);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).offsetByCodePoints(0, 1), 1);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).offsetByCodePoints(1, 1), 3);
         check(new StringBuilder(ORIGIN).replace(1, 3, "A"), "AA\uFF21");
         check(new StringBuilder(ORIGIN).replace(1, 4, "A"), "AA");
         check(new StringBuilder(ORIGIN).replace(1, 4, ""), "A");
@@ -300,25 +300,25 @@ public class CompactStringBuilder {
     @org.junit.jupiter.api.Test
     public void testCompactStringForSupplementaryCodePointMixed2() {
         final String ORIGIN = "\uD801\uDC00\uFF21A";
-        assertEquals(new StringBuilder(ORIGIN).codePointBefore(3),
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointBefore(3),
                 Character.codePointAt(ORIGIN, 2));
-        assertEquals(new StringBuilder(ORIGIN).codePointBefore(2),
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointBefore(2),
                 Character.codePointAt(ORIGIN, 0));
-        assertEquals(new StringBuilder(ORIGIN).codePointBefore(1), '\uD801');
-        assertEquals(new StringBuilder(ORIGIN).codePointCount(0, 3), 2);
-        assertEquals(new StringBuilder(ORIGIN).codePointCount(0, 4), 3);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointBefore(1), '\uD801');
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointCount(0, 3), 2);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointCount(0, 4), 3);
         check(new StringBuilder(ORIGIN).delete(0, 2), "\uFF21A");
         check(new StringBuilder(ORIGIN).delete(0, 3), "A");
         check(new StringBuilder(ORIGIN).deleteCharAt(0).deleteCharAt(0)
                 .deleteCharAt(0), "A");
-        assertEquals(new StringBuilder(ORIGIN).indexOf("A"), 3);
-        assertEquals(new StringBuilder(ORIGIN).delete(0, 3).indexOf("A"), 0);
-        assertEquals(new StringBuilder(ORIGIN).replace(0, 3, "B").indexOf("A"),
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).indexOf("A"), 3);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).delete(0, 3).indexOf("A"), 0);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).replace(0, 3, "B").indexOf("A"),
                 1);
-        assertEquals(new StringBuilder(ORIGIN).substring(3, 4).indexOf("A"), 0);
-        assertEquals(new StringBuilder(ORIGIN).offsetByCodePoints(1, 1), 2);
-        assertEquals(new StringBuilder(ORIGIN).offsetByCodePoints(0, 1), 2);
-        assertEquals(new StringBuilder(ORIGIN).offsetByCodePoints(2, 1), 3);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).substring(3, 4).indexOf("A"), 0);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).offsetByCodePoints(1, 1), 2);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).offsetByCodePoints(0, 1), 2);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).offsetByCodePoints(2, 1), 3);
         check(new StringBuilder(ORIGIN).replace(0, 3, "B"), "BA");
         check(new StringBuilder(ORIGIN).reverse(), "A\uFF21\uD801\uDC00");
     }
@@ -329,23 +329,23 @@ public class CompactStringBuilder {
     @org.junit.jupiter.api.Test
     public void testCompactStringForSupplementaryCodePointMixed3() {
         final String ORIGIN = "\uD801A\uDC00\uFF21";
-        assertEquals(new StringBuilder(ORIGIN).codePointAt(1), 'A');
-        assertEquals(new StringBuilder(ORIGIN).codePointAt(3), '\uFF21');
-        assertEquals(new StringBuilder(ORIGIN).codePointBefore(1), '\uD801');
-        assertEquals(new StringBuilder(ORIGIN).codePointBefore(2), 'A');
-        assertEquals(new StringBuilder(ORIGIN).codePointBefore(3), '\uDC00');
-        assertEquals(new StringBuilder(ORIGIN).codePointCount(0, 3), 3);
-        assertEquals(new StringBuilder(ORIGIN).codePointCount(1, 3), 2);
-        assertEquals(new StringBuilder(ORIGIN).delete(0, 1).delete(1, 3)
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointAt(1), 'A');
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointAt(3), '\uFF21');
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointBefore(1), '\uD801');
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointBefore(2), 'A');
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointBefore(3), '\uDC00');
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointCount(0, 3), 3);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointCount(1, 3), 2);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).delete(0, 1).delete(1, 3)
                 .indexOf("A"), 0);
-        assertEquals(
+        ValueAssertions.assertValueEquals(
                 new StringBuilder(ORIGIN).replace(0, 1, "B").replace(2, 4, "C")
                         .indexOf("A"), 1);
-        assertEquals(new StringBuilder(ORIGIN).substring(1, 4).substring(0, 1)
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).substring(1, 4).substring(0, 1)
                 .indexOf("A"), 0);
-        assertEquals(new StringBuilder(ORIGIN).offsetByCodePoints(0, 1), 1);
-        assertEquals(new StringBuilder(ORIGIN).offsetByCodePoints(1, 1), 2);
-        assertEquals(new StringBuilder(ORIGIN).offsetByCodePoints(2, 1), 3);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).offsetByCodePoints(0, 1), 1);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).offsetByCodePoints(1, 1), 2);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).offsetByCodePoints(2, 1), 3);
         check(new StringBuilder(ORIGIN).reverse(), "\uFF21\uDC00A\uD801");
     }
 
@@ -355,20 +355,20 @@ public class CompactStringBuilder {
     @org.junit.jupiter.api.Test
     public void testCompactStringForSupplementaryCodePointMixed4() {
         final String ORIGIN = "A\uDC01\uFF21\uD801";
-        assertEquals(new StringBuilder(ORIGIN).codePointAt(1), '\uDC01');
-        assertEquals(new StringBuilder(ORIGIN).codePointAt(3), '\uD801');
-        assertEquals(new StringBuilder(ORIGIN).codePointBefore(1), 'A');
-        assertEquals(new StringBuilder(ORIGIN).codePointBefore(2), '\uDC01');
-        assertEquals(new StringBuilder(ORIGIN).codePointBefore(3), '\uFF21');
-        assertEquals(new StringBuilder(ORIGIN).codePointCount(0, 3), 3);
-        assertEquals(new StringBuilder(ORIGIN).codePointCount(1, 3), 2);
-        assertEquals(new StringBuilder(ORIGIN).delete(1, 4).indexOf("A"), 0);
-        assertEquals(new StringBuilder(ORIGIN).replace(1, 4, "B").indexOf("A"),
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointAt(1), '\uDC01');
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointAt(3), '\uD801');
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointBefore(1), 'A');
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointBefore(2), '\uDC01');
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointBefore(3), '\uFF21');
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointCount(0, 3), 3);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).codePointCount(1, 3), 2);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).delete(1, 4).indexOf("A"), 0);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).replace(1, 4, "B").indexOf("A"),
                 0);
-        assertEquals(new StringBuilder(ORIGIN).substring(0, 1).indexOf("A"), 0);
-        assertEquals(new StringBuilder(ORIGIN).offsetByCodePoints(0, 1), 1);
-        assertEquals(new StringBuilder(ORIGIN).offsetByCodePoints(1, 1), 2);
-        assertEquals(new StringBuilder(ORIGIN).offsetByCodePoints(2, 1), 3);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).substring(0, 1).indexOf("A"), 0);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).offsetByCodePoints(0, 1), 1);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).offsetByCodePoints(1, 1), 2);
+        ValueAssertions.assertValueEquals(new StringBuilder(ORIGIN).offsetByCodePoints(2, 1), 3);
         check(new StringBuilder(ORIGIN).reverse(), "\uD801\uFF21\uDC01A");
     }
 
@@ -461,7 +461,7 @@ public class CompactStringBuilder {
             char expected[]) {
         char[] dst = new char[srcEnd - srcBegin];
         sb.getChars(srcBegin, srcEnd, dst, 0);
-        assertTrue(Arrays.equals(dst, expected));
+        Assertions.assertTrue(Arrays.equals(dst, expected));
     }
 
     private void checkSetCharAt(StringBuilder sb, int index, char ch,
@@ -480,7 +480,7 @@ public class CompactStringBuilder {
     }
 
     private void check(String str, String expected) {
-        assertTrue(str.equals(expected), String.format(
+        Assertions.assertTrue(str.equals(expected), String.format(
                 "Get (%s) but expect (%s), ", escapeNonASCIIs(str),
                 escapeNonASCIIs(expected)));
     }

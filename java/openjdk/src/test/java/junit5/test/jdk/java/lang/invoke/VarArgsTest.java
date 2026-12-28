@@ -34,8 +34,6 @@ import java.util.Arrays;
 import java.util.List;
 import static java.lang.invoke.MethodHandles.*;
 import static java.lang.invoke.MethodType.*;
-import static org.testng.AssertJUnit.*;
-import org.testng.annotations.*;
 
 public class VarArgsTest {
 
@@ -43,17 +41,17 @@ public class VarArgsTest {
     public void testWithVarargs() throws Throwable {
         MethodHandle deepToString = publicLookup()
             .findStatic(Arrays.class, "deepToString", methodType(String.class, Object[].class));
-        assertFalse(deepToString.isVarargsCollector());
+        org.junit.jupiter.api.Assertions.assertFalse(deepToString.isVarargsCollector());
         MethodHandle ts = deepToString.withVarargs(false);
-        assertFalse(ts.isVarargsCollector());
+        org.junit.jupiter.api.Assertions.assertFalse(ts.isVarargsCollector());
         MethodHandle ts1 = deepToString.withVarargs(true);
-        assertTrue(ts1.isVarargsCollector());
-        assertEquals("[won]", (String) ts1.invokeExact(new Object[]{"won"}));
-        assertEquals("[won]", (String) ts1.invoke(new Object[]{"won"}));
-        assertEquals("[won]", (String) ts1.invoke("won"));
-        assertEquals("[won, won]", (String) ts1.invoke("won", "won"));
-        assertEquals("[won, won]", (String) ts1.invoke(new Object[]{"won", "won"}));
-        assertEquals("[[won]]", (String) ts1.invoke((Object) new Object[]{"won"}));
+        org.junit.jupiter.api.Assertions.assertTrue(ts1.isVarargsCollector());
+        org.junit.jupiter.api.Assertions.assertEquals("[won]", (String) ts1.invokeExact(new Object[]{"won"}));
+        org.junit.jupiter.api.Assertions.assertEquals("[won]", (String) ts1.invoke(new Object[]{"won"}));
+        org.junit.jupiter.api.Assertions.assertEquals("[won]", (String) ts1.invoke("won"));
+        org.junit.jupiter.api.Assertions.assertEquals("[won, won]", (String) ts1.invoke("won", "won"));
+        org.junit.jupiter.api.Assertions.assertEquals("[won, won]", (String) ts1.invoke(new Object[]{"won", "won"}));
+        org.junit.jupiter.api.Assertions.assertEquals("[[won]]", (String) ts1.invoke((Object) new Object[]{"won"}));
     }
 
     @org.junit.jupiter.api.Test
@@ -62,9 +60,9 @@ public class VarArgsTest {
             .findStatic(Arrays.class, "asList", methodType(List.class, Object[].class));
         MethodHandle asListWithVarargs = asList.withVarargs(asList.isVarargsCollector());
         assert(asListWithVarargs.isVarargsCollector());
-        assertEquals("[]", asListWithVarargs.invoke().toString());
-        assertEquals("[1]", asListWithVarargs.invoke(1).toString());
-        assertEquals("[two, too]", asListWithVarargs.invoke("two", "too").toString());
+        org.junit.jupiter.api.Assertions.assertEquals("[]", asListWithVarargs.invoke().toString());
+        org.junit.jupiter.api.Assertions.assertEquals("[1]", asListWithVarargs.invoke(1).toString());
+        org.junit.jupiter.api.Assertions.assertEquals("[two, too]", asListWithVarargs.invoke("two", "too").toString());
     }
 
     @org.junit.jupiter.api.Test

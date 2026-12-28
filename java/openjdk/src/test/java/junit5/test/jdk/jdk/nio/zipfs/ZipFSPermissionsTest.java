@@ -22,8 +22,8 @@
  *
  */
 
+import openjdk.ValueAssertions;
 import org.opentest4j.TestAbortedException;
-import org.testng.annotations.*;
 
 import java.io.IOException;
 import java.nio.file.FileSystem;
@@ -38,7 +38,6 @@ import java.util.Map;
 import java.util.Set;
 
 import static java.nio.file.attribute.PosixFilePermission.*;
-import static org.testng.Assert.assertEquals;
 
 /**
  * @test
@@ -63,7 +62,7 @@ public class ZipFSPermissionsTest {
     /**
      * Create the files used by the test
      */
-    @BeforeSuite
+    @org.junit.jupiter.api.BeforeAll
     public void setUp() throws Exception {
         boolean supportsPosix = FileSystems.getDefault()
                 .supportedFileAttributeViews().contains("posix");
@@ -99,7 +98,7 @@ public class ZipFSPermissionsTest {
     /**
      * Remove files used by test as part of final test run clean-up
      */
-    @AfterSuite
+    @org.junit.jupiter.api.AfterAll
     public void suiteCleanUp() throws Exception {
         Files.deleteIfExists(zipFile);
         Files.deleteIfExists(entry0);
@@ -140,7 +139,7 @@ public class ZipFSPermissionsTest {
         // Zip file
         PosixFileAttributes afterAttrs = getPosixAttributes(zipFile);
         displayPermissions("Permissions after updating the Zip File", zipFile);
-        assertEquals(afterAttrs.permissions(), newPerms,
+        ValueAssertions.assertValueEquals(afterAttrs.permissions(), newPerms,
                 "Permissions were not updated as expected!");
     }
 

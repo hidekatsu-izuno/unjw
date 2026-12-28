@@ -24,7 +24,6 @@
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -98,7 +97,7 @@ public class StartsWith extends CompactString {
         map.get(str)
                 .forEach(
                         (source, data) -> {
-                            assertEquals(
+                            openjdk.ValueAssertions.assertValueEquals(
                                     data.startsWith(prefix, toffset),
                                     expected,
                                     String.format(

@@ -31,8 +31,8 @@
  * @run testng FormatTests
  */
 
-import static org.testng.Assert.assertEquals;
 
+import openjdk.ValueAssertions;
 import java.text.DateFormat;
 import java.text.NumberFormat;
 import java.util.Calendar;
@@ -145,17 +145,17 @@ public class FormatTests {
         if (calClass != null) {
             try {
                 Class expected = Class.forName(calClass);
-            assertEquals(df.getCalendar().getClass(), expected);
+            ValueAssertions.assertValueEquals(df.getCalendar().getClass(), expected);
             } catch (Exception e) {
                 throw e;
             }
         }
         if (tz != null) {
-            assertEquals(df.getTimeZone(), tz);
+            ValueAssertions.assertValueEquals(df.getTimeZone(), tz);
         }
         String formatted = df.format(testDate);
-        assertEquals(formatted, formatExpected);
-        assertEquals(df.parse(formatted), testDate);
+        ValueAssertions.assertValueEquals(formatted, formatExpected);
+        ValueAssertions.assertValueEquals(df.parse(formatted), testDate);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -165,7 +165,7 @@ public class FormatTests {
         NumberFormat nf = NumberFormat.getNumberInstance(locale);
         nf.setMaximumFractionDigits(4);
         String formatted = nf.format(num);
-        assertEquals(nf.format(num), formatExpected);
-        assertEquals(nf.parse(formatted), num);
+        ValueAssertions.assertValueEquals(nf.format(num), formatExpected);
+        ValueAssertions.assertValueEquals(nf.parse(formatted), num);
     }
 }

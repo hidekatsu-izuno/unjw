@@ -31,15 +31,14 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.net.http.WebSocket;
 
 import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.net.http.HttpClient.newBuilder;
 import static java.net.http.WebSocket.NORMAL_CLOSURE;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 public class SendTest {
 
@@ -53,23 +52,23 @@ public class SendTest {
                     .buildAsync(server.getURI(), new WebSocket.Listener() { })
                     .join();
             try {
-                assertThrows(NPE, () -> webSocket.sendText(null, false));
-                assertThrows(NPE, () -> webSocket.sendText(null, true));
-                assertThrows(NPE, () -> webSocket.sendBinary(null, false));
-                assertThrows(NPE, () -> webSocket.sendBinary(null, true));
-                assertThrows(NPE, () -> webSocket.sendPing(null));
-                assertThrows(NPE, () -> webSocket.sendPong(null));
-                assertThrows(NPE, () -> webSocket.sendClose(NORMAL_CLOSURE, null));
+                Assertions.assertThrows(NPE, () -> webSocket.sendText(null, false));
+                Assertions.assertThrows(NPE, () -> webSocket.sendText(null, true));
+                Assertions.assertThrows(NPE, () -> webSocket.sendBinary(null, false));
+                Assertions.assertThrows(NPE, () -> webSocket.sendBinary(null, true));
+                Assertions.assertThrows(NPE, () -> webSocket.sendPing(null));
+                Assertions.assertThrows(NPE, () -> webSocket.sendPong(null));
+                Assertions.assertThrows(NPE, () -> webSocket.sendClose(NORMAL_CLOSURE, null));
 
                 webSocket.abort();
 
-                assertThrows(NPE, () -> webSocket.sendText(null, false));
-                assertThrows(NPE, () -> webSocket.sendText(null, true));
-                assertThrows(NPE, () -> webSocket.sendBinary(null, false));
-                assertThrows(NPE, () -> webSocket.sendBinary(null, true));
-                assertThrows(NPE, () -> webSocket.sendPing(null));
-                assertThrows(NPE, () -> webSocket.sendPong(null));
-                assertThrows(NPE, () -> webSocket.sendClose(NORMAL_CLOSURE, null));
+                Assertions.assertThrows(NPE, () -> webSocket.sendText(null, false));
+                Assertions.assertThrows(NPE, () -> webSocket.sendText(null, true));
+                Assertions.assertThrows(NPE, () -> webSocket.sendBinary(null, false));
+                Assertions.assertThrows(NPE, () -> webSocket.sendBinary(null, true));
+                Assertions.assertThrows(NPE, () -> webSocket.sendPing(null));
+                Assertions.assertThrows(NPE, () -> webSocket.sendPong(null));
+                Assertions.assertThrows(NPE, () -> webSocket.sendClose(NORMAL_CLOSURE, null));
             } finally {
                 webSocket.abort();
             }
@@ -89,8 +88,8 @@ public class SendTest {
                     .join();
             try {
                 webSocket.sendClose(NORMAL_CLOSURE, "").join();
-                assertTrue(webSocket.isOutputClosed());
-                assertEquals(webSocket.getSubprotocol(), "");
+                Assertions.assertTrue(webSocket.isOutputClosed());
+                ValueAssertions.assertValueEquals(webSocket.getSubprotocol(), "");
                 webSocket.request(1); // No exceptions must be thrown
             } finally {
                 webSocket.abort();

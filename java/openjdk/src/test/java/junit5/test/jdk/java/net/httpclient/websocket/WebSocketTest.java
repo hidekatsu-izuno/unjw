@@ -32,6 +32,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.net.Authenticator;
 import java.net.PasswordAuthentication;
@@ -58,9 +60,6 @@ import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.net.http.HttpClient.newBuilder;
 import static java.net.http.WebSocket.NORMAL_CLOSURE;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class WebSocketTest {
@@ -133,10 +132,10 @@ public class WebSocketTest {
                 assertFails(IAE, webSocket.sendClose(Integer.MAX_VALUE, "a reason"));
                 assertFails(IAE, webSocket.sendClose(Integer.MIN_VALUE, "a reason"));
 
-                assertThrows(IAE, () -> webSocket.request(Integer.MIN_VALUE));
-                assertThrows(IAE, () -> webSocket.request(Long.MIN_VALUE));
-                assertThrows(IAE, () -> webSocket.request(-1));
-                assertThrows(IAE, () -> webSocket.request(0));
+                Assertions.assertThrows(IAE, () -> webSocket.request(Integer.MIN_VALUE));
+                Assertions.assertThrows(IAE, () -> webSocket.request(Long.MIN_VALUE));
+                Assertions.assertThrows(IAE, () -> webSocket.request(-1));
+                Assertions.assertThrows(IAE, () -> webSocket.request(0));
 
             } finally {
                 webSocket.abort();
@@ -559,7 +558,7 @@ public class WebSocketTest {
                     .join();
             try {
                 List<byte[]> a = actual.join();
-                assertEquals(ofBytes(a), ofBytes(expected), diagnose(a, expected));
+                ValueAssertions.assertValueEquals(ofBytes(a), ofBytes(expected), diagnose(a, expected));
             } finally {
                 webSocket.abort();
             }
@@ -643,7 +642,7 @@ public class WebSocketTest {
                     .join();
             try {
                 List<String> a = actual.join();
-                assertEquals(a, expected);
+                ValueAssertions.assertValueEquals(a, expected);
             } finally {
                 webSocket.abort();
             }
@@ -745,7 +744,7 @@ public class WebSocketTest {
                     .join();
             try {
                 List<String> a = actual.join();
-                assertEquals(a, expected);
+                ValueAssertions.assertValueEquals(a, expected);
             } finally {
                 webSocket.abort();
             }
@@ -810,11 +809,11 @@ public class WebSocketTest {
             try {
                 var webSocket = cf.join();
                 silentAbort(webSocket);
-                fail("Expected exception not thrown");
+                Assertions.fail("Expected exception not thrown");
             } catch (CompletionException expected) {
                 WebSocketHandshakeException e = (WebSocketHandshakeException)expected.getCause();
                 HttpResponse<?> response = e.getResponse();
-                assertEquals(response.statusCode(), 401);
+                ValueAssertions.assertValueEquals(response.statusCode(), 401);
             }
         }
     }
@@ -844,7 +843,7 @@ public class WebSocketTest {
             try {
                 var webSocket = cf.join();
                 silentAbort(webSocket);
-                fail("Expected exception not thrown");
+                Assertions.fail("Expected exception not thrown");
             } catch (CompletionException expected) {
                 System.out.println("caught expected exception:" + expected);
             }

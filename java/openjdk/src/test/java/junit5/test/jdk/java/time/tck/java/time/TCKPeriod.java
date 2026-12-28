@@ -59,10 +59,11 @@
  */
 package tck.java.time;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoUnit.DAYS;
 import static java.time.temporal.ChronoUnit.HOURS;
 import static java.time.temporal.ChronoUnit.YEARS;
-import static org.testng.Assert.assertEquals;
 
 import java.time.DateTimeException;
 import java.time.Duration;
@@ -194,7 +195,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAmount_Years_tooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             TemporalAmount amount = new TemporalAmount() {
                 @Override
                 public long get(TemporalUnit unit) {
@@ -219,7 +220,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAmount_DaysHours() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             TemporalAmount amount = new TemporalAmount() {
                 @Override
                 public long get(TemporalUnit unit) {
@@ -251,21 +252,21 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAmount_NonISO() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Period.from(ThaiBuddhistChronology.INSTANCE.period(1, 1, 1));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAmount_Duration() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Period.from(Duration.ZERO);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAmount_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Period.from(null);
         });
     }
@@ -350,14 +351,14 @@ public class TCKPeriod extends AbstractTCKTest {
     @org.junit.jupiter.params.provider.MethodSource("data_factory_parseSuccess")
     public void factory_parse(String text, Period expected) {
         Period p = Period.parse(text);
-        assertEquals(p, expected);
+        ValueAssertions.assertValueEquals(p, expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_factory_parseSuccess")
     public void factory_parse_plus(String text, Period expected) {
         Period p = Period.parse("+" + text);
-        assertEquals(p, expected);
+        ValueAssertions.assertValueEquals(p, expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -367,20 +368,20 @@ public class TCKPeriod extends AbstractTCKTest {
         try {
             p = Period.parse("-" + text);
         } catch (DateTimeParseException ex) {
-            assertEquals(expected.getYears() == Integer.MIN_VALUE ||
+            ValueAssertions.assertValueEquals(expected.getYears() == Integer.MIN_VALUE ||
                     expected.getMonths() == Integer.MIN_VALUE ||
                     expected.getDays() == Integer.MIN_VALUE, true);
             return;
         }
         // not inside try/catch or it breaks test
-        assertEquals(p, expected.negated());
+        ValueAssertions.assertValueEquals(p, expected.negated());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_factory_parseSuccess")
     public void factory_parse_lowerCase(String text, Period expected) {
         Period p = Period.parse(text.toLowerCase(Locale.ENGLISH));
-        assertEquals(p, expected);
+        ValueAssertions.assertValueEquals(p, expected);
     }
 
     
@@ -435,11 +436,11 @@ public class TCKPeriod extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_parseFailure")
     public void factory_parseFailures(String text) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             try {
                 Period.parse(text);
             } catch (DateTimeParseException ex) {
-                assertEquals(ex.getParsedString(), text);
+                ValueAssertions.assertValueEquals(ex.getParsedString(), text);
                 throw ex;
             }
         });
@@ -447,7 +448,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void factory_parse_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Period.parse(null);
         });
     }
@@ -554,14 +555,14 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void factory_between_LocalDate_nullFirst() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Period.between((LocalDate) null, LocalDate.of(2010, 1, 1));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_between_LocalDate_nullSecond() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Period.between(LocalDate.of(2010, 1, 1), (LocalDate) null);
         });
     }
@@ -571,11 +572,11 @@ public class TCKPeriod extends AbstractTCKTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_isZero() {
-        assertEquals(Period.of(0, 0, 0).isZero(), true);
-        assertEquals(Period.of(1, 2, 3).isZero(), false);
-        assertEquals(Period.of(1, 0, 0).isZero(), false);
-        assertEquals(Period.of(0, 2, 0).isZero(), false);
-        assertEquals(Period.of(0, 0, 3).isZero(), false);
+        ValueAssertions.assertValueEquals(Period.of(0, 0, 0).isZero(), true);
+        ValueAssertions.assertValueEquals(Period.of(1, 2, 3).isZero(), false);
+        ValueAssertions.assertValueEquals(Period.of(1, 0, 0).isZero(), false);
+        ValueAssertions.assertValueEquals(Period.of(0, 2, 0).isZero(), false);
+        ValueAssertions.assertValueEquals(Period.of(0, 0, 3).isZero(), false);
     }
 
     //-----------------------------------------------------------------------
@@ -583,19 +584,19 @@ public class TCKPeriod extends AbstractTCKTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_isPositive() {
-        assertEquals(Period.of(0, 0, 0).isNegative(), false);
-        assertEquals(Period.of(1, 2, 3).isNegative(), false);
-        assertEquals(Period.of(1, 0, 0).isNegative(), false);
-        assertEquals(Period.of(0, 2, 0).isNegative(), false);
-        assertEquals(Period.of(0, 0, 3).isNegative(), false);
+        ValueAssertions.assertValueEquals(Period.of(0, 0, 0).isNegative(), false);
+        ValueAssertions.assertValueEquals(Period.of(1, 2, 3).isNegative(), false);
+        ValueAssertions.assertValueEquals(Period.of(1, 0, 0).isNegative(), false);
+        ValueAssertions.assertValueEquals(Period.of(0, 2, 0).isNegative(), false);
+        ValueAssertions.assertValueEquals(Period.of(0, 0, 3).isNegative(), false);
 
-        assertEquals(Period.of(-1, -2, -3).isNegative(), true);
-        assertEquals(Period.of(-1, -2, 3).isNegative(), true);
-        assertEquals(Period.of(1, -2, -3).isNegative(), true);
-        assertEquals(Period.of(-1, 2, -3).isNegative(), true);
-        assertEquals(Period.of(-1, 2, 3).isNegative(), true);
-        assertEquals(Period.of(1, -2, 3).isNegative(), true);
-        assertEquals(Period.of(1, 2, -3).isNegative(), true);
+        ValueAssertions.assertValueEquals(Period.of(-1, -2, -3).isNegative(), true);
+        ValueAssertions.assertValueEquals(Period.of(-1, -2, 3).isNegative(), true);
+        ValueAssertions.assertValueEquals(Period.of(1, -2, -3).isNegative(), true);
+        ValueAssertions.assertValueEquals(Period.of(-1, 2, -3).isNegative(), true);
+        ValueAssertions.assertValueEquals(Period.of(-1, 2, 3).isNegative(), true);
+        ValueAssertions.assertValueEquals(Period.of(1, -2, 3).isNegative(), true);
+        ValueAssertions.assertValueEquals(Period.of(1, 2, -3).isNegative(), true);
     }
 
     //-----------------------------------------------------------------------
@@ -658,19 +659,19 @@ public class TCKPeriod extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_plus")
     public void test_plus_TemporalAmount(Period base, Period add, Period expected) {
-        assertEquals(base.plus(add), expected);
+        ValueAssertions.assertValueEquals(base.plus(add), expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plus_TemporalAmount_nonISO() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             pymd(4, 5, 6).plus(ThaiBuddhistChronology.INSTANCE.period(1, 0, 0));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_plus_TemporalAmount_DaysHours() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             TemporalAmount amount = new TemporalAmount() {
                 @Override
                 public long get(TemporalUnit unit) {
@@ -718,7 +719,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_plusYears_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period test = Period.ofYears(Integer.MAX_VALUE);
             test.plusYears(1);
         });
@@ -726,7 +727,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_plusYears_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period test = Period.ofYears(Integer.MIN_VALUE);
             test.plusYears(-1);
         });
@@ -750,7 +751,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_plusMonths_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period test = Period.ofMonths(Integer.MAX_VALUE);
             test.plusMonths(1);
         });
@@ -758,7 +759,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_plusMonths_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period test = Period.ofMonths(Integer.MIN_VALUE);
             test.plusMonths(-1);
         });
@@ -782,7 +783,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_plusDays_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period test = Period.ofDays(Integer.MAX_VALUE);
             test.plusDays(1);
         });
@@ -790,7 +791,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_plusDays_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period test = Period.ofDays(Integer.MIN_VALUE);
             test.plusDays(-1);
         });
@@ -820,19 +821,19 @@ public class TCKPeriod extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_minus")
     public void test_minus_TemporalAmount(Period base, Period subtract, Period expected) {
-        assertEquals(base.minus(subtract), expected);
+        ValueAssertions.assertValueEquals(base.minus(subtract), expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minus_TemporalAmount_nonISO() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             pymd(4, 5, 6).minus(ThaiBuddhistChronology.INSTANCE.period(1, 0, 0));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_minus_TemporalAmount_DaysHours() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             TemporalAmount amount = new TemporalAmount() {
                 @Override
                 public long get(TemporalUnit unit) {
@@ -880,7 +881,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_minusYears_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period test = Period.ofYears(Integer.MAX_VALUE);
             test.minusYears(-1);
         });
@@ -888,7 +889,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_minusYears_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period test = Period.ofYears(Integer.MIN_VALUE);
             test.minusYears(1);
         });
@@ -912,7 +913,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_minusMonths_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period test = Period.ofMonths(Integer.MAX_VALUE);
             test.minusMonths(-1);
         });
@@ -920,7 +921,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_minusMonths_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period test = Period.ofMonths(Integer.MIN_VALUE);
             test.minusMonths(1);
         });
@@ -944,7 +945,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_minusDays_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period test = Period.ofDays(Integer.MAX_VALUE);
             test.minusDays(-1);
         });
@@ -952,7 +953,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_minusDays_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period test = Period.ofDays(Integer.MIN_VALUE);
             test.minusDays(1);
         });
@@ -977,7 +978,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_multipliedBy_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period test = Period.ofYears(Integer.MAX_VALUE / 2 + 1);
             test.multipliedBy(2);
         });
@@ -985,7 +986,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_multipliedBy_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period test = Period.ofYears(Integer.MIN_VALUE / 2 - 1);
             test.multipliedBy(2);
         });
@@ -1006,21 +1007,21 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_negated_overflow_years() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period.ofYears(Integer.MIN_VALUE).negated();
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_negated_overflow_months() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period.ofMonths(Integer.MIN_VALUE).negated();
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_negated_overflow_days() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period.ofDays(Integer.MIN_VALUE).negated();
         });
     }
@@ -1085,7 +1086,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_normalized_min() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period base = Period.of(Integer.MIN_VALUE, -12, 0);
             base.normalized();
         });
@@ -1093,7 +1094,7 @@ public class TCKPeriod extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_normalized_max() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Period base = Period.of(Integer.MAX_VALUE, 12, 0);
             base.normalized();
         });
@@ -1134,25 +1135,25 @@ public class TCKPeriod extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_addTo")
     public void test_addTo(Period period, LocalDate baseDate, LocalDate expected) {
-        assertEquals(period.addTo(baseDate), expected);
+        ValueAssertions.assertValueEquals(period.addTo(baseDate), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_addTo")
     public void test_addTo_usingLocalDatePlus(Period period, LocalDate baseDate, LocalDate expected) {
-        assertEquals(baseDate.plus(period), expected);
+        ValueAssertions.assertValueEquals(baseDate.plus(period), expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_addTo_nullZero() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Period.ZERO.addTo(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_addTo_nullNonZero() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Period.ofDays(2).addTo(null);
         });
     }
@@ -1193,25 +1194,25 @@ public class TCKPeriod extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_subtractFrom")
     public void test_subtractFrom(Period period, LocalDate baseDate, LocalDate expected) {
-        assertEquals(period.subtractFrom(baseDate), expected);
+        ValueAssertions.assertValueEquals(period.subtractFrom(baseDate), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_subtractFrom")
     public void test_subtractFrom_usingLocalDateMinus(Period period, LocalDate baseDate, LocalDate expected) {
-        assertEquals(baseDate.minus(period), expected);
+        ValueAssertions.assertValueEquals(baseDate.minus(period), expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_subtractFrom_nullZero() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Period.ZERO.subtractFrom(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_subtractFrom_nullNonZero() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Period.ofDays(2).subtractFrom(null);
         });
     }
@@ -1223,10 +1224,10 @@ public class TCKPeriod extends AbstractTCKTest {
     public void test_Period_getUnits() {
         Period period = Period.of(2012, 1, 1);
         List<TemporalUnit> units = period.getUnits();
-        assertEquals(units.size(), 3, "Period.getUnits should return 3 units");
-        assertEquals(units.get(0), ChronoUnit.YEARS, "Period.getUnits contains ChronoUnit.YEARS");
-        assertEquals(units.get(1), ChronoUnit.MONTHS, "Period.getUnits contains ChronoUnit.MONTHS");
-        assertEquals(units.get(2), ChronoUnit.DAYS, "Period.getUnits contains ChronoUnit.DAYS");
+        ValueAssertions.assertValueEquals(units.size(), 3, "Period.getUnits should return 3 units");
+        ValueAssertions.assertValueEquals(units.get(0), ChronoUnit.YEARS, "Period.getUnits contains ChronoUnit.YEARS");
+        ValueAssertions.assertValueEquals(units.get(1), ChronoUnit.MONTHS, "Period.getUnits contains ChronoUnit.MONTHS");
+        ValueAssertions.assertValueEquals(units.get(2), ChronoUnit.DAYS, "Period.getUnits contains ChronoUnit.DAYS");
     }
 
 
@@ -1244,7 +1245,7 @@ public class TCKPeriod extends AbstractTCKTest {
     public void test_good_getUnit(long amount, TemporalUnit unit) {
         Period period = Period.of(2, 2, 2);
         long actual = period.get(unit);
-        assertEquals(actual, amount, "Value of unit: " + unit);
+        ValueAssertions.assertValueEquals(actual, amount, "Value of unit: " + unit);
     }
 
     
@@ -1262,7 +1263,7 @@ public class TCKPeriod extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_badTemporalUnit")
     public void test_bad_getUnit(TemporalUnit unit) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Period period = Period.of(2, 2, 2);
             period.get(unit);
         });
@@ -1273,41 +1274,41 @@ public class TCKPeriod extends AbstractTCKTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_equals() {
-        assertEquals(Period.of(1, 0, 0).equals(Period.ofYears(1)), true);
-        assertEquals(Period.of(0, 1, 0).equals(Period.ofMonths(1)), true);
-        assertEquals(Period.of(0, 0, 1).equals(Period.ofDays(1)), true);
-        assertEquals(Period.of(1, 2, 3).equals(Period.of(1, 2, 3)), true);
+        ValueAssertions.assertValueEquals(Period.of(1, 0, 0).equals(Period.ofYears(1)), true);
+        ValueAssertions.assertValueEquals(Period.of(0, 1, 0).equals(Period.ofMonths(1)), true);
+        ValueAssertions.assertValueEquals(Period.of(0, 0, 1).equals(Period.ofDays(1)), true);
+        ValueAssertions.assertValueEquals(Period.of(1, 2, 3).equals(Period.of(1, 2, 3)), true);
 
-        assertEquals(Period.ofYears(1).equals(Period.ofYears(1)), true);
-        assertEquals(Period.ofYears(1).equals(Period.ofYears(2)), false);
+        ValueAssertions.assertValueEquals(Period.ofYears(1).equals(Period.ofYears(1)), true);
+        ValueAssertions.assertValueEquals(Period.ofYears(1).equals(Period.ofYears(2)), false);
 
-        assertEquals(Period.ofMonths(1).equals(Period.ofMonths(1)), true);
-        assertEquals(Period.ofMonths(1).equals(Period.ofMonths(2)), false);
+        ValueAssertions.assertValueEquals(Period.ofMonths(1).equals(Period.ofMonths(1)), true);
+        ValueAssertions.assertValueEquals(Period.ofMonths(1).equals(Period.ofMonths(2)), false);
 
-        assertEquals(Period.ofDays(1).equals(Period.ofDays(1)), true);
-        assertEquals(Period.ofDays(1).equals(Period.ofDays(2)), false);
+        ValueAssertions.assertValueEquals(Period.ofDays(1).equals(Period.ofDays(1)), true);
+        ValueAssertions.assertValueEquals(Period.ofDays(1).equals(Period.ofDays(2)), false);
 
-        assertEquals(Period.of(1, 2, 3).equals(Period.of(0, 2, 3)), false);
-        assertEquals(Period.of(1, 2, 3).equals(Period.of(1, 0, 3)), false);
-        assertEquals(Period.of(1, 2, 3).equals(Period.of(1, 2, 0)), false);
+        ValueAssertions.assertValueEquals(Period.of(1, 2, 3).equals(Period.of(0, 2, 3)), false);
+        ValueAssertions.assertValueEquals(Period.of(1, 2, 3).equals(Period.of(1, 0, 3)), false);
+        ValueAssertions.assertValueEquals(Period.of(1, 2, 3).equals(Period.of(1, 2, 0)), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_self() {
         Period test = Period.of(1, 2, 3);
-        assertEquals(test.equals(test), true);
+        ValueAssertions.assertValueEquals(test.equals(test), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_null() {
         Period test = Period.of(1, 2, 3);
-        assertEquals(test.equals(null), false);
+        ValueAssertions.assertValueEquals(test.equals(null), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_otherClass() {
         Period test = Period.of(1, 2, 3);
-        assertEquals(test.equals(""), false);
+        ValueAssertions.assertValueEquals(test.equals(""), false);
     }
 
     //-----------------------------------------------------------------------
@@ -1317,8 +1318,8 @@ public class TCKPeriod extends AbstractTCKTest {
         Period test6 = Period.ofDays(6);
         Period test5M = Period.ofMonths(5);
         Period test5Y = Period.ofYears(5);
-        assertEquals(test5.hashCode() == test5.hashCode(), true);
-        assertEquals(test5.hashCode() == test6.hashCode(), false);
+        ValueAssertions.assertValueEquals(test5.hashCode() == test5.hashCode(), true);
+        ValueAssertions.assertValueEquals(test5.hashCode() == test6.hashCode(), false);
     }
 
     //-----------------------------------------------------------------------
@@ -1341,21 +1342,21 @@ public class TCKPeriod extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_toString")
     public void test_toString(Period input, String expected) {
-        assertEquals(input.toString(), expected);
+        ValueAssertions.assertValueEquals(input.toString(), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_toString")
     public void test_parse(Period test, String expected) {
-        assertEquals(Period.parse(expected), test);
+        ValueAssertions.assertValueEquals(Period.parse(expected), test);
     }
 
     //-----------------------------------------------------------------------
     private void assertPeriod(Period test, int y, int m, int d) {
-        assertEquals(test.getYears(), y, "years");
-        assertEquals(test.getMonths(), m, "months");
-        assertEquals(test.getDays(), d, "days");
-        assertEquals(test.toTotalMonths(), y * 12L + m, "totalMonths");
+        ValueAssertions.assertValueEquals(test.getYears(), y, "years");
+        ValueAssertions.assertValueEquals(test.getMonths(), m, "months");
+        ValueAssertions.assertValueEquals(test.getDays(), d, "days");
+        ValueAssertions.assertValueEquals(test.toTotalMonths(), y * 12L + m, "totalMonths");
     }
 
     private static Period pymd(int y, int m, int d) {

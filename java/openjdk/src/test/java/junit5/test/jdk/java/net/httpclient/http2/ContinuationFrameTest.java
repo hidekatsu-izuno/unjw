@@ -30,6 +30,8 @@
  * @run testng/othervm ContinuationFrameTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -65,8 +67,6 @@ import jdk.test.lib.net.SimpleSSLContext;
 
 import static java.lang.System.out;
 import static java.net.http.HttpClient.Version.HTTP_2;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ContinuationFrameTest {
@@ -186,17 +186,17 @@ public class ContinuationFrameTest {
 
             if(uri.contains("nobody")) {
                 out.println("Got response: " + resp);
-                assertTrue(resp.statusCode() == 204,
+                Assertions.assertTrue(resp.statusCode() == 204,
                     "Expected 204, got:" + resp.statusCode());
-                assertEquals(resp.version(), HTTP_2);
+                ValueAssertions.assertValueEquals(resp.version(), HTTP_2);
                 continue;
             }
             out.println("Got response: " + resp);
             out.println("Got body: " + resp.body());
-            assertTrue(resp.statusCode() == 200,
+            Assertions.assertTrue(resp.statusCode() == 200,
                        "Expected 200, got:" + resp.statusCode());
-            assertEquals(resp.body(), "Hello there!");
-            assertEquals(resp.version(), HTTP_2);
+            ValueAssertions.assertValueEquals(resp.body(), "Hello there!");
+            ValueAssertions.assertValueEquals(resp.version(), HTTP_2);
         }
     }
 

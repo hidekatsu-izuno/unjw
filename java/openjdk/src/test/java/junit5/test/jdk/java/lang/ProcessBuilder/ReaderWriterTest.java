@@ -21,12 +21,12 @@
  * questions.
  */
 
-import static org.testng.Assert.*;
-
-import org.testng.Assert;
 
 
 
+
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.test.lib.process.ProcessTools;
 
 import jdk.test.lib.hexdump.HexPrinter;
@@ -94,7 +94,7 @@ public class ReaderWriterTest {
             if (exitValue != 0)
                 System.out.println("exitValue: " + exitValue);
         } catch (InterruptedException ie) {
-            Assert.fail("waitFor interrupted");
+            Assertions.fail("waitFor interrupted");
         }
     }
 
@@ -138,7 +138,7 @@ public class ReaderWriterTest {
                 BufferedWriter wr = p.outputWriter();
                 wr.write("X");
                 wr.flush();
-                Assert.fail("writing to null stream should throw IOException");
+                Assertions.fail("writing to null stream should throw IOException");
             } catch (IOException ioe) {
                 // Normal, A Null output stream is closed when created.
             }
@@ -146,18 +146,18 @@ public class ReaderWriterTest {
             // InputReader should be empty; and at EOF
             BufferedReader inputReader = p.inputReader();
             int ch = inputReader.read();
-            Assert.assertEquals(ch, -1, "inputReader not at EOF: ch: " + (char)ch);
+            ValueAssertions.assertValueEquals(ch, -1, "inputReader not at EOF: ch: " + (char)ch);
 
             // InputReader should be empty; and at EOF
             BufferedReader errorReader = p.errorReader();
             ch = errorReader.read();
-            Assert.assertEquals(ch, -1, "errorReader not at EOF: ch: " + (char)ch);
+            ValueAssertions.assertValueEquals(ch, -1, "errorReader not at EOF: ch: " + (char)ch);
 
             try {
                 int exitValue = p.waitFor();
                 if (exitValue != 0) System.out.println("exitValue: " + exitValue);
             } catch (InterruptedException ie) {
-                Assert.fail("waitFor interrupted");
+                Assertions.fail("waitFor interrupted");
             }
         }
     }
@@ -226,19 +226,19 @@ public class ReaderWriterTest {
         Process p = pb.start();
         try {
             writeTestChars(p.outputWriter(null));
-            Assert.fail("Process.outputWriter(null) did not throw NPE");
+            Assertions.fail("Process.outputWriter(null) did not throw NPE");
         } catch (NullPointerException npe) {
             // expected, ignore
         }
         try {
             checkReader(p.inputReader(null), null, "Out");
-            Assert.fail("Process.inputReader(null) did not throw NPE");
+            Assertions.fail("Process.inputReader(null) did not throw NPE");
         } catch (NullPointerException npe) {
             // expected, ignore
         }
         try {
             checkReader(p.errorReader(null), null, "Err");
-            Assert.fail("Process.errorReader(null) did not throw NPE");
+            Assertions.fail("Process.errorReader(null) did not throw NPE");
         } catch (NullPointerException npe) {
             // expected, ignore
         }
@@ -274,7 +274,7 @@ public class ReaderWriterTest {
             var writer = p.outputWriter(cs);
             writer = p.outputWriter(cs);        // try again with same
             writer = p.outputWriter(otherCharset);  // this should throw
-            Assert.fail("Process.outputWriter(otherCharset) did not throw IllegalStateException");
+            Assertions.fail("Process.outputWriter(otherCharset) did not throw IllegalStateException");
         } catch (IllegalStateException ile) {
             // expected, ignore
             System.out.println(ile);
@@ -283,7 +283,7 @@ public class ReaderWriterTest {
             var reader = p.inputReader(cs);
             reader = p.inputReader(cs);             // try again with same
             reader = p.inputReader(otherCharset);   // this should throw
-            Assert.fail("Process.inputReader(otherCharset) did not throw IllegalStateException");
+            Assertions.fail("Process.inputReader(otherCharset) did not throw IllegalStateException");
         } catch (IllegalStateException ile) {
             // expected, ignore
             System.out.println(ile);
@@ -292,7 +292,7 @@ public class ReaderWriterTest {
             var reader = p.errorReader(cs);
             reader = p.errorReader(cs);             // try again with same
             reader = p.errorReader(otherCharset);   // this should throw
-            Assert.fail("Process.errorReader(otherCharset) did not throw IllegalStateException");
+            Assertions.fail("Process.errorReader(otherCharset) did not throw IllegalStateException");
         } catch (IllegalStateException ile) {
             // expected, ignore
             System.out.println(ile);
@@ -322,13 +322,13 @@ public class ReaderWriterTest {
             String reencoded = cs.decode(bb).toString();
             if (!firstline.equals(reencoded))
                 diffStrings(firstline, reencoded);
-            assertEquals(firstline, reencoded, label + " Test Chars");
+            ValueAssertions.assertValueEquals(firstline, reencoded, label + " Test Chars");
 
             bb = cs.encode(ROUND_TRIP_TESTCHARS);
             reencoded = cs.decode(bb).toString();
             if (!secondline.equals(reencoded))
                 diffStrings(secondline, reencoded);
-            assertEquals(secondline, reencoded, label + " Round Trip Test Chars");
+            ValueAssertions.assertValueEquals(secondline, reencoded, label + " Round Trip Test Chars");
         }
     }
 

@@ -23,7 +23,6 @@
 
 import org.jtregext.GuiTestListener;
 import com.sun.swingset3.demos.combobox.ComboBoxDemo;
-import static org.testng.AssertJUnit.*;
 import javax.swing.UIManager;
 
 import org.netbeans.jemmy.ClassReference;

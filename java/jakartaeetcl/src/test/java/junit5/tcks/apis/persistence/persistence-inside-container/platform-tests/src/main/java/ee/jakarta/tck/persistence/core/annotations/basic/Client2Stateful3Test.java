@@ -2,7 +2,6 @@ package ee.jakarta.tck.persistence.core.annotations.basic;
 
 import com.sun.ts.lib.harness.Fault;
 import com.sun.ts.lib.harness.SetupException;
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.common.base.ServiceEETest;
 import org.jboss.arquillian.container.test.api.Deployment;
@@ -35,11 +34,6 @@ import java.net.URL;
 public class Client2Stateful3Test extends ee.jakarta.tck.persistence.core.annotations.basic.Client2 {
     static final String VEHICLE_ARCHIVE = "jpa_core_annotations_basic_stateful3_vehicle";
 
-    public static void main(String[] args) {
-      Client2Stateful3Test theTests = new Client2Stateful3Test();
-      Status s = theTests.run(args, System.out, System.err);
-      s.exit();
-    }
 
         /**
         EE10 Deployment Descriptors:

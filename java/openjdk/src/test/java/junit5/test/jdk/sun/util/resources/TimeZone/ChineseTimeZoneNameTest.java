@@ -29,13 +29,13 @@
  * @run testng ChineseTimeZoneNameTest
  */
 
+import openjdk.ValueAssertions;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
-import static org.testng.Assert.assertEquals;
 
 
 
@@ -65,9 +65,9 @@ public class ChineseTimeZoneNameTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data")
     public void test_ChineseTimeZoneNames(Locale testLoc, Locale resourceLoc) {
-        assertEquals(DateTimeFormatter.ofPattern("z", testLoc).format(EPOCH_UTC),
+        ValueAssertions.assertValueEquals(DateTimeFormatter.ofPattern("z", testLoc).format(EPOCH_UTC),
                 DateTimeFormatter.ofPattern("z", resourceLoc).format(EPOCH_UTC));
-        assertEquals(DateTimeFormatter.ofPattern("zzzz", testLoc).format(EPOCH_UTC),
+        ValueAssertions.assertValueEquals(DateTimeFormatter.ofPattern("zzzz", testLoc).format(EPOCH_UTC),
                 DateTimeFormatter.ofPattern("zzzz", resourceLoc).format(EPOCH_UTC));
     }
 }

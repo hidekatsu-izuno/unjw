@@ -31,6 +31,7 @@
  *       ServerPushWithDiffTypes
  */
 
+import openjdk.ValueAssertions;
 import java.io.*;
 import java.net.*;
 import java.nio.ByteBuffer;
@@ -49,7 +50,6 @@ import jdk.httpclient.test.lib.http2.Http2Handler;
 
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
 
 public class ServerPushWithDiffTypes {
 
@@ -93,7 +93,7 @@ public class ServerPushWithDiffTypes {
             results.put(request, cf);
             cf.join();
 
-            assertEquals(results.size(), PUSH_PROMISES.size() + 1);
+            ValueAssertions.assertValueEquals(results.size(), PUSH_PROMISES.size() + 1);
 
             for (HttpRequest r : results.keySet()) {
                 URI u = r.uri();
@@ -116,7 +116,7 @@ public class ServerPushWithDiffTypes {
                 String expected = PUSH_PROMISES.get(r.uri().getPath());
                 if (expected == null)
                     expected = "the main response body";
-                assertEquals(result, expected);
+                ValueAssertions.assertValueEquals(result, expected);
             }
         } finally {
             server.stop();

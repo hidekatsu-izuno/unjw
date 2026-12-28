@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.security.MessageDigest;
@@ -39,7 +41,6 @@ import sun.security.util.ManifestDigester;
 
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -52,7 +53,8 @@ import static org.testng.Assert.*;
  * space different for oldStyle or digestWorkaround except for the blank line
  * at the end of the manifest file for digestWorkaround.
  */
-@org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
+@org.junit.jupiter.params.ParameterizedClass
+@org.junit.jupiter.params.provider.MethodSource("parameters")
 public class DigestInput {
 
     /**
@@ -108,16 +110,6 @@ public class DigestInput {
         return tests.toArray(new Object[tests.size()][]);
     }
 
-    @Factory(dataProvider = "parameters")
-    public static Object[] createTests(
-            String lineBreak, int additionalLineBreaks,
-            int numberOfSections, boolean hasOtherSection,
-            boolean oldStyle, boolean digestWorkaround) {
-        return new Object[] { new DigestInput(lineBreak,
-                additionalLineBreaks, numberOfSections, hasOtherSection,
-                oldStyle, digestWorkaround)
-        };
-    }
 
     final String lineBreak;
     final int additionalLineBreaks; // number of blank lines delimiting section
@@ -303,7 +295,7 @@ public class DigestInput {
         // attributes if not properly delimited with a blank line
         if (additionalLineBreaks == 0
                 && (numberOfSections > 0 || hasOtherSection)) {
-            assertNotEquals(digest, expectedDigest);
+            ValueAssertions.assertValueNotEquals(digest, expectedDigest);
             return;
         }
 
@@ -356,7 +348,7 @@ public class DigestInput {
                 // which would not match either because equal.
                 return;
             }
-            fail("failed also without digestWorkaound", e);
+            Assertions.fail("failed also without digestWorkaound", e);
         }
     }
 
@@ -368,7 +360,7 @@ public class DigestInput {
             if (actual[i] != expected[i]) {
                 firstDiffPos = Math.min(firstDiffPos, i);
                 verbose();
-                fail("found first difference in current test"
+                Assertions.fail("found first difference in current test"
                         + " at position " + i);
             }
         }
@@ -376,14 +368,14 @@ public class DigestInput {
             int diffPos = Math.min(actual.length, expected.length);
             firstDiffPos = Math.min(firstDiffPos, diffPos);
             verbose();
-            fail("found first difference in current test"
+            Assertions.fail("found first difference in current test"
                     + " at position " + diffPos + " after one digest end");
         }
-        assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
     }
 
     @org.junit.jupiter.api.AfterAll
-    public void reportFirstDiffPos() {
+    public static void reportFirstDiffPos() {
         System.err.println("found first difference in all tests"
                 + " at position " + firstDiffPos);
     }

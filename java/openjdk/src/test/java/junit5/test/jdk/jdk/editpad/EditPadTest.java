@@ -32,6 +32,8 @@
  * @run testng EditPadTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.awt.AWTException;
 import java.awt.Component;
 import java.awt.Container;
@@ -62,8 +64,6 @@ import javax.swing.SwingUtilities;
 
 
 import jdk.internal.editor.spi.BuildInEditorProvider;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -168,8 +168,8 @@ public class EditPadTest {
         Future<?> task = doActions(actions);
         builtInEdit(initialText, save::handle, error::handle);
         complete(task);
-        assertEquals(error.count, 0, "Error: " + error.text);
-        assertTrue(save.count != savedCount
+        ValueAssertions.assertValueEquals(error.count, 0, "Error: " + error.text);
+        Assertions.assertTrue(save.count != savedCount
                 || save.text == null
                     ? savedText != null
                     : savedText.equals(save.text),
@@ -256,7 +256,7 @@ public class EditPadTest {
         } catch (InvocationTargetException | InterruptedException e) {
             throw new RuntimeException(e);
         }
-        assertEquals(s[0], expected);
+        ValueAssertions.assertValueEquals(s[0], expected);
     }
 
     private void accept() {

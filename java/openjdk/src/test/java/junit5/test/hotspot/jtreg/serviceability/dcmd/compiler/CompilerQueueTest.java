@@ -38,12 +38,13 @@
  * @run testng/othervm -Xbootclasspath/a:. -XX:+UnlockDiagnosticVMOptions -Xint -XX:+WhiteBoxAPI CompilerQueueTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import compiler.testlibrary.CompilerUtils;
 import jdk.test.lib.process.OutputAnalyzer;
 import jdk.test.lib.dcmd.CommandExecutor;
 import jdk.test.lib.dcmd.JMXExecutor;
 
-import org.testng.Assert;
 import jdk.test.whitebox.WhiteBox;
 
 import java.lang.reflect.Executable;
@@ -104,7 +105,7 @@ public class CompilerQueueTest {
             boolean added = WB.enqueueMethodForCompilation(testcase.method, testcase.level);
             // Set results to false for those methods we must to find
             // We will also assert if we find any test method we don't expect
-            Assert.assertEquals(added, WB.isMethodQueuedForCompilation(testcase.method));
+            ValueAssertions.assertValueEquals(added, WB.isMethodQueuedForCompilation(testcase.method));
             testcase.check = false;
         }
 
@@ -119,7 +120,7 @@ public class CompilerQueueTest {
             if (str.contains("testcaseMethod")) {
                 for (TestCase testcase : testcases) {
                     if (str.contains(testcase.methodName)) {
-                        Assert.assertFalse(testcase.check, "Must not be found or already found.");
+                        Assertions.assertFalse(testcase.check, "Must not be found or already found.");
                         testcase.check = true;
                     }
                 }
@@ -130,7 +131,7 @@ public class CompilerQueueTest {
             if (!testcase.check) {
                 // If this method wasn't found it must have been removed by policy,
                 // verify that it is now removed from the queue
-                Assert.assertFalse(WB.isMethodQueuedForCompilation(testcase.method), "Must be found or not in queue");
+                Assertions.assertFalse(WB.isMethodQueuedForCompilation(testcase.method), "Must be found or not in queue");
             }
             // Otherwise all good.
         }

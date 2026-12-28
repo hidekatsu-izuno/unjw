@@ -24,6 +24,7 @@
 
 
 
+import openjdk.ValueAssertions;
 import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -32,7 +33,6 @@ import java.util.List;
 import java.util.function.LongFunction;
 import java.util.function.Function;
 
-import static org.testng.Assert.assertEquals;
 
 /**
  * @test
@@ -77,7 +77,7 @@ public class IntegralPrimitiveToString {
 
             String actual = toString.apply(value);
 
-            assertEquals(actual, expected, description + " conversion should be the same");
+            ValueAssertions.assertValueEquals(actual, expected, description + " conversion should be the same");
         }
     }
 

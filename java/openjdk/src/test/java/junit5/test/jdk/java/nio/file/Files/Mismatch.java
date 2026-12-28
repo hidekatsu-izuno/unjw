@@ -21,12 +21,13 @@
  * questions.
  */
 
-import org.testng.Assert;
 
 
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -293,7 +294,7 @@ public class Mismatch {
     @org.junit.jupiter.params.provider.MethodSource("getDataForMismatch")
     public void testMismatch(Path path, Path path2, long expected, String msg)
         throws IOException {
-        Assert.assertEquals(Files.mismatch(path, path2), expected, msg);
+        ValueAssertions.assertValueEquals(Files.mismatch(path, path2), expected, msg);
     }
 
     /**
@@ -314,9 +315,9 @@ public class Mismatch {
             Files.copy(path, copy, REPLACE_EXISTING);
 
             if (path2 == null) {
-                Assert.assertEquals(Files.mismatch(copy, path), expected, msg);
+                ValueAssertions.assertValueEquals(Files.mismatch(copy, path), expected, msg);
             } else {
-                Assert.assertEquals(Files.mismatch(copy, path2), expected, msg);
+                ValueAssertions.assertValueEquals(Files.mismatch(copy, path2), expected, msg);
             }
         }
     }
@@ -330,7 +331,7 @@ public class Mismatch {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getDataForNull")
     public void testMismatchNull(Path path, Path path2) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             long result = Files.mismatch(path, path2);
         });
     }
@@ -344,7 +345,7 @@ public class Mismatch {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getDataForFileNotExist")
     public void testMismatchNotExist(Path path, Path path2) throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             long result = Files.mismatch(path, path2);
         });
     }

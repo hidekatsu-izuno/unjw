@@ -28,6 +28,8 @@
  * @summary Ensure overrides of in-place operations in Maps behave well with lots of collisions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -41,10 +43,6 @@ import java.util.function.Supplier;
 
 
 
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNull;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class InPlaceOpsCollisions extends MapWithCollisionsProviders {
@@ -60,24 +58,24 @@ public class InPlaceOpsCollisions extends MapWithCollisionsProviders {
             retVal = map.putIfAbsent(keys[i], val);
             if (i % 2 == 0) { // even: not absent, not put
 
-                assertEquals(retVal, keys[i],
+                ValueAssertions.assertValueEquals(retVal, keys[i],
                         String.format("putIfAbsent: (%s[%d]) retVal", desc, i));
-                assertEquals(keys[i], map.get(keys[i]),
+                ValueAssertions.assertValueEquals(keys[i], map.get(keys[i]),
                         String.format("putIfAbsent: get(%s[%d])", desc, i));
-                assertTrue(map.containsValue(keys[i]),
+                Assertions.assertTrue(map.containsValue(keys[i]),
                         String.format("putIfAbsent: containsValue(%s[%d])", desc, i));
             } else { // odd: absent, was put
-                assertNull(retVal,
+                Assertions.assertNull(retVal,
                         String.format("putIfAbsent: (%s[%d]) retVal", desc, i));
-                assertEquals(val, map.get(keys[i]),
+                ValueAssertions.assertValueEquals(val, map.get(keys[i]),
                         String.format("putIfAbsent: get(%s[%d])", desc, i));
-                assertFalse(map.containsValue(keys[i]),
+                Assertions.assertFalse(map.containsValue(keys[i]),
                         String.format("putIfAbsent: !containsValue(%s[%d])", desc, i));
             }
-            assertTrue(map.containsKey(keys[i]),
+            Assertions.assertTrue(map.containsKey(keys[i]),
                     String.format("insertion: containsKey(%s[%d])", desc, i));
         }
-        assertEquals(map.size(), keys.length,
+        ValueAssertions.assertValueEquals(map.size(), keys.length,
                 String.format("map expected size m%d != k%d", map.size(), keys.length));
     }
 
@@ -86,13 +84,13 @@ public class InPlaceOpsCollisions extends MapWithCollisionsProviders {
     void testPutIfAbsentOverwriteNull(String desc, Supplier<Map<Object, Object>> ms) {
         Map<Object, Object> map = ms.get();
         map.put("key", null);
-        assertEquals(map.size(), 1, desc + ": size != 1");
-        assertTrue(map.containsKey("key"), desc + ": does not have key");
-        assertNull(map.get("key"), desc + ": value is not null");
+        ValueAssertions.assertValueEquals(map.size(), 1, desc + ": size != 1");
+        Assertions.assertTrue(map.containsKey("key"), desc + ": does not have key");
+        Assertions.assertNull(map.get("key"), desc + ": value is not null");
         map.putIfAbsent("key", "value"); // must rewrite
-        assertEquals(map.size(), 1, desc + ": size != 1");
-        assertTrue(map.containsKey("key"), desc + ": does not have key");
-        assertEquals(map.get("key"), "value", desc + ": value is not 'value'");
+        ValueAssertions.assertValueEquals(map.size(), 1, desc + ": size != 1");
+        Assertions.assertTrue(map.containsKey("key"), desc + ": does not have key");
+        ValueAssertions.assertValueEquals(map.get("key"), "value", desc + ": value is not 'value'");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -106,27 +104,27 @@ public class InPlaceOpsCollisions extends MapWithCollisionsProviders {
         for (int i = 0; i < keys.length; i++) {
             removed = map.remove(keys[i], keys[i]);
             if (i % 2 == 0) { // even: original mapping, should be removed
-                assertTrue(removed,
+                Assertions.assertTrue(removed,
                         String.format("removeMapping: retVal(%s[%d])", desc, i));
-                assertNull(map.get(keys[i]),
+                Assertions.assertNull(map.get(keys[i]),
                         String.format("removeMapping: get(%s[%d])", desc, i));
-                assertFalse(map.containsKey(keys[i]),
+                Assertions.assertFalse(map.containsKey(keys[i]),
                         String.format("removeMapping: !containsKey(%s[%d])", desc, i));
-                assertFalse(map.containsValue(keys[i]),
+                Assertions.assertFalse(map.containsValue(keys[i]),
                         String.format("removeMapping: !containsValue(%s[%d])", desc, i));
                 removes++;
             } else { // odd: new mapping, not removed
-                assertFalse(removed,
+                Assertions.assertFalse(removed,
                         String.format("removeMapping: retVal(%s[%d])", desc, i));
-                assertEquals(val, map.get(keys[i]),
+                ValueAssertions.assertValueEquals(val, map.get(keys[i]),
                         String.format("removeMapping: get(%s[%d])", desc, i));
-                assertTrue(map.containsKey(keys[i]),
+                Assertions.assertTrue(map.containsKey(keys[i]),
                         String.format("removeMapping: containsKey(%s[%d])", desc, i));
-                assertTrue(map.containsValue(val),
+                Assertions.assertTrue(map.containsValue(val),
                         String.format("removeMapping: containsValue(%s[%d])", desc, i));
             }
         }
-        assertEquals(map.size(), keys.length - removes,
+        ValueAssertions.assertValueEquals(map.size(), keys.length - removes,
                 String.format("map expected size m%d != k%d", map.size(), keys.length - removes));
     }
 
@@ -144,22 +142,22 @@ public class InPlaceOpsCollisions extends MapWithCollisionsProviders {
         for (int i = 0; i < keys.length; i++) {
             replaced = map.replace(keys[i], val, keys[i]);
             if (i % 2 == 0) { // even: original mapping, should not be replaced
-                assertFalse(replaced,
+                Assertions.assertFalse(replaced,
                         String.format("replaceOldValue: retVal(%s[%d])", desc, i));
             } else { // odd: new mapping, should be replaced
-                assertTrue(replaced,
+                Assertions.assertTrue(replaced,
                         String.format("replaceOldValue: get(%s[%d])", desc, i));
             }
-            assertEquals(keys[i], map.get(keys[i]),
+            ValueAssertions.assertValueEquals(keys[i], map.get(keys[i]),
                     String.format("replaceOldValue: get(%s[%d])", desc, i));
-            assertTrue(map.containsKey(keys[i]),
+            Assertions.assertTrue(map.containsKey(keys[i]),
                     String.format("replaceOldValue: containsKey(%s[%d])", desc, i));
-            assertTrue(map.containsValue(keys[i]),
+            Assertions.assertTrue(map.containsValue(keys[i]),
                     String.format("replaceOldValue: containsValue(%s[%d])", desc, i));
         }
-        assertFalse(map.containsValue(val),
+        Assertions.assertFalse(map.containsValue(val),
                 String.format("replaceOldValue: !containsValue(%s[%s])", desc, val));
-        assertEquals(map.size(), keys.length,
+        ValueAssertions.assertValueEquals(map.size(), keys.length,
                 String.format("map expected size m%d != k%d", map.size(), keys.length));
     }
 
@@ -178,29 +176,29 @@ public class InPlaceOpsCollisions extends MapWithCollisionsProviders {
         for (int i = 0; i < keys.length; i++) {
             Object retVal = map.replace(keys[i], val);
             if (i % 2 == 0) { // even: still in map, should be replaced
-                assertEquals(retVal, keys[i],
+                ValueAssertions.assertValueEquals(retVal, keys[i],
                         String.format("replaceIfMapped: retVal(%s[%d])", desc, i));
-                assertEquals(val, map.get(keys[i]),
+                ValueAssertions.assertValueEquals(val, map.get(keys[i]),
                         String.format("replaceIfMapped: get(%s[%d])", desc, i));
-                assertTrue(map.containsKey(keys[i]),
+                Assertions.assertTrue(map.containsKey(keys[i]),
                         String.format("replaceIfMapped: containsKey(%s[%d])", desc, i));
                 expectedSize1++;
             } else { // odd: was removed, should not be replaced
-                assertNull(retVal,
+                Assertions.assertNull(retVal,
                         String.format("replaceIfMapped: retVal(%s[%d])", desc, i));
-                assertNull(map.get(keys[i]),
+                Assertions.assertNull(map.get(keys[i]),
                         String.format("replaceIfMapped: get(%s[%d])", desc, i));
-                assertFalse(map.containsKey(keys[i]),
+                Assertions.assertFalse(map.containsKey(keys[i]),
                         String.format("replaceIfMapped: containsKey(%s[%d])", desc, i));
             }
-            assertFalse(map.containsValue(keys[i]),
+            Assertions.assertFalse(map.containsValue(keys[i]),
                     String.format("replaceIfMapped: !containsValue(%s[%d])", desc, i));
         }
-        assertTrue(map.containsValue(val),
+        Assertions.assertTrue(map.containsValue(val),
                 String.format("replaceIfMapped: containsValue(%s[%s])", desc, val));
-        assertEquals(map.size(), expectedSize1,
+        ValueAssertions.assertValueEquals(map.size(), expectedSize1,
                 String.format("map expected size#1 m%d != k%d", map.size(), expectedSize1));
-        assertEquals(map.size(), expectedSize2,
+        ValueAssertions.assertValueEquals(map.size(), expectedSize2,
                 String.format("map expected size#2 m%d != k%d", map.size(), expectedSize2));
 
     }
@@ -217,24 +215,24 @@ public class InPlaceOpsCollisions extends MapWithCollisionsProviders {
         for (int i = 0; i < keys.length; i++) {
             retVal = map.computeIfAbsent(keys[i], mappingFunction);
             if (i % 3 != 2) { // key present, not computed
-                assertEquals(retVal, keys[i],
+                ValueAssertions.assertValueEquals(retVal, keys[i],
                         String.format("computeIfAbsent: (%s[%d]) retVal", desc, i));
-                assertEquals(keys[i], map.get(keys[i]),
+                ValueAssertions.assertValueEquals(keys[i], map.get(keys[i]),
                         String.format("computeIfAbsent: get(%s[%d])", desc, i));
-                assertTrue(map.containsValue(keys[i]),
+                Assertions.assertTrue(map.containsValue(keys[i]),
                         String.format("computeIfAbsent: containsValue(%s[%d])", desc, i));
-                assertTrue(map.containsKey(keys[i]),
+                Assertions.assertTrue(map.containsKey(keys[i]),
                         String.format("insertion: containsKey(%s[%d])", desc, i));
                 expectedSize++;
             } else { // key absent, computed unless function return null
-                assertEquals(retVal, expectedVal,
+                ValueAssertions.assertValueEquals(retVal, expectedVal,
                         String.format("computeIfAbsent: (%s[%d]) retVal", desc, i));
-                assertEquals(expectedVal, map.get(keys[i]),
+                ValueAssertions.assertValueEquals(expectedVal, map.get(keys[i]),
                         String.format("computeIfAbsent: get(%s[%d])", desc, i));
-                assertFalse(map.containsValue(keys[i]),
+                Assertions.assertFalse(map.containsValue(keys[i]),
                         String.format("computeIfAbsent: !containsValue(%s[%d])", desc, i));
                 // mapping should not be added if function returns null
-                assertTrue(map.containsKey(keys[i]) != (expectedVal == null),
+                Assertions.assertTrue(map.containsKey(keys[i]) != (expectedVal == null),
                         String.format("insertion: containsKey(%s[%d])", desc, i));
                 if (expectedVal != null) {
                     expectedSize++;
@@ -242,10 +240,10 @@ public class InPlaceOpsCollisions extends MapWithCollisionsProviders {
             }
         }
         if (expectedVal != null) {
-            assertTrue(map.containsValue(expectedVal),
+            Assertions.assertTrue(map.containsValue(expectedVal),
                     String.format("computeIfAbsent: containsValue(%s[%s])", desc, expectedVal));
         }
-        assertEquals(map.size(), expectedSize,
+        ValueAssertions.assertValueEquals(map.size(), expectedSize,
                 String.format("map expected size m%d != k%d", map.size(), expectedSize));
     }
 
@@ -270,14 +268,14 @@ public class InPlaceOpsCollisions extends MapWithCollisionsProviders {
     void testComputeIfAbsentOverwriteNull(String desc, Supplier<Map<Object, Object>> ms) {
         Map<Object, Object> map = ms.get();
         map.put("key", null);
-        assertEquals(map.size(), 1, desc + ": size != 1");
-        assertTrue(map.containsKey("key"), desc + ": does not have key");
-        assertNull(map.get("key"), desc + ": value is not null");
+        ValueAssertions.assertValueEquals(map.size(), 1, desc + ": size != 1");
+        Assertions.assertTrue(map.containsKey("key"), desc + ": does not have key");
+        Assertions.assertNull(map.get("key"), desc + ": value is not null");
         Object result = map.computeIfAbsent("key", k -> "value"); // must rewrite
-        assertEquals(result, "value", desc + ": computeIfAbsent result is not 'value'");
-        assertEquals(map.size(), 1, desc + ": size != 1");
-        assertTrue(map.containsKey("key"), desc + ": does not have key");
-        assertEquals(map.get("key"), "value", desc + ": value is not 'value'");
+        ValueAssertions.assertValueEquals(result, "value", desc + ": computeIfAbsent result is not 'value'");
+        ValueAssertions.assertValueEquals(map.size(), 1, desc + ": size != 1");
+        Assertions.assertTrue(map.containsKey("key"), desc + ": does not have key");
+        ValueAssertions.assertValueEquals(map.get("key"), "value", desc + ": value is not 'value'");
     }
 
     private static <T> void testComputeIfPresent(Map<T, T> map, String desc, T[] keys,
@@ -294,30 +292,30 @@ public class InPlaceOpsCollisions extends MapWithCollisionsProviders {
             T retVal = map.computeIfPresent(keys[i], mappingFunction);
             if (i % 3 != 2) { // key present
                 if (funcResult == null) { // was removed
-                    assertFalse(map.containsKey(keys[i]),
+                    Assertions.assertFalse(map.containsKey(keys[i]),
                             String.format("replaceIfMapped: containsKey(%s[%d])", desc, i));
                 } else { // value was replaced
-                    assertTrue(map.containsKey(keys[i]),
+                    Assertions.assertTrue(map.containsKey(keys[i]),
                             String.format("replaceIfMapped: containsKey(%s[%d])", desc, i));
                     expectedSize1++;
                 }
-                assertEquals(retVal, funcResult,
+                ValueAssertions.assertValueEquals(retVal, funcResult,
                         String.format("computeIfPresent: retVal(%s[%s])", desc, i));
-                assertEquals(funcResult, map.get(keys[i]),
+                ValueAssertions.assertValueEquals(funcResult, map.get(keys[i]),
                         String.format("replaceIfMapped: get(%s[%d])", desc, i));
 
             } else { // odd: was removed, should not be replaced
-                assertNull(retVal,
+                Assertions.assertNull(retVal,
                         String.format("replaceIfMapped: retVal(%s[%d])", desc, i));
-                assertNull(map.get(keys[i]),
+                Assertions.assertNull(map.get(keys[i]),
                         String.format("replaceIfMapped: get(%s[%d])", desc, i));
-                assertFalse(map.containsKey(keys[i]),
+                Assertions.assertFalse(map.containsKey(keys[i]),
                         String.format("replaceIfMapped: containsKey(%s[%d])", desc, i));
             }
-            assertFalse(map.containsValue(keys[i]),
+            Assertions.assertFalse(map.containsValue(keys[i]),
                     String.format("replaceIfMapped: !containsValue(%s[%d])", desc, i));
         }
-        assertEquals(map.size(), expectedSize1,
+        ValueAssertions.assertValueEquals(map.size(), expectedSize1,
                 String.format("map expected size#1 m%d != k%d", map.size(), expectedSize1));
     }
 
@@ -356,24 +354,24 @@ public class InPlaceOpsCollisions extends MapWithCollisionsProviders {
         for (int i = 1; i < keys.length; i++) {
             IntKey retVal = map.compute(keys[i], mappingFunction);
             if (i % 3 != 2) { // key present, should be mapped to k-1
-                assertEquals(retVal, keys[i - 1],
+                ValueAssertions.assertValueEquals(retVal, keys[i - 1],
                         String.format("compute: retVal(%s[%d])", desc, i));
-                assertEquals(keys[i - 1], map.get(keys[i]),
+                ValueAssertions.assertValueEquals(keys[i - 1], map.get(keys[i]),
                         String.format("compute: get(%s[%d])", desc, i));
             } else { // odd: was removed, should be replaced with EXTRA
-                assertEquals(retVal, val,
+                ValueAssertions.assertValueEquals(retVal, val,
                         String.format("compute: retVal(%s[%d])", desc, i));
-                assertEquals(val, map.get(keys[i]),
+                ValueAssertions.assertValueEquals(val, map.get(keys[i]),
                         String.format("compute: get(%s[%d])", desc, i));
             }
-            assertTrue(map.containsKey(keys[i]),
+            Assertions.assertTrue(map.containsKey(keys[i]),
                     String.format("compute: containsKey(%s[%d])", desc, i));
         }
-        assertEquals(map.size(), keys.length,
+        ValueAssertions.assertValueEquals(map.size(), keys.length,
                 String.format("map expected size#1 m%d != k%d", map.size(), keys.length));
-        assertTrue(map.containsValue(val),
+        Assertions.assertTrue(map.containsValue(val),
                 String.format("compute: containsValue(%s[%s])", desc, val));
-        assertFalse(map.containsValue(null),
+        Assertions.assertFalse(map.containsValue(null),
                 String.format("compute: !containsValue(%s,[null])", desc));
     }
 
@@ -400,27 +398,27 @@ public class InPlaceOpsCollisions extends MapWithCollisionsProviders {
         for (int i = 0; i < keys.length; i++) {
             Object retVal = map.compute(keys[i], mappingFunction);
             if (i % 3 != 2) { // key present, func returned null, should be absent from map
-                assertNull(retVal,
+                Assertions.assertNull(retVal,
                         String.format("compute: retVal(%s[%d])", desc, i));
-                assertNull(map.get(keys[i]),
+                Assertions.assertNull(map.get(keys[i]),
                         String.format("compute: get(%s[%d])", desc, i));
-                assertFalse(map.containsKey(keys[i]),
+                Assertions.assertFalse(map.containsKey(keys[i]),
                         String.format("compute: containsKey(%s[%d])", desc, i));
-                assertFalse(map.containsValue(keys[i]),
+                Assertions.assertFalse(map.containsValue(keys[i]),
                         String.format("compute: containsValue(%s[%s])", desc, i));
             } else { // odd: was removed, should now be mapped to EXTRA
-                assertEquals(retVal, val,
+                ValueAssertions.assertValueEquals(retVal, val,
                         String.format("compute: retVal(%s[%d])", desc, i));
-                assertEquals(val, map.get(keys[i]),
+                ValueAssertions.assertValueEquals(val, map.get(keys[i]),
                         String.format("compute: get(%s[%d])", desc, i));
-                assertTrue(map.containsKey(keys[i]),
+                Assertions.assertTrue(map.containsKey(keys[i]),
                         String.format("compute: containsKey(%s[%d])", desc, i));
                 expectedSize++;
             }
         }
-        assertTrue(map.containsValue(val),
+        Assertions.assertTrue(map.containsValue(val),
                 String.format("compute: containsValue(%s[%s])", desc, val));
-        assertEquals(map.size(), expectedSize,
+        ValueAssertions.assertValueEquals(map.size(), expectedSize,
                 String.format("map expected size#1 m%d != k%d", map.size(), expectedSize));
     }
 
@@ -440,25 +438,25 @@ public class InPlaceOpsCollisions extends MapWithCollisionsProviders {
         for (int i = 1; i < keys.length; i++) {
             IntKey retVal = map.merge(keys[i], val, mappingFunction);
             if (i % 3 != 2) { // key present, should be mapped to k-1
-                assertEquals(retVal, keys[i - 1],
+                ValueAssertions.assertValueEquals(retVal, keys[i - 1],
                         String.format("compute: retVal(%s[%d])", desc, i));
-                assertEquals(keys[i - 1], map.get(keys[i]),
+                ValueAssertions.assertValueEquals(keys[i - 1], map.get(keys[i]),
                         String.format("compute: get(%s[%d])", desc, i));
             } else { // odd: was removed, should be replaced with EXTRA
-                assertEquals(retVal, val,
+                ValueAssertions.assertValueEquals(retVal, val,
                         String.format("compute: retVal(%s[%d])", desc, i));
-                assertEquals(val, map.get(keys[i]),
+                ValueAssertions.assertValueEquals(val, map.get(keys[i]),
                         String.format("compute: get(%s[%d])", desc, i));
             }
-            assertTrue(map.containsKey(keys[i]),
+            Assertions.assertTrue(map.containsKey(keys[i]),
                     String.format("compute: containsKey(%s[%d])", desc, i));
         }
 
-        assertEquals(map.size(), keys.length,
+        ValueAssertions.assertValueEquals(map.size(), keys.length,
                 String.format("map expected size#1 m%d != k%d", map.size(), keys.length));
-        assertTrue(map.containsValue(val),
+        Assertions.assertTrue(map.containsValue(val),
                 String.format("compute: containsValue(%s[%s])", desc, val));
-        assertFalse(map.containsValue(null),
+        Assertions.assertFalse(map.containsValue(null),
                 String.format("compute: !containsValue(%s,[null])", desc));
     }
 
@@ -477,27 +475,27 @@ public class InPlaceOpsCollisions extends MapWithCollisionsProviders {
         for (int i = 0; i < keys.length; i++) {
             Object retVal = map.merge(keys[i], val, mappingFunction);
             if (i % 3 != 2) { // key present, func returned null, should be absent from map
-                assertNull(retVal,
+                Assertions.assertNull(retVal,
                         String.format("compute: retVal(%s[%d])", desc, i));
-                assertNull(map.get(keys[i]),
+                Assertions.assertNull(map.get(keys[i]),
                         String.format("compute: get(%s[%d])", desc, i));
-                assertFalse(map.containsKey(keys[i]),
+                Assertions.assertFalse(map.containsKey(keys[i]),
                         String.format("compute: containsKey(%s[%d])", desc, i));
             } else { // odd: was removed, should now be mapped to EXTRA
-                assertEquals(retVal, val,
+                ValueAssertions.assertValueEquals(retVal, val,
                         String.format("compute: retVal(%s[%d])", desc, i));
-                assertEquals(val, map.get(keys[i]),
+                ValueAssertions.assertValueEquals(val, map.get(keys[i]),
                         String.format("compute: get(%s[%d])", desc, i));
-                assertTrue(map.containsKey(keys[i]),
+                Assertions.assertTrue(map.containsKey(keys[i]),
                         String.format("compute: containsKey(%s[%d])", desc, i));
                 expectedSize++;
             }
-            assertFalse(map.containsValue(keys[i]),
+            Assertions.assertFalse(map.containsValue(keys[i]),
                     String.format("compute: containsValue(%s[%s])", desc, i));
         }
-        assertTrue(map.containsValue(val),
+        Assertions.assertTrue(map.containsValue(val),
                 String.format("compute: containsValue(%s[%s])", desc, val));
-        assertEquals(map.size(), expectedSize,
+        ValueAssertions.assertValueEquals(map.size(), expectedSize,
                 String.format("map expected size#1 m%d != k%d", map.size(), expectedSize));
     }
 
@@ -512,7 +510,7 @@ public class InPlaceOpsCollisions extends MapWithCollisionsProviders {
                 removes++;
             }
         }
-        assertEquals(map.size(), keys.length - removes,
+        ValueAssertions.assertValueEquals(map.size(), keys.length - removes,
                 String.format("map expected size m%d != k%d", map.size(), keys.length - removes));
     }
 
@@ -531,7 +529,7 @@ public class InPlaceOpsCollisions extends MapWithCollisionsProviders {
                 removes++;
             }
         }
-        assertEquals(map.size(), keys.length - removes,
+        ValueAssertions.assertValueEquals(map.size(), keys.length - removes,
                 String.format("map expected size m%d != k%d", map.size(), keys.length - removes));
     }
 

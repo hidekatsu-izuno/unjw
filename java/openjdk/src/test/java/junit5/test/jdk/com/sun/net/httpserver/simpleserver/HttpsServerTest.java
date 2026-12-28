@@ -29,6 +29,8 @@
  * @run testng/othervm HttpsServerTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -55,9 +57,6 @@ import jdk.test.lib.net.URIBuilder;
 
 
 import static java.net.http.HttpClient.Builder.NO_PROXY;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertThrows;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class HttpsServerTest {
@@ -84,25 +83,25 @@ public class HttpsServerTest {
 
     @org.junit.jupiter.api.Test
     public void testNull() {
-        assertThrows(NPE, () -> HttpsServer.create(null, 0, null, new Handler()));
-        assertThrows(NPE, () -> HttpsServer.create(null, 0, "/", null));
-        assertThrows(NPE, () -> HttpsServer.create(null, 0, "/", new Handler(), (Filter)null));
-        assertThrows(NPE, () -> HttpsServer.create(null, 0, "/", new Handler(), new Filter[]{null}));
+        Assertions.assertThrows(NPE, () -> HttpsServer.create(null, 0, null, new Handler()));
+        Assertions.assertThrows(NPE, () -> HttpsServer.create(null, 0, "/", null));
+        Assertions.assertThrows(NPE, () -> HttpsServer.create(null, 0, "/", new Handler(), (Filter)null));
+        Assertions.assertThrows(NPE, () -> HttpsServer.create(null, 0, "/", new Handler(), new Filter[]{null}));
     }
 
     @org.junit.jupiter.api.Test
     public void testCreate() throws IOException {
-        assertNull(HttpsServer.create().getAddress());
+        Assertions.assertNull(HttpsServer.create().getAddress());
 
         final var s1 = HttpsServer.create(null, 0);
-        assertNull(s1.getAddress());
+        Assertions.assertNull(s1.getAddress());
         s1.bind((LOOPBACK_ADDR), 0);
-        assertEquals(s1.getAddress().getAddress(), LOOPBACK_ADDR.getAddress());
+        ValueAssertions.assertValueEquals(s1.getAddress().getAddress(), LOOPBACK_ADDR.getAddress());
 
         final var s2 = HttpsServer.create(null, 0, "/foo/", new Handler());
-        assertNull(s2.getAddress());
+        Assertions.assertNull(s2.getAddress());
         s2.bind(LOOPBACK_ADDR, 0);
-        assertEquals(s2.getAddress().getAddress(), LOOPBACK_ADDR.getAddress());
+        ValueAssertions.assertValueEquals(s2.getAddress().getAddress(), LOOPBACK_ADDR.getAddress());
         s2.removeContext("/foo/");  // throws if context doesn't exist
     }
 
@@ -119,11 +118,11 @@ public class HttpsServerTest {
                     .build();
             var request = HttpRequest.newBuilder(uri(server, "/test")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.body(), "hello world");
-            assertEquals(response.headers().firstValue("content-length").get(),
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.body(), "hello world");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(),
                     Integer.toString("hello world".length()));
-            assertEquals(response.statusCode(), filter.responseCode.get().intValue());
+            ValueAssertions.assertValueEquals(response.statusCode(), filter.responseCode.get().intValue());
         } finally {
             server.stop(0);
         }

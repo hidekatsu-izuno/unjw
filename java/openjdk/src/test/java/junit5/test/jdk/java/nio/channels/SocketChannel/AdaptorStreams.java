@@ -27,6 +27,8 @@
  * @summary Exercise socket adaptor input/output streams
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
@@ -45,7 +47,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
 
-import static org.testng.Assert.*;
 
 
 public class AdaptorStreams {
@@ -58,7 +59,7 @@ public class AdaptorStreams {
         withConnection((sc, peer) -> {
             peer.getOutputStream().write(99);
             int n = sc.socket().getInputStream().read();
-            assertEquals(n, 99);
+            ValueAssertions.assertValueEquals(n, 99);
         });
     }
 
@@ -70,7 +71,7 @@ public class AdaptorStreams {
         withConnection((sc, peer) -> {
             scheduleWrite(peer.getOutputStream(), 99, 1000);
             int n = sc.socket().getInputStream().read();
-            assertEquals(n, 99);
+            ValueAssertions.assertValueEquals(n, 99);
         });
     }
 
@@ -82,7 +83,7 @@ public class AdaptorStreams {
         withConnection((sc, peer) -> {
             peer.close();
             int n = sc.socket().getInputStream().read();
-            assertEquals(n, -1);
+            ValueAssertions.assertValueEquals(n, -1);
         });
     }
 
@@ -94,7 +95,7 @@ public class AdaptorStreams {
         withConnection((sc, peer) -> {
             scheduleClose(peer, 1000);
             int n = sc.socket().getInputStream().read();
-            assertEquals(n, -1);
+            ValueAssertions.assertValueEquals(n, -1);
         });
     }
 
@@ -106,7 +107,7 @@ public class AdaptorStreams {
         withConnection((sc, peer) -> {
             scheduleClose(sc, 2000);
             InputStream in = sc.socket().getInputStream();
-            expectThrows(IOException.class, () -> in.read());
+            Assertions.assertThrows(IOException.class, () -> in.read());
         });
     }
 
@@ -120,11 +121,11 @@ public class AdaptorStreams {
             Thread.currentThread().interrupt();
             try {
                 InputStream in = s.getInputStream();
-                expectThrows(IOException.class, () -> in.read());
+                Assertions.assertThrows(IOException.class, () -> in.read());
             } finally {
                 Thread.interrupted();  // clear interrupt
             }
-            assertTrue(s.isClosed());
+            Assertions.assertTrue(s.isClosed());
         });
     }
 
@@ -138,12 +139,12 @@ public class AdaptorStreams {
             Socket s = sc.socket();
             try {
                 InputStream in = s.getInputStream();
-                expectThrows(IOException.class, () -> in.read());
+                Assertions.assertThrows(IOException.class, () -> in.read());
             } finally {
                 interrupter.cancel(true);
                 Thread.interrupted();  // clear interrupt
             }
-            assertTrue(s.isClosed());
+            Assertions.assertTrue(s.isClosed());
         });
     }
 
@@ -155,7 +156,7 @@ public class AdaptorStreams {
         withConnection((sc, peer) -> {
             sc.configureBlocking(false);
             InputStream in = sc.socket().getInputStream();
-            expectThrows(IllegalBlockingModeException.class, () -> in.read());
+            Assertions.assertThrows(IllegalBlockingModeException.class, () -> in.read());
         });
     }
 
@@ -169,7 +170,7 @@ public class AdaptorStreams {
             Socket s = sc.socket();
             s.setSoTimeout(60_000);
             int n = s.getInputStream().read();
-            assertEquals(n, 99);
+            ValueAssertions.assertValueEquals(n, 99);
         });
     }
 
@@ -183,7 +184,7 @@ public class AdaptorStreams {
             Socket s = sc.socket();
             s.setSoTimeout(60_000);
             int n = s.getInputStream().read();
-            assertEquals(n, 99);
+            ValueAssertions.assertValueEquals(n, 99);
         });
     }
 
@@ -196,7 +197,7 @@ public class AdaptorStreams {
             Socket s = sc.socket();
             s.setSoTimeout(500);
             InputStream in = s.getInputStream();
-            expectThrows(SocketTimeoutException.class, () -> in.read());
+            Assertions.assertThrows(SocketTimeoutException.class, () -> in.read());
         });
     }
 
@@ -210,7 +211,7 @@ public class AdaptorStreams {
             Socket s = sc.socket();
             s.setSoTimeout(60_000);
             InputStream in = s.getInputStream();
-            expectThrows(IOException.class, () -> in.read());
+            Assertions.assertThrows(IOException.class, () -> in.read());
         });
     }
 
@@ -225,11 +226,11 @@ public class AdaptorStreams {
             try {
                 s.setSoTimeout(60_000);
                 InputStream in = s.getInputStream();
-                expectThrows(IOException.class, () -> in.read());
+                Assertions.assertThrows(IOException.class, () -> in.read());
             } finally {
                 Thread.interrupted();  // clear interrupt
             }
-            assertTrue(s.isClosed());
+            Assertions.assertTrue(s.isClosed());
         });
     }
 
@@ -244,13 +245,13 @@ public class AdaptorStreams {
             try {
                 s.setSoTimeout(60_000);
                 InputStream in = s.getInputStream();
-                expectThrows(IOException.class, () -> in.read());
-                assertTrue(s.isClosed());
+                Assertions.assertThrows(IOException.class, () -> in.read());
+                Assertions.assertTrue(s.isClosed());
             } finally {
                 interrupter.cancel(true);
                 Thread.interrupted();  // clear interrupt
             }
-            assertTrue(s.isClosed());
+            Assertions.assertTrue(s.isClosed());
         });
     }
 
@@ -261,7 +262,7 @@ public class AdaptorStreams {
     public void testWrite1() throws Exception {
         withConnection((sc, peer) -> {
             scheduleClose(sc, 2000);
-            expectThrows(IOException.class, () -> {
+            Assertions.assertThrows(IOException.class, () -> {
                 OutputStream out = sc.socket().getOutputStream();
                 byte[] data = new byte[64*1000];
                 while (true) {
@@ -281,11 +282,11 @@ public class AdaptorStreams {
             Thread.currentThread().interrupt();
             try {
                 OutputStream out = s.getOutputStream();
-                expectThrows(IOException.class, () -> out.write(99));
+                Assertions.assertThrows(IOException.class, () -> out.write(99));
             } finally {
                 Thread.interrupted();  // clear interrupt
             }
-            assertTrue(s.isClosed());
+            Assertions.assertTrue(s.isClosed());
         });
     }
 
@@ -298,7 +299,7 @@ public class AdaptorStreams {
             Future<?> interrupter = scheduleInterrupt(Thread.currentThread(), 2000);
             Socket s = sc.socket();
             try {
-                expectThrows(IOException.class, () -> {
+                Assertions.assertThrows(IOException.class, () -> {
                     OutputStream out = sc.socket().getOutputStream();
                     byte[] data = new byte[64*1000];
                     while (true) {
@@ -309,7 +310,7 @@ public class AdaptorStreams {
                 interrupter.cancel(true);
                 Thread.interrupted();  // clear interrupt
             }
-            assertTrue(s.isClosed());
+            Assertions.assertTrue(s.isClosed());
         });
     }
 
@@ -321,7 +322,7 @@ public class AdaptorStreams {
         withConnection((sc, peer) -> {
             sc.configureBlocking(false);
             OutputStream out = sc.socket().getOutputStream();
-            expectThrows(IllegalBlockingModeException.class, () -> out.write(99));
+            Assertions.assertThrows(IllegalBlockingModeException.class, () -> out.write(99));
         });
     }
 
@@ -347,7 +348,7 @@ public class AdaptorStreams {
             // test read when bytes are available
             peer.getOutputStream().write(99);
             int n = s.getInputStream().read();
-            assertEquals(n, 99);
+            ValueAssertions.assertValueEquals(n, 99);
         });
     }
 
@@ -372,7 +373,7 @@ public class AdaptorStreams {
             // test read blocking until bytes are available
             scheduleWrite(peer.getOutputStream(), 99, 500);
             int n = s.getInputStream().read();
-            assertEquals(n, 99);
+            ValueAssertions.assertValueEquals(n, 99);
         });
     }
 
@@ -393,7 +394,7 @@ public class AdaptorStreams {
             // test write
             s.getOutputStream().write(99);
             int n = peer.getInputStream().read();
-            assertEquals(n, 99);
+            ValueAssertions.assertValueEquals(n, 99);
         });
     }
 
@@ -420,7 +421,7 @@ public class AdaptorStreams {
             peer.getOutputStream().write(99);
             s.setSoTimeout(60_000);
             int n = s.getInputStream().read();
-            assertEquals(n, 99);
+            ValueAssertions.assertValueEquals(n, 99);
         });
     }
 
@@ -446,7 +447,7 @@ public class AdaptorStreams {
             scheduleWrite(peer.getOutputStream(), 99, 500);
             s.setSoTimeout(60_000);
             int n = s.getInputStream().read();
-            assertEquals(n, 99);
+            ValueAssertions.assertValueEquals(n, 99);
         });
     }
 
@@ -468,7 +469,7 @@ public class AdaptorStreams {
             // test write
             s.getOutputStream().write(99);
             int n = peer.getInputStream().read();
-            assertEquals(n, 99);
+            ValueAssertions.assertValueEquals(n, 99);
         });
     }
 

@@ -30,10 +30,10 @@
  * @run testng/othervm -Djava.lang.invoke.VarHandle.VAR_HANDLE_GUARDS=false -Djava.lang.invoke.VarHandle.VAR_HANDLE_IDENTITY_ADAPT=true -Xverify:all TestAdaptVarHandles
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.*;
 
-import org.testng.annotations.*;
-import static org.testng.Assert.*;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -98,15 +98,15 @@ public class TestAdaptVarHandles {
         VarHandle i2SHandle = MethodHandles.filterValue(intHandle, S2I, I2S);
         i2SHandle.set(segment, 0L, "1");
         String oldValue = (String)i2SHandle.getAndAdd(segment, 0L, "42");
-        assertEquals(oldValue, "1");
+        ValueAssertions.assertValueEquals(oldValue, "1");
         String value = (String)i2SHandle.get(segment, 0L);
-        assertEquals(value, "43");
+        ValueAssertions.assertValueEquals(value, "43");
         boolean swapped = (boolean)i2SHandle.compareAndSet(segment, 0L, "43", "12");
-        assertTrue(swapped);
+        Assertions.assertTrue(swapped);
         oldValue = (String)i2SHandle.compareAndExchange(segment, 0L, "12", "42");
-        assertEquals(oldValue, "12");
+        ValueAssertions.assertValueEquals(oldValue, "12");
         value = (String)i2SHandle.toMethodHandle(VarHandle.AccessMode.GET).invokeExact(segment, 0L);
-        assertEquals(value, "42");
+        ValueAssertions.assertValueEquals(value, "42");
     }
 
     @org.junit.jupiter.api.Test
@@ -120,15 +120,15 @@ public class TestAdaptVarHandles {
         i2SHandle = MethodHandles.insertCoordinates(i2SHandle, 2, "a", "b");
         i2SHandle.set(segment, 0L, "1");
         String oldValue = (String)i2SHandle.getAndAdd(segment, 0L, "42");
-        assertEquals(oldValue, "ab1");
+        ValueAssertions.assertValueEquals(oldValue, "ab1");
         String value = (String)i2SHandle.get(segment, 0L);
-        assertEquals(value, "ab43");
+        ValueAssertions.assertValueEquals(value, "ab43");
         boolean swapped = (boolean)i2SHandle.compareAndSet(segment, 0L, "43", "12");
-        assertTrue(swapped);
+        Assertions.assertTrue(swapped);
         oldValue = (String)i2SHandle.compareAndExchange(segment, 0L, "12", "42");
-        assertEquals(oldValue, "ab12");
+        ValueAssertions.assertValueEquals(oldValue, "ab12");
         value = (String)i2SHandle.toMethodHandle(VarHandle.AccessMode.GET).invokeExact(segment, 0L);
-        assertEquals(value, "ab42");
+        ValueAssertions.assertValueEquals(value, "ab42");
     }
 
     @org.junit.jupiter.api.Test
@@ -140,27 +140,27 @@ public class TestAdaptVarHandles {
         VarHandle i2SHandle = MethodHandles.filterValue(intHandle, O2I, I2O);
         i2SHandle.set(segment, 0L, "1");
         String oldValue = (String)i2SHandle.getAndAdd(segment, 0L, "42");
-        assertEquals(oldValue, "1");
+        ValueAssertions.assertValueEquals(oldValue, "1");
         String value = (String)i2SHandle.get(segment, 0L);
-        assertEquals(value, "43");
+        ValueAssertions.assertValueEquals(value, "43");
         boolean swapped = (boolean)i2SHandle.compareAndSet(segment, 0L, "43", "12");
-        assertTrue(swapped);
+        Assertions.assertTrue(swapped);
         oldValue = (String)i2SHandle.compareAndExchange(segment, 0L, "12", "42");
-        assertEquals(oldValue, "12");
+        ValueAssertions.assertValueEquals(oldValue, "12");
         value = (String)(Object)i2SHandle.toMethodHandle(VarHandle.AccessMode.GET).invokeExact(segment, 0L);
-        assertEquals(value, "42");
+        ValueAssertions.assertValueEquals(value, "42");
     }
 
     @org.junit.jupiter.api.Test
     public void testBadFilterCarrier() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.filterValue(floatHandle, S2I, I2S);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadFilterUnboxArity() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             VarHandle floatHandle = ValueLayout.JAVA_INT.varHandle();
             MethodHandles.filterValue(floatHandle, S2I.bindTo(""), I2S);
         });
@@ -168,7 +168,7 @@ public class TestAdaptVarHandles {
 
     @org.junit.jupiter.api.Test
     public void testBadFilterBoxArity() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             VarHandle intHandle = ValueLayout.JAVA_INT.varHandle();
             MethodHandles.filterValue(intHandle, S2I, I2S.bindTo(42));
         });
@@ -176,7 +176,7 @@ public class TestAdaptVarHandles {
 
     @org.junit.jupiter.api.Test
     public void testBadFilterBoxPrefixCoordinates() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             VarHandle intHandle = ValueLayout.JAVA_INT.varHandle();
             MethodHandles.filterValue(intHandle,
                     MethodHandles.dropArguments(S2I, 1, int.class),
@@ -186,7 +186,7 @@ public class TestAdaptVarHandles {
 
     @org.junit.jupiter.api.Test
     public void testBadFilterBoxException() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             VarHandle intHandle = ValueLayout.JAVA_INT.varHandle();
             MethodHandles.filterValue(intHandle, I2S, S2L_EX);
         });
@@ -194,7 +194,7 @@ public class TestAdaptVarHandles {
 
     @org.junit.jupiter.api.Test
     public void testBadFilterUnboxException() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             VarHandle intHandle = ValueLayout.JAVA_INT.varHandle();
             MethodHandles.filterValue(intHandle, S2L_EX, I2S);
         });
@@ -202,7 +202,7 @@ public class TestAdaptVarHandles {
 
     @org.junit.jupiter.api.Test
     public void testBadFilterBoxHandleException() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             VarHandle intHandle = ValueLayout.JAVA_INT.varHandle();
             VarHandle vh = MethodHandles.filterValue(intHandle, S2I, I2S_EX);
             try (Arena arena = Arena.ofConfined()) {
@@ -215,7 +215,7 @@ public class TestAdaptVarHandles {
 
     @org.junit.jupiter.api.Test
     public void testBadFilterUnboxHandleException() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             VarHandle intHandle = ValueLayout.JAVA_INT.varHandle();
             VarHandle vh = MethodHandles.filterValue(intHandle, S2I_EX, I2S);
             try (Arena arena = Arena.ofConfined()) {
@@ -233,48 +233,48 @@ public class TestAdaptVarHandles {
         VarHandle intHandle_longIndex = MethodHandles.filterCoordinates(intHandleIndexed, 0, BASE_ADDR, S2L);
         intHandle_longIndex.set(segment, "0", 1);
         int oldValue = (int)intHandle_longIndex.getAndAdd(segment, "0", 42);
-        assertEquals(oldValue, 1);
+        ValueAssertions.assertValueEquals(oldValue, 1);
         int value = (int)intHandle_longIndex.get(segment, "0");
-        assertEquals(value, 43);
+        ValueAssertions.assertValueEquals(value, 43);
         boolean swapped = (boolean)intHandle_longIndex.compareAndSet(segment, "0", 43, 12);
-        assertTrue(swapped);
+        Assertions.assertTrue(swapped);
         oldValue = (int)intHandle_longIndex.compareAndExchange(segment, "0", 12, 42);
-        assertEquals(oldValue, 12);
+        ValueAssertions.assertValueEquals(oldValue, 12);
         value = (int)intHandle_longIndex.toMethodHandle(VarHandle.AccessMode.GET).invokeExact(segment, "0");
-        assertEquals(value, 42);
+        ValueAssertions.assertValueEquals(value, 42);
     }
 
     @org.junit.jupiter.api.Test
     public void testBadFilterCoordinatesNegativePos() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.filterCoordinates(intHandle, -1, SUM_OFFSETS);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadFilterCoordinatesPosTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.filterCoordinates(intHandle, 1, SUM_OFFSETS);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadFilterCoordinatesWrongFilterType() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.filterCoordinates(intHandleIndexed, 1, S2I);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadFilterCoordinatesWrongFilterException() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.filterCoordinates(intHandleIndexed, 1, S2L_EX);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadFilterCoordinatesTooManyFilters() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.filterCoordinates(intHandleIndexed, 1, S2L, S2L);
         });
     }
@@ -287,41 +287,41 @@ public class TestAdaptVarHandles {
         VarHandle intHandle_longIndex = MethodHandles.insertCoordinates(intHandleIndexed, 0, segment, 0L);
         intHandle_longIndex.set(1);
         int oldValue = (int)intHandle_longIndex.getAndAdd(42);
-        assertEquals(oldValue, 1);
+        ValueAssertions.assertValueEquals(oldValue, 1);
         int value = (int)intHandle_longIndex.get();
-        assertEquals(value, 43);
+        ValueAssertions.assertValueEquals(value, 43);
         boolean swapped = (boolean)intHandle_longIndex.compareAndSet(43, 12);
-        assertTrue(swapped);
+        Assertions.assertTrue(swapped);
         oldValue = (int)intHandle_longIndex.compareAndExchange(12, 42);
-        assertEquals(oldValue, 12);
+        ValueAssertions.assertValueEquals(oldValue, 12);
         value = (int)intHandle_longIndex.toMethodHandle(VarHandle.AccessMode.GET).invokeExact();
-        assertEquals(value, 42);
+        ValueAssertions.assertValueEquals(value, 42);
     }
 
     @org.junit.jupiter.api.Test
     public void testBadInsertCoordinatesNegativePos() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.insertCoordinates(intHandle, -1, 42);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadInsertCoordinatesPosTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.insertCoordinates(intHandle, 1, 42);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadInsertCoordinatesWrongCoordinateType() {
-        org.junit.jupiter.api.Assertions.assertThrows(ClassCastException.class, () -> {
+        Assertions.assertThrows(ClassCastException.class, () -> {
             MethodHandles.insertCoordinates(intHandleIndexed, 1, "Hello");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadInsertCoordinatesTooManyValues() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.insertCoordinates(intHandleIndexed, 1, 0L, 0L);
         });
     }
@@ -335,41 +335,41 @@ public class TestAdaptVarHandles {
                 List.of(long.class, MemorySegment.class), 1, 0);
         intHandle_swap.set(0L, segment, 1);
         int oldValue = (int)intHandle_swap.getAndAdd(0L, segment, 42);
-        assertEquals(oldValue, 1);
+        ValueAssertions.assertValueEquals(oldValue, 1);
         int value = (int)intHandle_swap.get(0L, segment);
-        assertEquals(value, 43);
+        ValueAssertions.assertValueEquals(value, 43);
         boolean swapped = (boolean)intHandle_swap.compareAndSet(0L, segment, 43, 12);
-        assertTrue(swapped);
+        Assertions.assertTrue(swapped);
         oldValue = (int)intHandle_swap.compareAndExchange(0L, segment, 12, 42);
-        assertEquals(oldValue, 12);
+        ValueAssertions.assertValueEquals(oldValue, 12);
         value = (int)intHandle_swap.toMethodHandle(VarHandle.AccessMode.GET).invokeExact(0L, segment);
-        assertEquals(value, 42);
+        ValueAssertions.assertValueEquals(value, 42);
     }
 
     @org.junit.jupiter.api.Test
     public void testBadPermuteCoordinatesTooManyCoordinates() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.permuteCoordinates(intHandle, List.of(int.class, int.class), new int[2]);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadPermuteCoordinatesTooFewCoordinates() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.permuteCoordinates(intHandle, List.of());
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadPermuteCoordinatesIndexTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.permuteCoordinates(intHandle, List.of(int.class, int.class), 3);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadPermuteCoordinatesIndexTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.permuteCoordinates(intHandle, List.of(int.class, int.class), -1);
         });
     }
@@ -382,47 +382,47 @@ public class TestAdaptVarHandles {
         VarHandle intHandle_sum = MethodHandles.collectCoordinates(intHandleIndexed, 1, SUM_OFFSETS);
         intHandle_sum.set(segment, -2L, 2L, 1);
         int oldValue = (int)intHandle_sum.getAndAdd(segment, -2L, 2L, 42);
-        assertEquals(oldValue, 1);
+        ValueAssertions.assertValueEquals(oldValue, 1);
         int value = (int)intHandle_sum.get(segment, -2L, 2L);
-        assertEquals(value, 43);
+        ValueAssertions.assertValueEquals(value, 43);
         boolean swapped = (boolean)intHandle_sum.compareAndSet(segment, -2L, 2L, 43, 12);
-        assertTrue(swapped);
+        Assertions.assertTrue(swapped);
         oldValue = (int)intHandle_sum.compareAndExchange(segment, -2L, 2L, 12, 42);
-        assertEquals(oldValue, 12);
+        ValueAssertions.assertValueEquals(oldValue, 12);
         value = (int)intHandle_sum.toMethodHandle(VarHandle.AccessMode.GET).invokeExact(segment, -2L, 2L);
-        assertEquals(value, 42);
+        ValueAssertions.assertValueEquals(value, 42);
     }
 
     @org.junit.jupiter.api.Test
     public void testCollectCoordinatesVoidFilterType() {
         VarHandle handle = MethodHandles.collectCoordinates(intHandle, 0, VOID_FILTER);
-        assertEquals(handle.coordinateTypes(), List.of(String.class, MemorySegment.class));
+        ValueAssertions.assertValueEquals(handle.coordinateTypes(), List.of(String.class, MemorySegment.class));
     }
 
     @org.junit.jupiter.api.Test
     public void testBadCollectCoordinatesNegativePos() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.collectCoordinates(intHandle, -1, SUM_OFFSETS);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadCollectCoordinatesPosTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.collectCoordinates(intHandle, 1, SUM_OFFSETS);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadCollectCoordinatesWrongFilterType() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.collectCoordinates(intHandle, 0, SUM_OFFSETS);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadCollectCoordinatesWrongFilterException() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.collectCoordinates(intHandle, 0, S2L_EX);
         });
     }
@@ -435,27 +435,27 @@ public class TestAdaptVarHandles {
         VarHandle intHandle_dummy = MethodHandles.dropCoordinates(intHandleIndexed, 1, float.class, String.class);
         intHandle_dummy.set(segment, 1f, "hello", 0L, 1);
         int oldValue = (int)intHandle_dummy.getAndAdd(segment, 1f, "hello", 0L, 42);
-        assertEquals(oldValue, 1);
+        ValueAssertions.assertValueEquals(oldValue, 1);
         int value = (int)intHandle_dummy.get(segment, 1f, "hello", 0L);
-        assertEquals(value, 43);
+        ValueAssertions.assertValueEquals(value, 43);
         boolean swapped = (boolean)intHandle_dummy.compareAndSet(segment, 1f, "hello", 0L, 43, 12);
-        assertTrue(swapped);
+        Assertions.assertTrue(swapped);
         oldValue = (int)intHandle_dummy.compareAndExchange(segment, 1f, "hello", 0L, 12, 42);
-        assertEquals(oldValue, 12);
+        ValueAssertions.assertValueEquals(oldValue, 12);
         value = (int)intHandle_dummy.toMethodHandle(VarHandle.AccessMode.GET).invokeExact(segment, 1f, "hello", 0L);
-        assertEquals(value, 42);
+        ValueAssertions.assertValueEquals(value, 42);
     }
 
     @org.junit.jupiter.api.Test
     public void testBadDropCoordinatesNegativePos() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.dropCoordinates(intHandle, -1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testBadDropCoordinatesPosTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.dropCoordinates(intHandle, 2);
         });
     }

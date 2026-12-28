@@ -21,11 +21,11 @@
  * questions.
  */
 
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
-import org.testng.Assert;
 
 
 
@@ -66,7 +66,7 @@ public class EncodingTest {
         baos.write(data);
         String str1 = baos.toString(csn);
         String str2 = baos.toString(charset);
-        Assert.assertEquals(str1, str2);
+        ValueAssertions.assertValueEquals(str1, str2);
     }
 
     /*

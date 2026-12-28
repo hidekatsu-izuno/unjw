@@ -22,9 +22,9 @@
  */
 package xpath;
 
-import org.testng.Assert;
 
 
+import openjdk.ValueAssertions;
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
 
@@ -133,7 +133,7 @@ public class XPathExpParentTest extends XPathTestBase {
 
         XPathNodes nodes = xPath.evaluateExpression(exp, doc, XPathNodes.class);
 
-        Assert.assertEquals(nodes.size(), 1);
+        ValueAssertions.assertValueEquals(nodes.size(), 1);
     }
 
     /**
@@ -163,6 +163,6 @@ public class XPathExpParentTest extends XPathTestBase {
         Node contextNode = xPath.evaluateExpression(exp, doc, Node.class);
         Node relativeNode = xPath.evaluateExpression(relativeExp, contextNode, Node.class);
 
-        Assert.assertEquals(relativeNode, contextNode);
+        ValueAssertions.assertValueEquals(relativeNode, contextNode);
     }
 }

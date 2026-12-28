@@ -37,7 +37,6 @@
 
 package jdk.vm.ci.runtime.test;
 
-import org.junit.Assert;
 
 
 import jdk.vm.ci.meta.ResolvedJavaType;
@@ -73,7 +72,7 @@ public class TestSingleImplementor extends TypeUniverse {
         snippetDiamond(new Impl());
         ResolvedJavaType interfaceType = metaAccess.lookupJavaType(I.class);
         ResolvedJavaType implementationType = metaAccess.lookupJavaType(Impl.class);
-        Assert.assertEquals(implementationType, interfaceType.getSingleImplementor());
+        org.junit.jupiter.api.Assertions.assertEquals(implementationType, interfaceType.getSingleImplementor());
     }
 
     interface IF1 {
@@ -96,7 +95,7 @@ public class TestSingleImplementor extends TypeUniverse {
         snippetRegular(new Impl1());
         ResolvedJavaType interfaceType = metaAccess.lookupJavaType(IF1.class);
         ResolvedJavaType implementationType = metaAccess.lookupJavaType(Impl1.class);
-        Assert.assertEquals(implementationType, interfaceType.getSingleImplementor());
+        org.junit.jupiter.api.Assertions.assertEquals(implementationType, interfaceType.getSingleImplementor());
     }
 
 }

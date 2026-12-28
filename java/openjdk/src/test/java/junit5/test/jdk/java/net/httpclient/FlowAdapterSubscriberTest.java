@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -57,9 +59,6 @@ import jdk.test.lib.net.SimpleSSLContext;
 
 import javax.net.ssl.SSLContext;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 /*
  * @test
@@ -128,20 +127,20 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
     @org.junit.jupiter.api.Test
     public void testNull() {
         System.out.printf(now() + "testNull() starting%n");
-        assertThrows(NPE, () -> BodyHandlers.fromSubscriber(null));
-        assertThrows(NPE, () -> BodyHandlers.fromSubscriber(null, Function.identity()));
-        assertThrows(NPE, () -> BodyHandlers.fromSubscriber(new ListSubscriber(), null));
-        assertThrows(NPE, () -> BodyHandlers.fromSubscriber(null, null));
+        Assertions.assertThrows(NPE, () -> BodyHandlers.fromSubscriber(null));
+        Assertions.assertThrows(NPE, () -> BodyHandlers.fromSubscriber(null, Function.identity()));
+        Assertions.assertThrows(NPE, () -> BodyHandlers.fromSubscriber(new ListSubscriber(), null));
+        Assertions.assertThrows(NPE, () -> BodyHandlers.fromSubscriber(null, null));
 
-        assertThrows(NPE, () -> BodySubscribers.fromSubscriber(null));
-        assertThrows(NPE, () -> BodySubscribers.fromSubscriber(null, Function.identity()));
-        assertThrows(NPE, () -> BodySubscribers.fromSubscriber(new ListSubscriber(), null));
-        assertThrows(NPE, () -> BodySubscribers.fromSubscriber(null, null));
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromSubscriber(null));
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromSubscriber(null, Function.identity()));
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromSubscriber(new ListSubscriber(), null));
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromSubscriber(null, null));
 
         Subscriber subscriber = BodySubscribers.fromSubscriber(new ListSubscriber());
-        assertThrows(NPE, () -> subscriber.onSubscribe(null));
-        assertThrows(NPE, () -> subscriber.onNext(null));
-        assertThrows(NPE, () -> subscriber.onError(null));
+        Assertions.assertThrows(NPE, () -> subscriber.onSubscribe(null));
+        Assertions.assertThrows(NPE, () -> subscriber.onNext(null));
+        Assertions.assertThrows(NPE, () -> subscriber.onError(null));
     }
 
     // List<ByteBuffer>
@@ -159,9 +158,9 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                     BodyHandlers.fromSubscriber(subscriber, Supplier::get)).join();
             String text = response.body();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertEquals(text, "May the luck of the Irish be with you!");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            ValueAssertions.assertValueEquals(text, "May the luck of the Irish be with you!");
         }
     }
 
@@ -178,9 +177,9 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                     BodyHandlers.fromSubscriber(subscriber)).join();
             String text = subscriber.get();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertEquals(text, "May the luck of the Irish be with you!");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            ValueAssertions.assertValueEquals(text, "May the luck of the Irish be with you!");
         }
     }
 
@@ -197,9 +196,9 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                     BodyHandlers.fromSubscriber(subscriber, Supplier::get));
             String text = response.body();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertEquals(text, "May the luck of the Irish be with you!");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            ValueAssertions.assertValueEquals(text, "May the luck of the Irish be with you!");
         }
     }
 
@@ -216,9 +215,9 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                     BodyHandlers.fromSubscriber(subscriber));
             String text = subscriber.get();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertEquals(text, "May the luck of the Irish be with you!");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            ValueAssertions.assertValueEquals(text, "May the luck of the Irish be with you!");
         }
     }
 
@@ -237,9 +236,9 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                     BodyHandlers.fromSubscriber(subscriber, CollectionSubscriber::get)).join();
             String text = response.body();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertEquals(text, "What's the craic?");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            ValueAssertions.assertValueEquals(text, "What's the craic?");
         }
     }
 
@@ -256,9 +255,9 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                     BodyHandlers.fromSubscriber(subscriber)).join();
             String text = subscriber.get();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertEquals(text, "What's the craic?");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            ValueAssertions.assertValueEquals(text, "What's the craic?");
         }
     }
 
@@ -275,9 +274,9 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                     BodyHandlers.fromSubscriber(subscriber, CollectionSubscriber::get));
             String text = response.body();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertEquals(text, "What's the craic?");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            ValueAssertions.assertValueEquals(text, "What's the craic?");
         }
     }
 
@@ -294,9 +293,9 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                     BodyHandlers.fromSubscriber(subscriber));
             String text = subscriber.get();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertEquals(text, "What's the craic?");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            ValueAssertions.assertValueEquals(text, "What's the craic?");
         }
     }
 
@@ -315,9 +314,9 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                     BodyHandlers.fromSubscriber(subscriber, Supplier::get)).join();
             String text = response.body();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertEquals(text, "We're sucking diesel now!");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            ValueAssertions.assertValueEquals(text, "We're sucking diesel now!");
         }
     }
 
@@ -334,9 +333,9 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                     BodyHandlers.fromSubscriber(subscriber)).join();
             String text = subscriber.get();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertEquals(text, "We're sucking diesel now!");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            ValueAssertions.assertValueEquals(text, "We're sucking diesel now!");
         }
     }
 
@@ -353,9 +352,9 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                     BodyHandlers.fromSubscriber(subscriber, Supplier::get));
             String text = response.body();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertEquals(text, "We're sucking diesel now!");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            ValueAssertions.assertValueEquals(text, "We're sucking diesel now!");
         }
     }
 
@@ -372,9 +371,9 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                     BodyHandlers.fromSubscriber(subscriber));
             String text = subscriber.get();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertEquals(text, "We're sucking diesel now!");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            ValueAssertions.assertValueEquals(text, "We're sucking diesel now!");
         }
     }
 
@@ -393,9 +392,9 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                     BodyHandlers.fromSubscriber(subscriber, ObjectSubscriber::get)).join();
             String text = response.body();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertTrue(text.length() != 0);  // what else can be asserted!
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            Assertions.assertTrue(text.length() != 0);  // what else can be asserted!
         }
     }
 
@@ -412,9 +411,9 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                     BodyHandlers.fromSubscriber(subscriber)).join();
             String text = subscriber.get();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertTrue(text.length() != 0);  // what else can be asserted!
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            Assertions.assertTrue(text.length() != 0);  // what else can be asserted!
         }
     }
 
@@ -431,9 +430,9 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                     BodyHandlers.fromSubscriber(subscriber, ObjectSubscriber::get));
             String text = response.body();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertTrue(text.length() != 0);  // what else can be asserted!
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            Assertions.assertTrue(text.length() != 0);  // what else can be asserted!
         }
     }
 
@@ -450,9 +449,9 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                     BodyHandlers.fromSubscriber(subscriber));
             String text = subscriber.get();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertTrue(text.length() != 0);  // what else can be asserted!
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            Assertions.assertTrue(text.length() != 0);  // what else can be asserted!
         }
     }
 
@@ -471,7 +470,7 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                             bas -> new String(bas.getBody().toCompletableFuture().join(), UTF_8)))
                     .thenApply(FlowAdapterSubscriberTest::assert200ResponseCode)
                     .thenApply(HttpResponse::body)
-                    .thenAccept(body -> assertEquals(body, "We're sucking diesel now!"))
+                    .thenAccept(body -> ValueAssertions.assertValueEquals(body, "We're sucking diesel now!"))
                     .join();
         }
     }
@@ -514,7 +513,7 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
                                 finisher))
                         .thenApply(FlowAdapterSubscriberTest::assert200ResponseCode)
                         .thenApply(HttpResponse::body)
-                        .thenAccept(body -> assertEquals(body, "May the wind always be at your back."))
+                        .thenAccept(body -> ValueAssertions.assertValueEquals(body, "May the wind always be at your back."))
                         .join();
                 var error = failed.get();
                 if (error != null) throw error;
@@ -628,8 +627,8 @@ public class FlowAdapterSubscriberTest implements HttpServerAdapters {
     }
 
     static final <T> HttpResponse<T> assert200ResponseCode(HttpResponse<T> response) {
-        assertEquals(response.statusCode(), 200);
-        assertEquals(response.version(), version(response.request().uri().toString()));
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        ValueAssertions.assertValueEquals(response.version(), version(response.request().uri().toString()));
         return response;
     }
 

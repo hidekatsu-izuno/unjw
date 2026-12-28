@@ -28,10 +28,10 @@
  * @run testng Versions
  */
 
-import org.testng.Assert;
 
 
 
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -73,13 +73,13 @@ public class Versions {
         Path pSrc = rootPath.resolve(src);
         Path pLegal = rootPath.resolve(legal);
 
-        Assert.assertEquals(fetch(pSrc, sp), fetch(pLegal, lp));
+        ValueAssertions.assertValueEquals(fetch(pSrc, sp), fetch(pLegal, lp));
 
         Path pLegalInBuild = legalPath.resolve(legalInBuild);
         if (!Files.exists(pLegalInBuild)) {
             System.out.println("Not an image build, or file platform dependent");
         } else {
-            Assert.assertEquals(Files.mismatch(pLegal, pLegalInBuild), -1);
+            ValueAssertions.assertValueEquals(Files.mismatch(pLegal, pLegalInBuild), -1);
         }
     }
 

@@ -29,6 +29,8 @@
  *     TestNulls
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.*;
 
 import jdk.internal.ref.CleanerFactory;
@@ -62,8 +64,6 @@ import java.util.stream.Stream;
 
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
-import static org.testng.Assert.*;
-import static org.testng.Assert.fail;
 
 /**
  * This test makes sure that public API classes (listed in {@link TestNulls#CLASSES}) throws NPEs whenever
@@ -195,12 +195,12 @@ public class TestNulls {
     public void testNulls(String testName, @NoInjection Method meth, Object receiver, Object[] args) {
         try {
             meth.invoke(receiver, args);
-            fail("Method invocation completed normally");
+            Assertions.fail("Method invocation completed normally");
         } catch (InvocationTargetException ex) {
             Class<?> cause = ex.getCause().getClass();
-            assertEquals(cause, NullPointerException.class, "got " + cause.getName() + " - expected NullPointerException");
+            ValueAssertions.assertValueEquals(cause, NullPointerException.class, "got " + cause.getName() + " - expected NullPointerException");
         } catch (Throwable ex) {
-            fail("Unexpected exception: " + ex);
+            Assertions.fail("Unexpected exception: " + ex);
         }
     }
 

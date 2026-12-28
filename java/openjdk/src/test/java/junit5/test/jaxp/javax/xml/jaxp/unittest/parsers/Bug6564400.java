@@ -23,6 +23,7 @@
 
 package parsers;
 
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -37,7 +38,6 @@ import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
 
-import org.testng.Assert;
 
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
@@ -85,7 +85,7 @@ public class Bug6564400 {
         Document xmlDoc = parser.parse(xmlFile);
 
         boolean ok = dump(xmlDoc, true);
-        Assert.assertEquals(true, ok);
+        ValueAssertions.assertValueEquals(true, ok);
     }
 
     @org.junit.jupiter.api.Test
@@ -100,7 +100,7 @@ public class Bug6564400 {
 
         sawIgnorable = false;
         saxparser.parse(xmlFile, new MyHandler());
-        Assert.assertEquals(true, sawIgnorable);
+        ValueAssertions.assertValueEquals(true, sawIgnorable);
     }
 
     @org.junit.jupiter.api.Test
@@ -120,7 +120,7 @@ public class Bug6564400 {
         Document xmlDoc = parser.parse(xmlFile);
 
         boolean ok = dump(xmlDoc, true);
-        Assert.assertEquals(false, ok);
+        ValueAssertions.assertValueEquals(false, ok);
     }
 
     @org.junit.jupiter.api.Test
@@ -136,7 +136,7 @@ public class Bug6564400 {
 
         sawIgnorable = false;
         saxparser.parse(xmlFile, new MyHandler());
-        Assert.assertEquals(false, sawIgnorable);
+        ValueAssertions.assertValueEquals(false, sawIgnorable);
     }
 
     private boolean dump(Node node) {

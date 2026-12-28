@@ -28,6 +28,8 @@
  * @run testng StreamRefTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -38,9 +40,6 @@ import java.io.ObjectOutputStream;
 import java.io.Serializable;
 
 import static java.lang.System.out;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
 
 /**
  * Tests for stream references.
@@ -84,10 +83,10 @@ public class StreamRefTest {
         C c1 = (C)deserializeOne(bytes);
         D d1 = (D)deserializeOne(bytes);
 
-        assertTrue(a1.x == a.x);
-        assertTrue(a1 == b1.a);
-        assertTrue(b1 == c1.b);
-        assertTrue(c1 == d1.c);
+        Assertions.assertTrue(a1.x == a.x);
+        Assertions.assertTrue(a1 == b1.a);
+        Assertions.assertTrue(b1 == c1.b);
+        Assertions.assertTrue(c1 == d1.c);
     }
 
     @org.junit.jupiter.api.Test
@@ -105,9 +104,9 @@ public class StreamRefTest {
         B b1 = (B)deserializeOne(bytes);
         A a1 = (A)deserializeOne(bytes);
 
-        assertTrue(a1 == b1.a);
-        assertTrue(b1 == c1.b);
-        assertTrue(c1 == d1.c);
+        Assertions.assertTrue(a1 == b1.a);
+        Assertions.assertTrue(b1 == c1.b);
+        Assertions.assertTrue(c1 == d1.c);
     }
 
     static final Class<InvalidObjectException> IOE = InvalidObjectException.class;
@@ -123,14 +122,14 @@ public class StreamRefTest {
         updateIntValue(3, -3, bytes, 40);
         var byteStream = new ObjectInputStream(new ByteArrayInputStream(bytes));
 
-        InvalidObjectException ioe = expectThrows(IOE, () -> deserializeOne(byteStream));
+        InvalidObjectException ioe = Assertions.assertThrows(IOE, () -> deserializeOne(byteStream));
         out.println("caught expected IOE: " + ioe);
         Throwable t = ioe.getCause();
-        assertTrue(t instanceof IllegalArgumentException, "Expected IAE, got:" + t);
+        Assertions.assertTrue(t instanceof IllegalArgumentException, "Expected IAE, got:" + t);
         out.println("expected cause IAE: " + t);
 
         B b1 = (B)deserializeOne(byteStream);
-        assertEquals(b1.a, null);
+        ValueAssertions.assertValueEquals(b1.a, null);
     }
 
     @org.junit.jupiter.api.Test
@@ -144,14 +143,14 @@ public class StreamRefTest {
         updateIntValue(3, -3, bytes, 96);
         var byteStream = new ObjectInputStream(new ByteArrayInputStream(bytes));
 
-        InvalidObjectException ioe = expectThrows(IOE, () -> deserializeOne(byteStream));
+        InvalidObjectException ioe = Assertions.assertThrows(IOE, () -> deserializeOne(byteStream));
         out.println("caught expected IOE: " + ioe);
         Throwable t = ioe.getCause();
-        assertTrue(t instanceof IllegalArgumentException, "Expected IAE, got:" + t);
+        Assertions.assertTrue(t instanceof IllegalArgumentException, "Expected IAE, got:" + t);
         out.println("expected cause IAE: " + t);
 
         A a1 = (A)deserializeOne(byteStream);
-        assertEquals(a1, null);
+        ValueAssertions.assertValueEquals(a1, null);
     }
 
     // ---
@@ -211,7 +210,7 @@ public class StreamRefTest {
         throws IOException {
         ByteArrayInputStream bais = new ByteArrayInputStream(bytes, offset, 4);
         DataInputStream dis = new DataInputStream(bais);
-        assertEquals(dis.readInt(), expectedValue);
+        ValueAssertions.assertValueEquals(dis.readInt(), expectedValue);
     }
 
     static void updateIntValue(int expectedValue, int newValue, byte[] bytes, int offset)

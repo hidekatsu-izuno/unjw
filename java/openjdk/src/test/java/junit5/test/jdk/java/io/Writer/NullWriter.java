@@ -25,11 +25,10 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.io.Writer;
 
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertSame;
 
 /*
  * @test
@@ -56,34 +55,34 @@ public class NullWriter {
 
     @org.junit.jupiter.api.Test
     public  void testOpen() {
-        assertNotNull(openWriter, "Writer.nullWriter() returned null");
+        Assertions.assertNotNull(openWriter, "Writer.nullWriter() returned null");
     }
 
     @org.junit.jupiter.api.Test
     public  void testAppendChar() throws IOException {
-        assertSame(openWriter, openWriter.append('x'));
+        Assertions.assertSame(openWriter, openWriter.append('x'));
     }
 
     @org.junit.jupiter.api.Test
     public  void testAppendCharSequence() throws IOException {
         CharSequence cs = "abc";
-        assertSame(openWriter, openWriter.append(cs));
+        Assertions.assertSame(openWriter, openWriter.append(cs));
     }
 
     @org.junit.jupiter.api.Test
     public  void testAppendCharSequenceNull() throws IOException {
-        assertSame(openWriter, openWriter.append(null));
+        Assertions.assertSame(openWriter, openWriter.append(null));
     }
 
     @org.junit.jupiter.api.Test
     public  void testAppendCharSequenceII() throws IOException {
         CharSequence cs = "abc";
-        assertSame(openWriter, openWriter.append(cs, 0, 1));
+        Assertions.assertSame(openWriter, openWriter.append(cs, 0, 1));
     }
 
     @org.junit.jupiter.api.Test
     public  void testAppendCharSequenceIINull() throws IOException {
-        assertSame(openWriter, openWriter.append(null, 2, 1));
+        Assertions.assertSame(openWriter, openWriter.append(null, 2, 1));
     }
 
     @org.junit.jupiter.api.Test
@@ -113,14 +112,14 @@ public class NullWriter {
 
     @org.junit.jupiter.api.Test
     public  void testAppendCharClosed() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             closedWriter.append('x');
         });
     }
 
     @org.junit.jupiter.api.Test
     public  void testAppendCharSequenceClosed() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             CharSequence cs = "abc";
             closedWriter.append(cs);
         });
@@ -128,14 +127,14 @@ public class NullWriter {
 
     @org.junit.jupiter.api.Test
     public  void testAppendCharSequenceNullClosed() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             closedWriter.append(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public  void testAppendCharSequenceIIClosed() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             CharSequence cs = "abc";
             closedWriter.append(cs, 0, 1);
         });
@@ -143,42 +142,42 @@ public class NullWriter {
 
     @org.junit.jupiter.api.Test
     public  void testAppendCharSequenceIINullClosed() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             closedWriter.append(null, 2, 1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public  void testFlushClosed() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             closedWriter.flush();
         });
     }
 
     @org.junit.jupiter.api.Test
     public  void testWriteClosed() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             closedWriter.write(62832);
         });
     }
 
     @org.junit.jupiter.api.Test
     public  void testWriteStringClosed() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             closedWriter.write("");
         });
     }
 
     @org.junit.jupiter.api.Test
     public  void testWriteStringIIClosed() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             closedWriter.write("", 0, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public  void testWriteBIIClosed() throws IOException {
-        org.junit.jupiter.api.Assertions.assertThrows(IOException.class, () -> {
+        Assertions.assertThrows(IOException.class, () -> {
             closedWriter.write(new char[]{(char) 6}, 0, 1);
         });
     }

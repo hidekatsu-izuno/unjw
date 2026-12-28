@@ -59,11 +59,9 @@
  */
 package test.java.time;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.YEAR;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -125,55 +123,55 @@ public class TestLocalDate extends AbstractTest {
     @org.junit.jupiter.api.Test
     public void test_with_DateTimeField_long_noChange_same() {
         LocalDate t = TEST_2007_07_15.with(YEAR, 2007);
-        assertSame(t, TEST_2007_07_15);
+        Assertions.assertSame(t, TEST_2007_07_15);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withYear_int_noChange_same() {
         LocalDate t = TEST_2007_07_15.withYear(2007);
-        assertSame(t, TEST_2007_07_15);
+        Assertions.assertSame(t, TEST_2007_07_15);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withMonth_int_noChange_same() {
         LocalDate t = TEST_2007_07_15.withMonth(7);
-        assertSame(t, TEST_2007_07_15);
+        Assertions.assertSame(t, TEST_2007_07_15);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withDayOfMonth_noChange_same() {
         LocalDate t = TEST_2007_07_15.withDayOfMonth(15);
-        assertSame(t, TEST_2007_07_15);
+        Assertions.assertSame(t, TEST_2007_07_15);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withDayOfYear_noChange_same() {
         LocalDate t = TEST_2007_07_15.withDayOfYear(31 + 28 + 31 + 30 + 31 + 30 + 15);
-        assertSame(t, TEST_2007_07_15);
+        Assertions.assertSame(t, TEST_2007_07_15);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plus_Period_zero() {
         LocalDate t = TEST_2007_07_15.plus(MockSimplePeriod.ZERO_DAYS);
-        assertSame(t, TEST_2007_07_15);
+        Assertions.assertSame(t, TEST_2007_07_15);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plus_longPeriodUnit_zero() {
         LocalDate t = TEST_2007_07_15.plus(0, ChronoUnit.DAYS);
-        assertSame(t, TEST_2007_07_15);
+        Assertions.assertSame(t, TEST_2007_07_15);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusYears_long_noChange_same() {
         LocalDate t = TEST_2007_07_15.plusYears(0);
-        assertSame(t, TEST_2007_07_15);
+        Assertions.assertSame(t, TEST_2007_07_15);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusMonths_long_noChange_same() {
         LocalDate t = TEST_2007_07_15.plusMonths(0);
-        assertSame(t, TEST_2007_07_15);
+        Assertions.assertSame(t, TEST_2007_07_15);
     }
 
     //-----------------------------------------------------------------------
@@ -216,17 +214,17 @@ public class TestLocalDate extends AbstractTest {
     public void test_plusWeeks_symmetry(LocalDate reference) {
         for (int weeks = 0; weeks < 365 * 8; weeks++) {
             LocalDate t = reference.plusWeeks(weeks).plusWeeks(-weeks);
-            assertEquals(t, reference);
+            ValueAssertions.assertValueEquals(t, reference);
 
             t = reference.plusWeeks(-weeks).plusWeeks(weeks);
-            assertEquals(t, reference);
+            ValueAssertions.assertValueEquals(t, reference);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusWeeks_noChange_same() {
         LocalDate t = TEST_2007_07_15.plusWeeks(0);
-        assertSame(t, TEST_2007_07_15);
+        Assertions.assertSame(t, TEST_2007_07_15);
     }
 
     //-----------------------------------------------------------------------
@@ -269,41 +267,41 @@ public class TestLocalDate extends AbstractTest {
     public void test_plusDays_symmetry(LocalDate reference) {
         for (int days = 0; days < 365 * 8; days++) {
             LocalDate t = reference.plusDays(days).plusDays(-days);
-            assertEquals(t, reference);
+            ValueAssertions.assertValueEquals(t, reference);
 
             t = reference.plusDays(-days).plusDays(days);
-            assertEquals(t, reference);
+            ValueAssertions.assertValueEquals(t, reference);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusDays_noChange_same() {
         LocalDate t = TEST_2007_07_15.plusDays(0);
-        assertSame(t, TEST_2007_07_15);
+        Assertions.assertSame(t, TEST_2007_07_15);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minus_Period_zero() {
         LocalDate t = TEST_2007_07_15.minus(MockSimplePeriod.ZERO_DAYS);
-        assertSame(t, TEST_2007_07_15);
+        Assertions.assertSame(t, TEST_2007_07_15);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minus_longPeriodUnit_zero() {
         LocalDate t = TEST_2007_07_15.minus(0, ChronoUnit.DAYS);
-        assertSame(t, TEST_2007_07_15);
+        Assertions.assertSame(t, TEST_2007_07_15);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusYears_long_noChange_same() {
         LocalDate t = TEST_2007_07_15.minusYears(0);
-        assertSame(t, TEST_2007_07_15);
+        Assertions.assertSame(t, TEST_2007_07_15);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusMonths_long_noChange_same() {
         LocalDate t = TEST_2007_07_15.minusMonths(0);
-        assertSame(t, TEST_2007_07_15);
+        Assertions.assertSame(t, TEST_2007_07_15);
     }
 
     //-----------------------------------------------------------------------
@@ -346,17 +344,17 @@ public class TestLocalDate extends AbstractTest {
     public void test_minusWeeks_symmetry(LocalDate reference) {
         for (int weeks = 0; weeks < 365 * 8; weeks++) {
             LocalDate t = reference.minusWeeks(weeks).minusWeeks(-weeks);
-            assertEquals(t, reference);
+            ValueAssertions.assertValueEquals(t, reference);
 
             t = reference.minusWeeks(-weeks).minusWeeks(weeks);
-            assertEquals(t, reference);
+            ValueAssertions.assertValueEquals(t, reference);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusWeeks_noChange_same() {
         LocalDate t = TEST_2007_07_15.minusWeeks(0);
-        assertSame(t, TEST_2007_07_15);
+        Assertions.assertSame(t, TEST_2007_07_15);
     }
 
     //-----------------------------------------------------------------------
@@ -399,17 +397,17 @@ public class TestLocalDate extends AbstractTest {
     public void test_minusDays_symmetry(LocalDate reference) {
         for (int days = 0; days < 365 * 8; days++) {
             LocalDate t = reference.minusDays(days).minusDays(-days);
-            assertEquals(t, reference);
+            ValueAssertions.assertValueEquals(t, reference);
 
             t = reference.minusDays(-days).minusDays(days);
-            assertEquals(t, reference);
+            ValueAssertions.assertValueEquals(t, reference);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusDays_noChange_same() {
         LocalDate t = TEST_2007_07_15.minusDays(0);
-        assertSame(t, TEST_2007_07_15);
+        Assertions.assertSame(t, TEST_2007_07_15);
     }
 
     @org.junit.jupiter.api.Test
@@ -418,12 +416,12 @@ public class TestLocalDate extends AbstractTest {
 
         LocalDate test = LocalDate.of(0, 1, 1);
         for (long i = date_0000_01_01; i < 700000; i++) {
-            assertEquals(LocalDate.ofEpochDay(test.toEpochDay()), test);
+            ValueAssertions.assertValueEquals(LocalDate.ofEpochDay(test.toEpochDay()), test);
             test = next(test);
         }
         test = LocalDate.of(0, 1, 1);
         for (long i = date_0000_01_01; i > -2000000; i--) {
-            assertEquals(LocalDate.ofEpochDay(test.toEpochDay()), test);
+            ValueAssertions.assertValueEquals(LocalDate.ofEpochDay(test.toEpochDay()), test);
             test = previous(test);
         }
     }
@@ -437,22 +435,22 @@ public class TestLocalDate extends AbstractTest {
         int[] offsets = new int[] { 0, 1, 2, 3, 28, 29, 30, 31, 32, 363, 364, 365, 366, 367 };
         for (int offset : offsets) {
             LocalDate minDate = LocalDate.ofEpochDay(minDay + offset);
-            assertEquals(minDate, LocalDate.MIN.plusDays(offset));
-            assertTrue(ChronoField.YEAR.range().isValidValue(minDate.getYear()));
+            ValueAssertions.assertValueEquals(minDate, LocalDate.MIN.plusDays(offset));
+            Assertions.assertTrue(ChronoField.YEAR.range().isValidValue(minDate.getYear()));
 
             LocalDate maxDate = LocalDate.ofEpochDay(maxDay - offset);
-            assertEquals(maxDate, LocalDate.MAX.minusDays(offset));
-            assertTrue(ChronoField.YEAR.range().isValidValue(maxDate.getYear()));
+            ValueAssertions.assertValueEquals(maxDate, LocalDate.MAX.minusDays(offset));
+            Assertions.assertTrue(ChronoField.YEAR.range().isValidValue(maxDate.getYear()));
 
             try {
                 LocalDate.ofEpochDay(minDay - 1 - offset);
-                fail("Expected DateTimeException");
+                Assertions.fail("Expected DateTimeException");
             } catch (DateTimeException e) {
                 // expected
             }
             try {
                 LocalDate.ofEpochDay(maxDay + 1 + offset);
-                fail("Expected DateTimeException");
+                Assertions.fail("Expected DateTimeException");
             } catch (DateTimeException e) {
                 // expected
             }
@@ -465,20 +463,20 @@ public class TestLocalDate extends AbstractTest {
             for (int j = 0; j < localDates.length; j++) {
                 LocalDate b = localDates[j];
                 if (i < j) {
-                    assertTrue(a.compareTo(b) < 0, a + " <=> " + b);
-                    assertEquals(a.isBefore(b), true, a + " <=> " + b);
-                    assertEquals(a.isAfter(b), false, a + " <=> " + b);
-                    assertEquals(a.equals(b), false, a + " <=> " + b);
+                    Assertions.assertTrue(a.compareTo(b) < 0, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isBefore(b), true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isAfter(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), false, a + " <=> " + b);
                 } else if (i > j) {
-                    assertTrue(a.compareTo(b) > 0, a + " <=> " + b);
-                    assertEquals(a.isBefore(b), false, a + " <=> " + b);
-                    assertEquals(a.isAfter(b), true, a + " <=> " + b);
-                    assertEquals(a.equals(b), false, a + " <=> " + b);
+                    Assertions.assertTrue(a.compareTo(b) > 0, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isBefore(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isAfter(b), true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), false, a + " <=> " + b);
                 } else {
-                    assertEquals(a.compareTo(b), 0, a + " <=> " + b);
-                    assertEquals(a.isBefore(b), false, a + " <=> " + b);
-                    assertEquals(a.isAfter(b), false, a + " <=> " + b);
-                    assertEquals(a.equals(b), true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.compareTo(b), 0, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isBefore(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isAfter(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), true, a + " <=> " + b);
                 }
             }
         }
@@ -508,7 +506,7 @@ public class TestLocalDate extends AbstractTest {
                 .plus(quarterYears, ChronoUnit.MONTHS)
                 .plus(quarterYears, ChronoUnit.MONTHS)
                 .plus(quarterYears, ChronoUnit.MONTHS);
-        assertEquals(t0, t1);
+        ValueAssertions.assertValueEquals(t0, t1);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -520,6 +518,6 @@ public class TestLocalDate extends AbstractTest {
                 .minus(quarterYears, ChronoUnit.MONTHS)
                 .minus(quarterYears, ChronoUnit.MONTHS)
                 .minus(quarterYears, ChronoUnit.MONTHS);
-        assertEquals(t0, t1);
+        ValueAssertions.assertValueEquals(t0, t1);
     }
 }

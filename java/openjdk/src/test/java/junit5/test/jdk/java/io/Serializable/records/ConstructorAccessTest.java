@@ -29,6 +29,8 @@
  * @run testng ConstructorAccessTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -41,8 +43,6 @@ import java.io.Serializable;
 
 
 import static java.lang.System.out;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 /*implicit*/ record Aux1 (int x) implements Serializable { }
 
@@ -61,10 +61,10 @@ public class ConstructorAccessTest {
 
     interface ThrowingExternalizable extends Externalizable {
         default void writeExternal(ObjectOutput out) {
-            fail("should not reach here");
+            Assertions.fail("should not reach here");
         }
         default void readExternal(ObjectInput in) {
-            fail("should not reach here");
+            Assertions.fail("should not reach here");
         }
     }
 
@@ -99,8 +99,8 @@ public class ConstructorAccessTest {
         out.println("serializing : " + objToSerialize);
         var objDeserialized = serializeDeserialize(objToSerialize);
         out.println("deserialized: " + objDeserialized);
-        assertEquals(objToSerialize, objDeserialized);
-        assertEquals(objDeserialized, objToSerialize);
+        ValueAssertions.assertValueEquals(objToSerialize, objDeserialized);
+        ValueAssertions.assertValueEquals(objDeserialized, objToSerialize);
     }
 
     // ---

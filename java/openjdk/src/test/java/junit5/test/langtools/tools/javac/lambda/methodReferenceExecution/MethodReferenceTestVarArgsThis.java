@@ -29,9 +29,9 @@
  */
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Array;
 
-import static org.testng.Assert.assertEquals;
 
 /**
  * @author Robert Field
@@ -114,7 +114,7 @@ public class MethodReferenceTestVarArgsThis {
         NsII q;
 
         q = this::xvO;
-        assertEquals(q.m(55,66), "xvO:55*66*");
+        ValueAssertions.assertValueEquals(q.m(55,66), "xvO:55*66*");
     }
 
     @org.junit.jupiter.api.Test
@@ -122,7 +122,7 @@ public class MethodReferenceTestVarArgsThis {
         Nsai q;
 
         q = this::xvO;
-        assertEquals(q.m(new int[] { 55,66 } ), "xvO:[55,66,]*");
+        ValueAssertions.assertValueEquals(q.m(new int[] { 55,66 } ), "xvO:[55,66,]*");
     }
 
     @org.junit.jupiter.api.Test
@@ -130,16 +130,16 @@ public class MethodReferenceTestVarArgsThis {
         NsII q;
 
         q = this::xvI;
-        assertEquals(q.m(33,7), "xvI:33-7-");
+        ValueAssertions.assertValueEquals(q.m(33,7), "xvI:33-7-");
 
         q = this::xIvI;
-        assertEquals(q.m(50,40), "xIvI:5040-");
+        ValueAssertions.assertValueEquals(q.m(50,40), "xIvI:5040-");
 
         q = this::xvi;
-        assertEquals(q.m(100,23), "xvi:123");
+        ValueAssertions.assertValueEquals(q.m(100,23), "xvi:123");
 
         q = this::xIvi;
-        assertEquals(q.m(9,21), "xIvi:(9)21");
+        ValueAssertions.assertValueEquals(q.m(9,21), "xIvi:(9)21");
     }
 
     @org.junit.jupiter.api.Test
@@ -147,16 +147,16 @@ public class MethodReferenceTestVarArgsThis {
         Nsiii q;
 
         q = this::xvI;
-        assertEquals(q.m(3, 2, 1), "xvI:3-2-1-");
+        ValueAssertions.assertValueEquals(q.m(3, 2, 1), "xvI:3-2-1-");
 
         q = this::xIvI;
-        assertEquals(q.m(888, 99, 2), "xIvI:88899-2-");
+        ValueAssertions.assertValueEquals(q.m(888, 99, 2), "xIvI:88899-2-");
 
         q = this::xvi;
-        assertEquals(q.m(900,80,7), "xvi:987");
+        ValueAssertions.assertValueEquals(q.m(900,80,7), "xvi:987");
 
         q = this::xIvi;
-        assertEquals(q.m(333,27, 72), "xIvi:(333)99");
+        ValueAssertions.assertValueEquals(q.m(333,27, 72), "xIvi:(333)99");
     }
 
     @org.junit.jupiter.api.Test
@@ -164,16 +164,16 @@ public class MethodReferenceTestVarArgsThis {
         Nsi q;
 
         q = this::xvI;
-        assertEquals(q.m(3), "xvI:3-");
+        ValueAssertions.assertValueEquals(q.m(3), "xvI:3-");
 
         q = this::xIvI;
-        assertEquals(q.m(888), "xIvI:888");
+        ValueAssertions.assertValueEquals(q.m(888), "xIvI:888");
 
         q = this::xvi;
-        assertEquals(q.m(900), "xvi:900");
+        ValueAssertions.assertValueEquals(q.m(900), "xvi:900");
 
         q = this::xIvi;
-        assertEquals(q.m(333), "xIvi:(333)0");
+        ValueAssertions.assertValueEquals(q.m(333), "xIvi:(333)0");
     }
 
     // These should NOT be processed as var args
@@ -183,7 +183,7 @@ public class MethodReferenceTestVarArgsThis {
         NsaO q;
 
         q = this::xvO;
-        assertEquals(q.m(new String[] { "yo", "there", "dude" }), "xvO:yo*there*dude*");
+        ValueAssertions.assertValueEquals(q.m(new String[] { "yo", "there", "dude" }), "xvO:yo*there*dude*");
     }
 
 

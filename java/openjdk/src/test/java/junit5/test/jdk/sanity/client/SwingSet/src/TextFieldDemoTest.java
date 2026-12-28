@@ -50,7 +50,6 @@ import org.jtregext.GuiTestListener;
 
 
 
-import static org.testng.AssertJUnit.*;
 
 /*
  * @test
@@ -93,7 +92,7 @@ public class TextFieldDemoTest {
 
         final String expectedValue = "category";
         jtfo.waitText(expectedValue);
-        assertEquals("Select History Item", expectedValue, jtfo.getText());
+        org.junit.jupiter.api.Assertions.assertEquals(expectedValue, jtfo.getText(), "Select History Item");
     }
 
     public void dateTextField(JFrameOperator jfo) throws Exception {

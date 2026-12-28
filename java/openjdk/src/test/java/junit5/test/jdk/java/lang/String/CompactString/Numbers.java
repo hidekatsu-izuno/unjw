@@ -25,7 +25,6 @@
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -102,7 +101,7 @@ public class Numbers {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("numbers")
     public void testIntegerLong(String res, String expected) {
-        assertEquals(res, expected);
+        openjdk.ValueAssertions.assertValueEquals(res, expected);
     }
 
 }

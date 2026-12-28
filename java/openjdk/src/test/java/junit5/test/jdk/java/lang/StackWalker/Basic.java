@@ -28,6 +28,7 @@
  * @run testng Basic
  */
 
+import openjdk.ValueAssertions;
 import java.lang.StackWalker.StackFrame;
 import java.lang.invoke.MethodType;
 import java.util.List;
@@ -38,7 +39,6 @@ import static java.lang.StackWalker.Option.*;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class Basic {
@@ -71,7 +71,7 @@ public class Basic {
         System.out.println("testWalkFromConstructor:");
         List<String> found = ((ConstructorNewInstance)ConstructorNewInstance.class.getMethod("create")
                              .invoke(null)).collectedFrames();
-        assertEquals(List.of(ConstructorNewInstance.class.getName()+"::<init>",
+        ValueAssertions.assertValueEquals(List.of(ConstructorNewInstance.class.getName()+"::<init>",
                              ConstructorNewInstance.class.getName()+"::create",
                              Basic.class.getName()+"::testWalkFromConstructor"),
                      found);
@@ -127,7 +127,7 @@ public class Basic {
         List<StackFrame> frames = new StackBuilder(depth, limit).build();
         System.out.format("depth=%d estimate=%d expected=%d walked=%d%n",
                           depth, estimate, limit, frames.size());
-        assertEquals(limit, frames.size());
+        ValueAssertions.assertValueEquals(limit, frames.size());
     }
 
     static class ConstructorNewInstance {

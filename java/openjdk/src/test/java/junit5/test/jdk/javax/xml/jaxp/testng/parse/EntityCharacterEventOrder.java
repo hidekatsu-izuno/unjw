@@ -1,11 +1,11 @@
 package parse;
 
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.StringReader;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
-import static org.testng.Assert.assertEquals;
 
 import org.xml.sax.Attributes;
 import org.xml.sax.InputSource;
@@ -52,15 +52,15 @@ public class EntityCharacterEventOrder {
     }
 
     private void assertCallbackOrder(final List<String> events) {
-        assertEquals("startDocument", events.get(0));
-        assertEquals("startElement 'element'", events.get(1));
-        assertEquals("characters ' '", events.get(2));
-        assertEquals("startEntity 'amp'", events.get(3));
-        assertEquals("characters '&'", events.get(4));
-        assertEquals("endEntity 'amp'", events.get(5));
-        assertEquals("characters ' some more text'", events.get(6));
-        assertEquals("endElement 'element'", events.get(7));
-        assertEquals("endDocument", events.get(8));
+        ValueAssertions.assertValueEquals("startDocument", events.get(0));
+        ValueAssertions.assertValueEquals("startElement 'element'", events.get(1));
+        ValueAssertions.assertValueEquals("characters ' '", events.get(2));
+        ValueAssertions.assertValueEquals("startEntity 'amp'", events.get(3));
+        ValueAssertions.assertValueEquals("characters '&'", events.get(4));
+        ValueAssertions.assertValueEquals("endEntity 'amp'", events.get(5));
+        ValueAssertions.assertValueEquals("characters ' some more text'", events.get(6));
+        ValueAssertions.assertValueEquals("endElement 'element'", events.get(7));
+        ValueAssertions.assertValueEquals("endDocument", events.get(8));
     }
 
     private void printEvents(final List<String> events) {

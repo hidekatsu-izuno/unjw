@@ -34,9 +34,7 @@ import q.Bar;
 
 import static java.lang.invoke.MethodHandles.*;
 
-import static org.testng.AssertJUnit.*;
 
-import org.testng.annotations.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestFindClass {
@@ -54,19 +52,19 @@ public class TestFindClass {
     @org.junit.jupiter.api.Test
     public void initializerNotRun() throws IllegalAccessException, ClassNotFoundException {
         lookup().findClass(PACKAGE_PREFIX + "TestFindClass$Class1");
-        assertFalse(initializedClass1);
+        org.junit.jupiter.api.Assertions.assertFalse(initializedClass1);
     }
 
     @org.junit.jupiter.api.Test
     public void returnsRequestedClassInSamePackage() throws IllegalAccessException, ClassNotFoundException {
         Class<?> aClass = lookup().findClass(PACKAGE_PREFIX + "TestFindClass$Class1");
-        assertEquals(Class1.class, aClass);
+        org.junit.jupiter.api.Assertions.assertEquals(Class1.class, aClass);
     }
 
     @org.junit.jupiter.api.Test
     public void returnsRequestedArrayClassInSamePackage() throws IllegalAccessException, ClassNotFoundException {
         Class<?> aClass = lookup().findClass("[L" + PACKAGE_PREFIX + "TestFindClass$Class1;");
-        assertEquals(Class1[].class, aClass);
+        org.junit.jupiter.api.Assertions.assertEquals(Class1[].class, aClass);
     }
 
     @org.junit.jupiter.api.Test

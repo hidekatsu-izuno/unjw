@@ -23,6 +23,7 @@
 
 package compiler.vectorapi;
 
+import openjdk.ValueAssertions;
 import java.util.Random;
 import jdk.test.lib.Utils;
 
@@ -34,7 +35,6 @@ import jdk.incubator.vector.LongVector;
 import jdk.incubator.vector.ShortVector;
 import jdk.incubator.vector.VectorSpecies;
 
-import org.testng.Assert;
 
 
 /**
@@ -161,7 +161,7 @@ public class VectorCastShape128Test {
             vb.intoArray(bb, 0);
 
             for (int j = 0; j < Math.min(dspec.length(), bspec.length()); j++) {
-                Assert.assertEquals(bb[j], (byte) da[j + i]);
+                ValueAssertions.assertValueEquals(bb[j], (byte) da[j + i]);
             }
         }
     }
@@ -173,7 +173,7 @@ public class VectorCastShape128Test {
             vb.intoArray(sb, 0);
 
             for (int j = 0; j < Math.min(dspec.length(), sspec.length()); j++) {
-                Assert.assertEquals(sb[j], (short) da[j + i]);
+                ValueAssertions.assertValueEquals(sb[j], (short) da[j + i]);
             }
         }
     }
@@ -185,7 +185,7 @@ public class VectorCastShape128Test {
             vb.intoArray(ib, 0);
 
             for (int j = 0; j < Math.min(dspec.length(), ispec.length()); j++) {
-                Assert.assertEquals(ib[j], (int) da[j + i]);
+                ValueAssertions.assertValueEquals(ib[j], (int) da[j + i]);
             }
         }
     }
@@ -197,7 +197,7 @@ public class VectorCastShape128Test {
             vb.intoArray(lb, 0);
 
             for (int j = 0; j < Math.min(dspec.length(), lspec.length()); j++) {
-                Assert.assertEquals(lb[j], (long) da[j + i]);
+                ValueAssertions.assertValueEquals(lb[j], (long) da[j + i]);
             }
         }
     }
@@ -209,7 +209,7 @@ public class VectorCastShape128Test {
             vb.intoArray(fb, 0);
 
             for (int j = 0; j < Math.min(dspec.length(), fspec.length()); j++) {
-                Assert.assertEquals(fb[j], (float) da[j + i]);
+                ValueAssertions.assertValueEquals(fb[j], (float) da[j + i]);
             }
         }
     }
@@ -222,7 +222,7 @@ public class VectorCastShape128Test {
             vb.intoArray(bb, 0);
 
             for (int j = 0; j < Math.min(fspec.length(), bspec.length()); j++) {
-                Assert.assertEquals(bb[j], (byte) fa[j + i]);
+                ValueAssertions.assertValueEquals(bb[j], (byte) fa[j + i]);
             }
         }
     }
@@ -234,7 +234,7 @@ public class VectorCastShape128Test {
             vb.intoArray(sb, 0);
 
             for (int j = 0; j < Math.min(fspec.length(), sspec.length()); j++) {
-                Assert.assertEquals(sb[j], (short) fa[j + i]);
+                ValueAssertions.assertValueEquals(sb[j], (short) fa[j + i]);
             }
         }
     }
@@ -246,7 +246,7 @@ public class VectorCastShape128Test {
             vb.intoArray(ib, 0);
 
             for (int j = 0; j < Math.min(fspec.length(), ispec.length()); j++) {
-                Assert.assertEquals(ib[j], (int) fa[j + i]);
+                ValueAssertions.assertValueEquals(ib[j], (int) fa[j + i]);
             }
         }
     }
@@ -258,7 +258,7 @@ public class VectorCastShape128Test {
             vb.intoArray(lb, 0);
 
             for (int j = 0; j < Math.min(fspec.length(), lspec.length()); j++) {
-                Assert.assertEquals(lb[j], (long) fa[j + i]);
+                ValueAssertions.assertValueEquals(lb[j], (long) fa[j + i]);
             }
         }
     }
@@ -270,7 +270,7 @@ public class VectorCastShape128Test {
             vb.intoArray(db, 0);
 
             for (int j = 0; j < Math.min(fspec.length(), dspec.length()); j++) {
-                Assert.assertEquals(db[j], (double) fa[j + i]);
+                ValueAssertions.assertValueEquals(db[j], (double) fa[j + i]);
             }
         }
     }
@@ -283,7 +283,7 @@ public class VectorCastShape128Test {
             vb.intoArray(bb, 0);
 
             for (int j = 0; j < Math.min(ispec.length(), bspec.length()); j++) {
-                Assert.assertEquals(bb[j], (byte) ia[j + i]);
+                ValueAssertions.assertValueEquals(bb[j], (byte) ia[j + i]);
             }
         }
     }
@@ -295,7 +295,7 @@ public class VectorCastShape128Test {
             vb.intoArray(sb, 0);
 
             for (int j = 0; j < Math.min(ispec.length(), sspec.length()); j++) {
-                Assert.assertEquals(sb[j], (short) ia[j + i]);
+                ValueAssertions.assertValueEquals(sb[j], (short) ia[j + i]);
             }
         }
     }
@@ -307,7 +307,7 @@ public class VectorCastShape128Test {
             vb.intoArray(lb, 0);
 
             for (int j = 0; j < Math.min(ispec.length(), lspec.length()); j++) {
-                Assert.assertEquals(lb[j], (long) ia[j + i]);
+                ValueAssertions.assertValueEquals(lb[j], (long) ia[j + i]);
             }
         }
     }
@@ -319,7 +319,7 @@ public class VectorCastShape128Test {
             vb.intoArray(fb, 0);
 
             for (int j = 0; j < Math.min(ispec.length(), fspec.length()); j++) {
-                Assert.assertEquals(fb[j], (float) ia[j + i]);
+                ValueAssertions.assertValueEquals(fb[j], (float) ia[j + i]);
             }
         }
     }
@@ -331,7 +331,7 @@ public class VectorCastShape128Test {
             vb.intoArray(db, 0);
 
             for (int j = 0; j < Math.min(ispec.length(), dspec.length()); j++) {
-                Assert.assertEquals(db[j], (double) ia[j + i]);
+                ValueAssertions.assertValueEquals(db[j], (double) ia[j + i]);
             }
         }
     }
@@ -344,7 +344,7 @@ public class VectorCastShape128Test {
             vb.intoArray(bb, 0);
 
             for (int j = 0; j < Math.min(lspec.length(), bspec.length()); j++) {
-                Assert.assertEquals(bb[j], (byte) la[j + i]);
+                ValueAssertions.assertValueEquals(bb[j], (byte) la[j + i]);
             }
         }
     }
@@ -356,7 +356,7 @@ public class VectorCastShape128Test {
             vb.intoArray(sb, 0);
 
             for (int j = 0; j < Math.min(lspec.length(), sspec.length()); j++) {
-                Assert.assertEquals(sb[j], (short) la[j + i]);
+                ValueAssertions.assertValueEquals(sb[j], (short) la[j + i]);
             }
         }
     }
@@ -368,7 +368,7 @@ public class VectorCastShape128Test {
             vb.intoArray(ib, 0);
 
             for (int j = 0; j < Math.min(lspec.length(), ispec.length()); j++) {
-                Assert.assertEquals(ib[j], (int) la[j + i]);
+                ValueAssertions.assertValueEquals(ib[j], (int) la[j + i]);
             }
         }
     }
@@ -380,7 +380,7 @@ public class VectorCastShape128Test {
             vb.intoArray(fb, 0);
 
             for (int j = 0; j < Math.min(lspec.length(), fspec.length()); j++) {
-                Assert.assertEquals(fb[j], (float) la[j + i]);
+                ValueAssertions.assertValueEquals(fb[j], (float) la[j + i]);
             }
         }
     }
@@ -392,7 +392,7 @@ public class VectorCastShape128Test {
             vb.intoArray(db, 0);
 
             for (int j = 0; j < Math.min(lspec.length(), dspec.length()); j++) {
-                Assert.assertEquals(db[j], (double) la[j + i]);
+                ValueAssertions.assertValueEquals(db[j], (double) la[j + i]);
             }
         }
     }
@@ -405,7 +405,7 @@ public class VectorCastShape128Test {
             vb.intoArray(bb, 0);
 
             for (int j = 0; j < Math.min(sspec.length(), bspec.length()); j++) {
-                Assert.assertEquals(bb[j], (byte) sa[j + i]);
+                ValueAssertions.assertValueEquals(bb[j], (byte) sa[j + i]);
             }
         }
     }
@@ -417,7 +417,7 @@ public class VectorCastShape128Test {
             vb.intoArray(ib, 0);
 
             for (int j = 0; j < Math.min(sspec.length(), ispec.length()); j++) {
-                Assert.assertEquals(ib[j], (int) sa[j + i]);
+                ValueAssertions.assertValueEquals(ib[j], (int) sa[j + i]);
             }
         }
     }
@@ -429,7 +429,7 @@ public class VectorCastShape128Test {
             vb.intoArray(lb, 0);
 
             for (int j = 0; j < Math.min(sspec.length(), lspec.length()); j++) {
-                Assert.assertEquals(lb[j], (long) sa[j + i]);
+                ValueAssertions.assertValueEquals(lb[j], (long) sa[j + i]);
             }
         }
     }
@@ -441,7 +441,7 @@ public class VectorCastShape128Test {
             vb.intoArray(fb, 0);
 
             for (int j = 0; j < Math.min(sspec.length(), fspec.length()); j++) {
-                Assert.assertEquals(fb[j], (float) sa[j + i]);
+                ValueAssertions.assertValueEquals(fb[j], (float) sa[j + i]);
             }
         }
     }
@@ -453,7 +453,7 @@ public class VectorCastShape128Test {
             vb.intoArray(db, 0);
 
             for (int j = 0; j < Math.min(sspec.length(), dspec.length()); j++) {
-                Assert.assertEquals(db[j], (double) sa[j + i]);
+                ValueAssertions.assertValueEquals(db[j], (double) sa[j + i]);
             }
         }
     }
@@ -466,7 +466,7 @@ public class VectorCastShape128Test {
             vb.intoArray(sb, 0);
 
             for (int j = 0; j < Math.min(bspec.length(), sspec.length()); j++) {
-                Assert.assertEquals(sb[j], (short) ba[j + i]);
+                ValueAssertions.assertValueEquals(sb[j], (short) ba[j + i]);
             }
         }
     }
@@ -478,7 +478,7 @@ public class VectorCastShape128Test {
             vb.intoArray(ib, 0);
 
             for (int j = 0; j < Math.min(bspec.length(), ispec.length()); j++) {
-                Assert.assertEquals(ib[j], (int) ba[j + i]);
+                ValueAssertions.assertValueEquals(ib[j], (int) ba[j + i]);
             }
         }
     }
@@ -490,7 +490,7 @@ public class VectorCastShape128Test {
             vb.intoArray(lb, 0);
 
             for (int j = 0; j < Math.min(bspec.length(), lspec.length()); j++) {
-                Assert.assertEquals(lb[j], (long) ba[j + i]);
+                ValueAssertions.assertValueEquals(lb[j], (long) ba[j + i]);
             }
         }
     }
@@ -502,7 +502,7 @@ public class VectorCastShape128Test {
             vb.intoArray(fb, 0);
 
             for (int j = 0; j < Math.min(bspec.length(), fspec.length()); j++) {
-                Assert.assertEquals(fb[j], (float) ba[j + i]);
+                ValueAssertions.assertValueEquals(fb[j], (float) ba[j + i]);
             }
         }
     }
@@ -514,7 +514,7 @@ public class VectorCastShape128Test {
             vb.intoArray(db, 0);
 
             for (int j = 0; j < Math.min(bspec.length(), dspec.length()); j++) {
-                Assert.assertEquals(db[j], (double) ba[j + i]);
+                ValueAssertions.assertValueEquals(db[j], (double) ba[j + i]);
             }
         }
     }

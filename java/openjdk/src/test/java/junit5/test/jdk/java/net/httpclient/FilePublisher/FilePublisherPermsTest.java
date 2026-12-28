@@ -32,6 +32,8 @@
  * @run testng/othervm FilePublisherPermsTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.test.lib.net.SimpleSSLContext;
 
 
@@ -61,8 +63,6 @@ import static java.lang.System.out;
 import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class FilePublisherPermsTest implements HttpServerAdapters {
@@ -92,7 +92,7 @@ public class FilePublisherPermsTest implements HttpServerAdapters {
             Files.createFile(file);
             Files.writeString(file, DEFAULT_FS_MSG);
         }
-        assertEquals(Files.readString(file), DEFAULT_FS_MSG);
+        ValueAssertions.assertValueEquals(Files.readString(file), DEFAULT_FS_MSG);
         return file;
     }
 
@@ -138,7 +138,7 @@ public class FilePublisherPermsTest implements HttpServerAdapters {
             Files.createFile(file);
             Files.writeString(file, ZIP_FS_MSG);
         }
-        assertEquals(Files.readString(file), ZIP_FS_MSG);
+        ValueAssertions.assertValueEquals(Files.readString(file), ZIP_FS_MSG);
         return file;
     }
 
@@ -172,7 +172,7 @@ public class FilePublisherPermsTest implements HttpServerAdapters {
             Path fileInZip = zipFsFile(fs);
             Files.deleteIfExists(fileInZip);
             BodyPublishers.ofFile(fileInZip);
-            fail();
+            Assertions.fail();
         } catch (FileNotFoundException e) {
             out.println("Caught expected: " + e);
         }
@@ -180,7 +180,7 @@ public class FilePublisherPermsTest implements HttpServerAdapters {
         try {
             Files.deleteIfExists(path);
             BodyPublishers.ofFile(path);
-            fail();
+            Assertions.fail();
         } catch (FileNotFoundException e) {
             out.println("Caught expected: " + e);
         }

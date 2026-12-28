@@ -22,9 +22,9 @@
  */
 package common.config;
 
+import openjdk.ValueAssertions;
 import static common.config.ConfigurationTest.getPath;
 import javax.xml.xpath.XPathFactory;
-import org.testng.Assert;
 
 
 
@@ -55,6 +55,6 @@ public class XPathFactoryTest0 {
 
         XPathFactory xf = XPathFactory.newInstance();
         System.clearProperty(ConfigurationTest.SP_CONFIG);
-        Assert.assertEquals(xf.getClass().getName(), expected);
+        ValueAssertions.assertValueEquals(xf.getClass().getName(), expected);
     }
 }

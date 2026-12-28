@@ -34,7 +34,7 @@
 
 package test.java.lang.invoke;
 
-import org.junit.*;
+import org.junit.jupiter.api.*;
 import test.java.lang.invoke.lib.CodeCacheOverflowProcessor;
 import test.java.lang.invoke.remote.RemoteExample;
 
@@ -58,7 +58,6 @@ import java.util.List;
 import java.util.Map;
 
 import static java.lang.invoke.MethodType.methodType;
-import static org.junit.Assert.*;
 
 public class MethodHandlesGeneralTest extends MethodHandlesTest {
 
@@ -131,9 +130,9 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
             System.out.println("findStatic "+lookup+": "+defc.getName()+"."+name+"/"+type+" => "+target
                     +(noAccess == null ? "" : " !! "+noAccess));
         if (positive && noAccess != null)  throw noAccess;
-        assertEquals(positive ? "positive test" : "negative test erroneously passed", positive, target != null);
+        org.junit.jupiter.api.Assertions.assertEquals(positive, target != null, positive ? "positive test" : "negative test erroneously passed");
         if (!positive)  return; // negative test failed as expected
-        assertEquals(type, target.type());
+        org.junit.jupiter.api.Assertions.assertEquals(type, target.type());
         assertNameStringContains(target, methodName);
         Object[] args = randomArgs(params);
         printCalled(target, name, args);
@@ -233,7 +232,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
             System.out.println("findVirtual "+lookup+": "+defc.getName()+"."+name+"/"+type+" => "+target
                     +(noAccess == null ? "" : " !! "+noAccess));
         if (positive && noAccess != null)  throw noAccess;
-        assertEquals(positive ? "positive test" : "negative test erroneously passed", positive, target != null);
+        org.junit.jupiter.api.Assertions.assertEquals(positive, target != null, positive ? "positive test" : "negative test erroneously passed");
         if (!positive)  return; // negative test failed as expected
         Class<?> selfc = defc;
         // predict receiver type narrowing:
@@ -245,7 +244,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
         }
         Class<?>[] paramsWithSelf = cat(array(Class[].class, (Class)selfc), params);
         MethodType typeWithSelf = MethodType.methodType(ret, paramsWithSelf);
-        assertEquals(typeWithSelf, target.type());
+        org.junit.jupiter.api.Assertions.assertEquals(typeWithSelf, target.type());
         assertNameStringContains(target, methodName);
         Object[] argsWithSelf = randomArgs(paramsWithSelf);
         if (selfc.isAssignableFrom(rcvc) && rcvc != selfc)  argsWithSelf[0] = randomArg(rcvc);
@@ -256,11 +255,11 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
         } else if (name.equals("clone")) {
             // Ad hoc method call outside Example.  For Object[].clone.
             printCalled(target, name, argsWithSelf);
-            assertEquals(MethodType.methodType(Object.class, rcvc), target.type());
+            org.junit.jupiter.api.Assertions.assertEquals(MethodType.methodType(Object.class, rcvc), target.type());
             Object orig = argsWithSelf[0];
-            assertEquals(orig.getClass(), res.getClass());
+            org.junit.jupiter.api.Assertions.assertEquals(orig.getClass(), res.getClass());
             if (res instanceof Object[] arr)
-                assertArrayEquals(arr, (Object[])argsWithSelf[0]);
+                org.junit.jupiter.api.Assertions.assertArrayEquals(arr, (Object[])argsWithSelf[0]);
             assert(Arrays.deepEquals(new Object[]{res}, new Object[]{argsWithSelf[0]}));
         } else {
             assert(false) : Arrays.asList(positive, lookup, rcvc, defc, ret, name, deepToString(params));
@@ -339,10 +338,10 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
                                +(target == null ? "" : target.type())
                                +(noAccess == null ? "" : " !! "+noAccess));
         if (positive && noAccess != null)  throw noAccess;
-        assertEquals(positive ? "positive test" : "negative test erroneously passed", positive, target != null);
+        org.junit.jupiter.api.Assertions.assertEquals(positive, target != null, positive ? "positive test" : "negative test erroneously passed");
         if (!positive)  return; // negative test failed as expected
-        assertEquals(specialCaller, target.type().parameterType(0));
-        assertEquals(type, target.type().dropParameterTypes(0,1));
+        org.junit.jupiter.api.Assertions.assertEquals(specialCaller, target.type().parameterType(0));
+        org.junit.jupiter.api.Assertions.assertEquals(type, target.type().dropParameterTypes(0,1));
         Class<?>[] paramsWithSelf = cat(array(Class[].class, (Class)specialCaller), params);
         MethodType typeWithSelf = MethodType.methodType(ret, paramsWithSelf);
         assertNameStringContains(target, methodName);
@@ -382,22 +381,22 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
             target = lookup.findConstructor(defc, type);
         } catch (ReflectiveOperationException ex) {
             noAccess = ex;
-            assertTrue(noAccess.getClass().getName(), noAccess instanceof IllegalAccessException);
+            org.junit.jupiter.api.Assertions.assertTrue(noAccess instanceof IllegalAccessException, noAccess.getClass().getName());
         }
         if (verbosity >= 3)
             System.out.println("findConstructor "+defc.getName()+".<init>/"+type+" => "+target
                                +(target == null ? "" : target.type())
                                +(noAccess == null ? "" : " !! "+noAccess));
         if (positive && noAccess != null)  throw noAccess;
-        assertEquals(positive ? "positive test" : "negative test erroneously passed", positive, target != null);
+        org.junit.jupiter.api.Assertions.assertEquals(positive, target != null, positive ? "positive test" : "negative test erroneously passed");
         if (!positive)  return; // negative test failed as expected
-        assertEquals(type.changeReturnType(defc), target.type());
+        org.junit.jupiter.api.Assertions.assertEquals(type.changeReturnType(defc), target.type());
         Object[] args = randomArgs(params);
         printCalled(target, defc.getSimpleName(), args);
         Object obj = target.invokeWithArguments(args);
         if (!(defc == Example.class && params.length < 2))
             assertCalled(defc.getSimpleName()+".<init>", args);
-        assertTrue("instance of "+defc.getName(), defc.isInstance(obj));
+        org.junit.jupiter.api.Assertions.assertTrue(defc.isInstance(obj), "instance of "+defc.getName());
     }
 
     @org.junit.jupiter.api.Test
@@ -453,9 +452,9 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
             System.out.println("bind "+receiver+"."+name+"/"+type+" => "+target
                     +(noAccess == null ? "" : " !! "+noAccess));
         if (positive && noAccess != null)  throw noAccess;
-        assertEquals(positive ? "positive test" : "negative test erroneously passed", positive, target != null);
+        org.junit.jupiter.api.Assertions.assertEquals(positive, target != null, positive ? "positive test" : "negative test erroneously passed");
         if (!positive)  return; // negative test failed as expected
-        assertEquals(type, target.type());
+        org.junit.jupiter.api.Assertions.assertEquals(type, target.type());
         Object[] args = randomArgs(params);
         printCalled(target, name, args);
         target.invokeWithArguments(args);
@@ -545,22 +544,22 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
                                +" => "+target
                                +(noAccess == null ? "" : " !! "+noAccess));
         if (positive && noAccess != null)  throw noAccess;
-        assertEquals(positive ? "positive test" : "negative test erroneously passed", positive, target != null);
+        org.junit.jupiter.api.Assertions.assertEquals(positive, target != null, positive ? "positive test" : "negative test erroneously passed");
         if (!positive)  return; // negative test failed as expected
-        assertEquals(isStatic, Modifier.isStatic(rmethod.getModifiers()));
+        org.junit.jupiter.api.Assertions.assertEquals(isStatic, Modifier.isStatic(rmethod.getModifiers()));
         Class<?>[] paramsMaybeWithSelf = params;
         if (!isStatic) {
             paramsMaybeWithSelf = cat(array(Class[].class, (Class)rcvc), params);
         }
         MethodType typeMaybeWithSelf = MethodType.methodType(ret, paramsMaybeWithSelf);
         if (isStatic) {
-            assertEquals(typeMaybeWithSelf, target.type());
+            org.junit.jupiter.api.Assertions.assertEquals(typeMaybeWithSelf, target.type());
         } else {
             if (isSpecial)
-                assertEquals(specialCaller, target.type().parameterType(0));
+                org.junit.jupiter.api.Assertions.assertEquals(specialCaller, target.type().parameterType(0));
             else
-                assertEquals(defc, target.type().parameterType(0));
-            assertEquals(typeMaybeWithSelf, target.type().changeParameterType(0, rcvc));
+                org.junit.jupiter.api.Assertions.assertEquals(defc, target.type().parameterType(0));
+            org.junit.jupiter.api.Assertions.assertEquals(typeMaybeWithSelf, target.type().changeParameterType(0, rcvc));
         }
         Object[] argsMaybeWithSelf = randomArgs(paramsMaybeWithSelf);
         printCalled(target, name, argsMaybeWithSelf);
@@ -730,10 +729,10 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
         if (!positive && noAccess != null) return;
         // positive test case but found noAccess, then error
         if (positive && !testNPE && noAccess != null)  throw new RuntimeException(noAccess);
-        assertEquals(positive0 ? "positive test" : "negative test erroneously passed", positive0, mh != null);
+        org.junit.jupiter.api.Assertions.assertEquals(positive0, mh != null, positive0 ? "positive test" : "negative test erroneously passed");
         if (!positive && !testNPE)  return; // negative access test failed as expected
-        assertEquals((isStatic ? 0 : 1)+(isGetter ? 0 : 1), mh.type().parameterCount());
-        assertSame(mh.type(), expType);
+        org.junit.jupiter.api.Assertions.assertEquals((isStatic ? 0 : 1)+(isGetter ? 0 : 1), mh.type().parameterCount());
+        org.junit.jupiter.api.Assertions.assertSame(mh.type(), expType);
         //assertNameStringContains(mh, fname);  // This does not hold anymore with LFs
         HasFields fields = new HasFields();
         HasFields fieldsForMH = fields;
@@ -753,7 +752,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
                            .changeParameterType(last, vtype));
         }
         if (f != null && f.getDeclaringClass() == HasFields.class) {
-            assertEquals(f.get(fields), value);  // clean to start with
+            org.junit.jupiter.api.Assertions.assertEquals(f.get(fields), value);  // clean to start with
         }
         Throwable caughtEx = null;
         // non-final field and setAccessible(true) on instance field will have write access
@@ -781,7 +780,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
                         break;
                     }
                 }
-                assertEquals(sawValue, expValue);
+                org.junit.jupiter.api.Assertions.assertEquals(sawValue, expValue);
                 if (f != null && f.getDeclaringClass() == HasFields.class && writeAccess) {
                     Object random = randomArg(ftype);
                     f.set(fields, random);
@@ -812,7 +811,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
                     }
                 }
                 if (f != null && f.getDeclaringClass() == HasFields.class) {
-                    assertEquals(f.get(fields), putValue);
+                    org.junit.jupiter.api.Assertions.assertEquals(f.get(fields), putValue);
                 }
             }
         }
@@ -982,7 +981,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
         MethodHandle mh = !testSetter
                 ? MethodHandles.arrayElementGetter(arrayType)
                 : MethodHandles.arrayElementSetter(arrayType);
-        assertSame(mh.type(), expType);
+        org.junit.jupiter.api.Assertions.assertSame(mh.type(), expType);
         if (elemType != int.class && elemType != boolean.class) {
             MethodType gtype = mh.type().generic().changeParameterType(1, int.class);
             if (testSetter)  gtype = gtype.changeReturnType(void.class);
@@ -1007,7 +1006,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
                     caughtEx = ex;
                     break;
                 }
-                assertEquals(model, array2list(array));
+                org.junit.jupiter.api.Assertions.assertEquals(model, array2list(array));
             } else {
                 Array.set(array, i, random);
             }
@@ -1032,8 +1031,8 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
                     caughtEx = ex;
                     break;
                 }
-                assertEquals(sawValue, expValue);
-                assertEquals(model, array2list(array));
+                org.junit.jupiter.api.Assertions.assertEquals(sawValue, expValue);
+                org.junit.jupiter.api.Assertions.assertEquals(model, array2list(array));
             }
         }
         if (!positive) {
@@ -1120,13 +1119,13 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
             System.out.println("convert "+id+ " to "+newType+" => "+target
                     +(error == null ? "" : " !! "+error));
         if (positive && error != null)  throw error;
-        assertEquals(positive ? "positive test" : "negative test erroneously passed", positive, target != null);
+        org.junit.jupiter.api.Assertions.assertEquals(positive, target != null, positive ? "positive test" : "negative test erroneously passed");
         if (!positive)  return; // negative test failed as expected
-        assertEquals(newType, target.type());
+        org.junit.jupiter.api.Assertions.assertEquals(newType, target.type());
         printCalled(target, id.toString(), args);
         Object result = target.invokeWithArguments(args);
         assertCalled(name, convArgs);
-        assertEquals(convResult, result);
+        org.junit.jupiter.api.Assertions.assertEquals(convResult, result);
         if (verbosity >= 1)
             System.out.print(':');
     }
@@ -1160,7 +1159,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
         if (CAN_SKIP_WORKING)  return;
         startTest("filterReturnValue");
         Class<?> classOfVCList = varargsList(1).invokeWithArguments(0).getClass();
-        assertTrue(List.class.isAssignableFrom(classOfVCList));
+        org.junit.jupiter.api.Assertions.assertTrue(List.class.isAssignableFrom(classOfVCList));
         for (int nargs = 0; nargs <= 3; nargs++) {
             for (Class<?> rtype : new Class<?>[] { Object.class,
                                                    List.class,
@@ -1202,7 +1201,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
         if (!expected.equals(result))
             System.out.println("*** fail at n/rt = "+nargs+"/"+rtype.getSimpleName()+": "+
                                Arrays.asList(argsToPass)+" => "+result+" != "+expected);
-        assertEquals(expected, result);
+        org.junit.jupiter.api.Assertions.assertEquals(expected, result);
     }
 
     @org.junit.jupiter.api.Test
@@ -1238,7 +1237,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
             System.out.println("result: "+result);
         if (!expected.equals(result))
             System.out.println("*** fail at n/p = "+nargs+"/"+pos+": "+Arrays.asList(argsToPass)+" => "+result+" != "+expected);
-        assertEquals(expected, result);
+        org.junit.jupiter.api.Assertions.assertEquals(expected, result);
     }
 
     @org.junit.jupiter.api.Test
@@ -1363,7 +1362,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
         Object expected = target.invokeWithArguments(expectedList);
         if (!expected.equals(result))
             System.out.println("*** fail at n/p/f = "+nargs+"/"+pos+"/"+fold+": "+argsToPass+" => "+result+" != "+expected);
-        assertEquals(expected, result);
+        org.junit.jupiter.api.Assertions.assertEquals(expected, result);
     }
 
     @org.junit.jupiter.api.Test
@@ -1398,7 +1397,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
         Object res2List = Arrays.asList((Object[])res2);
         //if (!resList.equals(res2List))
         //    System.out.println("*** fail at n/p/d = "+nargs+"/"+pos+"/"+drop+": "+argsToDrop+" => "+res2List);
-        assertEquals(resList, res2List);
+        org.junit.jupiter.api.Assertions.assertEquals(resList, res2List);
     }
 
     @org.junit.jupiter.api.Test
@@ -1463,7 +1462,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
                 test1 = MethodHandles.insertArguments(test, testArgs, Arrays.copyOfRange(argList1, testArgs, pc));
             }
             MethodHandle mh = MethodHandles.guardWithTest(test1, target, fallback);
-            assertEquals(target.type(), mh.type());
+            org.junit.jupiter.api.Assertions.assertEquals(target.type(), mh.type());
             boolean equals;
             switch (nargs) {
             case 0:   equals = true; break;
@@ -1634,8 +1633,8 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
                 System.out.println("post-checked: expected " + Arrays.asList(postCheckedResults[i]) + ", actual " +
                         Arrays.asList(postResults));
             }
-            assertArrayEquals(preCheckedResults[i], preResults);
-            assertArrayEquals(postCheckedResults[i], postResults);
+            org.junit.jupiter.api.Assertions.assertArrayEquals(preCheckedResults[i], preResults);
+            org.junit.jupiter.api.Assertions.assertArrayEquals(postCheckedResults[i], postResults);
         }
     }
 
@@ -1667,12 +1666,12 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
         MethodHandle target = MethodHandles.throwException(returnType, exType);
         //System.out.println("throwing with "+target+" : "+thrown);
         MethodType expectedType = MethodType.methodType(returnType, exType);
-        assertEquals(expectedType, target.type());
+        org.junit.jupiter.api.Assertions.assertEquals(expectedType, target.type());
         target = target.asType(target.type().generic());
         Throwable caught = null;
         try {
             Object res = target.invokeExact((Object) thrown);
-            fail("got "+res+" instead of throwing "+thrown);
+            org.junit.jupiter.api.Assertions.fail("got "+res+" instead of throwing "+thrown);
         } catch (Throwable ex) {
             if (ex != thrown) {
                 if (ex instanceof Error)  throw (Error)ex;
@@ -1680,7 +1679,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
             }
             caught = ex;
         }
-        assertSame(thrown, caught);
+        org.junit.jupiter.api.Assertions.assertSame(thrown, caught);
     }
 
     @org.junit.jupiter.api.Test
@@ -1746,15 +1745,15 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
                 result = (String) tf.invoke(input);
             }
         } catch (Throwable t) {
-            assertTrue(mustCatch);
-            assertEquals(msg, t.getMessage());
+            org.junit.jupiter.api.Assertions.assertTrue(mustCatch);
+            org.junit.jupiter.api.Assertions.assertEquals(msg, t.getMessage());
             return;
         }
-        assertFalse(mustCatch);
+        org.junit.jupiter.api.Assertions.assertFalse(mustCatch);
         if (isVoid) {
-            assertEquals(msg, argArray[0]);
+            org.junit.jupiter.api.Assertions.assertEquals(msg, argArray[0]);
         } else {
-            assertEquals(msg, result);
+            org.junit.jupiter.api.Assertions.assertEquals(msg, result);
         }
     }
 
@@ -1790,7 +1789,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
             proxy.append("one");
             proxy.append("two", 3, 4);
             proxy.append('5');
-            assertEquals(Arrays.asList(Arrays.asList("one"),
+            org.junit.jupiter.api.Assertions.assertEquals(Arrays.asList(Arrays.asList("one"),
                                        Arrays.asList("two", 3, 4),
                                        Arrays.asList('5')),
                          appendResults);
@@ -1813,7 +1812,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
             }
             if (verbosity >= 3)  System.out.println("expect="+expect);
             if (verbosity >= 3)  System.out.println("actual="+actual);
-            assertEquals(expect, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expect, actual);
         }
         // test case of an single name which is overloaded:  Fooable.foo(...)
         {
@@ -1823,7 +1822,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
             Fooable proxy = MethodHandleProxies.asInterfaceInstance(Fooable.class, mh);
             for (Method m : Fooable.class.getDeclaredMethods()) {
                 countTest();
-                assertSame("foo", m.getName());
+                org.junit.jupiter.api.Assertions.assertSame("foo", m.getName());
                 if (verbosity > 3)
                     System.out.println("calling "+m);
                 MethodHandle invoker = lookup.unreflect(m);
@@ -1840,7 +1839,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
                 String name = "fooForFooable/"+args[1];
                 Object[] argTail = Arrays.copyOfRange(args, 2, args.length);
                 assertCalled(name, argTail);
-                assertEquals(result, logEntry(name, argTail));
+                org.junit.jupiter.api.Assertions.assertEquals(result, logEntry(name, argTail));
             }
         }
         // test processing of thrown exceptions:
@@ -1857,7 +1856,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
                 countTest();
                 proxy.willThrow();
                 System.out.println("Failed to throw: "+ex);
-                assertTrue(false);
+                org.junit.jupiter.api.Assertions.assertTrue(false);
             } catch (Throwable ex1) {
                 if (verbosity > 3) {
                     System.out.println("throw "+ex);
@@ -1865,15 +1864,15 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
                 }
                 if (ex instanceof RuntimeException ||
                     ex instanceof Error) {
-                    assertSame("must pass unchecked exception out without wrapping", ex, ex1);
+                    org.junit.jupiter.api.Assertions.assertSame(ex, ex1, "must pass unchecked exception out without wrapping");
                 } else if (ex instanceof MyCheckedException) {
-                    assertSame("must pass declared exception out without wrapping", ex, ex1);
+                    org.junit.jupiter.api.Assertions.assertSame(ex, ex1, "must pass declared exception out without wrapping");
                 } else {
-                    assertNotSame("must pass undeclared checked exception with wrapping", ex, ex1);
+                    org.junit.jupiter.api.Assertions.assertNotSame(ex, ex1, "must pass undeclared checked exception with wrapping");
                     if (!(ex1 instanceof UndeclaredThrowableException) || ex1.getCause() != ex) {
                         ex1.printStackTrace(System.out);
                     }
-                    assertSame(ex, ex1.getCause());
+                    org.junit.jupiter.api.Assertions.assertSame(ex, ex1.getCause());
                     UndeclaredThrowableException utex = (UndeclaredThrowableException) ex1;
                 }
             }
@@ -1889,7 +1888,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
             try {
                 countTest(false);
                 MethodHandleProxies.asInterfaceInstance(nonSMI, varargsArray(0));
-                assertTrue("Failed to throw on "+nonSMI.getName(), false);
+                org.junit.jupiter.api.Assertions.assertTrue(false, "Failed to throw on "+nonSMI.getName());
             } catch (IllegalArgumentException ex) {
                 if (verbosity > 2)  System.out.println(nonSMI.getSimpleName()+": "+ex);
                 // Object: java.lang.IllegalArgumentException:
@@ -1914,7 +1913,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
             try {
                 countTest(false);
                 MethodHandleProxies.asInterfaceInstance(intfc, varargsArray(badArity));
-                assertTrue("Failed to throw on "+intfc.getName(), false);
+                org.junit.jupiter.api.Assertions.assertTrue(false, "Failed to throw on "+intfc.getName());
             } catch (WrongMethodTypeException ex) {
                 if (verbosity > 2)  System.out.println(intfc.getSimpleName()+": "+ex);
                 // Runnable: java.lang.invoke.WrongMethodTypeException:
@@ -1971,7 +1970,7 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
         else        mt = mt.changeParameterType(0, ctype);
         if (docast) mh = MethodHandles.explicitCastArguments(mh, mt);
         else        mh = mh.asType(mt);
-        assertEquals(mt, mh.type());
+        org.junit.jupiter.api.Assertions.assertEquals(mt, mh.type());
         MethodType mt1 = mt;
         // this bit is needed to make the interface types disappear for invokeWithArguments:
         mh = MethodHandles.explicitCastArguments(mh, mt.generic());
@@ -2021,10 +2020,10 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
             System.out.println("  expected "+(expectFail ? "an exception" : normalRetVal));
         }
         if (!expectFail) {
-            assertFalse(res.toString(), sawFail);
-            assertEquals(normalRetVal, res);
+            org.junit.jupiter.api.Assertions.assertFalse(sawFail, res.toString());
+            org.junit.jupiter.api.Assertions.assertEquals(normalRetVal, res);
         } else {
-            assertTrue(res.toString(), sawFail);
+            org.junit.jupiter.api.Assertions.assertTrue(sawFail, res.toString());
         }
     }
 
@@ -2049,8 +2048,8 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
         name = "userMethod";
         mt = MethodType.methodType(Example.class, Object.class, String.class, int.class);
         mh = lookup.findStatic(lookup.lookupClass(), name, mt);
-        assertEquals(mt, mh.type());
-        assertEquals(Example.class, mh.type().returnType());
+        org.junit.jupiter.api.Assertions.assertEquals(mt, mh.type());
+        org.junit.jupiter.api.Assertions.assertEquals(Example.class, mh.type().returnType());
         args = randomArgs(mh.type().parameterArray());
         mh.invokeWithArguments(args);
         assertCalled(name, args);
@@ -2059,8 +2058,8 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
         name = "v2";
         mt = MethodType.methodType(Object.class, Object.class, int.class);
         mh = lookup.findVirtual(Example.class, name, mt);
-        assertEquals(mt, mh.type().dropParameterTypes(0,1));
-        assertTrue(mh.type().parameterList().contains(Example.class));
+        org.junit.jupiter.api.Assertions.assertEquals(mt, mh.type().dropParameterTypes(0,1));
+        org.junit.jupiter.api.Assertions.assertTrue(mh.type().parameterList().contains(Example.class));
         args = randomArgs(mh.type().parameterArray());
         mh.invokeWithArguments(args);
         assertCalled(name, args);
@@ -2120,6 +2119,6 @@ public class MethodHandlesGeneralTest extends MethodHandlesTest {
         if (verbosity >= 2)  System.out.println("expect st/eq/hc = "+expect);
         Object actual = Arrays.asList(o.toString(), o.equals(o), o.hashCode());
         if (verbosity >= 2)  System.out.println("actual st/eq/hc = "+actual);
-        assertEquals(expect, actual);
+        org.junit.jupiter.api.Assertions.assertEquals(expect, actual);
     }
 }

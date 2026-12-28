@@ -39,9 +39,7 @@ import java.util.*;
 
 import static java.lang.invoke.MethodType.methodType;
 
-import static org.testng.AssertJUnit.*;
 
-import org.testng.annotations.*;
 
 /**
  * Tests for the new asSpreader/asCollector API added in JEP 274.
@@ -54,8 +52,8 @@ public class SpreadCollectTest {
     @org.junit.jupiter.api.Test
     public  void testAsSpreader() throws Throwable {
         MethodHandle spreader = SpreadCollect.MH_forSpreading.asSpreader(1, int[].class, 3);
-        assertEquals(SpreadCollect.MT_spreader, spreader.type());
-        assertEquals("A456B", (String) spreader.invoke("A", new int[]{4, 5, 6}, "B"));
+        org.junit.jupiter.api.Assertions.assertEquals(SpreadCollect.MT_spreader, spreader.type());
+        org.junit.jupiter.api.Assertions.assertEquals("A456B", (String) spreader.invoke("A", new int[]{4, 5, 6}, "B"));
     }
 
     @org.junit.jupiter.api.Test
@@ -65,9 +63,9 @@ public class SpreadCollectTest {
         MethodHandle compare2FromArray = compare.asSpreader(0, Object[].class, 2);
         Object[] ints = new Object[]{3, 9, 7, 7};
         Comparator<Integer> cmp = (a, b) -> a - b;
-        assertTrue((int) compare2FromArray.invoke(Arrays.copyOfRange(ints, 0, 2), cmp) < 0);
-        assertTrue((int) compare2FromArray.invoke(Arrays.copyOfRange(ints, 1, 3), cmp) > 0);
-        assertTrue((int) compare2FromArray.invoke(Arrays.copyOfRange(ints, 2, 4), cmp) == 0);
+        org.junit.jupiter.api.Assertions.assertTrue((int) compare2FromArray.invoke(Arrays.copyOfRange(ints, 0, 2), cmp) < 0);
+        org.junit.jupiter.api.Assertions.assertTrue((int) compare2FromArray.invoke(Arrays.copyOfRange(ints, 1, 3), cmp) > 0);
+        org.junit.jupiter.api.Assertions.assertTrue((int) compare2FromArray.invoke(Arrays.copyOfRange(ints, 2, 4), cmp) == 0);
     }
 
     
@@ -82,10 +80,10 @@ public class SpreadCollectTest {
         try {
             SpreadCollect.MH_forSpreading.asSpreader(p, Object[].class, 3);
         } catch (IllegalArgumentException iae) {
-            assertEquals("bad spread position", iae.getMessage());
+            org.junit.jupiter.api.Assertions.assertEquals("bad spread position", iae.getMessage());
             caught = true;
         }
-        assertTrue(caught);
+        org.junit.jupiter.api.Assertions.assertTrue(caught);
     }
 
     @org.junit.jupiter.api.Test
@@ -120,60 +118,60 @@ public class SpreadCollectTest {
     @org.junit.jupiter.api.Test
     public  void testAsCollector() throws Throwable {
         MethodHandle collector = SpreadCollect.MH_forCollecting.asCollector(1, int[].class, 1);
-        assertEquals(SpreadCollect.MT_collector1, collector.type());
-        assertEquals("A4B", (String) collector.invoke("A", 4, "B"));
+        org.junit.jupiter.api.Assertions.assertEquals(SpreadCollect.MT_collector1, collector.type());
+        org.junit.jupiter.api.Assertions.assertEquals("A4B", (String) collector.invoke("A", 4, "B"));
         collector = SpreadCollect.MH_forCollecting.asCollector(1, int[].class, 2);
-        assertEquals(SpreadCollect.MT_collector2, collector.type());
-        assertEquals("A45B", (String) collector.invoke("A", 4, 5, "B"));
+        org.junit.jupiter.api.Assertions.assertEquals(SpreadCollect.MT_collector2, collector.type());
+        org.junit.jupiter.api.Assertions.assertEquals("A45B", (String) collector.invoke("A", 4, 5, "B"));
         collector = SpreadCollect.MH_forCollecting.asCollector(1, int[].class, 3);
-        assertEquals(SpreadCollect.MT_collector3, collector.type());
-        assertEquals("A456B", (String) collector.invoke("A", 4, 5, 6, "B"));
+        org.junit.jupiter.api.Assertions.assertEquals(SpreadCollect.MT_collector3, collector.type());
+        org.junit.jupiter.api.Assertions.assertEquals("A456B", (String) collector.invoke("A", 4, 5, 6, "B"));
     }
 
     @org.junit.jupiter.api.Test
     public  void testAsCollectorInvokeWithArguments() throws Throwable {
         MethodHandle collector = SpreadCollect.MH_forCollecting.asCollector(1, int[].class, 1);
-        assertEquals(SpreadCollect.MT_collector1, collector.type());
-        assertEquals("A4B", (String) collector.invokeWithArguments("A", 4, "B"));
+        org.junit.jupiter.api.Assertions.assertEquals(SpreadCollect.MT_collector1, collector.type());
+        org.junit.jupiter.api.Assertions.assertEquals("A4B", (String) collector.invokeWithArguments("A", 4, "B"));
         collector = SpreadCollect.MH_forCollecting.asCollector(1, int[].class, 2);
-        assertEquals(SpreadCollect.MT_collector2, collector.type());
-        assertEquals("A45B", (String) collector.invokeWithArguments("A", 4, 5, "B"));
+        org.junit.jupiter.api.Assertions.assertEquals(SpreadCollect.MT_collector2, collector.type());
+        org.junit.jupiter.api.Assertions.assertEquals("A45B", (String) collector.invokeWithArguments("A", 4, 5, "B"));
         collector = SpreadCollect.MH_forCollecting.asCollector(1, int[].class, 3);
-        assertEquals(SpreadCollect.MT_collector3, collector.type());
-        assertEquals("A456B", (String) collector.invokeWithArguments("A", 4, 5, 6, "B"));
+        org.junit.jupiter.api.Assertions.assertEquals(SpreadCollect.MT_collector3, collector.type());
+        org.junit.jupiter.api.Assertions.assertEquals("A456B", (String) collector.invokeWithArguments("A", 4, 5, 6, "B"));
     }
 
     @org.junit.jupiter.api.Test
     public  void testAsCollectorLeading() throws Throwable {
         MethodHandle collector = SpreadCollect.MH_forCollectingLeading.asCollector(0, int[].class, 1);
-        assertEquals(SpreadCollect.MT_collectorLeading1, collector.type());
-        assertEquals("7Q", (String) collector.invoke(7, "Q"));
+        org.junit.jupiter.api.Assertions.assertEquals(SpreadCollect.MT_collectorLeading1, collector.type());
+        org.junit.jupiter.api.Assertions.assertEquals("7Q", (String) collector.invoke(7, "Q"));
         collector = SpreadCollect.MH_forCollectingLeading.asCollector(0, int[].class, 2);
-        assertEquals(SpreadCollect.MT_collectorLeading2, collector.type());
-        assertEquals("78Q", (String) collector.invoke(7, 8, "Q"));
+        org.junit.jupiter.api.Assertions.assertEquals(SpreadCollect.MT_collectorLeading2, collector.type());
+        org.junit.jupiter.api.Assertions.assertEquals("78Q", (String) collector.invoke(7, 8, "Q"));
         collector = SpreadCollect.MH_forCollectingLeading.asCollector(0, int[].class, 3);
-        assertEquals(SpreadCollect.MT_collectorLeading3, collector.type());
-        assertEquals("789Q", (String) collector.invoke(7, 8, 9, "Q"));
+        org.junit.jupiter.api.Assertions.assertEquals(SpreadCollect.MT_collectorLeading3, collector.type());
+        org.junit.jupiter.api.Assertions.assertEquals("789Q", (String) collector.invoke(7, 8, 9, "Q"));
     }
 
     @org.junit.jupiter.api.Test
     public  void testAsCollectorLeadingInvokeWithArguments() throws Throwable {
         MethodHandle collector = SpreadCollect.MH_forCollectingLeading.asCollector(0, int[].class, 1);
-        assertEquals(SpreadCollect.MT_collectorLeading1, collector.type());
-        assertEquals("7Q", (String) collector.invokeWithArguments(7, "Q"));
+        org.junit.jupiter.api.Assertions.assertEquals(SpreadCollect.MT_collectorLeading1, collector.type());
+        org.junit.jupiter.api.Assertions.assertEquals("7Q", (String) collector.invokeWithArguments(7, "Q"));
         collector = SpreadCollect.MH_forCollectingLeading.asCollector(0, int[].class, 2);
-        assertEquals(SpreadCollect.MT_collectorLeading2, collector.type());
-        assertEquals("78Q", (String) collector.invokeWithArguments(7, 8, "Q"));
+        org.junit.jupiter.api.Assertions.assertEquals(SpreadCollect.MT_collectorLeading2, collector.type());
+        org.junit.jupiter.api.Assertions.assertEquals("78Q", (String) collector.invokeWithArguments(7, 8, "Q"));
         collector = SpreadCollect.MH_forCollectingLeading.asCollector(0, int[].class, 3);
-        assertEquals(SpreadCollect.MT_collectorLeading3, collector.type());
-        assertEquals("789Q", (String) collector.invokeWithArguments(7, 8, 9, "Q"));
+        org.junit.jupiter.api.Assertions.assertEquals(SpreadCollect.MT_collectorLeading3, collector.type());
+        org.junit.jupiter.api.Assertions.assertEquals("789Q", (String) collector.invokeWithArguments(7, 8, 9, "Q"));
     }
 
     @org.junit.jupiter.api.Test
     public  void testAsCollectorNone() throws Throwable {
         MethodHandle collector = SpreadCollect.MH_forCollecting.asCollector(1, int[].class, 0);
-        assertEquals(SpreadCollect.MT_collector0, collector.type());
-        assertEquals("AB", (String) collector.invoke("A", "B"));
+        org.junit.jupiter.api.Assertions.assertEquals(SpreadCollect.MT_collector0, collector.type());
+        org.junit.jupiter.api.Assertions.assertEquals("AB", (String) collector.invoke("A", "B"));
     }
 
     
@@ -188,10 +186,10 @@ public class SpreadCollectTest {
         try {
             SpreadCollect.MH_forCollecting.asCollector(p, int[].class, 0);
         } catch (IllegalArgumentException iae) {
-            assertEquals("bad collect position", iae.getMessage());
+            org.junit.jupiter.api.Assertions.assertEquals("bad collect position", iae.getMessage());
             caught = true;
         }
-        assertTrue(caught);
+        org.junit.jupiter.api.Assertions.assertTrue(caught);
     }
 
     @org.junit.jupiter.api.Test
@@ -203,11 +201,11 @@ public class SpreadCollectTest {
                 bindTo(swr);
         MethodHandle swWrite4 = swWrite.asCollector(0, char[].class, 4);
         swWrite4.invoke('A', 'B', 'C', 'D', 1, 2);
-        assertEquals("BC", swr.toString());
+        org.junit.jupiter.api.Assertions.assertEquals("BC", swr.toString());
         swWrite4.invoke('P', 'Q', 'R', 'S', 0, 4);
-        assertEquals("BCPQRS", swr.toString());
+        org.junit.jupiter.api.Assertions.assertEquals("BCPQRS", swr.toString());
         swWrite4.invoke('W', 'X', 'Y', 'Z', 3, 1);
-        assertEquals("BCPQRSZ", swr.toString());
+        org.junit.jupiter.api.Assertions.assertEquals("BCPQRSZ", swr.toString());
     }
 
     static class SpreadCollect {

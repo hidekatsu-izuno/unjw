@@ -33,8 +33,8 @@
  * Pat Fisher, Mike Judd.
  */
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
+
+import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.ArrayDeque;
 import java.util.concurrent.CountDownLatch;
@@ -42,12 +42,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 public class ReentrantReadWriteLock20Test extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-    public static Test suite() {
-        return new TestSuite(ReentrantReadWriteLock20Test.class);
-    }
     @org.junit.jupiter.api.Test
     public void test66kReadersFair() throws InterruptedException   { test66kReaders(true); }
     @org.junit.jupiter.api.Test

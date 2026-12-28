@@ -25,7 +25,6 @@ import org.jtregext.GuiTestListener;
 import com.sun.swingset3.demos.window.WindowDemo;
 import static com.sun.swingset3.demos.window.WindowDemo.*;
 import static org.jemmy2ext.JemmyExt.*;
-import static org.testng.AssertJUnit.*;
 import javax.swing.UIManager;
 
 import org.netbeans.jemmy.ClassReference;
@@ -63,21 +62,21 @@ public class WindowDemoTest {
 
         JFrameOperator frame = new JFrameOperator();
 
-        assertEquals("Only one JWindow is shown", 1, getJWindowCount());
+        org.junit.jupiter.api.Assertions.assertEquals(1, getJWindowCount(), "Only one JWindow is shown");
 
         WindowOperator window = new WindowOperator(getJWindow());
 
-        assertTrue("JFrame is showing", frame.isShowing());
-        assertFalse("JFrame is not iconified", isIconified(frame));
-        assertTrue("JWindow is showing", window.isShowing());
+        org.junit.jupiter.api.Assertions.assertTrue(frame.isShowing(), "JFrame is showing");
+        org.junit.jupiter.api.Assertions.assertFalse(isIconified(frame), "JFrame is not iconified");
+        org.junit.jupiter.api.Assertions.assertTrue(window.isShowing(), "JWindow is showing");
 
         final String labelText = I_HAVE_NO_SYSTEM_BORDER;
         JLabelOperator jLabelOperator = new JLabelOperator(window, labelText);
-        assertEquals("JWindow contains the label with corresponding text", labelText, jLabelOperator.getText());
+        org.junit.jupiter.api.Assertions.assertEquals(labelText, jLabelOperator.getText(), "JWindow contains the label with corresponding text");
 
         new JButtonOperator(frame, SHOW_J_WINDOW).push();
 
-        assertEquals("Only one JWindow is shown", 1, getJWindowCount());
+        org.junit.jupiter.api.Assertions.assertEquals(1, getJWindowCount(), "Only one JWindow is shown");
     }
 
 }

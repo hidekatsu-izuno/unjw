@@ -21,12 +21,12 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
 
 
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -40,9 +40,9 @@ public class Main {
     // Test access to public java.lang class
     @org.junit.jupiter.api.Test
     public void testPublic() throws Exception {
-        assertFalse(Helper.isInitialized(PublicInit.class));
+        Assertions.assertFalse(Helper.isInitialized(PublicInit.class));
         MethodHandles.lookup().ensureInitialized(PublicInit.class);
-        assertTrue(Helper.isInitialized(PublicInit.class));
+        Assertions.assertTrue(Helper.isInitialized(PublicInit.class));
         // no-op if already initialized
         MethodHandles.lookup().ensureInitialized(PublicInit.class);
     }
@@ -50,9 +50,9 @@ public class Main {
     // access denied to package-private java.lang class
     @org.junit.jupiter.api.Test
     public void testPackagePrivate() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalAccessException.class, () -> {
+        Assertions.assertThrows(IllegalAccessException.class, () -> {
             Class<?> c = Class.forName("java.lang.DefaultInit", false, null);
-            assertFalse(Helper.isInitialized(c));
+            Assertions.assertFalse(Helper.isInitialized(c));
             // access denied
             MethodHandles.lookup().ensureInitialized(c);
         });
@@ -61,7 +61,7 @@ public class Main {
     // access denied to public class in a non-exported package
     @org.junit.jupiter.api.Test
     public void testNonExportedPackage() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalAccessException.class, () -> {
+        Assertions.assertThrows(IllegalAccessException.class, () -> {
             Class<?> c = Class.forName("jdk.internal.misc.VM", false, null);
             // access denied
             MethodHandles.lookup().ensureInitialized(c);
@@ -78,7 +78,7 @@ public class Main {
 
     @org.junit.jupiter.api.Test
     public void testArrayType() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Class<?> arrayType = PublicInit.class.arrayType();
             MethodHandles.lookup().ensureInitialized(arrayType);
         });

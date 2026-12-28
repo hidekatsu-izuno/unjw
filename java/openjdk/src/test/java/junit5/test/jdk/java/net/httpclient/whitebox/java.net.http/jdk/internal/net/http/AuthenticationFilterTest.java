@@ -23,6 +23,8 @@
 
 package jdk.internal.net.http;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.internal.net.http.common.HttpHeadersBuilder;
 
 
@@ -55,7 +57,6 @@ import static java.util.stream.Collectors.joining;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.net.http.HttpClient.Builder.NO_PROXY;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class AuthenticationFilterTest {
@@ -185,7 +186,7 @@ public class AuthenticationFilterTest {
         HttpClientImpl client = facade.impl;
         AuthenticationFilter filter = new AuthenticationFilter();
 
-        assertEquals(authenticator.COUNTER.get(), 0);
+        ValueAssertions.assertValueEquals(authenticator.COUNTER.get(), 0);
 
         // Creates the first HttpRequestImpl, and call filter.request() with
         // it. The expectation is that the filter will not add any credentials,
@@ -202,9 +203,9 @@ public class AuthenticationFilterTest {
         out.println("\nSimulating unauthenticated request to " + uri);
         filter.request(req, multi);
         HttpHeaders hdrs = req.getSystemHeadersBuilder().build();
-        assertFalse(hdrs.firstValue(authorization(true)).isPresent());
-        assertFalse(hdrs.firstValue(authorization(false)).isPresent());
-        assertEquals(authenticator.COUNTER.get(), 0);
+        Assertions.assertFalse(hdrs.firstValue(authorization(true)).isPresent());
+        Assertions.assertFalse(hdrs.firstValue(authorization(false)).isPresent());
+        ValueAssertions.assertValueEquals(authenticator.COUNTER.get(), 0);
 
         // Creates the Response to the first request, and call filter.response
         // with it. That response has a 401 or 407 status code.
@@ -223,9 +224,9 @@ public class AuthenticationFilterTest {
 
         out.println("Checking filter's response to "
                 + unauthorized + " from " + uri);
-        assertTrue(next != null, "next should not be null");
+        Assertions.assertTrue(next != null, "next should not be null");
         String[] up = check(reqURI, next.getSystemHeadersBuilder().build(), proxy);
-        assertEquals(authenticator.COUNTER.get(), 1);
+        ValueAssertions.assertValueEquals(authenticator.COUNTER.get(), 1);
 
         // Now simulate a new successful exchange to get the credentials in the cache
         // We first call filter.request with the request that was previously
@@ -243,8 +244,8 @@ public class AuthenticationFilterTest {
         HttpHeaders h = HttpHeaders.of(Collections.emptyMap(), ACCEPT_ALL);
         response = new Response(next, exchange,h, null, 200, v);
         next = filter.response(response);
-        assertTrue(next == null, "next should be null");
-        assertEquals(authenticator.COUNTER.get(), 1);
+        Assertions.assertTrue(next == null, "next should be null");
+        ValueAssertions.assertValueEquals(authenticator.COUNTER.get(), 1);
 
         // Now verify that the cache is used for the next request to the same server.
         // We're going to create a request to the same server by appending "/bar" to
@@ -271,8 +272,8 @@ public class AuthenticationFilterTest {
         out.println("Check that filter has added credentials from cache for " + reqURI2
                 + " with proxy " + req2.proxy());
         String[] up2 = check(reqURI, req2.getSystemHeadersBuilder().build(), proxy);
-        assertTrue(Arrays.deepEquals(up, up2), format("%s:%s != %s:%s", up2[0], up2[1], up[0], up[1]));
-        assertEquals(authenticator.COUNTER.get(), 1);
+        Assertions.assertTrue(Arrays.deepEquals(up, up2), format("%s:%s != %s:%s", up2[0], up2[1], up[0], up[1]));
+        ValueAssertions.assertValueEquals(authenticator.COUNTER.get(), 1);
 
         // Now verify that the cache is not used if we send a request to a different server.
         // We're going to append ".bar" to the original request host name, and feed that
@@ -306,19 +307,19 @@ public class AuthenticationFilterTest {
                     : format("Unexpected proxy credentials found: %s",
                     java.util.stream.Stream.of(getAuthorization(req3.getSystemHeadersBuilder().build(), true))
                             .collect(joining(":")));
-            assertFalse(h3.firstValue(authorization(true)).isPresent());
+            Assertions.assertFalse(h3.firstValue(authorization(true)).isPresent());
         } else {
             out.println("Check that filter has added proxy credentials from cache for " + reqURI3);
             String[] up3 = check(reqURI, h3, proxy);
-            assertTrue(Arrays.deepEquals(up, up3), format("%s:%s != %s:%s", up3[0], up3[1], up[0], up[1]));
+            Assertions.assertTrue(Arrays.deepEquals(up, up3), format("%s:%s != %s:%s", up3[0], up3[1], up[0], up[1]));
         }
         out.println("Check that filter has not added server credentials from cache for " + reqURI3);
         assert !h3.firstValue(authorization(false)).isPresent()
                 : format("Unexpected server credentials found: %s",
                 java.util.stream.Stream.of(getAuthorization(h3, false))
                         .collect(joining(":")));
-        assertFalse(h3.firstValue(authorization(false)).isPresent());
-        assertEquals(authenticator.COUNTER.get(), 1);
+        Assertions.assertFalse(h3.firstValue(authorization(false)).isPresent());
+        ValueAssertions.assertValueEquals(authenticator.COUNTER.get(), 1);
 
         // Now we will verify that credentials for proxies are not used for servers and
         // conversely.
@@ -342,7 +343,7 @@ public class AuthenticationFilterTest {
         MultiExchange<?> multi4 = new MultiExchange<Void>(origReq4, req4, client,
                 HttpResponse.BodyHandlers.replacing(null), null);
         out.println("Simulating new request to " + reqURI4 + " with a proxy " + req4.proxy());
-        assertTrue((req4.proxy() == null) == (proxy != null),
+        Assertions.assertTrue((req4.proxy() == null) == (proxy != null),
                 "(req4.proxy() == null) == (proxy != null) should be true");
         filter.request(req4, multi4);
         out.println("Check that filter has not added proxy credentials from cache for "
@@ -352,7 +353,7 @@ public class AuthenticationFilterTest {
                 : format("Unexpected proxy credentials found: %s",
                 java.util.stream.Stream.of(getAuthorization(h4, true))
                         .collect(joining(":")));
-        assertFalse(h4.firstValue(authorization(true)).isPresent());
+        Assertions.assertFalse(h4.firstValue(authorization(true)).isPresent());
         if (proxy != null) {
             out.println("Check that filter has not added server credentials from cache for "
                     + reqURI4 + " (proxy: " + req4.proxy()  + ")");
@@ -360,14 +361,14 @@ public class AuthenticationFilterTest {
                     : format("Unexpected server credentials found: %s",
                     java.util.stream.Stream.of(getAuthorization(h4, false))
                             .collect(joining(":")));
-            assertFalse(h4.firstValue(authorization(false)).isPresent());
+            Assertions.assertFalse(h4.firstValue(authorization(false)).isPresent());
         } else {
             out.println("Check that filter has added server credentials from cache for "
                     + reqURI4 + " (proxy: " + req4.proxy()  + ")");
             String[] up4 = check(reqURI, h4, proxy);
-            assertTrue(Arrays.deepEquals(up, up4),  format("%s:%s != %s:%s", up4[0], up4[1], up[0], up[1]));
+            Assertions.assertTrue(Arrays.deepEquals(up, up4),  format("%s:%s != %s:%s", up4[0], up4[1], up[0], up[1]));
         }
-        assertEquals(authenticator.COUNTER.get(), 1);
+        ValueAssertions.assertValueEquals(authenticator.COUNTER.get(), 1);
 
         if (proxy != null) {
             // Now if we were using a proxy, we're going to send the same request than
@@ -382,7 +383,7 @@ public class AuthenticationFilterTest {
             MultiExchange<?> multi5 = new MultiExchange<Void>(origReq5, req5, client,
                     HttpResponse.BodyHandlers.replacing(null), null);
             out.println("Simulating new request to " + reqURI + " with a proxy " + req5.proxy());
-            assertTrue(req5.proxy() == null, "req5.proxy() should be null");
+            Assertions.assertTrue(req5.proxy() == null, "req5.proxy() should be null");
             Exchange<?> exchange5 = new Exchange<>(req5, multi5);
             filter.request(req5, multi5);
             out.println("Check that filter has not added server credentials from cache for "
@@ -392,15 +393,15 @@ public class AuthenticationFilterTest {
                     : format("Unexpected server credentials found: %s",
                     java.util.stream.Stream.of(getAuthorization(h5, false))
                             .collect(joining(":")));
-            assertFalse(h5.firstValue(authorization(false)).isPresent());
+            Assertions.assertFalse(h5.firstValue(authorization(false)).isPresent());
             out.println("Check that filter has not added proxy credentials from cache for "
                     + reqURI + " (proxy: " + req5.proxy()  + ")");
             assert !h5.firstValue(authorization(true)).isPresent()
                     : format("Unexpected proxy credentials found: %s",
                     java.util.stream.Stream.of(getAuthorization(h5, true))
                             .collect(joining(":")));
-            assertFalse(h5.firstValue(authorization(true)).isPresent());
-            assertEquals(authenticator.COUNTER.get(), 1);
+            Assertions.assertFalse(h5.firstValue(authorization(true)).isPresent());
+            ValueAssertions.assertValueEquals(authenticator.COUNTER.get(), 1);
 
             // Now simulate a 401 response from the server
             HttpHeadersBuilder headers5Builder = new HttpHeadersBuilder();
@@ -412,11 +413,11 @@ public class AuthenticationFilterTest {
             out.println("Simulating " + unauthorized
                     + " response from " + uri);
             HttpRequestImpl next5 = filter.response(response5);
-            assertEquals(authenticator.COUNTER.get(), 2);
+            ValueAssertions.assertValueEquals(authenticator.COUNTER.get(), 2);
 
             out.println("Checking filter's response to "
                     + unauthorized + " from " + uri);
-            assertTrue(next5 != null, "next5 should not be null");
+            Assertions.assertTrue(next5 != null, "next5 should not be null");
             String[] up5 = check(reqURI, next5.getSystemHeadersBuilder().build(), null);
 
             // now simulate a 200 response from the server
@@ -425,7 +426,7 @@ public class AuthenticationFilterTest {
             h = HttpHeaders.of(Map.of(), ACCEPT_ALL);
             response5 = new Response(next5, exchange5, h, null, 200, v);
             filter.response(response5);
-            assertEquals(authenticator.COUNTER.get(), 2);
+            ValueAssertions.assertValueEquals(authenticator.COUNTER.get(), 2);
 
             // now send the request again, with proxy this time, and it should have both
             // server auth and proxy auth
@@ -435,7 +436,7 @@ public class AuthenticationFilterTest {
             MultiExchange<?> multi6 = new MultiExchange<Void>(origReq6, req6, client,
                     HttpResponse.BodyHandlers.replacing(null), null);
             out.println("Simulating new request to " + reqURI + " with a proxy " + req6.proxy());
-            assertTrue(req6.proxy() != null, "req6.proxy() should not be null");
+            Assertions.assertTrue(req6.proxy() != null, "req6.proxy() should not be null");
             Exchange<?> exchange6 = new Exchange<>(req6, multi6);
             filter.request(req6, multi6);
             out.println("Check that filter has added server credentials from cache for "
@@ -445,20 +446,20 @@ public class AuthenticationFilterTest {
             out.println("Check that filter has added proxy credentials from cache for "
                     + reqURI + " (proxy: " + req6.proxy()  + ")");
             String[] up6 = check(reqURI, h6, proxy);
-            assertTrue(Arrays.deepEquals(up, up6), format("%s:%s != %s:%s", up6[0], up6[1], up[0], up[1]));
-            assertEquals(authenticator.COUNTER.get(), 2);
+            Assertions.assertTrue(Arrays.deepEquals(up, up6), format("%s:%s != %s:%s", up6[0], up6[1], up[0], up[1]));
+            ValueAssertions.assertValueEquals(authenticator.COUNTER.get(), 2);
         }
 
         if (proxy == null && uri.contains("x/y/z")) {
             URI reqURI7 = URI.create(prefix + "/../../w/z" + fragment);
-            assertTrue(reqURI7.getPath().contains("../../"));
+            Assertions.assertTrue(reqURI7.getPath().contains("../../"));
             HttpRequestBuilderImpl reqBuilder7 = new HttpRequestBuilderImpl(reqURI7);
             HttpRequestImpl origReq7 = new HttpRequestImpl(reqBuilder7);
             HttpRequestImpl req7 = new HttpRequestImpl(origReq7, ps);
             MultiExchange<?> multi7 = new MultiExchange<Void>(origReq7, req7, client,
                     HttpResponse.BodyHandlers.replacing(null), null);
             out.println("Simulating new request to " + reqURI7 + " with a proxy " + req7.proxy());
-            assertTrue(req7.proxy() == null, "req7.proxy() should be null");
+            Assertions.assertTrue(req7.proxy() == null, "req7.proxy() should be null");
             Exchange<?> exchange7 = new Exchange<>(req7, multi7);
             filter.request(req7, multi7);
             out.println("Check that filter has not added server credentials from cache for "
@@ -469,15 +470,15 @@ public class AuthenticationFilterTest {
                     : format("Unexpected server credentials found: %s",
                     java.util.stream.Stream.of(getAuthorization(h7, false))
                             .collect(joining(":")));
-            assertFalse(h7.firstValue(authorization(false)).isPresent());
+            Assertions.assertFalse(h7.firstValue(authorization(false)).isPresent());
             out.println("Check that filter has not added proxy credentials from cache for "
                     + reqURI7 + " (proxy: " + req7.proxy()  + ")");
             assert !h7.firstValue(authorization(true)).isPresent()
                     : format("Unexpected proxy credentials found: %s",
                     java.util.stream.Stream.of(getAuthorization(h7, true))
                             .collect(joining(":")));
-            assertFalse(h7.firstValue(authorization(true)).isPresent());
-            assertEquals(authenticator.COUNTER.get(), 1);
+            Assertions.assertFalse(h7.firstValue(authorization(true)).isPresent());
+            ValueAssertions.assertValueEquals(authenticator.COUNTER.get(), 1);
 
         }
 
@@ -518,7 +519,7 @@ public class AuthenticationFilterTest {
         out.println("user:password: " + u + ":" + p);
         String protocol = proxy != null ? "http" : reqURI.getScheme();
         String expectedUser = "u." + protocol;
-        assertEquals(u, expectedUser);
+        ValueAssertions.assertValueEquals(u, expectedUser);
         String host = proxy == null ? reqURI.getHost() :
                 proxy.substring(0, proxy.lastIndexOf(':'));
         int port = proxy == null ? reqURI.getPort()
@@ -526,7 +527,7 @@ public class AuthenticationFilterTest {
         String expectedPw = concat(requestorType(proxy!=null),
                 "basic", protocol, host,
                 port, "earth", reqURI.toURL());
-        assertEquals(p, expectedPw);
+        ValueAssertions.assertValueEquals(p, expectedPw);
         return new String[] {u, p};
     }
 

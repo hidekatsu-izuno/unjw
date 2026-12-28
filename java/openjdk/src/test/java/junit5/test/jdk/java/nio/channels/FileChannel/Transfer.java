@@ -31,6 +31,7 @@
  * @key randomness
  */
 
+import openjdk.ValueAssertions;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
@@ -54,7 +55,6 @@ import java.util.concurrent.TimeUnit;
 
 import jdk.test.lib.RandomFactory;
 
-import org.testng.Assert;
 
 
 public class Transfer {
@@ -168,7 +168,7 @@ public class Transfer {
         CharSequence csq = "Reality is greater than the sum of its parts.";
         Files.writeString(source.toPath(), csq);
         final long length = csq.length();
-        Assert.assertEquals(source.length(), length);
+        ValueAssertions.assertValueEquals(source.length(), length);
 
         File target = File.createTempFile("before", "after");
         target.deleteOnExit();
@@ -183,7 +183,7 @@ public class Transfer {
             long n = chSource.transferTo(length, 16385, chTarget);
 
             // At the end of the input so no bytes should be transferred
-            Assert.assertEquals(n, 0);
+            ValueAssertions.assertValueEquals(n, 0);
         }
     }
 

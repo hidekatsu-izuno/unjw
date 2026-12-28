@@ -29,6 +29,8 @@
  * @run testng/othervm CustomRequestPublisher
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -59,9 +61,6 @@ import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.net.http.HttpResponse.BodyHandlers.ofString;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class CustomRequestPublisher implements HttpServerAdapters {
@@ -107,22 +106,22 @@ public class CustomRequestPublisher implements HttpServerAdapters {
     /** Asserts HTTP Version, and SSLSession presence when applicable. */
     static void assertVersionAndSession(HttpResponse response, String uri) {
         if (uri.contains("http2") || uri.contains("https2"))
-            assertEquals(response.version(), HTTP_2);
+            ValueAssertions.assertValueEquals(response.version(), HTTP_2);
         else if (uri.contains("http1") || uri.contains("https1"))
-            assertEquals(response.version(), HTTP_1_1);
+            ValueAssertions.assertValueEquals(response.version(), HTTP_1_1);
         else
-            fail("Unknown HTTP version in test for: " + uri);
+            Assertions.fail("Unknown HTTP version in test for: " + uri);
 
         Optional<SSLSession> ssl = response.sslSession();
         if (uri.contains("https")) {
-            assertTrue(ssl.isPresent(),
+            Assertions.assertTrue(ssl.isPresent(),
                     "Expected optional containing SSLSession but got:" + ssl);
             try {
                 ssl.get().invalidate();
-                fail("SSLSession is not immutable: " + ssl.get());
+                Assertions.fail("SSLSession is not immutable: " + ssl.get());
             } catch (UnsupportedOperationException expected) { }
         } else {
-            assertTrue(!ssl.isPresent(), "UNEXPECTED non-empty optional:" + ssl);
+            Assertions.assertTrue(!ssl.isPresent(), "UNEXPECTED non-empty optional:" + ssl);
         }
     }
 
@@ -145,9 +144,9 @@ public class CustomRequestPublisher implements HttpServerAdapters {
 
             out.println("Got response: " + resp);
             out.println("Got body: " + resp.body());
-            assertTrue(resp.statusCode() == 200,
+            Assertions.assertTrue(resp.statusCode() == 200,
                     "Expected 200, got:" + resp.statusCode());
-            assertEquals(resp.body(), bodyPublisher.bodyAsString());
+            ValueAssertions.assertValueEquals(resp.body(), bodyPublisher.bodyAsString());
 
             assertVersionAndSession(resp, uri);
         }
@@ -173,9 +172,9 @@ public class CustomRequestPublisher implements HttpServerAdapters {
 
             out.println("Got response: " + resp);
             out.println("Got body: " + resp.body());
-            assertTrue(resp.statusCode() == 200,
+            Assertions.assertTrue(resp.statusCode() == 200,
                     "Expected 200, got:" + resp.statusCode());
-            assertEquals(resp.body(), bodyPublisher.bodyAsString());
+            ValueAssertions.assertValueEquals(resp.body(), bodyPublisher.bodyAsString());
 
             assertVersionAndSession(resp, uri);
         }

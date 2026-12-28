@@ -27,6 +27,8 @@
  * @run testng LoggerSupplierAPIsTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.logging.Logger;
 import java.util.logging.Level;
 import java.util.logging.Handler;
@@ -38,8 +40,6 @@ import java.util.List;
 import java.util.Collections;
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 
 public class LoggerSupplierAPIsTest {
@@ -218,21 +218,21 @@ public class LoggerSupplierAPIsTest {
     }
 
     private void validate(int index, boolean thrown, String methodName) {
-        assertEquals(supplier.getCount(), invokes[index]);
-        assertEquals(handler.getCount(), log_count[index]);
+        ValueAssertions.assertValueEquals(supplier.getCount(), invokes[index]);
+        ValueAssertions.assertValueEquals(handler.getCount(), log_count[index]);
         // Verify associated Throwable is right
         if (thrown) {
             for (LogRecord r: handler.getLogs()) {
-                assertTrue(r.getThrown() instanceof HelperEx, "Validate Thrown");
+                Assertions.assertTrue(r.getThrown() instanceof HelperEx, "Validate Thrown");
                 HelperEx e = (HelperEx) r.getThrown();
-                assertEquals(r.getLevel(), e.getLevel(), "Validate Thrown Log Level");
+                ValueAssertions.assertValueEquals(r.getLevel(), e.getLevel(), "Validate Thrown Log Level");
             }
         }
 
         if (methodName != null) {
             for (LogRecord r: handler.getLogs()) {
-                assertEquals(r.getSourceClassName(), getClass().getName());
-                assertEquals(r.getSourceMethodName(), methodName);
+                ValueAssertions.assertValueEquals(r.getSourceClassName(), getClass().getName());
+                ValueAssertions.assertValueEquals(r.getSourceMethodName(), methodName);
             }
         }
     }

@@ -28,6 +28,7 @@
  * @run testng/othervm WSSanityTest
  */
 
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -42,7 +43,6 @@ import java.net.http.WebSocket;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class WSSanityTest {
@@ -147,7 +147,7 @@ public class WSSanityTest {
                  HttpClient client = HttpClient.newBuilder().proxy(ps).build();
                  client.newWebSocketBuilder()
                        .buildAsync(wsURI, noOpListener).get().abort();
-                 assertEquals(ps.count(), 1);  // ps.select only invoked once
+                 ValueAssertions.assertValueEquals(ps.count(), 1);  // ps.select only invoked once
                  return null; },
               "7" },
 

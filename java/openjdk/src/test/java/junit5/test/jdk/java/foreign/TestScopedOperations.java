@@ -26,6 +26,8 @@
  * @run testng/othervm --enable-native-access=ALL-UNNAMED TestScopedOperations
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemorySegment;
@@ -46,10 +48,6 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestScopedOperations {
@@ -74,9 +72,9 @@ public class TestScopedOperations {
         arena.close();
         try {
             scopedOperation.accept(obj);
-            fail();
+            Assertions.fail();
         } catch (IllegalStateException ex) {
-            assertTrue(ex.getMessage().contains("closed"));
+            Assertions.assertTrue(ex.getMessage().contains("closed"));
         }
     }
 
@@ -95,9 +93,9 @@ public class TestScopedOperations {
             });
             t.start();
             t.join();
-            assertNotNull(failed.get());
-            assertEquals(failed.get().getClass(), WrongThreadException.class);
-            assertTrue(failed.get().getMessage().contains("outside"));
+            Assertions.assertNotNull(failed.get());
+            ValueAssertions.assertValueEquals(failed.get().getClass(), WrongThreadException.class);
+            Assertions.assertTrue(failed.get().getMessage().contains("outside"));
         } catch (InterruptedException ex) {
             throw new AssertionError(ex);
         }
@@ -112,7 +110,7 @@ public class TestScopedOperations {
             try (FileChannel fileChannel = FileChannel.open(tempPath, StandardOpenOption.READ, StandardOpenOption.WRITE)) {
                 fileChannel.map(FileChannel.MapMode.READ_WRITE, 0L, 10L, session);
             } catch (IOException ex) {
-                fail();
+                Assertions.fail();
             }
         }, "FileChannel::map");
         // segment operations

@@ -28,12 +28,13 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodType;
 
 import static java.lang.invoke.MethodHandles.lookup;
 
-import static org.testng.Assert.*;
 
 public class TestMethodHandleBind extends pkg.A {
     static class B extends TestMethodHandleBind {}
@@ -42,7 +43,7 @@ public class TestMethodHandleBind extends pkg.A {
     public void testInstanceOfCallerClass() throws Throwable {
         MethodHandle bound = lookup().bind(new TestMethodHandleBind() , "m1", MethodType.methodType(String.class));
         String x = (String)bound.invoke();
-        assertEquals(x, this.getClass().getSimpleName());
+        ValueAssertions.assertValueEquals(x, this.getClass().getSimpleName());
     }
 
     @org.junit.jupiter.api.Test
@@ -50,7 +51,7 @@ public class TestMethodHandleBind extends pkg.A {
         MethodHandle bound = lookup().bind(new B() , "m1", MethodType.methodType(String.class));
         // MethodHandle bound = lookup().findVirtual(B.class,  "m1", MethodType.methodType(String.class)).bindTo(new B());
         String x = (String)bound.invoke();
-        assertEquals(x, "B");
+        ValueAssertions.assertValueEquals(x, "B");
     }
 
     @org.junit.jupiter.api.Test
@@ -58,7 +59,7 @@ public class TestMethodHandleBind extends pkg.A {
         try {
             MethodHandle bound = lookup().bind(new pkg.A() , "m1", MethodType.methodType(String.class));
             bound.invoke();
-            fail("IllegalAccessException expected");
+            Assertions.fail("IllegalAccessException expected");
         } catch (IllegalAccessException e) {
         }
     }
@@ -67,21 +68,21 @@ public class TestMethodHandleBind extends pkg.A {
     public void testPublicMethod() throws Throwable {
         MethodHandle bound = lookup().bind(new pkg.A() , "m2", MethodType.methodType(String.class));
         String x = (String)bound.invoke();
-        assertEquals(x, "A");
+        ValueAssertions.assertValueEquals(x, "A");
     }
 
     @org.junit.jupiter.api.Test
     public void testPublicMethod2() throws Throwable {
         MethodHandle bound = lookup().bind(new TestMethodHandleBind(), "m2", MethodType.methodType(String.class));
         String x = (String)bound.invoke();
-        assertEquals(x, this.getClass().getSimpleName());
+        ValueAssertions.assertValueEquals(x, this.getClass().getSimpleName());
     }
 
     @org.junit.jupiter.api.Test
     public void testInstanceOfCallerClassVarargs() throws Throwable {
         MethodHandle bound = lookup().bind(new TestMethodHandleBind() , "m3", MethodType.methodType(String.class, String[].class));
         String x = (String)bound.invoke("a", "b", "c");
-        assertEquals(x, this.getClass().getSimpleName() + "abc");
+        ValueAssertions.assertValueEquals(x, this.getClass().getSimpleName() + "abc");
     }
 
     @org.junit.jupiter.api.Test
@@ -89,7 +90,7 @@ public class TestMethodHandleBind extends pkg.A {
         try {
             MethodHandle bound = lookup().bind(new pkg.A(), "m3", MethodType.methodType(String.class, String[].class));
             bound.invoke();
-            fail("IllegalAccessException expected");
+            Assertions.fail("IllegalAccessException expected");
         } catch (IllegalAccessException e) {
         }
     }

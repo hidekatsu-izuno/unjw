@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.StringReader;
 import java.net.InetAddress;
@@ -45,8 +47,6 @@ import com.sun.net.httpserver.SimpleFileServer;
 import sun.net.www.MimeTable;
 
 import static java.net.http.HttpClient.Builder.NO_PROXY;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 /*
  * @test
@@ -164,8 +164,8 @@ public class ServerMimeTypesResolutionTest {
         final var uri = uri(server, toFileName(extension));
         final var request = HttpRequest.newBuilder(uri).build();
         final var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-        assertEquals(response.statusCode(), 200);
-        assertEquals(response.headers().firstValue("content-type").get(),expectedMimeType);
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(),expectedMimeType);
     }
 
     static URI uri(HttpServer server, String path) {
@@ -201,7 +201,7 @@ public class ServerMimeTypesResolutionTest {
     public static void testCommonExtensions(String extension) {
         var contains = supportedFileExtensions.contains(extension);
         if (!contains) UNSUPPORTED_FILE_EXTENSIONS.add(extension);
-        assertTrue(contains, "expecting %s to be present".formatted(extension));
+        Assertions.assertTrue(contains, "expecting %s to be present".formatted(extension));
     }
 
 //    @AfterTest

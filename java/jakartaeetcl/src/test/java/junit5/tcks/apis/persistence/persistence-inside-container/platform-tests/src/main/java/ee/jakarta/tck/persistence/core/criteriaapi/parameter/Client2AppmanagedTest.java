@@ -35,11 +35,6 @@ import java.util.Properties;
 public class Client2AppmanagedTest extends ee.jakarta.tck.persistence.core.criteriaapi.parameter.Client2 {
     static final String VEHICLE_ARCHIVE = "jpa_core_criteriaapi_parameter_appmanaged_vehicle";
 
-    public static void main(String[] args) {
-      Client2AppmanagedTest theTests = new Client2AppmanagedTest();
-      Status s = theTests.run(args, System.out, System.err);
-      s.exit();
-    }
 
     public void setup(String[] args, Properties p) throws Exception {
         super.setup(args, p);

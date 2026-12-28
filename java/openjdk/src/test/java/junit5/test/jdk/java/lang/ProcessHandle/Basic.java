@@ -21,11 +21,9 @@
  * questions.
  */
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.util.List;
 import java.util.Optional;
@@ -57,7 +55,7 @@ public class Basic {
         try {
             ProcessHandle self = ProcessHandle.current();
             ProcessHandle self1 = ProcessHandle.current();
-            assertEquals(self, self1); //, "get pid twice should be same %d: %d");
+            ValueAssertions.assertValueEquals(self, self1); //, "get pid twice should be same %d: %d");
         } finally {
             // Cleanup any left over processes
             ProcessHandle.current().children().forEach(ProcessHandle::destroy);
@@ -73,11 +71,11 @@ public class Basic {
             ProcessHandle self = ProcessHandle.current();
             long pid = self.pid();       // known native process id
             Optional<ProcessHandle> self1 = ProcessHandle.of(pid);
-            assertEquals(self1.get(), self,
+            ValueAssertions.assertValueEquals(self1.get(), self,
                     "ProcessHandle.of(x.pid()) should be equal pid() %d: %d");
 
             Optional<ProcessHandle> ph = ProcessHandle.of(pid);
-            assertEquals(pid, ph.get().pid());
+            ValueAssertions.assertValueEquals(pid, ph.get().pid());
         } finally {
             // Cleanup any left over processes
             ProcessHandle.current().children().forEach(ProcessHandle::destroy);
@@ -90,7 +88,7 @@ public class Basic {
         ProcessHandle ph = ProcessHandle.current();
         try {
             Optional<ProcessHandle> pph = ph.parent();
-            assertTrue(pph.isPresent(), "Current has a Parent");
+            Assertions.assertTrue(pph.isPresent(), "Current has a Parent");
         } finally {
             // Cleanup any left over processes
             ProcessHandle.current().children().forEach(ProcessHandle::destroy);
@@ -107,9 +105,9 @@ public class Basic {
             p = null;               // Forget the process
 
             Optional<ProcessHandle> t = ProcessHandle.of(deadPid);
-            assertFalse(t.isPresent(), "Handle created for invalid pid:" + t);
+            Assertions.assertFalse(t.isPresent(), "Handle created for invalid pid:" + t);
         } catch (IOException | InterruptedException ex) {
-            fail("Unexpected exception", ex);
+            Assertions.fail("Unexpected exception", ex);
         } finally {
             // Cleanup any left over processes
             ProcessHandle.current().children().forEach(ProcessHandle::destroy);
@@ -126,20 +124,20 @@ public class Basic {
             System.out.printf("current: %s%n", current);
             System.out.printf("all processes.size: %d%n", list.size());
             list.forEach(p -> ProcessUtil.printProcess(p, "   allProcesses: "));
-            fail("current process not found in all processes");
+            Assertions.fail("current process not found in all processes");
         }
     }
 
     @org.junit.jupiter.api.Test
     public  void test6() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             ProcessHandle.current().onExit();
         });
     }
 
     @org.junit.jupiter.api.Test
     public  void test7() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             ProcessHandle.current().destroyForcibly();
         });
     }

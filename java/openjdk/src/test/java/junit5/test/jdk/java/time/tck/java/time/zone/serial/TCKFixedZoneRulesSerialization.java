@@ -62,6 +62,7 @@ package tck.java.time.zone.serial;
 
 
 
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
@@ -69,7 +70,6 @@ import java.io.ObjectOutputStream;
 import java.time.ZoneOffset;
 import java.time.zone.ZoneRules;
 
-import static org.testng.Assert.assertEquals;
 
 /**
  * Test serialization of ZoneRules for fixed offset time-zones.
@@ -111,8 +111,8 @@ public class TCKFixedZoneRulesSerialization {
         ObjectInputStream in = new ObjectInputStream(bais);
         ZoneRules result = (ZoneRules) in.readObject();
 
-        assertEquals(result, test);
-        assertEquals(result.getClass(), test.getClass());
+        ValueAssertions.assertValueEquals(result, test);
+        ValueAssertions.assertValueEquals(result.getClass(), test.getClass());
     }
 
 

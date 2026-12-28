@@ -27,6 +27,8 @@
  * @run testng TestDereferencePath
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.MemoryLayout.PathElement;
@@ -34,10 +36,8 @@ import java.lang.foreign.MemorySegment;
 
 import java.lang.foreign.ValueLayout;
 
-import org.testng.annotations.*;
 
 import java.lang.invoke.VarHandle;
-import static org.testng.Assert.*;
 
 public class TestDereferencePath {
 
@@ -73,7 +73,7 @@ public class TestDereferencePath {
             c.set(ValueLayout.JAVA_INT, 0, 42);
             // dereference
             int val = (int) abcx.get(a, 0L);
-            assertEquals(val, 42);
+            ValueAssertions.assertValueEquals(val, 42);
         }
     }
 
@@ -109,13 +109,13 @@ public class TestDereferencePath {
             c.setAtIndex(ValueLayout.JAVA_INT, 3, 4);
             // dereference
             int val00 = (int) abcx_multi.get(a, 0L, 0, 0); // a->b[0]->c[0] = 1
-            assertEquals(val00, 1);
+            ValueAssertions.assertValueEquals(val00, 1);
             int val10 = (int) abcx_multi.get(a, 0L, 1, 0); // a->b[1]->c[0] = 3
-            assertEquals(val10, 3);
+            ValueAssertions.assertValueEquals(val10, 3);
             int val01 = (int) abcx_multi.get(a, 0L, 0, 1); // a->b[0]->c[1] = 2
-            assertEquals(val01, 2);
+            ValueAssertions.assertValueEquals(val01, 2);
             int val11 = (int) abcx_multi.get(a, 0L, 1, 1); // a->b[1]->c[1] = 4
-            assertEquals(val11, 4);
+            ValueAssertions.assertValueEquals(val11, 4);
         }
     }
 
@@ -138,28 +138,28 @@ public class TestDereferencePath {
             b.set(ValueLayout.JAVA_INT, 0, 42);
             // dereference
             int val = (int) a_value.get(a, 0L);
-            assertEquals(val, 42);
+            ValueAssertions.assertValueEquals(val, 42);
         }
     }
 
 
     @org.junit.jupiter.api.Test
     void testBadDerefInSelect() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             A.select(PathElement.groupElement("b"), PathElement.dereferenceElement());
         });
     }
 
     @org.junit.jupiter.api.Test
     void testBadDerefInOffset() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             A.byteOffset(PathElement.groupElement("b"), PathElement.dereferenceElement());
         });
     }
 
     @org.junit.jupiter.api.Test
     void testBadDerefInSlice() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             A.sliceHandle(PathElement.groupElement("b"), PathElement.dereferenceElement());
         });
     }
@@ -170,14 +170,14 @@ public class TestDereferencePath {
 
     @org.junit.jupiter.api.Test
     void badDerefAddressNoTarget() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             A_MULTI_NO_TARGET.varHandle(PathElement.groupElement("bs"), PathElement.dereferenceElement());
         });
     }
 
     @org.junit.jupiter.api.Test
     void badDerefMisAligned() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MemoryLayout struct = MemoryLayout.structLayout(
                 ValueLayout.ADDRESS.withTargetLayout(ValueLayout.JAVA_INT).withName("x"));
     

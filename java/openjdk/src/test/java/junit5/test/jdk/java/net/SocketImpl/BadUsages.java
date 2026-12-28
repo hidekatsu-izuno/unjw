@@ -29,6 +29,7 @@
  * @run testng/othervm BadUsages
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -42,7 +43,6 @@ import java.net.StandardSocketOptions;
 import java.net.PlatformSocketImpl;  // test helper
 
 
-import static org.testng.Assert.*;
 
 /**
  * SocketImpl does not specify how the SocketImpl behaves when used in ways
@@ -64,7 +64,7 @@ public class BadUsages {
     public void testCreate1() throws IOException {
         try (var impl = new PlatformSocketImpl(false)) {
             impl.create(true);
-            expectThrows(IOException.class, () -> impl.create(true));
+            Assertions.assertThrows(IOException.class, () -> impl.create(true));
         }
     }
 
@@ -75,7 +75,7 @@ public class BadUsages {
     public void testCreate2() throws IOException {
         var impl = new PlatformSocketImpl(false);
         impl.close();
-        expectThrows(IOException.class, () -> impl.create(true));
+        Assertions.assertThrows(IOException.class, () -> impl.create(true));
     }
 
     /**
@@ -84,7 +84,7 @@ public class BadUsages {
     @org.junit.jupiter.api.Test
     public void testCreate3() throws IOException {
         try (var impl = new PlatformSocketImpl(false)) {
-            expectThrows(IOException.class, () -> impl.create(false));
+            Assertions.assertThrows(IOException.class, () -> impl.create(false));
         }
     }
 
@@ -97,7 +97,7 @@ public class BadUsages {
             var impl = new PlatformSocketImpl(false);
             var address = ss.getInetAddress();
             int port = ss.getLocalPort();
-            expectThrows(IOException.class, () -> impl.connect(address, port));
+            Assertions.assertThrows(IOException.class, () -> impl.connect(address, port));
         }
     }
 
@@ -109,7 +109,7 @@ public class BadUsages {
         try (var impl = new PlatformSocketImpl(false)) {
             impl.create(true);
             var remote = new SocketAddress() { };
-            expectThrows(IOException.class, () -> impl.connect(remote, 0));
+            Assertions.assertThrows(IOException.class, () -> impl.connect(remote, 0));
         }
     }
 
@@ -121,7 +121,7 @@ public class BadUsages {
         try (var impl = new PlatformSocketImpl(false)) {
             impl.create(true);
             var remote = new InetSocketAddress("blah-blah.blah-blah", 80);
-            expectThrows(IOException.class, () -> impl.connect(remote, 0));
+            Assertions.assertThrows(IOException.class, () -> impl.connect(remote, 0));
         }
     }
 
@@ -137,7 +137,7 @@ public class BadUsages {
             impl.create(true);
             int port = ss.getLocalPort();
             impl.connect(loopback, port);
-            expectThrows(IOException.class, () -> impl.connect(loopback, port));
+            Assertions.assertThrows(IOException.class, () -> impl.connect(loopback, port));
         }
     }
 
@@ -151,7 +151,7 @@ public class BadUsages {
             impl.close();
             String host = ss.getInetAddress().getHostAddress();
             int port = ss.getLocalPort();
-            expectThrows(IOException.class, () -> impl.connect(host, port));
+            Assertions.assertThrows(IOException.class, () -> impl.connect(host, port));
         }
     }
 
@@ -162,7 +162,7 @@ public class BadUsages {
     public void testBind1() throws IOException {
         var impl = new PlatformSocketImpl(false);
         var loopback = InetAddress.getLoopbackAddress();
-        expectThrows(IOException.class, () -> impl.bind(loopback, 0));
+        Assertions.assertThrows(IOException.class, () -> impl.bind(loopback, 0));
     }
 
     /**
@@ -174,7 +174,7 @@ public class BadUsages {
             impl.create(true);
             var loopback = InetAddress.getLoopbackAddress();
             impl.bind(loopback, 0);
-            expectThrows(IOException.class, () -> impl.bind(loopback, 0));
+            Assertions.assertThrows(IOException.class, () -> impl.bind(loopback, 0));
         }
     }
 
@@ -189,7 +189,7 @@ public class BadUsages {
             ss.bind(new InetSocketAddress(loopback, 0));
             impl.create(true);
             impl.connect(ss.getLocalSocketAddress(), 0);
-            expectThrows(IOException.class, () -> impl.bind(loopback, 0));
+            Assertions.assertThrows(IOException.class, () -> impl.bind(loopback, 0));
         }
     }
 
@@ -201,7 +201,7 @@ public class BadUsages {
         var impl = new PlatformSocketImpl(false);
         impl.close();
         var loopback = InetAddress.getLoopbackAddress();
-        expectThrows(IOException.class, () -> impl.bind(loopback, 0));
+        Assertions.assertThrows(IOException.class, () -> impl.bind(loopback, 0));
     }
 
 
@@ -211,7 +211,7 @@ public class BadUsages {
     @org.junit.jupiter.api.Test
     public void testListen1() {
         var impl = new PlatformSocketImpl(false);
-        expectThrows(IOException.class, () -> impl.listen(16));
+        Assertions.assertThrows(IOException.class, () -> impl.listen(16));
     }
 
     /**
@@ -221,7 +221,7 @@ public class BadUsages {
     public void testListen2() throws IOException {
         try (var impl = new PlatformSocketImpl(false)) {
             impl.create(true);
-            expectThrows(IOException.class, () -> impl.listen(16));
+            Assertions.assertThrows(IOException.class, () -> impl.listen(16));
         }
     }
 
@@ -232,7 +232,7 @@ public class BadUsages {
     public void testListen3() throws IOException {
         var impl = new PlatformSocketImpl(false);
         impl.close();
-        expectThrows(IOException.class, () -> impl.listen(16));
+        Assertions.assertThrows(IOException.class, () -> impl.listen(16));
     }
 
     /**
@@ -242,7 +242,7 @@ public class BadUsages {
     public void testAccept1() throws IOException {
         var impl = new PlatformSocketImpl(true);
         var si = new PlatformSocketImpl(false);
-        expectThrows(IOException.class, () -> impl.accept(si));
+        Assertions.assertThrows(IOException.class, () -> impl.accept(si));
     }
 
     /**
@@ -253,7 +253,7 @@ public class BadUsages {
         try (var impl = new PlatformSocketImpl(true)) {
             impl.create(true);
             var si = new PlatformSocketImpl(false);
-            expectThrows(IOException.class, () -> impl.accept(si));
+            Assertions.assertThrows(IOException.class, () -> impl.accept(si));
         }
     }
 
@@ -265,7 +265,7 @@ public class BadUsages {
         var impl = new PlatformSocketImpl(true);
         impl.close();
         var si = new PlatformSocketImpl(false);
-        expectThrows(IOException.class, () -> impl.accept(si));
+        Assertions.assertThrows(IOException.class, () -> impl.accept(si));
     }
 
     /**
@@ -278,7 +278,7 @@ public class BadUsages {
             impl.create(true);
             impl.bind(InetAddress.getLoopbackAddress(), 0);
             si.create(true);
-            expectThrows(IOException.class, () -> impl.accept(si));
+            Assertions.assertThrows(IOException.class, () -> impl.accept(si));
         }
     }
 
@@ -293,7 +293,7 @@ public class BadUsages {
             impl.bind(InetAddress.getLoopbackAddress(), 0);
             si.create(true);
             si.close();
-            expectThrows(IOException.class, () -> impl.accept(si));
+            Assertions.assertThrows(IOException.class, () -> impl.accept(si));
         }
     }
 
@@ -303,7 +303,7 @@ public class BadUsages {
     @org.junit.jupiter.api.Test
     public void testAvailable1() throws IOException {
         var impl = new PlatformSocketImpl(false);
-        expectThrows(IOException.class, () -> impl.available());
+        Assertions.assertThrows(IOException.class, () -> impl.available());
     }
 
     /**
@@ -313,7 +313,7 @@ public class BadUsages {
     public void testAvailable2() throws IOException {
         try (var impl = new PlatformSocketImpl(false)) {
             impl.create(true);
-            expectThrows(IOException.class, () -> impl.available());
+            Assertions.assertThrows(IOException.class, () -> impl.available());
         }
     }
 
@@ -324,7 +324,7 @@ public class BadUsages {
     public void testAvailable3() throws IOException {
         var impl = new PlatformSocketImpl(false);
         impl.close();
-        expectThrows(IOException.class, () -> impl.available());
+        Assertions.assertThrows(IOException.class, () -> impl.available());
     }
 
     /**
@@ -333,10 +333,10 @@ public class BadUsages {
     @org.junit.jupiter.api.Test
     public void testSetOption1() throws IOException {
         var impl = new PlatformSocketImpl(false);
-        expectThrows(IOException.class,
+        Assertions.assertThrows(IOException.class,
                      () -> impl.setOption(StandardSocketOptions.SO_REUSEADDR, true));
         // legacy
-        expectThrows(SocketException.class,
+        Assertions.assertThrows(SocketException.class,
                      () -> impl.setOption(SocketOptions.SO_REUSEADDR, true));
     }
 
@@ -347,10 +347,10 @@ public class BadUsages {
     public void testSetOption2() throws IOException {
         var impl = new PlatformSocketImpl(false);
         impl.close();
-        expectThrows(IOException.class,
+        Assertions.assertThrows(IOException.class,
                      () -> impl.setOption(StandardSocketOptions.SO_REUSEADDR, true));
         // legacy
-        expectThrows(SocketException.class,
+        Assertions.assertThrows(SocketException.class,
                      () -> impl.setOption(SocketOptions.SO_REUSEADDR, true));
     }
 
@@ -365,9 +365,9 @@ public class BadUsages {
                 @Override public String name() { return "birthday"; }
                 @Override public Class<String> type() { return String.class; }
             };
-            expectThrows(UnsupportedOperationException.class, () -> impl.setOption(opt, ""));
+            Assertions.assertThrows(UnsupportedOperationException.class, () -> impl.setOption(opt, ""));
             // legacy
-            expectThrows(SocketException.class, () -> impl.setOption(-1, ""));
+            Assertions.assertThrows(SocketException.class, () -> impl.setOption(-1, ""));
         }
     }
 
@@ -378,13 +378,13 @@ public class BadUsages {
     public void testSetOption4() throws IOException {
         try (var impl = new PlatformSocketImpl(false)) {
             impl.create(true);
-            expectThrows(SocketException.class,
+            Assertions.assertThrows(SocketException.class,
                          () -> impl.setOption(SocketOptions.SO_REUSEADDR, -1));
-            expectThrows(SocketException.class,
+            Assertions.assertThrows(SocketException.class,
                          () -> impl.setOption(SocketOptions.SO_TIMEOUT, -1));
-            expectThrows(SocketException.class,
+            Assertions.assertThrows(SocketException.class,
                          () -> impl.setOption(SocketOptions.SO_SNDBUF, -1));
-            expectThrows(SocketException.class,
+            Assertions.assertThrows(SocketException.class,
                          () -> impl.setOption(SocketOptions.SO_RCVBUF, -1));
         }
     }
@@ -395,9 +395,9 @@ public class BadUsages {
     @org.junit.jupiter.api.Test
     public void testGetOption1() throws IOException {
         var impl = new PlatformSocketImpl(false);
-        expectThrows(IOException.class,
+        Assertions.assertThrows(IOException.class,
                      () -> impl.getOption(StandardSocketOptions.SO_REUSEADDR));
-        expectThrows(SocketException.class,
+        Assertions.assertThrows(SocketException.class,
                      () -> impl.getOption(-1));
     }
 
@@ -408,9 +408,9 @@ public class BadUsages {
     public void testGetOption2() throws IOException {
         var impl = new PlatformSocketImpl(false);
         impl.close();
-        expectThrows(IOException.class,
+        Assertions.assertThrows(IOException.class,
                      () -> impl.getOption(StandardSocketOptions.SO_REUSEADDR));
-        expectThrows(SocketException.class,
+        Assertions.assertThrows(SocketException.class,
                      () -> impl.getOption(SocketOptions.SO_REUSEADDR));
     }
 
@@ -425,8 +425,8 @@ public class BadUsages {
                 @Override public String name() { return "birthday"; }
                 @Override public Class<String> type() { return String.class; }
             };
-            expectThrows(UnsupportedOperationException.class, () -> impl.getOption(opt));
-            expectThrows(SocketException.class, () -> impl.getOption(-1));
+            Assertions.assertThrows(UnsupportedOperationException.class, () -> impl.getOption(opt));
+            Assertions.assertThrows(SocketException.class, () -> impl.getOption(-1));
         }
     }
 
@@ -436,7 +436,7 @@ public class BadUsages {
     @org.junit.jupiter.api.Test
     public void testShutdownInput1() throws IOException {
         var impl = new PlatformSocketImpl(false);
-        expectThrows(IOException.class, () -> impl.shutdownInput());
+        Assertions.assertThrows(IOException.class, () -> impl.shutdownInput());
     }
 
     /**
@@ -446,7 +446,7 @@ public class BadUsages {
     public void testShutdownInput2() throws IOException {
         try (var impl = new PlatformSocketImpl(false)) {
             impl.create(true);
-            expectThrows(IOException.class, () -> impl.shutdownInput());
+            Assertions.assertThrows(IOException.class, () -> impl.shutdownInput());
         }
     }
 
@@ -457,7 +457,7 @@ public class BadUsages {
     public void testShutdownInput3() throws IOException {
         var impl = new PlatformSocketImpl(false);
         impl.close();
-        expectThrows(IOException.class, () -> impl.shutdownInput());
+        Assertions.assertThrows(IOException.class, () -> impl.shutdownInput());
     }
 
     /**
@@ -466,7 +466,7 @@ public class BadUsages {
     @org.junit.jupiter.api.Test
     public void testShutdownOutput1() throws IOException {
         var impl = new PlatformSocketImpl(false);
-        expectThrows(IOException.class, () -> impl.shutdownOutput());
+        Assertions.assertThrows(IOException.class, () -> impl.shutdownOutput());
     }
 
     /**
@@ -476,7 +476,7 @@ public class BadUsages {
     public void testShutdownOutput2() throws IOException {
         try (var impl = new PlatformSocketImpl(false)) {
             impl.create(true);
-            expectThrows(IOException.class, () -> impl.shutdownOutput());
+            Assertions.assertThrows(IOException.class, () -> impl.shutdownOutput());
         }
     }
 
@@ -487,7 +487,7 @@ public class BadUsages {
     public void testShutdownOutput3() throws IOException {
         var impl = new PlatformSocketImpl(false);
         impl.close();
-        expectThrows(IOException.class, () -> impl.shutdownOutput());
+        Assertions.assertThrows(IOException.class, () -> impl.shutdownOutput());
     }
 
     /**
@@ -496,7 +496,7 @@ public class BadUsages {
     @org.junit.jupiter.api.Test
     public void testSendUrgentData1() throws IOException {
         var impl = new PlatformSocketImpl(false);
-        expectThrows(IOException.class, () -> impl.sendUrgentData(0));
+        Assertions.assertThrows(IOException.class, () -> impl.sendUrgentData(0));
     }
 
     /**
@@ -506,7 +506,7 @@ public class BadUsages {
     public void testSendUrgentData2() throws IOException {
         try (var impl = new PlatformSocketImpl(false)) {
             impl.create(true);
-            expectThrows(IOException.class, () -> impl.sendUrgentData(0));
+            Assertions.assertThrows(IOException.class, () -> impl.sendUrgentData(0));
         }
     }
 
@@ -517,6 +517,6 @@ public class BadUsages {
     public void testSendUrgentData3() throws IOException {
         var impl = new PlatformSocketImpl(false);
         impl.close();
-        expectThrows(IOException.class, () -> impl.sendUrgentData(0));
+        Assertions.assertThrows(IOException.class, () -> impl.sendUrgentData(0));
     }
 }

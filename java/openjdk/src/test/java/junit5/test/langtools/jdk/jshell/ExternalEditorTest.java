@@ -31,6 +31,8 @@
  * @key intermittent
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.BufferedWriter;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
@@ -51,10 +53,6 @@ import java.util.function.Consumer;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ExternalEditorTest extends EditorTestBase {
@@ -142,7 +140,7 @@ public class ExternalEditorTest extends EditorTestBase {
                 a -> assertCommand(a, "if (true) o = new Object() { int y; }", ""),
                 a -> assertCommand(a, "System.err.flush()", ""), // test still ; for expression statement
                 a -> assertEditOutput(a, "/ed", "", () -> {
-                    assertEquals(getSource(),
+                    ValueAssertions.assertValueEquals(getSource(),
                             "if (true) {}\n" +
                             "if (true) {} else {}\n" +
                             "Object o;\n" +
@@ -161,13 +159,13 @@ public class ExternalEditorTest extends EditorTestBase {
                 a -> assertVariable(a, "int", "a", "0", "0"),
                 a -> assertEditOutput(a, "/ed 1", "a ==> 10", () -> {
                     fna[0] = getFilename();
-                    assertTrue(Files.exists(Paths.get(fna[0])), "Test set-up failed: " + fna[0]);
+                    Assertions.assertTrue(Files.exists(Paths.get(fna[0])), "Test set-up failed: " + fna[0]);
                     writeSource("\n\n\nint a = 10;\n\n\n");
                     exit();
                 }),
                a -> assertCommand(a, "if (true) {} else {}", "")
         );
-        assertFalse(Files.exists(Paths.get(fna[0])), "File not deleted: " + fna[0]);
+        Assertions.assertFalse(Files.exists(Paths.get(fna[0])), "File not deleted: " + fna[0]);
     }
 
     private static boolean isWindows() {
@@ -209,7 +207,7 @@ public class ExternalEditorTest extends EditorTestBase {
                     checkInput.accept(getSource());
                     action.accept();
                 } catch (SocketTimeoutException e) {
-                    fail("Socket timeout exception.\n Output: " + getCommandOutput() +
+                    Assertions.fail("Socket timeout exception.\n Output: " + getCommandOutput() +
                             "\n, error: " + getCommandErrorOutput());
                 } catch (Throwable e) {
                     shutdownEditor();

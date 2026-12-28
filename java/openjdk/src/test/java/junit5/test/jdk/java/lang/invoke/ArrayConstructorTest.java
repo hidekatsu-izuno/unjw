@@ -32,9 +32,7 @@ import java.lang.invoke.MethodHandles;
 
 import static java.lang.invoke.MethodType.methodType;
 
-import static org.testng.AssertJUnit.*;
 
-import org.testng.annotations.*;
 
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
@@ -48,12 +46,12 @@ public class ArrayConstructorTest {
         try {
             MethodHandle h = LOOKUP.findConstructor(Object[].class, methodType(void.class));
         } catch (NoSuchMethodException nsme) {
-            assertEquals("no constructor for array class: [Ljava.lang.Object;", nsme.getMessage());
+            org.junit.jupiter.api.Assertions.assertEquals("no constructor for array class: [Ljava.lang.Object;", nsme.getMessage());
             caught = true;
         } catch (Exception e) {
             throw new AssertionError("unexpected exception: " + e);
         }
-        assertTrue(caught);
+        org.junit.jupiter.api.Assertions.assertTrue(caught);
     }
 
     
@@ -71,28 +69,28 @@ public class ArrayConstructorTest {
         try {
             MethodHandle h = MethodHandles.arrayConstructor(clazz);
         } catch (Exception e) {
-            assertEquals(exceptionClass, e.getClass());
+            org.junit.jupiter.api.Assertions.assertEquals(exceptionClass, e.getClass());
             if (message != null) {
-                assertEquals(message, e.getMessage());
+                org.junit.jupiter.api.Assertions.assertEquals(message, e.getMessage());
             }
             caught = true;
         }
-        assertTrue(caught);
+        org.junit.jupiter.api.Assertions.assertTrue(caught);
     }
 
     @org.junit.jupiter.api.Test
     public  void testArrayConstructor() throws Throwable {
         MethodHandle h = MethodHandles.arrayConstructor(String[].class);
-        assertEquals(methodType(String[].class, int.class), h.type());
+        org.junit.jupiter.api.Assertions.assertEquals(methodType(String[].class, int.class), h.type());
         String[] a = (String[]) h.invoke(17);
-        assertEquals(17, a.length);
+        org.junit.jupiter.api.Assertions.assertEquals(17, a.length);
     }
 
     @org.junit.jupiter.api.Test
     public  void testArrayConstructorNegativeIndex() throws Throwable {
         org.junit.jupiter.api.Assertions.assertThrows(NegativeArraySizeException.class, () -> {
             MethodHandle h = MethodHandles.arrayConstructor(String[].class);
-            assertEquals(methodType(String[].class, int.class), h.type());
+            org.junit.jupiter.api.Assertions.assertEquals(methodType(String[].class, int.class), h.type());
             h.invoke(-1); // throws exception
         });
     }

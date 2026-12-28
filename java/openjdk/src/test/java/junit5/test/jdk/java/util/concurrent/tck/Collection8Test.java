@@ -32,6 +32,8 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import static java.util.concurrent.TimeUnit.HOURS;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
@@ -65,26 +67,19 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
-import junit.framework.Test;
 
 /**
  * Contains tests applicable to all jdk8+ Collection implementations.
  * An extension of CollectionTest.
  */
-public class Collection8Test extends JSR166TestCase {
+public abstract class Collection8Test extends JSR166TestCase {
     final CollectionImplementation impl;
 
     /** Tests are parameterized by a Collection implementation. */
-    Collection8Test(CollectionImplementation impl, String methodName) {
-        super(methodName);
+    Collection8Test(CollectionImplementation impl) {
         this.impl = impl;
     }
 
-    public static Test testSuite(CollectionImplementation impl) {
-        return parameterizedTestSuite(Collection8Test.class,
-                                      CollectionImplementation.class,
-                                      impl);
-    }
 
     Object bomb() {
         return new Object() {

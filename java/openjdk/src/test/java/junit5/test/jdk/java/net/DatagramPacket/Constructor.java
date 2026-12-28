@@ -28,15 +28,13 @@
  * @run testng Constructor
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.net.DatagramPacket;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 
 
 
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.expectThrows;
 
 public class Constructor {
 
@@ -48,17 +46,17 @@ public class Constructor {
 
     @org.junit.jupiter.api.Test
     public void testNullPacket() {
-        expectThrows(NPE,
+        Assertions.assertThrows(NPE,
                 () -> new DatagramPacket(null, 100));
     }
     @org.junit.jupiter.api.Test
     public void testNull() throws Exception {
-        expectThrows(NPE, () -> new DatagramPacket(null, 100));
-        expectThrows(NPE, () -> new DatagramPacket(null, 0, 10));
-        expectThrows(NPE, () -> new DatagramPacket(null, 0, 10, LOOPBACK, 80));
-        expectThrows(NPE, () -> new DatagramPacket(null, 10, LOOPBACK, 80));
-        expectThrows(NPE, () -> new DatagramPacket(null, 0, 10, new InetSocketAddress(80)));
-        expectThrows(NPE, () -> new DatagramPacket(null, 10, new InetSocketAddress(80)));
+        Assertions.assertThrows(NPE, () -> new DatagramPacket(null, 100));
+        Assertions.assertThrows(NPE, () -> new DatagramPacket(null, 0, 10));
+        Assertions.assertThrows(NPE, () -> new DatagramPacket(null, 0, 10, LOOPBACK, 80));
+        Assertions.assertThrows(NPE, () -> new DatagramPacket(null, 10, LOOPBACK, 80));
+        Assertions.assertThrows(NPE, () -> new DatagramPacket(null, 0, 10, new InetSocketAddress(80)));
+        Assertions.assertThrows(NPE, () -> new DatagramPacket(null, 10, new InetSocketAddress(80)));
 
         // no Exception expected for null addresses
         new DatagramPacket(buf, 10, null, 0);
@@ -68,14 +66,14 @@ public class Constructor {
     @org.junit.jupiter.api.Test
     public void testNegativeBufferLength() {
         /* length lesser than buffer length */
-        expectThrows(IAE,
+        Assertions.assertThrows(IAE,
                 () -> new DatagramPacket(buf, -128));
     }
 
     @org.junit.jupiter.api.Test
     public void testPacketLengthTooLarge() {
         /* length greater than buffer length */
-        expectThrows(IAE,
+        Assertions.assertThrows(IAE,
                 () -> new DatagramPacket(buf, 256));
     }
 
@@ -84,14 +82,14 @@ public class Constructor {
         /* negative port */
         InetAddress addr = InetAddress.getLocalHost();
 
-        expectThrows(IAE,
+        Assertions.assertThrows(IAE,
                 () -> new DatagramPacket(buf, 100, addr, -1));
     }
 
     @org.junit.jupiter.api.Test
     public void testPortValueTooLarge() {
         /* invalid port value */
-        expectThrows(IAE,
+        Assertions.assertThrows(IAE,
                 () -> new DatagramPacket(buf, 128, LOOPBACK, Integer.MAX_VALUE));
     }
 
@@ -101,7 +99,7 @@ public class Constructor {
         int length = 50;
         DatagramPacket pkt = new DatagramPacket(buf, offset, length);
 
-        assertFalse((pkt.getData() != buf || pkt.getOffset() != offset ||
+        Assertions.assertFalse((pkt.getData() != buf || pkt.getOffset() != offset ||
                 pkt.getLength() != length), "simple constructor failed");
     }
 
@@ -112,7 +110,7 @@ public class Constructor {
         int port = 8080;
         DatagramPacket packet = new DatagramPacket(buf, offset, length, LOOPBACK, port);
 
-        assertFalse((packet.getData() != buf || packet.getOffset() != offset ||
+        Assertions.assertFalse((packet.getData() != buf || packet.getOffset() != offset ||
                 packet.getLength() != length ||
                 packet.getAddress() != LOOPBACK ||
                 packet.getPort() != port), "full constructor failed");
@@ -121,11 +119,11 @@ public class Constructor {
     @org.junit.jupiter.api.Test
     public void testDefaultValues() {
         DatagramPacket packet = new DatagramPacket(buf, 0);
-        assertTrue(packet.getAddress() == null);
-        assertTrue(packet.getPort() == 0);
+        Assertions.assertTrue(packet.getAddress() == null);
+        Assertions.assertTrue(packet.getPort() == 0);
 
         DatagramPacket packet1 = new DatagramPacket(buf, 0, 0);
-        assertTrue(packet1.getAddress() == null);
-        assertTrue(packet1.getPort() == 0);
+        Assertions.assertTrue(packet1.getAddress() == null);
+        Assertions.assertTrue(packet1.getPort() == 0);
     }
 }

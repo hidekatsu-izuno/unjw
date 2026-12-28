@@ -28,10 +28,11 @@
  *
  */
 
-import org.testng.Assert;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -161,14 +162,14 @@ public class MismatchTest {
                             Object bnr = at.copyOf(b, bFrom, bTo);
 
                             boolean eq = isEqual(at, a, aFrom, aTo, b, bFrom, bTo);
-                            Assert.assertEquals(at.equals(anr, bnr), eq);
-                            Assert.assertEquals(at.equals(bnr, anr), eq);
+                            ValueAssertions.assertValueEquals(at.equals(anr, bnr), eq);
+                            ValueAssertions.assertValueEquals(at.equals(bnr, anr), eq);
                             if (eq) {
-                                Assert.assertEquals(at.compare(anr, bnr), 0);
-                                Assert.assertEquals(at.compare(bnr, anr), 0);
+                                ValueAssertions.assertValueEquals(at.compare(anr, bnr), 0);
+                                ValueAssertions.assertValueEquals(at.compare(bnr, anr), 0);
 
-                                Assert.assertEquals(at.mismatch(anr, bnr), -1);
-                                Assert.assertEquals(at.mismatch(bnr, anr), -1);
+                                ValueAssertions.assertValueEquals(at.mismatch(anr, bnr), -1);
+                                ValueAssertions.assertValueEquals(at.mismatch(bnr, anr), -1);
                             }
                             else {
                                 int anrMbnr = at.mismatch(anr, bnr);
@@ -178,8 +179,8 @@ public class MismatchTest {
                                     System.out.println(at.toString(anr));
                                     System.out.println(at.toString(bnr));
                                 }
-                                Assert.assertNotEquals(anrMbnr, -1);
-                                Assert.assertEquals(anrMbnr, bnrManr);
+                                ValueAssertions.assertValueNotEquals(anrMbnr, -1);
+                                ValueAssertions.assertValueEquals(anrMbnr, bnrManr);
                             }
                         }
                     }
@@ -193,12 +194,12 @@ public class MismatchTest {
                             Object acnr = at.copyOf(ac, aFrom, aTo);
                             Object anr = at.copyOf(a, aFrom, aTo);
 
-                            Assert.assertFalse(at.equals(acnr, anr));
+                            Assertions.assertFalse(at.equals(acnr, anr));
 
                             int acnrManr = at.mismatch(acnr, anr);
                             int anrMacnr = at.mismatch(anr, acnr);
-                            Assert.assertEquals(acnrManr, anrMacnr);
-                            Assert.assertEquals(acnrManr, i - aFrom);
+                            ValueAssertions.assertValueEquals(acnrManr, anrMacnr);
+                            ValueAssertions.assertValueEquals(acnrManr, i - aFrom);
                         }
                     }
                 }

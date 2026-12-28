@@ -34,6 +34,8 @@
  *      ConcurrentResponses
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -75,9 +77,6 @@ import jdk.test.lib.net.SimpleSSLContext;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.net.http.HttpResponse.BodyHandlers.discarding;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ConcurrentResponses {
@@ -122,7 +121,7 @@ public class ConcurrentResponses {
      */
     static final <T> CompletionStage<HttpResponse<T>>
     assert200ResponseCode(HttpResponse<T> response) {
-        assertEquals(response.statusCode(), 200);
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
         return CompletableFuture.completedFuture(response);
     }
 
@@ -132,7 +131,7 @@ public class ConcurrentResponses {
      */
     static final <T> CompletionStage<HttpResponse<T>>
     assertbody(HttpResponse<T> response, T body) {
-        assertEquals(response.body(), body);
+        ValueAssertions.assertValueEquals(response.body(), body);
         return CompletableFuture.completedFuture(response);
     }
 
@@ -267,7 +266,7 @@ public class ConcurrentResponses {
         public void onError(Throwable throwable) {
             ofString.onError(throwable);
             throwable.printStackTrace();
-            fail("UNEXPECTED:" + throwable);
+            Assertions.fail("UNEXPECTED:" + throwable);
         }
 
         @Override

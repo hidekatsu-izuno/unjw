@@ -33,7 +33,6 @@ import java.util.NoSuchElementException;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.Assert.*;
 
 final class TestSymbolLookupFindOrThrow {
 
@@ -49,7 +48,7 @@ final class TestSymbolLookupFindOrThrow {
 
     @Test
     void findOrThrowNotFound() {
-        assertThrows(NoSuchElementException.class, () ->
+        org.junit.jupiter.api.Assertions.assertThrows(NoSuchElementException.class, () ->
                 SymbolLookup.loaderLookup().findOrThrow("bar"));
     }
 

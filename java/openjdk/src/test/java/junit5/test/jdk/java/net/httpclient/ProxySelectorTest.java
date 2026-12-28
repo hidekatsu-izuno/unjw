@@ -36,12 +36,11 @@
  *       ProxySelectorTest
  */
 
+import openjdk.ValueAssertions;
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
 import jdk.test.lib.net.SimpleSSLContext;
-import org.testng.ITestContext;
-import org.testng.ITestResult;
 import org.opentest4j.TestAbortedException;
 
 
@@ -82,7 +81,6 @@ import static java.lang.System.out;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ProxySelectorTest implements HttpServerAdapters {
@@ -154,15 +152,21 @@ public class ProxySelectorTest implements HttpServerAdapters {
         var skip = skiptests.get();
         if (skip != null) throw skip;
     }
-    static String name(ITestResult result) {
-        var params = result.getParameters();
-        return result.getName()
-                + (params == null ? "()" : Arrays.toString(result.getParameters()));
-    }
+    private static final java.util.concurrent.ConcurrentMap<String, Throwable> jupiterFailures =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    @org.junit.jupiter.api.extension.RegisterExtension
+    static final org.junit.jupiter.api.extension.TestWatcher failureLog =
+            new org.junit.jupiter.api.extension.TestWatcher() {
+                @Override
+                public void testFailed(org.junit.jupiter.api.extension.ExtensionContext test, Throwable cause) {
+                    jupiterFailures.put(test.getUniqueId(), cause);
+                }
+            };
 
     @org.junit.jupiter.api.BeforeEach
-    void beforeMethod(ITestContext context) {
-        if (stopAfterFirstFailure() && context.getFailedTests().size() > 0) {
+    void beforeMethod() {
+        if (stopAfterFirstFailure() && !jupiterFailures.isEmpty()) {
             if (skiptests.get() == null) {
                 TestAbortedException skip = new TestAbortedException("some tests failed");
                 skip.setStackTrace(new StackTraceElement[0]);
@@ -176,8 +180,7 @@ public class ProxySelectorTest implements HttpServerAdapters {
         out.println("\n=========================");
         try {
             // Exceptions should already have been added to FAILURES
-            // var failed = context.getFailedTests().getAllResults().stream()
-            //        .collect(Collectors.toMap(r -> name(r), ITestResult::getThrowable));
+            // var failed = jupiterFailures;
             // FAILURES.putAll(failed);
 
             out.printf("%n%sCreated %d servers and %d clients%n",
@@ -290,8 +293,8 @@ public class ProxySelectorTest implements HttpServerAdapters {
         // A plain server or https server should serve it, and we should get 200 OK
         response = send(client, uri1, BodyHandlers.ofString(), async);
         out.println("Got response from plain server: " + response);
-        assertEquals(response.statusCode(), HTTP_OK);
-        assertEquals(response.headers().firstValue("X-value"),
+        ValueAssertions.assertValueEquals(response.statusCode(), HTTP_OK);
+        ValueAssertions.assertValueEquals(response.headers().firstValue("X-value"),
                 scheme == Schemes.HTTPS ? Optional.of("https-server") : Optional.of("plain-server"));
 
         // Second request should go through a non authenticating proxy.
@@ -300,8 +303,8 @@ public class ProxySelectorTest implements HttpServerAdapters {
         // authenticating proxy - and we should receive 200 OK from an https-server
         response = send(client, uri2, BodyHandlers.ofString(), async);
         out.println("Got response through noauth proxy: " + response);
-        assertEquals(response.statusCode(), HTTP_OK);
-        assertEquals(response.headers().firstValue("X-value"),
+        ValueAssertions.assertValueEquals(response.statusCode(), HTTP_OK);
+        ValueAssertions.assertValueEquals(response.headers().firstValue("X-value"),
                 scheme == Schemes.HTTPS ? Optional.of("https-server") : Optional.of("proxy-server"));
 
         // Third request should go through an authenticating proxy.
@@ -312,8 +315,8 @@ public class ProxySelectorTest implements HttpServerAdapters {
         // proxy - so the X-value header will be absent
         response = send(client, uri3, BodyHandlers.ofString(), async);
         out.println("Got response through auth proxy: " + response);
-        assertEquals(response.statusCode(), PROXY_UNAUTHORIZED);
-        assertEquals(response.headers().firstValue("X-value"),
+        ValueAssertions.assertValueEquals(response.statusCode(), PROXY_UNAUTHORIZED);
+        ValueAssertions.assertValueEquals(response.headers().firstValue("X-value"),
                 scheme == Schemes.HTTPS ? Optional.empty() : Optional.of("auth-proxy-server"));
 
     }

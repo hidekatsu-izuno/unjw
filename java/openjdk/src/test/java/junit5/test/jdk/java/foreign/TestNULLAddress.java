@@ -30,6 +30,7 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
 import java.lang.foreign.Linker;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemorySegment;
@@ -37,7 +38,6 @@ import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 
-import static org.testng.Assert.*;
 
 public class TestNULLAddress {
 
@@ -49,7 +49,7 @@ public class TestNULLAddress {
 
     @org.junit.jupiter.api.Test
     public void testNULLLinking() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             LINKER.downcallHandle(
                     MemorySegment.NULL,
                     FunctionDescriptor.ofVoid());
@@ -58,7 +58,7 @@ public class TestNULLAddress {
 
     @org.junit.jupiter.api.Test
     public void testNULLVirtual() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandle mh = LINKER.downcallHandle(
                     FunctionDescriptor.ofVoid());
             mh.invokeExact(MemorySegment.NULL);
@@ -70,7 +70,7 @@ public class TestNULLAddress {
         MethodHandle mh = LINKER.downcallHandle(SymbolLookup.loaderLookup().find("get_null").get(),
                 FunctionDescriptor.of(ValueLayout.ADDRESS.withTargetLayout(ValueLayout.JAVA_INT)));
         MemorySegment ret = (MemorySegment)mh.invokeExact();
-        assertTrue(ret.equals(MemorySegment.NULL));
+        Assertions.assertTrue(ret.equals(MemorySegment.NULL));
     }
 
     @org.junit.jupiter.api.Test
@@ -78,6 +78,6 @@ public class TestNULLAddress {
         MethodHandle mh = LINKER.downcallHandle(SymbolLookup.loaderLookup().find("get_null").get(),
                 FunctionDescriptor.of(ValueLayout.ADDRESS));
         MemorySegment ret = (MemorySegment)mh.invokeExact();
-        assertTrue(ret.equals(MemorySegment.NULL));
+        Assertions.assertTrue(ret.equals(MemorySegment.NULL));
     }
 }

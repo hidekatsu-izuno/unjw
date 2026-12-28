@@ -28,10 +28,10 @@
  * @run testng MessageHeaderTest
  */
 
+import openjdk.ValueAssertions;
 import java.io.*;
 import java.util.*;
 
-import org.testng.Assert;
 
 import sun.net.www.MessageHeader;
 
@@ -53,7 +53,7 @@ public class MessageHeaderTest {
 
         var actualHeaders = testHeader.getHeaders().get("test");
 
-        Assert.assertEquals(expectedHeaders, actualHeaders, String.format(errorMessageTemplate, expectedHeaders.toString(), actualHeaders.toString()));
+        ValueAssertions.assertValueEquals(expectedHeaders, actualHeaders, String.format(errorMessageTemplate, expectedHeaders.toString(), actualHeaders.toString()));
     }
 
     @org.junit.jupiter.api.Test
@@ -90,8 +90,8 @@ public class MessageHeaderTest {
             boolean result = h.filterNTLMResponses("WWW-Authenticate");
             String after = h.toString();
             after = after.substring(after.indexOf('{'));
-            Assert.assertEquals(expected[i], after, i + " expected != after");
-            Assert.assertEquals(result, expectedResult[i], i + " result != expectedResult");
+            ValueAssertions.assertValueEquals(expected[i], after, i + " expected != after");
+            ValueAssertions.assertValueEquals(result, expectedResult[i], i + " result != expectedResult");
         }
     }
 }

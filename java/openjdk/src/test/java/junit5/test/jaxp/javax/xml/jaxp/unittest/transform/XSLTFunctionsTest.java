@@ -23,6 +23,8 @@
 
 package transform;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.nio.file.Files;
@@ -39,8 +41,6 @@ import static jaxp.library.JAXPTestUtilities.SRC_DIR;
 import static jaxp.library.JAXPTestUtilities.assertDoesNotThrow;
 import static jaxp.library.JAXPTestUtilities.getSystemId;
 import static jaxp.library.JAXPTestUtilities.getSystemProperty;
-import org.testng.Assert;
-import static org.testng.Assert.assertEquals;
 
 
 
@@ -95,8 +95,8 @@ public class XSLTFunctionsTest {
         String userDir = getSystemProperty("user.dir");
         Path pathOutput = Paths.get(userDir, output);
         Path pathRedirect = Paths.get(userDir, redirect);
-        Assert.assertTrue(Files.exists(pathOutput));
-        Assert.assertTrue(Files.exists(pathRedirect));
+        Assertions.assertTrue(Files.exists(pathOutput));
+        Assertions.assertTrue(Files.exists(pathRedirect));
         System.out.println("Output to " + pathOutput + " successful.");
         System.out.println("Redirect to " + pathRedirect + " successful.");
         Files.deleteIfExists(pathOutput);
@@ -123,7 +123,7 @@ public class XSLTFunctionsTest {
             assertDoesNotThrow(() -> runTransform(property, isAPIProperty, value),
                     "Extension Functions property is set to " + value + " but exception is thrown.");
         } else {
-            Assert.assertThrows(expectedThrow,
+            Assertions.assertThrows(expectedThrow,
                 () -> runTransform(property, isAPIProperty, value));
         }
     }
@@ -206,7 +206,7 @@ public class XSLTFunctionsTest {
         // Check the result - it should contain two (node name, node values) entries -
         // one for original document, another for a document created with
         // call to 'document' function
-        assertEquals(xmlResultString.toString().trim(), expectedResult);
+        ValueAssertions.assertValueEquals(xmlResultString.toString().trim(), expectedResult);
     }
 
     

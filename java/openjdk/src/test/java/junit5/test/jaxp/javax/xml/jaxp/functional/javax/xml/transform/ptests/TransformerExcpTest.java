@@ -22,11 +22,9 @@
  */
 package javax.xml.transform.ptests;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static javax.xml.transform.ptests.TransformerTestConst.XML_DIR;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.fail;
 
 import java.io.File;
 
@@ -62,12 +60,12 @@ public class TransformerExcpTest {
             transformer.transform(
                     new StreamSource(new File(XML_DIR + "cities.xml")),
                     new SAXResult());
-            fail("TransformerException is not thrown as expected");
+            Assertions.fail("TransformerException is not thrown as expected");
         } catch (TransformerException e) {
-            assertNotNull(e.getCause());
-            assertNotNull(e.getException());
-            assertNull(e.getLocationAsString());
-            assertEquals(e.getMessageAndLocation(),e.getMessage());
+            Assertions.assertNotNull(e.getCause());
+            Assertions.assertNotNull(e.getException());
+            Assertions.assertNull(e.getLocationAsString());
+            ValueAssertions.assertValueEquals(e.getMessageAndLocation(),e.getMessage());
         }
     }
 
@@ -79,7 +77,7 @@ public class TransformerExcpTest {
      */
     @org.junit.jupiter.api.Test
     public void tfexception06() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             TransformerException te = new TransformerException(new Throwable());
             te.initCause(null);
         });
@@ -91,7 +89,7 @@ public class TransformerExcpTest {
      */
     @org.junit.jupiter.api.Test
     public void tfexception07() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             TransformerException te = new TransformerException("MyMessage", new Throwable());
             te.initCause(null);
         });
@@ -103,6 +101,6 @@ public class TransformerExcpTest {
     @org.junit.jupiter.api.Test
     public void tfexception08() {
         TransformerException te = new TransformerException("My Message");
-        assertNotNull(te.initCause(null));
+        Assertions.assertNotNull(te.initCause(null));
     }
 }

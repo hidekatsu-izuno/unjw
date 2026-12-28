@@ -59,8 +59,9 @@
  */
 package tck.java.time.format;
 
-import static org.testng.Assert.assertEquals;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -476,7 +477,7 @@ public class TCKOffsetPrinterParser {
         ZonedDateTime zdt = ldt.atZone(zone);
         builder.appendOffset(offsetPattern, noOffset);
         String output = builder.toFormatter().format(zdt);
-        assertEquals(output, expected);
+        ValueAssertions.assertValueEquals(output, expected);
     }
 
     //-----------------------------------------------------------------------
@@ -499,7 +500,7 @@ public class TCKOffsetPrinterParser {
             ZonedDateTime zdt = ldt.atZone(zone);
             builder.appendPattern(pattern);
             String output = builder.toFormatter().format(zdt);
-            assertEquals(output, expected);
+            ValueAssertions.assertValueEquals(output, expected);
         }
     }
 
@@ -528,7 +529,7 @@ public class TCKOffsetPrinterParser {
             ZonedDateTime zdt = ldt.atZone(zone);
             builder.appendPattern(pattern);
             String output = builder.toFormatter().format(zdt);
-            assertEquals(output, (expected.equals("Z") ? zero : expected));
+            ValueAssertions.assertValueEquals(output, (expected.equals("Z") ? zero : expected));
         }
     }
 
@@ -540,20 +541,20 @@ public class TCKOffsetPrinterParser {
             ZonedDateTime zdt = ldt.atZone(zone);
             DateTimeFormatter f1 = new DateTimeFormatterBuilder().appendPattern("Z").toFormatter();
             String output1 = f1.format(zdt);
-            assertEquals(output1, (expected.equals("Z") ? "+0000" : expected));
+            ValueAssertions.assertValueEquals(output1, (expected.equals("Z") ? "+0000" : expected));
 
             DateTimeFormatter f2 = new DateTimeFormatterBuilder().appendPattern("ZZ").toFormatter();
             String output2 = f2.format(zdt);
-            assertEquals(output2, (expected.equals("Z") ? "+0000" : expected));
+            ValueAssertions.assertValueEquals(output2, (expected.equals("Z") ? "+0000" : expected));
 
             DateTimeFormatter f3 = new DateTimeFormatterBuilder().appendPattern("ZZZ").toFormatter();
             String output3 = f3.format(zdt);
-            assertEquals(output3, (expected.equals("Z") ? "+0000" : expected));
+            ValueAssertions.assertValueEquals(output3, (expected.equals("Z") ? "+0000" : expected));
         } else if (offsetPattern.equals("+HH:MM:ss") && noOffset.equals("Z")) {
             ZonedDateTime zdt = ldt.atZone(zone);
             DateTimeFormatter f = new DateTimeFormatterBuilder().appendPattern("ZZZZZ").toFormatter();
             String output = f.format(zdt);
-            assertEquals(output, expected);
+            ValueAssertions.assertValueEquals(output, expected);
         }
     }
 
@@ -565,100 +566,100 @@ public class TCKOffsetPrinterParser {
 
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendLocalizedOffset(style)
                                                             .toFormatter(Locale.US);
-        assertEquals(f.format(odt), expected);
-        assertEquals(f.format(zdt), expected);
-        assertEquals(f.parse(expected, ZoneOffset::from), offset);
+        ValueAssertions.assertValueEquals(f.format(odt), expected);
+        ValueAssertions.assertValueEquals(f.format(zdt), expected);
+        ValueAssertions.assertValueEquals(f.parse(expected, ZoneOffset::from), offset);
 
         if (style == TextStyle.FULL) {
             f = new DateTimeFormatterBuilder().appendPattern("ZZZZ")
                                               .toFormatter(Locale.US);
-            assertEquals(f.format(odt), expected);
-            assertEquals(f.format(zdt), expected);
-            assertEquals(f.parse(expected, ZoneOffset::from), offset);
+            ValueAssertions.assertValueEquals(f.format(odt), expected);
+            ValueAssertions.assertValueEquals(f.format(zdt), expected);
+            ValueAssertions.assertValueEquals(f.parse(expected, ZoneOffset::from), offset);
 
             f = new DateTimeFormatterBuilder().appendPattern("OOOO")
                                               .toFormatter(Locale.US);
-            assertEquals(f.format(odt), expected);
-            assertEquals(f.format(zdt), expected);
-            assertEquals(f.parse(expected, ZoneOffset::from), offset);
+            ValueAssertions.assertValueEquals(f.format(odt), expected);
+            ValueAssertions.assertValueEquals(f.format(zdt), expected);
+            ValueAssertions.assertValueEquals(f.parse(expected, ZoneOffset::from), offset);
         }
 
         if (style == TextStyle.SHORT) {
             f = new DateTimeFormatterBuilder().appendPattern("O")
                                               .toFormatter(Locale.US);
-            assertEquals(f.format(odt), expected);
-            assertEquals(f.format(zdt), expected);
-            assertEquals(f.parse(expected, ZoneOffset::from), offset);
+            ValueAssertions.assertValueEquals(f.format(odt), expected);
+            ValueAssertions.assertValueEquals(f.format(zdt), expected);
+            ValueAssertions.assertValueEquals(f.parse(expected, ZoneOffset::from), offset);
         }
     }
 
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_print_pattern_X6rejected() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendPattern("XXXXXX");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_pattern_x6rejected() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendPattern("xxxxxx");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_pattern_Z6rejected() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendPattern("ZZZZZZ");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_pattern_O2rejected() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendPattern("OO");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_pattern_O3rejected() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendPattern("OOO");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_pattern_O5rejected() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendPattern("OOOOO");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_pattern_localzed_full_standline() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendLocalizedOffset(TextStyle.FULL_STANDALONE);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_pattern_localzed_short_standalone() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendLocalizedOffset(TextStyle.SHORT_STANDALONE);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_pattern_localzed_narrow() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendLocalizedOffset(TextStyle.NARROW);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_print_pattern_localzed_narrow_standalone() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             builder.appendLocalizedOffset(TextStyle.NARROW_STANDALONE);
         });
     }

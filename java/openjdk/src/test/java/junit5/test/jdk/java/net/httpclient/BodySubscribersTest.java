@@ -28,6 +28,7 @@
  * @run testng BodySubscribersTest
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.net.http.HttpResponse.BodySubscriber;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
@@ -40,10 +41,6 @@ import static java.lang.System.out;
 import static java.net.http.HttpResponse.BodySubscribers.*;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.StandardOpenOption.CREATE;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.expectThrows;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class BodySubscribersTest {
@@ -67,16 +64,16 @@ public class BodySubscribersTest {
 
     static class LineSubscriber implements Flow.Subscriber<String> {
         @Override public void onSubscribe(Flow.Subscription subscription) {  }
-        @Override public void onNext(String item) { fail(); }
-        @Override public void onError(Throwable throwable) { fail(); }
-        @Override public void onComplete() { fail(); }
+        @Override public void onNext(String item) { Assertions.fail(); }
+        @Override public void onError(Throwable throwable) { Assertions.fail(); }
+        @Override public void onComplete() { Assertions.fail(); }
     }
 
     static class BBSubscriber implements Flow.Subscriber<List<ByteBuffer>> {
         @Override public void onSubscribe(Flow.Subscription subscription) {  }
-        @Override public void onNext(List<ByteBuffer> item) { fail(); }
-        @Override public void onError(Throwable throwable) { fail(); }
-        @Override public void onComplete() { fail(); }
+        @Override public void onNext(List<ByteBuffer> item) { Assertions.fail(); }
+        @Override public void onError(Throwable throwable) { Assertions.fail(); }
+        @Override public void onComplete() { Assertions.fail(); }
     }
 
     
@@ -110,28 +107,28 @@ public class BodySubscribersTest {
         boolean subscribed = false;
 
         do {
-            assertNotNull(bodySubscriber.getBody());
-            assertNotNull(bodySubscriber.getBody());
-            assertNotNull(bodySubscriber.getBody());
-            expectThrows(NPE, () -> bodySubscriber.onSubscribe(null));
-            expectThrows(NPE, () -> bodySubscriber.onSubscribe(null));
-            expectThrows(NPE, () -> bodySubscriber.onSubscribe(null));
+            Assertions.assertNotNull(bodySubscriber.getBody());
+            Assertions.assertNotNull(bodySubscriber.getBody());
+            Assertions.assertNotNull(bodySubscriber.getBody());
+            Assertions.assertThrows(NPE, () -> bodySubscriber.onSubscribe(null));
+            Assertions.assertThrows(NPE, () -> bodySubscriber.onSubscribe(null));
+            Assertions.assertThrows(NPE, () -> bodySubscriber.onSubscribe(null));
 
-            expectThrows(NPE, () -> bodySubscriber.onNext(null));
-            expectThrows(NPE, () -> bodySubscriber.onNext(null));
-            expectThrows(NPE, () -> bodySubscriber.onNext(null));
-            expectThrows(NPE, () -> bodySubscriber.onNext(null));
+            Assertions.assertThrows(NPE, () -> bodySubscriber.onNext(null));
+            Assertions.assertThrows(NPE, () -> bodySubscriber.onNext(null));
+            Assertions.assertThrows(NPE, () -> bodySubscriber.onNext(null));
+            Assertions.assertThrows(NPE, () -> bodySubscriber.onNext(null));
 
-            expectThrows(NPE, () -> bodySubscriber.onError(null));
-            expectThrows(NPE, () -> bodySubscriber.onError(null));
-            expectThrows(NPE, () -> bodySubscriber.onError(null));
+            Assertions.assertThrows(NPE, () -> bodySubscriber.onError(null));
+            Assertions.assertThrows(NPE, () -> bodySubscriber.onError(null));
+            Assertions.assertThrows(NPE, () -> bodySubscriber.onError(null));
 
             if (!subscribed) {
                 out.println("subscribing");
                 // subscribe the Subscriber and repeat
                 bodySubscriber.onSubscribe(new Flow.Subscription() {
                     @Override public void request(long n) { /* do nothing */ }
-                    @Override public void cancel() { fail(); }
+                    @Override public void cancel() { Assertions.fail(); }
                 });
                 subscribed = true;
                 continue;
@@ -146,17 +143,17 @@ public class BodySubscribersTest {
         BodySubscriber<?> bodySubscriber = bodySubscriberSupplier.get();
         bodySubscriber.onSubscribe(new Flow.Subscription() {
             @Override public void request(long n) { /* do nothing */ }
-            @Override public void cancel() { fail(); }
+            @Override public void cancel() { Assertions.fail(); }
         });
 
         for (int i = 0; i < 5; i++) {
             var subscription = new Flow.Subscription() {
                 volatile boolean cancelled;
-                @Override public void request(long n) { fail(); }
+                @Override public void request(long n) { Assertions.fail(); }
                 @Override public void cancel() { cancelled = true; }
             };
             bodySubscriber.onSubscribe(subscription);
-            assertTrue(subscription.cancelled);
+            Assertions.assertTrue(subscription.cancelled);
         }
     }
 }

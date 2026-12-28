@@ -27,7 +27,6 @@ import compiler.lib.ir_framework.CompilePhase;
 import compiler.lib.ir_framework.IR;
 import compiler.lib.ir_framework.IRNode;
 import compiler.lib.ir_framework.Test;
-import org.junit.Assert;
 
 import java.io.IOException;
 import java.nio.file.Paths;
@@ -97,9 +96,9 @@ public class TestCompileCommandFileWriter {
                     foundPhase = true;
                 }
             }
-            Assert.assertEquals("PrintIdeal mismatch", findIdeal, foundIdeal);
-            Assert.assertEquals("PrintOptoAssembly mismatch", findOpto, foundOpto);
-            Assert.assertEquals("PrintIdealPhase mismatch", compilePhases.length > 0, foundPhase);
+            org.junit.jupiter.api.Assertions.assertEquals(findIdeal, foundIdeal, "PrintIdeal mismatch");
+            org.junit.jupiter.api.Assertions.assertEquals(findOpto, foundOpto, "PrintOptoAssembly mismatch");
+            org.junit.jupiter.api.Assertions.assertEquals(compilePhases.length > 0, foundPhase, "PrintIdealPhase mismatch");
         }
     }
 

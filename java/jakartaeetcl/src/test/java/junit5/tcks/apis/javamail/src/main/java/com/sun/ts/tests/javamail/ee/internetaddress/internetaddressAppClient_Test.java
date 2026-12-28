@@ -34,7 +34,6 @@ import org.jboss.shrinkwrap.api.spec.JavaArchive;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import com.sun.ts.lib.harness.Status;
 
 import tck.arquillian.porting.lib.spi.TestArchiveProcessor;
 import tck.arquillian.protocol.common.TargetVehicle;
@@ -82,11 +81,6 @@ public class internetaddressAppClient_Test extends internetaddress_Test
   // Harness requirements
 
   /* Run test in standalone mode */
-  public static void main(String[] args) {
-    internetaddressAppClient_Test theTests = new internetaddressAppClient_Test();
-    Status s = theTests.run(args, System.out, System.err);
-    s.exit();
-  }
 
   /*
    * @testName: testUtilMethods1

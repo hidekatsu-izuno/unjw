@@ -23,11 +23,11 @@
 
 package common.dtd;
 
+import openjdk.ValueAssertions;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
 import javax.xml.stream.XMLInputFactory;
-import org.testng.Assert;
 
 
 import org.xml.sax.XMLReader;
@@ -86,13 +86,13 @@ public class DTDPropertiesTest {
         if (setting != null) {
             spf.setFeature(name, setting);
         }
-        Assert.assertEquals((Boolean)spf.getFeature(name), expected);
+        ValueAssertions.assertValueEquals((Boolean)spf.getFeature(name), expected);
         System.out.println(spf.getFeature(name));
 
 
         SAXParser saxParser = spf.newSAXParser();
         XMLReader reader = saxParser.getXMLReader();
-        Assert.assertEquals((Boolean)reader.getFeature(name), expected);
+        ValueAssertions.assertValueEquals((Boolean)reader.getFeature(name), expected);
         System.out.println(reader.getFeature(name));
     }
 
@@ -111,7 +111,7 @@ public class DTDPropertiesTest {
         if (setting != null) {
             dbf.setFeature(name, setting);
         }
-        Assert.assertEquals((Boolean)dbf.getFeature(name), expected);
+        ValueAssertions.assertValueEquals((Boolean)dbf.getFeature(name), expected);
         System.out.println(dbf.getFeature(name));
     }
 
@@ -130,7 +130,7 @@ public class DTDPropertiesTest {
         if (setting != null) {
             xif.setProperty(name, setting);
         }
-        Assert.assertEquals((Boolean)xif.getProperty(name), expected);
+        ValueAssertions.assertValueEquals((Boolean)xif.getProperty(name), expected);
         System.out.println((Boolean)xif.getProperty(name));
     }
 }

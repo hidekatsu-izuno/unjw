@@ -22,12 +22,12 @@
  */
 package common.config;
 
+import openjdk.ValueAssertions;
 import static common.config.ConfigurationTest.getPath;
 import javax.xml.XMLConstants;
 import javax.xml.transform.Source;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
-import org.testng.Assert;
 
 
 import org.w3c.dom.ls.LSResourceResolver;
@@ -61,7 +61,7 @@ public class SchemaFactoryTest extends SchemaFactory {
 
         SchemaFactory sf = SchemaFactory.newInstance(XMLConstants.W3C_XML_SCHEMA_NS_URI);
         System.clearProperty(ConfigurationTest.SP_CONFIG);
-        Assert.assertEquals(sf.getClass().getName(), expected);
+        ValueAssertions.assertValueEquals(sf.getClass().getName(), expected);
     }
 
     @Override

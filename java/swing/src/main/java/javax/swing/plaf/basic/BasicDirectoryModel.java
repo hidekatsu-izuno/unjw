@@ -135,9 +135,11 @@ public class BasicDirectoryModel extends AbstractListModel<Object> implements Pr
             }
             files = new Vector<File>();
             directories = new Vector<File>();
-            directories.addElement(filechooser.getFileSystemView().createFileObject(
-                filechooser.getCurrentDirectory(), "..")
-            );
+            FileSystemView view = filechooser.getFileSystemView();
+            File current = filechooser.getCurrentDirectory();
+            if (current != null && !view.isRoot(current)) {
+                directories.addElement(view.createFileObject(current, ".."));
+            }
 
             for (int i = 0; i < getSize(); i++) {
                 File f = fileCache.get(i);

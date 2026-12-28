@@ -29,6 +29,7 @@
  * @run testng/othervm -Dsun.net.useExclusiveBind=false NullsAndBadValues
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.net.DatagramSocket;
 import java.net.MulticastSocket;
 import java.net.ServerSocket;
@@ -47,7 +48,6 @@ import java.util.stream.Stream;
 
 import static java.lang.Boolean.*;
 import static java.net.StandardSocketOptions.*;
-import static org.testng.Assert.expectThrows;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class NullsAndBadValues {
@@ -59,46 +59,46 @@ public class NullsAndBadValues {
     @org.junit.jupiter.api.Test
     public void nulls() throws Exception {
         try (Socket s = new Socket()) {
-            expectThrows(NPE, () -> s.setOption(null, null));
-            expectThrows(NPE, () -> s.setOption(null, ""));
-            expectThrows(NPE, () -> s.setOption(null, 1));
-            expectThrows(NPE, () -> s.getOption(null));
+            Assertions.assertThrows(NPE, () -> s.setOption(null, null));
+            Assertions.assertThrows(NPE, () -> s.setOption(null, ""));
+            Assertions.assertThrows(NPE, () -> s.setOption(null, 1));
+            Assertions.assertThrows(NPE, () -> s.getOption(null));
         }
         try (ServerSocket ss = new ServerSocket()) {
-            expectThrows(NPE, () -> ss.setOption(null, null));
-            expectThrows(NPE, () -> ss.setOption(null, ""));
-            expectThrows(NPE, () -> ss.setOption(null, 1));
-            expectThrows(NPE, () -> ss.getOption(null));
+            Assertions.assertThrows(NPE, () -> ss.setOption(null, null));
+            Assertions.assertThrows(NPE, () -> ss.setOption(null, ""));
+            Assertions.assertThrows(NPE, () -> ss.setOption(null, 1));
+            Assertions.assertThrows(NPE, () -> ss.getOption(null));
         }
         try (DatagramSocket ds = new DatagramSocket()) {
-            expectThrows(NPE, () -> ds.setOption(null, null));
-            expectThrows(NPE, () -> ds.setOption(null, ""));
-            expectThrows(NPE, () -> ds.setOption(null, 1));
-            expectThrows(NPE, () -> ds.getOption(null));
+            Assertions.assertThrows(NPE, () -> ds.setOption(null, null));
+            Assertions.assertThrows(NPE, () -> ds.setOption(null, ""));
+            Assertions.assertThrows(NPE, () -> ds.setOption(null, 1));
+            Assertions.assertThrows(NPE, () -> ds.getOption(null));
         }
         try (MulticastSocket ms = new MulticastSocket()) {
-            expectThrows(NPE, () -> ms.setOption(null, null));
-            expectThrows(NPE, () -> ms.setOption(null, ""));
-            expectThrows(NPE, () -> ms.setOption(null, 1));
-            expectThrows(NPE, () -> ms.getOption(null));
+            Assertions.assertThrows(NPE, () -> ms.setOption(null, null));
+            Assertions.assertThrows(NPE, () -> ms.setOption(null, ""));
+            Assertions.assertThrows(NPE, () -> ms.setOption(null, 1));
+            Assertions.assertThrows(NPE, () -> ms.getOption(null));
         }
         try (Socket sa = SocketChannel.open().socket()) {
-            expectThrows(NPE, () -> sa.setOption(null, null));
-            expectThrows(NPE, () -> sa.setOption(null, ""));
-            expectThrows(NPE, () -> sa.setOption(null, 1));
-            expectThrows(NPE, () -> sa.getOption(null));
+            Assertions.assertThrows(NPE, () -> sa.setOption(null, null));
+            Assertions.assertThrows(NPE, () -> sa.setOption(null, ""));
+            Assertions.assertThrows(NPE, () -> sa.setOption(null, 1));
+            Assertions.assertThrows(NPE, () -> sa.getOption(null));
         }
         try (ServerSocket ssa = ServerSocketChannel.open().socket()) {
-            expectThrows(NPE, () -> ssa.setOption(null, null));
-            expectThrows(NPE, () -> ssa.setOption(null, ""));
-            expectThrows(NPE, () -> ssa.setOption(null, 1));
-            expectThrows(NPE, () -> ssa.getOption(null));
+            Assertions.assertThrows(NPE, () -> ssa.setOption(null, null));
+            Assertions.assertThrows(NPE, () -> ssa.setOption(null, ""));
+            Assertions.assertThrows(NPE, () -> ssa.setOption(null, 1));
+            Assertions.assertThrows(NPE, () -> ssa.getOption(null));
         }
         try (DatagramSocket dsa = DatagramChannel.open().socket()) {
-            expectThrows(NPE, () -> dsa.setOption(null, null));
-            expectThrows(NPE, () -> dsa.setOption(null, ""));
-            expectThrows(NPE, () -> dsa.setOption(null, 1));
-            expectThrows(NPE, () -> dsa.getOption(null));
+            Assertions.assertThrows(NPE, () -> dsa.setOption(null, null));
+            Assertions.assertThrows(NPE, () -> dsa.setOption(null, ""));
+            Assertions.assertThrows(NPE, () -> dsa.setOption(null, 1));
+            Assertions.assertThrows(NPE, () -> dsa.getOption(null));
         }
     }
 
@@ -115,67 +115,67 @@ public class NullsAndBadValues {
     @org.junit.jupiter.api.Test
     public void uoe() throws Exception {
         try (Socket s = new Socket()) {
-            expectThrows(UOE, () -> s.setOption(FAKE_SOCK_OPT, null));
-            expectThrows(UOE, () -> s.setOption(FAKE_SOCK_OPT, TRUE));
-            expectThrows(UOE, () -> s.setOption(FAKE_SOCK_OPT, FALSE));
-            expectThrows(UOE, () -> s.setOption(RAW_SOCK_OPT, ""));
-            expectThrows(UOE, () -> s.setOption(RAW_SOCK_OPT, 1));
-            expectThrows(UOE, () -> s.getOption(FAKE_SOCK_OPT));
-            expectThrows(UOE, () -> s.getOption(RAW_SOCK_OPT));
+            Assertions.assertThrows(UOE, () -> s.setOption(FAKE_SOCK_OPT, null));
+            Assertions.assertThrows(UOE, () -> s.setOption(FAKE_SOCK_OPT, TRUE));
+            Assertions.assertThrows(UOE, () -> s.setOption(FAKE_SOCK_OPT, FALSE));
+            Assertions.assertThrows(UOE, () -> s.setOption(RAW_SOCK_OPT, ""));
+            Assertions.assertThrows(UOE, () -> s.setOption(RAW_SOCK_OPT, 1));
+            Assertions.assertThrows(UOE, () -> s.getOption(FAKE_SOCK_OPT));
+            Assertions.assertThrows(UOE, () -> s.getOption(RAW_SOCK_OPT));
         }
         try (ServerSocket ss = new ServerSocket()) {
-            expectThrows(UOE, () -> ss.setOption(FAKE_SOCK_OPT, null));
-            expectThrows(UOE, () -> ss.setOption(FAKE_SOCK_OPT, TRUE));
-            expectThrows(UOE, () -> ss.setOption(FAKE_SOCK_OPT, FALSE));
-            expectThrows(UOE, () -> ss.setOption(RAW_SOCK_OPT, ""));
-            expectThrows(UOE, () -> ss.setOption(RAW_SOCK_OPT, 1));
-            expectThrows(UOE, () -> ss.getOption(FAKE_SOCK_OPT));
-            expectThrows(UOE, () -> ss.getOption(RAW_SOCK_OPT));
+            Assertions.assertThrows(UOE, () -> ss.setOption(FAKE_SOCK_OPT, null));
+            Assertions.assertThrows(UOE, () -> ss.setOption(FAKE_SOCK_OPT, TRUE));
+            Assertions.assertThrows(UOE, () -> ss.setOption(FAKE_SOCK_OPT, FALSE));
+            Assertions.assertThrows(UOE, () -> ss.setOption(RAW_SOCK_OPT, ""));
+            Assertions.assertThrows(UOE, () -> ss.setOption(RAW_SOCK_OPT, 1));
+            Assertions.assertThrows(UOE, () -> ss.getOption(FAKE_SOCK_OPT));
+            Assertions.assertThrows(UOE, () -> ss.getOption(RAW_SOCK_OPT));
         }
         try (DatagramSocket ds = new DatagramSocket()) {
-            expectThrows(UOE, () -> ds.setOption(FAKE_SOCK_OPT, null));
-            expectThrows(UOE, () -> ds.setOption(FAKE_SOCK_OPT, TRUE));
-            expectThrows(UOE, () -> ds.setOption(FAKE_SOCK_OPT, FALSE));
-            expectThrows(UOE, () -> ds.setOption(RAW_SOCK_OPT, ""));
-            expectThrows(UOE, () -> ds.setOption(RAW_SOCK_OPT, 1));
-            expectThrows(UOE, () -> ds.getOption(FAKE_SOCK_OPT));
-            expectThrows(UOE, () -> ds.getOption(RAW_SOCK_OPT));
+            Assertions.assertThrows(UOE, () -> ds.setOption(FAKE_SOCK_OPT, null));
+            Assertions.assertThrows(UOE, () -> ds.setOption(FAKE_SOCK_OPT, TRUE));
+            Assertions.assertThrows(UOE, () -> ds.setOption(FAKE_SOCK_OPT, FALSE));
+            Assertions.assertThrows(UOE, () -> ds.setOption(RAW_SOCK_OPT, ""));
+            Assertions.assertThrows(UOE, () -> ds.setOption(RAW_SOCK_OPT, 1));
+            Assertions.assertThrows(UOE, () -> ds.getOption(FAKE_SOCK_OPT));
+            Assertions.assertThrows(UOE, () -> ds.getOption(RAW_SOCK_OPT));
         }
         try (MulticastSocket ms = new MulticastSocket()) {
-            expectThrows(UOE, () -> ms.setOption(FAKE_SOCK_OPT, null));
-            expectThrows(UOE, () -> ms.setOption(FAKE_SOCK_OPT, TRUE));
-            expectThrows(UOE, () -> ms.setOption(FAKE_SOCK_OPT, FALSE));
-            expectThrows(UOE, () -> ms.setOption(RAW_SOCK_OPT, ""));
-            expectThrows(UOE, () -> ms.setOption(RAW_SOCK_OPT, 1));
-            expectThrows(UOE, () -> ms.getOption(FAKE_SOCK_OPT));
-            expectThrows(UOE, () -> ms.getOption(RAW_SOCK_OPT));
+            Assertions.assertThrows(UOE, () -> ms.setOption(FAKE_SOCK_OPT, null));
+            Assertions.assertThrows(UOE, () -> ms.setOption(FAKE_SOCK_OPT, TRUE));
+            Assertions.assertThrows(UOE, () -> ms.setOption(FAKE_SOCK_OPT, FALSE));
+            Assertions.assertThrows(UOE, () -> ms.setOption(RAW_SOCK_OPT, ""));
+            Assertions.assertThrows(UOE, () -> ms.setOption(RAW_SOCK_OPT, 1));
+            Assertions.assertThrows(UOE, () -> ms.getOption(FAKE_SOCK_OPT));
+            Assertions.assertThrows(UOE, () -> ms.getOption(RAW_SOCK_OPT));
         }
         try (Socket sa = SocketChannel.open().socket()) {
-            expectThrows(UOE, () -> sa.setOption(FAKE_SOCK_OPT, null));
-            expectThrows(UOE, () -> sa.setOption(FAKE_SOCK_OPT, TRUE));
-            expectThrows(UOE, () -> sa.setOption(FAKE_SOCK_OPT, FALSE));
-            expectThrows(UOE, () -> sa.setOption(RAW_SOCK_OPT, ""));
-            expectThrows(UOE, () -> sa.setOption(RAW_SOCK_OPT, 1));
-            expectThrows(UOE, () -> sa.getOption(FAKE_SOCK_OPT));
-            expectThrows(UOE, () -> sa.getOption(RAW_SOCK_OPT));
+            Assertions.assertThrows(UOE, () -> sa.setOption(FAKE_SOCK_OPT, null));
+            Assertions.assertThrows(UOE, () -> sa.setOption(FAKE_SOCK_OPT, TRUE));
+            Assertions.assertThrows(UOE, () -> sa.setOption(FAKE_SOCK_OPT, FALSE));
+            Assertions.assertThrows(UOE, () -> sa.setOption(RAW_SOCK_OPT, ""));
+            Assertions.assertThrows(UOE, () -> sa.setOption(RAW_SOCK_OPT, 1));
+            Assertions.assertThrows(UOE, () -> sa.getOption(FAKE_SOCK_OPT));
+            Assertions.assertThrows(UOE, () -> sa.getOption(RAW_SOCK_OPT));
         }
         try (ServerSocket ssa = ServerSocketChannel.open().socket()) {
-            expectThrows(UOE, () -> ssa.setOption(FAKE_SOCK_OPT, null));
-            expectThrows(UOE, () -> ssa.setOption(FAKE_SOCK_OPT, TRUE));
-            expectThrows(UOE, () -> ssa.setOption(FAKE_SOCK_OPT, FALSE));
-            expectThrows(UOE, () -> ssa.setOption(RAW_SOCK_OPT, ""));
-            expectThrows(UOE, () -> ssa.setOption(RAW_SOCK_OPT, 1));
-            expectThrows(UOE, () -> ssa.getOption(FAKE_SOCK_OPT));
-            expectThrows(UOE, () -> ssa.getOption(RAW_SOCK_OPT));
+            Assertions.assertThrows(UOE, () -> ssa.setOption(FAKE_SOCK_OPT, null));
+            Assertions.assertThrows(UOE, () -> ssa.setOption(FAKE_SOCK_OPT, TRUE));
+            Assertions.assertThrows(UOE, () -> ssa.setOption(FAKE_SOCK_OPT, FALSE));
+            Assertions.assertThrows(UOE, () -> ssa.setOption(RAW_SOCK_OPT, ""));
+            Assertions.assertThrows(UOE, () -> ssa.setOption(RAW_SOCK_OPT, 1));
+            Assertions.assertThrows(UOE, () -> ssa.getOption(FAKE_SOCK_OPT));
+            Assertions.assertThrows(UOE, () -> ssa.getOption(RAW_SOCK_OPT));
         }
         try (DatagramSocket dsa = DatagramChannel.open().socket()) {
-            expectThrows(UOE, () -> dsa.setOption(FAKE_SOCK_OPT, null));
-            expectThrows(UOE, () -> dsa.setOption(FAKE_SOCK_OPT, TRUE));
-            expectThrows(UOE, () -> dsa.setOption(FAKE_SOCK_OPT, FALSE));
-            expectThrows(UOE, () -> dsa.setOption(RAW_SOCK_OPT, ""));
-            expectThrows(UOE, () -> dsa.setOption(RAW_SOCK_OPT, 1));
-            expectThrows(UOE, () -> dsa.getOption(FAKE_SOCK_OPT));
-            expectThrows(UOE, () -> dsa.getOption(RAW_SOCK_OPT));
+            Assertions.assertThrows(UOE, () -> dsa.setOption(FAKE_SOCK_OPT, null));
+            Assertions.assertThrows(UOE, () -> dsa.setOption(FAKE_SOCK_OPT, TRUE));
+            Assertions.assertThrows(UOE, () -> dsa.setOption(FAKE_SOCK_OPT, FALSE));
+            Assertions.assertThrows(UOE, () -> dsa.setOption(RAW_SOCK_OPT, ""));
+            Assertions.assertThrows(UOE, () -> dsa.setOption(RAW_SOCK_OPT, 1));
+            Assertions.assertThrows(UOE, () -> dsa.getOption(FAKE_SOCK_OPT));
+            Assertions.assertThrows(UOE, () -> dsa.getOption(RAW_SOCK_OPT));
         }
     }
 
@@ -216,7 +216,7 @@ public class NullsAndBadValues {
         throws Exception
     {
         try (Socket s = new Socket()) {
-            expectThrows(IAE, () -> s.setOption(option, value));
+            Assertions.assertThrows(IAE, () -> s.setOption(option, value));
         }
     }
 
@@ -226,7 +226,7 @@ public class NullsAndBadValues {
         throws Exception
     {
         try (Socket s = SocketChannel.open().socket()) {
-            expectThrows(IAE, () -> s.setOption(option, value));
+            Assertions.assertThrows(IAE, () -> s.setOption(option, value));
         }
     }
 
@@ -247,7 +247,7 @@ public class NullsAndBadValues {
         throws Exception
     {
         try (ServerSocket ss = new ServerSocket()) {
-            expectThrows(IAE, () -> ss.setOption(option, value));
+            Assertions.assertThrows(IAE, () -> ss.setOption(option, value));
         }
     }
 
@@ -260,7 +260,7 @@ public class NullsAndBadValues {
             return;  // SSC does not support IP_TOS
 
         try (ServerSocket ss = ServerSocketChannel.open().socket()) {
-            expectThrows(IAE, () -> ss.setOption(option, value));
+            Assertions.assertThrows(IAE, () -> ss.setOption(option, value));
         }
     }
 
@@ -281,7 +281,7 @@ public class NullsAndBadValues {
         throws Exception
     {
         try (DatagramSocket ds = new DatagramSocket()) {
-            expectThrows(IAE, () -> ds.setOption(option, value));
+            Assertions.assertThrows(IAE, () -> ds.setOption(option, value));
         }
     }
 
@@ -291,7 +291,7 @@ public class NullsAndBadValues {
         throws Exception
     {
         try (DatagramSocket ds = DatagramChannel.open().socket()) {
-            expectThrows(IAE, () -> ds.setOption(option, value));
+            Assertions.assertThrows(IAE, () -> ds.setOption(option, value));
         }
     }
 
@@ -312,7 +312,7 @@ public class NullsAndBadValues {
         throws Exception
     {
         try (MulticastSocket ms = new MulticastSocket()) {
-            expectThrows(IAE, () -> ms.setOption(option, value));
+            Assertions.assertThrows(IAE, () -> ms.setOption(option, value));
         }
     }
 

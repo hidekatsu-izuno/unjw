@@ -29,9 +29,9 @@
  *      for error cases.
  * @run testng TestOf
  */
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.Locale;
 
 
@@ -91,25 +91,25 @@ public class TestOf {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_1Arg")
     public void test_1Arg(Locale expected, String lang) {
-        assertEquals(Locale.of(lang), expected);
+        ValueAssertions.assertValueEquals(Locale.of(lang), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_2Args")
     public void test_2Args(Locale expected, String lang, String ctry) {
-        assertEquals(Locale.of(lang, ctry), expected);
+        ValueAssertions.assertValueEquals(Locale.of(lang, ctry), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_3Args")
     public void test_3Args(Locale expected, String lang, String ctry, String vrnt) {
-        assertEquals(Locale.of(lang, ctry, vrnt), expected);
+        ValueAssertions.assertValueEquals(Locale.of(lang, ctry, vrnt), expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_NPE() {
-        assertThrows(NullPointerException.class, () -> Locale.of(null));
-        assertThrows(NullPointerException.class, () -> Locale.of("", null));
-        assertThrows(NullPointerException.class, () -> Locale.of("", "", null));
+        Assertions.assertThrows(NullPointerException.class, () -> Locale.of(null));
+        Assertions.assertThrows(NullPointerException.class, () -> Locale.of("", null));
+        Assertions.assertThrows(NullPointerException.class, () -> Locale.of("", "", null));
     }
 }

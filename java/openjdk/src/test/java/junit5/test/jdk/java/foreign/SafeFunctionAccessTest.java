@@ -37,6 +37,7 @@
  *   SafeFunctionAccessTest
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.lang.foreign.Arena;
 import java.lang.foreign.Linker;
 import java.lang.foreign.FunctionDescriptor;
@@ -49,9 +50,7 @@ import java.lang.invoke.MethodType;
 
 import java.util.stream.Stream;
 
-import org.testng.annotations.*;
 
-import static org.testng.Assert.*;
 
 public class SafeFunctionAccessTest extends NativeTestHelper {
     static {
@@ -64,12 +63,12 @@ public class SafeFunctionAccessTest extends NativeTestHelper {
 
     @org.junit.jupiter.api.Test
     public void testClosedStruct() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             MemorySegment segment;
             try (Arena arena = Arena.ofConfined()) {
                 segment = arena.allocate(POINT);
             }
-            assertFalse(segment.scope().isAlive());
+            Assertions.assertFalse(segment.scope().isAlive());
             MethodHandle handle = Linker.nativeLinker().downcallHandle(
                     findNativeOrThrow("struct_func"),
                     FunctionDescriptor.ofVoid(POINT));
@@ -102,16 +101,16 @@ public class SafeFunctionAccessTest extends NativeTestHelper {
             allocations[i].drop().close();
             for (int j = 0 ; j < 6 ; j++) {
                 if (i == j) {
-                    assertFalse(allocations[j].drop().scope().isAlive());
+                    Assertions.assertFalse(allocations[j].drop().scope().isAlive());
                 } else {
-                    assertTrue(allocations[j].drop().scope().isAlive());
+                    Assertions.assertTrue(allocations[j].drop().scope().isAlive());
                 }
             }
             try {
                 handle.invokeWithArguments(Stream.of(allocations).map(Allocation::segment).toArray());
-                fail();
+                Assertions.fail();
             } catch (IllegalStateException ex) {
-                assertTrue(ex.getMessage().contains("Already closed"));
+                Assertions.assertTrue(ex.getMessage().contains("Already closed"));
             }
             for (int j = 0 ; j < 6 ; j++) {
                 if (i != j) {
@@ -123,13 +122,13 @@ public class SafeFunctionAccessTest extends NativeTestHelper {
 
     @org.junit.jupiter.api.Test
     public void testClosedUpcall() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             MemorySegment upcall;
             try (Arena arena = Arena.ofConfined()) {
                 MethodHandle dummy = MethodHandles.lookup().findStatic(SafeFunctionAccessTest.class, "dummy", MethodType.methodType(void.class));
                 upcall = Linker.nativeLinker().upcallStub(dummy, FunctionDescriptor.ofVoid(), arena);
             }
-            assertFalse(upcall.scope().isAlive());
+            Assertions.assertFalse(upcall.scope().isAlive());
             MethodHandle handle = Linker.nativeLinker().downcallHandle(
                     findNativeOrThrow("addr_func"),
                     FunctionDescriptor.ofVoid(C_POINTER));
@@ -179,9 +178,9 @@ public class SafeFunctionAccessTest extends NativeTestHelper {
     static void checkSession(Arena arena) {
         try {
             arena.close();
-            fail("Session closed unexpectedly!");
+            Assertions.fail("Session closed unexpectedly!");
         } catch (IllegalStateException ex) {
-            assertTrue(ex.getMessage().contains("acquired")); //if acquired, fine
+            Assertions.assertTrue(ex.getMessage().contains("acquired")); //if acquired, fine
         }
     }
 }

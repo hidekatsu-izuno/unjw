@@ -37,9 +37,9 @@ package compiler.unsafe;
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 
-import static org.testng.Assert.*;
 
 public class JdkInternalMiscUnsafeAccessTestShort {
     static final int ITERS = Integer.getInteger("iters", 1);
@@ -167,14 +167,14 @@ public class JdkInternalMiscUnsafeAccessTestShort {
         {
             UNSAFE.putShort(base, offset, (short)0x0123);
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x0123, "set short value");
+            ValueAssertions.assertValueEquals(x, (short)0x0123, "set short value");
         }
 
         // Volatile
         {
             UNSAFE.putShortVolatile(base, offset, (short)0x4567);
             short x = UNSAFE.getShortVolatile(base, offset);
-            assertEquals(x, (short)0x4567, "putVolatile short value");
+            ValueAssertions.assertValueEquals(x, (short)0x4567, "putVolatile short value");
         }
 
 
@@ -182,33 +182,33 @@ public class JdkInternalMiscUnsafeAccessTestShort {
         {
             UNSAFE.putShortRelease(base, offset, (short)0x0123);
             short x = UNSAFE.getShortAcquire(base, offset);
-            assertEquals(x, (short)0x0123, "putRelease short value");
+            ValueAssertions.assertValueEquals(x, (short)0x0123, "putRelease short value");
         }
 
         // Opaque
         {
             UNSAFE.putShortOpaque(base, offset, (short)0x4567);
             short x = UNSAFE.getShortOpaque(base, offset);
-            assertEquals(x, (short)0x4567, "putOpaque short value");
+            ValueAssertions.assertValueEquals(x, (short)0x4567, "putOpaque short value");
         }
 
         // Unaligned
         {
             UNSAFE.putShortUnaligned(base, offset, (short)0x4567);
             short x = UNSAFE.getShortUnaligned(base, offset);
-            assertEquals(x, (short)0x4567, "putUnaligned short value");
+            ValueAssertions.assertValueEquals(x, (short)0x4567, "putUnaligned short value");
         }
 
         {
             UNSAFE.putShortUnaligned(base, offset, (short)0x0123, true);
             short x = UNSAFE.getShortUnaligned(base, offset, true);
-            assertEquals(x, (short)0x0123, "putUnaligned big endian short value");
+            ValueAssertions.assertValueEquals(x, (short)0x0123, "putUnaligned big endian short value");
         }
 
         {
             UNSAFE.putShortUnaligned(base, offset, (short)0x4567, false);
             short x = UNSAFE.getShortUnaligned(base, offset, false);
-            assertEquals(x, (short)0x4567, "putUnaligned little endian short value");
+            ValueAssertions.assertValueEquals(x, (short)0x4567, "putUnaligned little endian short value");
         }
 
         UNSAFE.putShort(base, offset, (short)0x0123);
@@ -216,59 +216,59 @@ public class JdkInternalMiscUnsafeAccessTestShort {
         // Compare
         {
             boolean r = UNSAFE.compareAndSetShort(base, offset, (short)0x0123, (short)0x4567);
-            assertEquals(r, true, "success compareAndSet short");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSet short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x4567, "success compareAndSet short value");
+            ValueAssertions.assertValueEquals(x, (short)0x4567, "success compareAndSet short value");
         }
 
         {
             boolean r = UNSAFE.compareAndSetShort(base, offset, (short)0x0123, (short)0x89AB);
-            assertEquals(r, false, "failing compareAndSet short");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSet short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x4567, "failing compareAndSet short value");
+            ValueAssertions.assertValueEquals(x, (short)0x4567, "failing compareAndSet short value");
         }
 
         // Advanced compare
         {
             short r = UNSAFE.compareAndExchangeShort(base, offset, (short)0x4567, (short)0x0123);
-            assertEquals(r, (short)0x4567, "success compareAndExchange short");
+            ValueAssertions.assertValueEquals(r, (short)0x4567, "success compareAndExchange short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x0123, "success compareAndExchange short value");
+            ValueAssertions.assertValueEquals(x, (short)0x0123, "success compareAndExchange short value");
         }
 
         {
             short r = UNSAFE.compareAndExchangeShort(base, offset, (short)0x4567, (short)0x89AB);
-            assertEquals(r, (short)0x0123, "failing compareAndExchange short");
+            ValueAssertions.assertValueEquals(r, (short)0x0123, "failing compareAndExchange short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x0123, "failing compareAndExchange short value");
+            ValueAssertions.assertValueEquals(x, (short)0x0123, "failing compareAndExchange short value");
         }
 
         {
             short r = UNSAFE.compareAndExchangeShortAcquire(base, offset, (short)0x0123, (short)0x4567);
-            assertEquals(r, (short)0x0123, "success compareAndExchangeAcquire short");
+            ValueAssertions.assertValueEquals(r, (short)0x0123, "success compareAndExchangeAcquire short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x4567, "success compareAndExchangeAcquire short value");
+            ValueAssertions.assertValueEquals(x, (short)0x4567, "success compareAndExchangeAcquire short value");
         }
 
         {
             short r = UNSAFE.compareAndExchangeShortAcquire(base, offset, (short)0x0123, (short)0x89AB);
-            assertEquals(r, (short)0x4567, "failing compareAndExchangeAcquire short");
+            ValueAssertions.assertValueEquals(r, (short)0x4567, "failing compareAndExchangeAcquire short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x4567, "failing compareAndExchangeAcquire short value");
+            ValueAssertions.assertValueEquals(x, (short)0x4567, "failing compareAndExchangeAcquire short value");
         }
 
         {
             short r = UNSAFE.compareAndExchangeShortRelease(base, offset, (short)0x4567, (short)0x0123);
-            assertEquals(r, (short)0x4567, "success compareAndExchangeRelease short");
+            ValueAssertions.assertValueEquals(r, (short)0x4567, "success compareAndExchangeRelease short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x0123, "success compareAndExchangeRelease short value");
+            ValueAssertions.assertValueEquals(x, (short)0x0123, "success compareAndExchangeRelease short value");
         }
 
         {
             short r = UNSAFE.compareAndExchangeShortRelease(base, offset, (short)0x4567, (short)0x89AB);
-            assertEquals(r, (short)0x0123, "failing compareAndExchangeRelease short");
+            ValueAssertions.assertValueEquals(r, (short)0x0123, "failing compareAndExchangeRelease short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x0123, "failing compareAndExchangeRelease short value");
+            ValueAssertions.assertValueEquals(x, (short)0x0123, "failing compareAndExchangeRelease short value");
         }
 
         {
@@ -277,16 +277,16 @@ public class JdkInternalMiscUnsafeAccessTestShort {
                 success = UNSAFE.weakCompareAndSetShortPlain(base, offset, (short)0x0123, (short)0x4567);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetPlain short");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x4567, "success weakCompareAndSetPlain short value");
+            ValueAssertions.assertValueEquals(x, (short)0x4567, "success weakCompareAndSetPlain short value");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetShortPlain(base, offset, (short)0x0123, (short)0x89AB);
-            assertEquals(success, false, "failing weakCompareAndSetPlain short");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x4567, "failing weakCompareAndSetPlain short value");
+            ValueAssertions.assertValueEquals(x, (short)0x4567, "failing weakCompareAndSetPlain short value");
         }
 
         {
@@ -295,16 +295,16 @@ public class JdkInternalMiscUnsafeAccessTestShort {
                 success = UNSAFE.weakCompareAndSetShortAcquire(base, offset, (short)0x4567, (short)0x0123);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetAcquire short");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x0123, "success weakCompareAndSetAcquire short");
+            ValueAssertions.assertValueEquals(x, (short)0x0123, "success weakCompareAndSetAcquire short");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetShortAcquire(base, offset, (short)0x4567, (short)0x89AB);
-            assertEquals(success, false, "failing weakCompareAndSetAcquire short");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x0123, "failing weakCompareAndSetAcquire short value");
+            ValueAssertions.assertValueEquals(x, (short)0x0123, "failing weakCompareAndSetAcquire short value");
         }
 
         {
@@ -313,16 +313,16 @@ public class JdkInternalMiscUnsafeAccessTestShort {
                 success = UNSAFE.weakCompareAndSetShortRelease(base, offset, (short)0x0123, (short)0x4567);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetRelease short");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x4567, "success weakCompareAndSetRelease short");
+            ValueAssertions.assertValueEquals(x, (short)0x4567, "success weakCompareAndSetRelease short");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetShortRelease(base, offset, (short)0x0123, (short)0x89AB);
-            assertEquals(success, false, "failing weakCompareAndSetRelease short");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x4567, "failing weakCompareAndSetRelease short value");
+            ValueAssertions.assertValueEquals(x, (short)0x4567, "failing weakCompareAndSetRelease short value");
         }
 
         {
@@ -331,16 +331,16 @@ public class JdkInternalMiscUnsafeAccessTestShort {
                 success = UNSAFE.weakCompareAndSetShort(base, offset, (short)0x4567, (short)0x0123);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSet short");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x0123, "success weakCompareAndSet short");
+            ValueAssertions.assertValueEquals(x, (short)0x0123, "success weakCompareAndSet short");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetShort(base, offset, (short)0x4567, (short)0x89AB);
-            assertEquals(success, false, "failing weakCompareAndSet short");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x0123, "failing weakCompareAndSet short value");
+            ValueAssertions.assertValueEquals(x, (short)0x0123, "failing weakCompareAndSet short value");
         }
 
         UNSAFE.putShort(base, offset, (short)0x4567);
@@ -348,9 +348,9 @@ public class JdkInternalMiscUnsafeAccessTestShort {
         // Compare set and get
         {
             short o = UNSAFE.getAndSetShort(base, offset, (short)0x0123);
-            assertEquals(o, (short)0x4567, "getAndSet short");
+            ValueAssertions.assertValueEquals(o, (short)0x4567, "getAndSet short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)0x0123, "getAndSet short value");
+            ValueAssertions.assertValueEquals(x, (short)0x0123, "getAndSet short value");
         }
 
         UNSAFE.putShort(base, offset, (short)0x0123);
@@ -358,9 +358,9 @@ public class JdkInternalMiscUnsafeAccessTestShort {
         // get and add, add and get
         {
             short o = UNSAFE.getAndAddShort(base, offset, (short)0x4567);
-            assertEquals(o, (short)0x0123, "getAndAdd short");
+            ValueAssertions.assertValueEquals(o, (short)0x0123, "getAndAdd short");
             short x = UNSAFE.getShort(base, offset);
-            assertEquals(x, (short)((short)0x0123 + (short)0x4567), "getAndAdd short");
+            ValueAssertions.assertValueEquals(x, (short)((short)0x0123 + (short)0x4567), "getAndAdd short");
         }
     }
 
@@ -369,7 +369,7 @@ public class JdkInternalMiscUnsafeAccessTestShort {
         {
             UNSAFE.putShort(address, (short)0x0123);
             short x = UNSAFE.getShort(address);
-            assertEquals(x, (short)0x0123, "set short value");
+            ValueAssertions.assertValueEquals(x, (short)0x0123, "set short value");
         }
     }
 }

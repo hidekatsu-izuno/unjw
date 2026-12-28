@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import jdk.dynalink.CallSiteDescriptor;
@@ -31,7 +33,6 @@ import jdk.dynalink.StandardNamespace;
 import jdk.dynalink.StandardOperation;
 import jdk.dynalink.linker.GuardingDynamicLinker;
 import jdk.dynalink.support.SimpleRelinkableCallSite;
-import org.testng.Assert;
 
 
 /**
@@ -67,9 +68,9 @@ public class LinkedCallSiteLocationTest {
     }
 
     private void assertLocation(final StackTraceElement frame, final int lineNumber) {
-        Assert.assertNotNull(frame);
-        Assert.assertEquals(frame.getLineNumber(), lineNumber);
-        Assert.assertEquals(frame.getClassName(), this.getClass().getName());
+        Assertions.assertNotNull(frame);
+        ValueAssertions.assertValueEquals(frame.getLineNumber(), lineNumber);
+        ValueAssertions.assertValueEquals(frame.getClassName(), this.getClass().getName());
     }
 
     private static int getLineNumber() {

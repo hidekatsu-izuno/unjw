@@ -30,6 +30,8 @@
 
 package p;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.IOException;
 import java.net.URL;
@@ -45,7 +47,6 @@ import java.util.stream.Collectors;
 
 
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class LambdaNestedInnerTest {
@@ -59,13 +60,13 @@ public class LambdaNestedInnerTest {
         public void run() {
             // validate the lambda proxy class
             Class<?> lambdaProxyClass = lambda1.getClass();
-            assertTrue(lambdaProxyClass.isHidden());
+            Assertions.assertTrue(lambdaProxyClass.isHidden());
             System.out.format("%s nest host %s nestmate of Inner class %s%n",
                     lambdaProxyClass, lambdaProxyClass.getNestHost(),
                     lambdaProxyClass.isNestmateOf(Inner.class));
-            assertTrue(lambdaProxyClass.getNestHost() == Inner.class.getNestHost());
-            assertTrue(Arrays.equals(lambdaProxyClass.getNestMembers(), Inner.class.getNestMembers()));
-            assertTrue(lambdaProxyClass.isNestmateOf(Inner.class));
+            Assertions.assertTrue(lambdaProxyClass.getNestHost() == Inner.class.getNestHost());
+            Assertions.assertTrue(Arrays.equals(lambdaProxyClass.getNestMembers(), Inner.class.getNestMembers()));
+            Assertions.assertTrue(lambdaProxyClass.isNestmateOf(Inner.class));
             lambda1.run();
         }
 
@@ -94,9 +95,9 @@ public class LambdaNestedInnerTest {
         Class<?> inner = Class.forName(INNER_CLASSNAME);
         // inner class is a nest member of LambdaNestedInnerTest
         Class<?> nestHost = inner.getNestHost();
-        assertTrue(nestHost == LambdaNestedInnerTest.class);
+        Assertions.assertTrue(nestHost == LambdaNestedInnerTest.class);
         Set<Class<?>> members = Arrays.stream(nestHost.getNestMembers()).collect(Collectors.toSet());
-        assertEquals(members, Set.of(nestHost, inner, TestLoader.class));
+        ValueAssertions.assertValueEquals(members, Set.of(nestHost, inner, TestLoader.class));
 
         // spin lambda proxy hidden class
         Runnable runnable = (Runnable) inner.newInstance();
@@ -108,8 +109,8 @@ public class LambdaNestedInnerTest {
         URL[] urls = new URL[] { Paths.get(DIR).toUri().toURL() };
         URLClassLoader loader = new URLClassLoader(urls, null);
         Class<?> inner = loader.loadClass(INNER_CLASSNAME);
-        assertTrue(inner.getClassLoader() == loader);
-        assertTrue(inner.getNestHost() == inner);   // linkage error ignored
+        Assertions.assertTrue(inner.getClassLoader() == loader);
+        Assertions.assertTrue(inner.getNestHost() == inner);   // linkage error ignored
 
         Runnable runnable = (Runnable) inner.newInstance();
         // this validates the lambda proxy class
@@ -126,8 +127,8 @@ public class LambdaNestedInnerTest {
         TestLoader loader = new TestLoader(urls);
 
         Class<?> inner = loader.loadClass(INNER_CLASSNAME);
-        assertTrue(inner.getClassLoader() == loader);
-        assertTrue(inner.getNestHost() == inner);   // linkage error ignored.
+        Assertions.assertTrue(inner.getClassLoader() == loader);
+        Assertions.assertTrue(inner.getNestHost() == inner);   // linkage error ignored.
 
         Runnable runnable = (Runnable) inner.newInstance();
         // this validates the lambda proxy class

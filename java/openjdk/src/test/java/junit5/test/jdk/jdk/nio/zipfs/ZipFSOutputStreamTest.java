@@ -22,12 +22,12 @@
  *
  */
 
-import org.testng.Assert;
 
 
 
 
 
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -119,12 +119,12 @@ public class ZipFSOutputStreamTest {
                     while ((numRead = is.read(buf)) != -1) {
                         totalRead += numRead;
                         // verify the content
-                        Assert.assertEquals(Arrays.mismatch(buf, 0, numRead, chunk, 0, numRead), -1,
+                        ValueAssertions.assertValueEquals(Arrays.mismatch(buf, 0, numRead, chunk, 0, numRead), -1,
                                 "Unexpected content in " + entryPath);
                     }
                     System.out.println("Read entry " + entryPath + " of bytes " + totalRead
                             + " in " + (System.currentTimeMillis() - start) + " milli seconds");
-                    Assert.assertEquals(totalRead, (long) entry.getValue(),
+                    ValueAssertions.assertValueEquals(totalRead, (long) entry.getValue(),
                             "Unexpected number of bytes read from zip entry " + entryPath);
                 }
             }

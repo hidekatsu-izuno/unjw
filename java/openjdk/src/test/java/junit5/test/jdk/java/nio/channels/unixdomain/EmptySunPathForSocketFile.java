@@ -28,12 +28,12 @@
  * @run testng EmptySunPathForSocketFile
  */
 
+import openjdk.ValueAssertions;
 import java.nio.file.FileSystems;
 import java.nio.file.Path;
 import java.nio.file.spi.FileSystemProvider;
 import sun.nio.fs.AbstractFileSystemProvider;
 
-import static org.testng.Assert.assertEquals;
 
 /**
  * Check that AbstractFileSystemProvider.getSunPathForSocketFile with
@@ -46,6 +46,6 @@ public class EmptySunPathForSocketFile {
         Path path = Path.of("");
         FileSystemProvider provider = FileSystems.getDefault().provider();
         byte[] bb = ((AbstractFileSystemProvider) provider).getSunPathForSocketFile(path);
-        assertEquals(bb, new byte[0]);
+        ValueAssertions.assertValueEquals(bb, new byte[0]);
     }
 }

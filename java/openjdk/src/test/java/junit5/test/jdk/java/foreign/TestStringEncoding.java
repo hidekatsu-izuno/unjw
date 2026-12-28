@@ -22,6 +22,8 @@
  *
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -41,10 +43,8 @@ import java.util.function.UnaryOperator;
 
 import jdk.internal.foreign.AbstractMemorySegmentImpl;
 import jdk.internal.foreign.StringSupport;
-import org.testng.annotations.*;
 
 import static java.lang.foreign.ValueLayout.*;
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -61,9 +61,9 @@ public class TestStringEncoding {
             for (Arena arena : arenas()) {
                 try (arena) {
                     var segment = arena.allocate(0);
-                    var e = expectThrows(IndexOutOfBoundsException.class, () ->
+                    var e = Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
                             segment.getString(0, charset));
-                    assertTrue(e.getMessage().contains("No null terminator found"));
+                    Assertions.assertTrue(e.getMessage().contains("No null terminator found"));
                 }
             }
         }
@@ -90,16 +90,16 @@ public class TestStringEncoding {
                                 testString.getBytes(charset).length +
                                         terminatorSize;
 
-                        assertEquals(text.byteSize(), expectedByteLength);
+                        ValueAssertions.assertValueEquals(text.byteSize(), expectedByteLength);
 
                         String roundTrip = text.getString(0, charset);
                         if (charset.newEncoder().canEncode(testString)) {
-                            assertEquals(roundTrip, testString);
+                            ValueAssertions.assertValueEquals(roundTrip, testString);
                         }
                     }
                 }
             } else {
-                assertThrows(IllegalArgumentException.class, () -> Arena.global().allocateFrom(testString, charset));
+                Assertions.assertThrows(IllegalArgumentException.class, () -> Arena.global().allocateFrom(testString, charset));
             }
         }
     }
@@ -116,11 +116,11 @@ public class TestStringEncoding {
                     int expectedByteLength =
                             testString.getBytes(charset).length + 1;
 
-                    assertEquals(text.byteSize(), expectedByteLength);
+                    ValueAssertions.assertValueEquals(text.byteSize(), expectedByteLength);
 
                     String roundTrip = text.getString(0, charset);
                     if (charset.newEncoder().canEncode(testString)) {
-                        assertEquals(roundTrip, testString);
+                        ValueAssertions.assertValueEquals(roundTrip, testString);
                     }
                 }
             }
@@ -180,7 +180,7 @@ public class TestStringEncoding {
                 String roundTrip = text.getString(0, charset);
                 String expected = stringMapper.apply(testString);
                 if (charset.newEncoder().canEncode(testString)) {
-                    assertEquals(roundTrip, expected);
+                    ValueAssertions.assertValueEquals(roundTrip, expected);
                 }
             }
         }
@@ -201,7 +201,7 @@ public class TestStringEncoding {
                     for (Charset charset : singleByteCharsets()) {
                         var s = segment.getString(0, charset);
                         var ref = referenceImpl(segment, 0, charset);
-                        assertEquals(s, ref);
+                        ValueAssertions.assertValueEquals(s, ref);
                     }
                 }
             }
@@ -221,7 +221,7 @@ public class TestStringEncoding {
                     for (int i = 0; i < 3; i++) {
                         String expected = testString.substring(i);
                         String actual = inSegment.getString(i, charset);
-                        assertEquals(actual, expected);
+                        ValueAssertions.assertValueEquals(actual, expected);
                     }
                 }
             }
@@ -248,7 +248,7 @@ public class TestStringEncoding {
 
                 MemorySegment concatenation = (MemorySegment) STRCAT.invokeExact(destination, arena.allocateFrom(addition));
                 var actual = concatenation.getString(0);
-                assertEquals(actual, testString + addition);
+                ValueAssertions.assertValueEquals(actual, testString + addition);
             } catch (Throwable t) {
                 throw new AssertionError(t);
             }
@@ -291,8 +291,8 @@ public class TestStringEncoding {
                     inSegment.fill((byte) 1);
                     for (int i = 0; i < 4; i++) {
                         final int offset = i;
-                        var e = expectThrows(IndexOutOfBoundsException.class, () -> inSegment.getString(offset, charset));
-                        assertTrue(e.getMessage().contains("No null terminator found"));
+                        var e = Assertions.assertThrows(IndexOutOfBoundsException.class, () -> inSegment.getString(offset, charset));
+                        Assertions.assertTrue(e.getMessage().contains("No null terminator found"));
                     }
                 }
             }
@@ -322,12 +322,12 @@ public class TestStringEncoding {
                     segment.setAtIndex(JAVA_BYTE, len, (byte) 0);
                     for (int j = 0; j < len; j++) {
                         int actual = StringSupport.strlenByte((AbstractMemorySegmentImpl) segment, j, segment.byteSize());
-                        assertEquals(actual, len - j);
+                        ValueAssertions.assertValueEquals(actual, len - j);
                     }
                     // Test end offset
                     for (int j = 0; j < len - 1; j++) {
                         final long toOffset = j;
-                        expectThrows(IndexOutOfBoundsException.class, () ->
+                        Assertions.assertThrows(IndexOutOfBoundsException.class, () ->
                                 StringSupport.strlenByte((AbstractMemorySegmentImpl) segment, 0, toOffset));
                     }
                 }
@@ -352,7 +352,7 @@ public class TestStringEncoding {
                     segment.setAtIndex(JAVA_SHORT, len, (short) 0);
                     for (int j = 0; j < len; j++) {
                         int actual = StringSupport.strlenShort((AbstractMemorySegmentImpl) segment, j * Short.BYTES, segment.byteSize());
-                        assertEquals(actual, (len - j) * Short.BYTES);
+                        ValueAssertions.assertValueEquals(actual, (len - j) * Short.BYTES);
                     }
                 }
             }
@@ -376,7 +376,7 @@ public class TestStringEncoding {
                     segment.setAtIndex(JAVA_INT, len, 0);
                     for (int j = 0; j < len; j++) {
                         int actual = StringSupport.strlenInt((AbstractMemorySegmentImpl) segment, j * Integer.BYTES, segment.byteSize());
-                        assertEquals(actual, (len - j) * Integer.BYTES);
+                        ValueAssertions.assertValueEquals(actual, (len - j) * Integer.BYTES);
                     }
                 }
             }

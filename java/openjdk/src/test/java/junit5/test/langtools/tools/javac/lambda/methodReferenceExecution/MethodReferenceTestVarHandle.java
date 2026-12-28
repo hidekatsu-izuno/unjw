@@ -27,11 +27,11 @@
  * @run testng MethodReferenceTestVarHandle
  */
 
+import openjdk.ValueAssertions;
 import java.lang.invoke.*;
 import java.util.*;
 
 
-import static org.testng.Assert.assertEquals;
 
 
 public class MethodReferenceTestVarHandle {
@@ -52,7 +52,7 @@ public class MethodReferenceTestVarHandle {
 
       int[] data = {0};
       f.apply(data, 0, 42);
-      assertEquals(42, data[0]);
+      ValueAssertions.assertValueEquals(42, data[0]);
   }
 
   @org.junit.jupiter.api.Test
@@ -63,6 +63,6 @@ public class MethodReferenceTestVarHandle {
 
       int[] data = {42};
       int v = f.apply(data, 0);
-      assertEquals(42, v);
+      ValueAssertions.assertValueEquals(42, v);
   }
 }

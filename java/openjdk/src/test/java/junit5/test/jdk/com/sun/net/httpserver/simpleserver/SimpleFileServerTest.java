@@ -29,6 +29,8 @@
  * @run testng/othervm SimpleFileServerTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;
@@ -60,7 +62,6 @@ import org.opentest4j.TestAbortedException;
 import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.StandardOpenOption.CREATE;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class SimpleFileServerTest {
@@ -106,11 +107,11 @@ public class SimpleFileServerTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "aFile.txt")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.body(), "some text");
-            assertEquals(response.headers().firstValue("content-type").get(), "text/plain");
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.headers().firstValue("last-modified").get(), lastModified);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.body(), "some text");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "text/plain");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), lastModified);
         } finally {
             server.stop(0);
         }
@@ -135,11 +136,11 @@ public class SimpleFileServerTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().firstValue("content-type").get(), "text/html; charset=UTF-8");
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.headers().firstValue("last-modified").get(), lastModified);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "text/html; charset=UTF-8");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), lastModified);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
         }
@@ -156,9 +157,9 @@ public class SimpleFileServerTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "favicon.ico")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().firstValue("content-type").get(), "image/x-icon");
-            assertEquals(response.headers().firstValue("last-modified").get(), EXPECTED_LAST_MODIFIED_OF_FAVICON);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "image/x-icon");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), EXPECTED_LAST_MODIFIED_OF_FAVICON);
 
             // expect custom (and broken) icon
             var file = Files.writeString(root.resolve("favicon.ico"), "broken icon", CREATE);
@@ -166,19 +167,19 @@ public class SimpleFileServerTest {
                 var lastModified = getLastModified(file);
                 var expectedLength = Long.toString(Files.size(file));
                 response = client.send(request, BodyHandlers.ofString());
-                assertEquals(response.statusCode(), 200);
-                assertEquals(response.headers().firstValue("content-type").get(), "application/octet-stream");
-                assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-                assertEquals(response.headers().firstValue("last-modified").get(), lastModified);
+                ValueAssertions.assertValueEquals(response.statusCode(), 200);
+                ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "application/octet-stream");
+                ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+                ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), lastModified);
             } finally {
                 Files.delete(file);
             }
 
             // expect built-in icon
             response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().firstValue("content-type").get(), "image/x-icon");
-            assertEquals(response.headers().firstValue("last-modified").get(), EXPECTED_LAST_MODIFIED_OF_FAVICON);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "image/x-icon");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), EXPECTED_LAST_MODIFIED_OF_FAVICON);
         } finally {
             server.stop(0);
         }
@@ -195,10 +196,10 @@ public class SimpleFileServerTest {
             var request = HttpRequest.newBuilder(uri(server, "favicon.ico"))
                     .method("HEAD", BodyPublishers.noBody()).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().firstValue("content-type").get(), "image/x-icon");
-            assertEquals(response.headers().firstValue("last-modified").get(), EXPECTED_LAST_MODIFIED_OF_FAVICON);
-            assertEquals(response.body(), "");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "image/x-icon");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), EXPECTED_LAST_MODIFIED_OF_FAVICON);
+            ValueAssertions.assertValueEquals(response.body(), "");
         } finally {
             server.stop(0);
         }
@@ -218,11 +219,11 @@ public class SimpleFileServerTest {
             var request = HttpRequest.newBuilder(uri(server, "aFile.txt"))
                     .method("HEAD", BodyPublishers.noBody()).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().firstValue("content-type").get(), "text/plain");
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.headers().firstValue("last-modified").get(), lastModified);
-            assertEquals(response.body(), "");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "text/plain");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), lastModified);
+            ValueAssertions.assertValueEquals(response.body(), "");
         } finally {
             server.stop(0);
         }
@@ -248,11 +249,11 @@ public class SimpleFileServerTest {
             var request = HttpRequest.newBuilder(uri(server, ""))
                     .method("HEAD", BodyPublishers.noBody()).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().firstValue("content-type").get(), "text/html; charset=UTF-8");
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.headers().firstValue("last-modified").get(), lastModified);
-            assertEquals(response.body(), "");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "text/html; charset=UTF-8");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), lastModified);
+            ValueAssertions.assertValueEquals(response.body(), "");
         } finally {
             server.stop(0);
         }
@@ -296,11 +297,11 @@ public class SimpleFileServerTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.headers().firstValue("content-type").get(), contentType);
-            assertEquals(response.headers().firstValue("content-length").get(), contentLength);
-            assertEquals(response.headers().firstValue("last-modified").get(), lastModified);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), contentType);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), contentLength);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("last-modified").get(), lastModified);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
             if (serveIndexFile) {
@@ -329,9 +330,9 @@ public class SimpleFileServerTest {
                 var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
                 var request = HttpRequest.newBuilder(uri(server, "aFile.txt")).build();
                 var response = client.send(request, BodyHandlers.ofString());
-                assertEquals(response.statusCode(), 404);
-                assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-                assertEquals(response.body(), expectedBody);
+                ValueAssertions.assertValueEquals(response.statusCode(), 404);
+                ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+                ValueAssertions.assertValueEquals(response.body(), expectedBody);
             } finally {
                 server.stop(0);
                 file.toFile().setReadable(true, false);
@@ -361,9 +362,9 @@ public class SimpleFileServerTest {
                 var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
                 var request = HttpRequest.newBuilder(uri(server, "dir/aFile.txt")).build();
                 var response = client.send(request, BodyHandlers.ofString());
-                assertEquals(response.statusCode(), 404);
-                assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-                assertEquals(response.body(), expectedBody);
+                ValueAssertions.assertValueEquals(response.statusCode(), 404);
+                ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+                ValueAssertions.assertValueEquals(response.body(), expectedBody);
             } finally {
                 server.stop(0);
                 dir.toFile().setReadable(true, false);
@@ -386,9 +387,9 @@ public class SimpleFileServerTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "aFile?#.txt")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
         }
@@ -409,9 +410,9 @@ public class SimpleFileServerTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "doesNotExist.txt")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
         }
@@ -433,9 +434,9 @@ public class SimpleFileServerTest {
             var request = HttpRequest.newBuilder(uri(server, "doesNotExist.txt"))
                     .method("HEAD", BodyPublishers.noBody()).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.body(), "");
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.body(), "");
         } finally {
             server.stop(0);
         }
@@ -459,9 +460,9 @@ public class SimpleFileServerTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "symlink")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
         }
@@ -486,9 +487,9 @@ public class SimpleFileServerTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "symlink/aFile.txt")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
         }
@@ -523,9 +524,9 @@ public class SimpleFileServerTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, fileName)).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
         }
@@ -547,9 +548,9 @@ public class SimpleFileServerTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, ".hiddenDirectory/aFile.txt")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
-            assertEquals(response.body(), expectedBody);
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
+            ValueAssertions.assertValueEquals(response.body(), expectedBody);
         } finally {
             server.stop(0);
         }
@@ -563,7 +564,7 @@ public class SimpleFileServerTest {
         } else {
             file = Files.writeString(root.resolve(".aFile.txt"), "some text", CREATE);
         }
-        assertTrue(Files.isHidden(file));
+        Assertions.assertTrue(Files.isHidden(file));
         return file;
     }
 
@@ -577,8 +578,8 @@ public class SimpleFileServerTest {
             dir = Files.createDirectory(root.resolve(".hiddenDirectory"));
         }
         file = Files.writeString(dir.resolve("aFile.txt"), "some text", CREATE);
-        assertTrue(Files.isHidden(dir));
-        assertFalse(Files.isHidden(file));
+        Assertions.assertTrue(Files.isHidden(dir));
+        Assertions.assertFalse(Files.isHidden(file));
         return file;
     }
 
@@ -602,17 +603,17 @@ public class SimpleFileServerTest {
                 var uri = uri(server, "aDirectory");
                 var request = HttpRequest.newBuilder(uri).build();
                 var response = client.send(request, BodyHandlers.ofString());
-                assertEquals(response.statusCode(), 301);
-                assertEquals(response.headers().firstValue("content-length").get(), "0");
-                assertEquals(response.headers().firstValue("location").get(), "/aDirectory/");
+                ValueAssertions.assertValueEquals(response.statusCode(), 301);
+                ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), "0");
+                ValueAssertions.assertValueEquals(response.headers().firstValue("location").get(), "/aDirectory/");
 
                 // tests that query component is preserved during redirect
                 var uri2 = uri(server, "aDirectory", "query");
                 var req2 = HttpRequest.newBuilder(uri2).build();
                 var res2 = client.send(req2, BodyHandlers.ofString());
-                assertEquals(res2.statusCode(), 301);
-                assertEquals(res2.headers().firstValue("content-length").get(), "0");
-                assertEquals(res2.headers().firstValue("location").get(), "/aDirectory/?query");
+                ValueAssertions.assertValueEquals(res2.statusCode(), 301);
+                ValueAssertions.assertValueEquals(res2.headers().firstValue("content-length").get(), "0");
+                ValueAssertions.assertValueEquals(res2.headers().firstValue("location").get(), "/aDirectory/?query");
             }
 
             {   // tests that redirect to returned relative URI works
@@ -621,10 +622,10 @@ public class SimpleFileServerTest {
                 var uri = uri(server, "aDirectory");
                 var request = HttpRequest.newBuilder(uri).build();
                 var response = client.send(request, BodyHandlers.ofString());
-                assertEquals(response.statusCode(), 200);
-                assertEquals(response.body(), expectedBody);
-                assertEquals(response.headers().firstValue("content-type").get(), "text/html; charset=UTF-8");
-                assertEquals(response.headers().firstValue("content-length").get(), expectedLength);
+                ValueAssertions.assertValueEquals(response.statusCode(), 200);
+                ValueAssertions.assertValueEquals(response.body(), expectedBody);
+                ValueAssertions.assertValueEquals(response.headers().firstValue("content-type").get(), "text/html; charset=UTF-8");
+                ValueAssertions.assertValueEquals(response.headers().firstValue("content-length").get(), expectedLength);
             }
         } finally {
             server.stop(0);
@@ -636,19 +637,19 @@ public class SimpleFileServerTest {
         final var addr = InetSocketAddress.createUnresolved("foo", 8080);
         final var path = Path.of("/tmp");
         final var levl = OutputLevel.INFO;
-        assertThrows(NPE, () -> SimpleFileServer.createFileServer(null, null, null));
-        assertThrows(NPE, () -> SimpleFileServer.createFileServer(null, null, levl));
-        assertThrows(NPE, () -> SimpleFileServer.createFileServer(null, path, null));
-        assertThrows(NPE, () -> SimpleFileServer.createFileServer(null, path, levl));
-        assertThrows(NPE, () -> SimpleFileServer.createFileServer(addr, null, null));
-        assertThrows(NPE, () -> SimpleFileServer.createFileServer(addr, null, levl));
-        assertThrows(NPE, () -> SimpleFileServer.createFileServer(addr, path, null));
+        Assertions.assertThrows(NPE, () -> SimpleFileServer.createFileServer(null, null, null));
+        Assertions.assertThrows(NPE, () -> SimpleFileServer.createFileServer(null, null, levl));
+        Assertions.assertThrows(NPE, () -> SimpleFileServer.createFileServer(null, path, null));
+        Assertions.assertThrows(NPE, () -> SimpleFileServer.createFileServer(null, path, levl));
+        Assertions.assertThrows(NPE, () -> SimpleFileServer.createFileServer(addr, null, null));
+        Assertions.assertThrows(NPE, () -> SimpleFileServer.createFileServer(addr, null, levl));
+        Assertions.assertThrows(NPE, () -> SimpleFileServer.createFileServer(addr, path, null));
 
-        assertThrows(NPE, () -> SimpleFileServer.createFileHandler(null));
+        Assertions.assertThrows(NPE, () -> SimpleFileServer.createFileHandler(null));
 
-        assertThrows(NPE, () -> SimpleFileServer.createOutputFilter(null, null));
-        assertThrows(NPE, () -> SimpleFileServer.createOutputFilter(null, levl));
-        assertThrows(NPE, () -> SimpleFileServer.createOutputFilter(System.out, null));
+        Assertions.assertThrows(NPE, () -> SimpleFileServer.createOutputFilter(null, null));
+        Assertions.assertThrows(NPE, () -> SimpleFileServer.createOutputFilter(null, levl));
+        Assertions.assertThrows(NPE, () -> SimpleFileServer.createOutputFilter(System.out, null));
     }
 
     @org.junit.jupiter.api.Test
@@ -663,8 +664,8 @@ public class SimpleFileServerTest {
         var server = SimpleFileServer.createFileServer(LOOPBACK_ADDR, TEST_DIR, OutputLevel.INFO);
         var boundAddr = server.getAddress();
         server.stop(0);
-        assertTrue(boundAddr.getAddress() != null);
-        assertTrue(boundAddr.getPort() > 0);
+        Assertions.assertTrue(boundAddr.getAddress() != null);
+        Assertions.assertTrue(boundAddr.getPort() > 0);
     }
 
     @org.junit.jupiter.api.Test
@@ -673,14 +674,14 @@ public class SimpleFileServerTest {
         {   // not a directory
             Path p = Files.createFile(TEST_DIR.resolve("aFile"));
             assert !Files.isDirectory(p);
-            var iae = expectThrows(IAE, () -> SimpleFileServer.createFileServer(addr, p, OutputLevel.INFO));
-            assertTrue(iae.getMessage().contains("not a directory"));
+            var iae = Assertions.assertThrows(IAE, () -> SimpleFileServer.createFileServer(addr, p, OutputLevel.INFO));
+            Assertions.assertTrue(iae.getMessage().contains("not a directory"));
         }
         {   // does not exist
             Path p = TEST_DIR.resolve("doesNotExist");
             assert !Files.exists(p);
-            var iae = expectThrows(IAE, () -> SimpleFileServer.createFileServer(addr, p, OutputLevel.INFO));
-            assertTrue(iae.getMessage().contains("does not exist"));
+            var iae = Assertions.assertThrows(IAE, () -> SimpleFileServer.createFileServer(addr, p, OutputLevel.INFO));
+            Assertions.assertTrue(iae.getMessage().contains("does not exist"));
         }
         {   // not readable
             if (!Platform.isWindows()) {  // not applicable on Windows
@@ -688,8 +689,8 @@ public class SimpleFileServerTest {
                 p.toFile().setReadable(false, false);
                 assert !Files.isReadable(p);
                 try {
-                    var iae = expectThrows(IAE, () -> SimpleFileServer.createFileServer(addr, p, OutputLevel.INFO));
-                    assertTrue(iae.getMessage().contains("not readable"));
+                    var iae = Assertions.assertThrows(IAE, () -> SimpleFileServer.createFileServer(addr, p, OutputLevel.INFO));
+                    Assertions.assertTrue(iae.getMessage().contains("not readable"));
                 } finally {
                     p.toFile().setReadable(true, false);
                 }
@@ -700,8 +701,8 @@ public class SimpleFileServerTest {
     @org.junit.jupiter.api.Test
     public void testUncheckedIOException() {
         var addr = InetSocketAddress.createUnresolved("foo", 8080);
-        assertThrows(UIOE, () -> SimpleFileServer.createFileServer(addr, TEST_DIR, OutputLevel.INFO));
-        assertThrows(UIOE, () -> SimpleFileServer.createFileServer(addr, TEST_DIR, OutputLevel.VERBOSE));
+        Assertions.assertThrows(UIOE, () -> SimpleFileServer.createFileServer(addr, TEST_DIR, OutputLevel.INFO));
+        Assertions.assertThrows(UIOE, () -> SimpleFileServer.createFileServer(addr, TEST_DIR, OutputLevel.VERBOSE));
     }
 
     @org.junit.jupiter.api.Test
@@ -714,9 +715,9 @@ public class SimpleFileServerTest {
             var client = HttpClient.newBuilder().proxy(NO_PROXY).build();
             var request = HttpRequest.newBuilder(uri(server, "beginDelim%3C%3EEndDelim")).build();
             var response = client.send(request, BodyHandlers.ofString());
-            assertEquals(response.statusCode(), 404);
-            assertTrue(response.body().contains("beginDelim%3C%3EEndDelim"));
-            assertTrue(response.body().contains("File not found"));
+            ValueAssertions.assertValueEquals(response.statusCode(), 404);
+            Assertions.assertTrue(response.body().contains("beginDelim%3C%3EEndDelim"));
+            Assertions.assertTrue(response.body().contains("File not found"));
         } finally {
             server.stop(0);
         }

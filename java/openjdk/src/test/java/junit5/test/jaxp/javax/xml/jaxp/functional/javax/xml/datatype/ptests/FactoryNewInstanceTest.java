@@ -23,11 +23,9 @@
 
 package javax.xml.datatype.ptests;
 
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNotSame;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertEquals;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import javax.xml.datatype.DatatypeConfigurationException;
 import javax.xml.datatype.DatatypeFactory;
 import javax.xml.datatype.Duration;
@@ -65,10 +63,10 @@ public class FactoryNewInstanceTest {
     public void testDefaultInstance() throws Exception {
         DatatypeFactory dtf1 = DatatypeFactory.newDefaultInstance();
         DatatypeFactory dtf2 = DatatypeFactory.newInstance();
-        assertNotSame(dtf1, dtf2, "same instance returned:");
-        assertSame(dtf1.getClass(), dtf2.getClass(),
+        Assertions.assertNotSame(dtf1, dtf2, "same instance returned:");
+        Assertions.assertSame(dtf1.getClass(), dtf2.getClass(),
                   "unexpected class mismatch for newDefaultInstance():");
-        assertEquals(dtf1.getClass().getName(), DEFAULT_IMPL_CLASS);
+        ValueAssertions.assertValueEquals(dtf1.getClass().getName(), DEFAULT_IMPL_CLASS);
     }
 
     /*
@@ -82,7 +80,7 @@ public class FactoryNewInstanceTest {
     public void testNewInstance(String factoryClassName, ClassLoader classLoader) throws DatatypeConfigurationException {
         DatatypeFactory dtf = DatatypeFactory.newInstance(DATATYPE_FACTORY_CLASSNAME, null);
         Duration duration = dtf.newDuration(true, 1, 1, 1, 1, 1, 1);
-        assertNotNull(duration);
+        Assertions.assertNotNull(duration);
     }
 
 
@@ -94,7 +92,7 @@ public class FactoryNewInstanceTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("new-instance-neg")
     public void testNewInstanceNeg(String factoryClassName, ClassLoader classLoader) throws DatatypeConfigurationException {
-        org.junit.jupiter.api.Assertions.assertThrows(DatatypeConfigurationException.class, () -> {
+        Assertions.assertThrows(DatatypeConfigurationException.class, () -> {
             DatatypeFactory.newInstance(factoryClassName, classLoader);
         });
     }

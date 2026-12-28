@@ -29,6 +29,7 @@
  * @summary Test Socket and ServerSocket with combinations of SocketImpls
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.FileDescriptor;
 import java.io.IOException;
 import java.io.InputStream;
@@ -47,7 +48,6 @@ import java.nio.channels.SocketChannel;
 import java.util.function.BiConsumer;
 
 
-import static org.testng.Assert.*;
 
 
 public class SocketImplCombinations {
@@ -59,9 +59,9 @@ public class SocketImplCombinations {
     public void testNewSocket1() throws IOException {
         try (Socket s = new Socket()) {
             SocketImpl si = getSocketImpl(s);
-            assertTrue(isSocksSocketImpl(si));
+            Assertions.assertTrue(isSocksSocketImpl(si));
             SocketImpl delegate = getDelegate(si);
-            assertTrue(isPlatformSocketImpl(delegate));
+            Assertions.assertTrue(isPlatformSocketImpl(delegate));
         }
     }
 
@@ -73,9 +73,9 @@ public class SocketImplCombinations {
         try (ServerSocket ss = boundServerSocket()) {
             try (Socket s = new Socket(ss.getInetAddress(), ss.getLocalPort())) {
                 SocketImpl si = getSocketImpl(s);
-                assertTrue(isSocksSocketImpl(si));
+                Assertions.assertTrue(isSocksSocketImpl(si));
                 SocketImpl delegate = getDelegate(si);
-                assertTrue(isPlatformSocketImpl(delegate));
+                Assertions.assertTrue(isPlatformSocketImpl(delegate));
             }
         }
     }
@@ -88,7 +88,7 @@ public class SocketImplCombinations {
     public void testNewSocket3() throws IOException {
         try (Socket s = new Socket(Proxy.NO_PROXY)) {
             SocketImpl si = getSocketImpl(s);
-            assertTrue(isPlatformSocketImpl(si));
+            Assertions.assertTrue(isPlatformSocketImpl(si));
         }
     }
 
@@ -102,9 +102,9 @@ public class SocketImplCombinations {
         var socksProxy = new Proxy(Proxy.Type.SOCKS, address);
         try (Socket s = new Socket(socksProxy)) {
             SocketImpl si = getSocketImpl(s);
-            assertTrue(isSocksSocketImpl(si));
+            Assertions.assertTrue(isSocksSocketImpl(si));
             SocketImpl delegate = getDelegate(si);
-            assertTrue(isPlatformSocketImpl(delegate));
+            Assertions.assertTrue(isPlatformSocketImpl(delegate));
         }
     }
 
@@ -118,9 +118,9 @@ public class SocketImplCombinations {
         var httpProxy = new Proxy(Proxy.Type.HTTP, address);
         try (Socket s = new Socket(httpProxy)) {
             SocketImpl si = getSocketImpl(s);
-            assertTrue(isHttpConnectSocketImpl(si));
+            Assertions.assertTrue(isHttpConnectSocketImpl(si));
             SocketImpl delegate = getDelegate(si);
-            assertTrue(isPlatformSocketImpl(delegate));
+            Assertions.assertTrue(isPlatformSocketImpl(delegate));
         }
     }
 
@@ -132,12 +132,12 @@ public class SocketImplCombinations {
     public void testNewSocket6() throws IOException {
         Socket s = new Socket((SocketImpl) null) { };
         try (s) {
-            assertTrue(getSocketImpl(s) == null);
+            Assertions.assertTrue(getSocketImpl(s) == null);
             s.bind(loopbackSocketAddress());   // force SocketImpl to be created
             SocketImpl si = getSocketImpl(s);
-            assertTrue(isSocksSocketImpl(si));
+            Assertions.assertTrue(isSocksSocketImpl(si));
             SocketImpl delegate = getDelegate(si);
-            assertTrue(isPlatformSocketImpl(delegate));
+            Assertions.assertTrue(isPlatformSocketImpl(delegate));
         }
     }
 
@@ -149,7 +149,7 @@ public class SocketImplCombinations {
         Socket s = new Socket(new CustomSocketImpl(false)) { };
         try (s) {
             SocketImpl si = getSocketImpl(s);
-            assertTrue(si instanceof CustomSocketImpl);
+            Assertions.assertTrue(si instanceof CustomSocketImpl);
         }
     }
 
@@ -161,7 +161,7 @@ public class SocketImplCombinations {
         setSocketSocketImplFactory(() -> new CustomSocketImpl(false));
         try (Socket s = new Socket()) {
             SocketImpl si = getSocketImpl(s);
-            assertTrue(si instanceof CustomSocketImpl);
+            Assertions.assertTrue(si instanceof CustomSocketImpl);
         } finally {
             setSocketSocketImplFactory(null);
         }
@@ -176,7 +176,7 @@ public class SocketImplCombinations {
         setSocketSocketImplFactory(() -> new CustomSocketImpl(false));
         try (Socket s = new Socket(Proxy.NO_PROXY)) {
             SocketImpl si = getSocketImpl(s);
-            assertTrue(si instanceof CustomSocketImpl);
+            Assertions.assertTrue(si instanceof CustomSocketImpl);
         } finally {
             setSocketSocketImplFactory(null);
         }
@@ -193,9 +193,9 @@ public class SocketImplCombinations {
         setSocketSocketImplFactory(() -> new CustomSocketImpl(false));
         try (Socket s = new Socket(socksProxy)) {
             SocketImpl si = getSocketImpl(s);
-            assertTrue(isSocksSocketImpl(si));
+            Assertions.assertTrue(isSocksSocketImpl(si));
             SocketImpl delegate = getDelegate(si);
-            assertTrue(isPlatformSocketImpl(delegate));
+            Assertions.assertTrue(isPlatformSocketImpl(delegate));
         } finally {
             setSocketSocketImplFactory(null);
         }
@@ -212,9 +212,9 @@ public class SocketImplCombinations {
         setSocketSocketImplFactory(() -> new CustomSocketImpl(false));
         try (Socket s = new Socket(httpProxy)) {
             SocketImpl si = getSocketImpl(s);
-            assertTrue(isHttpConnectSocketImpl(si));
+            Assertions.assertTrue(isHttpConnectSocketImpl(si));
             SocketImpl delegate = getDelegate(si);
-            assertTrue(isPlatformSocketImpl(delegate));
+            Assertions.assertTrue(isPlatformSocketImpl(delegate));
         } finally {
             setSocketSocketImplFactory(null);
         }
@@ -229,9 +229,9 @@ public class SocketImplCombinations {
         try {
             Socket s = new Socket((SocketImpl) null) { };
             try (s) {
-                assertTrue(getSocketImpl(s) == null);
+                Assertions.assertTrue(getSocketImpl(s) == null);
                 s.bind(loopbackSocketAddress());   // force SocketImpl to be created
-                assertTrue(getSocketImpl(s) instanceof CustomSocketImpl);
+                Assertions.assertTrue(getSocketImpl(s) instanceof CustomSocketImpl);
             }
         } finally {
             setSocketSocketImplFactory(null);
@@ -246,7 +246,7 @@ public class SocketImplCombinations {
     public void testNewServerSocket1() throws IOException {
         try (ServerSocket ss = new ServerSocket()) {
             SocketImpl si = getSocketImpl(ss);
-            assertTrue(isPlatformSocketImpl(si));
+            Assertions.assertTrue(isPlatformSocketImpl(si));
         }
     }
 
@@ -258,7 +258,7 @@ public class SocketImplCombinations {
     public void testNewServerSocket2() throws IOException {
         try (ServerSocket ss = new ServerSocket(0)) {
             SocketImpl si = getSocketImpl(ss);
-            assertTrue(isPlatformSocketImpl(si));
+            Assertions.assertTrue(isPlatformSocketImpl(si));
         }
     }
 
@@ -270,7 +270,7 @@ public class SocketImplCombinations {
         ServerSocket ss = new ServerSocket(new CustomSocketImpl(true)) { };
         try (ss) {
             SocketImpl si = getSocketImpl(ss);
-            assertTrue(si instanceof CustomSocketImpl);
+            Assertions.assertTrue(si instanceof CustomSocketImpl);
         }
     }
 
@@ -282,7 +282,7 @@ public class SocketImplCombinations {
         setServerSocketImplFactory(() -> new CustomSocketImpl(true));
         try (ServerSocket ss = new ServerSocket()) {
             SocketImpl si = getSocketImpl(ss);
-            assertTrue(si instanceof CustomSocketImpl);
+            Assertions.assertTrue(si instanceof CustomSocketImpl);
         } finally {
             setServerSocketImplFactory(null);
         }
@@ -296,7 +296,7 @@ public class SocketImplCombinations {
         setServerSocketImplFactory(() -> new CustomSocketImpl(true));
         try (ServerSocket ss = new ServerSocket(0)) {
             SocketImpl si = getSocketImpl(ss);
-            assertTrue(si instanceof CustomSocketImpl);
+            Assertions.assertTrue(si instanceof CustomSocketImpl);
         } finally {
             setServerSocketImplFactory(null);
         }
@@ -309,13 +309,13 @@ public class SocketImplCombinations {
     @org.junit.jupiter.api.Test
     public void testServerSocketAccept1() throws IOException {
         var socket = new Socket((SocketImpl) null) { };
-        assertTrue(getSocketImpl(socket) == null);
+        Assertions.assertTrue(getSocketImpl(socket) == null);
 
         serverSocketAccept(socket, (ss, s) -> {
-            assertTrue(isPlatformSocketImpl(getSocketImpl(ss)));
-            assertTrue(s == socket);
+            Assertions.assertTrue(isPlatformSocketImpl(getSocketImpl(ss)));
+            Assertions.assertTrue(s == socket);
             SocketImpl si = getSocketImpl(s);
-            assertTrue(isPlatformSocketImpl(si));
+            Assertions.assertTrue(isPlatformSocketImpl(si));
             checkFields(si);
         });
     }
@@ -328,13 +328,13 @@ public class SocketImplCombinations {
     @org.junit.jupiter.api.Test
     public void testServerSocketAccept2() throws IOException {
         var socket = new Socket((SocketImpl) null) { };
-        assertTrue(getSocketImpl(socket) == null);
+        Assertions.assertTrue(getSocketImpl(socket) == null);
 
         serverSocketAccept(socket, () -> new CustomSocketImpl(false), (ss, s) -> {
-            assertTrue(isPlatformSocketImpl(getSocketImpl(ss)));
-            assertTrue(s == socket);
+            Assertions.assertTrue(isPlatformSocketImpl(getSocketImpl(ss)));
+            Assertions.assertTrue(s == socket);
             SocketImpl si = getSocketImpl(s);
-            assertTrue(isPlatformSocketImpl(si));
+            Assertions.assertTrue(isPlatformSocketImpl(si));
             checkFields(si);
         });
     }
@@ -348,15 +348,15 @@ public class SocketImplCombinations {
     public void testServerSocketAccept3() throws IOException {
         var socket = new Socket();
         SocketImpl si = getSocketImpl(socket);
-        assertTrue(isSocksSocketImpl(si));
+        Assertions.assertTrue(isSocksSocketImpl(si));
         SocketImpl delegate = getDelegate(si);
-        assertTrue(isPlatformSocketImpl(delegate));
+        Assertions.assertTrue(isPlatformSocketImpl(delegate));
 
         serverSocketAccept(socket, (ss, s) -> {
-            assertTrue(isPlatformSocketImpl(getSocketImpl(ss)));
-            assertTrue(s == socket);
+            Assertions.assertTrue(isPlatformSocketImpl(getSocketImpl(ss)));
+            Assertions.assertTrue(s == socket);
             SocketImpl psi = getSocketImpl(socket);
-            assertTrue(isPlatformSocketImpl(psi));
+            Assertions.assertTrue(isPlatformSocketImpl(psi));
             checkFields(psi);
         });
     }
@@ -369,10 +369,10 @@ public class SocketImplCombinations {
     public void testServerSocketAccept4a() throws IOException {
         SocketImpl clientImpl = new CustomSocketImpl(false);
         Socket socket = new Socket(clientImpl) { };
-        assertTrue(getSocketImpl(socket) == clientImpl);
+        Assertions.assertTrue(getSocketImpl(socket) == clientImpl);
 
         try (ServerSocket ss = serverSocketToAccept(socket)) {
-            expectThrows(IOException.class, ss::accept);
+            Assertions.assertThrows(IOException.class, ss::accept);
         } finally {
             socket.close();
         }
@@ -382,11 +382,11 @@ public class SocketImplCombinations {
     public void testServerSocketAccept4b() throws IOException {
         SocketImpl clientImpl = new CustomSocketImpl(false);
         Socket socket = new Socket(clientImpl) { };
-        assertTrue(getSocketImpl(socket) == clientImpl);
+        Assertions.assertTrue(getSocketImpl(socket) == clientImpl);
 
         setSocketSocketImplFactory(() -> new CustomSocketImpl(false));
         try (ServerSocket ss = serverSocketToAccept(socket)) {
-            expectThrows(IOException.class, ss::accept);
+            Assertions.assertThrows(IOException.class, ss::accept);
         } finally {
             setSocketSocketImplFactory(null);
             socket.close();
@@ -402,18 +402,18 @@ public class SocketImplCombinations {
         SocketImpl serverImpl = new CustomSocketImpl(true);
         try (ServerSocket ss = new ServerSocket(serverImpl) { }) {
             ss.bind(loopbackSocketAddress());
-            expectThrows(IOException.class, ss::accept);
+            Assertions.assertThrows(IOException.class, ss::accept);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void testServerSocketAccept5b() throws IOException {
         var socket = new Socket((SocketImpl) null) { };
-        assertTrue(getSocketImpl(socket) == null);
+        Assertions.assertTrue(getSocketImpl(socket) == null);
 
         SocketImpl serverImpl = new CustomSocketImpl(true);
         try (ServerSocket ss = serverSocketToAccept(serverImpl, socket)) {
-            expectThrows(IOException.class, ss::accept);
+            Assertions.assertThrows(IOException.class, ss::accept);
         } finally {
             socket.close();
         }
@@ -423,7 +423,7 @@ public class SocketImplCombinations {
     public void testServerSocketAccept5c() throws IOException {
         setServerSocketImplFactory(() -> new CustomSocketImpl(true));
         try (ServerSocket ss = new ServerSocket(0)) {
-            expectThrows(IOException.class, ss::accept);
+            Assertions.assertThrows(IOException.class, ss::accept);
         } finally {
             setServerSocketImplFactory(null);
         }
@@ -432,11 +432,11 @@ public class SocketImplCombinations {
     @org.junit.jupiter.api.Test
     public void testServerSocketAccept5d() throws IOException {
         var socket = new Socket((SocketImpl) null) { };
-        assertTrue(getSocketImpl(socket) == null);
+        Assertions.assertTrue(getSocketImpl(socket) == null);
 
         setServerSocketImplFactory(() -> new CustomSocketImpl(true));
         try (ServerSocket ss = serverSocketToAccept(socket)) {
-            expectThrows(IOException.class, ss::accept);
+            Assertions.assertThrows(IOException.class, ss::accept);
         } finally {
             setServerSocketImplFactory(null);
             socket.close();
@@ -451,14 +451,14 @@ public class SocketImplCombinations {
     @org.junit.jupiter.api.Test
     public void testServerSocketAccept6() throws Exception {
         var socket = new Socket((SocketImpl) null) { };
-        assertTrue(getSocketImpl(socket) == null);
+        Assertions.assertTrue(getSocketImpl(socket) == null);
 
         SocketImpl serverImpl = new CustomSocketImpl(true);
         SocketImplFactory clientFactory = () -> new CustomSocketImpl(false);
         serverSocketAccept(serverImpl, socket, clientFactory, (ss, s) -> {
-            assertTrue(getSocketImpl(ss) == serverImpl);
+            Assertions.assertTrue(getSocketImpl(ss) == serverImpl);
             SocketImpl si = getSocketImpl(s);
-            assertTrue(si instanceof CustomSocketImpl);
+            Assertions.assertTrue(si instanceof CustomSocketImpl);
             checkFields(si);
         });
     }
@@ -472,13 +472,13 @@ public class SocketImplCombinations {
     public void testServerSocketAccept7a() throws IOException {
         var socket = new Socket();
         SocketImpl si = getSocketImpl(socket);
-        assertTrue(isSocksSocketImpl(si));
+        Assertions.assertTrue(isSocksSocketImpl(si));
         SocketImpl delegate = getDelegate(si);
-        assertTrue(isPlatformSocketImpl(delegate));
+        Assertions.assertTrue(isPlatformSocketImpl(delegate));
 
         SocketImpl serverImpl = new CustomSocketImpl(true);
         try (ServerSocket ss = serverSocketToAccept(serverImpl, socket)) {
-            expectThrows(IOException.class, ss::accept);
+            Assertions.assertThrows(IOException.class, ss::accept);
         } finally {
             socket.close();
         }
@@ -488,13 +488,13 @@ public class SocketImplCombinations {
     public void testServerSocketAccept7b() throws IOException {
         var socket = new Socket();
         SocketImpl si = getSocketImpl(socket);
-        assertTrue(isSocksSocketImpl(si));
+        Assertions.assertTrue(isSocksSocketImpl(si));
         SocketImpl delegate = getDelegate(si);
-        assertTrue(isPlatformSocketImpl(delegate));
+        Assertions.assertTrue(isPlatformSocketImpl(delegate));
 
         setServerSocketImplFactory(() -> new CustomSocketImpl(true));
         try (ServerSocket ss = serverSocketToAccept(socket)) {
-            expectThrows(IOException.class, ss::accept);
+            Assertions.assertThrows(IOException.class, ss::accept);
         } finally {
             setServerSocketImplFactory(null);
             socket.close();
@@ -509,13 +509,13 @@ public class SocketImplCombinations {
     public void testServerSocketAccept8() throws Exception {
         SocketImpl clientImpl = new CustomSocketImpl(false);
         Socket socket = new Socket(clientImpl) { };
-        assertTrue(getSocketImpl(socket) == clientImpl);
+        Assertions.assertTrue(getSocketImpl(socket) == clientImpl);
 
         SocketImpl serverImpl = new CustomSocketImpl(true);
         SocketImplFactory clientFactory = () -> new CustomSocketImpl(false);
         serverSocketAccept(serverImpl, socket, clientFactory, (ss, s) -> {
-            assertTrue(getSocketImpl(ss) == serverImpl);
-            assertTrue(getSocketImpl(s) == clientImpl);
+            Assertions.assertTrue(getSocketImpl(ss) == serverImpl);
+            Assertions.assertTrue(getSocketImpl(s) == clientImpl);
             checkFields(clientImpl);
         });
     }
@@ -781,7 +781,7 @@ public class SocketImplCombinations {
         InetAddress address = get(si, "address");
         int port = get(si, "port");
         int localport = get(si, "localport");
-        assertTrue(fd.valid() && address != null && port != 0 && localport != 0);
+        Assertions.assertTrue(fd.valid() && address != null && port != 0 && localport != 0);
     }
 
     /**

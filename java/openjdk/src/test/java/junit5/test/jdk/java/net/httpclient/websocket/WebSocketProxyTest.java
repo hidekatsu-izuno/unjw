@@ -36,6 +36,8 @@
  *         WebSocketProxyTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.Authenticator;
@@ -69,8 +71,6 @@ import javax.net.ssl.SSLContext;
 
 import static java.net.http.HttpClient.newBuilder;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.FileAssert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class WebSocketProxyTest {
@@ -269,7 +269,7 @@ public class WebSocketProxyTest {
                     .join();
 
             List<byte[]> a = actual.join();
-            assertEquals(ofBytes(a), ofBytes(expected), diagnose(a, expected));
+            ValueAssertions.assertValueEquals(ofBytes(a), ofBytes(expected), diagnose(a, expected));
         }
     }
 
@@ -361,11 +361,11 @@ public class WebSocketProxyTest {
 
             try {
                 var webSocket = cf.join();
-                fail("Expected exception not thrown");
+                Assertions.fail("Expected exception not thrown");
             } catch (CompletionException expected) {
                 WebSocketHandshakeException e = (WebSocketHandshakeException)expected.getCause();
                 HttpResponse<?> response = e.getResponse();
-                assertEquals(response.statusCode(), 407);
+                ValueAssertions.assertValueEquals(response.statusCode(), 407);
             }
         }
     }
@@ -397,7 +397,7 @@ public class WebSocketProxyTest {
 
             try {
                 var webSocket = cf.join();
-                fail("Expected exception not thrown");
+                Assertions.fail("Expected exception not thrown");
             } catch (CompletionException expected) {
                 System.out.println("caught expected exception:" + expected);
             }

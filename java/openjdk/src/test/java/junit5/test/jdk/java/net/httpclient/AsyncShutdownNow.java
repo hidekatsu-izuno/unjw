@@ -38,6 +38,8 @@
  */
 // -Djdk.internal.httpclient.debug=true
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -78,10 +80,6 @@ import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class AsyncShutdownNow implements HttpServerAdapters {
@@ -195,13 +193,13 @@ public class AsyncShutdownNow implements HttpServerAdapters {
                 responseCF = client.sendAsync(request, BodyHandlers.ofInputStream())
                         .thenApply((response) -> {
                             out.println(si + ":  Got response: " + response);
-                            assertEquals(response.statusCode(), 200);
+                            ValueAssertions.assertValueEquals(response.statusCode(), 200);
                             return response;
                         });
                 bodyCF = responseCF.thenApplyAsync(HttpResponse::body, readerService)
                         .thenApply(AsyncShutdownNow::readBody)
                         .thenApply((s) -> {
-                            assertEquals(s, MESSAGE);
+                            ValueAssertions.assertValueEquals(s, MESSAGE);
                             return s;
                         });
                 long sleep = RANDOM.nextLong(5);
@@ -234,7 +232,7 @@ public class AsyncShutdownNow implements HttpServerAdapters {
         }
         if (failed instanceof Exception ex) throw ex;
         if (failed instanceof Error e) throw e;
-        assertTrue(client.isTerminated());
+        Assertions.assertTrue(client.isTerminated());
         // ensure that all operations are eventually terminated
         CompletableFuture.allOf(bodies.toArray(new CompletableFuture<?>[0])).get();
     }
@@ -288,13 +286,13 @@ public class AsyncShutdownNow implements HttpServerAdapters {
                 responseCF = client.sendAsync(request, BodyHandlers.ofInputStream())
                         .thenApply((response) -> {
                             out.println(si + ":  Got response: " + response);
-                            assertEquals(response.statusCode(), 200);
+                            ValueAssertions.assertValueEquals(response.statusCode(), 200);
                             return response;
                         });
                 bodyCF = responseCF.thenApplyAsync(HttpResponse::body, readerService)
                         .thenApply(AsyncShutdownNow::readBody)
                         .thenApply((s) -> {
-                            assertEquals(s, MESSAGE);
+                            ValueAssertions.assertValueEquals(s, MESSAGE);
                             return s;
                         })
                         .thenApply((s) -> {
@@ -338,7 +336,7 @@ public class AsyncShutdownNow implements HttpServerAdapters {
         }
         if (failed instanceof Exception ex) throw ex;
         if (failed instanceof Error e) throw e;
-        assertTrue(client.isTerminated());
+        Assertions.assertTrue(client.isTerminated());
     }
 
     // -- Infrastructure

@@ -45,11 +45,6 @@
 
 package jdk.vm.ci.runtime.test;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertTrue;
 
 import java.io.DataInputStream;
 import java.lang.annotation.Annotation;
@@ -80,7 +75,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-import org.junit.Assert;
 
 
 import jdk.internal.vm.test.AnnotationTestInput;
@@ -122,9 +116,9 @@ public class TestResolvedJavaMethod extends MethodUniverse {
             String ms = m.toString();
             byte[] code = m.getCode();
             if (code == null) {
-                assertEquals(ms, m.getCodeSize(), 0);
+                org.junit.jupiter.api.Assertions.assertEquals(ms, m.getCodeSize(), 0);
             } else {
-                assertTrue(ms, code.length > 0);
+                org.junit.jupiter.api.Assertions.assertTrue(code.length > 0, ms);
             }
         }
     }
@@ -135,19 +129,19 @@ public class TestResolvedJavaMethod extends MethodUniverse {
     @org.junit.jupiter.api.Test
     public void getCodeSizeTest() {
         ResolvedJavaType unlinkedType = metaAccess.lookupJavaType(UnlinkedType.class);
-        assertTrue(!unlinkedType.isLinked());
+        org.junit.jupiter.api.Assertions.assertTrue(!unlinkedType.isLinked());
         for (ResolvedJavaMethod m : addExecutables(joinValues(methods, constructors), unlinkedType, false)) {
             int codeSize = m.getCodeSize();
             String ms = m.toString();
             if (m.isAbstract() || m.isNative()) {
-                assertEquals(ms, codeSize, 0);
+                org.junit.jupiter.api.Assertions.assertEquals(ms, codeSize, 0);
             } else if (!m.getDeclaringClass().isLinked()) {
-                assertEquals(ms, -1, codeSize);
+                org.junit.jupiter.api.Assertions.assertEquals(-1, codeSize, ms);
             } else {
-                assertTrue(ms, codeSize > 0);
+                org.junit.jupiter.api.Assertions.assertTrue(codeSize > 0, ms);
             }
         }
-        assertTrue(!unlinkedType.isLinked());
+        org.junit.jupiter.api.Assertions.assertTrue(!unlinkedType.isLinked());
     }
 
     @org.junit.jupiter.api.Test
@@ -157,7 +151,7 @@ public class TestResolvedJavaMethod extends MethodUniverse {
             for (ResolvedJavaMethod that : executables) {
                 boolean expect = m == that;
                 boolean actual = m.equals(that);
-                assertEquals(expect, actual);
+                org.junit.jupiter.api.Assertions.assertEquals(expect, actual);
             }
         }
     }
@@ -168,7 +162,7 @@ public class TestResolvedJavaMethod extends MethodUniverse {
             ResolvedJavaMethod m = e.getValue();
             int expected = e.getKey().getModifiers();
             int actual = m.getModifiers();
-            assertEquals(String.format("%s: 0x%x != 0x%x", m, expected, actual), expected, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expected, actual, String.format("%s: 0x%x != 0x%x", m, expected, actual));
         }
     }
 
@@ -180,7 +174,7 @@ public class TestResolvedJavaMethod extends MethodUniverse {
         for (Map.Entry<Executable, ResolvedJavaMethod> e : join(methods, constructors).entrySet()) {
             // Class initializers are hidden from reflection
             ResolvedJavaMethod m = e.getValue();
-            assertFalse(m.isClassInitializer());
+            org.junit.jupiter.api.Assertions.assertFalse(m.isClassInitializer());
         }
     }
 
@@ -188,11 +182,11 @@ public class TestResolvedJavaMethod extends MethodUniverse {
     public void isConstructorTest() {
         for (Map.Entry<Method, ResolvedJavaMethod> e : methods.entrySet()) {
             ResolvedJavaMethod m = e.getValue();
-            assertFalse(m.isConstructor());
+            org.junit.jupiter.api.Assertions.assertFalse(m.isConstructor());
         }
         for (Map.Entry<Constructor<?>, ResolvedJavaMethod> e : constructors.entrySet()) {
             ResolvedJavaMethod m = e.getValue();
-            assertTrue(m.isConstructor());
+            org.junit.jupiter.api.Assertions.assertTrue(m.isConstructor());
         }
     }
 
@@ -200,7 +194,7 @@ public class TestResolvedJavaMethod extends MethodUniverse {
     public void isSyntheticTest() {
         for (Map.Entry<Executable, ResolvedJavaMethod> e : join(methods, constructors).entrySet()) {
             ResolvedJavaMethod m = e.getValue();
-            assertEquals(e.getKey().isSynthetic(), m.isSynthetic());
+            org.junit.jupiter.api.Assertions.assertEquals(e.getKey().isSynthetic(), m.isSynthetic());
         }
     }
 
@@ -208,11 +202,11 @@ public class TestResolvedJavaMethod extends MethodUniverse {
     public void isBridgeTest() {
         for (Map.Entry<Method, ResolvedJavaMethod> e : methods.entrySet()) {
             ResolvedJavaMethod m = e.getValue();
-            assertEquals(e.getKey().isBridge(), m.isBridge());
+            org.junit.jupiter.api.Assertions.assertEquals(e.getKey().isBridge(), m.isBridge());
         }
         for (Map.Entry<Constructor<?>, ResolvedJavaMethod> e : constructors.entrySet()) {
             ResolvedJavaMethod m = e.getValue();
-            assertEquals(false, m.isBridge());
+            org.junit.jupiter.api.Assertions.assertEquals(false, m.isBridge());
         }
     }
 
@@ -220,7 +214,7 @@ public class TestResolvedJavaMethod extends MethodUniverse {
     public void isVarArgsTest() {
         for (Map.Entry<Executable, ResolvedJavaMethod> e : join(methods, constructors).entrySet()) {
             ResolvedJavaMethod m = e.getValue();
-            assertEquals(e.getKey().isVarArgs(), m.isVarArgs());
+            org.junit.jupiter.api.Assertions.assertEquals(e.getKey().isVarArgs(), m.isVarArgs());
         }
     }
 
@@ -228,7 +222,7 @@ public class TestResolvedJavaMethod extends MethodUniverse {
     public void isSynchronizedTest() {
         for (Map.Entry<Executable, ResolvedJavaMethod> e : join(methods, constructors).entrySet()) {
             ResolvedJavaMethod m = e.getValue();
-            assertEquals(Modifier.isSynchronized(e.getKey().getModifiers()), m.isSynchronized());
+            org.junit.jupiter.api.Assertions.assertEquals(Modifier.isSynchronized(e.getKey().getModifiers()), m.isSynchronized());
         }
     }
 
@@ -236,13 +230,13 @@ public class TestResolvedJavaMethod extends MethodUniverse {
     public void canBeStaticallyBoundTest() {
         for (Map.Entry<Method, ResolvedJavaMethod> e : methods.entrySet()) {
             ResolvedJavaMethod m = e.getValue();
-            assertEquals(m.canBeStaticallyBound(), canBeStaticallyBound(e.getKey()));
+            org.junit.jupiter.api.Assertions.assertEquals(m.canBeStaticallyBound(), canBeStaticallyBound(e.getKey()));
         }
         for (Map.Entry<Constructor<?>, ResolvedJavaMethod> e : constructors.entrySet()) {
             ResolvedJavaMethod m = e.getValue();
             boolean expect = m.canBeStaticallyBound();
             boolean actual = canBeStaticallyBound(e.getKey());
-            assertEquals(m.toString(), expect, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expect, actual, m.toString());
         }
     }
 
@@ -273,8 +267,8 @@ public class TestResolvedJavaMethod extends MethodUniverse {
     public void getExceptionHandlersTest() throws NoSuchMethodException {
         ResolvedJavaMethod method = metaAccess.lookupJavaMethod(getClass().getDeclaredMethod("methodWithExceptionHandlers", String.class, Object.class));
         ExceptionHandler[] handlers = method.getExceptionHandlers();
-        assertNotNull(handlers);
-        assertEquals(handlers.length, 3);
+        org.junit.jupiter.api.Assertions.assertNotNull(handlers);
+        org.junit.jupiter.api.Assertions.assertEquals(handlers.length, 3);
         handlers[0].getCatchType().equals(metaAccess.lookupJavaType(IndexOutOfBoundsException.class));
         handlers[1].getCatchType().equals(metaAccess.lookupJavaType(NullPointerException.class));
         handlers[2].getCatchType().equals(metaAccess.lookupJavaType(RuntimeException.class));
@@ -288,13 +282,13 @@ public class TestResolvedJavaMethod extends MethodUniverse {
     public void asStackTraceElementTest() throws NoSuchMethodException {
         try {
             nullPointerExceptionOnFirstLine(null, "ignored");
-            Assert.fail("should not reach here");
+            org.junit.jupiter.api.Assertions.fail("should not reach here");
         } catch (NullPointerException e) {
             StackTraceElement expected = e.getStackTrace()[0];
             ResolvedJavaMethod method = metaAccess.lookupJavaMethod(getClass().getDeclaredMethod("nullPointerExceptionOnFirstLine", Object.class, String.class));
             StackTraceElement actual = method.asStackTraceElement(0);
             // JVMCI StackTraceElements omit the class loader and module info
-            assertEquals(expected.toString(), actual.toString());
+            org.junit.jupiter.api.Assertions.assertEquals(expected.toString(), actual.toString());
         }
     }
 
@@ -303,7 +297,7 @@ public class TestResolvedJavaMethod extends MethodUniverse {
         for (Map.Entry<Executable, ResolvedJavaMethod> e : join(methods, constructors).entrySet()) {
             ResolvedJavaMethod m = e.getValue();
             ConstantPool cp = m.getConstantPool();
-            assertTrue(cp.length() > 0);
+            org.junit.jupiter.api.Assertions.assertTrue(cp.length() > 0);
         }
     }
 
@@ -312,17 +306,17 @@ public class TestResolvedJavaMethod extends MethodUniverse {
         for (Map.Entry<Method, ResolvedJavaMethod> e : methods.entrySet()) {
             java.lang.reflect.Parameter[] expected = e.getKey().getParameters();
             Parameter[] actual = e.getValue().getParameters();
-            assertEquals(actual.length, expected.length);
+            org.junit.jupiter.api.Assertions.assertEquals(actual.length, expected.length);
             for (int i = 0; i < actual.length; i++) {
                 java.lang.reflect.Parameter exp = expected[i];
                 Parameter act = actual[i];
-                assertEquals(exp.getName(), act.getName());
-                assertEquals(exp.isNamePresent(), act.isNamePresent());
-                assertEquals(exp.getModifiers(), act.getModifiers());
-                assertArrayEquals(exp.getAnnotations(), act.getAnnotations());
-                assertEquals(exp.getType().getName(), act.getType().toClassName());
-                assertEquals(exp.getParameterizedType(), act.getParameterizedType());
-                assertEquals(metaAccess.lookupJavaMethod(exp.getDeclaringExecutable()), act.getDeclaringMethod());
+                org.junit.jupiter.api.Assertions.assertEquals(exp.getName(), act.getName());
+                org.junit.jupiter.api.Assertions.assertEquals(exp.isNamePresent(), act.isNamePresent());
+                org.junit.jupiter.api.Assertions.assertEquals(exp.getModifiers(), act.getModifiers());
+                org.junit.jupiter.api.Assertions.assertArrayEquals(exp.getAnnotations(), act.getAnnotations());
+                org.junit.jupiter.api.Assertions.assertEquals(exp.getType().getName(), act.getType().toClassName());
+                org.junit.jupiter.api.Assertions.assertEquals(exp.getParameterizedType(), act.getParameterizedType());
+                org.junit.jupiter.api.Assertions.assertEquals(metaAccess.lookupJavaMethod(exp.getDeclaringExecutable()), act.getDeclaringMethod());
             }
         }
     }
@@ -338,8 +332,8 @@ public class TestResolvedJavaMethod extends MethodUniverse {
     public void getAnnotationTest() throws NoSuchMethodException {
         ResolvedJavaMethod method = metaAccess.lookupJavaMethod(getClass().getDeclaredMethod("getAnnotationTest"));
         TestAnnotation annotation = method.getAnnotation(TestAnnotation.class);
-        assertNotNull(annotation);
-        assertEquals(1000L, annotation.value());
+        org.junit.jupiter.api.Assertions.assertNotNull(annotation);
+        org.junit.jupiter.api.Assertions.assertEquals(1000L, annotation.value());
     }
 
     @org.junit.jupiter.api.Test
@@ -347,8 +341,8 @@ public class TestResolvedJavaMethod extends MethodUniverse {
     public void getAnnotationsTest() throws NoSuchMethodException {
         ResolvedJavaMethod method = metaAccess.lookupJavaMethod(getClass().getDeclaredMethod("getAnnotationsTest"));
         Annotation[] annotations = method.getAnnotations();
-        assertNotNull(annotations);
-        assertEquals(2, annotations.length);
+        org.junit.jupiter.api.Assertions.assertNotNull(annotations);
+        org.junit.jupiter.api.Assertions.assertEquals(2, annotations.length);
         TestAnnotation annotation = null;
         for (Annotation a : annotations) {
             if (a instanceof TestAnnotation) {
@@ -356,8 +350,8 @@ public class TestResolvedJavaMethod extends MethodUniverse {
                 break;
             }
         }
-        assertNotNull(annotation);
-        assertEquals(1000L, annotation.value());
+        org.junit.jupiter.api.Assertions.assertNotNull(annotation);
+        org.junit.jupiter.api.Assertions.assertEquals(1000L, annotation.value());
     }
 
     @Retention(RetentionPolicy.RUNTIME)
@@ -376,29 +370,29 @@ public class TestResolvedJavaMethod extends MethodUniverse {
     public void getParameterAnnotationsTest() throws NoSuchMethodException {
         ResolvedJavaMethod method = metaAccess.lookupJavaMethod(getClass().getDeclaredMethod("methodWithAnnotatedParameters", HashMap.class, Class.class));
         Annotation[][] annotations = method.getParameterAnnotations();
-        assertEquals(2, annotations.length);
-        assertEquals(1, annotations[0].length);
-        assertEquals(NonNull.class, annotations[0][0].annotationType());
-        assertEquals(2, annotations[1].length);
-        assertEquals(Special.class, annotations[1][0].annotationType());
-        assertEquals(NonNull.class, annotations[1][1].annotationType());
+        org.junit.jupiter.api.Assertions.assertEquals(2, annotations.length);
+        org.junit.jupiter.api.Assertions.assertEquals(1, annotations[0].length);
+        org.junit.jupiter.api.Assertions.assertEquals(NonNull.class, annotations[0][0].annotationType());
+        org.junit.jupiter.api.Assertions.assertEquals(2, annotations[1].length);
+        org.junit.jupiter.api.Assertions.assertEquals(Special.class, annotations[1][0].annotationType());
+        org.junit.jupiter.api.Assertions.assertEquals(NonNull.class, annotations[1][1].annotationType());
     }
 
     @org.junit.jupiter.api.Test
     public void getGenericParameterTypesTest() throws NoSuchMethodException {
         ResolvedJavaMethod method = metaAccess.lookupJavaMethod(getClass().getDeclaredMethod("methodWithAnnotatedParameters", HashMap.class, Class.class));
         Type[] genericParameterTypes = method.getGenericParameterTypes();
-        assertEquals(2, genericParameterTypes.length);
-        assertEquals("java.util.HashMap<java.lang.String, java.lang.String>", genericParameterTypes[0].toString());
-        assertEquals("java.lang.Class<? extends java.lang.annotation.Annotation>", genericParameterTypes[1].toString());
+        org.junit.jupiter.api.Assertions.assertEquals(2, genericParameterTypes.length);
+        org.junit.jupiter.api.Assertions.assertEquals("java.util.HashMap<java.lang.String, java.lang.String>", genericParameterTypes[0].toString());
+        org.junit.jupiter.api.Assertions.assertEquals("java.lang.Class<? extends java.lang.annotation.Annotation>", genericParameterTypes[1].toString());
     }
 
     @org.junit.jupiter.api.Test
     public void getMaxLocalsTest() throws NoSuchMethodException {
         ResolvedJavaMethod method1 = metaAccess.lookupJavaMethod(getClass().getDeclaredMethod("methodWithAnnotatedParameters", HashMap.class, Class.class));
         ResolvedJavaMethod method2 = metaAccess.lookupJavaMethod(getClass().getDeclaredMethod("nullPointerExceptionOnFirstLine", Object.class, String.class));
-        assertEquals(0, method1.getMaxLocals());
-        assertEquals(2, method2.getMaxLocals());
+        org.junit.jupiter.api.Assertions.assertEquals(0, method1.getMaxLocals());
+        org.junit.jupiter.api.Assertions.assertEquals(2, method2.getMaxLocals());
 
     }
 
@@ -406,22 +400,22 @@ public class TestResolvedJavaMethod extends MethodUniverse {
     public void getMaxStackSizeTest() throws NoSuchMethodException {
         ResolvedJavaMethod method1 = metaAccess.lookupJavaMethod(getClass().getDeclaredMethod("methodWithAnnotatedParameters", HashMap.class, Class.class));
         ResolvedJavaMethod method2 = metaAccess.lookupJavaMethod(getClass().getDeclaredMethod("nullPointerExceptionOnFirstLine", Object.class, String.class));
-        assertEquals(0, method1.getMaxStackSize());
+        org.junit.jupiter.api.Assertions.assertEquals(0, method1.getMaxStackSize());
         // some versions of javac produce bytecode with a stacksize of 2 for this method
         // JSR 292 also sometimes need one more stack slot
         int method2StackSize = method2.getMaxStackSize();
-        assertTrue(2 <= method2StackSize && method2StackSize <= 4);
+        org.junit.jupiter.api.Assertions.assertTrue(2 <= method2StackSize && method2StackSize <= 4);
     }
 
     @org.junit.jupiter.api.Test
     public void isDefaultTest() {
         for (Map.Entry<Method, ResolvedJavaMethod> e : methods.entrySet()) {
             ResolvedJavaMethod m = e.getValue();
-            assertEquals(e.getKey().isDefault(), m.isDefault());
+            org.junit.jupiter.api.Assertions.assertEquals(e.getKey().isDefault(), m.isDefault());
         }
         for (Map.Entry<Constructor<?>, ResolvedJavaMethod> e : constructors.entrySet()) {
             ResolvedJavaMethod m = e.getValue();
-            assertFalse(m.isDefault());
+            org.junit.jupiter.api.Assertions.assertFalse(m.isDefault());
         }
     }
 
@@ -430,11 +424,11 @@ public class TestResolvedJavaMethod extends MethodUniverse {
         for (Map.Entry<Method, ResolvedJavaMethod> e : methods.entrySet()) {
             ResolvedJavaMethod m = e.getValue();
             boolean expectedDeclared = Arrays.stream(m.getDeclaringClass().getDeclaredMethods()).anyMatch(i -> i.equals(m));
-            assertEquals(expectedDeclared, m.isDeclared());
+            org.junit.jupiter.api.Assertions.assertEquals(expectedDeclared, m.isDeclared());
         }
         for (Map.Entry<Constructor<?>, ResolvedJavaMethod> e : constructors.entrySet()) {
             ResolvedJavaMethod m = e.getValue();
-            assertFalse(m.isDeclared());
+            org.junit.jupiter.api.Assertions.assertFalse(m.isDeclared());
         }
     }
 
@@ -442,11 +436,11 @@ public class TestResolvedJavaMethod extends MethodUniverse {
     public void hasReceiverTest() {
         for (Map.Entry<Method, ResolvedJavaMethod> e : methods.entrySet()) {
             ResolvedJavaMethod m = e.getValue();
-            assertTrue(m.hasReceiver() != Modifier.isStatic(e.getKey().getModifiers()));
+            org.junit.jupiter.api.Assertions.assertTrue(m.hasReceiver() != Modifier.isStatic(e.getKey().getModifiers()));
         }
         for (Map.Entry<Constructor<?>, ResolvedJavaMethod> e : constructors.entrySet()) {
             ResolvedJavaMethod m = e.getValue();
-            assertTrue(m.hasReceiver());
+            org.junit.jupiter.api.Assertions.assertTrue(m.hasReceiver());
         }
     }
 
@@ -459,30 +453,30 @@ public class TestResolvedJavaMethod extends MethodUniverse {
     @org.junit.jupiter.api.Test
     public void hasBytecodesTest() {
         ResolvedJavaType unlinkedType = metaAccess.lookupJavaType(UnlinkedType.class);
-        assertTrue(!unlinkedType.isLinked());
+        org.junit.jupiter.api.Assertions.assertTrue(!unlinkedType.isLinked());
         for (ResolvedJavaMethod m : addExecutables(joinValues(methods, constructors), unlinkedType, false)) {
             boolean expect = m.getDeclaringClass().isLinked() && m.isConcrete() && !m.isNative();
             boolean actual = m.hasBytecodes();
-            assertEquals(m.toString(), expect, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expect, actual, m.toString());
         }
-        assertTrue(!unlinkedType.isLinked());
+        org.junit.jupiter.api.Assertions.assertTrue(!unlinkedType.isLinked());
     }
 
     @org.junit.jupiter.api.Test
     public void isJavaLangObjectInitTest() throws NoSuchMethodException {
         ResolvedJavaMethod method = metaAccess.lookupJavaMethod(Object.class.getConstructor());
-        assertTrue(method.isJavaLangObjectInit());
+        org.junit.jupiter.api.Assertions.assertTrue(method.isJavaLangObjectInit());
         for (Map.Entry<Method, ResolvedJavaMethod> e : methods.entrySet()) {
             ResolvedJavaMethod m = e.getValue();
-            assertFalse(m.isJavaLangObjectInit());
+            org.junit.jupiter.api.Assertions.assertFalse(m.isJavaLangObjectInit());
         }
         for (Map.Entry<Constructor<?>, ResolvedJavaMethod> e : constructors.entrySet()) {
             ResolvedJavaMethod m = e.getValue();
             Constructor<?> key = e.getKey();
             if (key.getDeclaringClass() == Object.class && key.getParameters().length == 0) {
-                assertTrue(m.isJavaLangObjectInit());
+                org.junit.jupiter.api.Assertions.assertTrue(m.isJavaLangObjectInit());
             } else {
-                assertFalse(m.isJavaLangObjectInit());
+                org.junit.jupiter.api.Assertions.assertFalse(m.isJavaLangObjectInit());
             }
         }
     }
@@ -497,12 +491,12 @@ public class TestResolvedJavaMethod extends MethodUniverse {
             Method key = e.getKey();
             boolean expect = key.isAnnotationPresent(scopedAnnotationClass);
             boolean actual = m.isScoped();
-            assertEquals(m.toString(), expect, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expect, actual, m.toString());
             if (expect) {
                 scopedMethodFound = true;
             }
         }
-        assertTrue("At least one scoped method must be present", scopedMethodFound);
+        org.junit.jupiter.api.Assertions.assertTrue(scopedMethodFound, "At least one scoped method must be present");
     }
 
     abstract static class UnlinkedType {
@@ -520,7 +514,7 @@ public class TestResolvedJavaMethod extends MethodUniverse {
     @org.junit.jupiter.api.Test
     public void testVirtualMethodTableAccess() {
         ResolvedJavaType unlinkedType = metaAccess.lookupJavaType(UnlinkedType.class);
-        assertTrue(!unlinkedType.isLinked());
+        org.junit.jupiter.api.Assertions.assertTrue(!unlinkedType.isLinked());
         for (Class<?> c : classes) {
             if (c.isInterface()) {
                 for (Method m : c.getDeclaredMethods()) {
@@ -537,7 +531,7 @@ public class TestResolvedJavaMethod extends MethodUniverse {
             for (Method m : c.getMethods()) {
                 ResolvedJavaMethod method = metaAccess.lookupJavaMethod(m);
                 if (!method.isStatic() && !method.isFinal() && !method.getDeclaringClass().isLeaf() && !method.getDeclaringClass().isInterface()) {
-                    assertTrue(method + " not available in " + receiverType, method.isInVirtualMethodTable(receiverType));
+                    org.junit.jupiter.api.Assertions.assertTrue(method.isInVirtualMethodTable(receiverType), method + " not available in " + receiverType);
                 }
             }
         }
@@ -594,7 +588,7 @@ public class TestResolvedJavaMethod extends MethodUniverse {
             TestResolvedJavaType.getAnnotationDataTest(AnnotationTestInput.class.getDeclaredMethod("missingNestedAnnotation"));
             throw new AssertionError("expected " + NoClassDefFoundError.class.getName());
         } catch (NoClassDefFoundError e) {
-            Assert.assertEquals("jdk/internal/vm/test/AnnotationTestInput$Missing", e.getMessage());
+            org.junit.jupiter.api.Assertions.assertEquals("jdk/internal/vm/test/AnnotationTestInput$Missing", e.getMessage());
         }
         TestResolvedJavaType.getAnnotationDataTest(AnnotationTestInput.class.getDeclaredMethod("missingTypeOfClassMember"));
         TestResolvedJavaType.getAnnotationDataTest(AnnotationTestInput.class.getDeclaredMethod("missingMember"));
@@ -612,12 +606,12 @@ public class TestResolvedJavaMethod extends MethodUniverse {
         ResolvedJavaType numbersDEType = metaAccess.lookupJavaType(NumbersDE.class);
 
         // Ensure NumbersDE is not initialized before Annotation2 is requested
-        Assert.assertFalse(numbersDEType.isInitialized());
-        Assert.assertEquals(2, m.getAnnotationData(a1, a3).size());
+        org.junit.jupiter.api.Assertions.assertFalse(numbersDEType.isInitialized());
+        org.junit.jupiter.api.Assertions.assertEquals(2, m.getAnnotationData(a1, a3).size());
 
         // Ensure NumbersDE is initialized after Annotation2 is requested
-        Assert.assertNotNull(m.getAnnotationData(a2));
-        Assert.assertTrue(numbersDEType.isInitialized());
+        org.junit.jupiter.api.Assertions.assertNotNull(m.getAnnotationData(a2));
+        org.junit.jupiter.api.Assertions.assertTrue(numbersDEType.isInitialized());
     }
 
     private static ClassModel readClassfile(Class<?> c) throws Exception {
@@ -763,7 +757,7 @@ public class TestResolvedJavaMethod extends MethodUniverse {
             }
         }
 
-        Assert.assertTrue(processedMethodWithManyArgs[0]);
+        org.junit.jupiter.api.Assertions.assertTrue(processedMethodWithManyArgs[0]);
     }
 
     @org.junit.jupiter.api.Test
@@ -828,9 +822,9 @@ public class TestResolvedJavaMethod extends MethodUniverse {
                 continue;
             }
             if (findTestMethod(m) == null) {
-                assertTrue("test missing for " + m, known.contains(m.getName()));
+                org.junit.jupiter.api.Assertions.assertTrue(known.contains(m.getName()), "test missing for " + m);
             } else {
-                assertFalse("test should be removed from untestedApiMethods" + m, known.contains(m.getName()));
+                org.junit.jupiter.api.Assertions.assertFalse(known.contains(m.getName()), "test should be removed from untestedApiMethods" + m);
             }
         }
     }

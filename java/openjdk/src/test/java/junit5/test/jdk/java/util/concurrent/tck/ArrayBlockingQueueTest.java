@@ -33,6 +33,8 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 import java.util.ArrayList;
@@ -49,40 +51,35 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.ThreadLocalRandom;
 
-import junit.framework.Test;
 
 public class ArrayBlockingQueueTest extends JSR166TestCase {
 
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
 
-    public static Test suite() {
-        class Implementation implements CollectionImplementation {
-            public Class<?> klazz() { return ArrayBlockingQueue.class; }
-            public Collection emptyCollection() {
-                boolean fair = randomBoolean();
-                return populatedQueue(0, SIZE, 2 * SIZE, fair);
-            }
-            public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
-            public boolean isConcurrent() { return true; }
-            public boolean permitsNulls() { return false; }
+    static class Implementation implements CollectionImplementation {
+        public Class<?> klazz() { return ArrayBlockingQueue.class; }
+        public Collection emptyCollection() {
+            boolean fair = randomBoolean();
+            return populatedQueue(0, SIZE, 2 * SIZE, fair);
         }
-
-        return newTestSuite(
-            ArrayBlockingQueueTest.class,
-            new Fair().testSuite(),
-            new NonFair().testSuite(),
-            CollectionTest.testSuite(new Implementation()));
+        public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
+        public boolean isConcurrent() { return true; }
+        public boolean permitsNulls() { return false; }
     }
 
-    public static class Fair extends BlockingQueueTest {
+    @org.junit.jupiter.api.Nested
+    class ImplementationContract extends Collection8Test {
+        ImplementationContract() { super(new Implementation()); }
+    }
+
+    @org.junit.jupiter.api.Nested
+    class Fair extends BlockingQueueTest {
         protected BlockingQueue<Item> emptyCollection() {
             return populatedQueue(0, SIZE, 2 * SIZE, true);
         }
     }
 
-    public static class NonFair extends BlockingQueueTest {
+    @org.junit.jupiter.api.Nested
+    class NonFair extends BlockingQueueTest {
         protected BlockingQueue<Item> emptyCollection() {
             return populatedQueue(0, SIZE, 2 * SIZE, false);
         }
@@ -845,7 +842,7 @@ public class ArrayBlockingQueueTest extends JSR166TestCase {
         q.add(two);
         q.add(three);
 
-        assertEquals("queue should be full", 0, q.remainingCapacity());
+        assertEquals(0, q.remainingCapacity(), "queue should be full");
 
         int k = 0;
         for (Iterator<? extends Item> it = q.iterator(); it.hasNext();) {

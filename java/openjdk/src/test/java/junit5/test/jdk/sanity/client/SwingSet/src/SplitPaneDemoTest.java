@@ -45,7 +45,6 @@ import org.netbeans.jemmy.util.LookAndFeel;
 
 
 
-import static org.testng.AssertJUnit.*;
 
 /*
  * @test
@@ -122,18 +121,15 @@ public class SplitPaneDemoTest {
         }
 
         splitPane.moveDivider(0.0);
-        assertEquals("Move Minimum, dividerLocation is at minimumDividerLocation",
-                splitPane.getMinimumDividerLocation(), splitPane.getDividerLocation());
+        org.junit.jupiter.api.Assertions.assertEquals(splitPane.getMinimumDividerLocation(), splitPane.getDividerLocation(), "Move Minimum, dividerLocation is at minimumDividerLocation");
 
         // use getMaximumDividerLocation() to move divider to here because using proportion 1.0 does not work
         splitPane.moveDivider(1.0);
 
-        assertEquals("Move Maximum, dividerLocation is at maximumDividerLocation",
-                splitPane.getMaximumDividerLocation(), splitPane.getDividerLocation());
+        org.junit.jupiter.api.Assertions.assertEquals(splitPane.getMaximumDividerLocation(), splitPane.getDividerLocation(), "Move Maximum, dividerLocation is at maximumDividerLocation");
 
         splitPane.moveDivider(0.5);
-        assertEquals("Move Middle, dividerLocation is at the artithmetic average of minimum and maximum DividerLocations",
-                (splitPane.getMaximumDividerLocation() + splitPane.getMinimumDividerLocation()) / 2, splitPane.getDividerLocation());
+        org.junit.jupiter.api.Assertions.assertEquals((splitPane.getMaximumDividerLocation() + splitPane.getMinimumDividerLocation()) / 2, splitPane.getDividerLocation(), "Move Middle, dividerLocation is at the artithmetic average of minimum and maximum DividerLocations");
     }
 
     private void waitDividerSize(JSplitPaneOperator splitPane, int size) {

@@ -33,10 +33,10 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.concurrent.atomic.AtomicReferenceFieldUpdater;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 public class AtomicReferenceFieldUpdaterTest extends JSR166TestCase {
     volatile Item x = null;
@@ -46,12 +46,6 @@ public class AtomicReferenceFieldUpdaterTest extends JSR166TestCase {
     Item w;
     volatile int i;
 
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-    public static Test suite() {
-        return new TestSuite(AtomicReferenceFieldUpdaterTest.class);
-    }
 
     static AtomicReferenceFieldUpdater<AtomicReferenceFieldUpdaterTest, Item> updaterFor(String fieldName) {
         return AtomicReferenceFieldUpdater.newUpdater

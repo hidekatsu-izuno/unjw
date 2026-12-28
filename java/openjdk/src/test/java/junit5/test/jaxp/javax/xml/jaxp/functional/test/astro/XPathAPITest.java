@@ -22,11 +22,11 @@
  */
 package test.astro;
 
+import openjdk.ValueAssertions;
 import static javax.xml.XMLConstants.W3C_XML_SCHEMA_NS_URI;
 import static javax.xml.xpath.XPathConstants.DOM_OBJECT_MODEL;
 import static javax.xml.xpath.XPathConstants.NODESET;
 import static jaxp.library.JAXPTestUtilities.filenameToURL;
-import static org.testng.Assert.assertEquals;
 import static test.astro.AstroConstants.ASTROCAT;
 import static test.astro.AstroConstants.JAXP_SCHEMA_LANGUAGE;
 import static test.astro.AstroConstants.JAXP_SCHEMA_SOURCE;
@@ -98,7 +98,7 @@ public class XPathAPITest {
     @org.junit.jupiter.params.provider.MethodSource("getNodeListEvaluator")
     public void testEvaluateNodeList(XPathEvaluator evaluator) throws Exception {
         NodeList o = (NodeList) evaluator.evaluate(STARDB_STAR);
-        assertEquals(o.getLength(), 10);
+        ValueAssertions.assertValueEquals(o.getLength(), 10);
     }
 
     
@@ -115,14 +115,14 @@ public class XPathAPITest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getStringEvaluator")
     public void testEvaluateString(XPathEvaluator evaluator) throws Exception {
-        assertEquals(evaluator.evaluate(STARDB_STAR_3_CONSTELLATION), "Psc");
+        ValueAssertions.assertValueEquals(evaluator.evaluate(STARDB_STAR_3_CONSTELLATION), "Psc");
     }
 
     @org.junit.jupiter.api.Test
     public void testXPathVariableResolver() throws Exception {
         XPath xpath = getXPath();
         xpath.setXPathVariableResolver(new MyXPathVariableResolver());
-        assertEquals(xpath.evaluate("//astro:stardb/astro:star[astro:hr=$id]/astro:constellation", doc.getDocumentElement()), "Peg");
+        ValueAssertions.assertValueEquals(xpath.evaluate("//astro:stardb/astro:star[astro:hr=$id]/astro:constellation", doc.getDocumentElement()), "Peg");
 
     }
 

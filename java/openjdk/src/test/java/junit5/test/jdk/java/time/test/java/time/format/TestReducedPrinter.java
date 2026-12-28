@@ -59,9 +59,9 @@
  */
 package test.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.YEAR;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -96,7 +96,7 @@ public class TestReducedPrinter extends AbstractTestPrinterParser {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_print_emptyCalendrical() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             getFormatter0(YEAR, 2, 2010).formatTo(EMPTY_DTA, buf);
         });
     }
@@ -106,7 +106,7 @@ public class TestReducedPrinter extends AbstractTestPrinterParser {
     public void test_print_append() throws Exception {
         buf.append("EXISTING");
         getFormatter0(YEAR, 2, 2010).formatTo(LocalDate.of(2012, 1, 1), buf);
-        assertEquals(buf.toString(), "EXISTING12");
+        ValueAssertions.assertValueEquals(buf.toString(), "EXISTING12");
     }
 
     //-----------------------------------------------------------------------
@@ -185,12 +185,12 @@ public class TestReducedPrinter extends AbstractTestPrinterParser {
         try {
             getFormatter0(YEAR, minWidth, maxWidth, baseValue).formatTo(new MockFieldValue(YEAR, value), buf);
             if (result == null) {
-                fail("Expected exception");
+                Assertions.fail("Expected exception");
             }
-            assertEquals(buf.toString(), result);
+            ValueAssertions.assertValueEquals(buf.toString(), result);
         } catch (DateTimeException ex) {
             if (result == null || value < 0) {
-                assertEquals(ex.getMessage().contains(YEAR.toString()), true);
+                ValueAssertions.assertValueEquals(ex.getMessage().contains(YEAR.toString()), true);
             } else {
                 throw ex;
             }
@@ -203,12 +203,12 @@ public class TestReducedPrinter extends AbstractTestPrinterParser {
         try {
             getFormatterBaseDate(YEAR, minWidth, maxWidth, baseValue).formatTo(new MockFieldValue(YEAR, value), buf);
             if (result == null) {
-                fail("Expected exception");
+                Assertions.fail("Expected exception");
             }
-            assertEquals(buf.toString(), result);
+            ValueAssertions.assertValueEquals(buf.toString(), result);
         } catch (DateTimeException ex) {
             if (result == null || value < 0) {
-                assertEquals(ex.getMessage().contains(YEAR.toString()), true);
+                ValueAssertions.assertValueEquals(ex.getMessage().contains(YEAR.toString()), true);
             } else {
                 throw ex;
             }
@@ -221,17 +221,17 @@ public class TestReducedPrinter extends AbstractTestPrinterParser {
         // ISO 2021 is Minguo 110
         DateTimeFormatter f = getFormatterBaseDate(YEAR, 2, 2, 2021);
         MinguoDate date = MinguoDate.of(109, 6, 30);
-        assertEquals(f.format(date), "09");
+        ValueAssertions.assertValueEquals(f.format(date), "09");
         date = MinguoDate.of(110, 6, 30);
-        assertEquals(f.format(date), "10");
+        ValueAssertions.assertValueEquals(f.format(date), "10");
         date = MinguoDate.of(199, 6, 30);
-        assertEquals(f.format(date), "99");
+        ValueAssertions.assertValueEquals(f.format(date), "99");
         date = MinguoDate.of(200, 6, 30);
-        assertEquals(f.format(date), "00");
+        ValueAssertions.assertValueEquals(f.format(date), "00");
         date = MinguoDate.of(209, 6, 30);
-        assertEquals(f.format(date), "09");
+        ValueAssertions.assertValueEquals(f.format(date), "09");
         date = MinguoDate.of(210, 6, 30);
-        assertEquals(f.format(date), "10");
+        ValueAssertions.assertValueEquals(f.format(date), "10");
     }
 
     @org.junit.jupiter.api.Test
@@ -239,23 +239,23 @@ public class TestReducedPrinter extends AbstractTestPrinterParser {
         // ISO 2021 is Minguo 110
         DateTimeFormatter f = getFormatterBaseDate(YEAR, 2, 4, 2021);
         MinguoDate date = MinguoDate.of(109, 6, 30);
-        assertEquals(f.format(date), "109");
+        ValueAssertions.assertValueEquals(f.format(date), "109");
         date = MinguoDate.of(110, 6, 30);
-        assertEquals(f.format(date), "10");
+        ValueAssertions.assertValueEquals(f.format(date), "10");
         date = MinguoDate.of(199, 6, 30);
-        assertEquals(f.format(date), "99");
+        ValueAssertions.assertValueEquals(f.format(date), "99");
         date = MinguoDate.of(200, 6, 30);
-        assertEquals(f.format(date), "00");
+        ValueAssertions.assertValueEquals(f.format(date), "00");
         date = MinguoDate.of(209, 6, 30);
-        assertEquals(f.format(date), "09");
+        ValueAssertions.assertValueEquals(f.format(date), "09");
         date = MinguoDate.of(210, 6, 30);
-        assertEquals(f.format(date), "210");
+        ValueAssertions.assertValueEquals(f.format(date), "210");
     }
 
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_toString() throws Exception {
-        assertEquals(getFormatter0(YEAR, 2, 2, 2005).toString(), "ReducedValue(Year,2,2,2005)");
+        ValueAssertions.assertValueEquals(getFormatter0(YEAR, 2, 2, 2005).toString(), "ReducedValue(Year,2,2,2005)");
     }
 
     //-----------------------------------------------------------------------
@@ -283,7 +283,7 @@ public class TestReducedPrinter extends AbstractTestPrinterParser {
 
         LocalDate ld = LocalDate.of(year, month, day);
         String actual = dtf.format(ld);
-        assertEquals(actual, text, "formatter output: " + dtf);
+        ValueAssertions.assertValueEquals(actual, text, "formatter output: " + dtf);
     }
 
 }

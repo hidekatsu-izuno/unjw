@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.CharBuffer;
@@ -28,11 +30,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-import org.testng.Assert;
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /**
  * @test
@@ -49,33 +49,33 @@ public class GetChars {
     public void testExactCopy() {
         var dst = new char[4];
         CB.getChars(0, 4, dst, 0);
-        Assert.assertEquals(dst, new char[] {'T', 'e', 's', 't'});
+        ValueAssertions.assertValueEquals(dst, new char[] {'T', 'e', 's', 't'});
     }
 
     @org.junit.jupiter.api.Test
     public void testPartialCopy() {
         var dst = new char[2];
         CB.getChars(1, 3, dst, 0);
-        Assert.assertEquals(dst, new char[] {'e', 's'});
+        ValueAssertions.assertValueEquals(dst, new char[] {'e', 's'});
     }
 
     @org.junit.jupiter.api.Test
     public void testPositionedCopy() {
         var dst = new char[] {1, 2, 3, 4, 5, 6};
         CB.getChars(0, 4, dst, 1);
-        Assert.assertEquals(dst, new char[] {1, 'T', 'e', 's', 't', 6});
+        ValueAssertions.assertValueEquals(dst, new char[] {1, 'T', 'e', 's', 't', 6});
     }
 
     @org.junit.jupiter.api.Test
     public void testSrcBeginIsNegative() {
-        Assert.assertThrows(IndexOutOfBoundsException.class,
+        Assertions.assertThrows(IndexOutOfBoundsException.class,
                 () -> CB.getChars(-1, 3, new char[4], 0));
     }
 
     @org.junit.jupiter.api.Test
     public void testSrcBeginIsNegationOfPosition() {
         CB.position(1);
-        Assert.assertThrows(IndexOutOfBoundsException.class,
+        Assertions.assertThrows(IndexOutOfBoundsException.class,
                             () -> {
                                 try {
                                     CB.getChars(-1, 3, new char[4], 0);
@@ -87,31 +87,31 @@ public class GetChars {
 
     @org.junit.jupiter.api.Test
     public void testDstBeginIsNegative() {
-        Assert.assertThrows(IndexOutOfBoundsException.class,
+        Assertions.assertThrows(IndexOutOfBoundsException.class,
                 () -> CB.getChars(0, 4, new char[4], -1));
     }
 
     @org.junit.jupiter.api.Test
     public void testSrcBeginIsGreaterThanSrcEnd() {
-        Assert.assertThrows(IndexOutOfBoundsException.class,
+        Assertions.assertThrows(IndexOutOfBoundsException.class,
                 () -> CB.getChars(4, 0, new char[4], 0));
     }
 
     @org.junit.jupiter.api.Test
     public void testSrcEndIsGreaterThanSequenceLength() {
-        Assert.assertThrows(IndexOutOfBoundsException.class,
+        Assertions.assertThrows(IndexOutOfBoundsException.class,
                 () -> CB.getChars(0, 5, new char[4], 0));
     }
 
     @org.junit.jupiter.api.Test
     public void testRequestedLengthIsGreaterThanDstLength() {
-        Assert.assertThrows(IndexOutOfBoundsException.class,
+        Assertions.assertThrows(IndexOutOfBoundsException.class,
                 () -> CB.getChars(0, 4, new char[3], 0));
     }
 
     @org.junit.jupiter.api.Test
     public void testDstIsNull() {
-        Assert.assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                 () -> CB.getChars(0, 4, null, 0));
     }
 
@@ -217,6 +217,6 @@ public class GetChars {
         var dst = new char[cb.remaining()];
         cb.getChars(0, cb.remaining(), dst, 0);
         int actual = intSum(dst);
-        assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
     }
 }

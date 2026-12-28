@@ -31,12 +31,13 @@
  * @run testng/othervm ReproducibleJar
  */
 
-import org.testng.Assert;
 
 
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -129,20 +130,20 @@ public class ReproducibleJar {
         if (isInTransition()) return;
 
         // Test --date source date
-        Assert.assertEquals(JAR_TOOL.run(System.out, System.err,
+        ValueAssertions.assertValueEquals(JAR_TOOL.run(System.out, System.err,
                 "--create",
                 "--file", JAR_FILE_SOURCE_DATE1.getName(),
                 "--date", sourceDate,
                 DIR_OUTER.getName()), 0);
-        Assert.assertTrue(JAR_FILE_SOURCE_DATE1.exists());
+        Assertions.assertTrue(JAR_FILE_SOURCE_DATE1.exists());
 
         // Extract JAR_FILE_SOURCE_DATE1 and check last modified values
-        Assert.assertEquals(JAR_TOOL.run(System.out, System.err,
+        ValueAssertions.assertValueEquals(JAR_TOOL.run(System.out, System.err,
                 "--extract",
                 "--file", JAR_FILE_SOURCE_DATE1.getName()), 0);
-        Assert.assertTrue(DIR_OUTER.exists());
-        Assert.assertTrue(DIR_INNER.exists());
-        Assert.assertTrue(FILE_INNER.exists());
+        Assertions.assertTrue(DIR_OUTER.exists());
+        Assertions.assertTrue(DIR_INNER.exists());
+        Assertions.assertTrue(FILE_INNER.exists());
         LocalDateTime expectedLdt = ZonedDateTime.parse(sourceDate,
                         DateTimeFormatter.ISO_DATE_TIME)
                 .withZoneSameInstant(ZoneOffset.UTC)
@@ -164,7 +165,7 @@ public class ReproducibleJar {
     @org.junit.jupiter.params.provider.MethodSource("invalidSourceDates")
     public void testInvalidSourceDate(String sourceDate) {
         // Negative Tests --date out of range or wrong format source date
-        Assert.assertNotEquals(JAR_TOOL.run(System.out, System.err,
+        ValueAssertions.assertValueNotEquals(JAR_TOOL.run(System.out, System.err,
                 "--create",
                 "--file", JAR_FILE_SOURCE_DATE1.getName(),
                 "--date", sourceDate,
@@ -181,12 +182,12 @@ public class ReproducibleJar {
         TimeZone tzAsia = TimeZone.getTimeZone("Asia/Shanghai");
         TimeZone tzLA = TimeZone.getTimeZone("America/Los_Angeles");
         TimeZone.setDefault(tzAsia);
-        Assert.assertEquals(JAR_TOOL.run(System.out, System.err,
+        ValueAssertions.assertValueEquals(JAR_TOOL.run(System.out, System.err,
                 "--create",
                 "--file", JAR_FILE_SOURCE_DATE1.getName(),
                 "--date", sourceDate,
                 DIR_OUTER.getName()), 0);
-        Assert.assertTrue(JAR_FILE_SOURCE_DATE1.exists());
+        Assertions.assertTrue(JAR_FILE_SOURCE_DATE1.exists());
 
         try {
             // Sleep 5 seconds to ensure jar timestamps might be different if they could be
@@ -195,15 +196,15 @@ public class ReproducibleJar {
         }
 
         TimeZone.setDefault(tzLA);
-        Assert.assertEquals(JAR_TOOL.run(System.out, System.err,
+        ValueAssertions.assertValueEquals(JAR_TOOL.run(System.out, System.err,
                 "--create",
                 "--file", JAR_FILE_SOURCE_DATE2.getName(),
                 "--date", sourceDate,
                 DIR_OUTER.getName()), 0);
-        Assert.assertTrue(JAR_FILE_SOURCE_DATE2.exists());
+        Assertions.assertTrue(JAR_FILE_SOURCE_DATE2.exists());
 
         // Check jars are identical
-        Assert.assertEquals(Files.readAllBytes(JAR_FILE_SOURCE_DATE1.toPath()),
+        ValueAssertions.assertValueEquals(Files.readAllBytes(JAR_FILE_SOURCE_DATE1.toPath()),
                 Files.readAllBytes(JAR_FILE_SOURCE_DATE2.toPath()));
     }
 
@@ -214,14 +215,14 @@ public class ReproducibleJar {
      * foo.txt
      */
     static void createOuterInnerDirs() throws IOException {
-        Assert.assertTrue(DIR_OUTER.mkdir());
-        Assert.assertTrue(DIR_INNER.mkdir());
+        Assertions.assertTrue(DIR_OUTER.mkdir());
+        Assertions.assertTrue(DIR_INNER.mkdir());
         try (PrintWriter pw = new PrintWriter(FILE_INNER)) {
             pw.println("hello, world");
         }
-        Assert.assertTrue(DIR_OUTER.exists());
-        Assert.assertTrue(DIR_INNER.exists());
-        Assert.assertTrue(FILE_INNER.exists());
+        Assertions.assertTrue(DIR_OUTER.exists());
+        Assertions.assertTrue(DIR_INNER.exists());
+        Assertions.assertTrue(FILE_INNER.exists());
     }
 
     /**

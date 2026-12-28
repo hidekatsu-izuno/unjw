@@ -22,9 +22,9 @@
  */
 package xpath;
 
-import org.testng.Assert;
 
 
+import openjdk.ValueAssertions;
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
@@ -170,7 +170,7 @@ public class XPathAncestorsTest {
         XPath xPath = XPathFactory.newInstance().newXPath();
         Node result = xPath.evaluateExpression(exp, doc, Node.class);
         Node expected = xPath.evaluateExpression(parent, doc, Node.class);
-        Assert.assertEquals(result, expected);
+        ValueAssertions.assertValueEquals(result, expected);
     }
 
     /**
@@ -184,6 +184,6 @@ public class XPathAncestorsTest {
     void testEmptyNodeSet(String exp) throws Exception {
         XPath xPath = XPathFactory.newInstance().newXPath();
         Node result = xPath.evaluateExpression(exp, doc, Node.class);
-        Assert.assertEquals(result, null);
+        ValueAssertions.assertValueEquals(result, null);
     }
 }

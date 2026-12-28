@@ -48,7 +48,6 @@ import jdk.vm.ci.meta.JavaKind;
 import jdk.vm.ci.meta.JavaValue;
 import jdk.vm.ci.meta.ResolvedJavaField;
 import jdk.vm.ci.meta.ResolvedJavaType;
-import org.junit.Assert;
 
 
 import java.util.ArrayList;
@@ -149,7 +148,7 @@ public class VirtualObjectDebugInfoTest extends DebugInfoTest {
                     arrayContent[i] = reg.asValue(asm.getValueKind(JavaKind.Object));
                 }
             } else {
-                Assert.fail("unexpected value");
+                org.junit.jupiter.api.Assertions.fail("unexpected value");
             }
         }
         array.setValues(arrayContent, arrayKind);
@@ -176,7 +175,7 @@ public class VirtualObjectDebugInfoTest extends DebugInfoTest {
                     retContent[i] = array;
                     break;
                 default:
-                    Assert.fail("unexpected field");
+                    org.junit.jupiter.api.Assertions.fail("unexpected field");
             }
         }
         ret.setValues(retContent, retKind);

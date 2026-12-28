@@ -39,8 +39,9 @@
  * @run testng Basic
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.test.lib.util.FileUtils;
-import org.testng.annotations.*;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -51,7 +52,6 @@ import java.util.Map;
 import java.util.jar.JarFile;
 import java.util.zip.ZipFile;
 
-import static org.testng.Assert.*;
 
 public class Basic extends MRTestBase {
 
@@ -427,12 +427,12 @@ public class Basic extends MRTestBase {
                output.get(2));
         */
 
-        assertTrue(output.size() == 3);
-        assertTrue(output.get(0).contains("an isolated nested class"),
+        Assertions.assertTrue(output.size() == 3);
+        Assertions.assertTrue(output.get(0).contains("an isolated nested class"),
                 output.get(0));
-        assertTrue(output.get(1).contains("contains a new public class"),
+        Assertions.assertTrue(output.get(1).contains("contains a new public class"),
                 output.get(1));
-        assertTrue(output.get(2).contains("invalid multi-release jar file"),
+        Assertions.assertTrue(output.get(2).contains("invalid multi-release jar file"),
                output.get(2));
 
         FileUtils.deleteFileIfExistsWithRetry(Paths.get(jarfile));
@@ -513,8 +513,8 @@ public class Basic extends MRTestBase {
 
         try (JarFile jf = new JarFile(new File(jarfile), true,
                 ZipFile.OPEN_READ, JarFile.runtimeVersion())) {
-            assertTrue(jf.isMultiRelease(), "Not multi-release jar");
-            assertEquals(jf.getManifest()
+            Assertions.assertTrue(jf.isMultiRelease(), "Not multi-release jar");
+            ValueAssertions.assertValueEquals(jf.getManifest()
                             .getMainAttributes()
                             .getValue("Class-Path"),
                     "MyUtils.jar");
@@ -531,8 +531,8 @@ public class Basic extends MRTestBase {
 
         try (JarFile jf = new JarFile(new File(jarfile), true,
                 ZipFile.OPEN_READ, JarFile.runtimeVersion())) {
-            assertTrue(jf.isMultiRelease(), "Not multi-release jar");
-            assertEquals(jf.getManifest()
+            Assertions.assertTrue(jf.isMultiRelease(), "Not multi-release jar");
+            ValueAssertions.assertValueEquals(jf.getManifest()
                             .getMainAttributes()
                             .getValue("Class-Path"),
                     "MyUtils.jar");

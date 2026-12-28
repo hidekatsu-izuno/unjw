@@ -34,7 +34,7 @@
 
 package test.java.lang.invoke;
 
-import org.junit.*;
+import org.junit.jupiter.api.*;
 import test.java.lang.invoke.lib.CodeCacheOverflowProcessor;
 
 import java.lang.invoke.MethodHandle;
@@ -42,7 +42,6 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.util.Arrays;
 
-import static org.junit.Assert.*;
 
 public class MethodHandlesPermuteArgumentsTest extends test.java.lang.invoke.MethodHandlesTest {
 
@@ -167,7 +166,7 @@ public class MethodHandlesPermuteArgumentsTest extends test.java.lang.invoke.Met
                 types[i] = args[i].getClass();
         }
         int inargs = args.length, outargs = reorder.length;
-        assertTrue(inargs == types.length);
+        org.junit.jupiter.api.Assertions.assertTrue(inargs == types.length);
         if (verbosity >= 3)
             System.out.println("permuteArguments "+Arrays.toString(reorder));
         Object[] permArgs = new Object[outargs];
@@ -196,37 +195,32 @@ public class MethodHandlesPermuteArgumentsTest extends test.java.lang.invoke.Met
             System.out.println("out args:  "+expected);
             System.out.println("bad args:  "+result);
         }
-        assertEquals(expected, result);
+        org.junit.jupiter.api.Assertions.assertEquals(expected, result);
     }
 
     public void testBadReorderArrayLength() throws Throwable {
         MethodHandle mh = MethodHandles.empty(MethodType.methodType(void.class, int.class, int.class, String.class));
         MethodType newType = MethodType.methodType(void.class, int.class, String.class);
-        assertThrows(() -> MethodHandles.permuteArguments(mh, newType, 0, 1),
-                IllegalArgumentException.class, ".*old type parameter count and reorder array length do not match.*");
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, ".*old type parameter count and reorder array length do not match.*", () -> MethodHandles.permuteArguments(mh, newType, 0, 1));
     }
 
     public void testBadReorderIndex() throws Throwable {
         MethodHandle mh = MethodHandles.empty(MethodType.methodType(void.class, int.class, int.class, String.class));
         MethodType newType = MethodType.methodType(void.class, int.class, String.class);
-        assertThrows(() -> MethodHandles.permuteArguments(mh, newType, 0, 0, 2),
-                IllegalArgumentException.class, ".*index is out of bounds for new type.*");
-        assertThrows(() -> MethodHandles.permuteArguments(mh, newType, 0, 0, -1),
-                IllegalArgumentException.class, ".*index is out of bounds for new type.*");
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, ".*index is out of bounds for new type.*", () -> MethodHandles.permuteArguments(mh, newType, 0, 0, 2));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, ".*index is out of bounds for new type.*", () -> MethodHandles.permuteArguments(mh, newType, 0, 0, -1));
     }
 
     public void testReturnTypeMismatch() throws Throwable {
         MethodHandle mh = MethodHandles.empty(MethodType.methodType(void.class, int.class, int.class, String.class));
         MethodType newType = MethodType.methodType(int.class, int.class, String.class);
-        assertThrows(() -> MethodHandles.permuteArguments(mh, newType, 0, 0, 1),
-                IllegalArgumentException.class, ".*return types do not match.*");
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, ".*return types do not match.*", () -> MethodHandles.permuteArguments(mh, newType, 0, 0, 1));
     }
 
     public void testReorderTypeMismatch() throws Throwable {
         MethodHandle mh = MethodHandles.empty(MethodType.methodType(void.class, int.class, int.class, String.class));
         MethodType newType = MethodType.methodType(void.class, double.class, String.class);
-        assertThrows(() -> MethodHandles.permuteArguments(mh, newType, 0, 0, 1),
-                IllegalArgumentException.class, ".*parameter types do not match after reorder.*");
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, ".*parameter types do not match after reorder.*", () -> MethodHandles.permuteArguments(mh, newType, 0, 0, 1));
     }
 
     // for JDK-8255531
@@ -242,7 +236,7 @@ public class MethodHandlesPermuteArgumentsTest extends test.java.lang.invoke.Met
     private static void assertThrows(RunnableX r, Class<?> exceptionClass, String messagePattern) throws Throwable {
         try {
             r.run();
-            fail("Exception expected");
+            org.junit.jupiter.api.Assertions.fail("Exception expected");
         } catch (Throwable e) {
             if (exceptionClass.isInstance(e)) {
                 assertMatches(e.getMessage(), messagePattern);

@@ -59,8 +59,8 @@
  */
 package tck.java.time.temporal;
 
-import static org.testng.Assert.assertEquals;
 
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -115,31 +115,31 @@ public class TCKJulianFields extends AbstractTCKTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_basics() {
-        assertEquals(JulianFields.JULIAN_DAY.isDateBased(), true);
-        assertEquals(JulianFields.JULIAN_DAY.isTimeBased(), false);
+        ValueAssertions.assertValueEquals(JulianFields.JULIAN_DAY.isDateBased(), true);
+        ValueAssertions.assertValueEquals(JulianFields.JULIAN_DAY.isTimeBased(), false);
 
-        assertEquals(JulianFields.MODIFIED_JULIAN_DAY.isDateBased(), true);
-        assertEquals(JulianFields.MODIFIED_JULIAN_DAY.isTimeBased(), false);
+        ValueAssertions.assertValueEquals(JulianFields.MODIFIED_JULIAN_DAY.isDateBased(), true);
+        ValueAssertions.assertValueEquals(JulianFields.MODIFIED_JULIAN_DAY.isTimeBased(), false);
 
-        assertEquals(JulianFields.RATA_DIE.isDateBased(), true);
-        assertEquals(JulianFields.RATA_DIE.isTimeBased(), false);
+        ValueAssertions.assertValueEquals(JulianFields.RATA_DIE.isDateBased(), true);
+        ValueAssertions.assertValueEquals(JulianFields.RATA_DIE.isTimeBased(), false);
     }
 
     //-----------------------------------------------------------------------
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_samples")
     public void test_samples_get(TemporalField field, LocalDate date, long expected) {
-        assertEquals(date.getLong(field), expected);
+        ValueAssertions.assertValueEquals(date.getLong(field), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_samples")
     public void test_samples_set(TemporalField field, LocalDate date, long value) {
-        assertEquals(field.adjustInto(LocalDate.MAX, value), date);
-        assertEquals(field.adjustInto(LocalDate.MIN, value), date);
-        assertEquals(field.adjustInto(JAN01_1970, value), date);
-        assertEquals(field.adjustInto(DEC31_1969, value), date);
-        assertEquals(field.adjustInto(NOV12_1945, value), date);
+        ValueAssertions.assertValueEquals(field.adjustInto(LocalDate.MAX, value), date);
+        ValueAssertions.assertValueEquals(field.adjustInto(LocalDate.MIN, value), date);
+        ValueAssertions.assertValueEquals(field.adjustInto(JAN01_1970, value), date);
+        ValueAssertions.assertValueEquals(field.adjustInto(DEC31_1969, value), date);
+        ValueAssertions.assertValueEquals(field.adjustInto(NOV12_1945, value), date);
     }
 
     //-----------------------------------------------------------------------
@@ -149,7 +149,7 @@ public class TCKJulianFields extends AbstractTCKTest {
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(field)
                 .toFormatter().withResolverStyle(ResolverStyle.STRICT);
         LocalDate parsed = LocalDate.parse(Long.toString(value), f);
-        assertEquals(parsed, date);
+        ValueAssertions.assertValueEquals(parsed, date);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -158,7 +158,7 @@ public class TCKJulianFields extends AbstractTCKTest {
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(field)
                 .toFormatter().withResolverStyle(ResolverStyle.SMART);
         LocalDate parsed = LocalDate.parse(Long.toString(value), f);
-        assertEquals(parsed, date);
+        ValueAssertions.assertValueEquals(parsed, date);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -167,7 +167,7 @@ public class TCKJulianFields extends AbstractTCKTest {
         DateTimeFormatter f = new DateTimeFormatterBuilder().appendValue(field)
                 .toFormatter().withResolverStyle(ResolverStyle.LENIENT);
         LocalDate parsed = LocalDate.parse(Long.toString(value), f);
-        assertEquals(parsed, date);
+        ValueAssertions.assertValueEquals(parsed, date);
     }
 
 }

@@ -28,6 +28,7 @@
  * @run testng UriTests
  */
 
+import openjdk.ValueAssertions;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Path;
@@ -35,7 +36,6 @@ import java.net.URI;
 
 
 
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class UriTests {
@@ -65,13 +65,13 @@ public class UriTests {
     @org.junit.jupiter.params.provider.MethodSource("problemStrings")
     public void testPathToURI(String pathSuffix, String uriStr) {
         URI uri = theFileSystem.getPath("/modules/" + pathSuffix).toUri();
-        assertEquals(uri.toString(), uriStr);
+        ValueAssertions.assertValueEquals(uri.toString(), uriStr);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("problemStrings")
     public void testURIToPath(String pathSuffix, String uriStr) {
         Path path = theFileSystem.provider().getPath(URI.create(uriStr));
-        assertEquals(path.toString(), "/modules/" + pathSuffix);
+        ValueAssertions.assertValueEquals(path.toString(), "/modules/" + pathSuffix);
     }
 }

@@ -28,30 +28,31 @@
  * @run testng/othervm LookupClassTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodHandles.Lookup;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class LookupClassTest {
     private static final LookupClassTest[] ARRAY = new LookupClassTest[0];
     @org.junit.jupiter.api.BeforeAll
     public void test() {
-        assertTrue(ARRAY.getClass().isArray());
+        Assertions.assertTrue(ARRAY.getClass().isArray());
         assertSamePackage(MethodHandles.lookup(), ARRAY.getClass());
         assertSamePackage(MethodHandles.publicLookup(), int.class);
     }
 
     private void assertSamePackage(Lookup lookup, Class<?> targetClass) {
-        assertEquals(lookup.lookupClass().getPackageName(), targetClass.getPackageName());
+        ValueAssertions.assertValueEquals(lookup.lookupClass().getPackageName(), targetClass.getPackageName());
     }
 
     @org.junit.jupiter.api.Test
     public void arrayLookupClass() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Lookup lookup = MethodHandles.lookup();
             lookup.in(ARRAY.getClass());
         });
@@ -59,7 +60,7 @@ public class LookupClassTest {
 
     @org.junit.jupiter.api.Test
     public void primitiveLookupClass() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Lookup lookup = MethodHandles.publicLookup();
             lookup.in(int.class);
         });
@@ -67,7 +68,7 @@ public class LookupClassTest {
 
     @org.junit.jupiter.api.Test
     public void voidLookupClass() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Lookup lookup = MethodHandles.publicLookup();
             lookup.in(void.class);
         });

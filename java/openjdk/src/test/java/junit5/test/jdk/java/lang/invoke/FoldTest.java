@@ -36,9 +36,7 @@ import java.lang.invoke.MethodType;
 
 import static java.lang.invoke.MethodType.methodType;
 
-import static org.testng.AssertJUnit.*;
 
-import org.testng.annotations.*;
 
 /**
  * Tests for the new fold method handle combinator added in JEP 274.
@@ -51,33 +49,33 @@ public class FoldTest {
     public  void testFold0a() throws Throwable {
         // equivalence to foldArguments(MethodHandle,MethodHandle)
         MethodHandle fold = MethodHandles.foldArguments(Fold.MH_multer, 0, Fold.MH_adder);
-        assertEquals(Fold.MT_folded1, fold.type());
-        assertEquals(720, (int) fold.invoke(3, 4, 5));
+        org.junit.jupiter.api.Assertions.assertEquals(Fold.MT_folded1, fold.type());
+        org.junit.jupiter.api.Assertions.assertEquals(720, (int) fold.invoke(3, 4, 5));
     }
 
     @org.junit.jupiter.api.Test
     public  void testFold1a() throws Throwable {
         // test foldArguments for folding position 1
         MethodHandle fold = MethodHandles.foldArguments(Fold.MH_multer, 1, Fold.MH_adder1);
-        assertEquals(Fold.MT_folded1, fold.type());
-        assertEquals(540, (int) fold.invoke(3, 4, 5));
+        org.junit.jupiter.api.Assertions.assertEquals(Fold.MT_folded1, fold.type());
+        org.junit.jupiter.api.Assertions.assertEquals(540, (int) fold.invoke(3, 4, 5));
     }
 
     @org.junit.jupiter.api.Test
     public  void testFold0b() throws Throwable {
         // test foldArguments equivalence with multiple types
         MethodHandle fold = MethodHandles.foldArguments(Fold.MH_str, 0, Fold.MH_comb);
-        assertEquals(Fold.MT_folded2, fold.type());
-        assertEquals(23, (int) fold.invoke("true", true, 23));
+        org.junit.jupiter.api.Assertions.assertEquals(Fold.MT_folded2, fold.type());
+        org.junit.jupiter.api.Assertions.assertEquals(23, (int) fold.invoke("true", true, 23));
     }
 
     @org.junit.jupiter.api.Test
     public  void testFold1b() throws Throwable {
         // test folgArguments for folding position 1, with multiple types
         MethodHandle fold = MethodHandles.foldArguments(Fold.MH_str, 1, Fold.MH_comb2);
-        assertEquals(Fold.MT_folded3, fold.type());
-        assertEquals(1, (int) fold.invoke(true, true, 1));
-        assertEquals(-1, (int) fold.invoke(true, false, -1));
+        org.junit.jupiter.api.Assertions.assertEquals(Fold.MT_folded3, fold.type());
+        org.junit.jupiter.api.Assertions.assertEquals(1, (int) fold.invoke(true, true, 1));
+        org.junit.jupiter.api.Assertions.assertEquals(-1, (int) fold.invoke(true, false, -1));
     }
 
     @org.junit.jupiter.api.Test
@@ -86,10 +84,10 @@ public class FoldTest {
         StringWriter swr = new StringWriter();
         MethodHandle trace = LOOKUP.findVirtual(StringWriter.class, "write", methodType(void.class, String.class)).bindTo(swr);
         MethodHandle cat = LOOKUP.findVirtual(String.class, "concat", methodType(String.class, String.class));
-        assertEquals("boojum", (String) cat.invokeExact("boo", "jum"));
+        org.junit.jupiter.api.Assertions.assertEquals("boojum", (String) cat.invokeExact("boo", "jum"));
         MethodHandle catTrace = MethodHandles.foldArguments(cat, 1, trace);
-        assertEquals("boojum", (String) catTrace.invokeExact("boo", "jum"));
-        assertEquals("jum", swr.toString());
+        org.junit.jupiter.api.Assertions.assertEquals("boojum", (String) catTrace.invokeExact("boo", "jum"));
+        org.junit.jupiter.api.Assertions.assertEquals("jum", swr.toString());
     }
 
     static class Fold {

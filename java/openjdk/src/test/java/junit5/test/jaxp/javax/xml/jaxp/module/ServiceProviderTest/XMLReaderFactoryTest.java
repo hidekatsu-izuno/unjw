@@ -21,9 +21,9 @@
  * questions.
  */
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -33,7 +33,6 @@ import java.nio.file.Paths;
 
 import jdk.test.lib.compiler.CompilerUtils;
 
-import org.testng.Assert;
 
 
 import org.xml.sax.XMLReader;
@@ -72,7 +71,7 @@ public class XMLReaderFactoryTest {
 
     private void setup(Path dest, String serviceFile) throws Exception {
         Files.createDirectories(dest);
-        assertTrue(CompilerUtils.compile(SRC_DIR, dest));
+        Assertions.assertTrue(CompilerUtils.compile(SRC_DIR, dest));
 
         Path file = Paths.get(serviceFile.replace('/', File.separatorChar));
         Path source = SRC_DIR.resolve(file);
@@ -92,7 +91,7 @@ public class XMLReaderFactoryTest {
             // set TCCL and try locating the provider
             Thread.currentThread().setContextClassLoader(loader);
             XMLReader reader = XMLReaderFactory.createXMLReader();
-            assertEquals(reader.getClass().getName(), "xp3.XMLReaderImpl");
+            ValueAssertions.assertValueEquals(reader.getClass().getName(), "xp3.XMLReaderImpl");
         } finally {
             Thread.currentThread().setContextClassLoader(clBackup);
         }
@@ -108,7 +107,7 @@ public class XMLReaderFactoryTest {
             // set TCCL and try locating the provider
             Thread.currentThread().setContextClassLoader(loader);
             XMLReader reader1 = XMLReaderFactory.createXMLReader();
-            assertEquals(reader1.getClass().getName(), "xp3.XMLReaderImpl");
+            ValueAssertions.assertValueEquals(reader1.getClass().getName(), "xp3.XMLReaderImpl");
 
             // now point to a random URL
             Thread.currentThread().setContextClassLoader(
@@ -116,7 +115,7 @@ public class XMLReaderFactoryTest {
             // ClassNotFoundException if also trying to load class of reader1, which
             // would be the case before 8152912
             XMLReader reader2 = XMLReaderFactory.createXMLReader();
-            assertEquals(reader2.getClass().getName(), "com.sun.org.apache.xerces.internal.parsers.SAXParser");
+            ValueAssertions.assertValueEquals(reader2.getClass().getName(), "com.sun.org.apache.xerces.internal.parsers.SAXParser");
         } finally {
             Thread.currentThread().setContextClassLoader(clBackup);
         }

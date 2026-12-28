@@ -35,8 +35,6 @@ import java.util.Collections;
 import java.util.List;
 import static java.lang.invoke.MethodHandles.*;
 import static java.lang.invoke.MethodType.*;
-import static org.testng.AssertJUnit.*;
-import org.testng.annotations.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class DropArgumentsTest {
@@ -46,11 +44,11 @@ public class DropArgumentsTest {
         MethodHandle cat = lookup().findVirtual(String.class, "concat", methodType(String.class, String.class));
         MethodType bigType = cat.type().insertParameterTypes(0, String.class, String.class, int.class);
         MethodHandle d0 = MethodHandles.dropArgumentsToMatch(cat, 0, bigType.parameterList(), 3);
-        assertEquals("xy",(String)d0.invokeExact("m", "n", 1, "x", "y"));
+        org.junit.jupiter.api.Assertions.assertEquals("xy",(String)d0.invokeExact("m", "n", 1, "x", "y"));
         MethodHandle d1 = MethodHandles.dropArgumentsToMatch(cat, 0, bigType.parameterList(), 0);
-        assertEquals("mn",(String)d1.invokeExact("m", "n", 1, "x", "y"));
+        org.junit.jupiter.api.Assertions.assertEquals("mn",(String)d1.invokeExact("m", "n", 1, "x", "y"));
         MethodHandle d2 = MethodHandles.dropArgumentsToMatch(cat, 1, bigType.parameterList(), 4);
-        assertEquals("xy",(String)d2.invokeExact("x", "b", "c", 1, "a", "y"));
+        org.junit.jupiter.api.Assertions.assertEquals("xy",(String)d2.invokeExact("x", "b", "c", 1, "a", "y"));
 
     }
 
@@ -121,12 +119,12 @@ public class DropArgumentsTest {
         MethodHandle mh1 = MethodHandles.lookup().findStatic(MethodSet.class, "mVoid",
                                                              MethodType.methodType(void.class));
         MethodHandle handle1 = dropArgumentsToMatch(mh1, 0, Collections.singletonList(int.class), 1);
-        assertEquals(1, handle1.type().parameterList().size());
+        org.junit.jupiter.api.Assertions.assertEquals(1, handle1.type().parameterList().size());
 
         // newTypes.size() == 1, pos == 0   &&   target.paramSize() == 1, skip == 1
         MethodHandle mh2 = MethodHandles.lookup().findStatic(MethodSet.class, "mVoid",
                                                              MethodType.methodType(void.class, int.class));
         MethodHandle handle2 = dropArgumentsToMatch(mh2, 1, Collections.singletonList(int.class), 0);
-        assertEquals(2, handle2.type().parameterList().size());
+        org.junit.jupiter.api.Assertions.assertEquals(2, handle2.type().parameterList().size());
     }
 }

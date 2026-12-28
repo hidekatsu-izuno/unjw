@@ -23,12 +23,13 @@
 
 package vm;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 
-import static org.testng.Assert.*;
 
 /**
  * This set of classes/interfaces (K/I/C) is specially designed to expose a
@@ -62,11 +63,11 @@ public class DefaultMethodRegressionTests {
     @org.junit.jupiter.api.Test
     public void testLostOverloadedMethod() {
         C c = new C();
-        assertEquals(c.bbb(new Integer(1)), 22);
-        assertEquals(c.bbb(new Float(1.1)), 33);
-        assertEquals(c.bbb(new Long(1L)), 44);
-        assertEquals(c.bbb(new Double(0.01)), 55);
-        assertEquals(c.bbb(new String("")), 66);
+        ValueAssertions.assertValueEquals(c.bbb(new Integer(1)), 22);
+        ValueAssertions.assertValueEquals(c.bbb(new Float(1.1)), 33);
+        ValueAssertions.assertValueEquals(c.bbb(new Long(1L)), 44);
+        ValueAssertions.assertValueEquals(c.bbb(new Double(0.01)), 55);
+        ValueAssertions.assertValueEquals(c.bbb(new String("")), 66);
     }
 
     // Test to ensure that the inference verifier accepts older classfiles
@@ -124,7 +125,7 @@ public class DefaultMethodRegressionTests {
             Class.forName("C", true, cl);
         } catch (Exception e) {
             // unmodified verifier will throw VerifyError
-            fail("No exception should be thrown");
+            Assertions.fail("No exception should be thrown");
         }
     }
 }

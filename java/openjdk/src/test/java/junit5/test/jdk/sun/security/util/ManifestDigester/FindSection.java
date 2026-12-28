@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -37,7 +39,6 @@ import sun.security.util.ManifestDigester;
 
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -47,7 +48,8 @@ import static org.testng.Assert.*;
  * @run testng/othervm FindSection
  * @summary Check {@link ManifestDigester#findSection}.
  */
-@org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
+@org.junit.jupiter.params.ParameterizedClass
+@org.junit.jupiter.params.provider.MethodSource("parameters")
 public class FindSection {
 
     /*
@@ -173,10 +175,6 @@ public class FindSection {
         return new Object[][] { { 0 }, { 42 } };
     }
 
-    @Factory(dataProvider = "parameters")
-    public static Object[] createTests(int offset) {
-        return new Object[]{ new FindSection(offset) };
-    }
 
     final int offset;
 
@@ -244,11 +242,11 @@ public class FindSection {
     void assertPosition(Position pos,
             int endOfFirstLine, int endOfSection, int startOfNext) {
         AssertionError a = null;
-        a = collectErrors(a, () -> assertEquals(
+        a = collectErrors(a, () -> ValueAssertions.assertValueEquals(
                 pos.endOfFirstLine, endOfFirstLine + offset, "endOfFirstLine"));
-        a = collectErrors(a, () -> assertEquals(
+        a = collectErrors(a, () -> ValueAssertions.assertValueEquals(
                 pos.endOfSection, endOfSection + offset, "endOfSection"));
-        a = collectErrors(a, () -> assertEquals(
+        a = collectErrors(a, () -> ValueAssertions.assertValueEquals(
                 pos.startOfNext, startOfNext + offset, "startOfNext"));
         if (a != null) throw a;
     }
@@ -257,7 +255,7 @@ public class FindSection {
             Callable<Position> test, Consumer<Position> asserts) {
         try {
             Position x = test.call();
-            if (!FIXED_8217375) fail();
+            if (!FIXED_8217375) Assertions.fail();
             asserts.accept(x);
         } catch (Exception e) {
             if (e instanceof IndexOutOfBoundsException ||
@@ -271,7 +269,7 @@ public class FindSection {
 
     @org.junit.jupiter.api.Test
     public void testEmpty() throws Exception {
-        assertNull(findSection(""));
+        Assertions.assertNull(findSection(""));
     }
 
     @org.junit.jupiter.api.Test
@@ -400,7 +398,7 @@ public class FindSection {
 
     @org.junit.jupiter.api.Test
     public void testMainSectionNotTerminatedWithLineBreak() throws Exception {
-        assertNull(findSection("abc\r\nxyz\r\n   "));
+        Assertions.assertNull(findSection("abc\r\nxyz\r\n   "));
     }
 
     @org.junit.jupiter.api.Test
@@ -627,7 +625,7 @@ public class FindSection {
             Position p = findSection("abc" + lb + "xyz" + lb + lb + " ");
 
             // main assertion showing endOfFirstLine independent of line break
-            assertEquals(p.endOfFirstLine, 2 + offset);
+            ValueAssertions.assertValueEquals(p.endOfFirstLine, 2 + offset);
 
             // assert remaining positions as well just for completeness
             assertPosition(p, 2, 5 + 2 * lb.length(), 6 + 3 * lb.length());
@@ -670,7 +668,7 @@ public class FindSection {
 
                 // main assertion showing endOfSection including second line
                 // break when at end of file
-                a = collectErrors(a, () -> assertEquals(
+                a = collectErrors(a, () -> ValueAssertions.assertValueEquals(
                         p.endOfSection,
                         actualEndOfSection8217375(
                                 2 + lb.length() + offset, eof, lb.length()) ));
@@ -699,7 +697,7 @@ public class FindSection {
             for (boolean eof : new boolean[] { false, true }) {
                 try {
                     Position p = findSection("abc" + lb + (eof ? "" : "xyz"));
-                    assertTrue(p != null == eof);
+                    Assertions.assertTrue(p != null == eof);
                 } catch (RuntimeException | ReflectiveOperationException e) {
                     if ((e instanceof IndexOutOfBoundsException ||
                          e.getCause() instanceof IndexOutOfBoundsException)
@@ -728,7 +726,7 @@ public class FindSection {
 
                     // assert that startOfNext points to eof in all cases
                     // whether with or without a blank line before eof
-                    assertEquals(p.startOfNext, manifest.length() + offset);
+                    ValueAssertions.assertValueEquals(p.startOfNext, manifest.length() + offset);
 
                     // assert remaining positions as well just for completeness
                     assertPosition(p,

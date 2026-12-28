@@ -37,9 +37,9 @@ package compiler.unsafe;
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 
-import static org.testng.Assert.*;
 
 public class JdkInternalMiscUnsafeAccessTestChar {
     static final int ITERS = Integer.getInteger("iters", 1);
@@ -167,14 +167,14 @@ public class JdkInternalMiscUnsafeAccessTestChar {
         {
             UNSAFE.putChar(base, offset, '\u0123');
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u0123', "set char value");
+            ValueAssertions.assertValueEquals(x, '\u0123', "set char value");
         }
 
         // Volatile
         {
             UNSAFE.putCharVolatile(base, offset, '\u4567');
             char x = UNSAFE.getCharVolatile(base, offset);
-            assertEquals(x, '\u4567', "putVolatile char value");
+            ValueAssertions.assertValueEquals(x, '\u4567', "putVolatile char value");
         }
 
 
@@ -182,33 +182,33 @@ public class JdkInternalMiscUnsafeAccessTestChar {
         {
             UNSAFE.putCharRelease(base, offset, '\u0123');
             char x = UNSAFE.getCharAcquire(base, offset);
-            assertEquals(x, '\u0123', "putRelease char value");
+            ValueAssertions.assertValueEquals(x, '\u0123', "putRelease char value");
         }
 
         // Opaque
         {
             UNSAFE.putCharOpaque(base, offset, '\u4567');
             char x = UNSAFE.getCharOpaque(base, offset);
-            assertEquals(x, '\u4567', "putOpaque char value");
+            ValueAssertions.assertValueEquals(x, '\u4567', "putOpaque char value");
         }
 
         // Unaligned
         {
             UNSAFE.putCharUnaligned(base, offset, '\u4567');
             char x = UNSAFE.getCharUnaligned(base, offset);
-            assertEquals(x, '\u4567', "putUnaligned char value");
+            ValueAssertions.assertValueEquals(x, '\u4567', "putUnaligned char value");
         }
 
         {
             UNSAFE.putCharUnaligned(base, offset, '\u0123', true);
             char x = UNSAFE.getCharUnaligned(base, offset, true);
-            assertEquals(x, '\u0123', "putUnaligned big endian char value");
+            ValueAssertions.assertValueEquals(x, '\u0123', "putUnaligned big endian char value");
         }
 
         {
             UNSAFE.putCharUnaligned(base, offset, '\u4567', false);
             char x = UNSAFE.getCharUnaligned(base, offset, false);
-            assertEquals(x, '\u4567', "putUnaligned little endian char value");
+            ValueAssertions.assertValueEquals(x, '\u4567', "putUnaligned little endian char value");
         }
 
         UNSAFE.putChar(base, offset, '\u0123');
@@ -216,59 +216,59 @@ public class JdkInternalMiscUnsafeAccessTestChar {
         // Compare
         {
             boolean r = UNSAFE.compareAndSetChar(base, offset, '\u0123', '\u4567');
-            assertEquals(r, true, "success compareAndSet char");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSet char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u4567', "success compareAndSet char value");
+            ValueAssertions.assertValueEquals(x, '\u4567', "success compareAndSet char value");
         }
 
         {
             boolean r = UNSAFE.compareAndSetChar(base, offset, '\u0123', '\u89AB');
-            assertEquals(r, false, "failing compareAndSet char");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSet char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u4567', "failing compareAndSet char value");
+            ValueAssertions.assertValueEquals(x, '\u4567', "failing compareAndSet char value");
         }
 
         // Advanced compare
         {
             char r = UNSAFE.compareAndExchangeChar(base, offset, '\u4567', '\u0123');
-            assertEquals(r, '\u4567', "success compareAndExchange char");
+            ValueAssertions.assertValueEquals(r, '\u4567', "success compareAndExchange char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u0123', "success compareAndExchange char value");
+            ValueAssertions.assertValueEquals(x, '\u0123', "success compareAndExchange char value");
         }
 
         {
             char r = UNSAFE.compareAndExchangeChar(base, offset, '\u4567', '\u89AB');
-            assertEquals(r, '\u0123', "failing compareAndExchange char");
+            ValueAssertions.assertValueEquals(r, '\u0123', "failing compareAndExchange char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u0123', "failing compareAndExchange char value");
+            ValueAssertions.assertValueEquals(x, '\u0123', "failing compareAndExchange char value");
         }
 
         {
             char r = UNSAFE.compareAndExchangeCharAcquire(base, offset, '\u0123', '\u4567');
-            assertEquals(r, '\u0123', "success compareAndExchangeAcquire char");
+            ValueAssertions.assertValueEquals(r, '\u0123', "success compareAndExchangeAcquire char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u4567', "success compareAndExchangeAcquire char value");
+            ValueAssertions.assertValueEquals(x, '\u4567', "success compareAndExchangeAcquire char value");
         }
 
         {
             char r = UNSAFE.compareAndExchangeCharAcquire(base, offset, '\u0123', '\u89AB');
-            assertEquals(r, '\u4567', "failing compareAndExchangeAcquire char");
+            ValueAssertions.assertValueEquals(r, '\u4567', "failing compareAndExchangeAcquire char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u4567', "failing compareAndExchangeAcquire char value");
+            ValueAssertions.assertValueEquals(x, '\u4567', "failing compareAndExchangeAcquire char value");
         }
 
         {
             char r = UNSAFE.compareAndExchangeCharRelease(base, offset, '\u4567', '\u0123');
-            assertEquals(r, '\u4567', "success compareAndExchangeRelease char");
+            ValueAssertions.assertValueEquals(r, '\u4567', "success compareAndExchangeRelease char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u0123', "success compareAndExchangeRelease char value");
+            ValueAssertions.assertValueEquals(x, '\u0123', "success compareAndExchangeRelease char value");
         }
 
         {
             char r = UNSAFE.compareAndExchangeCharRelease(base, offset, '\u4567', '\u89AB');
-            assertEquals(r, '\u0123', "failing compareAndExchangeRelease char");
+            ValueAssertions.assertValueEquals(r, '\u0123', "failing compareAndExchangeRelease char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u0123', "failing compareAndExchangeRelease char value");
+            ValueAssertions.assertValueEquals(x, '\u0123', "failing compareAndExchangeRelease char value");
         }
 
         {
@@ -277,16 +277,16 @@ public class JdkInternalMiscUnsafeAccessTestChar {
                 success = UNSAFE.weakCompareAndSetCharPlain(base, offset, '\u0123', '\u4567');
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetPlain char");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u4567', "success weakCompareAndSetPlain char value");
+            ValueAssertions.assertValueEquals(x, '\u4567', "success weakCompareAndSetPlain char value");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetCharPlain(base, offset, '\u0123', '\u89AB');
-            assertEquals(success, false, "failing weakCompareAndSetPlain char");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u4567', "failing weakCompareAndSetPlain char value");
+            ValueAssertions.assertValueEquals(x, '\u4567', "failing weakCompareAndSetPlain char value");
         }
 
         {
@@ -295,16 +295,16 @@ public class JdkInternalMiscUnsafeAccessTestChar {
                 success = UNSAFE.weakCompareAndSetCharAcquire(base, offset, '\u4567', '\u0123');
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetAcquire char");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u0123', "success weakCompareAndSetAcquire char");
+            ValueAssertions.assertValueEquals(x, '\u0123', "success weakCompareAndSetAcquire char");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetCharAcquire(base, offset, '\u4567', '\u89AB');
-            assertEquals(success, false, "failing weakCompareAndSetAcquire char");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u0123', "failing weakCompareAndSetAcquire char value");
+            ValueAssertions.assertValueEquals(x, '\u0123', "failing weakCompareAndSetAcquire char value");
         }
 
         {
@@ -313,16 +313,16 @@ public class JdkInternalMiscUnsafeAccessTestChar {
                 success = UNSAFE.weakCompareAndSetCharRelease(base, offset, '\u0123', '\u4567');
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetRelease char");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u4567', "success weakCompareAndSetRelease char");
+            ValueAssertions.assertValueEquals(x, '\u4567', "success weakCompareAndSetRelease char");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetCharRelease(base, offset, '\u0123', '\u89AB');
-            assertEquals(success, false, "failing weakCompareAndSetRelease char");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u4567', "failing weakCompareAndSetRelease char value");
+            ValueAssertions.assertValueEquals(x, '\u4567', "failing weakCompareAndSetRelease char value");
         }
 
         {
@@ -331,16 +331,16 @@ public class JdkInternalMiscUnsafeAccessTestChar {
                 success = UNSAFE.weakCompareAndSetChar(base, offset, '\u4567', '\u0123');
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSet char");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u0123', "success weakCompareAndSet char");
+            ValueAssertions.assertValueEquals(x, '\u0123', "success weakCompareAndSet char");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetChar(base, offset, '\u4567', '\u89AB');
-            assertEquals(success, false, "failing weakCompareAndSet char");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u0123', "failing weakCompareAndSet char value");
+            ValueAssertions.assertValueEquals(x, '\u0123', "failing weakCompareAndSet char value");
         }
 
         UNSAFE.putChar(base, offset, '\u4567');
@@ -348,9 +348,9 @@ public class JdkInternalMiscUnsafeAccessTestChar {
         // Compare set and get
         {
             char o = UNSAFE.getAndSetChar(base, offset, '\u0123');
-            assertEquals(o, '\u4567', "getAndSet char");
+            ValueAssertions.assertValueEquals(o, '\u4567', "getAndSet char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, '\u0123', "getAndSet char value");
+            ValueAssertions.assertValueEquals(x, '\u0123', "getAndSet char value");
         }
 
         UNSAFE.putChar(base, offset, '\u0123');
@@ -358,9 +358,9 @@ public class JdkInternalMiscUnsafeAccessTestChar {
         // get and add, add and get
         {
             char o = UNSAFE.getAndAddChar(base, offset, '\u4567');
-            assertEquals(o, '\u0123', "getAndAdd char");
+            ValueAssertions.assertValueEquals(o, '\u0123', "getAndAdd char");
             char x = UNSAFE.getChar(base, offset);
-            assertEquals(x, (char)('\u0123' + '\u4567'), "getAndAdd char");
+            ValueAssertions.assertValueEquals(x, (char)('\u0123' + '\u4567'), "getAndAdd char");
         }
     }
 
@@ -369,7 +369,7 @@ public class JdkInternalMiscUnsafeAccessTestChar {
         {
             UNSAFE.putChar(address, '\u0123');
             char x = UNSAFE.getChar(address);
-            assertEquals(x, '\u0123', "set char value");
+            ValueAssertions.assertValueEquals(x, '\u0123', "set char value");
         }
     }
 }

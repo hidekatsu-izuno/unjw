@@ -30,6 +30,8 @@
  * @run testng/othervm EmbeddedStackWalkTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.StackWalker.StackFrame;
 import static java.lang.StackWalker.Option.*;
 import java.lang.invoke.MethodHandle;
@@ -38,8 +40,6 @@ import java.lang.invoke.MethodType;
 import java.util.Arrays;
 import java.util.EnumSet;
 
-import org.testng.annotations.*;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class EmbeddedStackWalkTest {
@@ -80,7 +80,7 @@ public class EmbeddedStackWalkTest {
                      .filter(cn -> !cn.startsWith("jdk.internal.reflect.") && !cn.startsWith("java.lang.invoke"))
                      .skip(2).findFirst()
                 ).get();
-                assertEquals(caller, C1.class.getName());
+                ValueAssertions.assertValueEquals(caller, C1.class.getName());
 
                 walker.forEach(f -> C2.testEmbeddedWalker());
             } else {
@@ -127,7 +127,7 @@ public class EmbeddedStackWalkTest {
                  .filter(cn -> !cn.startsWith("jdk.internal.reflect.") && !cn.startsWith("java.lang.invoke"))
                  .skip(2).findFirst()
             ).get();
-            assertEquals(caller, C2.class.getName());
+            ValueAssertions.assertValueEquals(caller, C2.class.getName());
 
             verify(walker, C1.class, "call");
             verify(walker, C2.class, "call");
@@ -142,16 +142,16 @@ public class EmbeddedStackWalkTest {
                 s.limit(BIG_LOOP)
                  .filter(f -> c.getName().equals(f.getClassName()) && mn.equals(f.getMethodName()))
                  .forEach(f -> {
-                    assertEquals(f.getFileName(), fileName);
+                    ValueAssertions.assertValueEquals(f.getFileName(), fileName);
                     int line = f.getLineNumber();
-                    assertTrue(line >= BEGIN_LINE && line <= END_LINE);
+                    Assertions.assertTrue(line >= BEGIN_LINE && line <= END_LINE);
 
                     StackTraceElement st = f.toStackTraceElement();
-                    assertEquals(c.getName(), st.getClassName());
-                    assertEquals(mn, st.getMethodName());
-                    assertEquals(st.getFileName(), fileName);
+                    ValueAssertions.assertValueEquals(c.getName(), st.getClassName());
+                    ValueAssertions.assertValueEquals(mn, st.getMethodName());
+                    ValueAssertions.assertValueEquals(st.getFileName(), fileName);
                     line = st.getLineNumber();
-                    assertTrue(line >= BEGIN_LINE && line <= END_LINE);
+                    Assertions.assertTrue(line >= BEGIN_LINE && line <= END_LINE);
                 });
                 return null;
             });

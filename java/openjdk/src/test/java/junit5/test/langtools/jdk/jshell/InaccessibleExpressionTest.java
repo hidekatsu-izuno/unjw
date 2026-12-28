@@ -33,6 +33,7 @@
  */
 
 
+import openjdk.ValueAssertions;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
@@ -40,7 +41,6 @@ import java.nio.file.Paths;
 import jdk.jshell.VarSnippet;
 
 
-import static org.testng.Assert.assertEquals;
 
 
 public class InaccessibleExpressionTest extends KullaTesting {
@@ -80,13 +80,13 @@ public class InaccessibleExpressionTest extends KullaTesting {
     public void testExternal() {
         assertEval("import static priv.GetPriv.*;");
         VarSnippet down = varKey(assertEval("down()", "Packp"));
-        assertEquals(down.typeName(), "priv.Packp");
+        ValueAssertions.assertValueEquals(down.typeName(), "priv.Packp");
         assertEval(down.name() + ".get()", "5");
         VarSnippet list = varKey(assertEval("list()", "[]"));
-        assertEquals(list.typeName(), "priv.MyList");
+        ValueAssertions.assertValueEquals(list.typeName(), "priv.MyList");
         assertEval(list.name() + ".size()", "0");
         VarSnippet one = varKey(assertEval("priv()", "One"));
-        assertEquals(one.typeName(), "priv.GetPriv.Count");
+        ValueAssertions.assertValueEquals(one.typeName(), "priv.GetPriv.Count");
         assertEval("var v = down();", "Packp");
         assertDeclareFail("v.toString()", "compiler.err.not.def.access.class.intf.cant.access");
     }
@@ -100,7 +100,7 @@ public class InaccessibleExpressionTest extends KullaTesting {
                 "    }" +
                 "    Inner n = new Inner(); }");
         VarSnippet n = varKey(assertEval("new Top().n", "Inner"));
-        assertEquals(n.typeName(), "Top.Inner");
+        ValueAssertions.assertValueEquals(n.typeName(), "Top.Inner");
     }
 
 }

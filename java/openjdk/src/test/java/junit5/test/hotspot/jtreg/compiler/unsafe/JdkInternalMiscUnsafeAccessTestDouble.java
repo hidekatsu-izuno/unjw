@@ -37,9 +37,9 @@ package compiler.unsafe;
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 
-import static org.testng.Assert.*;
 
 public class JdkInternalMiscUnsafeAccessTestDouble {
     static final int ITERS = Integer.getInteger("iters", 1);
@@ -167,14 +167,14 @@ public class JdkInternalMiscUnsafeAccessTestDouble {
         {
             UNSAFE.putDouble(base, offset, 1.0d);
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 1.0d, "set double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "set double value");
         }
 
         // Volatile
         {
             UNSAFE.putDoubleVolatile(base, offset, 2.0d);
             double x = UNSAFE.getDoubleVolatile(base, offset);
-            assertEquals(x, 2.0d, "putVolatile double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "putVolatile double value");
         }
 
 
@@ -182,14 +182,14 @@ public class JdkInternalMiscUnsafeAccessTestDouble {
         {
             UNSAFE.putDoubleRelease(base, offset, 1.0d);
             double x = UNSAFE.getDoubleAcquire(base, offset);
-            assertEquals(x, 1.0d, "putRelease double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "putRelease double value");
         }
 
         // Opaque
         {
             UNSAFE.putDoubleOpaque(base, offset, 2.0d);
             double x = UNSAFE.getDoubleOpaque(base, offset);
-            assertEquals(x, 2.0d, "putOpaque double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "putOpaque double value");
         }
 
 
@@ -198,59 +198,59 @@ public class JdkInternalMiscUnsafeAccessTestDouble {
         // Compare
         {
             boolean r = UNSAFE.compareAndSetDouble(base, offset, 1.0d, 2.0d);
-            assertEquals(r, true, "success compareAndSet double");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSet double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 2.0d, "success compareAndSet double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success compareAndSet double value");
         }
 
         {
             boolean r = UNSAFE.compareAndSetDouble(base, offset, 1.0d, 3.0d);
-            assertEquals(r, false, "failing compareAndSet double");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSet double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 2.0d, "failing compareAndSet double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing compareAndSet double value");
         }
 
         // Advanced compare
         {
             double r = UNSAFE.compareAndExchangeDouble(base, offset, 2.0d, 1.0d);
-            assertEquals(r, 2.0d, "success compareAndExchange double");
+            ValueAssertions.assertValueEquals(r, 2.0d, "success compareAndExchange double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 1.0d, "success compareAndExchange double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success compareAndExchange double value");
         }
 
         {
             double r = UNSAFE.compareAndExchangeDouble(base, offset, 2.0d, 3.0d);
-            assertEquals(r, 1.0d, "failing compareAndExchange double");
+            ValueAssertions.assertValueEquals(r, 1.0d, "failing compareAndExchange double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 1.0d, "failing compareAndExchange double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing compareAndExchange double value");
         }
 
         {
             double r = UNSAFE.compareAndExchangeDoubleAcquire(base, offset, 1.0d, 2.0d);
-            assertEquals(r, 1.0d, "success compareAndExchangeAcquire double");
+            ValueAssertions.assertValueEquals(r, 1.0d, "success compareAndExchangeAcquire double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 2.0d, "success compareAndExchangeAcquire double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success compareAndExchangeAcquire double value");
         }
 
         {
             double r = UNSAFE.compareAndExchangeDoubleAcquire(base, offset, 1.0d, 3.0d);
-            assertEquals(r, 2.0d, "failing compareAndExchangeAcquire double");
+            ValueAssertions.assertValueEquals(r, 2.0d, "failing compareAndExchangeAcquire double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 2.0d, "failing compareAndExchangeAcquire double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing compareAndExchangeAcquire double value");
         }
 
         {
             double r = UNSAFE.compareAndExchangeDoubleRelease(base, offset, 2.0d, 1.0d);
-            assertEquals(r, 2.0d, "success compareAndExchangeRelease double");
+            ValueAssertions.assertValueEquals(r, 2.0d, "success compareAndExchangeRelease double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 1.0d, "success compareAndExchangeRelease double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success compareAndExchangeRelease double value");
         }
 
         {
             double r = UNSAFE.compareAndExchangeDoubleRelease(base, offset, 2.0d, 3.0d);
-            assertEquals(r, 1.0d, "failing compareAndExchangeRelease double");
+            ValueAssertions.assertValueEquals(r, 1.0d, "failing compareAndExchangeRelease double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 1.0d, "failing compareAndExchangeRelease double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing compareAndExchangeRelease double value");
         }
 
         {
@@ -259,16 +259,16 @@ public class JdkInternalMiscUnsafeAccessTestDouble {
                 success = UNSAFE.weakCompareAndSetDoublePlain(base, offset, 1.0d, 2.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetPlain double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 2.0d, "success weakCompareAndSetPlain double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success weakCompareAndSetPlain double value");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetDoublePlain(base, offset, 1.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSetPlain double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 2.0d, "failing weakCompareAndSetPlain double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing weakCompareAndSetPlain double value");
         }
 
         {
@@ -277,16 +277,16 @@ public class JdkInternalMiscUnsafeAccessTestDouble {
                 success = UNSAFE.weakCompareAndSetDoubleAcquire(base, offset, 2.0d, 1.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetAcquire double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 1.0d, "success weakCompareAndSetAcquire double");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success weakCompareAndSetAcquire double");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetDoubleAcquire(base, offset, 2.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSetAcquire double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 1.0d, "failing weakCompareAndSetAcquire double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing weakCompareAndSetAcquire double value");
         }
 
         {
@@ -295,16 +295,16 @@ public class JdkInternalMiscUnsafeAccessTestDouble {
                 success = UNSAFE.weakCompareAndSetDoubleRelease(base, offset, 1.0d, 2.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetRelease double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 2.0d, "success weakCompareAndSetRelease double");
+            ValueAssertions.assertValueEquals(x, 2.0d, "success weakCompareAndSetRelease double");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetDoubleRelease(base, offset, 1.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSetRelease double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 2.0d, "failing weakCompareAndSetRelease double value");
+            ValueAssertions.assertValueEquals(x, 2.0d, "failing weakCompareAndSetRelease double value");
         }
 
         {
@@ -313,16 +313,16 @@ public class JdkInternalMiscUnsafeAccessTestDouble {
                 success = UNSAFE.weakCompareAndSetDouble(base, offset, 2.0d, 1.0d);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSet double");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 1.0d, "success weakCompareAndSet double");
+            ValueAssertions.assertValueEquals(x, 1.0d, "success weakCompareAndSet double");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetDouble(base, offset, 2.0d, 3.0d);
-            assertEquals(success, false, "failing weakCompareAndSet double");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 1.0d, "failing weakCompareAndSet double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "failing weakCompareAndSet double value");
         }
 
         UNSAFE.putDouble(base, offset, 2.0d);
@@ -330,9 +330,9 @@ public class JdkInternalMiscUnsafeAccessTestDouble {
         // Compare set and get
         {
             double o = UNSAFE.getAndSetDouble(base, offset, 1.0d);
-            assertEquals(o, 2.0d, "getAndSet double");
+            ValueAssertions.assertValueEquals(o, 2.0d, "getAndSet double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, 1.0d, "getAndSet double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "getAndSet double value");
         }
 
         UNSAFE.putDouble(base, offset, 1.0d);
@@ -340,9 +340,9 @@ public class JdkInternalMiscUnsafeAccessTestDouble {
         // get and add, add and get
         {
             double o = UNSAFE.getAndAddDouble(base, offset, 2.0d);
-            assertEquals(o, 1.0d, "getAndAdd double");
+            ValueAssertions.assertValueEquals(o, 1.0d, "getAndAdd double");
             double x = UNSAFE.getDouble(base, offset);
-            assertEquals(x, (double)(1.0d + 2.0d), "getAndAdd double");
+            ValueAssertions.assertValueEquals(x, (double)(1.0d + 2.0d), "getAndAdd double");
         }
     }
 
@@ -351,7 +351,7 @@ public class JdkInternalMiscUnsafeAccessTestDouble {
         {
             UNSAFE.putDouble(address, 1.0d);
             double x = UNSAFE.getDouble(address);
-            assertEquals(x, 1.0d, "set double value");
+            ValueAssertions.assertValueEquals(x, 1.0d, "set double value");
         }
     }
 }

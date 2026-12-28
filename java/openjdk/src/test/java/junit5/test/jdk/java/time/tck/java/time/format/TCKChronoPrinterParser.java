@@ -59,8 +59,9 @@
  */
 package tck.java.time.format;
 
-import static org.testng.Assert.assertEquals;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.text.ParsePosition;
 import java.time.chrono.Chronology;
 import java.time.chrono.IsoChronology;
@@ -96,14 +97,14 @@ public class TCKChronoPrinterParser {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_parse_negativePosition() {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             builder.appendChronologyId().toFormatter().parseUnresolved("ISO", new ParsePosition(-1));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_parse_offEndPosition() {
-        org.junit.jupiter.api.Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(IndexOutOfBoundsException.class, () -> {
             builder.appendChronologyId().toFormatter().parseUnresolved("ISO", new ParsePosition(4));
         });
     }
@@ -127,9 +128,9 @@ public class TCKChronoPrinterParser {
     public void test_parseValid_caseSensitive(String text, Chronology expected) {
         builder.appendChronologyId();
         TemporalAccessor parsed = builder.toFormatter().parseUnresolved(text, pos);
-        assertEquals(pos.getIndex(), expected.getId().length());
-        assertEquals(pos.getErrorIndex(), -1);
-        assertEquals(parsed.query(TemporalQueries.chronology()), expected);
+        ValueAssertions.assertValueEquals(pos.getIndex(), expected.getId().length());
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), -1);
+        ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.chronology()), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -137,9 +138,9 @@ public class TCKChronoPrinterParser {
     public void test_parseValid_caseSensitive_lowercaseRejected(String text, Chronology expected) {
         builder.appendChronologyId();
         TemporalAccessor parsed = builder.toFormatter().parseUnresolved(text.toLowerCase(Locale.ENGLISH), pos);
-        assertEquals(pos.getIndex(), 0);
-        assertEquals(pos.getErrorIndex(), 0);
-        assertEquals(parsed, null);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 0);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), 0);
+        ValueAssertions.assertValueEquals(parsed, null);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -147,9 +148,9 @@ public class TCKChronoPrinterParser {
     public void test_parseValid_caseInsensitive(String text, Chronology expected) {
         builder.parseCaseInsensitive().appendChronologyId();
         TemporalAccessor parsed = builder.toFormatter().parseUnresolved(text.toLowerCase(Locale.ENGLISH), pos);
-        assertEquals(pos.getIndex(), expected.getId().length());
-        assertEquals(pos.getErrorIndex(), -1);
-        assertEquals(parsed.query(TemporalQueries.chronology()), expected);
+        ValueAssertions.assertValueEquals(pos.getIndex(), expected.getId().length());
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), -1);
+        ValueAssertions.assertValueEquals(parsed.query(TemporalQueries.chronology()), expected);
     }
 
     //-----------------------------------------------------------------------
@@ -168,9 +169,9 @@ public class TCKChronoPrinterParser {
     public void test_parseInvalid(String text) {
         builder.appendChronologyId();
         TemporalAccessor parsed = builder.toFormatter().parseUnresolved(text, pos);
-        assertEquals(pos.getIndex(), 0);
-        assertEquals(pos.getErrorIndex(), 0);
-        assertEquals(parsed, null);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 0);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), 0);
+        ValueAssertions.assertValueEquals(parsed, null);
     }
 
 }

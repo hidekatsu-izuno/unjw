@@ -24,7 +24,6 @@
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -84,7 +83,7 @@ public class CompareTo extends CompactString {
         map.get(str)
                 .forEach(
                         (source, data) -> {
-                            assertEquals(
+                            openjdk.ValueAssertions.assertValueEquals(
                                     data.compareTo(anotherString),
                                     expected,
                                     String.format(
@@ -106,7 +105,7 @@ public class CompareTo extends CompactString {
                 .forEach(
                         (source, data) -> {
                             StringBuilder sb = new StringBuilder(data);
-                            assertEquals(
+                            openjdk.ValueAssertions.assertValueEquals(
                                     sb.compareTo(another),
                                     expected,
                                     String.format(
@@ -128,7 +127,7 @@ public class CompareTo extends CompactString {
                 .forEach(
                         (source, data) -> {
                             StringBuffer sb = new StringBuffer(data);
-                            assertEquals(
+                            openjdk.ValueAssertions.assertValueEquals(
                                     sb.compareTo(another),
                                     expected,
                                     String.format(

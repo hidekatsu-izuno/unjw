@@ -23,6 +23,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.lang.foreign.*;
 import java.lang.foreign.Arena;
@@ -37,7 +39,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-import static org.testng.Assert.*;
 
 /*
  * @test id=specialized
@@ -75,7 +76,7 @@ public class LibraryLookupTest {
 
     @org.junit.jupiter.api.Test
     void testLoadLibraryConfinedClosed() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             MemorySegment addr;
             try (Arena arena = Arena.ofConfined()) {
                 addr = loadLibrary(arena);
@@ -86,7 +87,7 @@ public class LibraryLookupTest {
 
     @org.junit.jupiter.api.Test
     void testLoadLibraryBadName() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             try (Arena arena = Arena.ofConfined()) {
                 SymbolLookup.libraryLookup(LIB_PATH.toString() + "\u0000", arena);
             }
@@ -97,20 +98,20 @@ public class LibraryLookupTest {
     void testLoadLibraryBadLookupName() {
         try (Arena arena = Arena.ofConfined()) {
             SymbolLookup lookup = SymbolLookup.libraryLookup(LIB_PATH, arena);
-            assertTrue(lookup.find("inc\u0000foobar").isEmpty());
+            Assertions.assertTrue(lookup.find("inc\u0000foobar").isEmpty());
         }
     }
 
     @org.junit.jupiter.api.Test
     void testLoadLibraryNonDefaultFileSystem() throws URISyntaxException, IOException {
-        try (FileSystem customFs = fsFromJarOfClass(org.testng.annotations.Test.class)) {
+        try (FileSystem customFs = fsFromJarOfClass(org.junit.jupiter.api.Test.class)) {
             try (Arena arena = Arena.ofConfined()) {
                 Path p = customFs.getPath(".");
                 try {
                     SymbolLookup.libraryLookup(p, arena);
-                    fail("Did not throw IAE");
+                    Assertions.fail("Did not throw IAE");
                 } catch (IllegalArgumentException iae) {
-                    assertTrue(iae.getMessage().contains("not in default file system"));
+                    Assertions.assertTrue(iae.getMessage().contains("not in default file system"));
                 }
             }
         }
@@ -135,7 +136,7 @@ public class LibraryLookupTest {
     private static MemorySegment loadLibrary(Arena session) {
         SymbolLookup lib = SymbolLookup.libraryLookup(LIB_PATH, session);
         MemorySegment addr = lib.find("inc").get();
-        assertEquals(addr.scope(), session.scope());
+        ValueAssertions.assertValueEquals(addr.scope(), session.scope());
         return addr;
     }
 
@@ -155,14 +156,14 @@ public class LibraryLookupTest {
 
     @org.junit.jupiter.api.Test
     void testBadLibraryLookupName() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             SymbolLookup.libraryLookup("nonExistent", Arena.global());
         });
     }
 
     @org.junit.jupiter.api.Test
     void testBadLibraryLookupPath() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             SymbolLookup.libraryLookup(Path.of("nonExistent"), Arena.global());
         });
     }
@@ -174,7 +175,7 @@ public class LibraryLookupTest {
             accessExecutor.execute(new LibraryLoadAndAccess());
         }
         accessExecutor.shutdown();
-        assertTrue(accessExecutor.awaitTermination(MAX_EXECUTOR_WAIT_SECONDS, TimeUnit.SECONDS));
+        Assertions.assertTrue(accessExecutor.awaitTermination(MAX_EXECUTOR_WAIT_SECONDS, TimeUnit.SECONDS));
     }
 
     static class LibraryLoadAndAccess implements Runnable {
@@ -206,7 +207,7 @@ public class LibraryLookupTest {
             }
         }
         accessExecutor.shutdown();
-        assertTrue(accessExecutor.awaitTermination(MAX_EXECUTOR_WAIT_SECONDS, TimeUnit.SECONDS));
+        Assertions.assertTrue(accessExecutor.awaitTermination(MAX_EXECUTOR_WAIT_SECONDS, TimeUnit.SECONDS));
     }
 
     static class LibraryAccess implements Runnable {

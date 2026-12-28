@@ -55,8 +55,8 @@
 
 package test.java.time.chrono;
 
-import static org.testng.Assert.assertEquals;
 
+import openjdk.ValueAssertions;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -132,7 +132,7 @@ public class TestExampleCode {
         System.out.printf(" Locale language tag: %s, Chronology ID: %s, type: %s%n",
                 locale.toLanguageTag(), chrono, chrono.getCalendarType());
         Chronology expected = Chronology.of(calendarId);
-        assertEquals(chrono, expected, "Expected chronology not found");
+        ValueAssertions.assertValueEquals(chrono, expected, "Expected chronology not found");
     }
 
     @org.junit.jupiter.api.Test

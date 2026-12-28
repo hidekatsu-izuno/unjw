@@ -20,6 +20,8 @@
  * or visit www.oracle.com if you need additional information or have any
  * questions.
  */
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static jdk.dynalink.StandardNamespace.PROPERTY;
 import static jdk.dynalink.StandardOperation.GET;
 
@@ -39,7 +41,6 @@ import jdk.dynalink.linker.GuardedInvocation;
 import jdk.dynalink.linker.LinkRequest;
 import jdk.dynalink.linker.LinkerServices;
 import jdk.dynalink.support.SimpleRelinkableCallSite;
-import org.testng.Assert;
 
 
 /**
@@ -68,9 +69,9 @@ public class TrustedDynamicLinkerFactoryTest {
         for (final Operation op : operations) {
             final CallSite cs = linker.link(new SimpleRelinkableCallSite(new CallSiteDescriptor(
                     MethodHandles.publicLookup(), op, mt)));
-            Assert.assertNotNull(cs);
-            Assert.assertEquals(cs.type(), mt);
-            Assert.assertNotNull(cs.getTarget());
+            Assertions.assertNotNull(cs);
+            ValueAssertions.assertValueEquals(cs.type(), mt);
+            Assertions.assertNotNull(cs.getTarget());
         }
     }
 
@@ -81,7 +82,7 @@ public class TrustedDynamicLinkerFactoryTest {
         };
         final boolean[] reachedFallback = { false };
         factory.setFallbackLinkers((final LinkRequest linkRequest, final LinkerServices linkerServices) -> {
-            Assert.assertEquals(linkRequest.getCallSiteDescriptor().getOperation(), myOperation);
+            ValueAssertions.assertValueEquals(linkRequest.getCallSiteDescriptor().getOperation(), myOperation);
             reachedFallback[0] = true;
             return null;
         });
@@ -92,7 +93,7 @@ public class TrustedDynamicLinkerFactoryTest {
                 MethodHandles.publicLookup(), myOperation, mt)));
 
         // linking the call site initially does not invoke the linkers!
-        Assert.assertFalse(reachedFallback[0]);
+        Assertions.assertFalse(reachedFallback[0]);
         try {
             cs.getTarget().invoke();
         } catch (final NoSuchDynamicMethodException nsdm) {
@@ -103,7 +104,7 @@ public class TrustedDynamicLinkerFactoryTest {
         }
 
         // check that the control reached fallback linker!
-        Assert.assertTrue(reachedFallback[0]);
+        Assertions.assertTrue(reachedFallback[0]);
     }
 
     @org.junit.jupiter.api.Test
@@ -113,7 +114,7 @@ public class TrustedDynamicLinkerFactoryTest {
         };
         final boolean[] reachedProrityLinker = { false };
         factory.setPrioritizedLinker((final LinkRequest linkRequest, final LinkerServices linkerServices) -> {
-            Assert.assertEquals(linkRequest.getCallSiteDescriptor().getOperation(), myOperation);
+            ValueAssertions.assertValueEquals(linkRequest.getCallSiteDescriptor().getOperation(), myOperation);
             reachedProrityLinker[0] = true;
             return null;
         });
@@ -124,7 +125,7 @@ public class TrustedDynamicLinkerFactoryTest {
                 MethodHandles.publicLookup(), myOperation, mt)));
 
         // linking the call site initially does not invoke the linkers!
-        Assert.assertFalse(reachedProrityLinker[0]);
+        Assertions.assertFalse(reachedProrityLinker[0]);
         try {
             cs.getTarget().invoke();
         } catch (final NoSuchDynamicMethodException nsdm) {
@@ -135,7 +136,7 @@ public class TrustedDynamicLinkerFactoryTest {
         }
 
         // check that the control reached fallback linker!
-        Assert.assertTrue(reachedProrityLinker[0]);
+        Assertions.assertTrue(reachedProrityLinker[0]);
     }
 
     @org.junit.jupiter.api.Test
@@ -145,13 +146,13 @@ public class TrustedDynamicLinkerFactoryTest {
         };
         final int[] linkerReachCounter = { 0 };
         factory.setPrioritizedLinker((final LinkRequest linkRequest, final LinkerServices linkerServices) -> {
-            Assert.assertEquals(linkRequest.getCallSiteDescriptor().getOperation(), myOperation);
+            ValueAssertions.assertValueEquals(linkRequest.getCallSiteDescriptor().getOperation(), myOperation);
             linkerReachCounter[0]++;
             return null;
         });
         factory.setFallbackLinkers((final LinkRequest linkRequest, final LinkerServices linkerServices) -> {
-            Assert.assertEquals(linkRequest.getCallSiteDescriptor().getOperation(), myOperation);
-            Assert.assertEquals(linkerReachCounter[0], 1);
+            ValueAssertions.assertValueEquals(linkRequest.getCallSiteDescriptor().getOperation(), myOperation);
+            ValueAssertions.assertValueEquals(linkerReachCounter[0], 1);
             linkerReachCounter[0]++;
             return null;
         });
@@ -162,7 +163,7 @@ public class TrustedDynamicLinkerFactoryTest {
                 MethodHandles.publicLookup(), myOperation, mt)));
 
         // linking the call site initially does not invoke the linkers!
-        Assert.assertEquals(linkerReachCounter[0], 0);
+        ValueAssertions.assertValueEquals(linkerReachCounter[0], 0);
 
         try {
             cs.getTarget().invoke();
@@ -172,7 +173,7 @@ public class TrustedDynamicLinkerFactoryTest {
             throw new RuntimeException("should not reach here with: " + th);
         }
 
-        Assert.assertEquals(linkerReachCounter[0], 2);
+        ValueAssertions.assertValueEquals(linkerReachCounter[0], 2);
     }
 
     @org.junit.jupiter.api.Test
@@ -190,9 +191,9 @@ public class TrustedDynamicLinkerFactoryTest {
         final DynamicLinker linker = factory.createLinker();
         final CallSite cs = linker.link(new SimpleRelinkableCallSite(new CallSiteDescriptor(
                 MethodHandles.publicLookup(), GET_PROPERTY, mt)));
-        Assert.assertFalse(reachedPrelinkTransformer[0]);
-        Assert.assertEquals(cs.getTarget().invoke(new Object(), "class"), Object.class);
-        Assert.assertTrue(reachedPrelinkTransformer[0]);
+        Assertions.assertFalse(reachedPrelinkTransformer[0]);
+        ValueAssertions.assertValueEquals(cs.getTarget().invoke(new Object(), "class"), Object.class);
+        Assertions.assertTrue(reachedPrelinkTransformer[0]);
     }
 
     @org.junit.jupiter.api.Test
@@ -209,9 +210,9 @@ public class TrustedDynamicLinkerFactoryTest {
         final DynamicLinker linker = factory.createLinker();
         final CallSite cs = linker.link(new SimpleRelinkableCallSite(new CallSiteDescriptor(
                 MethodHandles.publicLookup(), GET_PROPERTY, mt)));
-        Assert.assertFalse(reachedInternalObjectsFilter[0]);
-        Assert.assertEquals(cs.getTarget().invoke(new Object(), "class"), Object.class);
-        Assert.assertTrue(reachedInternalObjectsFilter[0]);
+        Assertions.assertFalse(reachedInternalObjectsFilter[0]);
+        ValueAssertions.assertValueEquals(cs.getTarget().invoke(new Object(), "class"), Object.class);
+        Assertions.assertTrue(reachedInternalObjectsFilter[0]);
     }
 
     @org.junit.jupiter.api.Test
@@ -237,7 +238,7 @@ public class TrustedDynamicLinkerFactoryTest {
         try {
             cs.getTarget().invoke(target);
             // The linker was loaded and it observed our invocation
-            Assert.assertTrue(TestGuardingDynamicLinkerExporter.isLastCallSiteDescriptor(testDescriptor));
+            Assertions.assertTrue(TestGuardingDynamicLinkerExporter.isLastCallSiteDescriptor(testDescriptor));
         } catch (final Throwable th) {
             throw new RuntimeException(th);
         } finally {

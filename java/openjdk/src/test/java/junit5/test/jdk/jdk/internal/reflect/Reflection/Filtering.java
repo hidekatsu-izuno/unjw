@@ -29,11 +29,11 @@
  * @summary Test that security sensitive fields that filtered by core reflection
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.lang.reflect.*;
 import java.lang.invoke.MethodHandles.Lookup;
 
 
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class Filtering {
@@ -76,13 +76,13 @@ public class Filtering {
     @org.junit.jupiter.params.provider.MethodSource("sensitiveClasses")
     public void testClass(Class<?> clazz, Object ignore) throws Exception {
         Field[] fields = clazz.getDeclaredFields();
-        assertTrue(fields.length == 0);
+        Assertions.assertTrue(fields.length == 0);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("sensitiveFields")
     public void testField(Class<?> clazz, String name) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NoSuchFieldException.class, () -> {
+        Assertions.assertThrows(NoSuchFieldException.class, () -> {
             clazz.getDeclaredField(name);
         });
     }

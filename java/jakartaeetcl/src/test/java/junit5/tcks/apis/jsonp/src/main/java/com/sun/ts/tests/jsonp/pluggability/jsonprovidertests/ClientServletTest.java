@@ -31,7 +31,6 @@ import java.util.Properties;
 import java.util.ServiceLoader;
 import java.net.URL;
 
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.ServiceEETest;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.jsonp.common.JSONP_Util;
@@ -209,11 +208,6 @@ public class ClientServletTest extends ServiceEETest {
 
   private String providerPath = null;
 
-  public static void main(String[] args) {
-    ClientServletTest theTests = new ClientServletTest();
-    Status s = theTests.run(args, System.out, System.err);
-    s.exit();
-  }
 
   /* Test setup */
 

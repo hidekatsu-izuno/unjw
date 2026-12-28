@@ -28,6 +28,8 @@
  * @run testng RecordClassTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.Externalizable;
@@ -41,8 +43,6 @@ import java.io.Serializable;
 
 
 import static java.lang.System.out;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 /**
  * Serializes and deserializes record classes. Ensures that the SUID is 0.
@@ -60,10 +60,10 @@ public class RecordClassTest {
 
     interface ThrowingExternalizable extends Externalizable {
         default void writeExternal(ObjectOutput out) {
-            fail("should not reach here");
+            Assertions.fail("should not reach here");
         }
         default void readExternal(ObjectInput in) {
-            fail("should not reach here");
+            Assertions.fail("should not reach here");
         }
     }
 
@@ -97,8 +97,8 @@ public class RecordClassTest {
         out.println("serializing : " + recordClass);
         var deserializedClass = serializeDeserialize(recordClass);
         out.println("deserialized: " + deserializedClass);
-        assertEquals(recordClass, deserializedClass);
-        assertEquals(deserializedClass, recordClass);
+        ValueAssertions.assertValueEquals(recordClass, deserializedClass);
+        ValueAssertions.assertValueEquals(deserializedClass, recordClass);
     }
 
     /** Tests that the SUID is always 0 unless explicitly declared. */
@@ -108,11 +108,11 @@ public class RecordClassTest {
         out.println("\n---");
         ObjectStreamClass osc = ObjectStreamClass.lookup(recordClass);
         out.println("ObjectStreamClass::lookup  : " + osc);
-        assertEquals(osc.getSerialVersionUID(), expectedUID);
+        ValueAssertions.assertValueEquals(osc.getSerialVersionUID(), expectedUID);
 
         osc = ObjectStreamClass.lookupAny(recordClass);
         out.println("ObjectStreamClass::lookupAny: " + osc);
-        assertEquals(osc.getSerialVersionUID(), expectedUID);
+        ValueAssertions.assertValueEquals(osc.getSerialVersionUID(), expectedUID);
     }
 
     // --- not Serializable
@@ -139,11 +139,11 @@ public class RecordClassTest {
         out.println("\n---");
         ObjectStreamClass osc = ObjectStreamClass.lookup(recordClass);
         out.println("ObjectStreamClass::lookup  : " + osc);
-        assertEquals(osc, null);
+        ValueAssertions.assertValueEquals(osc, null);
 
         osc = ObjectStreamClass.lookupAny(recordClass);
         out.println("ObjectStreamClass::lookupAny: " + osc);
-        assertEquals(osc.getSerialVersionUID(), 0L);
+        ValueAssertions.assertValueEquals(osc.getSerialVersionUID(), 0L);
     }
 
     // --- infra

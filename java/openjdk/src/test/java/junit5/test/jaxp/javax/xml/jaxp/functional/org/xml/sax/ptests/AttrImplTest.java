@@ -22,10 +22,10 @@
  */
 package org.xml.sax.ptests;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNull;
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import org.xml.sax.helpers.AttributesImpl;
 
 /**
@@ -66,8 +66,8 @@ public class AttrImplTest {
         attr.addAttribute(CAR_URI, CAR_LOCALNAME, CAR_QNAME, CAR_TYPE, CAR_VALUE);
         attr.addAttribute(JEEP_URI, JEEP_LOCALNAME, JEEP_QNAME, JEEP_TYPE,
                 JEEP_VALUE);
-        assertEquals(attr.getIndex(CAR_QNAME), 0);
-        assertEquals(attr.getIndex(JEEP_QNAME), 1);
+        ValueAssertions.assertValueEquals(attr.getIndex(CAR_QNAME), 0);
+        ValueAssertions.assertValueEquals(attr.getIndex(JEEP_QNAME), 1);
     }
 
     /**
@@ -79,7 +79,7 @@ public class AttrImplTest {
         attr.addAttribute(CAR_URI, CAR_LOCALNAME, CAR_QNAME, CAR_TYPE, CAR_VALUE);
         attr.addAttribute(JEEP_URI, JEEP_LOCALNAME, JEEP_QNAME, JEEP_TYPE,
                 JEEP_VALUE);
-        assertEquals(attr.getIndex(JEEP_URI, JEEP_LOCALNAME), 1);
+        ValueAssertions.assertValueEquals(attr.getIndex(JEEP_URI, JEEP_LOCALNAME), 1);
     }
 
     /**
@@ -88,7 +88,7 @@ public class AttrImplTest {
     @org.junit.jupiter.api.Test
     public void testcase03() {
         AttributesImpl attr = new AttributesImpl();
-        assertEquals(attr.getIndex(JEEP_URI, "whl"), -1);
+        ValueAssertions.assertValueEquals(attr.getIndex(JEEP_URI, "whl"), -1);
     }
 
     /**
@@ -100,8 +100,8 @@ public class AttrImplTest {
         attr.addAttribute(CAR_URI, CAR_LOCALNAME, CAR_QNAME, CAR_TYPE, CAR_VALUE);
         attr.addAttribute(JEEP_URI, JEEP_LOCALNAME, JEEP_QNAME, JEEP_TYPE,
                 JEEP_VALUE);
-        assertEquals(attr.getType(1), JEEP_TYPE);
-        assertEquals(attr.getType(JEEP_QNAME), JEEP_TYPE);
+        ValueAssertions.assertValueEquals(attr.getType(1), JEEP_TYPE);
+        ValueAssertions.assertValueEquals(attr.getType(JEEP_QNAME), JEEP_TYPE);
     }
 
     /**
@@ -113,9 +113,9 @@ public class AttrImplTest {
         attr.addAttribute(CAR_URI, CAR_LOCALNAME, CAR_QNAME, CAR_TYPE, CAR_VALUE);
         attr.addAttribute(JEEP_URI, JEEP_LOCALNAME, JEEP_QNAME, JEEP_TYPE,
                 JEEP_VALUE);
-        assertEquals(attr.getValue(1), JEEP_VALUE);
-        assertEquals(attr.getValue(attr.getQName(1)), JEEP_VALUE);
-        assertEquals(attr.getValue(attr.getURI(1), attr.getLocalName(1)), JEEP_VALUE);
+        ValueAssertions.assertValueEquals(attr.getValue(1), JEEP_VALUE);
+        ValueAssertions.assertValueEquals(attr.getValue(attr.getQName(1)), JEEP_VALUE);
+        ValueAssertions.assertValueEquals(attr.getValue(attr.getURI(1), attr.getLocalName(1)), JEEP_VALUE);
     }
 
     /**
@@ -129,11 +129,11 @@ public class AttrImplTest {
         attr.addAttribute(JEEP_URI, JEEP_LOCALNAME, JEEP_QNAME, JEEP_TYPE,
                 JEEP_VALUE);
         attr.setAttribute(1, "www.megginson.com", "author", "meg", "s", "SAX2");
-        assertEquals(attr.getLocalName(1), "author");
-        assertEquals(attr.getQName(1), "meg");
-        assertEquals(attr.getType(1), "s");
-        assertEquals(attr.getType("meg"), "s");
-        assertEquals(attr.getURI(1), "www.megginson.com");
+        ValueAssertions.assertValueEquals(attr.getLocalName(1), "author");
+        ValueAssertions.assertValueEquals(attr.getQName(1), "meg");
+        ValueAssertions.assertValueEquals(attr.getType(1), "s");
+        ValueAssertions.assertValueEquals(attr.getType("meg"), "s");
+        ValueAssertions.assertValueEquals(attr.getURI(1), "www.megginson.com");
     }
 
     /**
@@ -152,11 +152,11 @@ public class AttrImplTest {
         attr.setValue(1, "SAX01");
         attr.setURI(1, "www.megginson.com/sax/sax01");
 
-        assertEquals(attr.getLocalName(1), "speclead");
-        assertEquals(attr.getQName(1), "megi");
-        assertEquals(attr.getType(1), "sax");
-        assertEquals(attr.getType("megi"), "sax");
-        assertEquals(attr.getURI(1), "www.megginson.com/sax/sax01");
+        ValueAssertions.assertValueEquals(attr.getLocalName(1), "speclead");
+        ValueAssertions.assertValueEquals(attr.getQName(1), "megi");
+        ValueAssertions.assertValueEquals(attr.getType(1), "sax");
+        ValueAssertions.assertValueEquals(attr.getType("megi"), "sax");
+        ValueAssertions.assertValueEquals(attr.getURI(1), "www.megginson.com/sax/sax01");
     }
 
     /**
@@ -165,11 +165,11 @@ public class AttrImplTest {
     @org.junit.jupiter.api.Test
     public void testcase08() {
         AttributesImpl attr = new AttributesImpl();
-        assertEquals(attr.getLength(), 0);
+        ValueAssertions.assertValueEquals(attr.getLength(), 0);
         attr.addAttribute(CAR_URI, CAR_LOCALNAME, CAR_QNAME, CAR_TYPE, CAR_VALUE);
         attr.addAttribute(JEEP_URI, JEEP_LOCALNAME, JEEP_QNAME, JEEP_TYPE,
                 JEEP_VALUE);
-        assertEquals(attr.getLength(), 2);
+        ValueAssertions.assertValueEquals(attr.getLength(), 2);
     }
 
     /**
@@ -182,7 +182,7 @@ public class AttrImplTest {
         attr.addAttribute(JEEP_URI, JEEP_LOCALNAME, JEEP_QNAME, JEEP_TYPE,
                 JEEP_VALUE);
         attr.removeAttribute(1);
-        assertNull(attr.getLocalName(1));
+        Assertions.assertNull(attr.getLocalName(1));
     }
 
     /**
@@ -191,7 +191,7 @@ public class AttrImplTest {
      */
     @org.junit.jupiter.api.Test
     public void testcase10() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArrayIndexOutOfBoundsException.class, () -> {
+        Assertions.assertThrows(ArrayIndexOutOfBoundsException.class, () -> {
             AttributesImpl attr = new AttributesImpl();
             attr.addAttribute(CAR_URI, CAR_LOCALNAME, CAR_QNAME, CAR_TYPE, CAR_VALUE);
             attr.addAttribute(JEEP_URI, JEEP_LOCALNAME, JEEP_QNAME, JEEP_TYPE,

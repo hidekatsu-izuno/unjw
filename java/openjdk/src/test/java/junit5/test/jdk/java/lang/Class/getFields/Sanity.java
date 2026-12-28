@@ -27,12 +27,13 @@
  * @run testng Sanity
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import static org.testng.Assert.*;
 
 public class Sanity {
     public interface EmptyInterface {}
@@ -70,7 +71,7 @@ public class Sanity {
     }
 
     void assertContainsNoFields(Class<?> clazz) {
-        assertEquals(clazz.getFields().length, 0);
+        ValueAssertions.assertValueEquals(clazz.getFields().length, 0);
     }
 
     @org.junit.jupiter.api.Test
@@ -107,7 +108,7 @@ public class Sanity {
     }
 
     void assertContainsFields(Class<?> clazz, int count) {
-         assertEquals(clazz.getFields().length, count);
+         ValueAssertions.assertValueEquals(clazz.getFields().length, count);
     }
 
     @org.junit.jupiter.api.Test
@@ -124,7 +125,7 @@ public class Sanity {
     void assertContainsFields(Class<?> derived, Class<?> base) {
         List<Field> derivedFields = Arrays.asList(derived.getFields());
         List<Field> baseFields = Arrays.asList(base.getFields());
-        assertTrue(derivedFields.containsAll(baseFields));
+        Assertions.assertTrue(derivedFields.containsAll(baseFields));
     }
 
     List<Class<?>> directSupers(Class<?> clazz) {
@@ -146,7 +147,7 @@ public class Sanity {
         List<Class<?>> testClasses = new ArrayList<>();
         testClasses.add(Sanity.class);
         testClasses.addAll(Arrays.asList(Sanity.class.getDeclaredClasses()));
-        assertEquals(testClasses.size(), 10);
+        ValueAssertions.assertValueEquals(testClasses.size(), 10);
         return testClasses;
     }
 
@@ -161,7 +162,7 @@ public class Sanity {
     public void getFieldIsConsistentWithGetFields() throws Exception {
         for (Class clazz : testClasses()) {
             for (Field field : clazz.getFields()) {
-                assertEquals(field, clazz.getField(field.getName()));
+                ValueAssertions.assertValueEquals(field, clazz.getField(field.getName()));
             }
         }
     }

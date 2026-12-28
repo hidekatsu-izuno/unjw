@@ -28,13 +28,14 @@
  * @run testng ForName
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.nio.charset.Charset;
 import java.nio.charset.IllegalCharsetNameException;
 import java.nio.charset.StandardCharsets;
 
 
 
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -65,13 +66,13 @@ public class ForName {
     @org.junit.jupiter.params.provider.MethodSource("params")
     public void testForName_2arg(String name, Charset fallback, Charset expected) throws Exception {
         var cs = Charset.forName(name, fallback);
-        assertEquals(cs, expected);
+        ValueAssertions.assertValueEquals(cs, expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("paramsIAE")
     public void testForName_2arg_IAE(String name, Charset fallback) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Charset.forName(name, fallback);
         });
     }

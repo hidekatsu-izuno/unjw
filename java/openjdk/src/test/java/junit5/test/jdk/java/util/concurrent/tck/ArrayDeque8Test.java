@@ -32,21 +32,16 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.Spliterator;
 
 import jdk.internal.util.ArraysSupport;
-import junit.framework.Test;
 
 public class ArrayDeque8Test extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
 
-    public static Test suite() {
-        return newTestSuite(ArrayDeque8Test.class);
-    }
 
     /**
      * Spliterator.getComparator always throws IllegalStateException

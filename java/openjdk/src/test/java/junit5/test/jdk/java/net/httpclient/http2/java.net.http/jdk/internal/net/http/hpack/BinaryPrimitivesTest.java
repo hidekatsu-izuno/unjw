@@ -24,6 +24,8 @@ package jdk.internal.net.http.hpack;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
@@ -33,8 +35,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 import static jdk.internal.net.http.hpack.BuffersTestingKit.*;
 import static jdk.internal.net.http.hpack.TestHelper.newRandom;
 
@@ -96,7 +96,7 @@ public final class BinaryPrimitivesTest {
                 totalCases++;
                 maxFilling = Math.max(maxFilling, buf.remaining());
                 r.reset().configure(N).read(buf);
-                assertEquals(r.get(), expected);
+                ValueAssertions.assertValueEquals(r.get(), expected);
                 buf.clear();
             }
         }
@@ -127,7 +127,7 @@ public final class BinaryPrimitivesTest {
                                 throw new UncheckedIOException(e);
                             }
                         }
-                        assertEquals(r.get(), expected);
+                        ValueAssertions.assertValueEquals(r.get(), expected);
                         r.reset();
                     });
             bb.clear();
@@ -159,7 +159,7 @@ public final class BinaryPrimitivesTest {
                             b.position(pos);
                         }
                         if (!written) {
-                            fail("please increase bb size");
+                            Assertions.fail("please increase bb size");
                         }
                         try {
                             r.configure(N).read(concat(buf));
@@ -167,7 +167,7 @@ public final class BinaryPrimitivesTest {
                             throw new UncheckedIOException(e);
                         }
                         // TODO: check payload here
-                        assertEquals(r.get(), expected);
+                        ValueAssertions.assertValueEquals(r.get(), expected);
                         w.reset();
                         r.reset();
                         bb.clear();
@@ -204,12 +204,12 @@ public final class BinaryPrimitivesTest {
                         .write(bytes);
 
                 if (!written) {
-                    fail("please increase 'bytes' size");
+                    Assertions.fail("please increase 'bytes' size");
                 }
                 bytes.flip();
                 reader.read(bytes, chars);
                 chars.flip();
-                assertEquals(chars.toString(), expected);
+                ValueAssertions.assertValueEquals(chars.toString(), expected);
                 reader.reset();
                 writer.reset();
             }
@@ -249,7 +249,7 @@ public final class BinaryPrimitivesTest {
                     buf.position(p0);
                 }
                 if (!written) {
-                    fail("please increase 'bytes' size");
+                    Assertions.fail("please increase 'bytes' size");
                 }
                 try {
                     reader.read(concat(buffers), chars);
@@ -257,7 +257,7 @@ public final class BinaryPrimitivesTest {
                     throw new UncheckedIOException(e);
                 }
                 chars.flip();
-                assertEquals(chars.toString(), expected);
+                ValueAssertions.assertValueEquals(chars.toString(), expected);
                 reader.reset();
                 writer.reset();
                 chars.clear();
@@ -286,7 +286,7 @@ public final class BinaryPrimitivesTest {
             writer.reset();
 
             if (!written) {
-                fail("please increase 'bytes' size");
+                Assertions.fail("please increase 'bytes' size");
             }
             bytes.flip();
 
@@ -301,7 +301,7 @@ public final class BinaryPrimitivesTest {
                     buf.position(p0);
                 }
                 chars.flip();
-                assertEquals(chars.toString(), expected);
+                ValueAssertions.assertValueEquals(chars.toString(), expected);
                 reader.reset();
                 chars.clear();
             });
@@ -356,7 +356,7 @@ public final class BinaryPrimitivesTest {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        assertEquals(reader.get(), expected);
+        ValueAssertions.assertValueEquals(reader.get(), expected);
     }
 
     private void verifyWrite(byte[] expected, int data, int N) {
@@ -364,6 +364,6 @@ public final class BinaryPrimitivesTest {
         ByteBuffer buf = ByteBuffer.allocate(2 * expected.length);
         w.configure(data, N, 1).write(buf);
         buf.flip();
-        assertEquals(buf, ByteBuffer.wrap(expected));
+        ValueAssertions.assertValueEquals(buf, ByteBuffer.wrap(expected));
     }
 }

@@ -22,6 +22,8 @@
  */
 package parsers;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.StringReader;
 import javax.xml.parsers.DocumentBuilder;
@@ -31,8 +33,6 @@ import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamReader;
-import org.testng.Assert;
-import static org.testng.Assert.assertEquals;
 
 
 import org.w3c.dom.Document;
@@ -259,7 +259,7 @@ public class BaseParsingTest {
         DocumentBuilder db = dbf.newDocumentBuilder();
 
         Document doc = db.parse(is);
-        assertEquals("UTF-16LE", doc.getInputEncoding());
+        ValueAssertions.assertValueEquals("UTF-16LE", doc.getInputEncoding());
     }
 
     /**
@@ -274,7 +274,7 @@ public class BaseParsingTest {
         LSSerializer ls = getSerializer(db);
         String out = ls.writeToString(getDoc(db, xml_8219692));
         System.out.println(out);
-        Assert.assertTrue(out.contains("http://openjdk_java_net/xml/defaultNS"));
+        Assertions.assertTrue(out.contains("http://openjdk_java_net/xml/defaultNS"));
     }
 
     /**
@@ -289,7 +289,7 @@ public class BaseParsingTest {
         LSSerializer ls = getSerializer(db);
         String out = ls.writeToString(getDoc(db, xml_8219692));
         System.out.println(out);
-        Assert.assertFalse(out.contains("http://openjdk_java_net/xml/defaultNS"));
+        Assertions.assertFalse(out.contains("http://openjdk_java_net/xml/defaultNS"));
     }
 
     /**
@@ -304,7 +304,7 @@ public class BaseParsingTest {
         MyHandler h = new MyHandler();
         sp.parse(new InputSource(new StringReader(xml_8219692)), h);
 
-        Assert.assertTrue(h.isNSAware);
+        Assertions.assertTrue(h.isNSAware);
     }
 
     /**
@@ -319,7 +319,7 @@ public class BaseParsingTest {
         MyHandler h = new MyHandler();
         sp.parse(new InputSource(new StringReader(xml_8219692)), h);
 
-        Assert.assertFalse(h.isNSAware);
+        Assertions.assertFalse(h.isNSAware);
     }
 
     private static DocumentBuilder getDOMParser(DocumentBuilderFactory dbf, boolean isNSAware)

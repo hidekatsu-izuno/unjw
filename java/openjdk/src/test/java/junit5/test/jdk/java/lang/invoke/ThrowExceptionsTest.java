@@ -28,8 +28,6 @@
 
 package test.java.lang.invoke;
 
-import org.testng.*;
-import org.testng.annotations.*;
 
 import java.util.*;
 import java.lang.reflect.*;

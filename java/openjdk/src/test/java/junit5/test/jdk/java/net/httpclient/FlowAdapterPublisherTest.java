@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -50,10 +52,6 @@ import static java.util.stream.Collectors.joining;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.net.http.HttpRequest.BodyPublishers.fromPublisher;
 import static java.net.http.HttpResponse.BodyHandlers.ofString;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 /*
  * @test
@@ -109,14 +107,14 @@ public class FlowAdapterPublisherTest implements HttpServerAdapters {
 
     @org.junit.jupiter.api.Test
     public void testAPIExceptions() {
-        assertThrows(NPE, () -> fromPublisher(null));
-        assertThrows(NPE, () -> fromPublisher(null, 1));
-        assertThrows(IAE, () -> fromPublisher(new BBPublisher(), 0));
-        assertThrows(IAE, () -> fromPublisher(new BBPublisher(), -1));
-        assertThrows(IAE, () -> fromPublisher(new BBPublisher(), Long.MIN_VALUE));
+        Assertions.assertThrows(NPE, () -> fromPublisher(null));
+        Assertions.assertThrows(NPE, () -> fromPublisher(null, 1));
+        Assertions.assertThrows(IAE, () -> fromPublisher(new BBPublisher(), 0));
+        Assertions.assertThrows(IAE, () -> fromPublisher(new BBPublisher(), -1));
+        Assertions.assertThrows(IAE, () -> fromPublisher(new BBPublisher(), Long.MIN_VALUE));
 
         Publisher publisher = fromPublisher(new BBPublisher());
-        assertThrows(NPE, () -> publisher.subscribe(null));
+        Assertions.assertThrows(NPE, () -> publisher.subscribe(null));
     }
 
     //  Flow.Publisher<ByteBuffer>
@@ -133,9 +131,9 @@ public class FlowAdapterPublisherTest implements HttpServerAdapters {
             HttpResponse<String> response = client.sendAsync(request, ofString(UTF_8)).join();
             String text = response.body();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertEquals(text, Arrays.stream(body).collect(joining()));
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            ValueAssertions.assertValueEquals(text, Arrays.stream(body).collect(joining()));
         }
     }
 
@@ -152,9 +150,9 @@ public class FlowAdapterPublisherTest implements HttpServerAdapters {
             HttpResponse<String> response = client.sendAsync(request, ofString(UTF_8)).join();
             String text = response.body();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertEquals(text, Arrays.stream(body).collect(joining()));
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            ValueAssertions.assertValueEquals(text, Arrays.stream(body).collect(joining()));
         }
     }
 
@@ -172,9 +170,9 @@ public class FlowAdapterPublisherTest implements HttpServerAdapters {
             HttpResponse<String> response = client.sendAsync(request, ofString(UTF_8)).join();
             String text = response.body();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertEquals(text, Arrays.stream(body).collect(joining()));
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            ValueAssertions.assertValueEquals(text, Arrays.stream(body).collect(joining()));
         }
     }
 
@@ -191,9 +189,9 @@ public class FlowAdapterPublisherTest implements HttpServerAdapters {
             HttpResponse<String> response = client.sendAsync(request, ofString(UTF_8)).join();
             String text = response.body();
             System.out.println(text);
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), version(uri));
-            assertEquals(text, Arrays.stream(body).collect(joining()));
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), version(uri));
+            ValueAssertions.assertValueEquals(text, Arrays.stream(body).collect(joining()));
         }
     }
 
@@ -213,7 +211,7 @@ public class FlowAdapterPublisherTest implements HttpServerAdapters {
 
             try {
                 HttpResponse<String> response = client.send(request, ofString(UTF_8));
-                fail("Unexpected response: " + response);
+                Assertions.fail("Unexpected response: " + response);
             } catch (IOException expected) {
                 assertMessage(expected, "Too few bytes returned");
             }
@@ -232,7 +230,7 @@ public class FlowAdapterPublisherTest implements HttpServerAdapters {
 
             try {
                 HttpResponse<String> response = client.send(request, ofString(UTF_8));
-                fail("Unexpected response: " + response);
+                Assertions.fail("Unexpected response: " + response);
             } catch (IOException expected) {
                 assertMessage(expected, "Too many bytes in request body");
             }

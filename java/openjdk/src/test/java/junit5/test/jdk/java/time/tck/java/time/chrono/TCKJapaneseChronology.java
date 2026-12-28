@@ -54,6 +54,8 @@
  */
 package tck.java.time.chrono;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.DAY_OF_MONTH;
 import static java.time.temporal.ChronoField.DAY_OF_YEAR;
 import static java.time.temporal.ChronoField.EPOCH_DAY;
@@ -61,11 +63,6 @@ import static java.time.temporal.ChronoField.ERA;
 import static java.time.temporal.ChronoField.MONTH_OF_YEAR;
 import static java.time.temporal.ChronoField.YEAR;
 import static java.time.temporal.ChronoField.YEAR_OF_ERA;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.time.Clock;
 import java.time.DateTimeException;
@@ -100,7 +97,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-import org.testng.Assert;
 
 
 
@@ -125,10 +121,10 @@ public class TCKJapaneseChronology {
     public void test_chrono_byName() {
         Chronology c = JapaneseChronology.INSTANCE;
         Chronology test = Chronology.of("Japanese");
-        Assert.assertNotNull(test, "The Japanese calendar could not be found byName");
-        Assert.assertEquals(test.getId(), "Japanese", "ID mismatch");
-        Assert.assertEquals(test.getCalendarType(), "japanese", "Type mismatch");
-        Assert.assertEquals(test, c);
+        Assertions.assertNotNull(test, "The Japanese calendar could not be found byName");
+        ValueAssertions.assertValueEquals(test.getId(), "Japanese", "ID mismatch");
+        ValueAssertions.assertValueEquals(test.getCalendarType(), "japanese", "Type mismatch");
+        ValueAssertions.assertValueEquals(test, c);
     }
 
     //-----------------------------------------------------------------------
@@ -137,36 +133,36 @@ public class TCKJapaneseChronology {
     @org.junit.jupiter.api.Test
     public void test_chrono_byLocale_fullTag_japaneseCalendarFromJapan() {
         Chronology test = Chronology.ofLocale(Locale.forLanguageTag("ja-JP-u-ca-japanese"));
-        Assert.assertEquals(test.getId(), "Japanese");
-        Assert.assertEquals(test, JapaneseChronology.INSTANCE);
+        ValueAssertions.assertValueEquals(test.getId(), "Japanese");
+        ValueAssertions.assertValueEquals(test, JapaneseChronology.INSTANCE);
     }
 
     @org.junit.jupiter.api.Test
     public void test_chrono_byLocale_fullTag_japaneseCalendarFromElsewhere() {
         Chronology test = Chronology.ofLocale(Locale.forLanguageTag("en-US-u-ca-japanese"));
-        Assert.assertEquals(test.getId(), "Japanese");
-        Assert.assertEquals(test, JapaneseChronology.INSTANCE);
+        ValueAssertions.assertValueEquals(test.getId(), "Japanese");
+        ValueAssertions.assertValueEquals(test, JapaneseChronology.INSTANCE);
     }
 
     @org.junit.jupiter.api.Test
     public void test_chrono_byLocale_oldJP_noVariant() {
         Chronology test = Chronology.ofLocale(Locale.JAPAN);
-        Assert.assertEquals(test.getId(), "ISO");
-        Assert.assertEquals(test, IsoChronology.INSTANCE);
+        ValueAssertions.assertValueEquals(test.getId(), "ISO");
+        ValueAssertions.assertValueEquals(test, IsoChronology.INSTANCE);
     }
 
     @org.junit.jupiter.api.Test
     public void test_chrono_byLocale_oldJP_variant() {
         Chronology test = Chronology.ofLocale(Locale.of("ja", "JP", "JP"));
-        Assert.assertEquals(test.getId(), "Japanese");
-        Assert.assertEquals(test, JapaneseChronology.INSTANCE);
+        ValueAssertions.assertValueEquals(test.getId(), "Japanese");
+        ValueAssertions.assertValueEquals(test, JapaneseChronology.INSTANCE);
     }
 
     @org.junit.jupiter.api.Test
     public void test_chrono_byLocale_iso() {
-        Assert.assertEquals(Chronology.ofLocale(Locale.JAPAN).getId(), "ISO");
-        Assert.assertEquals(Chronology.ofLocale(Locale.forLanguageTag("ja-JP")).getId(), "ISO");
-        Assert.assertEquals(Chronology.ofLocale(Locale.forLanguageTag("ja-JP-JP")).getId(), "ISO");
+        ValueAssertions.assertValueEquals(Chronology.ofLocale(Locale.JAPAN).getId(), "ISO");
+        ValueAssertions.assertValueEquals(Chronology.ofLocale(Locale.forLanguageTag("ja-JP")).getId(), "ISO");
+        ValueAssertions.assertValueEquals(Chronology.ofLocale(Locale.forLanguageTag("ja-JP-JP")).getId(), "ISO");
     }
 
     //-----------------------------------------------------------------------
@@ -196,8 +192,8 @@ public class TCKJapaneseChronology {
     public void test_createEymd(JapaneseEra era, int yoe, int moy, int dom, int doy, LocalDate iso) {
         JapaneseDate dateByChronoFactory = JapaneseChronology.INSTANCE.date(era, yoe, moy, dom);
         JapaneseDate dateByDateFactory = JapaneseDate.of(era, yoe, moy, dom);
-        assertEquals(dateByChronoFactory, dateByDateFactory);
-        assertEquals(dateByChronoFactory.hashCode(), dateByDateFactory.hashCode());
+        ValueAssertions.assertValueEquals(dateByChronoFactory, dateByDateFactory);
+        ValueAssertions.assertValueEquals(dateByChronoFactory.hashCode(), dateByDateFactory.hashCode());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -205,47 +201,47 @@ public class TCKJapaneseChronology {
     public void test_createEyd(JapaneseEra era, int yoe, int moy, int dom, int doy, LocalDate iso) {
         JapaneseDate dateByChronoFactory = JapaneseChronology.INSTANCE.dateYearDay(era, yoe, doy);
         JapaneseDate dateByDateFactory = JapaneseDate.of(era, yoe, moy, dom);
-        assertEquals(dateByChronoFactory, dateByDateFactory);
-        assertEquals(dateByChronoFactory.hashCode(), dateByDateFactory.hashCode());
+        ValueAssertions.assertValueEquals(dateByChronoFactory, dateByDateFactory);
+        ValueAssertions.assertValueEquals(dateByChronoFactory.hashCode(), dateByDateFactory.hashCode());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_createByEra")
     public void test_createByEra_isEqual(JapaneseEra era, int yoe, int moy, int dom, int doy, LocalDate iso) {
         JapaneseDate test = JapaneseDate.of(era, yoe, moy, dom);
-        assertEquals(test.isEqual(iso), true);
-        assertEquals(iso.isEqual(test), true);
+        ValueAssertions.assertValueEquals(test.isEqual(iso), true);
+        ValueAssertions.assertValueEquals(iso.isEqual(test), true);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_createByEra")
     public void test_createByEra_chronologyTemporalFactory(JapaneseEra era, int yoe, int moy, int dom, int doy, LocalDate iso) {
         JapaneseDate test = JapaneseDate.of(era, yoe, moy, dom);
-        assertEquals(IsoChronology.INSTANCE.date(test), iso);
-        assertEquals(JapaneseChronology.INSTANCE.date(iso), test);
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.date(test), iso);
+        ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.date(iso), test);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_createByEra")
     public void test_createByEra_dateFrom(JapaneseEra era, int yoe, int moy, int dom, int doy, LocalDate iso) {
         JapaneseDate test = JapaneseDate.of(era, yoe, moy, dom);
-        assertEquals(LocalDate.from(test), iso);
-        assertEquals(JapaneseDate.from(iso), test);
+        ValueAssertions.assertValueEquals(LocalDate.from(test), iso);
+        ValueAssertions.assertValueEquals(JapaneseDate.from(iso), test);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_createByEra")
     public void test_createByEra_query(JapaneseEra era, int yoe, int moy, int dom, int doy, LocalDate iso) {
         JapaneseDate test = JapaneseDate.of(era, yoe, moy, dom);
-        assertEquals(test.query(TemporalQueries.localDate()), iso);
+        ValueAssertions.assertValueEquals(test.query(TemporalQueries.localDate()), iso);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_createByEra")
     public void test_createByEra_epochDay(JapaneseEra era, int yoe, int moy, int dom, int doy, LocalDate iso) {
         JapaneseDate test = JapaneseDate.of(era, yoe, moy, dom);
-        assertEquals(test.getLong(EPOCH_DAY), iso.getLong(EPOCH_DAY));
-        assertEquals(test.toEpochDay(), iso.toEpochDay());
+        ValueAssertions.assertValueEquals(test.getLong(EPOCH_DAY), iso.getLong(EPOCH_DAY));
+        ValueAssertions.assertValueEquals(test.toEpochDay(), iso.toEpochDay());
     }
 
     //-----------------------------------------------------------------------
@@ -271,8 +267,8 @@ public class TCKJapaneseChronology {
     public void test_createYmd(int y, int moy, int dom, int doy, LocalDate iso) {
         JapaneseDate dateByChronoFactory = JapaneseChronology.INSTANCE.date(y, moy, dom);
         JapaneseDate dateByDateFactory = JapaneseDate.of(y, moy, dom);
-        assertEquals(dateByChronoFactory, dateByDateFactory);
-        assertEquals(dateByChronoFactory.hashCode(), dateByDateFactory.hashCode());
+        ValueAssertions.assertValueEquals(dateByChronoFactory, dateByDateFactory);
+        ValueAssertions.assertValueEquals(dateByChronoFactory.hashCode(), dateByDateFactory.hashCode());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -280,68 +276,68 @@ public class TCKJapaneseChronology {
     public void test_createYd(int y, int moy, int dom, int doy, LocalDate iso) {
         JapaneseDate dateByChronoFactory = JapaneseChronology.INSTANCE.dateYearDay(y, doy);
         JapaneseDate dateByDateFactory = JapaneseDate.of(y, moy, dom);
-        assertEquals(dateByChronoFactory, dateByDateFactory);
-        assertEquals(dateByChronoFactory.hashCode(), dateByDateFactory.hashCode());
+        ValueAssertions.assertValueEquals(dateByChronoFactory, dateByDateFactory);
+        ValueAssertions.assertValueEquals(dateByChronoFactory.hashCode(), dateByDateFactory.hashCode());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_createByProleptic")
     public void test_createByProleptic_isEqual(int y, int moy, int dom, int doy, LocalDate iso) {
         JapaneseDate test = JapaneseDate.of(y, moy, dom);
-        assertEquals(test.isEqual(iso), true);
-        assertEquals(iso.isEqual(test), true);
+        ValueAssertions.assertValueEquals(test.isEqual(iso), true);
+        ValueAssertions.assertValueEquals(iso.isEqual(test), true);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_createByProleptic")
     public void test_createByProleptic_chronologyTemporalFactory(int y, int moy, int dom, int doy, LocalDate iso) {
         JapaneseDate test = JapaneseDate.of(y, moy, dom);
-        assertEquals(IsoChronology.INSTANCE.date(test), iso);
-        assertEquals(JapaneseChronology.INSTANCE.date(iso), test);
+        ValueAssertions.assertValueEquals(IsoChronology.INSTANCE.date(test), iso);
+        ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.date(iso), test);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_createByProleptic")
     public void test_createByProleptic_dateFrom(int y, int moy, int dom, int doy, LocalDate iso) {
         JapaneseDate test = JapaneseDate.of(y, moy, dom);
-        assertEquals(LocalDate.from(test), iso);
-        assertEquals(JapaneseDate.from(iso), test);
+        ValueAssertions.assertValueEquals(LocalDate.from(test), iso);
+        ValueAssertions.assertValueEquals(JapaneseDate.from(iso), test);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_createByProleptic")
     public void test_createByProleptic_query(int y, int moy, int dom, int doy, LocalDate iso) {
         JapaneseDate test = JapaneseDate.of(y, moy, dom);
-        assertEquals(test.query(TemporalQueries.localDate()), iso);
+        ValueAssertions.assertValueEquals(test.query(TemporalQueries.localDate()), iso);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_createByProleptic")
     public void test_createByProleptic_epochDay(int y, int moy, int dom, int doy, LocalDate iso) {
         JapaneseDate test = JapaneseDate.of(y, moy, dom);
-        assertEquals(test.getLong(EPOCH_DAY), iso.getLong(EPOCH_DAY));
-        assertEquals(test.toEpochDay(), iso.toEpochDay());
+        ValueAssertions.assertValueEquals(test.getLong(EPOCH_DAY), iso.getLong(EPOCH_DAY));
+        ValueAssertions.assertValueEquals(test.toEpochDay(), iso.toEpochDay());
     }
 
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_dateNow(){
-        assertEquals(JapaneseChronology.INSTANCE.dateNow(), JapaneseDate.now()) ;
-        assertEquals(JapaneseChronology.INSTANCE.dateNow(), JapaneseDate.now(ZoneId.systemDefault())) ;
-        assertEquals(JapaneseChronology.INSTANCE.dateNow(), JapaneseDate.now(Clock.systemDefaultZone())) ;
-        assertEquals(JapaneseChronology.INSTANCE.dateNow(), JapaneseDate.now(Clock.systemDefaultZone().getZone())) ;
+        ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.dateNow(), JapaneseDate.now()) ;
+        ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.dateNow(), JapaneseDate.now(ZoneId.systemDefault())) ;
+        ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.dateNow(), JapaneseDate.now(Clock.systemDefaultZone())) ;
+        ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.dateNow(), JapaneseDate.now(Clock.systemDefaultZone().getZone())) ;
 
-        assertEquals(JapaneseChronology.INSTANCE.dateNow(), JapaneseChronology.INSTANCE.dateNow(ZoneId.systemDefault())) ;
-        assertEquals(JapaneseChronology.INSTANCE.dateNow(), JapaneseChronology.INSTANCE.dateNow(Clock.systemDefaultZone())) ;
-        assertEquals(JapaneseChronology.INSTANCE.dateNow(), JapaneseChronology.INSTANCE.dateNow(Clock.systemDefaultZone().getZone())) ;
+        ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.dateNow(), JapaneseChronology.INSTANCE.dateNow(ZoneId.systemDefault())) ;
+        ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.dateNow(), JapaneseChronology.INSTANCE.dateNow(Clock.systemDefaultZone())) ;
+        ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.dateNow(), JapaneseChronology.INSTANCE.dateNow(Clock.systemDefaultZone().getZone())) ;
 
         ZoneId zoneId = ZoneId.of("Europe/Paris");
-        assertEquals(JapaneseChronology.INSTANCE.dateNow(zoneId), JapaneseChronology.INSTANCE.dateNow(Clock.system(zoneId))) ;
-        assertEquals(JapaneseChronology.INSTANCE.dateNow(zoneId), JapaneseChronology.INSTANCE.dateNow(Clock.system(zoneId).getZone())) ;
-        assertEquals(JapaneseChronology.INSTANCE.dateNow(zoneId), JapaneseDate.now(Clock.system(zoneId))) ;
-        assertEquals(JapaneseChronology.INSTANCE.dateNow(zoneId), JapaneseDate.now(Clock.system(zoneId).getZone())) ;
+        ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.dateNow(zoneId), JapaneseChronology.INSTANCE.dateNow(Clock.system(zoneId))) ;
+        ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.dateNow(zoneId), JapaneseChronology.INSTANCE.dateNow(Clock.system(zoneId).getZone())) ;
+        ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.dateNow(zoneId), JapaneseDate.now(Clock.system(zoneId))) ;
+        ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.dateNow(zoneId), JapaneseDate.now(Clock.system(zoneId).getZone())) ;
 
-        assertEquals(JapaneseChronology.INSTANCE.dateNow(ZoneId.of(ZoneOffset.UTC.getId())), JapaneseChronology.INSTANCE.dateNow(Clock.systemUTC())) ;
+        ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.dateNow(ZoneId.of(ZoneOffset.UTC.getId())), JapaneseChronology.INSTANCE.dateNow(Clock.systemUTC())) ;
     }
 
     //-----------------------------------------------------------------------
@@ -374,7 +370,7 @@ public class TCKJapaneseChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_badDates")
     public void test_badDates(int year, int month, int dom) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             JapaneseChronology.INSTANCE.date(year, month, dom);
         });
     }
@@ -406,23 +402,23 @@ public class TCKJapaneseChronology {
     @org.junit.jupiter.params.provider.MethodSource("data_prolepticYear")
     public void test_prolepticYear(int eraValue, Era  era, int yearOfEra, int expectedProlepticYear, boolean isLeapYear) {
         Era eraObj = JapaneseChronology.INSTANCE.eraOf(eraValue);
-        assertTrue(JapaneseChronology.INSTANCE.eras().contains(eraObj));
-        assertEquals(eraObj, era);
-        assertEquals(JapaneseChronology.INSTANCE.prolepticYear(era, yearOfEra), expectedProlepticYear);
+        Assertions.assertTrue(JapaneseChronology.INSTANCE.eras().contains(eraObj));
+        ValueAssertions.assertValueEquals(eraObj, era);
+        ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.prolepticYear(era, yearOfEra), expectedProlepticYear);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_prolepticYear")
     public void test_isLeapYear(int eraValue, Era  era, int yearOfEra, int expectedProlepticYear, boolean isLeapYear) {
-        assertEquals(JapaneseChronology.INSTANCE.isLeapYear(expectedProlepticYear), isLeapYear);
-        assertEquals(JapaneseChronology.INSTANCE.isLeapYear(expectedProlepticYear), Year.of(expectedProlepticYear).isLeap());
+        ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.isLeapYear(expectedProlepticYear), isLeapYear);
+        ValueAssertions.assertValueEquals(JapaneseChronology.INSTANCE.isLeapYear(expectedProlepticYear), Year.of(expectedProlepticYear).isLeap());
 
         JapaneseDate jdate = JapaneseDate.now();
         jdate = jdate.with(ChronoField.YEAR, expectedProlepticYear).with(ChronoField.MONTH_OF_YEAR, 2);
         if (isLeapYear) {
-            assertEquals(jdate.lengthOfMonth(), 29);
+            ValueAssertions.assertValueEquals(jdate.lengthOfMonth(), 29);
         } else {
-            assertEquals(jdate.lengthOfMonth(), 28);
+            ValueAssertions.assertValueEquals(jdate.lengthOfMonth(), 28);
         }
     }
 
@@ -446,7 +442,7 @@ public class TCKJapaneseChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_prolepticYearError")
     public void test_prolepticYearError(Era era, int yearOfEra) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             JapaneseChronology.INSTANCE.prolepticYear(era, yearOfEra);
         });
     }
@@ -465,14 +461,14 @@ public class TCKJapaneseChronology {
             for (Era era : eras) {
                 try {
                     ChronoLocalDate date = JapaneseChronology.INSTANCE.date(era, 1, 1, 1);
-                    fail("JapaneseChronology.date did not throw ClassCastException for Era: " + era);
+                    Assertions.fail("JapaneseChronology.date did not throw ClassCastException for Era: " + era);
                 } catch (ClassCastException cex) {
                     ; // ignore expected exception
                 }
                 try {
                     @SuppressWarnings("unused")
                     int year = JapaneseChronology.INSTANCE.prolepticYear(era, 1);
-                    fail("JapaneseChronology.prolepticYear did not throw ClassCastException for Era: " + era);
+                    Assertions.fail("JapaneseChronology.prolepticYear did not throw ClassCastException for Era: " + era);
                 } catch (ClassCastException cex) {
                     ; // ignore expected exception
                 }
@@ -487,11 +483,11 @@ public class TCKJapaneseChronology {
     @org.junit.jupiter.api.Test
     public void test_getLong() {
         JapaneseDate base = JapaneseChronology.INSTANCE.date(JapaneseEra.SHOWA, 63, 6, 30);
-        assertEquals(base.getLong(ERA), JapaneseEra.SHOWA.getValue());
-        assertEquals(base.getLong(YEAR), 1988L);
-        assertEquals(base.getLong(YEAR_OF_ERA), 63L);
-        assertEquals(base.getLong(MONTH_OF_YEAR), 6L);
-        assertEquals(base.getLong(DAY_OF_MONTH), 30L);
+        ValueAssertions.assertValueEquals(base.getLong(ERA), JapaneseEra.SHOWA.getValue());
+        ValueAssertions.assertValueEquals(base.getLong(YEAR), 1988L);
+        ValueAssertions.assertValueEquals(base.getLong(YEAR_OF_ERA), 63L);
+        ValueAssertions.assertValueEquals(base.getLong(MONTH_OF_YEAR), 6L);
+        ValueAssertions.assertValueEquals(base.getLong(DAY_OF_MONTH), 30L);
     }
 
     //-----------------------------------------------------------------------
@@ -501,19 +497,19 @@ public class TCKJapaneseChronology {
     public void test_with_TemporalField_long() {
         JapaneseDate base = JapaneseChronology.INSTANCE.date(JapaneseEra.SHOWA, 63, 6, 30);
         JapaneseDate test = base.with(YEAR, 1987);
-        assertEquals(test, JapaneseChronology.INSTANCE.date(JapaneseEra.SHOWA, 62, 6, 30));
+        ValueAssertions.assertValueEquals(test, JapaneseChronology.INSTANCE.date(JapaneseEra.SHOWA, 62, 6, 30));
 
         test = test.with(YEAR_OF_ERA, 2);
-        assertEquals(test, JapaneseChronology.INSTANCE.date(JapaneseEra.SHOWA, 2, 6, 30));
+        ValueAssertions.assertValueEquals(test, JapaneseChronology.INSTANCE.date(JapaneseEra.SHOWA, 2, 6, 30));
 
         test = test.with(ERA, JapaneseEra.HEISEI.getValue());
-        assertEquals(test, JapaneseChronology.INSTANCE.date(JapaneseEra.HEISEI, 2, 6, 30));
+        ValueAssertions.assertValueEquals(test, JapaneseChronology.INSTANCE.date(JapaneseEra.HEISEI, 2, 6, 30));
 
         test = test.with(MONTH_OF_YEAR, 3);
-        assertEquals(test, JapaneseChronology.INSTANCE.date(JapaneseEra.HEISEI, 2, 3, 30));
+        ValueAssertions.assertValueEquals(test, JapaneseChronology.INSTANCE.date(JapaneseEra.HEISEI, 2, 3, 30));
 
         test = test.with(DAY_OF_MONTH, 4);
-        assertEquals(test, JapaneseChronology.INSTANCE.date(JapaneseEra.HEISEI, 2, 3, 4));
+        ValueAssertions.assertValueEquals(test, JapaneseChronology.INSTANCE.date(JapaneseEra.HEISEI, 2, 3, 4));
     }
 
     //-----------------------------------------------------------------------
@@ -523,14 +519,14 @@ public class TCKJapaneseChronology {
     public void test_adjust1() {
         JapaneseDate base = JapaneseChronology.INSTANCE.date(1928, 10, 29);
         JapaneseDate test = base.with(TemporalAdjusters.lastDayOfMonth());
-        assertEquals(test, JapaneseChronology.INSTANCE.date(1928, 10, 31));
+        ValueAssertions.assertValueEquals(test, JapaneseChronology.INSTANCE.date(1928, 10, 31));
     }
 
     @org.junit.jupiter.api.Test
     public void test_adjust2() {
         JapaneseDate base = JapaneseChronology.INSTANCE.date(1928, 12, 2);
         JapaneseDate test = base.with(TemporalAdjusters.lastDayOfMonth());
-        assertEquals(test, JapaneseChronology.INSTANCE.date(1928, 12, 31));
+        ValueAssertions.assertValueEquals(test, JapaneseChronology.INSTANCE.date(1928, 12, 31));
     }
 
     //-----------------------------------------------------------------------
@@ -540,12 +536,12 @@ public class TCKJapaneseChronology {
     public void test_adjust_toLocalDate() {
         JapaneseDate jdate = JapaneseChronology.INSTANCE.date(1926, 1, 4);
         JapaneseDate test = jdate.with(LocalDate.of(2012, 7, 6));
-        assertEquals(test, JapaneseChronology.INSTANCE.date(2012, 7, 6));
+        ValueAssertions.assertValueEquals(test, JapaneseChronology.INSTANCE.date(2012, 7, 6));
     }
 
     @org.junit.jupiter.api.Test
     public void test_adjust_toMonth() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             JapaneseDate jdate = JapaneseChronology.INSTANCE.date(1926, 1, 4);
             jdate.with(Month.APRIL);
         });
@@ -558,14 +554,14 @@ public class TCKJapaneseChronology {
     public void test_LocalDate_adjustToJapaneseDate() {
         JapaneseDate jdate = JapaneseChronology.INSTANCE.date(1928, 10, 29);
         LocalDate test = LocalDate.MIN.with(jdate);
-        assertEquals(test, LocalDate.of(1928, 10, 29));
+        ValueAssertions.assertValueEquals(test, LocalDate.of(1928, 10, 29));
     }
 
     @org.junit.jupiter.api.Test
     public void test_LocalDateTime_adjustToJapaneseDate() {
         JapaneseDate jdate = JapaneseChronology.INSTANCE.date(1928, 10, 29);
         LocalDateTime test = LocalDateTime.MIN.with(jdate);
-        assertEquals(test, LocalDateTime.of(1928, 10, 29, 0, 0));
+        ValueAssertions.assertValueEquals(test, LocalDateTime.of(1928, 10, 29, 0, 0));
     }
 
     //-----------------------------------------------------------------------
@@ -585,11 +581,11 @@ public class TCKJapaneseChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_japanseseEras")
     public void test_Japanese_Eras(Era era, int eraValue, String name) {
-        assertEquals(era.getValue(), eraValue, "EraValue");
-        assertEquals(era.toString(), name, "Era Name");
-        assertEquals(era, JapaneseChronology.INSTANCE.eraOf(eraValue), "JapaneseChronology.eraOf()");
+        ValueAssertions.assertValueEquals(era.getValue(), eraValue, "EraValue");
+        ValueAssertions.assertValueEquals(era.toString(), name, "Era Name");
+        ValueAssertions.assertValueEquals(era, JapaneseChronology.INSTANCE.eraOf(eraValue), "JapaneseChronology.eraOf()");
         List<Era> eras = JapaneseChronology.INSTANCE.eras();
-        assertTrue(eras.contains(era), "Era is not present in JapaneseChronology.INSTANCE.eras()");
+        Assertions.assertTrue(eras.contains(era), "Era is not present in JapaneseChronology.INSTANCE.eras()");
     }
 
     @org.junit.jupiter.api.Test
@@ -598,7 +594,7 @@ public class TCKJapaneseChronology {
         for (int badEra : badEras) {
             try {
                 Era era = JapaneseChronology.INSTANCE.eraOf(badEra);
-                fail("JapaneseChronology.eraOf returned " + era + " + for invalid eraValue " + badEra);
+                Assertions.fail("JapaneseChronology.eraOf returned " + era + " + for invalid eraValue " + badEra);
             } catch (DateTimeException ex) {
                 // ignore expected exception
             }
@@ -609,24 +605,24 @@ public class TCKJapaneseChronology {
     @org.junit.jupiter.params.provider.MethodSource("data_japanseseEras")
     public void test_JapaneseEra_singletons(Era expectedEra, int eraValue, String name) {
         JapaneseEra actualEra = JapaneseEra.valueOf(name);
-        assertEquals(actualEra, expectedEra, "JapaneseEra.valueOf(name)");
+        ValueAssertions.assertValueEquals(actualEra, expectedEra, "JapaneseEra.valueOf(name)");
 
         actualEra = JapaneseEra.of(eraValue);
-        assertEquals(actualEra, expectedEra, "JapaneseEra.of(value)");
+        ValueAssertions.assertValueEquals(actualEra, expectedEra, "JapaneseEra.of(value)");
 
         String string = actualEra.toString();
-        assertEquals(string, name, "JapaneseEra.toString()");
+        ValueAssertions.assertValueEquals(string, name, "JapaneseEra.toString()");
     }
 
     @org.junit.jupiter.api.Test
     public void test_JapaneseEra_values() {
         JapaneseEra[] actualEras = JapaneseEra.values();
         Object[][] erasInfo = data_japanseseEras();
-        assertEquals(actualEras.length, erasInfo.length, "Wrong number of Eras");
+        ValueAssertions.assertValueEquals(actualEras.length, erasInfo.length, "Wrong number of Eras");
 
         for (int i = 0; i < erasInfo.length; i++) {
             Object[] eraInfo = erasInfo[i];
-            assertEquals(actualEras[i], eraInfo[0], "Singleton mismatch");
+            ValueAssertions.assertValueEquals(actualEras[i], eraInfo[0], "Singleton mismatch");
         }
     }
 
@@ -634,11 +630,11 @@ public class TCKJapaneseChronology {
     public void test_JapaneseChronology_eras() {
         List<Era> actualEras = JapaneseChronology.INSTANCE.eras();
         Object[][] erasInfo = data_japanseseEras();
-        assertEquals(actualEras.size(), erasInfo.length, "Wrong number of Eras");
+        ValueAssertions.assertValueEquals(actualEras.size(), erasInfo.length, "Wrong number of Eras");
 
         for (int i = 0; i < erasInfo.length; i++) {
             Object[] eraInfo = erasInfo[i];
-            assertEquals(actualEras.get(i), eraInfo[0], "Singleton mismatch");
+            ValueAssertions.assertValueEquals(actualEras.get(i), eraInfo[0], "Singleton mismatch");
         }
     }
 
@@ -650,7 +646,7 @@ public class TCKJapaneseChronology {
         JapaneseDate mdate1 = JapaneseDate.of(1970, 1, 1);
         JapaneseDate mdate2 = JapaneseDate.of(1971, 2, 2);
         ChronoPeriod period = mdate1.until(mdate2);
-        assertEquals(period, JapaneseChronology.INSTANCE.period(1, 1, 1));
+        ValueAssertions.assertValueEquals(period, JapaneseChronology.INSTANCE.period(1, 1, 1));
     }
 
     @org.junit.jupiter.api.Test
@@ -658,7 +654,7 @@ public class TCKJapaneseChronology {
         JapaneseDate mdate1 = JapaneseDate.of(1970, 1, 1);
         JapaneseDate mdate2 = JapaneseDate.of(1971, 2, 2);
         long months = mdate1.until(mdate2, ChronoUnit.MONTHS);
-        assertEquals(months, 13);
+        ValueAssertions.assertValueEquals(months, 13);
     }
 
     @org.junit.jupiter.api.Test
@@ -667,7 +663,7 @@ public class TCKJapaneseChronology {
         JapaneseDate mdate2 = JapaneseDate.of(1971, 2, 2);
         MinguoDate ldate2 = MinguoChronology.INSTANCE.date(mdate2);
         ChronoPeriod period = mdate1.until(ldate2);
-        assertEquals(period, JapaneseChronology.INSTANCE.period(1, 1, 1));
+        ValueAssertions.assertValueEquals(period, JapaneseChronology.INSTANCE.period(1, 1, 1));
     }
 
     //-----------------------------------------------------------------------
@@ -680,12 +676,12 @@ public class TCKJapaneseChronology {
             int firstYear = (era == JapaneseEra.MEIJI) ? 6 : 1;  // Until Era supports range(YEAR_OF_ERA)
             JapaneseDate hd1 = JapaneseChronology.INSTANCE.dateYearDay(era, firstYear, 1);
             ValueRange range = hd1.range(DAY_OF_YEAR);
-            assertEquals(range.getMaximum(), hd1.lengthOfYear(), "lengthOfYear should match range.getMaximum()");
+            ValueAssertions.assertValueEquals(range.getMaximum(), hd1.lengthOfYear(), "lengthOfYear should match range.getMaximum()");
 
             for (int i = 1; i <= hd1.lengthOfYear(); i++) {
                 JapaneseDate hd = JapaneseChronology.INSTANCE.dateYearDay(era, firstYear, i);
                 int doy = hd.get(DAY_OF_YEAR);
-                assertEquals(doy, i, "get(DAY_OF_YEAR) incorrect for " + i + ", of date: " + hd);
+                ValueAssertions.assertValueEquals(doy, i, "get(DAY_OF_YEAR) incorrect for " + i + ", of date: " + hd);
             }
         }
     }
@@ -696,7 +692,7 @@ public class TCKJapaneseChronology {
         for (int i = 1; i <= hd.lengthOfYear(); i++) {
             JapaneseDate hd2 = hd.with(DAY_OF_YEAR, i);
             int doy = hd2.get(DAY_OF_YEAR);
-            assertEquals(doy, i, "with(DAY_OF_YEAR) incorrect for " + i + " " + hd2);
+            ValueAssertions.assertValueEquals(doy, i, "with(DAY_OF_YEAR) incorrect for " + i + " " + hd2);
         }
     }
 
@@ -723,7 +719,7 @@ public class TCKJapaneseChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_toString")
     public void test_toString(JapaneseDate jdate, String expected) {
-        assertEquals(jdate.toString(), expected);
+        ValueAssertions.assertValueEquals(jdate.toString(), expected);
     }
 
     //-----------------------------------------------------------------------
@@ -731,12 +727,12 @@ public class TCKJapaneseChronology {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_equals_true() {
-        assertTrue(JapaneseChronology.INSTANCE.equals(JapaneseChronology.INSTANCE));
+        Assertions.assertTrue(JapaneseChronology.INSTANCE.equals(JapaneseChronology.INSTANCE));
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_false() {
-        assertFalse(JapaneseChronology.INSTANCE.equals(IsoChronology.INSTANCE));
+        Assertions.assertFalse(JapaneseChronology.INSTANCE.equals(IsoChronology.INSTANCE));
     }
 
     //-----------------------------------------------------------------------
@@ -759,9 +755,9 @@ public class TCKJapaneseChronology {
         Map<TemporalField, Long> fieldValues = new HashMap<>();
         fieldValues.put(ChronoField.ERA, (long) era.getValue());
         JapaneseDate date = JapaneseChronology.INSTANCE.resolveDate(fieldValues, style);
-        assertEquals(date, null);
-        assertEquals(fieldValues.get(ChronoField.ERA), (Long) (long) era.getValue());
-        assertEquals(fieldValues.size(), 1);
+        ValueAssertions.assertValueEquals(date, null);
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.ERA), (Long) (long) era.getValue());
+        ValueAssertions.assertValueEquals(fieldValues.size(), 1);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -771,10 +767,10 @@ public class TCKJapaneseChronology {
         fieldValues.put(ChronoField.ERA, (long) era.getValue());
         fieldValues.put(ChronoField.YEAR_OF_ERA, 1L);
         JapaneseDate date = JapaneseChronology.INSTANCE.resolveDate(fieldValues, style);
-        assertEquals(date, null);
-        assertEquals(fieldValues.get(ChronoField.ERA), (Long) (long) era.getValue());
-        assertEquals(fieldValues.get(ChronoField.YEAR_OF_ERA), (Long) 1L);
-        assertEquals(fieldValues.size(), 2);
+        ValueAssertions.assertValueEquals(date, null);
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.ERA), (Long) (long) era.getValue());
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.YEAR_OF_ERA), (Long) 1L);
+        ValueAssertions.assertValueEquals(fieldValues.size(), 2);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -784,10 +780,10 @@ public class TCKJapaneseChronology {
         fieldValues.put(ChronoField.ERA, (long) era.getValue());
         fieldValues.put(ChronoField.YEAR, 1L);
         JapaneseDate date = JapaneseChronology.INSTANCE.resolveDate(fieldValues, style);
-        assertEquals(date, null);
-        assertEquals(fieldValues.get(ChronoField.ERA), (Long) (long) era.getValue());
-        assertEquals(fieldValues.get(ChronoField.YEAR), (Long) 1L);
-        assertEquals(fieldValues.size(), 2);
+        ValueAssertions.assertValueEquals(date, null);
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.ERA), (Long) (long) era.getValue());
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.YEAR), (Long) 1L);
+        ValueAssertions.assertValueEquals(fieldValues.size(), 2);
     }
 
     
@@ -806,9 +802,9 @@ public class TCKJapaneseChronology {
         Map<TemporalField, Long> fieldValues = new HashMap<>();
         fieldValues.put(ChronoField.YEAR_OF_ERA, 1L);
         JapaneseDate date = JapaneseChronology.INSTANCE.resolveDate(fieldValues, style);
-        assertEquals(date, null);
-        assertEquals(fieldValues.get(ChronoField.YEAR_OF_ERA), (Long) 1L);
-        assertEquals(fieldValues.size(), 1);
+        ValueAssertions.assertValueEquals(date, null);
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.YEAR_OF_ERA), (Long) 1L);
+        ValueAssertions.assertValueEquals(fieldValues.size(), 1);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -818,10 +814,10 @@ public class TCKJapaneseChronology {
         fieldValues.put(ChronoField.YEAR_OF_ERA, 1L);
         fieldValues.put(ChronoField.YEAR, 2012L);
         JapaneseDate date = JapaneseChronology.INSTANCE.resolveDate(fieldValues, style);
-        assertEquals(date, null);
-        assertEquals(fieldValues.get(ChronoField.YEAR_OF_ERA), (Long) 1L);
-        assertEquals(fieldValues.get(ChronoField.YEAR), (Long) 2012L);
-        assertEquals(fieldValues.size(), 2);
+        ValueAssertions.assertValueEquals(date, null);
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.YEAR_OF_ERA), (Long) 1L);
+        ValueAssertions.assertValueEquals(fieldValues.get(ChronoField.YEAR), (Long) 2012L);
+        ValueAssertions.assertValueEquals(fieldValues.size(), 2);
     }
 
     @org.junit.jupiter.api.Test
@@ -831,7 +827,7 @@ public class TCKJapaneseChronology {
             fieldValues.put(ChronoField.ERA, JapaneseEra.MEIJI.getValue() - 1L);
             try {
                 JapaneseChronology.INSTANCE.resolveDate(fieldValues, style);
-                fail("Should have failed: " + style);
+                Assertions.fail("Should have failed: " + style);
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -845,7 +841,7 @@ public class TCKJapaneseChronology {
             fieldValues.put(ChronoField.ERA, JapaneseEra.values()[JapaneseEra.values().length - 1].getValue() + 1L);
             try {
                 JapaneseChronology.INSTANCE.resolveDate(fieldValues, style);
-                fail("Should have failed: " + style);
+                Assertions.fail("Should have failed: " + style);
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -916,8 +912,8 @@ public class TCKJapaneseChronology {
         fieldValues.put(ChronoField.MONTH_OF_YEAR, (long) m);
         fieldValues.put(ChronoField.DAY_OF_MONTH, (long) d);
         JapaneseDate date = JapaneseChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.LENIENT);
-        assertEquals(date, expected);
-        assertEquals(fieldValues.size(), 0);
+        ValueAssertions.assertValueEquals(date, expected);
+        ValueAssertions.assertValueEquals(fieldValues.size(), 0);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -929,15 +925,15 @@ public class TCKJapaneseChronology {
         fieldValues.put(ChronoField.DAY_OF_MONTH, (long) d);
         if (Boolean.TRUE.equals(smart)) {
             JapaneseDate date = JapaneseChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else if (smart instanceof JapaneseDate) {
             JapaneseDate date = JapaneseChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-            assertEquals(date, smart);
+            ValueAssertions.assertValueEquals(date, smart);
         } else {
             try {
                 JapaneseChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -953,12 +949,12 @@ public class TCKJapaneseChronology {
         fieldValues.put(ChronoField.DAY_OF_MONTH, (long) d);
         if (strict) {
             JapaneseDate date = JapaneseChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 JapaneseChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -1002,8 +998,8 @@ public class TCKJapaneseChronology {
         fieldValues.put(ChronoField.YEAR, (long) y);
         fieldValues.put(ChronoField.DAY_OF_YEAR, (long) d);
         JapaneseDate date = JapaneseChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.LENIENT);
-        assertEquals(date, expected);
-        assertEquals(fieldValues.size(), 0);
+        ValueAssertions.assertValueEquals(date, expected);
+        ValueAssertions.assertValueEquals(fieldValues.size(), 0);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -1014,12 +1010,12 @@ public class TCKJapaneseChronology {
         fieldValues.put(ChronoField.DAY_OF_YEAR, (long) d);
         if (smart) {
             JapaneseDate date = JapaneseChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 JapaneseChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.SMART);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -1034,12 +1030,12 @@ public class TCKJapaneseChronology {
         fieldValues.put(ChronoField.DAY_OF_YEAR, (long) d);
         if (strict) {
             JapaneseDate date = JapaneseChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 JapaneseChronology.INSTANCE.resolveDate(fieldValues, ResolverStyle.STRICT);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -1208,12 +1204,12 @@ public class TCKJapaneseChronology {
         fieldValues.put(ChronoField.DAY_OF_MONTH, (long) d);
         if (expected != null) {
             JapaneseDate date = JapaneseChronology.INSTANCE.resolveDate(fieldValues, style);
-            assertEquals(date, expected);
-            assertEquals(fieldValues.size(), 0);
+            ValueAssertions.assertValueEquals(date, expected);
+            ValueAssertions.assertValueEquals(fieldValues.size(), 0);
         } else {
             try {
                 JapaneseChronology.INSTANCE.resolveDate(fieldValues, style);
-                fail("Should have failed");
+                Assertions.fail("Should have failed");
             } catch (DateTimeException ex) {
                 // expected
             }

@@ -44,12 +44,6 @@
 
 package jdk.vm.ci.runtime.test;
 
-import static org.junit.Assert.assertArrayEquals;
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -64,7 +58,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-import org.junit.Assert;
 
 
 import jdk.internal.vm.test.AnnotationTestInput;
@@ -90,7 +83,7 @@ public class TestResolvedJavaField extends FieldUniverse {
             for (ResolvedJavaField that : fields.values()) {
                 boolean expect = f == that;
                 boolean actual = f.equals(that);
-                assertEquals(expect, actual);
+                org.junit.jupiter.api.Assertions.assertEquals(expect, actual);
             }
         }
     }
@@ -100,7 +93,7 @@ public class TestResolvedJavaField extends FieldUniverse {
         for (Map.Entry<Field, ResolvedJavaField> e : fields.entrySet()) {
             int expected = e.getKey().getModifiers();
             int actual = e.getValue().getModifiers();
-            assertEquals(expected, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
         }
     }
 
@@ -109,7 +102,7 @@ public class TestResolvedJavaField extends FieldUniverse {
         for (Map.Entry<Field, ResolvedJavaField> e : fields.entrySet()) {
             boolean expected = e.getKey().isSynthetic();
             boolean actual = e.getValue().isSynthetic();
-            assertEquals(expected, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
         }
     }
 
@@ -118,7 +111,7 @@ public class TestResolvedJavaField extends FieldUniverse {
         for (Map.Entry<Field, ResolvedJavaField> e : fields.entrySet()) {
             Annotation[] expected = e.getKey().getAnnotations();
             Annotation[] actual = e.getValue().getAnnotations();
-            assertArrayEquals(expected, actual);
+            org.junit.jupiter.api.Assertions.assertArrayEquals(expected, actual);
         }
     }
 
@@ -128,7 +121,7 @@ public class TestResolvedJavaField extends FieldUniverse {
             for (Annotation expected : e.getKey().getAnnotations()) {
                 if (expected != null) {
                     Annotation actual = e.getValue().getAnnotation(expected.annotationType());
-                    assertEquals(expected, actual);
+                    org.junit.jupiter.api.Assertions.assertEquals(expected, actual);
                 }
             }
         }
@@ -140,7 +133,7 @@ public class TestResolvedJavaField extends FieldUniverse {
             ResolvedJavaField field = e.getValue();
             ResolvedJavaType actual = field.getDeclaringClass();
             ResolvedJavaType expect = metaAccess.lookupJavaType(e.getKey().getDeclaringClass());
-            assertEquals(field.toString(), expect, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expect, actual, field.toString());
         }
     }
 
@@ -151,7 +144,7 @@ public class TestResolvedJavaField extends FieldUniverse {
             ResolvedJavaField field = e.getValue();
             int actual = field.getOffset();
             long expect = field.isStatic() ? unsafe.staticFieldOffset(javaField) : unsafe.objectFieldOffset(javaField);
-            assertEquals(field.toString(), expect, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expect, actual, field.toString());
         }
     }
 
@@ -161,7 +154,7 @@ public class TestResolvedJavaField extends FieldUniverse {
             ResolvedJavaField field = e.getValue();
             boolean actual = field.isFinal();
             boolean expect = Modifier.isFinal(e.getKey().getModifiers());
-            assertEquals(field.toString(), expect, actual);
+            org.junit.jupiter.api.Assertions.assertEquals(expect, actual, field.toString());
         }
     }
 
@@ -217,9 +210,9 @@ public class TestResolvedJavaField extends FieldUniverse {
                 continue;
             }
             if (findTestMethod(m) == null) {
-                assertTrue("test missing for " + m, known.contains(m.getName()));
+                org.junit.jupiter.api.Assertions.assertTrue(known.contains(m.getName()), "test missing for " + m);
             } else {
-                assertFalse("test should be removed from untestedApiMethods" + m, known.contains(m.getName()));
+                org.junit.jupiter.api.Assertions.assertFalse(known.contains(m.getName()), "test should be removed from untestedApiMethods" + m);
             }
         }
     }
@@ -249,7 +242,7 @@ public class TestResolvedJavaField extends FieldUniverse {
                 baos.flush();
                 classData = baos.toByteArray();
             } catch (IOException e) {
-                Assert.fail("can't access class: " + name);
+                org.junit.jupiter.api.Assertions.fail("can't access class: " + name);
             }
 
             // replace all occurrences of "PrintStream" in classfile
@@ -295,7 +288,7 @@ public class TestResolvedJavaField extends FieldUniverse {
         Class<?> c = new TestClassLoader().findClass(TypeWithUnresolvedFieldType.class.getName());
         ResolvedJavaType type = metaAccess.lookupJavaType(c);
         for (ResolvedJavaField field : type.getInstanceFields(false)) {
-            assertTrue(field.getName().equals("fieldWithUnresolvableType"));
+            org.junit.jupiter.api.Assertions.assertTrue(field.getName().equals("fieldWithUnresolvableType"));
             field.getType();
             field.toString();
             field.getAnnotations();
@@ -318,18 +311,18 @@ public class TestResolvedJavaField extends FieldUniverse {
             JavaConstant actual = field.getConstantValue();
             String name = field.getName();
             if (name.endsWith("2")) {
-                assertNull(field.toString(), actual);
+                org.junit.jupiter.api.Assertions.assertNull(actual, field.toString());
             } else if (name.equals("STRING")) {
                 JavaConstant expect = cr.forString("STRING_VALUE");
-                assertEquals(field.toString(), expect, actual);
+                org.junit.jupiter.api.Assertions.assertEquals(expect, actual, field.toString());
 
                 // String ConstantValues are interned so should not
                 // be identical to a newly allocated String
                 expect = cr.forString(new String("STRING_VALUE"));
-                assertNotEquals(field.toString(), expect, actual);
+                org.junit.jupiter.api.Assertions.assertNotEquals(expect, actual, field.toString());
             } else {
                 JavaConstant expect = expects.get(name);
-                assertEquals(field.toString(), expect, actual);
+                org.junit.jupiter.api.Assertions.assertEquals(expect, actual, field.toString());
             }
         }
     }

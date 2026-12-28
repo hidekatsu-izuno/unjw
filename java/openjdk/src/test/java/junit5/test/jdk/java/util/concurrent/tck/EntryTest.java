@@ -31,19 +31,13 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.AbstractMap;
 import java.util.Map;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 public class EntryTest extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-    public static Test suite() {
-        return new TestSuite(EntryTest.class);
-    }
 
     static final String k1 = "1";
     static final String v1 = "a";

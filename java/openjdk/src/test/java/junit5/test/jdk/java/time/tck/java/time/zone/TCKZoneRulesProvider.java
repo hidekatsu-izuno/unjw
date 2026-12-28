@@ -59,10 +59,9 @@
  */
 package tck.java.time.zone;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertTrue;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.zone.ZoneRules;
@@ -90,12 +89,12 @@ public class TCKZoneRulesProvider {
     @org.junit.jupiter.api.Test
     public void test_getAvailableGroupIds() {
         Set<String> zoneIds = ZoneRulesProvider.getAvailableZoneIds();
-        assertEquals(zoneIds.contains("Europe/London"), true);
+        ValueAssertions.assertValueEquals(zoneIds.contains("Europe/London"), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_getAvailableGroupIds_modifyZoneId() {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             ZoneRulesProvider.getAvailableZoneIds().clear();
         });
     }
@@ -106,21 +105,21 @@ public class TCKZoneRulesProvider {
     @org.junit.jupiter.api.Test
     public void test_getRules_StringBoolean() {
         ZoneRules rules = ZoneRulesProvider.getRules("Europe/London", false);
-        assertNotNull(rules);
+        Assertions.assertNotNull(rules);
         ZoneRules rules2 = ZoneRulesProvider.getRules("Europe/London", false);
-        assertEquals(rules2, rules);
+        ValueAssertions.assertValueEquals(rules2, rules);
     }
 
     @org.junit.jupiter.api.Test
     public void test_getRules_StringBoolean_unknownId() {
-        org.junit.jupiter.api.Assertions.assertThrows(ZoneRulesException.class, () -> {
+        Assertions.assertThrows(ZoneRulesException.class, () -> {
             ZoneRulesProvider.getRules("Europe/Lon", false);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_getRules_StringBoolean_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ZoneRulesProvider.getRules(null, false);
         });
     }
@@ -130,13 +129,13 @@ public class TCKZoneRulesProvider {
         MockDynamicProvider dynamicProvider = new MockDynamicProvider();
         ZoneRulesProvider.registerProvider(dynamicProvider);
 
-        assertEquals(dynamicProvider.count, 0);
+        ValueAssertions.assertValueEquals(dynamicProvider.count, 0);
         ZoneRules rules1 = ZoneId.of("DynamicLocation").getRules();
-        assertEquals(dynamicProvider.count, 2);
-        assertEquals(rules1, dynamicProvider.BASE);
+        ValueAssertions.assertValueEquals(dynamicProvider.count, 2);
+        ValueAssertions.assertValueEquals(rules1, dynamicProvider.BASE);
         ZoneRules rules2 = ZoneId.of("DynamicLocation").getRules();
-        assertEquals(dynamicProvider.count, 4);
-        assertEquals(rules2, dynamicProvider.ALTERNATE);
+        ValueAssertions.assertValueEquals(dynamicProvider.count, 4);
+        ValueAssertions.assertValueEquals(rules2, dynamicProvider.ALTERNATE);
     }
 
     //-----------------------------------------------------------------------
@@ -145,27 +144,27 @@ public class TCKZoneRulesProvider {
     @org.junit.jupiter.api.Test
     public void test_getVersions_String() {
         NavigableMap<String, ZoneRules> versions = ZoneRulesProvider.getVersions("Europe/London");
-        assertTrue(versions.size() >= 1);
+        Assertions.assertTrue(versions.size() >= 1);
         ZoneRules rules = ZoneRulesProvider.getRules("Europe/London", false);
-        assertEquals(versions.lastEntry().getValue(), rules);
+        ValueAssertions.assertValueEquals(versions.lastEntry().getValue(), rules);
 
         NavigableMap<String, ZoneRules> copy = new TreeMap<>(versions);
         versions.clear();
-        assertEquals(versions.size(), 0);
+        ValueAssertions.assertValueEquals(versions.size(), 0);
         NavigableMap<String, ZoneRules> versions2 = ZoneRulesProvider.getVersions("Europe/London");
-        assertEquals(versions2, copy);
+        ValueAssertions.assertValueEquals(versions2, copy);
     }
 
     @org.junit.jupiter.api.Test
     public void test_getVersions_String_unknownId() {
-        org.junit.jupiter.api.Assertions.assertThrows(ZoneRulesException.class, () -> {
+        Assertions.assertThrows(ZoneRulesException.class, () -> {
             ZoneRulesProvider.getVersions("Europe/Lon");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_getVersions_String_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ZoneRulesProvider.getVersions(null);
         });
     }
@@ -175,7 +174,7 @@ public class TCKZoneRulesProvider {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_refresh() {
-        assertEquals(ZoneRulesProvider.refresh(), false);
+        ValueAssertions.assertValueEquals(ZoneRulesProvider.refresh(), false);
     }
 
     //-----------------------------------------------------------------------
@@ -184,12 +183,12 @@ public class TCKZoneRulesProvider {
     @org.junit.jupiter.api.Test
     public void test_registerProvider() {
         Set<String> pre = ZoneRulesProvider.getAvailableZoneIds();
-        assertEquals(pre.contains("FooLocation"), false);
+        ValueAssertions.assertValueEquals(pre.contains("FooLocation"), false);
         ZoneRulesProvider.registerProvider(new MockTempProvider());
-        assertEquals(pre.contains("FooLocation"), false);
+        ValueAssertions.assertValueEquals(pre.contains("FooLocation"), false);
         Set<String> post = ZoneRulesProvider.getAvailableZoneIds();
-        assertEquals(post.contains("FooLocation"), true);
-        assertEquals(ZoneRulesProvider.getRules("FooLocation", false), ZoneOffset.of("+01:45").getRules());
+        ValueAssertions.assertValueEquals(post.contains("FooLocation"), true);
+        ValueAssertions.assertValueEquals(ZoneRulesProvider.getRules("FooLocation", false), ZoneOffset.of("+01:45").getRules());
     }
 
     static class MockTempProvider extends ZoneRulesProvider {

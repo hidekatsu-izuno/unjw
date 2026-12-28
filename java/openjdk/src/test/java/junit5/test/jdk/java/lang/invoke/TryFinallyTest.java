@@ -35,9 +35,7 @@ import java.lang.invoke.MethodType;
 
 import static java.lang.invoke.MethodType.methodType;
 
-import static org.testng.AssertJUnit.*;
 
-import org.testng.annotations.*;
 
 /**
  * Tests for the tryFinally method handle combinator introduced in JEP 274.
@@ -50,8 +48,8 @@ public class TryFinallyTest {
     @org.junit.jupiter.api.Test
     public  void testTryFinally() throws Throwable {
         MethodHandle hello = MethodHandles.tryFinally(TryFinally.MH_greet, TryFinally.MH_exclaim);
-        assertEquals(TryFinally.MT_hello, hello.type());
-        assertEquals("Hello, world!", hello.invoke("world"));
+        org.junit.jupiter.api.Assertions.assertEquals(TryFinally.MT_hello, hello.type());
+        org.junit.jupiter.api.Assertions.assertEquals("Hello, world!", hello.invoke("world"));
     }
 
     
@@ -76,8 +74,8 @@ public class TryFinallyTest {
         MethodHandle tryFinally = MethodHandles.tryFinally(
                 identity,
                 MethodHandles.dropArguments(identity, 0, Throwable.class));
-        assertEquals(methodType(argType, argType), tryFinally.type());
-        assertEquals(arg, tryFinally.invoke(arg));
+        org.junit.jupiter.api.Assertions.assertEquals(methodType(argType, argType), tryFinally.type());
+        org.junit.jupiter.api.Assertions.assertEquals(arg, tryFinally.invoke(arg));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -88,7 +86,7 @@ public class TryFinallyTest {
             MethodHandle tryFinally = MethodHandles.tryFinally(
                     identity,
                     MethodHandles.dropArguments(identity, 0, TryFinally.T1.class));
-            assertEquals(methodType(argType, argType), tryFinally.type());
+            org.junit.jupiter.api.Assertions.assertEquals(methodType(argType, argType), tryFinally.type());
             tryFinally.invoke(arg); // should throw
         });
     }
@@ -96,15 +94,15 @@ public class TryFinallyTest {
     @org.junit.jupiter.api.Test
     public  void testTryFinallyVoid() throws Throwable {
         MethodHandle tfVoid = MethodHandles.tryFinally(TryFinally.MH_print, TryFinally.MH_printMore);
-        assertEquals(TryFinally.MT_printHello, tfVoid.type());
+        org.junit.jupiter.api.Assertions.assertEquals(TryFinally.MT_printHello, tfVoid.type());
         tfVoid.invoke("world");
     }
 
     @org.junit.jupiter.api.Test
     public  void testTryFinallySublist() throws Throwable {
         MethodHandle helloMore = MethodHandles.tryFinally(TryFinally.MH_greetMore, TryFinally.MH_exclaimMore);
-        assertEquals(TryFinally.MT_moreHello, helloMore.type());
-        assertEquals("Hello, world and universe (but world first)!", helloMore.invoke("world", "universe"));
+        org.junit.jupiter.api.Assertions.assertEquals(TryFinally.MT_moreHello, helloMore.type());
+        org.junit.jupiter.api.Assertions.assertEquals("Hello, world and universe (but world first)!", helloMore.invoke("world", "universe"));
     }
 
     
@@ -158,10 +156,10 @@ public class TryFinallyTest {
         try {
             MethodHandles.tryFinally(target, cleanup);
         } catch (IllegalArgumentException iae) {
-            assertEquals(expectedMessage, iae.getMessage());
+            org.junit.jupiter.api.Assertions.assertEquals(expectedMessage, iae.getMessage());
             caught = true;
         }
-        assertTrue(caught);
+        org.junit.jupiter.api.Assertions.assertTrue(caught);
     }
 
     @org.junit.jupiter.api.Test
@@ -170,10 +168,9 @@ public class TryFinallyTest {
                                                    TryFinally.MH_catchingCleanup);
         try {
             mh.invoke();
-            fail("ClassCastException expected");
+            org.junit.jupiter.api.Assertions.fail("ClassCastException expected");
         } catch (Throwable t) {
-            assertTrue("Throwable not assignable to ClassCastException: " + t,
-                       ClassCastException.class.isAssignableFrom(t.getClass()));
+            org.junit.jupiter.api.Assertions.assertTrue(ClassCastException.class.isAssignableFrom(t.getClass()), "Throwable not assignable to ClassCastException: " + t);
         }
     }
 

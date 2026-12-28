@@ -38,8 +38,9 @@
  * @summary White box tests of implementation details
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
-import static org.testng.Assert.*;
 
 
 
@@ -103,15 +104,15 @@ public class WhiteBox {
 
     void assertIteratorExhausted(Iterator it) {
         if (rnd.nextBoolean()) {
-            assertTrue(!it.hasNext());
-            assertTrue(isDetached(it));
+            Assertions.assertTrue(!it.hasNext());
+            Assertions.assertTrue(isDetached(it));
         }
         if (rnd.nextBoolean()) {
             it.forEachRemaining(e -> { throw new AssertionError(); });
-            assertTrue(isDetached(it));
+            Assertions.assertTrue(isDetached(it));
         }
         if (rnd.nextBoolean())
-            try { it.next(); fail("should throw"); }
+            try { it.next(); Assertions.fail("should throw"); }
             catch (NoSuchElementException success) {}
     }
 
@@ -142,7 +143,7 @@ public class WhiteBox {
 
     void assertRemoveThrowsISE(Iterator it) {
         if (rnd.nextBoolean())
-            try { it.remove(); fail("should throw"); }
+            try { it.remove(); Assertions.fail("should throw"); }
             catch (IllegalStateException success) {}
     }
 
@@ -150,7 +151,7 @@ public class WhiteBox {
         if (rnd.nextBoolean()) {
             int size = c.size();
             it.remove(); // no effect
-            assertEquals(c.size(), size);
+            ValueAssertions.assertValueEquals(c.size(), size);
             assertRemoveThrowsISE(it);
         }
     }
@@ -163,28 +164,28 @@ public class WhiteBox {
         Object[] b = new Object[size+2];
         Arrays.fill(b, Boolean.TRUE);
         Object[] c = q.toArray(b);
-        assertEquals(a.length, size);
-        assertSame(b, c);
-        assertNull(b[size]);
-        assertSame(b[size+1], Boolean.TRUE);
-        assertEquals(q.toString(), Arrays.toString(a));
+        ValueAssertions.assertValueEquals(a.length, size);
+        Assertions.assertSame(b, c);
+        Assertions.assertNull(b[size]);
+        Assertions.assertSame(b[size+1], Boolean.TRUE);
+        ValueAssertions.assertValueEquals(q.toString(), Arrays.toString(a));
         Integer[] xx = null, yy = null;
         if (size > 0) {
             xx = new Integer[size - 1];
             Arrays.fill(xx, 42);
             yy = ((Queue<Integer>)q).toArray(xx);
             for (Integer zz : xx)
-                assertEquals(42, (int) zz);
+                ValueAssertions.assertValueEquals(42, (int) zz);
         }
         Iterator it = q.iterator();
         for (int i = 0; i < size; i++) {
-            if (rnd.nextBoolean()) assertTrue(it.hasNext());
+            if (rnd.nextBoolean()) Assertions.assertTrue(it.hasNext());
             Object x = it.next();
-            assertSame(x, a[i]);
-            assertSame(x, b[i]);
-            assertSame(x, yy[i]);
+            Assertions.assertSame(x, a[i]);
+            Assertions.assertSame(x, b[i]);
+            Assertions.assertSame(x, yy[i]);
         }
-        if (rnd.nextBoolean()) assertTrue(!it.hasNext());
+        if (rnd.nextBoolean()) Assertions.assertTrue(!it.hasNext());
     }
 
     /**
@@ -192,13 +193,13 @@ public class WhiteBox {
      * default of 0, move them to a random location.
      */
     void randomizePutIndex(ArrayBlockingQueue q) {
-        assertTrue(q.isEmpty());
+        Assertions.assertTrue(q.isEmpty());
         int capacity = q.remainingCapacity();
         int n = rnd.nextInt(capacity + 1);
         int putIndex = putIndex(q);
         for (int i = n; i-->0; ) q.add(Boolean.TRUE);
         for (int i = n; i-->0; ) q.remove();
-        assertEquals(putIndex(q), (putIndex + n) % items(q).length);
+        ValueAssertions.assertValueEquals(putIndex(q), (putIndex + n) % items(q).length);
     }
 
     /** No guarantees, but effective in practice. */
@@ -243,22 +244,22 @@ public class WhiteBox {
         randomizePutIndex(q);
         List<Iterator> its = new ArrayList<>();
         for (int i = 0; i < capacity; i++)
-            assertTrue(q.add(i));
-        assertNull(itrs(q));
+            Assertions.assertTrue(q.add(i));
+        Assertions.assertNull(itrs(q));
         for (int i = 0; i < capacity; i++) {
             its.add(q.iterator());
-            assertEquals(trackedIterators(q), its);
+            ValueAssertions.assertValueEquals(trackedIterators(q), its);
             q.poll();
             q.add(capacity + i);
         }
         q.clear();
-        assertNull(itrs(q));
+        Assertions.assertNull(itrs(q));
         int j = 0;
         for (Iterator it : its) {
-            assertTrue(isDetached(it));
-            if (rnd.nextBoolean()) assertTrue(it.hasNext());
+            Assertions.assertTrue(isDetached(it));
+            if (rnd.nextBoolean()) Assertions.assertTrue(it.hasNext());
             if (rnd.nextBoolean()) {
-                assertEquals(it.next(), j);
+                ValueAssertions.assertValueEquals(it.next(), j);
                 assertIteratorExhausted(it);
             }
             j++;
@@ -274,22 +275,22 @@ public class WhiteBox {
         List<Iterator> its = new ArrayList<>();
         for (int i = 0; i < capacity; i++)
             q.add(i);
-        assertNull(itrs(q));
+        Assertions.assertNull(itrs(q));
         for (int i = 0; i < capacity; i++) {
             its.add(q.iterator());
-            assertEquals(trackedIterators(q), its);
+            ValueAssertions.assertValueEquals(trackedIterators(q), its);
             q.poll();
             q.add(capacity+i);
         }
         for (int i = 0; i < capacity; i++)
             q.poll();
-        assertNull(itrs(q));
+        Assertions.assertNull(itrs(q));
         int j = 0;
         for (Iterator it : its) {
-            assertTrue(isDetached(it));
-            if (rnd.nextBoolean()) assertTrue(it.hasNext());
+            Assertions.assertTrue(isDetached(it));
+            if (rnd.nextBoolean()) Assertions.assertTrue(it.hasNext());
             if (rnd.nextBoolean()) {
-                assertEquals(it.next(), j);
+                ValueAssertions.assertValueEquals(it.next(), j);
                 assertIteratorExhausted(it);
             }
             j++;
@@ -304,25 +305,25 @@ public class WhiteBox {
         List<Iterator> its = new ArrayList<>();
         for (int i = 0; i < capacity; i++)
             q.add(i);
-        assertNull(itrs(q));
+        Assertions.assertNull(itrs(q));
         for (int i = capacity; i < 3 * capacity; i++) {
             its.add(q.iterator());
-            assertEquals(trackedIterators(q), its);
+            ValueAssertions.assertValueEquals(trackedIterators(q), its);
             q.poll();
             q.add(i);
         }
         for (int i = 3 * capacity; i < 4 * capacity; i++) {
-            assertEquals(trackedIterators(q), its.subList(capacity,2*capacity));
+            ValueAssertions.assertValueEquals(trackedIterators(q), its.subList(capacity,2*capacity));
             q.poll();
             q.add(i);
         }
-        assertNull(itrs(q));
+        Assertions.assertNull(itrs(q));
         int j = 0;
         for (Iterator it : its) {
-            assertTrue(isDetached(it));
-            if (rnd.nextBoolean()) assertTrue(it.hasNext());
+            Assertions.assertTrue(isDetached(it));
+            if (rnd.nextBoolean()) Assertions.assertTrue(it.hasNext());
             if (rnd.nextBoolean()) {
-                assertEquals(it.next(), j);
+                ValueAssertions.assertValueEquals(it.next(), j);
                 assertIteratorExhausted(it);
             }
             j++;
@@ -344,19 +345,19 @@ public class WhiteBox {
             q.add(i);
             Integer[] elts = { -1, -2, -3 };
             for (Integer elt : elts) q.add(elt);
-            assertEquals(q.remove(), i - 1);
+            ValueAssertions.assertValueEquals(q.remove(), i - 1);
             Iterator it = q.iterator();
-            assertEquals(it.next(), i);
-            assertEquals(it.next(), elts[0]);
+            ValueAssertions.assertValueEquals(it.next(), i);
+            ValueAssertions.assertValueEquals(it.next(), elts[0]);
             Collections.shuffle(Arrays.asList(elts));
-            assertTrue(q.remove(elts[0]));
-            assertTrue(q.remove(elts[1]));
-            assertEquals(trackedIterators(q), Collections.singletonList(it));
-            assertTrue(q.remove(elts[2]));
-            assertNull(itrs(q));
-            assertEquals(it.next(), -2);
+            Assertions.assertTrue(q.remove(elts[0]));
+            Assertions.assertTrue(q.remove(elts[1]));
+            ValueAssertions.assertValueEquals(trackedIterators(q), Collections.singletonList(it));
+            Assertions.assertTrue(q.remove(elts[2]));
+            Assertions.assertNull(itrs(q));
+            ValueAssertions.assertValueEquals(it.next(), -2);
             assertIteratorExhausted(it);
-            assertTrue(isDetached(it));
+            Assertions.assertTrue(isDetached(it));
         }
     }
 
@@ -368,9 +369,9 @@ public class WhiteBox {
         randomizePutIndex(q);
         for (int i = 0; i < 4; i++) {
             Iterator it = q.iterator();
-            assertNull(itrs(q));
+            Assertions.assertNull(itrs(q));
             assertIteratorExhausted(it);
-            assertTrue(isDetached(it));
+            Assertions.assertTrue(isDetached(it));
             assertRemoveThrowsISE(it);
         }
     }
@@ -388,29 +389,29 @@ public class WhiteBox {
             Iterator it = q.iterator();
             its.add(it);
             for (int j = 0; j < i; j++)
-                assertEquals(j, it.next());
-            assertEquals(attachedIterators(q), its);
+                ValueAssertions.assertValueEquals(j, it.next());
+            ValueAssertions.assertValueEquals(attachedIterators(q), its);
         }
         q.remove(capacity - 1);
-        assertEquals(attachedIterators(q), its);
+        ValueAssertions.assertValueEquals(attachedIterators(q), its);
         for (int i = 1; i < capacity - 1; i++) {
             q.remove(capacity - i - 1);
             Iterator it = its.get(capacity - i);
-            assertTrue(isDetached(it));
-            assertEquals(attachedIterators(q), its.subList(0, capacity - i));
-            if (rnd.nextBoolean()) assertTrue(it.hasNext());
-            assertEquals(it.next(), capacity - i);
+            Assertions.assertTrue(isDetached(it));
+            ValueAssertions.assertValueEquals(attachedIterators(q), its.subList(0, capacity - i));
+            if (rnd.nextBoolean()) Assertions.assertTrue(it.hasNext());
+            ValueAssertions.assertValueEquals(it.next(), capacity - i);
             assertIteratorExhausted(it);
         }
-        assertEquals(attachedIterators(q), its.subList(0, 2));
+        ValueAssertions.assertValueEquals(attachedIterators(q), its.subList(0, 2));
         q.remove(0);
-        assertTrue(q.isEmpty());
-        assertNull(itrs(q));
+        Assertions.assertTrue(q.isEmpty());
+        Assertions.assertNull(itrs(q));
         Iterator it = its.get(0);
-        assertEquals(it.next(), 0);
+        ValueAssertions.assertValueEquals(it.next(), 0);
         assertRemoveHasNoEffect(it, q);
         assertIteratorExhausted(it);
-        assertTrue(isDetached(it));
+        Assertions.assertTrue(isDetached(it));
         assertRemoveHasNoEffect(its.get(1), q);
     }
 
@@ -425,28 +426,28 @@ public class WhiteBox {
         List<Iterator> its = new ArrayList<>();
         // Move takeIndex to middle
         for (int i = 0; i < capacity/2; i++) {
-            assertTrue(q.add(i));
-            assertEquals(q.poll(), i);
+            Assertions.assertTrue(q.add(i));
+            ValueAssertions.assertValueEquals(q.poll(), i);
         }
-        assertEquals(takeIndex(q), capacity/2);
+        ValueAssertions.assertValueEquals(takeIndex(q), capacity/2);
         for (int i = 0; i < capacity; i++)
             q.add(i);
         for (int i = 0; i < capacity; i++) {
             Iterator it = q.iterator();
             its.add(it);
             for (int j = 0; j < i; j++)
-                assertEquals(j, it.next());
-            assertEquals(attachedIterators(q), its);
+                ValueAssertions.assertValueEquals(j, it.next());
+            ValueAssertions.assertValueEquals(attachedIterators(q), its);
         }
 
         // Remove all even elements, in either direction, using
         // q.remove(), or iterator.remove()
         switch (rnd.nextInt(3)) {
         case 0:
-            for (int i = 0; i < capacity; i+=2) assertTrue(q.remove(i));
+            for (int i = 0; i < capacity; i+=2) Assertions.assertTrue(q.remove(i));
             break;
         case 1:
-            for (int i = capacity - 2; i >= 0; i-=2) assertTrue(q.remove(i));
+            for (int i = capacity - 2; i >= 0; i-=2) Assertions.assertTrue(q.remove(i));
             break;
         case 2:
             Iterator it = q.iterator();
@@ -458,32 +459,32 @@ public class WhiteBox {
             break;
         default: throw new AssertionError();
         }
-        assertEquals(attachedIterators(q), its);
+        ValueAssertions.assertValueEquals(attachedIterators(q), its);
 
         for (int i = 0; i < capacity; i++) {
             Iterator it = its.get(i);
             boolean even = ((i & 1) == 0);
             if (even) {
-                if (rnd.nextBoolean()) assertTrue(it.hasNext());
-                assertEquals(i, it.next());
+                if (rnd.nextBoolean()) Assertions.assertTrue(it.hasNext());
+                ValueAssertions.assertValueEquals(i, it.next());
                 for (int j = i+1; j < capacity; j += 2)
-                    assertEquals(j, it.next());
-                assertTrue(!isDetached(it));
-                assertTrue(!it.hasNext());
-                assertTrue(isDetached(it));
+                    ValueAssertions.assertValueEquals(j, it.next());
+                Assertions.assertTrue(!isDetached(it));
+                Assertions.assertTrue(!it.hasNext());
+                Assertions.assertTrue(isDetached(it));
             } else { /* odd */
-                if (rnd.nextBoolean()) assertTrue(it.hasNext());
+                if (rnd.nextBoolean()) Assertions.assertTrue(it.hasNext());
                 assertRemoveHasNoEffect(it, q);
-                assertEquals(i, it.next());
+                ValueAssertions.assertValueEquals(i, it.next());
                 for (int j = i+2; j < capacity; j += 2)
-                    assertEquals(j, it.next());
-                assertTrue(!isDetached(it));
-                assertTrue(!it.hasNext());
-                assertTrue(isDetached(it));
+                    ValueAssertions.assertValueEquals(j, it.next());
+                Assertions.assertTrue(!isDetached(it));
+                Assertions.assertTrue(!it.hasNext());
+                Assertions.assertTrue(isDetached(it));
             }
         }
-        assertEquals(trackedIterators(q), Collections.emptyList());
-        assertNull(itrs(q));
+        ValueAssertions.assertValueEquals(trackedIterators(q), Collections.emptyList());
+        Assertions.assertNull(itrs(q));
     }
 
     @org.junit.jupiter.api.Test
@@ -495,17 +496,17 @@ public class WhiteBox {
         List<Iterator> its = new ArrayList<>();
         for (int i = 0; i < capacity; i++) q.add(i);
         for (int i = 0; i < capacity; i++) its.add(q.iterator());
-        assertEquals(attachedIterators(q), its);
+        ValueAssertions.assertValueEquals(attachedIterators(q), its);
         its = null;
         gcAwait(() -> {
             List<Iterator> trackedIterators = trackedIterators(q);
-            assertEquals(trackedIterators.size(), capacity);
+            ValueAssertions.assertValueEquals(trackedIterators.size(), capacity);
             for (Iterator x : trackedIterators)
                 if (x != null) return false;
             return true;
         });
         Iterator it = q.iterator(); //
-        assertEquals(trackedIterators(q), Collections.singletonList(it));
+        ValueAssertions.assertValueEquals(trackedIterators(q), Collections.singletonList(it));
     }
 
     @org.junit.jupiter.api.Test
@@ -519,21 +520,21 @@ public class WhiteBox {
         final int size = 1 + rnd.nextInt(capacity);
         for (int i = 0; i < size; i++) q.add(i);
         for (int i = 0; i < size; i++) its.add(q.iterator());
-        assertEquals(attachedIterators(q), its);
+        ValueAssertions.assertValueEquals(attachedIterators(q), its);
         // Leave sufficient gaps in retained
         for (int i = 0; i < size; i+= 2+rnd.nextInt(3))
             retained.add(its.get(i));
         its = null;
         gcAwait(() -> {
             List<Iterator> trackedIterators = trackedIterators(q);
-            assertEquals(trackedIterators.size(), size);
+            ValueAssertions.assertValueEquals(trackedIterators.size(), size);
             for (Iterator it : trackedIterators)
                 if ((it != null) ^ retained.contains(it)) return false;
             return true;
         });
         Iterator it = q.iterator(); // trigger another sweep
         retained.add(it);
-        assertEquals(trackedIterators(q), retained);
+        ValueAssertions.assertValueEquals(trackedIterators(q), retained);
     }
 
     /**
@@ -557,7 +558,7 @@ public class WhiteBox {
             q.add(i);
         for (int i = 0; i < PROBE_HOP_COUNT * PROBE_HOP; i++)
             its.add(q.iterator());
-        assertEquals(attachedIterators(q), its);
+        ValueAssertions.assertValueEquals(attachedIterators(q), its);
         // make some garbage, separated by PROBE_HOP
         for (int i = 0; i < its.size(); i += PROBE_HOP)
             its.set(i, null);
@@ -569,9 +570,9 @@ public class WhiteBox {
              retries++)
             // one round of sweeping
             its.add(q.iterator());
-        assertTrue(retries >= PROBE_HOP_COUNT * (SWEEPS_PER_PROBE_HOP - 2));
-        assertTrue(retries <= PROBE_HOP_COUNT * (SWEEPS_PER_PROBE_HOP + 2));
-        assertEquals(trackedIterators(q), its);
+        Assertions.assertTrue(retries >= PROBE_HOP_COUNT * (SWEEPS_PER_PROBE_HOP - 2));
+        Assertions.assertTrue(retries <= PROBE_HOP_COUNT * (SWEEPS_PER_PROBE_HOP + 2));
+        ValueAssertions.assertValueEquals(trackedIterators(q), its);
     }
 
     @org.junit.jupiter.api.Test
@@ -584,62 +585,62 @@ public class WhiteBox {
             q.add(i);
             q.remove();
         }
-        assertEquals(takeIndex(q), capacity/2);
+        ValueAssertions.assertValueEquals(takeIndex(q), capacity/2);
         for (int i = 0; i < capacity; i++)
             q.add(i);
         for (int i = 0; i < capacity; i++) {
             Iterator it = q.iterator();
             its.add(it);
             for (int j = 0; j < i; j++)
-                assertEquals(j, it.next());
+                ValueAssertions.assertValueEquals(j, it.next());
         }
-        assertEquals(attachedIterators(q), its);
+        ValueAssertions.assertValueEquals(attachedIterators(q), its);
         for (int i = capacity - 1; i >= 0; i--) {
             Iterator it = its.get(i);
-            assertEquals(i, it.next()); // last element
-            assertTrue(!isDetached(it));
-            assertTrue(!it.hasNext()); // first hasNext failure
-            assertTrue(isDetached(it));
+            ValueAssertions.assertValueEquals(i, it.next()); // last element
+            Assertions.assertTrue(!isDetached(it));
+            Assertions.assertTrue(!it.hasNext()); // first hasNext failure
+            Assertions.assertTrue(isDetached(it));
             int size = q.size();
-            assertTrue(q.contains(i));
+            Assertions.assertTrue(q.contains(i));
             switch (rnd.nextInt(3)) {
             case 0:
                 it.remove();
-                assertTrue(!q.contains(i));
-                assertEquals(q.size(), size - 1);
+                Assertions.assertTrue(!q.contains(i));
+                ValueAssertions.assertValueEquals(q.size(), size - 1);
                 break;
             case 1:
                 // replace i with impostor
                 if (q.remainingCapacity() == 0) {
-                    assertTrue(q.remove(i));
-                    assertTrue(q.add(-1));
+                    Assertions.assertTrue(q.remove(i));
+                    Assertions.assertTrue(q.add(-1));
                 } else {
-                    assertTrue(q.add(-1));
-                    assertTrue(q.remove(i));
+                    Assertions.assertTrue(q.add(-1));
+                    Assertions.assertTrue(q.remove(i));
                 }
                 it.remove(); // should have no effect
-                assertEquals(size, q.size());
-                assertTrue(q.contains(-1));
-                assertTrue(q.remove(-1));
+                ValueAssertions.assertValueEquals(size, q.size());
+                Assertions.assertTrue(q.contains(-1));
+                Assertions.assertTrue(q.remove(-1));
                 break;
             case 2:
                 // replace i with true impostor
                 if (i != 0) {
-                    assertTrue(q.remove(i));
-                    assertTrue(q.add(i));
+                    Assertions.assertTrue(q.remove(i));
+                    Assertions.assertTrue(q.add(i));
                 }
                 it.remove();
-                assertTrue(!q.contains(i));
-                assertEquals(q.size(), size - 1);
+                Assertions.assertTrue(!q.contains(i));
+                ValueAssertions.assertValueEquals(q.size(), size - 1);
                 break;
             default: throw new AssertionError();
             }
             assertRemoveThrowsISE(it);
-            assertTrue(isDetached(it));
-            assertTrue(!trackedIterators(q).contains(it));
+            Assertions.assertTrue(isDetached(it));
+            Assertions.assertTrue(!trackedIterators(q).contains(it));
         }
-        assertTrue(q.isEmpty());
-        assertNull(itrs(q));
+        Assertions.assertTrue(q.isEmpty());
+        Assertions.assertNull(itrs(q));
         for (Iterator it : its)
             assertIteratorExhausted(it);
     }
@@ -665,7 +666,7 @@ public class WhiteBox {
         for (int i = 0; i < 2 * capacity + 1; i++) {
             Iterator it = q.iterator();
             for (int j = 0; j < capacity/2; j++)
-                assertEquals(j, it.next());
+                ValueAssertions.assertValueEquals(j, it.next());
             its.add(it);
             itsMid.add(it);
         }
@@ -674,52 +675,52 @@ public class WhiteBox {
 
             it = its0.remove();
             assertRemoveThrowsISE(it);
-            if (rnd.nextBoolean()) assertTrue(it.hasNext());
-            assertEquals(0, it.next());
+            if (rnd.nextBoolean()) Assertions.assertTrue(it.hasNext());
+            ValueAssertions.assertValueEquals(0, it.next());
             int victim = i - capacity;
             for (int j = victim + (victim == 0 ? 1 : 0); j < i; j++) {
-                if (rnd.nextBoolean()) assertTrue(it.hasNext());
-                assertEquals(j, it.next());
+                if (rnd.nextBoolean()) Assertions.assertTrue(it.hasNext());
+                ValueAssertions.assertValueEquals(j, it.next());
             }
             assertIteratorExhausted(it);
 
             it = itsMid.remove();
             if (victim >= capacity/2)
                 assertRemoveHasNoEffect(it, q);
-            assertEquals(capacity/2, it.next());
+            ValueAssertions.assertValueEquals(capacity/2, it.next());
             if (victim > capacity/2)
                 assertRemoveHasNoEffect(it, q);
             for (int j = Math.max(victim, capacity/2 + 1); j < i; j++) {
-                if (rnd.nextBoolean()) assertTrue(it.hasNext());
-                assertEquals(j, it.next());
+                if (rnd.nextBoolean()) Assertions.assertTrue(it.hasNext());
+                ValueAssertions.assertValueEquals(j, it.next());
             }
             assertIteratorExhausted(it);
 
             if (rnd.nextBoolean()) {
-                assertEquals(victim, q.remove());
+                ValueAssertions.assertValueEquals(victim, q.remove());
             } else {
                 ArrayList list = new ArrayList(1);
                 q.drainTo(list, 1);
-                assertEquals(list.size(), 1);
-                assertEquals(victim, list.get(0));
+                ValueAssertions.assertValueEquals(list.size(), 1);
+                ValueAssertions.assertValueEquals(victim, list.get(0));
             }
-            assertTrue(q.add(i));
+            Assertions.assertTrue(q.add(i));
         }
         // takeIndex has wrapped twice.
         Iterator it0 = its0.remove();
         Iterator itMid = itsMid.remove();
-        assertTrue(isDetached(it0));
-        assertTrue(isDetached(itMid));
-        if (rnd.nextBoolean()) assertTrue(it0.hasNext());
-        if (rnd.nextBoolean()) assertTrue(itMid.hasNext());
+        Assertions.assertTrue(isDetached(it0));
+        Assertions.assertTrue(isDetached(itMid));
+        if (rnd.nextBoolean()) Assertions.assertTrue(it0.hasNext());
+        if (rnd.nextBoolean()) Assertions.assertTrue(itMid.hasNext());
         assertRemoveThrowsISE(it0);
         assertRemoveHasNoEffect(itMid, q);
-        if (rnd.nextBoolean()) assertEquals(0, it0.next());
-        if (rnd.nextBoolean()) assertEquals(capacity/2, itMid.next());
-        assertTrue(isDetached(it0));
-        assertTrue(isDetached(itMid));
-        assertEquals(capacity, q.size());
-        assertEquals(0, q.remainingCapacity());
+        if (rnd.nextBoolean()) ValueAssertions.assertValueEquals(0, it0.next());
+        if (rnd.nextBoolean()) ValueAssertions.assertValueEquals(capacity/2, itMid.next());
+        Assertions.assertTrue(isDetached(it0));
+        Assertions.assertTrue(isDetached(itMid));
+        ValueAssertions.assertValueEquals(capacity, q.size());
+        ValueAssertions.assertValueEquals(0, q.remainingCapacity());
     }
 
     /**
@@ -733,24 +734,24 @@ public class WhiteBox {
         randomizePutIndex(q);
         for (int i = 0; i < capacity; i++) {
             checkIterationSanity(q);
-            assertEquals(capacity, q.size() + q.remainingCapacity());
+            ValueAssertions.assertValueEquals(capacity, q.size() + q.remainingCapacity());
             q.add(i);
         }
         for (int i = 0; i < (capacity + (capacity >> 1)); i++) {
             checkIterationSanity(q);
-            assertEquals(capacity, q.size() + q.remainingCapacity());
-            assertEquals(i, q.peek());
-            assertEquals(i, q.poll());
+            ValueAssertions.assertValueEquals(capacity, q.size() + q.remainingCapacity());
+            ValueAssertions.assertValueEquals(i, q.peek());
+            ValueAssertions.assertValueEquals(i, q.poll());
             checkIterationSanity(q);
-            assertEquals(capacity, q.size() + q.remainingCapacity());
+            ValueAssertions.assertValueEquals(capacity, q.size() + q.remainingCapacity());
             q.add(capacity + i);
         }
         for (int i = 0; i < capacity; i++) {
             checkIterationSanity(q);
-            assertEquals(capacity, q.size() + q.remainingCapacity());
+            ValueAssertions.assertValueEquals(capacity, q.size() + q.remainingCapacity());
             int expected = i + capacity + (capacity >> 1);
-            assertEquals(expected, q.peek());
-            assertEquals(expected, q.poll());
+            ValueAssertions.assertValueEquals(expected, q.peek());
+            ValueAssertions.assertValueEquals(expected, q.poll());
         }
         checkIterationSanity(q);
     }
@@ -764,17 +765,17 @@ public class WhiteBox {
         int size = rnd.nextInt(1, capacity + 1);
         for (int i = 0; i < size; i++) q.add(i);
         Iterator it = q.iterator();
-        for (int i = 0; i < size - 1; i++) assertEquals(i, it.next());
-        assertEquals(trackedIterators(q), Collections.singletonList(it));
-        assertFalse(isDetached(it));
+        for (int i = 0; i < size - 1; i++) ValueAssertions.assertValueEquals(i, it.next());
+        ValueAssertions.assertValueEquals(trackedIterators(q), Collections.singletonList(it));
+        Assertions.assertFalse(isDetached(it));
         switch (rnd.nextInt(2)) {
-        case 0: assertTrue(q.remove(size - 1)); break;
-        case 1: assertTrue(q.removeIf(e -> e.equals(size - 1))); break;
+        case 0: Assertions.assertTrue(q.remove(size - 1)); break;
+        case 1: Assertions.assertTrue(q.removeIf(e -> e.equals(size - 1))); break;
         default: throw new AssertionError();
         }
-        assertEquals(size - 1, it.next()); // should trigger detach
-        assertNull(itrs(q));
-        assertTrue(isDetached(it));
+        ValueAssertions.assertValueEquals(size - 1, it.next()); // should trigger detach
+        Assertions.assertNull(itrs(q));
+        Assertions.assertTrue(isDetached(it));
         assertRemoveHasNoEffect(it, q);
     }
 }

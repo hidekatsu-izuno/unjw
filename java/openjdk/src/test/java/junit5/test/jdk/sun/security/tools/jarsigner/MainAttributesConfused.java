@@ -21,6 +21,7 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.jar.JarFile;
@@ -34,7 +35,6 @@ import jdk.test.lib.SecurityTools;
 
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -106,7 +106,7 @@ public class MainAttributesConfused {
     public void testAddMainAttributesHeader() throws Exception {
         // adding or changing existing attributes of the main section, however,
         // will invalidate the signature
-        assertThrows(() -> testAddManifestSection(MAIN_ATTRIBUTES_MARKER));
+        Assertions.assertThrows(Throwable.class, () -> testAddManifestSection(MAIN_ATTRIBUTES_MARKER));
     }
 
     @org.junit.jupiter.api.Test

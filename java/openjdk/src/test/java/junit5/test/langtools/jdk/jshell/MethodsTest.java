@@ -29,6 +29,7 @@
  * @run testng MethodsTest
  */
 
+import openjdk.ValueAssertions;
 import javax.tools.Diagnostic;
 
 import jdk.jshell.Snippet;
@@ -40,7 +41,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import static jdk.jshell.Snippet.Status.*;
-import static org.testng.Assert.assertEquals;
 
 
 public class MethodsTest extends KullaTesting {
@@ -236,15 +236,15 @@ public class MethodsTest extends KullaTesting {
     public void methodsAbstract() {
         MethodSnippet m1 = methodKey(assertEval("abstract String f();",
                 ste(MAIN_SNIPPET, NONEXISTENT, RECOVERABLE_DEFINED, true, null)));
-        assertEquals(getState().unresolvedDependencies(m1).collect(Collectors.toList()),
+        ValueAssertions.assertValueEquals(getState().unresolvedDependencies(m1).collect(Collectors.toList()),
                 List.of("method f()"));
         MethodSnippet m2 = methodKey(assertEval("abstract int mm(Blah b);",
                 ste(MAIN_SNIPPET, NONEXISTENT, RECOVERABLE_NOT_DEFINED, false, null)));
         List<String> unr = getState().unresolvedDependencies(m2).collect(Collectors.toList());
-        assertEquals(unr.size(), 2);
+        ValueAssertions.assertValueEquals(unr.size(), 2);
         unr.remove("class Blah");
         unr.remove("method mm(Blah)");
-        assertEquals(unr.size(), 0, "unexpected entry: " + unr);
+        ValueAssertions.assertValueEquals(unr.size(), 0, "unexpected entry: " + unr);
         assertNumberOfActiveMethods(2);
         assertActiveKeys();
     }
@@ -399,11 +399,11 @@ public class MethodsTest extends KullaTesting {
     @org.junit.jupiter.api.Test
     public void testMethodArrayParameters() {
         MethodSnippet m1 = methodKey(assertEval("void m1(int... p) { }", added(VALID)));
-        assertEquals(m1.parameterTypes(), "int...");
+        ValueAssertions.assertValueEquals(m1.parameterTypes(), "int...");
         MethodSnippet m2 = methodKey(assertEval("void m2(int[]... p) { }", added(VALID)));
-        assertEquals(m2.parameterTypes(), "int[]...");
+        ValueAssertions.assertValueEquals(m2.parameterTypes(), "int[]...");
         MethodSnippet m3 = methodKey(assertEval("void m3(int[][] p) { }", added(VALID)));
-        assertEquals(m3.parameterTypes(), "int[][]");
+        ValueAssertions.assertValueEquals(m3.parameterTypes(), "int[][]");
     }
 
     @org.junit.jupiter.api.Test

@@ -33,6 +33,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.annotation.*;
 import java.lang.reflect.*;
 import java.util.Arrays;
@@ -40,7 +42,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestExecutableGetAnnotatedType {
@@ -111,24 +112,24 @@ public class TestExecutableGetAnnotatedType {
     private void testExceptions(Executable e) {
         Type[] ts = e.getGenericExceptionTypes();
         AnnotatedType[] ats = e.getAnnotatedExceptionTypes();
-        assertEquals(ts.length, ats.length);
+        ValueAssertions.assertValueEquals(ts.length, ats.length);
 
         for (int i = 0; i < ts.length; i++) {
             Type t = ts[i];
             AnnotatedType at = ats[i];
-            assertSame(at.getType(), t, e.toString() + ": T: " + t + ", AT: " + at + ", AT.getType(): " + at.getType() + "\n");
+            Assertions.assertSame(at.getType(), t, e.toString() + ": T: " + t + ", AT: " + at + ", AT.getType(): " + at.getType() + "\n");
         }
     }
 
     private void testMethodParameters(Executable e) {
         Type[] ts = e.getGenericParameterTypes();
         AnnotatedType[] ats = e.getAnnotatedParameterTypes();
-        assertEquals(ts.length, ats.length);
+        ValueAssertions.assertValueEquals(ts.length, ats.length);
 
         for (int i = 0; i < ts.length; i++) {
             Type t = ts[i];
             AnnotatedType at = ats[i];
-            assertSame(at.getType(), t, e.toString() + ": T: " + t + ", AT: " + at + ", AT.getType(): " + at.getType() + "\n");
+            Assertions.assertSame(at.getType(), t, e.toString() + ": T: " + t + ", AT: " + at + ", AT.getType(): " + at.getType() + "\n");
         }
     }
 
@@ -136,30 +137,30 @@ public class TestExecutableGetAnnotatedType {
         for (Parameter p : params) {
             Type t = p.getParameterizedType();
             AnnotatedType at = p.getAnnotatedType();
-            assertSame(at.getType(), t, p.toString() + ": T: " + t + ", AT: " + at + ", AT.getType(): " + at.getType() + "\n");
+            Assertions.assertSame(at.getType(), t, p.toString() + ": T: " + t + ", AT: " + at + ", AT.getType(): " + at.getType() + "\n");
         }
     }
 
     private void testReceiverType0(Executable e) {
         if (Modifier.isStatic(e.getModifiers()))
-            assertNull(e.getAnnotatedReceiverType());
+            Assertions.assertNull(e.getAnnotatedReceiverType());
         else
-            assertSame(e.getAnnotatedReceiverType().getType(), e.getDeclaringClass());
+            Assertions.assertSame(e.getAnnotatedReceiverType().getType(), e.getDeclaringClass());
     }
 
     private void testParameterizedReceiverType0(Executable e) {
         if (Modifier.isStatic(e.getModifiers()))
-            assertNull(e.getAnnotatedReceiverType());
+            Assertions.assertNull(e.getAnnotatedReceiverType());
         else {
-            assertTrue(e.getAnnotatedReceiverType().getType() instanceof ParameterizedType);
-            assertSame(((ParameterizedType) e.getAnnotatedReceiverType().getType()).getRawType(), e.getDeclaringClass());
+            Assertions.assertTrue(e.getAnnotatedReceiverType().getType() instanceof ParameterizedType);
+            Assertions.assertSame(((ParameterizedType) e.getAnnotatedReceiverType().getType()).getRawType(), e.getDeclaringClass());
         }
     }
 
     private void testReturnType(Method m) {
         Type t = m.getGenericReturnType();
         AnnotatedType at = m.getAnnotatedReturnType();
-        assertSame(at.getType(), t, m.toString() + ": T: " + t + ", AT: " + at + ", AT.getType(): " + at.getType() + "\n");
+        Assertions.assertSame(at.getType(), t, m.toString() + ": T: " + t + ", AT: " + at + ", AT.getType(): " + at.getType() + "\n");
     }
 
     

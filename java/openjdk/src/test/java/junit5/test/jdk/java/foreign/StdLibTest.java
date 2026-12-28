@@ -26,6 +26,8 @@
  * @run testng/othervm --enable-native-access=ALL-UNNAMED StdLibTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -45,9 +47,7 @@ import java.util.stream.Stream;
 
 import java.lang.foreign.*;
 
-import org.testng.annotations.*;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class StdLibTest extends NativeTestHelper {
@@ -59,25 +59,25 @@ public class StdLibTest extends NativeTestHelper {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("stringPairs")
     void test_strcat(String s1, String s2) throws Throwable {
-        assertEquals(stdLibHelper.strcat(s1, s2), s1 + s2);
+        ValueAssertions.assertValueEquals(stdLibHelper.strcat(s1, s2), s1 + s2);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("stringPairs")
     void test_strcmp(String s1, String s2) throws Throwable {
-        assertEquals(Math.signum(stdLibHelper.strcmp(s1, s2)), Math.signum(s1.compareTo(s2)));
+        ValueAssertions.assertValueEquals(Math.signum(stdLibHelper.strcmp(s1, s2)), Math.signum(s1.compareTo(s2)));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("strings")
     void test_puts(String s) throws Throwable {
-        assertTrue(stdLibHelper.puts(s) >= 0);
+        Assertions.assertTrue(stdLibHelper.puts(s) >= 0);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("strings")
     void test_strlen(String s) throws Throwable {
-        assertEquals(stdLibHelper.strlen(s), s.length());
+        ValueAssertions.assertValueEquals(stdLibHelper.strlen(s), s.length());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -85,17 +85,17 @@ public class StdLibTest extends NativeTestHelper {
     void test_time(Instant instant) throws Throwable {
         StdLibHelper.Tm tm = stdLibHelper.gmtime(instant.getEpochSecond());
         LocalDateTime localTime = LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
-        assertEquals(tm.sec(), localTime.getSecond());
-        assertEquals(tm.min(), localTime.getMinute());
-        assertEquals(tm.hour(), localTime.getHour());
+        ValueAssertions.assertValueEquals(tm.sec(), localTime.getSecond());
+        ValueAssertions.assertValueEquals(tm.min(), localTime.getMinute());
+        ValueAssertions.assertValueEquals(tm.hour(), localTime.getHour());
         //day pf year in Java has 1-offset
-        assertEquals(tm.yday(), localTime.getDayOfYear() - 1);
-        assertEquals(tm.mday(), localTime.getDayOfMonth());
+        ValueAssertions.assertValueEquals(tm.yday(), localTime.getDayOfYear() - 1);
+        ValueAssertions.assertValueEquals(tm.mday(), localTime.getDayOfMonth());
         //days of week starts from Sunday in C, but on Monday in Java, also account for 1-offset
-        assertEquals((tm.wday() + 6) % 7, localTime.getDayOfWeek().getValue() - 1);
+        ValueAssertions.assertValueEquals((tm.wday() + 6) % 7, localTime.getDayOfWeek().getValue() - 1);
         //month in Java has 1-offset
-        assertEquals(tm.mon(), localTime.getMonth().getValue() - 1);
-        assertEquals(tm.isdst(), ZoneOffset.UTC.getRules()
+        ValueAssertions.assertValueEquals(tm.mon(), localTime.getMonth().getValue() - 1);
+        ValueAssertions.assertValueEquals(tm.isdst(), ZoneOffset.UTC.getRules()
                 .isDaylightSavings(Instant.ofEpochMilli(instant.getEpochSecond() * 1000)));
     }
 
@@ -106,7 +106,7 @@ public class StdLibTest extends NativeTestHelper {
             int[] input = ints.stream().mapToInt(i -> i).toArray();
             int[] sorted = stdLibHelper.qsort(input);
             Arrays.sort(input);
-            assertEquals(sorted, input);
+            ValueAssertions.assertValueEquals(sorted, input);
         }
     }
 
@@ -120,7 +120,7 @@ public class StdLibTest extends NativeTestHelper {
             }
             val = newVal;
         }
-        fail("All values are the same! " + val);
+        Assertions.fail("All values are the same! " + val);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -140,12 +140,12 @@ public class StdLibTest extends NativeTestHelper {
                 .map(a -> a.javaValue).toArray());
 
         int found = stdLibHelper.printf(nativeFormatString, args);
-        assertEquals(found, expected.length());
+        ValueAssertions.assertValueEquals(found, expected.length());
     }
 
     @org.junit.jupiter.api.Test
     void testSystemLibraryBadLookupName() {
-        assertTrue(LINKER.defaultLookup().find("strlen\u0000foobar").isEmpty());
+        Assertions.assertTrue(LINKER.defaultLookup().find("strlen\u0000foobar").isEmpty());
     }
 
     static class StdLibHelper {

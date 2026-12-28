@@ -23,19 +23,14 @@
 
 package javax.xml.parsers.ptests;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static javax.xml.XMLConstants.W3C_XML_SCHEMA_NS_URI;
 import static javax.xml.parsers.ptests.ParserTestConst.GOLDEN_DIR;
 import static javax.xml.parsers.ptests.ParserTestConst.XML_DIR;
 import static jaxp.library.JAXPTestUtilities.USER_DIR;
 import static jaxp.library.JAXPTestUtilities.compareWithGold;
 import static jaxp.library.JAXPTestUtilities.filenameToURL;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertNotSame;
 
 import java.io.BufferedReader;
 import java.io.Closeable;
@@ -108,10 +103,10 @@ public class DocumentBuilderFactoryTest {
     public void testDefaultInstance() throws Exception {
         DocumentBuilderFactory dbf1 = DocumentBuilderFactory.newDefaultInstance();
         DocumentBuilderFactory dbf2 = DocumentBuilderFactory.newInstance();
-        assertNotSame(dbf1, dbf2, "same instance returned:");
-        assertSame(dbf1.getClass(), dbf2.getClass(),
+        Assertions.assertNotSame(dbf1, dbf2, "same instance returned:");
+        Assertions.assertSame(dbf1.getClass(), dbf2.getClass(),
                   "unexpected class mismatch for newDefaultInstance():");
-        assertEquals(dbf1.getClass().getName(), DEFAULT_IMPL_CLASS);
+        ValueAssertions.assertValueEquals(dbf1.getClass().getName(), DEFAULT_IMPL_CLASS);
     }
 
     /**
@@ -130,7 +125,7 @@ public class DocumentBuilderFactoryTest {
     public void testNewInstance(String factoryClassName, ClassLoader classLoader) throws ParserConfigurationException {
         DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance(factoryClassName, classLoader);
         DocumentBuilder builder = dbf.newDocumentBuilder();
-        assertNotNull(builder);
+        Assertions.assertNotNull(builder);
     }
 
     /**
@@ -144,7 +139,7 @@ public class DocumentBuilderFactoryTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("new-instance-neg")
     public void testNewInstanceNeg(String factoryClassName, ClassLoader classLoader) {
-        org.junit.jupiter.api.Assertions.assertThrows(FactoryConfigurationError.class, () -> {
+        Assertions.assertThrows(FactoryConfigurationError.class, () -> {
             DocumentBuilderFactory.newInstance(factoryClassName, classLoader);
         });
     }
@@ -164,7 +159,7 @@ public class DocumentBuilderFactoryTest {
         DocumentBuilder db = dbf.newDocumentBuilder();
         db.setErrorHandler(eh);
         db.parse(new File(XML_DIR, "test.xml"));
-        assertFalse(eh.isErrorOccured());
+        Assertions.assertFalse(eh.isErrorOccured());
     }
 
     
@@ -193,7 +188,7 @@ public class DocumentBuilderFactoryTest {
             DocumentBuilder db = dbf.newDocumentBuilder();
             db.setErrorHandler(eh);
             db.parse(new File(XML_DIR, "test1.xml"));
-            assertFalse(eh.isErrorOccured());
+            Assertions.assertFalse(eh.isErrorOccured());
         } finally {
             if (schemaSource instanceof Closeable) {
                 ((Closeable) schemaSource).close();
@@ -243,7 +238,7 @@ public class DocumentBuilderFactoryTest {
         Document doc = docBuilder.parse(new File(XML_DIR, "DocumentBuilderFactory01.xml"));
         Element e = (Element) doc.getElementsByTagName("html").item(0);
         NodeList nl = e.getChildNodes();
-        assertEquals(nl.getLength(), 1);
+        ValueAssertions.assertValueEquals(nl.getLength(), 1);
     }
 
     /**
@@ -252,7 +247,7 @@ public class DocumentBuilderFactoryTest {
     @org.junit.jupiter.api.Test
     public void testCheckDocumentBuilderFactory03() {
         DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
-        assertFalse(dbf.isIgnoringComments());
+        Assertions.assertFalse(dbf.isIgnoringComments());
     }
 
     /**
@@ -270,7 +265,7 @@ public class DocumentBuilderFactoryTest {
         DocumentBuilder db = dbf.newDocumentBuilder();
         db.setErrorHandler(eh);
         db.parse(new File(XML_DIR, "DocumentBuilderFactory05.xml"));
-        assertTrue(eh.isErrorOccured());
+        Assertions.assertTrue(eh.isErrorOccured());
     }
 
     /**
@@ -286,7 +281,7 @@ public class DocumentBuilderFactoryTest {
         DocumentBuilder db = dbf.newDocumentBuilder();
         db.setErrorHandler(eh);
         db.parse(new File(XML_DIR, "DocumentBuilderFactory05.xml"));
-        assertFalse(eh.isErrorOccured());
+        Assertions.assertFalse(eh.isErrorOccured());
     }
 
     /**
@@ -302,7 +297,7 @@ public class DocumentBuilderFactoryTest {
         DocumentBuilder db = dbf.newDocumentBuilder();
         db.setErrorHandler(eh);
         db.parse(new File(XML_DIR, "DocumentBuilderFactory04.xml"));
-        assertFalse(eh.isErrorOccured());
+        Assertions.assertFalse(eh.isErrorOccured());
     }
 
     /**
@@ -318,8 +313,8 @@ public class DocumentBuilderFactoryTest {
             Document doc = docBuilder.parse(fis);
             Element e = (Element) doc.getElementsByTagName("title").item(0);
             NodeList nl = e.getChildNodes();
-            assertTrue(dbf.isExpandEntityReferences());
-            assertEquals(nl.item(0).getNodeValue().trim().charAt(0), 'W');
+            Assertions.assertTrue(dbf.isExpandEntityReferences());
+            ValueAssertions.assertValueEquals(nl.item(0).getNodeValue().trim().charAt(0), 'W');
         }
     }
 
@@ -338,8 +333,8 @@ public class DocumentBuilderFactoryTest {
         MyErrorHandler eh = MyErrorHandler.newInstance();
         db.setErrorHandler(eh);
         Document doc = db.parse(new File(XML_DIR, "DocumentBuilderFactory04.xml"));
-        assertTrue(doc instanceof Document);
-        assertFalse(eh.isErrorOccured());
+        Assertions.assertTrue(doc instanceof Document);
+        Assertions.assertFalse(eh.isErrorOccured());
     }
 
     /**
@@ -356,8 +351,8 @@ public class DocumentBuilderFactoryTest {
             Document doc = docBuilder.parse(fis);
             Element e = (Element) doc.getElementsByTagName("title").item(0);
             NodeList nl = e.getChildNodes();
-            assertTrue(dbf.isExpandEntityReferences());
-            assertEquals(nl.item(0).getNodeValue().trim().charAt(0), 'W');
+            Assertions.assertTrue(dbf.isExpandEntityReferences());
+            ValueAssertions.assertValueEquals(nl.item(0).getNodeValue().trim().charAt(0), 'W');
         }
     }
 
@@ -375,7 +370,7 @@ public class DocumentBuilderFactoryTest {
             Document doc = docBuilder.parse(fis);
             Element e = (Element) doc.getElementsByTagName("title").item(0);
             NodeList nl = e.getChildNodes();
-            assertNull(nl.item(0).getNodeValue());
+            Assertions.assertNull(nl.item(0).getNodeValue());
         }
     }
 
@@ -395,7 +390,7 @@ public class DocumentBuilderFactoryTest {
             Document doc = docBuilder.parse(fis);
             Element e = (Element) doc.getElementsByTagName("body").item(0);
             NodeList nl = e.getChildNodes();
-            assertNotNull(nl.item(0).getNodeValue());
+            Assertions.assertNotNull(nl.item(0).getNodeValue());
         }
     }
 
@@ -410,7 +405,7 @@ public class DocumentBuilderFactoryTest {
             DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
             DocumentBuilder docBuilder = dbf.newDocumentBuilder();
             Document doc = docBuilder.parse(new InputSource(br));
-            assertNotNull(doc);
+            Assertions.assertNotNull(doc);
         }
     }
 
@@ -426,7 +421,7 @@ public class DocumentBuilderFactoryTest {
             DocumentBuilder docBuilder = dbf.newDocumentBuilder();
             Document doc = docBuilder.parse(fis, new File(XML_DIR).toURI()
                     .toASCIIString());
-            assertNotNull(doc);
+            Assertions.assertNotNull(doc);
         }
     }
 
@@ -442,7 +437,7 @@ public class DocumentBuilderFactoryTest {
             DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
             DocumentBuilder docBuilder = dbf.newDocumentBuilder();
             Document doc = docBuilder.parse(fis, " ");
-            assertNotNull(doc);
+            Assertions.assertNotNull(doc);
         }
     }
 
@@ -457,7 +452,7 @@ public class DocumentBuilderFactoryTest {
         DocumentBuilder docBuilder = dbf.newDocumentBuilder();
         Document doc = docBuilder.parse(new File(XML_DIR + "dbf10import.xsl")
                 .toURI().toASCIIString());
-        assertNotNull(doc);
+        Assertions.assertNotNull(doc);
     }
 
     /**
@@ -467,7 +462,7 @@ public class DocumentBuilderFactoryTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckDocumentBuilderFactory14() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXException.class, () -> {
+        Assertions.assertThrows(SAXException.class, () -> {
             // Accesing default working directory.
             DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
             DocumentBuilder docBuilder = dbf.newDocumentBuilder();
@@ -483,7 +478,7 @@ public class DocumentBuilderFactoryTest {
      */
     @org.junit.jupiter.api.Test
     public void testCheckDocumentBuilderFactory15() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
             DocumentBuilder docBuilder = dbf.newDocumentBuilder();
             String uri = null;
@@ -507,7 +502,7 @@ public class DocumentBuilderFactoryTest {
             Document doc = docBuilder.parse(fis);
             Element e = (Element) doc.getElementsByTagName("body").item(0);
             NodeList nl = e.getChildNodes();
-            assertEquals(nl.getLength(), 0);
+            ValueAssertions.assertValueEquals(nl.getLength(), 0);
         }
     }
 
@@ -526,8 +521,8 @@ public class DocumentBuilderFactoryTest {
             Document doc = docBuilder.parse(fis);
             Element e = (Element) doc.getElementsByTagName("body").item(0);
             NodeList nl = e.getChildNodes();
-            assertFalse(dbf.isIgnoringComments());
-            assertNotNull(nl.item(0).getNodeValue());
+            Assertions.assertFalse(dbf.isIgnoringComments());
+            Assertions.assertNotNull(nl.item(0).getNodeValue());
         }
     }
 
@@ -546,12 +541,12 @@ public class DocumentBuilderFactoryTest {
         MyErrorHandler eh = MyErrorHandler.newInstance();
         DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
         dbf.setValidating(true);
-        assertFalse(dbf.isIgnoringElementContentWhitespace());
+        Assertions.assertFalse(dbf.isIgnoringElementContentWhitespace());
         dbf.setIgnoringElementContentWhitespace(true);
         DocumentBuilder db = dbf.newDocumentBuilder();
         db.setErrorHandler(eh);
         Document doc = db.parse(new File(XML_DIR, "DocumentBuilderFactory06.xml"));
-        assertFalse(eh.isErrorOccured());
+        Assertions.assertFalse(eh.isErrorOccured());
         DOMSource domSource = new DOMSource(doc);
         TransformerFactory tfactory = TransformerFactory.newInstance();
         Transformer transformer = tfactory.newTransformer();
@@ -560,6 +555,6 @@ public class DocumentBuilderFactoryTest {
             saxResult.setHandler(handler);
             transformer.transform(domSource, saxResult);
         }
-        assertTrue(compareWithGold(goldFile, outputFile));
+        Assertions.assertTrue(compareWithGold(goldFile, outputFile));
     }
 }

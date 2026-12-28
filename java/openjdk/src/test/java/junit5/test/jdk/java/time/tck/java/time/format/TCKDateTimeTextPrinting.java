@@ -59,10 +59,10 @@
  */
 package tck.java.time.format;
 
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.DAY_OF_MONTH;
 import static java.time.temporal.ChronoField.DAY_OF_WEEK;
 import static java.time.temporal.ChronoField.MONTH_OF_YEAR;
-import static org.testng.Assert.assertEquals;
 
 import java.time.LocalDateTime;
 import java.time.Month;
@@ -143,7 +143,7 @@ public class TCKDateTimeTextPrinting {
         LocalDateTime dt = LocalDateTime.of(2010, 1, 1, 0, 0);
         dt = dt.with(field, value);
         String text = f.format(dt);
-        assertEquals(text, expected);
+        ValueAssertions.assertValueEquals(text, expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -154,7 +154,7 @@ public class TCKDateTimeTextPrinting {
             LocalDateTime dt = LocalDateTime.of(2010, 1, 1, 0, 0);
             dt = dt.with(field, value);
             String text = f.format(dt);
-            assertEquals(text, expected);
+            ValueAssertions.assertValueEquals(text, expected);
         }
     }
 
@@ -178,7 +178,7 @@ public class TCKDateTimeTextPrinting {
         DateTimeFormatter f = builder.toFormatter();
         LocalDateTime dt = LocalDateTime.of(2010, 1, 1, 0, 0);
         for (Month month : Month.values()) {
-            assertEquals(f.format(dt.with(month)), map.get((long) month.getValue()));
+            ValueAssertions.assertValueEquals(f.format(dt.with(month)), map.get((long) month.getValue()));
         }
     }
 
@@ -191,9 +191,9 @@ public class TCKDateTimeTextPrinting {
         builder.appendText(DAY_OF_MONTH, map);
         DateTimeFormatter f = builder.toFormatter();
         LocalDateTime dt = LocalDateTime.of(2010, 1, 1, 0, 0);
-        assertEquals(f.format(dt.withDayOfMonth(1)), "1st");
-        assertEquals(f.format(dt.withDayOfMonth(2)), "2nd");
-        assertEquals(f.format(dt.withDayOfMonth(3)), "3rd");
+        ValueAssertions.assertValueEquals(f.format(dt.withDayOfMonth(1)), "1st");
+        ValueAssertions.assertValueEquals(f.format(dt.withDayOfMonth(2)), "2nd");
+        ValueAssertions.assertValueEquals(f.format(dt.withDayOfMonth(3)), "3rd");
     }
 
     @org.junit.jupiter.api.Test
@@ -203,7 +203,7 @@ public class TCKDateTimeTextPrinting {
         builder.appendText(MONTH_OF_YEAR, map);
         DateTimeFormatter f = builder.toFormatter();
         LocalDateTime dt = LocalDateTime.of(2010, 2, 1, 0, 0);
-        assertEquals(f.format(dt), "2");
+        ValueAssertions.assertValueEquals(f.format(dt), "2");
     }
 
 }

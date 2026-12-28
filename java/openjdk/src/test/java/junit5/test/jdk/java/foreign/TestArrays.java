@@ -27,6 +27,8 @@
  * @run testng/othervm --enable-native-access=ALL-UNNAMED TestArrays
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.*;
 import java.lang.foreign.MemoryLayout.PathElement;
 
@@ -39,7 +41,6 @@ import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
-import org.testng.annotations.*;
 
 import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_CHAR;
@@ -48,7 +49,6 @@ import static java.lang.foreign.ValueLayout.JAVA_FLOAT;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
 import static java.lang.foreign.ValueLayout.JAVA_SHORT;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestArrays {
@@ -101,7 +101,7 @@ public class TestArrays {
         for (int i = 0; i < nelems; i++) {
             Object found = handleGetter.apply(base, (long) i);
             Object expected = java.lang.reflect.Array.get(arr, i);
-            assertEquals(expected, found);
+            ValueAssertions.assertValueEquals(expected, found);
         }
     }
 
@@ -111,14 +111,14 @@ public class TestArrays {
         Arena scope = Arena.ofAuto();
         MemorySegment segment = scope.allocate(layout);
         init.accept(segment);
-        assertFalse(segment.isReadOnly());
+        Assertions.assertFalse(segment.isReadOnly());
         checker.accept(segment);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("elemLayouts")
     public void testTooBigForArray(MemoryLayout layout, Function<MemorySegment, Object> arrayFactory) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             MemoryLayout seq = MemoryLayout.sequenceLayout((Integer.MAX_VALUE * layout.byteSize()) + 1, layout);
             //do not really allocate here, as it's way too much memory
             MemorySegment segment = MemorySegment.NULL.reinterpret(seq.byteSize());
@@ -129,7 +129,7 @@ public class TestArrays {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("elemLayouts")
     public void testBadSize(MemoryLayout layout, Function<MemorySegment, Object> arrayFactory) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             if (layout.byteSize() == 1) throw new IllegalStateException(); //make it fail
             try (Arena arena = Arena.ofConfined()) {
                 long byteSize = layout.byteSize() + 1;
@@ -143,7 +143,7 @@ public class TestArrays {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("elemLayouts")
     public void testArrayFromClosedSegment(MemoryLayout layout, Function<MemorySegment, Object> arrayFactory) {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> {
+        Assertions.assertThrows(IllegalStateException.class, () -> {
             Arena arena = Arena.ofConfined();
             MemorySegment segment = arena.allocate(layout);
             arena.close();

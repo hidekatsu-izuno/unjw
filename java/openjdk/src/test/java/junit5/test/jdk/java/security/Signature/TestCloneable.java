@@ -28,12 +28,13 @@
  *         implement the Cloneable interface
  * @run testng TestCloneable
  */
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.security.NoSuchProviderException;
 import java.security.NoSuchAlgorithmException;
 import java.security.Signature;
 
 
-import org.testng.Assert;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestCloneable {
@@ -85,12 +86,12 @@ public class TestCloneable {
             if (sig instanceof Cloneable) {
                 System.out.println(": Cloneable");
                 Signature sig2 = (Signature) sig.clone();
-                Assert.assertEquals(sig2.getAlgorithm(), algo);
-                Assert.assertEquals(sig2.getProvider().getName(), provName);
-                Assert.assertTrue(sig2 instanceof Cloneable);
+                ValueAssertions.assertValueEquals(sig2.getAlgorithm(), algo);
+                ValueAssertions.assertValueEquals(sig2.getProvider().getName(), provName);
+                Assertions.assertTrue(sig2 instanceof Cloneable);
             } else {
                 System.out.println(": NOT Cloneable");
-                Assert.assertThrows(CNSE, ()->sig.clone());
+                Assertions.assertThrows(CNSE, ()->sig.clone());
             }
             System.out.println("Test Passed");
         } catch (NoSuchProviderException nspe) {

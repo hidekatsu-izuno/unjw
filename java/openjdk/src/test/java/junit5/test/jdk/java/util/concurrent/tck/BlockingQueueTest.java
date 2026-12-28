@@ -34,6 +34,8 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 import java.util.ArrayList;
@@ -43,8 +45,6 @@ import java.util.Queue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CountDownLatch;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 /**
  * Contains "contract" tests applicable to all BlockingQueue implementations.
@@ -61,11 +61,6 @@ public abstract class BlockingQueueTest extends JSR166TestCase {
      */
 
     /** Like suite(), but non-static */
-    public Test testSuite() {
-        // TODO: filter the returned tests using the configuration
-        // information provided by the subclass via protected methods.
-        return new TestSuite(this.getClass());
-    }
 
     //----------------------------------------------------------------
     // Configuration methods

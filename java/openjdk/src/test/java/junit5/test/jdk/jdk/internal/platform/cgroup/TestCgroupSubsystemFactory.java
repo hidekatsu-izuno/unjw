@@ -20,12 +20,6 @@
  * or visit www.oracle.com if you need additional information or have any
  * questions.
  */
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
-import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.fail;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -358,25 +352,25 @@ public class TestCgroupSubsystemFactory {
         String selfCgroup = cgroupv1SelfCgroupsOnlyCPUCtrl.toString();
         Optional<CgroupTypeResult> result = CgroupSubsystemFactory.determineType(mountInfo, cgroups, selfCgroup);
 
-        assertTrue("Expected non-empty cgroup result", result.isPresent());
+        org.junit.jupiter.api.Assertions.assertTrue(result.isPresent(), "Expected non-empty cgroup result");
         CgroupTypeResult res = result.get();
-        assertFalse("Expected cgroup v1", res.isCgroupV2());
+        org.junit.jupiter.api.Assertions.assertFalse(res.isCgroupV2(), "Expected cgroup v1");
         Map<String, CgroupInfo> infos = res.getInfos();
-        assertNull("Memory controller expected null", infos.get("memory"));
-        assertNotNull("Cpu controller expected non-null", infos.get("cpu"));
+        org.junit.jupiter.api.Assertions.assertNull(infos.get("memory"), "Memory controller expected null");
+        org.junit.jupiter.api.Assertions.assertNotNull(infos.get("cpu"), "Cpu controller expected non-null");
 
         // cgroup v1 tests only as this isn't possible with unified hierarchy
         // where all controllers have the same mount point
         CgroupV1Subsystem subsystem = CgroupV1Subsystem.getInstance(infos);
         // This throws NPEs prior JDK-8257746
         long val = subsystem.getMemoryAndSwapLimit();
-        assertEquals("expected unlimited, and no NPE", -1, val);
+        org.junit.jupiter.api.Assertions.assertEquals(-1, val, "expected unlimited, and no NPE");
         val = subsystem.getMemoryAndSwapFailCount();
-        assertEquals("expected unlimited, and no NPE", -1, val);
+        org.junit.jupiter.api.Assertions.assertEquals(-1, val, "expected unlimited, and no NPE");
         val = subsystem.getMemoryAndSwapMaxUsage();
-        assertEquals("expected unlimited, and no NPE", -1, val);
+        org.junit.jupiter.api.Assertions.assertEquals(-1, val, "expected unlimited, and no NPE");
         val = subsystem.getMemoryAndSwapUsage();
-        assertEquals("expected unlimited, and no NPE", -1, val);
+        org.junit.jupiter.api.Assertions.assertEquals(-1, val, "expected unlimited, and no NPE");
     }
 
     @org.junit.jupiter.api.Test
@@ -386,11 +380,11 @@ public class TestCgroupSubsystemFactory {
         String selfCgroup = cgroupv1SelfCgroupJoinCtrl.toString();
         Optional<CgroupTypeResult> result = CgroupSubsystemFactory.determineType(mountInfo, cgroups, selfCgroup);
 
-        assertTrue("Expected non-empty cgroup result", result.isPresent());
+        org.junit.jupiter.api.Assertions.assertTrue(result.isPresent(), "Expected non-empty cgroup result");
         CgroupTypeResult res = result.get();
-        assertFalse("Join controller combination expected as cgroups v1", res.isCgroupV2());
+        org.junit.jupiter.api.Assertions.assertFalse(res.isCgroupV2(), "Join controller combination expected as cgroups v1");
         CgroupInfo memoryInfo = res.getInfos().get("memory");
-        assertEquals("/user.slice/user-1000.slice/session-3.scope", memoryInfo.getCgroupPath());
+        org.junit.jupiter.api.Assertions.assertEquals("/user.slice/user-1000.slice/session-3.scope", memoryInfo.getCgroupPath());
     }
 
     @org.junit.jupiter.api.Test
@@ -400,7 +394,7 @@ public class TestCgroupSubsystemFactory {
         String selfCgroup = cgroupv1SelfCgroup.toString(); // Content doesn't matter
         Optional<CgroupTypeResult> result = CgroupSubsystemFactory.determineType(mountInfo, cgroups, selfCgroup);
 
-        assertTrue("zero hierarchy ids with no *relevant* controllers mounted", result.isEmpty());
+        org.junit.jupiter.api.Assertions.assertTrue(result.isEmpty(), "zero hierarchy ids with no *relevant* controllers mounted");
     }
 
     @org.junit.jupiter.api.Test
@@ -415,18 +409,18 @@ public class TestCgroupSubsystemFactory {
         String selfCgroup = cgroupv1SelfCgroup.toString();
         Optional<CgroupTypeResult> result = CgroupSubsystemFactory.determineType(mountInfo, cgroups, selfCgroup);
 
-        assertTrue("Expected non-empty cgroup result", result.isPresent());
+        org.junit.jupiter.api.Assertions.assertTrue(result.isPresent(), "Expected non-empty cgroup result");
         CgroupTypeResult res = result.get();
-        assertFalse("Duplicate cpusets should not influence detection heuristic", res.isCgroupV2());
+        org.junit.jupiter.api.Assertions.assertFalse(res.isCgroupV2(), "Duplicate cpusets should not influence detection heuristic");
         CgroupInfo cpuSetInfo = res.getInfos().get("cpuset");
-        assertEquals("/sys/fs/cgroup/cpuset", cpuSetInfo.getMountPoint());
-        assertEquals("/", cpuSetInfo.getMountRoot());
+        org.junit.jupiter.api.Assertions.assertEquals("/sys/fs/cgroup/cpuset", cpuSetInfo.getMountPoint());
+        org.junit.jupiter.api.Assertions.assertEquals("/", cpuSetInfo.getMountRoot());
         // Ensure controllers at /sys/fs/cgroup will be used
         String[] ctrlNames = new String[] { "memory", "cpu", "cpuacct", "blkio", "pids" };
         for (int i = 0; i < ctrlNames.length; i++) {
             CgroupInfo cinfo = res.getInfos().get(ctrlNames[i]);
-            assertTrue(cinfo.getMountPoint().startsWith("/sys/fs/cgroup/"));
-            assertEquals("/", cinfo.getMountRoot());
+            org.junit.jupiter.api.Assertions.assertTrue(cinfo.getMountPoint().startsWith("/sys/fs/cgroup/"));
+            org.junit.jupiter.api.Assertions.assertEquals("/", cinfo.getMountRoot());
         }
     }
 
@@ -437,13 +431,13 @@ public class TestCgroupSubsystemFactory {
         String selfCgroup = cgroupv1SelfCgroup.toString();
         Optional<CgroupTypeResult> result = CgroupSubsystemFactory.determineType(mountInfo, cgroups, selfCgroup);
 
-        assertTrue("Expected non-empty cgroup result", result.isPresent());
+        org.junit.jupiter.api.Assertions.assertTrue(result.isPresent(), "Expected non-empty cgroup result");
         CgroupTypeResult res = result.get();
-        assertFalse("hybrid hierarchy expected as cgroups v1", res.isCgroupV2());
+        org.junit.jupiter.api.Assertions.assertFalse(res.isCgroupV2(), "hybrid hierarchy expected as cgroups v1");
         CgroupInfo memoryInfo = res.getInfos().get("memory");
-        assertEquals("/user.slice/user-1000.slice/user@1000.service", memoryInfo.getCgroupPath());
-        assertEquals("/", memoryInfo.getMountRoot());
-        assertEquals("/sys/fs/cgroup/memory", memoryInfo.getMountPoint());
+        org.junit.jupiter.api.Assertions.assertEquals("/user.slice/user-1000.slice/user@1000.service", memoryInfo.getCgroupPath());
+        org.junit.jupiter.api.Assertions.assertEquals("/", memoryInfo.getMountRoot());
+        org.junit.jupiter.api.Assertions.assertEquals("/sys/fs/cgroup/memory", memoryInfo.getMountPoint());
     }
 
     @org.junit.jupiter.api.Test
@@ -453,11 +447,11 @@ public class TestCgroupSubsystemFactory {
         String selfCgroup = cgroupv1SelfColons.toString();
         Optional<CgroupTypeResult> result = CgroupSubsystemFactory.determineType(mountInfo, cgroups, selfCgroup);
 
-        assertTrue("Expected non-empty cgroup result", result.isPresent());
+        org.junit.jupiter.api.Assertions.assertTrue(result.isPresent(), "Expected non-empty cgroup result");
         CgroupTypeResult res = result.get();
         CgroupInfo memoryInfo = res.getInfos().get("memory");
-        assertEquals(memoryInfo.getCgroupPath(), "/system.slice/containerd.service/kubepods-burstable-podf65e797d_d5f9_4604_9773_94f4bb9946a0.slice:cri-containerd:86ac6260f9f8a9c1276748250f330ae9c2fcefe5ae809364ad1e45f3edf7e08a");
-        assertEquals(memoryInfo.getMountRoot(), memoryInfo.getCgroupPath());
+        org.junit.jupiter.api.Assertions.assertEquals(memoryInfo.getCgroupPath(), "/system.slice/containerd.service/kubepods-burstable-podf65e797d_d5f9_4604_9773_94f4bb9946a0.slice:cri-containerd:86ac6260f9f8a9c1276748250f330ae9c2fcefe5ae809364ad1e45f3edf7e08a");
+        org.junit.jupiter.api.Assertions.assertEquals(memoryInfo.getMountRoot(), memoryInfo.getCgroupPath());
     }
 
     @org.junit.jupiter.api.Test
@@ -467,18 +461,18 @@ public class TestCgroupSubsystemFactory {
         String selfCgroup = cgroupv1SelfNonTrivialRoot.toString();
         Optional<CgroupTypeResult> result = CgroupSubsystemFactory.determineType(mountInfo, cgroups, selfCgroup);
 
-        assertTrue("Expected non-empty cgroup result", result.isPresent());
+        org.junit.jupiter.api.Assertions.assertTrue(result.isPresent(), "Expected non-empty cgroup result");
         CgroupTypeResult res = result.get();
         CgroupInfo cpuInfo = res.getInfos().get("cpu");
-        assertEquals(cpuInfo.getCgroupPath(), "/system.slice/garden.service/garden/bad/2f57368b-0eda-4e52-64d8-af5c");
+        org.junit.jupiter.api.Assertions.assertEquals(cpuInfo.getCgroupPath(), "/system.slice/garden.service/garden/bad/2f57368b-0eda-4e52-64d8-af5c");
         String expectedMountPoint = "/sys/fs/cgroup/cpu,cpuacct";
-        assertEquals(expectedMountPoint, cpuInfo.getMountPoint());
+        org.junit.jupiter.api.Assertions.assertEquals(expectedMountPoint, cpuInfo.getMountPoint());
         CgroupV1SubsystemController cgroupv1MemoryController = new CgroupV1SubsystemController(cpuInfo.getMountRoot(), cpuInfo.getMountPoint());
         cgroupv1MemoryController.setPath(cpuInfo.getCgroupPath());
         String actualPath = cgroupv1MemoryController.path();
-        assertNotNull(actualPath);
+        org.junit.jupiter.api.Assertions.assertNotNull(actualPath);
         String expectedPath = expectedMountPoint;
-        assertEquals("Should be equal to the mount point path", expectedPath, actualPath);
+        org.junit.jupiter.api.Assertions.assertEquals(expectedPath, actualPath, "Should be equal to the mount point path");
     }
 
     @org.junit.jupiter.api.Test
@@ -488,7 +482,7 @@ public class TestCgroupSubsystemFactory {
         String selfCgroup = cgroupv1SelfCgroup.toString(); // Content doesn't matter
         Optional<CgroupTypeResult> result = CgroupSubsystemFactory.determineType(mountInfo, cgroups, selfCgroup);
 
-        assertTrue("zero hierarchy ids with no mounted controllers => empty result", result.isEmpty());
+        org.junit.jupiter.api.Assertions.assertTrue(result.isEmpty(), "zero hierarchy ids with no mounted controllers => empty result");
     }
 
     @org.junit.jupiter.api.Test
@@ -498,17 +492,17 @@ public class TestCgroupSubsystemFactory {
         String selfCgroup = cgroupv2SelfNoZeroHierarchyOnlyFreezer.toString();
         Optional<CgroupTypeResult> result = CgroupSubsystemFactory.determineType(mountInfo, cgroups, selfCgroup);
 
-        assertTrue("Expected non-empty cgroup result", result.isPresent());
+        org.junit.jupiter.api.Assertions.assertTrue(result.isPresent(), "Expected non-empty cgroup result");
         CgroupTypeResult res = result.get();
 
-        assertTrue("if all mounted v1 controllers are ignored, we should user cgroups v2", res.isCgroupV2());
+        org.junit.jupiter.api.Assertions.assertTrue(res.isCgroupV2(), "if all mounted v1 controllers are ignored, we should user cgroups v2");
         CgroupInfo memoryInfo = res.getInfos().get("memory");
-        assertEquals("/user.slice/user-1000.slice/session-2.scope", memoryInfo.getCgroupPath());
+        org.junit.jupiter.api.Assertions.assertEquals("/user.slice/user-1000.slice/session-2.scope", memoryInfo.getCgroupPath());
         CgroupInfo cpuInfo = res.getInfos().get("cpu");
-        assertEquals(memoryInfo.getCgroupPath(), cpuInfo.getCgroupPath());
-        assertEquals(memoryInfo.getMountPoint(), cpuInfo.getMountPoint());
-        assertEquals(memoryInfo.getMountRoot(), cpuInfo.getMountRoot());
-        assertEquals("/sys/fs/cgroup", cpuInfo.getMountPoint());
+        org.junit.jupiter.api.Assertions.assertEquals(memoryInfo.getCgroupPath(), cpuInfo.getCgroupPath());
+        org.junit.jupiter.api.Assertions.assertEquals(memoryInfo.getMountPoint(), cpuInfo.getMountPoint());
+        org.junit.jupiter.api.Assertions.assertEquals(memoryInfo.getMountRoot(), cpuInfo.getMountRoot());
+        org.junit.jupiter.api.Assertions.assertEquals("/sys/fs/cgroup", cpuInfo.getMountPoint());
     }
 
     @org.junit.jupiter.api.Test
@@ -518,17 +512,17 @@ public class TestCgroupSubsystemFactory {
         String selfCgroup = cgroupv2SelfCgroup.toString();
         Optional<CgroupTypeResult> result = CgroupSubsystemFactory.determineType(mountInfo, cgroups, selfCgroup);
 
-        assertTrue("Expected non-empty cgroup result", result.isPresent());
+        org.junit.jupiter.api.Assertions.assertTrue(result.isPresent(), "Expected non-empty cgroup result");
         CgroupTypeResult res = result.get();
 
-        assertTrue("zero hierarchy ids with mounted controllers expected cgroups v2", res.isCgroupV2());
+        org.junit.jupiter.api.Assertions.assertTrue(res.isCgroupV2(), "zero hierarchy ids with mounted controllers expected cgroups v2");
         CgroupInfo memoryInfo = res.getInfos().get("memory");
-        assertEquals("/user.slice/user-1000.slice/session-2.scope", memoryInfo.getCgroupPath());
+        org.junit.jupiter.api.Assertions.assertEquals("/user.slice/user-1000.slice/session-2.scope", memoryInfo.getCgroupPath());
         CgroupInfo cpuInfo = res.getInfos().get("cpu");
-        assertEquals(memoryInfo.getCgroupPath(), cpuInfo.getCgroupPath());
-        assertEquals(memoryInfo.getMountPoint(), cpuInfo.getMountPoint());
-        assertEquals(memoryInfo.getMountRoot(), cpuInfo.getMountRoot());
-        assertEquals("/sys/fs/cgroup", cpuInfo.getMountPoint());
+        org.junit.jupiter.api.Assertions.assertEquals(memoryInfo.getCgroupPath(), cpuInfo.getCgroupPath());
+        org.junit.jupiter.api.Assertions.assertEquals(memoryInfo.getMountPoint(), cpuInfo.getMountPoint());
+        org.junit.jupiter.api.Assertions.assertEquals(memoryInfo.getMountRoot(), cpuInfo.getMountRoot());
+        org.junit.jupiter.api.Assertions.assertEquals("/sys/fs/cgroup", cpuInfo.getMountPoint());
     }
 
     /*
@@ -542,16 +536,16 @@ public class TestCgroupSubsystemFactory {
         String selfCgroup = cgroupv2SelfCgroup.toString();
         Optional<CgroupTypeResult> result = CgroupSubsystemFactory.determineType(mountInfo, cgroups, selfCgroup);
 
-        assertTrue("Expected non-empty cgroup result", result.isPresent());
+        org.junit.jupiter.api.Assertions.assertTrue(result.isPresent(), "Expected non-empty cgroup result");
         CgroupTypeResult res = result.get();
 
-        assertTrue("zero hierarchy ids with mounted controllers expected cgroups v2", res.isCgroupV2());
-        assertNull("Only cpu controller present", res.getInfos().get("memory"));
+        org.junit.jupiter.api.Assertions.assertTrue(res.isCgroupV2(), "zero hierarchy ids with mounted controllers expected cgroups v2");
+        org.junit.jupiter.api.Assertions.assertNull(res.getInfos().get("memory"), "Only cpu controller present");
         try {
             CgroupSubsystemFactory.create(result);
             // pass
         } catch (NullPointerException e) {
-            fail("Missing memory controller should not cause any NPE");
+            org.junit.jupiter.api.Assertions.fail("Missing memory controller should not cause any NPE");
         }
     }
 

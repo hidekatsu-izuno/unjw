@@ -26,6 +26,8 @@
  * @run testng/othervm TestSegmentOverlap
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.IOException;
 import java.lang.foreign.Arena;
@@ -40,7 +42,6 @@ import java.lang.foreign.MemorySegment;
 
 
 import static java.lang.System.out;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestSegmentOverlap {
@@ -89,9 +90,9 @@ public class TestSegmentOverlap {
         var sOther = s1.isNative() ? OtherSegmentFactory.HEAP.factory.get()
                 : OtherSegmentFactory.NATIVE.factory.get();
         out.format("testBasic s1:%s, s2:%s, sOther:%s\n", s1, s2, sOther);
-        assertTrue(s1.asOverlappingSlice(s2).isEmpty());
-        assertTrue(s2.asOverlappingSlice(s1).isEmpty());
-        assertTrue(s1.asOverlappingSlice(sOther).isEmpty());
+        Assertions.assertTrue(s1.asOverlappingSlice(s2).isEmpty());
+        Assertions.assertTrue(s2.asOverlappingSlice(s1).isEmpty());
+        Assertions.assertTrue(s1.asOverlappingSlice(sOther).isEmpty());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -100,15 +101,15 @@ public class TestSegmentOverlap {
         var s1 = segmentSupplier.get();
         var s2 = s1.asReadOnly();
         out.format("testIdentical s1:%s, s2:%s\n", s1, s2);
-        assertEquals(s1.asOverlappingSlice(s2).get().byteSize(), s1.byteSize());
-        assertEquals(s1.asOverlappingSlice(s2).get().scope(), s1.scope());
+        ValueAssertions.assertValueEquals(s1.asOverlappingSlice(s2).get().byteSize(), s1.byteSize());
+        ValueAssertions.assertValueEquals(s1.asOverlappingSlice(s2).get().scope(), s1.scope());
 
-        assertEquals(s2.asOverlappingSlice(s1).get().byteSize(), s2.byteSize());
-        assertEquals(s2.asOverlappingSlice(s1).get().scope(), s2.scope());
+        ValueAssertions.assertValueEquals(s2.asOverlappingSlice(s1).get().byteSize(), s2.byteSize());
+        ValueAssertions.assertValueEquals(s2.asOverlappingSlice(s1).get().scope(), s2.scope());
 
         if (s1.isNative()) {
-            assertEquals(s1.asOverlappingSlice(s2).get().address(), s1.address());
-            assertEquals(s2.asOverlappingSlice(s1).get().address(), s2.address());
+            ValueAssertions.assertValueEquals(s1.asOverlappingSlice(s2).get().address(), s1.address());
+            ValueAssertions.assertValueEquals(s2.asOverlappingSlice(s1).get().address(), s2.address());
         }
     }
 
@@ -120,17 +121,17 @@ public class TestSegmentOverlap {
         for (int offset = 0 ; offset < 4 ; offset++) {
             MemorySegment slice = s1.asSlice(offset);
             out.format("testSlices s1:%s, s2:%s, slice:%s, offset:%d\n", s1, s2, slice, offset);
-            assertEquals(s1.asOverlappingSlice(slice).get().byteSize(), s1.byteSize() - offset);
-            assertEquals(s1.asOverlappingSlice(slice).get().scope(), s1.scope());
+            ValueAssertions.assertValueEquals(s1.asOverlappingSlice(slice).get().byteSize(), s1.byteSize() - offset);
+            ValueAssertions.assertValueEquals(s1.asOverlappingSlice(slice).get().scope(), s1.scope());
 
-            assertEquals(slice.asOverlappingSlice(s1).get().byteSize(), slice.byteSize());
-            assertEquals(slice.asOverlappingSlice(s1).get().scope(), slice.scope());
+            ValueAssertions.assertValueEquals(slice.asOverlappingSlice(s1).get().byteSize(), slice.byteSize());
+            ValueAssertions.assertValueEquals(slice.asOverlappingSlice(s1).get().scope(), slice.scope());
 
             if (s1.isNative()) {
-                assertEquals(s1.asOverlappingSlice(slice).get().address(), s1.address() + offset);
-                assertEquals(slice.asOverlappingSlice(s1).get().address(), slice.address());
+                ValueAssertions.assertValueEquals(s1.asOverlappingSlice(slice).get().address(), s1.address() + offset);
+                ValueAssertions.assertValueEquals(slice.asOverlappingSlice(s1).get().address(), slice.address());
             }
-            assertTrue(s2.asOverlappingSlice(slice).isEmpty());
+            Assertions.assertTrue(s2.asOverlappingSlice(slice).isEmpty());
         }
     }
 

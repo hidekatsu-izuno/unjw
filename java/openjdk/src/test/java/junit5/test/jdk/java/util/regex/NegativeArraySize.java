@@ -30,13 +30,13 @@
  */
 
 
-import static org.testng.Assert.assertThrows;
 
+import org.junit.jupiter.api.Assertions;
 import java.util.regex.Pattern;
 
 public class NegativeArraySize {
     @org.junit.jupiter.api.Test
     public  void testNegativeArraySize() {
-        assertThrows(OutOfMemoryError.class, () -> Pattern.compile("\\Q" + "a".repeat(42 + Integer.MAX_VALUE / 3)));
+        Assertions.assertThrows(OutOfMemoryError.class, () -> Pattern.compile("\\Q" + "a".repeat(42 + Integer.MAX_VALUE / 3)));
     }
 }

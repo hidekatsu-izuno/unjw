@@ -22,6 +22,8 @@
  */
 package org.openjdk.tests.java.util.stream;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
@@ -42,8 +44,6 @@ import java.util.stream.LambdaTestHelpers;
 import java.util.*;
 import java.util.stream.Stream;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 /**
  * Tests laziness of stream operations -- mutations to the source after the stream() but prior to terminal operations
@@ -98,11 +98,11 @@ public class CollectionAndMapModifyStreamTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("createCollections")
     public void testCollectionSizeRemove(String name, Collection<Integer> c) {
-        assertTrue(c.remove(1));
+        Assertions.assertTrue(c.remove(1));
         Stream<Integer> s = c.stream();
-        assertTrue(c.remove(2));
+        Assertions.assertTrue(c.remove(2));
         Object[] result = s.toArray();
-        assertEquals(result.length, c.size());
+        ValueAssertions.assertValueEquals(result.length, c.size());
     }
 
     
@@ -162,11 +162,11 @@ public class CollectionAndMapModifyStreamTest {
 
     private void testEntrySetSizeRemove(String name, Set<Map.Entry<Integer, Integer>> c) {
         Map.Entry<Integer, Integer> first = c.iterator().next();
-        assertTrue(c.remove(first));
+        Assertions.assertTrue(c.remove(first));
         Stream<Map.Entry<Integer, Integer>> s = c.stream();
         Map.Entry<Integer, Integer> second = c.iterator().next();
-        assertTrue(c.remove(second));
+        Assertions.assertTrue(c.remove(second));
         Object[] result = s.toArray();
-        assertEquals(result.length, c.size());
+        ValueAssertions.assertValueEquals(result.length, c.size());
     }
 }

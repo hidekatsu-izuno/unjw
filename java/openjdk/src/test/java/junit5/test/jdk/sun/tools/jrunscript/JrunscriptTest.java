@@ -3,7 +3,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import javax.script.ScriptEngineManager;
+import java.io.File;
 import javax.tools.ToolProvider;
 
 import org.junit.jupiter.api.Test;
@@ -12,7 +12,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class JrunscriptTest {
     private static final Path SRC = Path.of("openjdk/src/test/resources/test/jdk/sun/tools/jrunscript");
@@ -22,12 +21,15 @@ class JrunscriptTest {
         var command = new ArrayList<String>();
         command.add(Path.of(System.getProperty("java.home"), "bin", "jrunscript").toString());
         if (input != null) {
-            assumeTrue(new ScriptEngineManager().getEngineByName("nashorn") != null,
-                    "Requires the Nashorn script engine");
-            command.addAll(List.of("-J-Djava.awt.headless=true",
-                    "-J-Dnashorn.args.prepend=--no-deprecation-warning", "-l", "nashorn"));
+            String cp = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+            boolean explicit = options.length >= 2 && (options[0].equals("-cp") || options[0].equals("-classpath"));
+            String flag = explicit ? options[0] : "-classpath";
+            if (explicit) cp = options[1] + File.pathSeparator + cp;
+            command.addAll(List.of("-J-Djava.awt.headless=true", flag, cp, "-l", "nashorn"));
+            command.addAll(List.of(options).subList(explicit ? 2 : 0, options.length));
+        } else {
+            command.addAll(List.of(options));
         }
-        command.addAll(List.of(options));
         Process tool = new ProcessBuilder(command).redirectErrorStream(true).start();
         try (var stdin = tool.getOutputStream()) {
             if (input != null) stdin.write(input.getBytes(StandardCharsets.UTF_8));

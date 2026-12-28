@@ -30,7 +30,6 @@ package test.java.lang.invoke;
 
 
 import java.lang.reflect.Method;
-import static org.junit.Assert.*;
 
 public class LambdaFormTest {
     static final Method M_shortenSignature;
@@ -67,7 +66,7 @@ public class LambdaFormTest {
                 String ks1 = beg+s1+end;
                 String ks2 = shortenSignature(beg)+s2+shortenSignature(end);
                 String ks3 = shortenSignature(ks1);
-                assertEquals(ks2, ks3);
+                org.junit.jupiter.api.Assertions.assertEquals(ks2, ks3);
             }
         }
     }

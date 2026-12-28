@@ -31,6 +31,8 @@
  * @run testng ShowReplacement
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Map;
@@ -38,8 +40,6 @@ import java.util.Map;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ShowReplacement {
@@ -61,8 +61,8 @@ public class ShowReplacement {
         CompilerUtils.cleanDir(CLASSES_DIR);
 
         Path tmp = Paths.get("tmp");
-        assertTrue(CompilerUtils.compile(Paths.get(TEST_SRC, "src", "apple"), tmp));
-        assertTrue(CompilerUtils.compile(Paths.get(TEST_SRC, "src", "q"),
+        Assertions.assertTrue(CompilerUtils.compile(Paths.get(TEST_SRC, "src", "apple"), tmp));
+        Assertions.assertTrue(CompilerUtils.compile(Paths.get(TEST_SRC, "src", "q"),
                                          CLASSES_DIR,
                                          "-cp", tmp.toString(),
                                          "--add-exports=java.base/sun.security.util=ALL-UNNAMED"));
@@ -80,7 +80,7 @@ public class ShowReplacement {
 
         // must match the number of JDK internal APIs
         int count = output.length-i-2;
-        assertEquals(count, REPLACEMENTS.size());
+        ValueAssertions.assertValueEquals(count, REPLACEMENTS.size());
 
         for (int j=i+2; j < output.length; j++) {
             String line = output[j];
@@ -88,10 +88,10 @@ public class ShowReplacement {
             if (pos < 0)
                 pos = line.indexOf("or");
 
-            assertTrue(pos > 0);
+            Assertions.assertTrue(pos > 0);
             String name = line.substring(0, pos).trim();
             String repl = line.substring(pos, line.length()).trim();
-            assertEquals(REPLACEMENTS.get(name), repl);
+            ValueAssertions.assertValueEquals(REPLACEMENTS.get(name), repl);
         }
     }
 
@@ -110,7 +110,7 @@ public class ShowReplacement {
         }
 
         // no replacement
-        assertEquals(output.length-i, 0);
+        ValueAssertions.assertValueEquals(output.length-i, 0);
     }
 
     /*
@@ -128,6 +128,6 @@ public class ShowReplacement {
         }
 
         // no replacement
-        assertEquals(output.length-i, 0);
+        ValueAssertions.assertValueEquals(output.length-i, 0);
     }
 }

@@ -30,6 +30,7 @@
  * processing of supplementary characters by substring function.
  */
 
+import openjdk.ValueAssertions;
 import java.io.StringReader;
 import java.io.StringWriter;
 import javax.xml.transform.Source;
@@ -39,7 +40,6 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
 
-import static org.testng.Assert.assertEquals;
 
 
 
@@ -101,26 +101,26 @@ public class XslSubstringTest {
 
     @org.junit.jupiter.api.Test
     public void test8062923() throws Exception {
-        assertEquals(testTransform("|<xsl:value-of select=\"substring('asdf',2,-1)\"/>|"),
+        ValueAssertions.assertValueEquals(testTransform("|<xsl:value-of select=\"substring('asdf',2,-1)\"/>|"),
                 "<t>||</t>");
     }
 
     @org.junit.jupiter.api.Test
     public void test8062924() throws Exception {
-        assertEquals(testTransform("|<xsl:value-of select=\"substring('asdf',2,-1 div 0)\"/>|"),
+        ValueAssertions.assertValueEquals(testTransform("|<xsl:value-of select=\"substring('asdf',2,-1 div 0)\"/>|"),
                 "<t>||</t>");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("xmls")
     public void testGeneralAll(String xsl, String result) throws Exception {
-        assertEquals(testTransform(xsl), result);
+        ValueAssertions.assertValueEquals(testTransform(xsl), result);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("dataSupplementaryCharacters")
     public void testSupplementCharacters(String xsl, String result) throws Exception {
-        assertEquals(testTransform(xsl), result);
+        ValueAssertions.assertValueEquals(testTransform(xsl), result);
     }
 
 }

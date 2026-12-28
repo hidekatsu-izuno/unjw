@@ -37,7 +37,6 @@
  *                     OfLiteralTest
  */
 
-import org.junit.Assert;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -70,11 +69,11 @@ public class OfLiteralTest {
             case INET4_ADDRESS_POSIX -> Inet4Address.ofPosixLiteral(addressLiteral);
             case INET6_ADDRESS -> Inet6Address.ofLiteral(addressLiteral);
         };
-        Assert.assertArrayEquals(expectedAddressBytes, ofLiteralResult.getAddress());
+        org.junit.jupiter.api.Assertions.assertArrayEquals(expectedAddressBytes, ofLiteralResult.getAddress());
         // POSIX literals are not compatible with InetAddress.getByName()
         if (inetAddressClass != InetAddressClass.INET4_ADDRESS_POSIX) {
             InetAddress getByNameResult = InetAddress.getByName(addressLiteral);
-            Assert.assertEquals(getByNameResult, ofLiteralResult);
+            org.junit.jupiter.api.Assertions.assertEquals(getByNameResult, ofLiteralResult);
         }
     }
 

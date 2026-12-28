@@ -22,6 +22,8 @@
  */
 package p;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodHandles.Lookup;
@@ -31,7 +33,6 @@ import static java.lang.invoke.MethodHandles.Lookup.*;
 
 
 
-import static org.testng.Assert.*;
 
 /**
  * Unit tests for MethodHandles.privateLookupIn
@@ -60,23 +61,23 @@ public class PrivateLookupInTests {
     @org.junit.jupiter.api.BeforeAll
     public void init() throws Exception {
         publicType = Class.forName("p.internal.PublicType");
-        assertTrue(this.getClass().getModule() == publicType.getModule());
-        assertNotEquals(this.getClass().getPackageName(), publicType.getPackageName());
-        assertTrue(Modifier.isPublic(publicType.getModifiers()));
+        Assertions.assertTrue(this.getClass().getModule() == publicType.getModule());
+        ValueAssertions.assertValueNotEquals(this.getClass().getPackageName(), publicType.getPackageName());
+        Assertions.assertTrue(Modifier.isPublic(publicType.getModifiers()));
 
         nonPublicType = Class.forName("p.internal.NonPublicType");
-        assertTrue(this.getClass().getModule() == nonPublicType.getModule());
-        assertNotEquals(this.getClass().getPackageName(), nonPublicType.getPackageName());
-        assertFalse(Modifier.isPublic(nonPublicType.getModifiers()));
+        Assertions.assertTrue(this.getClass().getModule() == nonPublicType.getModule());
+        ValueAssertions.assertValueNotEquals(this.getClass().getPackageName(), nonPublicType.getPackageName());
+        Assertions.assertFalse(Modifier.isPublic(nonPublicType.getModifiers()));
     }
 
     // Invoke MethodHandles.privateLookupIn with a full-power caller
     @org.junit.jupiter.api.Test
     public void testAllAccessCallerSameModule() throws Throwable {
         Lookup lookup = MethodHandles.privateLookupIn(nonPublicType, MethodHandles.lookup());
-        assertTrue(lookup.lookupClass() == nonPublicType);
-        assertTrue(lookup.hasFullPrivilegeAccess());
-        assertTrue((lookup.lookupModes() & ORIGINAL) == 0);
+        Assertions.assertTrue(lookup.lookupClass() == nonPublicType);
+        Assertions.assertTrue(lookup.hasFullPrivilegeAccess());
+        Assertions.assertTrue((lookup.lookupModes() & ORIGINAL) == 0);
 
         // get obj field
         MethodHandle mh = lookup.findStaticGetter(nonPublicType, "obj", Object.class);
@@ -86,12 +87,12 @@ public class PrivateLookupInTests {
     // Invoke MethodHandles.privateLookupIn with a reduced-power caller
     @org.junit.jupiter.api.Test
     public void testReducedAccessCallerSameModule() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalAccessException.class, () -> {
+        Assertions.assertThrows(IllegalAccessException.class, () -> {
             Lookup caller = MethodHandles.lookup().dropLookupMode(PACKAGE);
-            assertTrue((caller.lookupModes() & PRIVATE) == 0);
-            assertTrue((caller.lookupModes() & PACKAGE) == 0);
-            assertTrue((caller.lookupModes() & MODULE) != 0);
-            assertTrue((caller.lookupModes() & ORIGINAL) == 0);
+            Assertions.assertTrue((caller.lookupModes() & PRIVATE) == 0);
+            Assertions.assertTrue((caller.lookupModes() & PACKAGE) == 0);
+            Assertions.assertTrue((caller.lookupModes() & MODULE) != 0);
+            Assertions.assertTrue((caller.lookupModes() & ORIGINAL) == 0);
     
             Lookup lookup = MethodHandles.privateLookupIn(nonPublicType, caller);
         });
@@ -100,7 +101,7 @@ public class PrivateLookupInTests {
     // Invoke MethodHandles.privateLookupIn with the public lookup as caller
     @org.junit.jupiter.api.Test
     public void testPublicLookupSameModule() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalAccessException.class, () -> {
+        Assertions.assertThrows(IllegalAccessException.class, () -> {
             Lookup caller = MethodHandles.publicLookup();
             Lookup lookup = MethodHandles.privateLookupIn(publicType, caller);
         });
@@ -111,18 +112,18 @@ public class PrivateLookupInTests {
     public void testTargetClassInOpenModule() throws Throwable {
         // m1/p1.Type
         Class<?> clazz = Class.forName("p1.Type");
-        assertEquals(clazz.getModule().getName(), "m1");
+        ValueAssertions.assertValueEquals(clazz.getModule().getName(), "m1");
 
         // ensure that this module reads m1
         Module thisModule = getClass().getModule();
         Module m1 = clazz.getModule();
         thisModule.addReads(clazz.getModule());
-        assertTrue(m1.isOpen("p1", thisModule));
+        Assertions.assertTrue(m1.isOpen("p1", thisModule));
 
         Lookup lookup = MethodHandles.privateLookupIn(clazz, MethodHandles.lookup());
-        assertTrue(lookup.lookupClass() == clazz);
-        assertTrue((lookup.lookupModes() & PRIVATE) == PRIVATE);
-        assertTrue((lookup.lookupModes() & MODULE) == 0);
+        Assertions.assertTrue(lookup.lookupClass() == clazz);
+        Assertions.assertTrue((lookup.lookupModes() & PRIVATE) == PRIVATE);
+        Assertions.assertTrue((lookup.lookupModes() & MODULE) == 0);
 
         // get obj field
         MethodHandle mh = lookup.findStaticGetter(clazz, "obj", Object.class);
@@ -133,36 +134,36 @@ public class PrivateLookupInTests {
     @org.junit.jupiter.api.Test
     public void testTargetClassInUnnamedModule() throws Throwable {
         Class<?> clazz = Class.forName("Unnamed");
-        assertFalse(clazz.getModule().isNamed());
+        Assertions.assertFalse(clazz.getModule().isNamed());
 
         // thisModule does not read the unnamed module
         Module thisModule = getClass().getModule();
-        assertFalse(thisModule.canRead(clazz.getModule()));
+        Assertions.assertFalse(thisModule.canRead(clazz.getModule()));
         try {
             MethodHandles.privateLookupIn(clazz, MethodHandles.lookup());
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (IllegalAccessException expected) { }
 
         // thisModule reads the unnamed module
         thisModule.addReads(clazz.getModule());
         Lookup lookup = MethodHandles.privateLookupIn(clazz, MethodHandles.lookup());
-        assertTrue(lookup.lookupClass() == clazz);
-        assertTrue((lookup.lookupModes() & PRIVATE) == PRIVATE);
-        assertTrue((lookup.lookupModes() & MODULE) == 0);
+        Assertions.assertTrue(lookup.lookupClass() == clazz);
+        Assertions.assertTrue((lookup.lookupModes() & PRIVATE) == PRIVATE);
+        Assertions.assertTrue((lookup.lookupModes() & MODULE) == 0);
     }
 
     // test does not read m2, m2 opens p2 to test
     @org.junit.jupiter.api.Test
     public void testCallerDoesNotRead() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalAccessException.class, () -> {
+        Assertions.assertThrows(IllegalAccessException.class, () -> {
             // m2/p2.Type
             Class<?> clazz = Class.forName("p2.Type");
-            assertEquals(clazz.getModule().getName(), "m2");
+            ValueAssertions.assertValueEquals(clazz.getModule().getName(), "m2");
     
             Module thisModule = getClass().getModule();
             Module m2 = clazz.getModule();
-            assertFalse(thisModule.canRead(m2));
-            assertTrue(m2.isOpen("p2", thisModule));
+            Assertions.assertFalse(thisModule.canRead(m2));
+            Assertions.assertTrue(m2.isOpen("p2", thisModule));
     
             Lookup lookup = MethodHandles.privateLookupIn(clazz, MethodHandles.lookup());
         });
@@ -171,15 +172,15 @@ public class PrivateLookupInTests {
     // test reads m3, m3 does not open p3 to test
     @org.junit.jupiter.api.Test
     public void testNotOpenToCaller() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalAccessException.class, () -> {
+        Assertions.assertThrows(IllegalAccessException.class, () -> {
             // m3/p2.Type
             Class<?> clazz = Class.forName("p3.Type");
-            assertEquals(clazz.getModule().getName(), "m3");
+            ValueAssertions.assertValueEquals(clazz.getModule().getName(), "m3");
     
             Module thisModule = getClass().getModule();
             Module m3 = clazz.getModule();
             thisModule.addReads(clazz.getModule());
-            assertFalse(m3.isOpen("p3", thisModule));
+            Assertions.assertFalse(m3.isOpen("p3", thisModule));
     
             Lookup lookup = MethodHandles.privateLookupIn(clazz, MethodHandles.lookup());
         });
@@ -188,7 +189,7 @@ public class PrivateLookupInTests {
     // Invoke MethodHandles.privateLookupIn with a primitive class
     @org.junit.jupiter.api.Test
     public void testPrimitiveClassAsTargetClass() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.privateLookupIn(int.class, MethodHandles.lookup());
         });
     }
@@ -196,7 +197,7 @@ public class PrivateLookupInTests {
     // Invoke MethodHandles.privateLookupIn with an array class
     @org.junit.jupiter.api.Test
     public void testArrayClassAsTargetClass() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.privateLookupIn(PrivateLookupInTests[].class, MethodHandles.lookup());
         });
     }
@@ -204,7 +205,7 @@ public class PrivateLookupInTests {
     // Invoke MethodHandles.privateLookupIn with a primitive array class
     @org.junit.jupiter.api.Test
     public void testPrimitiveArrayClassAsTargetClass() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             MethodHandles.privateLookupIn(int[].class, MethodHandles.lookup());
         });
     }
@@ -212,7 +213,7 @@ public class PrivateLookupInTests {
     // Invoke MethodHandles.privateLookupIn with null
     @org.junit.jupiter.api.Test
     public void testNullTargetClass() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             MethodHandles.privateLookupIn(null, MethodHandles.lookup());
         });
     }
@@ -220,7 +221,7 @@ public class PrivateLookupInTests {
     // Invoke MethodHandles.privateLookupIn with null
     @org.junit.jupiter.api.Test
     public void testNullCaller() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             MethodHandles.privateLookupIn(getClass(), null);
         });
     }

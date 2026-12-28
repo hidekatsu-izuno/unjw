@@ -28,6 +28,8 @@
  * @run testng ObjectMethodsTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.List;
 import java.lang.invoke.CallSite;
 import java.lang.invoke.MethodHandle;
@@ -36,10 +38,6 @@ import java.lang.invoke.MethodType;
 import java.lang.runtime.ObjectMethods;
 
 import static java.lang.invoke.MethodType.methodType;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 
 public class ObjectMethodsTest {
@@ -85,12 +83,12 @@ public class ObjectMethodsTest {
         CallSite cs = (CallSite)ObjectMethods.bootstrap(LOOKUP, "equals", C.EQUALS_DESC, C.class, C.NAME_LIST, C.ACCESSORS);
         MethodHandle handle = cs.dynamicInvoker();
         C c = new C(5, 5);
-        assertTrue((boolean)handle.invokeExact(c, (Object)c));
-        assertTrue((boolean)handle.invokeExact(c, (Object)new C(5, 5)));
-        assertFalse((boolean)handle.invokeExact(c, (Object)new C(5, 4)));
-        assertFalse((boolean)handle.invokeExact(c, (Object)new C(4, 5)));
-        assertFalse((boolean)handle.invokeExact(c, (Object)null));
-        assertFalse((boolean)handle.invokeExact(c, new Object()));
+        Assertions.assertTrue((boolean)handle.invokeExact(c, (Object)c));
+        Assertions.assertTrue((boolean)handle.invokeExact(c, (Object)new C(5, 5)));
+        Assertions.assertFalse((boolean)handle.invokeExact(c, (Object)new C(5, 4)));
+        Assertions.assertFalse((boolean)handle.invokeExact(c, (Object)new C(4, 5)));
+        Assertions.assertFalse((boolean)handle.invokeExact(c, (Object)null));
+        Assertions.assertFalse((boolean)handle.invokeExact(c, new Object()));
     }
 
     @org.junit.jupiter.api.Test
@@ -98,10 +96,10 @@ public class ObjectMethodsTest {
         CallSite cs = (CallSite)ObjectMethods.bootstrap(LOOKUP, "equals", Empty.EQUALS_DESC, Empty.class, Empty.NAME_LIST, Empty.ACCESSORS);
         MethodHandle handle = cs.dynamicInvoker();
         Empty e = new Empty();
-        assertTrue((boolean)handle.invokeExact(e, (Object)e));
-        assertTrue((boolean)handle.invokeExact(e, (Object)new Empty()));
-        assertFalse((boolean)handle.invokeExact(e, (Object)null));
-        assertFalse((boolean)handle.invokeExact(e, new Object()));
+        Assertions.assertTrue((boolean)handle.invokeExact(e, (Object)e));
+        Assertions.assertTrue((boolean)handle.invokeExact(e, (Object)new Empty()));
+        Assertions.assertFalse((boolean)handle.invokeExact(e, (Object)null));
+        Assertions.assertFalse((boolean)handle.invokeExact(e, new Object()));
     }
 
     @org.junit.jupiter.api.Test
@@ -110,13 +108,13 @@ public class ObjectMethodsTest {
         MethodHandle handle = cs.dynamicInvoker();
         C c = new C(6, 7);
         int hc = (int)handle.invokeExact(c);
-        assertEquals(hc, hashCombiner(c.x(), c.y()));
+        ValueAssertions.assertValueEquals(hc, hashCombiner(c.x(), c.y()));
 
-        assertEquals((int)handle.invokeExact(new C(100, 1)),  hashCombiner(100, 1));
-        assertEquals((int)handle.invokeExact(new C(0, 0)),    hashCombiner(0, 0));
-        assertEquals((int)handle.invokeExact(new C(-1, 100)), hashCombiner(-1, 100));
-        assertEquals((int)handle.invokeExact(new C(100, 1)),  hashCombiner(100, 1));
-        assertEquals((int)handle.invokeExact(new C(100, -1)), hashCombiner(100, -1));
+        ValueAssertions.assertValueEquals((int)handle.invokeExact(new C(100, 1)),  hashCombiner(100, 1));
+        ValueAssertions.assertValueEquals((int)handle.invokeExact(new C(0, 0)),    hashCombiner(0, 0));
+        ValueAssertions.assertValueEquals((int)handle.invokeExact(new C(-1, 100)), hashCombiner(-1, 100));
+        ValueAssertions.assertValueEquals((int)handle.invokeExact(new C(100, 1)),  hashCombiner(100, 1));
+        ValueAssertions.assertValueEquals((int)handle.invokeExact(new C(100, -1)), hashCombiner(100, -1));
     }
 
     @org.junit.jupiter.api.Test
@@ -124,24 +122,24 @@ public class ObjectMethodsTest {
         CallSite cs = (CallSite)ObjectMethods.bootstrap(LOOKUP, "hashCode", Empty.HASHCODE_DESC, Empty.class, "", Empty.ACCESSORS);
         MethodHandle handle = cs.dynamicInvoker();
         Empty e = new Empty();
-        assertEquals((int)handle.invokeExact(e), 0);
+        ValueAssertions.assertValueEquals((int)handle.invokeExact(e), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void testToStringC() throws Throwable {
         CallSite cs = (CallSite)ObjectMethods.bootstrap(LOOKUP, "toString", C.TO_STRING_DESC, C.class, C.NAME_LIST, C.ACCESSORS);
         MethodHandle handle = cs.dynamicInvoker();
-        assertEquals((String)handle.invokeExact(new C(8, 9)),    "C[x=8, y=9]"   );
-        assertEquals((String)handle.invokeExact(new C(10, 11)),  "C[x=10, y=11]" );
-        assertEquals((String)handle.invokeExact(new C(100, -9)), "C[x=100, y=-9]");
-        assertEquals((String)handle.invokeExact(new C(0, 0)),    "C[x=0, y=0]"   );
+        ValueAssertions.assertValueEquals((String)handle.invokeExact(new C(8, 9)),    "C[x=8, y=9]"   );
+        ValueAssertions.assertValueEquals((String)handle.invokeExact(new C(10, 11)),  "C[x=10, y=11]" );
+        ValueAssertions.assertValueEquals((String)handle.invokeExact(new C(100, -9)), "C[x=100, y=-9]");
+        ValueAssertions.assertValueEquals((String)handle.invokeExact(new C(0, 0)),    "C[x=0, y=0]"   );
     }
 
     @org.junit.jupiter.api.Test
     public void testToStringEmpty() throws Throwable {
         CallSite cs = (CallSite)ObjectMethods.bootstrap(LOOKUP, "toString", Empty.TO_STRING_DESC, Empty.class, Empty.NAME_LIST, Empty.ACCESSORS);
         MethodHandle handle = cs.dynamicInvoker();
-        assertEquals((String)handle.invokeExact(new Empty()),    "Empty[]");
+        ValueAssertions.assertValueEquals((String)handle.invokeExact(new Empty()),    "Empty[]");
     }
 
     Class<NullPointerException> NPE = NullPointerException.class;
@@ -149,14 +147,14 @@ public class ObjectMethodsTest {
 
     @org.junit.jupiter.api.Test
     public void exceptions()  {
-        assertThrows(IAE, () -> ObjectMethods.bootstrap(LOOKUP, "badName",  C.EQUALS_DESC,    C.class,         C.NAME_LIST, C.ACCESSORS));
-        assertThrows(IAE, () -> ObjectMethods.bootstrap(LOOKUP, "toString", C.TO_STRING_DESC, C.class,         "x;y;z",     C.ACCESSORS));
-        assertThrows(IAE, () -> ObjectMethods.bootstrap(LOOKUP, "toString", C.TO_STRING_DESC, C.class,         "x;y",       new MethodHandle[]{}));
-        assertThrows(IAE, () -> ObjectMethods.bootstrap(LOOKUP, "toString", C.TO_STRING_DESC, this.getClass(), "x;y",       C.ACCESSORS));
+        Assertions.assertThrows(IAE, () -> ObjectMethods.bootstrap(LOOKUP, "badName",  C.EQUALS_DESC,    C.class,         C.NAME_LIST, C.ACCESSORS));
+        Assertions.assertThrows(IAE, () -> ObjectMethods.bootstrap(LOOKUP, "toString", C.TO_STRING_DESC, C.class,         "x;y;z",     C.ACCESSORS));
+        Assertions.assertThrows(IAE, () -> ObjectMethods.bootstrap(LOOKUP, "toString", C.TO_STRING_DESC, C.class,         "x;y",       new MethodHandle[]{}));
+        Assertions.assertThrows(IAE, () -> ObjectMethods.bootstrap(LOOKUP, "toString", C.TO_STRING_DESC, this.getClass(), "x;y",       C.ACCESSORS));
 
-        assertThrows(IAE, () -> ObjectMethods.bootstrap(LOOKUP, "toString", C.EQUALS_DESC,    C.class, "x;y", C.ACCESSORS));
-        assertThrows(IAE, () -> ObjectMethods.bootstrap(LOOKUP, "hashCode", C.TO_STRING_DESC, C.class, "x;y", C.ACCESSORS));
-        assertThrows(IAE, () -> ObjectMethods.bootstrap(LOOKUP, "equals",   C.HASHCODE_DESC,  C.class, "x;y", C.ACCESSORS));
+        Assertions.assertThrows(IAE, () -> ObjectMethods.bootstrap(LOOKUP, "toString", C.EQUALS_DESC,    C.class, "x;y", C.ACCESSORS));
+        Assertions.assertThrows(IAE, () -> ObjectMethods.bootstrap(LOOKUP, "hashCode", C.TO_STRING_DESC, C.class, "x;y", C.ACCESSORS));
+        Assertions.assertThrows(IAE, () -> ObjectMethods.bootstrap(LOOKUP, "equals",   C.HASHCODE_DESC,  C.class, "x;y", C.ACCESSORS));
 
         record NamePlusType(String mn, MethodType mt) {}
         List<NamePlusType> namePlusTypeList = List.of(
@@ -166,13 +164,13 @@ public class ObjectMethodsTest {
         );
 
         for (NamePlusType npt : namePlusTypeList) {
-            assertThrows(NPE, () -> ObjectMethods.bootstrap(LOOKUP, npt.mn(), npt.mt(), C.class, "x;y", null));
-            assertThrows(NPE, () -> ObjectMethods.bootstrap(LOOKUP, npt.mn(), npt.mt(), C.class, "x;y", new MethodHandle[]{null}));
-            assertThrows(NPE, () -> ObjectMethods.bootstrap(LOOKUP, npt.mn(), npt.mt(), C.class, null,  C.ACCESSORS));
-            assertThrows(NPE, () -> ObjectMethods.bootstrap(LOOKUP, npt.mn(), npt.mt(), null,    "x;y", C.ACCESSORS));
-            assertThrows(NPE, () -> ObjectMethods.bootstrap(LOOKUP, npt.mn(), null,     C.class, "x;y", C.ACCESSORS));
-            assertThrows(NPE, () -> ObjectMethods.bootstrap(LOOKUP, null,     npt.mt(), C.class, "x;y", C.ACCESSORS));
-            assertThrows(NPE, () -> ObjectMethods.bootstrap(null, npt.mn(),     npt.mt(), C.class, "x;y", C.ACCESSORS));
+            Assertions.assertThrows(NPE, () -> ObjectMethods.bootstrap(LOOKUP, npt.mn(), npt.mt(), C.class, "x;y", null));
+            Assertions.assertThrows(NPE, () -> ObjectMethods.bootstrap(LOOKUP, npt.mn(), npt.mt(), C.class, "x;y", new MethodHandle[]{null}));
+            Assertions.assertThrows(NPE, () -> ObjectMethods.bootstrap(LOOKUP, npt.mn(), npt.mt(), C.class, null,  C.ACCESSORS));
+            Assertions.assertThrows(NPE, () -> ObjectMethods.bootstrap(LOOKUP, npt.mn(), npt.mt(), null,    "x;y", C.ACCESSORS));
+            Assertions.assertThrows(NPE, () -> ObjectMethods.bootstrap(LOOKUP, npt.mn(), null,     C.class, "x;y", C.ACCESSORS));
+            Assertions.assertThrows(NPE, () -> ObjectMethods.bootstrap(LOOKUP, null,     npt.mt(), C.class, "x;y", C.ACCESSORS));
+            Assertions.assertThrows(NPE, () -> ObjectMethods.bootstrap(null, npt.mn(),     npt.mt(), C.class, "x;y", C.ACCESSORS));
         }
     }
 

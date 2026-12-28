@@ -22,6 +22,7 @@
  */
 package test.rowset.serial;
 
+import org.junit.jupiter.api.Assertions;
 import java.sql.Array;
 import java.sql.SQLException;
 import java.util.Arrays;
@@ -29,7 +30,6 @@ import java.util.HashMap;
 import java.util.Map;
 import javax.sql.rowset.serial.SerialArray;
 import javax.sql.rowset.serial.SerialException;
-import static org.testng.Assert.*;
 
 
 import util.BaseTest;
@@ -63,7 +63,7 @@ public class SerialArrayTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test02() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             SerialArray sa = new SerialArray(a, null);
         });
     }
@@ -73,7 +73,7 @@ public class SerialArrayTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test03() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialArray sa = new SerialArray(a);
             sa.getResultSet();
         });
@@ -84,7 +84,7 @@ public class SerialArrayTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test04() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialArray sa = new SerialArray(a);
             sa.getResultSet(null);
         });
@@ -95,7 +95,7 @@ public class SerialArrayTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test05() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialArray sa = new SerialArray(a);
             sa.getResultSet(1, 1);
         });
@@ -106,7 +106,7 @@ public class SerialArrayTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test06() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialArray sa = new SerialArray(a);
             sa.getResultSet(1, 1, null);
         });
@@ -118,7 +118,7 @@ public class SerialArrayTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test07() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialArray sa = new SerialArray(a);
             sa.free();
             sa.getArray();
@@ -131,7 +131,7 @@ public class SerialArrayTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test08() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialArray sa = new SerialArray(a);
             sa.free();
             sa.getArray(map);
@@ -144,7 +144,7 @@ public class SerialArrayTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test09() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialArray sa = new SerialArray(a);
             sa.free();
             sa.getArray(1, 1, map);
@@ -157,7 +157,7 @@ public class SerialArrayTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test10() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialArray sa = new SerialArray(a);
             sa.free();
             sa.getArray(1, 1);
@@ -170,7 +170,7 @@ public class SerialArrayTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test11() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialArray sa = new SerialArray(a);
             sa.free();
             sa.getBaseType();
@@ -183,7 +183,7 @@ public class SerialArrayTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test12() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SerialException.class, () -> {
+        Assertions.assertThrows(SerialException.class, () -> {
             SerialArray sa = new SerialArray(a);
             sa.free();
             sa.getBaseTypeName();
@@ -198,7 +198,7 @@ public class SerialArrayTests extends BaseTest {
     public void test13() throws Exception {
         SerialArray sa = new SerialArray(a);
         Object[] o = (Object[]) sa.getArray();
-        assertTrue(Arrays.equals(o, coffees));
+        Assertions.assertTrue(Arrays.equals(o, coffees));
     }
 
     /*
@@ -209,7 +209,7 @@ public class SerialArrayTests extends BaseTest {
     public void test14() throws Exception {
         SerialArray sa = new SerialArray(a);
         Object[] o = (Object[]) sa.getArray(map);
-        assertTrue(Arrays.equals(o, coffees));
+        Assertions.assertTrue(Arrays.equals(o, coffees));
     }
 
     /*
@@ -220,7 +220,7 @@ public class SerialArrayTests extends BaseTest {
     public void test15() throws Exception {
         SerialArray sa = new SerialArray(a);
         Object[] o = (Object[]) sa.getArray(1, 2);
-        assertTrue(Arrays.equals(o, Arrays.copyOfRange(coffees, 1, 3)));
+        Assertions.assertTrue(Arrays.equals(o, Arrays.copyOfRange(coffees, 1, 3)));
     }
 
     /*
@@ -231,7 +231,7 @@ public class SerialArrayTests extends BaseTest {
     public void test16() throws Exception {
         SerialArray sa = new SerialArray(a);
         Object[] o = (Object[]) sa.getArray(1, 2, map);
-        assertTrue(Arrays.equals(o, Arrays.copyOfRange(coffees, 1, 3)));
+        Assertions.assertTrue(Arrays.equals(o, Arrays.copyOfRange(coffees, 1, 3)));
     }
 
     /*
@@ -242,7 +242,7 @@ public class SerialArrayTests extends BaseTest {
     public void test17() throws Exception {
         SerialArray sa = new SerialArray(a);
         SerialArray sa1 = (SerialArray) sa.clone();
-        assertTrue(sa.equals(sa1));
+        Assertions.assertTrue(sa.equals(sa1));
     }
 
     /*
@@ -253,6 +253,6 @@ public class SerialArrayTests extends BaseTest {
     public void test18() throws Exception {
         SerialArray sa = new SerialArray(a);
         SerialArray sa1 = serializeDeserializeObject(sa);
-        assertTrue(sa.equals(sa1));
+        Assertions.assertTrue(sa.equals(sa1));
     }
 }

@@ -30,6 +30,8 @@
  * @summary Basic test of ServiceLoader.reload
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.ConcurrentModificationException;
 import java.util.Iterator;
 import java.util.List;
@@ -41,7 +43,6 @@ import java.util.stream.Stream;
 import static java.util.ServiceLoader.*;
 import javax.script.ScriptEngineFactory;
 
-import static org.testng.Assert.*;
 
 
 public class ReloadTest {
@@ -53,18 +54,18 @@ public class ReloadTest {
                 .map(Provider::get)
                 .map(ScriptEngineFactory::getEngineName)
                 .collect(Collectors.toList());
-        assertFalse(names1.isEmpty());
+        Assertions.assertFalse(names1.isEmpty());
         sl.reload();
         List<String> names2 = sl.stream()
                 .map(Provider::get)
                 .map(ScriptEngineFactory::getEngineName)
                 .collect(Collectors.toList());
-        assertEquals(names1, names2);
+        ValueAssertions.assertValueEquals(names1, names2);
     }
 
     @org.junit.jupiter.api.Test
     public void testIteratorHasNext() {
-        org.junit.jupiter.api.Assertions.assertThrows(ConcurrentModificationException.class, () -> {
+        Assertions.assertThrows(ConcurrentModificationException.class, () -> {
             ServiceLoader<ScriptEngineFactory> sl = load(ScriptEngineFactory.class);
             Iterator<ScriptEngineFactory> iterator = sl.iterator();
             sl.reload();
@@ -74,10 +75,10 @@ public class ReloadTest {
 
     @org.junit.jupiter.api.Test
     public void testIteratorNext() {
-        org.junit.jupiter.api.Assertions.assertThrows(ConcurrentModificationException.class, () -> {
+        Assertions.assertThrows(ConcurrentModificationException.class, () -> {
             ServiceLoader<ScriptEngineFactory> sl = load(ScriptEngineFactory.class);
             Iterator<ScriptEngineFactory> iterator = sl.iterator();
-            assertTrue(iterator.hasNext());
+            Assertions.assertTrue(iterator.hasNext());
             sl.reload();
             iterator.next();
         });
@@ -85,7 +86,7 @@ public class ReloadTest {
 
     @org.junit.jupiter.api.Test
     public void testStreamFindAny() {
-        org.junit.jupiter.api.Assertions.assertThrows(ConcurrentModificationException.class, () -> {
+        Assertions.assertThrows(ConcurrentModificationException.class, () -> {
             ServiceLoader<ScriptEngineFactory> sl = load(ScriptEngineFactory.class);
             Stream<Provider<ScriptEngineFactory>> stream = sl.stream();
             sl.reload();
@@ -95,7 +96,7 @@ public class ReloadTest {
 
     @org.junit.jupiter.api.Test
     public void testSpliteratorTryAdvance() {
-        org.junit.jupiter.api.Assertions.assertThrows(ConcurrentModificationException.class, () -> {
+        Assertions.assertThrows(ConcurrentModificationException.class, () -> {
             ServiceLoader<ScriptEngineFactory> sl = load(ScriptEngineFactory.class);
             Stream<Provider<ScriptEngineFactory>> stream = sl.stream();
             Spliterator<Provider<ScriptEngineFactory>> spliterator = stream.spliterator();

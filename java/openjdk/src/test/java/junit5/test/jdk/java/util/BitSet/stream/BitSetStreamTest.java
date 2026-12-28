@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collection;
@@ -40,10 +42,6 @@ import java.util.stream.IntStream;
 
 import static java.util.stream.Collectors.toList;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 /**
  * @test
@@ -73,15 +71,15 @@ public class BitSetStreamTest extends SpliteratorTestHelper {
     @org.junit.jupiter.api.Test
     public void testFibs() {
         Fibs f = new Fibs();
-        assertEquals(0, f.getAsInt());
-        assertEquals(1, f.getAsInt());
-        assertEquals(1, f.getAsInt());
-        assertEquals(2, f.getAsInt());
-        assertEquals(3, f.getAsInt());
-        assertEquals(5, f.getAsInt());
-        assertEquals(8, f.getAsInt());
-        assertEquals(13, f.getAsInt());
-        assertEquals(987, Fibs.fibs(16));
+        ValueAssertions.assertValueEquals(0, f.getAsInt());
+        ValueAssertions.assertValueEquals(1, f.getAsInt());
+        ValueAssertions.assertValueEquals(1, f.getAsInt());
+        ValueAssertions.assertValueEquals(2, f.getAsInt());
+        ValueAssertions.assertValueEquals(3, f.getAsInt());
+        ValueAssertions.assertValueEquals(5, f.getAsInt());
+        ValueAssertions.assertValueEquals(8, f.getAsInt());
+        ValueAssertions.assertValueEquals(13, f.getAsInt());
+        ValueAssertions.assertValueEquals(987, Fibs.fibs(16));
     }
 
 
@@ -110,23 +108,23 @@ public class BitSetStreamTest extends SpliteratorTestHelper {
     public void testBitsetStream(String name, IntStream data) {
         BitSet bs = data.collect(BitSet::new, BitSet::set, BitSet::or);
 
-        assertEquals(bs.cardinality(), bs.stream().count());
+        ValueAssertions.assertValueEquals(bs.cardinality(), bs.stream().count());
 
         int[] indexHolder = new int[] { -1 };
         bs.stream().forEach(i -> {
             int ei = indexHolder[0];
             indexHolder[0] = bs.nextSetBit(ei + 1);
-            assertEquals(i, indexHolder[0]);
+            ValueAssertions.assertValueEquals(i, indexHolder[0]);
         });
 
         PrimitiveIterator.OfInt it = bs.stream().iterator();
         for (int i = bs.nextSetBit(0); i >= 0; i = bs.nextSetBit(i + 1)) {
-            assertTrue(it.hasNext());
-            assertEquals(it.nextInt(), i);
+            Assertions.assertTrue(it.hasNext());
+            ValueAssertions.assertValueEquals(it.nextInt(), i);
             if (i == Integer.MAX_VALUE)
                 break; // or (i + 1) would overflow
         }
-        assertFalse(it.hasNext());
+        Assertions.assertFalse(it.hasNext());
     }
 
     static Object[][] spliteratorOfIntDataProvider;
@@ -171,8 +169,8 @@ public class BitSetStreamTest extends SpliteratorTestHelper {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("spliteratorOfIntDataProvider")
     public void testIntNullPointerException(String description, Collection<Integer> exp, Supplier<Spliterator.OfInt> s) {
-        assertThrows(NullPointerException.class, () -> s.get().forEachRemaining((IntConsumer) null));
-        assertThrows(NullPointerException.class, () -> s.get().tryAdvance((IntConsumer) null));
+        Assertions.assertThrows(NullPointerException.class, () -> s.get().forEachRemaining((IntConsumer) null));
+        Assertions.assertThrows(NullPointerException.class, () -> s.get().tryAdvance((IntConsumer) null));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -242,11 +240,11 @@ public class BitSetStreamTest extends SpliteratorTestHelper {
 
     void testBitSetContents(BitSet bitSet, int[] array) {
         int cardinality = bitSet.cardinality();
-        assertEquals(array.length, cardinality);
+        ValueAssertions.assertValueEquals(array.length, cardinality);
         int nextSetBit = -1;
         for (int i = 0; i < cardinality; i++) {
             nextSetBit = bitSet.nextSetBit(nextSetBit + 1);
-            assertEquals(array[i], nextSetBit);
+            ValueAssertions.assertValueEquals(array[i], nextSetBit);
         }
     }
 }

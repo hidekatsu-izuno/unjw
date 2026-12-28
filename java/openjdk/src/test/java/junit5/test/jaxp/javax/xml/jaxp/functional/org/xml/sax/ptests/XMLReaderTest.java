@@ -22,11 +22,8 @@
  */
 package org.xml.sax.ptests;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertTrue;
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static org.xml.sax.ptests.SAXTestConst.XML_DIR;
 
 import java.io.FileInputStream;
@@ -122,7 +119,7 @@ public class XMLReaderTest {
     public void featureNS01() throws Exception {
         SAXParserFactory spf = SAXParserFactory.newInstance();
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
-        assertFalse(xmlReader.getFeature(NAMESPACES));
+        Assertions.assertFalse(xmlReader.getFeature(NAMESPACES));
     }
 
     /**
@@ -137,7 +134,7 @@ public class XMLReaderTest {
         SAXParserFactory spf = SAXParserFactory.newInstance();
         spf.setNamespaceAware(true);
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
-        assertTrue(xmlReader.getFeature(NAMESPACES));
+        Assertions.assertTrue(xmlReader.getFeature(NAMESPACES));
     }
 
     /**
@@ -151,9 +148,9 @@ public class XMLReaderTest {
         SAXParserFactory spf = SAXParserFactory.newInstance();
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
         xmlReader.setFeature(NAMESPACES, true);
-        assertTrue(xmlReader.getFeature(NAMESPACES));
+        Assertions.assertTrue(xmlReader.getFeature(NAMESPACES));
         xmlReader.setFeature(NAMESPACES, false);
-        assertFalse(xmlReader.getFeature(NAMESPACES));
+        Assertions.assertFalse(xmlReader.getFeature(NAMESPACES));
     }
 
     /**
@@ -167,7 +164,7 @@ public class XMLReaderTest {
     public void featureNSP01() throws Exception {
         SAXParserFactory spf = SAXParserFactory.newInstance();
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
-        assertTrue(xmlReader.getFeature(NAMESPACE_PREFIXES));
+        Assertions.assertTrue(xmlReader.getFeature(NAMESPACE_PREFIXES));
     }
 
     /**
@@ -182,7 +179,7 @@ public class XMLReaderTest {
         SAXParserFactory spf = SAXParserFactory.newInstance();
         spf.setNamespaceAware(true);
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
-        assertFalse(xmlReader.getFeature(NAMESPACE_PREFIXES));
+        Assertions.assertFalse(xmlReader.getFeature(NAMESPACE_PREFIXES));
     }
 
     /**
@@ -196,9 +193,9 @@ public class XMLReaderTest {
         SAXParserFactory spf = SAXParserFactory.newInstance();
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
         xmlReader.setFeature(NAMESPACE_PREFIXES, true);
-        assertTrue(xmlReader.getFeature(NAMESPACE_PREFIXES));
+        Assertions.assertTrue(xmlReader.getFeature(NAMESPACE_PREFIXES));
         xmlReader.setFeature(NAMESPACE_PREFIXES, false);
-        assertFalse(xmlReader.getFeature(NAMESPACE_PREFIXES));
+        Assertions.assertFalse(xmlReader.getFeature(NAMESPACE_PREFIXES));
     }
 
     /**
@@ -212,7 +209,7 @@ public class XMLReaderTest {
         SAXParserFactory spf = SAXParserFactory.newInstance();
         spf.setNamespaceAware(true);
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
-        assertTrue(xmlReader.getFeature(STRING_INTERNING));
+        Assertions.assertTrue(xmlReader.getFeature(STRING_INTERNING));
     }
 
     /**
@@ -224,9 +221,9 @@ public class XMLReaderTest {
     @org.junit.jupiter.api.Test
     public void featureV01() throws Exception {
         SAXParserFactory spf = SAXParserFactory.newInstance();
-        assertFalse(spf.newSAXParser().getXMLReader().getFeature(VALIDATION));
+        Assertions.assertFalse(spf.newSAXParser().getXMLReader().getFeature(VALIDATION));
         spf.setValidating(true);
-        assertTrue(spf.newSAXParser().getXMLReader().getFeature(VALIDATION));
+        Assertions.assertTrue(spf.newSAXParser().getXMLReader().getFeature(VALIDATION));
     }
 
     /**
@@ -241,9 +238,9 @@ public class XMLReaderTest {
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
 
         xmlReader.setFeature(VALIDATION, true);
-        assertTrue(xmlReader.getFeature(VALIDATION));
+        Assertions.assertTrue(xmlReader.getFeature(VALIDATION));
         xmlReader.setFeature(VALIDATION, false);
-        assertFalse(xmlReader.getFeature(VALIDATION));
+        Assertions.assertFalse(xmlReader.getFeature(VALIDATION));
     }
 
     /**
@@ -257,7 +254,7 @@ public class XMLReaderTest {
         SAXParserFactory spf = SAXParserFactory.newInstance();
         spf.setNamespaceAware(true);
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
-        assertTrue(xmlReader.getFeature(EXTERNAL_G_ENTITIES));
+        Assertions.assertTrue(xmlReader.getFeature(EXTERNAL_G_ENTITIES));
     }
 
     /**
@@ -272,7 +269,7 @@ public class XMLReaderTest {
         spf.setNamespaceAware(true);
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
         xmlReader.setFeature(EXTERNAL_G_ENTITIES, false);
-        assertFalse(xmlReader.getFeature(EXTERNAL_G_ENTITIES));
+        Assertions.assertFalse(xmlReader.getFeature(EXTERNAL_G_ENTITIES));
     }
 
     /**
@@ -286,7 +283,7 @@ public class XMLReaderTest {
         SAXParserFactory spf = SAXParserFactory.newInstance();
         spf.setNamespaceAware(true);
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
-        assertTrue(xmlReader.getFeature(EXTERNAL_P_ENTITIES));
+        Assertions.assertTrue(xmlReader.getFeature(EXTERNAL_P_ENTITIES));
     }
 
     /**
@@ -301,7 +298,7 @@ public class XMLReaderTest {
         spf.setNamespaceAware(true);
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
         xmlReader.setFeature(EXTERNAL_P_ENTITIES, false);
-        assertFalse(xmlReader.getFeature(EXTERNAL_P_ENTITIES));
+        Assertions.assertFalse(xmlReader.getFeature(EXTERNAL_P_ENTITIES));
     }
 
     /**
@@ -311,7 +308,7 @@ public class XMLReaderTest {
      */
     @org.junit.jupiter.api.Test
     public void featureNE01() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
+        Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
             SAXParserFactory spf = SAXParserFactory.newInstance();
             spf.setNamespaceAware(true);
             spf.newSAXParser().getXMLReader().getFeature("no-meaning-feature");
@@ -330,7 +327,7 @@ public class XMLReaderTest {
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
         XMLFilterImpl xmlFilter = new XMLFilterImpl();
         xmlReader.setEntityResolver(xmlFilter);
-        assertEquals(xmlReader.getEntityResolver(), xmlFilter);
+        ValueAssertions.assertValueEquals(xmlReader.getEntityResolver(), xmlFilter);
     }
 
     /**
@@ -357,7 +354,7 @@ public class XMLReaderTest {
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
         XMLFilterImpl xmlFilter = new XMLFilterImpl();
         xmlReader.setDTDHandler(xmlFilter);
-        assertEquals(xmlReader.getDTDHandler(), xmlFilter);
+        ValueAssertions.assertValueEquals(xmlReader.getDTDHandler(), xmlFilter);
     }
 
     /**
@@ -384,7 +381,7 @@ public class XMLReaderTest {
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
         XMLFilterImpl xmlFilter = new XMLFilterImpl();
         xmlReader.setContentHandler(xmlFilter);
-        assertEquals(xmlReader.getContentHandler(), xmlFilter);
+        ValueAssertions.assertValueEquals(xmlReader.getContentHandler(), xmlFilter);
     }
 
     /**
@@ -410,7 +407,7 @@ public class XMLReaderTest {
         spf.setNamespaceAware(true);
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
         xmlReader.setErrorHandler(new XMLFilterImpl());
-        assertNotNull(xmlReader.getErrorHandler());
+        Assertions.assertNotNull(xmlReader.getErrorHandler());
     }
 
     /**
@@ -433,7 +430,7 @@ public class XMLReaderTest {
      */
     @org.junit.jupiter.api.Test
     public void parse01() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             SAXParserFactory spf = SAXParserFactory.newInstance();
             spf.setNamespaceAware(true);
             spf.newSAXParser().getXMLReader().parse((InputSource) null);
@@ -447,7 +444,7 @@ public class XMLReaderTest {
      */
     @org.junit.jupiter.api.Test
     public void parse02() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXException.class, () -> {
+        Assertions.assertThrows(SAXException.class, () -> {
             try (FileInputStream fis = new FileInputStream(XML_DIR + "invalid.xml")) {
                 SAXParserFactory spf = SAXParserFactory.newInstance();
                 spf.setNamespaceAware(true);
@@ -478,7 +475,7 @@ public class XMLReaderTest {
      */
     @org.junit.jupiter.api.Test
     public void xrProperty01() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotSupportedException.class, () -> {
+        Assertions.assertThrows(SAXNotSupportedException.class, () -> {
             SAXParserFactory spf = SAXParserFactory.newInstance();
             XMLReader xmlReader = spf.newSAXParser().getXMLReader();
             xmlReader.getProperty(XML_STRING);
@@ -493,10 +490,10 @@ public class XMLReaderTest {
      */
     @org.junit.jupiter.api.Test
     public void xrProperty02() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotSupportedException.class, () -> {
+        Assertions.assertThrows(SAXNotSupportedException.class, () -> {
             SAXParserFactory spf = SAXParserFactory.newInstance();
             XMLReader xmlReader = spf.newSAXParser().getXMLReader();
-            assertNull(xmlReader.getProperty(DOM_NODE));
+            Assertions.assertNull(xmlReader.getProperty(DOM_NODE));
         });
     }
 
@@ -509,7 +506,7 @@ public class XMLReaderTest {
     public void xrProperty03() throws Exception {
         SAXParserFactory spf = SAXParserFactory.newInstance();
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
-        assertNull(xmlReader.getProperty(LEXICAL_HANDLER));
+        Assertions.assertNull(xmlReader.getProperty(LEXICAL_HANDLER));
     }
 
     /**
@@ -521,7 +518,7 @@ public class XMLReaderTest {
     public void xrProperty04() throws Exception {
         SAXParserFactory spf = SAXParserFactory.newInstance();
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
-        assertNull(xmlReader.getProperty(DECL_HANDLER));
+        Assertions.assertNull(xmlReader.getProperty(DECL_HANDLER));
     }
 
     /**
@@ -535,7 +532,7 @@ public class XMLReaderTest {
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
         MyLexicalHandler myLexicalHandler = new MyLexicalHandler();
         xmlReader.setProperty(LEXICAL_HANDLER, myLexicalHandler);
-        assertNotNull(xmlReader.getProperty(LEXICAL_HANDLER));
+        Assertions.assertNotNull(xmlReader.getProperty(LEXICAL_HANDLER));
     }
 
     /**
@@ -549,7 +546,7 @@ public class XMLReaderTest {
         XMLReader xmlReader = spf.newSAXParser().getXMLReader();
         MyDeclHandler myDeclHandler = new MyDeclHandler();
         xmlReader.setProperty(DECL_HANDLER, myDeclHandler);
-        assertNotNull(xmlReader.getProperty(DECL_HANDLER));
+        Assertions.assertNotNull(xmlReader.getProperty(DECL_HANDLER));
     }
 }
 

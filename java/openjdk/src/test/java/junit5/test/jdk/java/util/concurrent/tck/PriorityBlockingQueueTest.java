@@ -33,6 +33,8 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 import java.util.ArrayList;
@@ -49,17 +51,18 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.PriorityBlockingQueue;
 import java.util.concurrent.ThreadLocalRandom;
 
-import junit.framework.Test;
 
 public class PriorityBlockingQueueTest extends JSR166TestCase {
 
-    public static class Generic extends BlockingQueueTest {
+    @org.junit.jupiter.api.Nested
+    class Generic extends BlockingQueueTest {
         protected BlockingQueue emptyCollection() {
             return new PriorityBlockingQueue();
         }
     }
 
-    public static class InitialCapacity extends BlockingQueueTest {
+    @org.junit.jupiter.api.Nested
+    class InitialCapacity extends BlockingQueueTest {
         protected BlockingQueue emptyCollection() {
             ThreadLocalRandom rnd = ThreadLocalRandom.current();
             int initialCapacity = rnd.nextInt(1, SIZE);
@@ -67,39 +70,38 @@ public class PriorityBlockingQueueTest extends JSR166TestCase {
         }
     }
 
-    public static void main(String[] args) {
-        main(suite(), args);
+
+    static class Implementation implements CollectionImplementation {
+        public Class<?> klazz() { return PriorityBlockingQueue.class; }
+        public Collection emptyCollection() {
+            return new PriorityBlockingQueue();
+        }
+        public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
+        public boolean isConcurrent() { return true; }
+        public boolean permitsNulls() { return false; }
+    }
+    static class ComparatorImplementation implements CollectionImplementation {
+        public Class<?> klazz() { return PriorityBlockingQueue.class; }
+        @SuppressWarnings("unchecked")
+        public Collection emptyCollection() {
+            ThreadLocalRandom rnd = ThreadLocalRandom.current();
+            int initialCapacity = rnd.nextInt(1, 10);
+            return new PriorityBlockingQueue(
+                initialCapacity, new MyReverseComparator());
+        }
+        public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
+        public boolean isConcurrent() { return true; }
+        public boolean permitsNulls() { return false; }
     }
 
-    public static Test suite() {
-        class Implementation implements CollectionImplementation {
-            public Class<?> klazz() { return PriorityBlockingQueue.class; }
-            public Collection emptyCollection() {
-                return new PriorityBlockingQueue();
-            }
-            public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
-            public boolean isConcurrent() { return true; }
-            public boolean permitsNulls() { return false; }
-        }
-        class ComparatorImplementation implements CollectionImplementation {
-            public Class<?> klazz() { return PriorityBlockingQueue.class; }
-            @SuppressWarnings("unchecked")
-            public Collection emptyCollection() {
-                ThreadLocalRandom rnd = ThreadLocalRandom.current();
-                int initialCapacity = rnd.nextInt(1, 10);
-                return new PriorityBlockingQueue(
-                    initialCapacity, new MyReverseComparator());
-            }
-            public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
-            public boolean isConcurrent() { return true; }
-            public boolean permitsNulls() { return false; }
-        }
-        return newTestSuite(
-            PriorityBlockingQueueTest.class,
-            new Generic().testSuite(),
-            new InitialCapacity().testSuite(),
-            CollectionTest.testSuite(new Implementation()),
-            CollectionTest.testSuite(new ComparatorImplementation()));
+    @org.junit.jupiter.api.Nested
+    class ImplementationContract extends Collection8Test {
+        ImplementationContract() { super(new Implementation()); }
+    }
+
+    @org.junit.jupiter.api.Nested
+    class ComparatorImplementationContract extends Collection8Test {
+        ComparatorImplementationContract() { super(new ComparatorImplementation()); }
     }
 
     /** Sample Comparator */

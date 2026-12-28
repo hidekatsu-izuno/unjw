@@ -33,6 +33,7 @@
  *       CookieHeaderTest
  */
 
+import openjdk.ValueAssertions;
 import jdk.test.lib.net.SimpleSSLContext;
 
 
@@ -76,8 +77,6 @@ import static java.lang.System.out;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class CookieHeaderTest implements HttpServerAdapters {
@@ -162,9 +161,9 @@ public class CookieHeaderTest implements HttpServerAdapters {
             out.println("  Got response: " + response);
             out.println("  Got body Path: " + response.body());
 
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.body(), MESSAGE);
-            assertEquals(response.headers().allValues("X-Request-Cookie"),
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.body(), MESSAGE);
+            ValueAssertions.assertValueEquals(response.headers().allValues("X-Request-Cookie"),
                     cookies.stream()
                             .filter(s -> !s.startsWith("LOC"))
                             .collect(Collectors.toList()));

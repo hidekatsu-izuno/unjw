@@ -22,6 +22,7 @@
  */
 package transform.sort;
 
+import openjdk.ValueAssertions;
 import static jaxp.library.JAXPTestUtilities.getSystemProperty;
 import java.io.StringWriter;
 import java.net.URI;
@@ -37,7 +38,6 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
 
-import org.testng.Assert;
 
 
 
@@ -122,7 +122,7 @@ public class SortTest {
 
         // the purpose is to test sort, so ignore the format of the output
         for (String line : lines) {
-            Assert.assertEquals(resultLines[i++].trim(), line.trim());
+            ValueAssertions.assertValueEquals(resultLines[i++].trim(), line.trim());
         }
     }
 }

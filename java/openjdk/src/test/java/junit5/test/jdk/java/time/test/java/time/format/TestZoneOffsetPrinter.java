@@ -59,8 +59,9 @@
  */
 package test.java.time.format;
 
-import static org.testng.Assert.assertEquals;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.DateTimeException;
 import java.time.ZoneOffset;
 
@@ -153,19 +154,19 @@ public class TestZoneOffsetPrinter extends AbstractTestPrinterParser {
     public void test_format(String pattern, String expected, ZoneOffset offset) throws Exception {
         buf.append("EXISTING");
         getFormatter(pattern, "NO-OFFSET").formatTo(offset, buf);
-        assertEquals(buf.toString(), "EXISTING" + expected);
+        ValueAssertions.assertValueEquals(buf.toString(), "EXISTING" + expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_offsets")
     public void test_toString(String pattern, String expected, ZoneOffset offset) throws Exception {
-        assertEquals(getFormatter(pattern, "NO-OFFSET").toString(), "Offset(" + pattern + ",'NO-OFFSET')");
+        ValueAssertions.assertValueEquals(getFormatter(pattern, "NO-OFFSET").toString(), "Offset(" + pattern + ",'NO-OFFSET')");
     }
 
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_print_emptyCalendrical() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             getFormatter("+HH:MM:ss", "Z").formatTo(EMPTY_DTA, buf);
         });
     }
@@ -173,7 +174,7 @@ public class TestZoneOffsetPrinter extends AbstractTestPrinterParser {
     @org.junit.jupiter.api.Test
     public void test_print_emptyAppendable() throws Exception {
         getFormatter("+HH:MM:ss", "Z").formatTo(OFFSET_0130, buf);
-        assertEquals(buf.toString(), "+01:30");
+        ValueAssertions.assertValueEquals(buf.toString(), "+01:30");
     }
 
 }

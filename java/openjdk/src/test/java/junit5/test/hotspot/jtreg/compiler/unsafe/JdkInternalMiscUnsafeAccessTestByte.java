@@ -37,9 +37,9 @@ package compiler.unsafe;
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 
-import static org.testng.Assert.*;
 
 public class JdkInternalMiscUnsafeAccessTestByte {
     static final int ITERS = Integer.getInteger("iters", 1);
@@ -167,14 +167,14 @@ public class JdkInternalMiscUnsafeAccessTestByte {
         {
             UNSAFE.putByte(base, offset, (byte)0x01);
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x01, "set byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x01, "set byte value");
         }
 
         // Volatile
         {
             UNSAFE.putByteVolatile(base, offset, (byte)0x23);
             byte x = UNSAFE.getByteVolatile(base, offset);
-            assertEquals(x, (byte)0x23, "putVolatile byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x23, "putVolatile byte value");
         }
 
 
@@ -182,14 +182,14 @@ public class JdkInternalMiscUnsafeAccessTestByte {
         {
             UNSAFE.putByteRelease(base, offset, (byte)0x01);
             byte x = UNSAFE.getByteAcquire(base, offset);
-            assertEquals(x, (byte)0x01, "putRelease byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x01, "putRelease byte value");
         }
 
         // Opaque
         {
             UNSAFE.putByteOpaque(base, offset, (byte)0x23);
             byte x = UNSAFE.getByteOpaque(base, offset);
-            assertEquals(x, (byte)0x23, "putOpaque byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x23, "putOpaque byte value");
         }
 
 
@@ -198,59 +198,59 @@ public class JdkInternalMiscUnsafeAccessTestByte {
         // Compare
         {
             boolean r = UNSAFE.compareAndSetByte(base, offset, (byte)0x01, (byte)0x23);
-            assertEquals(r, true, "success compareAndSet byte");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSet byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x23, "success compareAndSet byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x23, "success compareAndSet byte value");
         }
 
         {
             boolean r = UNSAFE.compareAndSetByte(base, offset, (byte)0x01, (byte)0x45);
-            assertEquals(r, false, "failing compareAndSet byte");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSet byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x23, "failing compareAndSet byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x23, "failing compareAndSet byte value");
         }
 
         // Advanced compare
         {
             byte r = UNSAFE.compareAndExchangeByte(base, offset, (byte)0x23, (byte)0x01);
-            assertEquals(r, (byte)0x23, "success compareAndExchange byte");
+            ValueAssertions.assertValueEquals(r, (byte)0x23, "success compareAndExchange byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x01, "success compareAndExchange byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x01, "success compareAndExchange byte value");
         }
 
         {
             byte r = UNSAFE.compareAndExchangeByte(base, offset, (byte)0x23, (byte)0x45);
-            assertEquals(r, (byte)0x01, "failing compareAndExchange byte");
+            ValueAssertions.assertValueEquals(r, (byte)0x01, "failing compareAndExchange byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x01, "failing compareAndExchange byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x01, "failing compareAndExchange byte value");
         }
 
         {
             byte r = UNSAFE.compareAndExchangeByteAcquire(base, offset, (byte)0x01, (byte)0x23);
-            assertEquals(r, (byte)0x01, "success compareAndExchangeAcquire byte");
+            ValueAssertions.assertValueEquals(r, (byte)0x01, "success compareAndExchangeAcquire byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x23, "success compareAndExchangeAcquire byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x23, "success compareAndExchangeAcquire byte value");
         }
 
         {
             byte r = UNSAFE.compareAndExchangeByteAcquire(base, offset, (byte)0x01, (byte)0x45);
-            assertEquals(r, (byte)0x23, "failing compareAndExchangeAcquire byte");
+            ValueAssertions.assertValueEquals(r, (byte)0x23, "failing compareAndExchangeAcquire byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x23, "failing compareAndExchangeAcquire byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x23, "failing compareAndExchangeAcquire byte value");
         }
 
         {
             byte r = UNSAFE.compareAndExchangeByteRelease(base, offset, (byte)0x23, (byte)0x01);
-            assertEquals(r, (byte)0x23, "success compareAndExchangeRelease byte");
+            ValueAssertions.assertValueEquals(r, (byte)0x23, "success compareAndExchangeRelease byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x01, "success compareAndExchangeRelease byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x01, "success compareAndExchangeRelease byte value");
         }
 
         {
             byte r = UNSAFE.compareAndExchangeByteRelease(base, offset, (byte)0x23, (byte)0x45);
-            assertEquals(r, (byte)0x01, "failing compareAndExchangeRelease byte");
+            ValueAssertions.assertValueEquals(r, (byte)0x01, "failing compareAndExchangeRelease byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x01, "failing compareAndExchangeRelease byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x01, "failing compareAndExchangeRelease byte value");
         }
 
         {
@@ -259,16 +259,16 @@ public class JdkInternalMiscUnsafeAccessTestByte {
                 success = UNSAFE.weakCompareAndSetBytePlain(base, offset, (byte)0x01, (byte)0x23);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetPlain byte");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x23, "success weakCompareAndSetPlain byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x23, "success weakCompareAndSetPlain byte value");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetBytePlain(base, offset, (byte)0x01, (byte)0x45);
-            assertEquals(success, false, "failing weakCompareAndSetPlain byte");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x23, "failing weakCompareAndSetPlain byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x23, "failing weakCompareAndSetPlain byte value");
         }
 
         {
@@ -277,16 +277,16 @@ public class JdkInternalMiscUnsafeAccessTestByte {
                 success = UNSAFE.weakCompareAndSetByteAcquire(base, offset, (byte)0x23, (byte)0x01);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetAcquire byte");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x01, "success weakCompareAndSetAcquire byte");
+            ValueAssertions.assertValueEquals(x, (byte)0x01, "success weakCompareAndSetAcquire byte");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetByteAcquire(base, offset, (byte)0x23, (byte)0x45);
-            assertEquals(success, false, "failing weakCompareAndSetAcquire byte");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x01, "failing weakCompareAndSetAcquire byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x01, "failing weakCompareAndSetAcquire byte value");
         }
 
         {
@@ -295,16 +295,16 @@ public class JdkInternalMiscUnsafeAccessTestByte {
                 success = UNSAFE.weakCompareAndSetByteRelease(base, offset, (byte)0x01, (byte)0x23);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetRelease byte");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x23, "success weakCompareAndSetRelease byte");
+            ValueAssertions.assertValueEquals(x, (byte)0x23, "success weakCompareAndSetRelease byte");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetByteRelease(base, offset, (byte)0x01, (byte)0x45);
-            assertEquals(success, false, "failing weakCompareAndSetRelease byte");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x23, "failing weakCompareAndSetRelease byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x23, "failing weakCompareAndSetRelease byte value");
         }
 
         {
@@ -313,16 +313,16 @@ public class JdkInternalMiscUnsafeAccessTestByte {
                 success = UNSAFE.weakCompareAndSetByte(base, offset, (byte)0x23, (byte)0x01);
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSet byte");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x01, "success weakCompareAndSet byte");
+            ValueAssertions.assertValueEquals(x, (byte)0x01, "success weakCompareAndSet byte");
         }
 
         {
             boolean success = UNSAFE.weakCompareAndSetByte(base, offset, (byte)0x23, (byte)0x45);
-            assertEquals(success, false, "failing weakCompareAndSet byte");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x01, "failing weakCompareAndSet byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x01, "failing weakCompareAndSet byte value");
         }
 
         UNSAFE.putByte(base, offset, (byte)0x23);
@@ -330,9 +330,9 @@ public class JdkInternalMiscUnsafeAccessTestByte {
         // Compare set and get
         {
             byte o = UNSAFE.getAndSetByte(base, offset, (byte)0x01);
-            assertEquals(o, (byte)0x23, "getAndSet byte");
+            ValueAssertions.assertValueEquals(o, (byte)0x23, "getAndSet byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)0x01, "getAndSet byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x01, "getAndSet byte value");
         }
 
         UNSAFE.putByte(base, offset, (byte)0x01);
@@ -340,9 +340,9 @@ public class JdkInternalMiscUnsafeAccessTestByte {
         // get and add, add and get
         {
             byte o = UNSAFE.getAndAddByte(base, offset, (byte)0x23);
-            assertEquals(o, (byte)0x01, "getAndAdd byte");
+            ValueAssertions.assertValueEquals(o, (byte)0x01, "getAndAdd byte");
             byte x = UNSAFE.getByte(base, offset);
-            assertEquals(x, (byte)((byte)0x01 + (byte)0x23), "getAndAdd byte");
+            ValueAssertions.assertValueEquals(x, (byte)((byte)0x01 + (byte)0x23), "getAndAdd byte");
         }
     }
 
@@ -351,7 +351,7 @@ public class JdkInternalMiscUnsafeAccessTestByte {
         {
             UNSAFE.putByte(address, (byte)0x01);
             byte x = UNSAFE.getByte(address);
-            assertEquals(x, (byte)0x01, "set byte value");
+            ValueAssertions.assertValueEquals(x, (byte)0x01, "set byte value");
         }
     }
 }

@@ -23,6 +23,8 @@
 
 package jdk.jfr.event.io;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -43,7 +45,6 @@ import jdk.test.lib.serial.SerialObjectBuilder;
 
 
 import static java.lang.System.out;
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -147,7 +148,7 @@ public class TestDeserializationEvent {
             thunk.run();
             recording.stop();
             List<RecordedEvent> events = Events.fromRecording(recording);
-            assertEquals(events.size(), expectedValuesChecker.size());
+            ValueAssertions.assertValueEquals(events.size(), expectedValuesChecker.size());
             assertEventList(events, expectedValuesChecker);
         }
     }
@@ -174,11 +175,11 @@ public class TestDeserializationEvent {
             ois.setObjectInputFilter(fv -> filterStatus);
             recording.enable(EventNames.Deserialization);
             recording.start();
-            assertThrows(ICE, () -> ois.readObject());
+            Assertions.assertThrows(ICE, () -> ois.readObject());
             recording.stop();
             List<RecordedEvent> events = Events.fromRecording(recording);
-            assertEquals(events.size(), 1);
-            assertEquals(events.getFirst().getEventType().getName(), "jdk.Deserialization");
+            ValueAssertions.assertValueEquals(events.size(), 1);
+            ValueAssertions.assertValueEquals(events.getFirst().getEventType().getName(), "jdk.Deserialization");
             assertFilterConfigured(true).accept(events.getFirst());
             assertFilterStatus(expectedValue).accept(events.getFirst());
         }
@@ -205,8 +206,8 @@ public class TestDeserializationEvent {
             ois.readObject();
             recording.stop();
             List<RecordedEvent> events = Events.fromRecording(recording);
-            assertEquals(events.size(), 1);
-            assertEquals(events.getFirst().getEventType().getName(), "jdk.Deserialization");
+            ValueAssertions.assertValueEquals(events.size(), 1);
+            ValueAssertions.assertValueEquals(events.getFirst().getEventType().getName(), "jdk.Deserialization");
             assertFilterConfigured(true).accept(events.getFirst());
             assertFilterStatus(expectedValue).accept(events.getFirst());
         }
@@ -224,11 +225,11 @@ public class TestDeserializationEvent {
             ois.setObjectInputFilter(fv -> { throw new XYZException("I am a bad filter!!!"); });
             recording.enable(EventNames.Deserialization);
             recording.start();
-            assertThrows(ICE, () -> ois.readObject());
+            Assertions.assertThrows(ICE, () -> ois.readObject());
             recording.stop();
             List<RecordedEvent> events = Events.fromRecording(recording);
-            assertEquals(events.size(), 1);
-            assertEquals(events.getFirst().getEventType().getName(), "jdk.Deserialization");
+            ValueAssertions.assertValueEquals(events.size(), 1);
+            ValueAssertions.assertValueEquals(events.getFirst().getEventType().getName(), "jdk.Deserialization");
             assertFilterConfigured(true).accept(events.getFirst());
             assertExceptionType(XYZException.class).accept(events.getFirst());
             assertExceptionMessage("I am a bad filter!!!").accept(events.getFirst());
@@ -239,7 +240,7 @@ public class TestDeserializationEvent {
                                 List<Set<Consumer<RecordedEvent>>> expectedValuesChecker) {
         int found = 0;
         for (RecordedEvent recordedEvent : actualEvents) {
-            assertEquals(recordedEvent.getEventType().getName(), "jdk.Deserialization");
+            ValueAssertions.assertValueEquals(recordedEvent.getEventType().getName(), "jdk.Deserialization");
             out.println("Checking recorded event:" + recordedEvent);
             Set<Consumer<RecordedEvent>> checkers = expectedValuesChecker.get(found);
             for (Consumer<RecordedEvent> checker : checkers) {
@@ -251,14 +252,14 @@ public class TestDeserializationEvent {
             assertExceptionMessage(null).accept(recordedEvent);  // no exception message expected
             found++;
         }
-        assertEquals(found, expectedValuesChecker.size());
+        ValueAssertions.assertValueEquals(found, expectedValuesChecker.size());
     }
 
     static Consumer<RecordedEvent> assertFilterConfigured(boolean expectedValue) {
         return new Consumer<>() {
             @Override public void accept(RecordedEvent recordedEvent) {
-                assertTrue(recordedEvent.hasField("filterConfigured"));
-                assertEquals((boolean)recordedEvent.getValue("filterConfigured"), expectedValue);
+                Assertions.assertTrue(recordedEvent.hasField("filterConfigured"));
+                ValueAssertions.assertValueEquals((boolean)recordedEvent.getValue("filterConfigured"), expectedValue);
             }
             @Override public String toString() {
                 return "assertFilterConfigured, expectedValue=" + expectedValue;
@@ -269,8 +270,8 @@ public class TestDeserializationEvent {
     static Consumer<RecordedEvent> assertFilterStatus(String expectedValue) {
         return new Consumer<>() {
             @Override public void accept(RecordedEvent recordedEvent) {
-                assertTrue(recordedEvent.hasField("filterStatus"));
-                assertEquals(recordedEvent.getValue("filterStatus"), expectedValue);
+                Assertions.assertTrue(recordedEvent.hasField("filterStatus"));
+                ValueAssertions.assertValueEquals(recordedEvent.getValue("filterStatus"), expectedValue);
             }
             @Override public String toString() {
                 return "assertFilterStatus, expectedValue=" + expectedValue;
@@ -281,7 +282,7 @@ public class TestDeserializationEvent {
     static Consumer<RecordedEvent> assertType(Class<?> expectedValue) {
         return new Consumer<>() {
             @Override public void accept(RecordedEvent recordedEvent) {
-                assertTrue(recordedEvent.hasField("type"));
+                Assertions.assertTrue(recordedEvent.hasField("type"));
                 assertClassOrNull(expectedValue, recordedEvent, "type");
             }
             @Override public String toString() {
@@ -293,8 +294,8 @@ public class TestDeserializationEvent {
     static Consumer<RecordedEvent> assertArrayLength(int expectedValue) {
         return new Consumer<>() {
             @Override public void accept(RecordedEvent recordedEvent) {
-                assertTrue(recordedEvent.hasField("arrayLength"));
-                assertEquals((int)recordedEvent.getValue("arrayLength"), expectedValue);
+                Assertions.assertTrue(recordedEvent.hasField("arrayLength"));
+                ValueAssertions.assertValueEquals((int)recordedEvent.getValue("arrayLength"), expectedValue);
             }
             @Override public String toString() {
                 return "assertArrayLength, expectedValue=" + expectedValue;
@@ -305,8 +306,8 @@ public class TestDeserializationEvent {
     static Consumer<RecordedEvent> assertObjectReferences(long expectedValue) {
         return new Consumer<>() {
             @Override public void accept(RecordedEvent recordedEvent) {
-                assertTrue(recordedEvent.hasField("objectReferences"));
-                assertEquals((long)recordedEvent.getValue("objectReferences"), expectedValue);
+                Assertions.assertTrue(recordedEvent.hasField("objectReferences"));
+                ValueAssertions.assertValueEquals((long)recordedEvent.getValue("objectReferences"), expectedValue);
             }
             @Override public String toString() {
                 return "assertObjectReferences, expectedValue=" + expectedValue;
@@ -317,8 +318,8 @@ public class TestDeserializationEvent {
     static Consumer<RecordedEvent> assertDepth(long expectedValue) {
         return new Consumer<>() {
             @Override public void accept(RecordedEvent recordedEvent) {
-                assertTrue(recordedEvent.hasField("depth"));
-                assertEquals((long)recordedEvent.getValue("depth"), expectedValue);
+                Assertions.assertTrue(recordedEvent.hasField("depth"));
+                ValueAssertions.assertValueEquals((long)recordedEvent.getValue("depth"), expectedValue);
             }
             @Override public String toString() {
                 return "assertDepth, expectedValue=" + expectedValue;
@@ -329,7 +330,7 @@ public class TestDeserializationEvent {
     static Consumer<RecordedEvent> assertHasBytesRead() {
         return new Consumer<>() {
             @Override public void accept(RecordedEvent recordedEvent) {
-                assertTrue(recordedEvent.hasField("bytesRead"));
+                Assertions.assertTrue(recordedEvent.hasField("bytesRead"));
             }
             @Override public String toString() {
                 return "assertHasBytesRead,";
@@ -341,7 +342,7 @@ public class TestDeserializationEvent {
         return new Consumer<>() {
             @Override public void accept(RecordedEvent recordedEvent) {
                 assertHasBytesRead().accept(recordedEvent);
-                assertEquals((long)recordedEvent.getValue("bytesRead"), expectedValue);
+                ValueAssertions.assertValueEquals((long)recordedEvent.getValue("bytesRead"), expectedValue);
             }
             @Override public String toString() {
                 return "assertBytesRead, expectedValue=" + expectedValue;
@@ -352,7 +353,7 @@ public class TestDeserializationEvent {
     static Consumer<RecordedEvent> assertExceptionType(Class<?> expectedValue) {
         return new Consumer<>() {
             @Override public void accept(RecordedEvent recordedEvent) {
-                assertTrue(recordedEvent.hasField("exceptionType"));
+                Assertions.assertTrue(recordedEvent.hasField("exceptionType"));
                 assertClassOrNull(expectedValue, recordedEvent, "exceptionType");
             }
             @Override public String toString() {
@@ -364,8 +365,8 @@ public class TestDeserializationEvent {
     static Consumer<RecordedEvent> assertExceptionMessage(String expectedValue) {
         return new Consumer<>() {
             @Override public void accept(RecordedEvent recordedEvent) {
-                assertTrue(recordedEvent.hasField("exceptionMessage"));
-                assertEquals(recordedEvent.getValue("exceptionMessage"), expectedValue);
+                Assertions.assertTrue(recordedEvent.hasField("exceptionMessage"));
+                ValueAssertions.assertValueEquals(recordedEvent.getValue("exceptionMessage"), expectedValue);
             }
             @Override public String toString() {
                 return "assertExceptionMessage, expectedValue=" + expectedValue;
@@ -380,9 +381,9 @@ public class TestDeserializationEvent {
             return;
 
         if (recordedEvent.getValue(valueName) instanceof RecordedClass recordedClass)
-            assertEquals(recordedClass.getName(), expectedValue.getName());
+            ValueAssertions.assertValueEquals(recordedClass.getName(), expectedValue.getName());
         else
-            fail("Expected RecordedClass, got:" + recordedEvent.getValue(valueName).getClass());
+            Assertions.fail("Expected RecordedClass, got:" + recordedEvent.getValue(valueName).getClass());
     }
 
     static <T> byte[] serialize(T obj) throws IOException {
@@ -419,7 +420,7 @@ public class TestDeserializationEvent {
     @org.junit.jupiter.api.Test
     public void testRejectedClassNotInitialized() throws Exception {
         byte[] bytes = SerialObjectBuilder.newBuilder("Foo").build();
-        assertFalse(initializedFoo);  // sanity
+        Assertions.assertFalse(initializedFoo);  // sanity
 
         try (Recording recording = new Recording();
              var bais = new ByteArrayInputStream(bytes);
@@ -427,14 +428,14 @@ public class TestDeserializationEvent {
             ois.setObjectInputFilter(fv -> Status.REJECTED);
             recording.enable(EventNames.Deserialization);
             recording.start();
-            assertThrows(ICE, () -> ois.readObject());
+            Assertions.assertThrows(ICE, () -> ois.readObject());
             recording.stop();
             List<RecordedEvent> events = Events.fromRecording(recording);
-            assertEquals(events.size(), 1);
-            assertEquals(events.get(0).getEventType().getName(), "jdk.Deserialization");
+            ValueAssertions.assertValueEquals(events.size(), 1);
+            ValueAssertions.assertValueEquals(events.get(0).getEventType().getName(), "jdk.Deserialization");
             assertFilterConfigured(true).accept(events.getFirst());
             assertFilterStatus("REJECTED").accept(events.getFirst());
-            assertFalse(initializedFoo);
+            Assertions.assertFalse(initializedFoo);
             assertType(Foo.class);
         }
     }

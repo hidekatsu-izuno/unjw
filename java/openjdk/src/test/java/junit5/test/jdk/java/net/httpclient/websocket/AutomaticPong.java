@@ -28,6 +28,8 @@
  *      -Djdk.internal.httpclient.websocket.debug=true
  *       AutomaticPong
  */
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.internal.net.http.websocket.Frame;
 
 
@@ -39,10 +41,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static java.net.http.HttpClient.newHttpClient;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class AutomaticPong {
@@ -87,7 +85,7 @@ public class AutomaticPong {
                         MockListener.Invocation.onPing(webSocket, hello),
                         MockListener.Invocation.onClose(webSocket, 1005, "")
                 );
-                assertEquals(actual, expected);
+                ValueAssertions.assertValueEquals(actual, expected);
             } finally {
                 webSocket.abort();
             }
@@ -135,7 +133,7 @@ public class AutomaticPong {
                     .join();
             try {
                 List<MockListener.Invocation> inv = listener.invocations();
-                assertEquals(inv.size(), nPings + 2); // n * onPing + onOpen + onClose
+                ValueAssertions.assertValueEquals(inv.size(), nPings + 2); // n * onPing + onOpen + onClose
 
                 ByteBuffer data = server.read();
                 Frame.Reader reader = new Frame.Reader();
@@ -149,22 +147,22 @@ public class AutomaticPong {
 
                     @Override
                     public void fin(boolean value) {
-                        assertTrue(value);
+                        Assertions.assertTrue(value);
                     }
 
                     @Override
                     public void rsv1(boolean value) {
-                        assertFalse(value);
+                        Assertions.assertFalse(value);
                     }
 
                     @Override
                     public void rsv2(boolean value) {
-                        assertFalse(value);
+                        Assertions.assertFalse(value);
                     }
 
                     @Override
                     public void rsv3(boolean value) {
-                        assertFalse(value);
+                        Assertions.assertFalse(value);
                     }
 
                     @Override
@@ -173,18 +171,18 @@ public class AutomaticPong {
                             closed = true;
                             return;
                         }
-                        assertEquals(value, Frame.Opcode.PONG);
+                        ValueAssertions.assertValueEquals(value, Frame.Opcode.PONG);
                     }
 
                     @Override
                     public void mask(boolean value) {
-                        assertTrue(value);
+                        Assertions.assertTrue(value);
                     }
 
                     @Override
                     public void payloadLen(long value) {
                         if (!closed)
-                            assertEquals(value, 4);
+                            ValueAssertions.assertValueEquals(value, 4);
                     }
 
                     @Override
@@ -205,7 +203,7 @@ public class AutomaticPong {
                         // a Pong with the number less than the maximum of Pongs already
                         // received MUST never be received
                         if (i >= n) {
-                            fail(String.format("i=%s, n=%s", i, n));
+                            Assertions.fail(String.format("i=%s, n=%s", i, n));
                         }
                         i = n;
                     }

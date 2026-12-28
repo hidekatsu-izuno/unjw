@@ -32,6 +32,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigInteger;
@@ -40,7 +42,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Properties;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class GetPackageTest {
@@ -50,7 +51,7 @@ public class GetPackageTest {
     public static void loadFooClass() throws ClassNotFoundException {
         TestClassLoader loader = new TestClassLoader();
         fooClass = loader.loadClass("foo.Foo");
-        assertEquals(fooClass.getClassLoader(), loader);
+        ValueAssertions.assertValueEquals(fooClass.getClassLoader(), loader);
     }
 
     
@@ -70,7 +71,7 @@ public class GetPackageTest {
                 { Object.class,         "java.lang" },
                 { Properties.class,     "java.util" },
                 { BigInteger.class,     "java.math" },
-                { Test.class,           "org.testng.annotations" },
+                { org.junit.jupiter.api.Test.class, "org.junit.jupiter.api" },
         };
     }
 
@@ -79,9 +80,9 @@ public class GetPackageTest {
     public void testGetPackage(Class<?> type, String expected) {
         Package p = type.getPackage();
         if (expected == null) {
-            assertTrue(p == null);
+            Assertions.assertTrue(p == null);
         } else {
-            assertEquals(p.getName(), expected);
+            ValueAssertions.assertValueEquals(p.getName(), expected);
         }
     }
 

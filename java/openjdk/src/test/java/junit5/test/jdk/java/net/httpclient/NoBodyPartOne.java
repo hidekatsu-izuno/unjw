@@ -33,6 +33,8 @@
  *      NoBodyPartOne
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -45,8 +47,6 @@ import java.net.http.HttpResponse.BodyHandlers;
 
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 public class NoBodyPartOne extends AbstractNoBody {
 
@@ -67,7 +67,7 @@ public class NoBodyPartOne extends AbstractNoBody {
                         : BodyHandlers.ofString(UTF_8);
                 HttpResponse<String> response = client.send(req, handler);
                 String body = response.body();
-                assertEquals(body, "");
+                ValueAssertions.assertValueEquals(body, "");
             }
         }
     }
@@ -89,9 +89,9 @@ public class NoBodyPartOne extends AbstractNoBody {
                 Path p = Paths.get("NoBody_testAsFile.txt");
                 HttpResponse<Path> response = client.send(req, BodyHandlers.ofFile(p));
                 Path bodyPath = response.body();
-                assertEquals(response.statusCode(), 200);
-                assertTrue(Files.exists(bodyPath));
-                assertEquals(Files.size(bodyPath), 0, Files.readString(bodyPath));
+                ValueAssertions.assertValueEquals(response.statusCode(), 200);
+                Assertions.assertTrue(Files.exists(bodyPath));
+                ValueAssertions.assertValueEquals(Files.size(bodyPath), 0, Files.readString(bodyPath));
             }
         }
     }
@@ -112,7 +112,7 @@ public class NoBodyPartOne extends AbstractNoBody {
                         .build();
                 HttpResponse<byte[]> response = client.send(req, BodyHandlers.ofByteArray());
                 byte[] body = response.body();
-                assertEquals(body.length, 0);
+                ValueAssertions.assertValueEquals(body.length, 0);
             }
         }
     }

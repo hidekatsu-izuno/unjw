@@ -29,6 +29,8 @@
  * @run testng/othervm -Djava.lang.invoke.VarHandle.VAR_HANDLE_GUARDS=false -Djava.lang.invoke.VarHandle.VAR_HANDLE_IDENTITY_ADAPT=true -Xverify:all TestAccessModes
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -40,9 +42,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
-import org.testng.annotations.*;
 
-import static org.testng.Assert.*;
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestAccessModes {
 
@@ -56,14 +56,14 @@ public class TestAccessModes {
         boolean compatible = AccessModeKind.supportedModes(accessLayout(layout)).contains(AccessModeKind.of(mode));
         try {
             Object o = methodHandle.invokeWithArguments(makeArgs(segment, varHandle.accessModeType(mode)));
-            assertTrue(compatible);
+            Assertions.assertTrue(compatible);
         } catch (UnsupportedOperationException ex) {
-            assertFalse(compatible);
+            Assertions.assertFalse(compatible);
         } catch (IllegalArgumentException ex) {
             // access is unaligned
-            assertTrue(segment.maxByteAlignment() < layout.byteAlignment());
+            Assertions.assertTrue(segment.maxByteAlignment() < layout.byteAlignment());
         }
-        assertEquals(varHandle.isAccessModeSupported(mode), compatible);
+        ValueAssertions.assertValueEquals(varHandle.isAccessModeSupported(mode), compatible);
     }
 
     static ValueLayout accessLayout(MemoryLayout layout) {

@@ -21,13 +21,13 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.lang.reflect.*;
 import java.util.Arrays;
 import java.util.stream.Collectors;
 
 
 
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -51,7 +51,7 @@ public class DefaultMethodProxy {
         testDefaultMethod(proxy, "I");
 
         // can get the invocation handler
-        assertTrue(Proxy.getInvocationHandler(proxy) == IH);
+        Assertions.assertTrue(Proxy.getInvocationHandler(proxy) == IH);
     }
 
 
@@ -80,7 +80,7 @@ public class DefaultMethodProxy {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("nonPublicIntfs")
     public  void noPackageAccess(Class<?>[] intfs, String ignored) throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalAccessException.class, () -> {
+        Assertions.assertThrows(IllegalAccessException.class, () -> {
             Proxy proxy = (Proxy)Proxy.newProxyInstance(DefaultMethodProxy.class.getClassLoader(), intfs, IH_NO_ACCESS);
             try {
                 testDefaultMethod(proxy, "dummy");

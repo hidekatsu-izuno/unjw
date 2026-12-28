@@ -59,12 +59,12 @@
  */
 package test.java.time.format;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.DAY_OF_MONTH;
 import static java.time.temporal.ChronoField.DAY_OF_WEEK;
 import static java.time.temporal.ChronoField.MONTH_OF_YEAR;
 import static java.time.temporal.IsoFields.QUARTER_OF_YEAR;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 import java.text.ParsePosition;
 import java.time.DayOfWeek;
@@ -102,7 +102,7 @@ public class TestTextParser extends AbstractTestPrinterParser {
         try {
             getFormatter(field, style).parseUnresolved(text, new ParsePosition(pos));
         } catch (RuntimeException ex) {
-            assertTrue(expected.isInstance(ex));
+            Assertions.assertTrue(expected.isInstance(ex));
         }
     }
 
@@ -110,19 +110,19 @@ public class TestTextParser extends AbstractTestPrinterParser {
     @org.junit.jupiter.api.Test
     public void test_parse_midStr() throws Exception {
         ParsePosition pos = new ParsePosition(3);
-        assertEquals(getFormatter(DAY_OF_WEEK, TextStyle.FULL)
+        ValueAssertions.assertValueEquals(getFormatter(DAY_OF_WEEK, TextStyle.FULL)
                      .parseUnresolved("XxxMondayXxx", pos)
                      .getLong(DAY_OF_WEEK), 1L);
-        assertEquals(pos.getIndex(), 9);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 9);
     }
 
     @org.junit.jupiter.api.Test
     public void test_parse_remainderIgnored() throws Exception {
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(getFormatter(DAY_OF_WEEK, TextStyle.SHORT)
+        ValueAssertions.assertValueEquals(getFormatter(DAY_OF_WEEK, TextStyle.SHORT)
                      .parseUnresolved("Wednesday", pos)
                      .getLong(DAY_OF_WEEK), 3L);
-        assertEquals(pos.getIndex(), 3);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 3);
     }
 
     //-----------------------------------------------------------------------
@@ -131,8 +131,8 @@ public class TestTextParser extends AbstractTestPrinterParser {
         ParsePosition pos = new ParsePosition(0);
         TemporalAccessor parsed =
             getFormatter(DAY_OF_WEEK, TextStyle.FULL).parseUnresolved("Munday", pos);
-        assertEquals(pos.getErrorIndex(), 0);
-        assertEquals(parsed, null);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), 0);
+        ValueAssertions.assertValueEquals(parsed, null);
     }
 
     @org.junit.jupiter.api.Test
@@ -140,8 +140,8 @@ public class TestTextParser extends AbstractTestPrinterParser {
         ParsePosition pos = new ParsePosition(3);
         TemporalAccessor parsed =
             getFormatter(DAY_OF_WEEK, TextStyle.FULL).parseUnresolved("Monday", pos);
-        assertEquals(pos.getErrorIndex(), 3);
-        assertEquals(parsed, null);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), 3);
+        ValueAssertions.assertValueEquals(parsed, null);
     }
 
     @org.junit.jupiter.api.Test
@@ -149,8 +149,8 @@ public class TestTextParser extends AbstractTestPrinterParser {
         ParsePosition pos = new ParsePosition(6);
         TemporalAccessor parsed =
             getFormatter(DAY_OF_WEEK, TextStyle.FULL).parseUnresolved("Monday", pos);
-        assertEquals(pos.getErrorIndex(), 6);
-        assertEquals(parsed, null);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), 6);
+        ValueAssertions.assertValueEquals(parsed, null);
     }
 
     //-----------------------------------------------------------------------
@@ -226,16 +226,16 @@ public class TestTextParser extends AbstractTestPrinterParser {
     @org.junit.jupiter.params.provider.MethodSource("provider_text")
     public void test_parseText(TemporalField field, TextStyle style, int value, String input) throws Exception {
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(getFormatter(field, style).parseUnresolved(input, pos).getLong(field), (long) value);
-        assertEquals(pos.getIndex(), input.length());
+        ValueAssertions.assertValueEquals(getFormatter(field, style).parseUnresolved(input, pos).getLong(field), (long) value);
+        ValueAssertions.assertValueEquals(pos.getIndex(), input.length());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_number")
     public void test_parseNumber(TemporalField field, TextStyle style, int value, String input) throws Exception {
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(getFormatter(field, style).parseUnresolved(input, pos).getLong(field), (long) value);
-        assertEquals(pos.getIndex(), input.length());
+        ValueAssertions.assertValueEquals(getFormatter(field, style).parseUnresolved(input, pos).getLong(field), (long) value);
+        ValueAssertions.assertValueEquals(pos.getIndex(), input.length());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -243,8 +243,8 @@ public class TestTextParser extends AbstractTestPrinterParser {
     public void test_parseDayOfWeekText(Locale locale, String pattern, String input, DayOfWeek expected) {
         DateTimeFormatter formatter = getPatternFormatter(pattern).withLocale(locale);
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(DayOfWeek.from(formatter.parse(input, pos)), expected);
-        assertEquals(pos.getIndex(), input.length());
+        ValueAssertions.assertValueEquals(DayOfWeek.from(formatter.parse(input, pos)), expected);
+        ValueAssertions.assertValueEquals(pos.getIndex(), input.length());
     }
 
     //-----------------------------------------------------------------------
@@ -258,7 +258,7 @@ public class TestTextParser extends AbstractTestPrinterParser {
         setCaseSensitive(true);
         ParsePosition pos = new ParsePosition(0);
         getFormatter(field, style).parseUnresolved(input.toUpperCase(Locale.ROOT), pos);
-        assertEquals(pos.getErrorIndex(), 0);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), 0);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -266,8 +266,8 @@ public class TestTextParser extends AbstractTestPrinterParser {
     public void test_parse_strict_caseInsensitive_parseUpper(TemporalField field, TextStyle style, int value, String input) throws Exception {
         setCaseSensitive(false);
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(getFormatter(field, style).parseUnresolved(input.toUpperCase(Locale.ROOT), pos).getLong(field), (long) value);
-        assertEquals(pos.getIndex(), input.length());
+        ValueAssertions.assertValueEquals(getFormatter(field, style).parseUnresolved(input.toUpperCase(Locale.ROOT), pos).getLong(field), (long) value);
+        ValueAssertions.assertValueEquals(pos.getIndex(), input.length());
     }
 
     //-----------------------------------------------------------------------
@@ -281,7 +281,7 @@ public class TestTextParser extends AbstractTestPrinterParser {
         setCaseSensitive(true);
         ParsePosition pos = new ParsePosition(0);
         getFormatter(field, style).parseUnresolved(input.toLowerCase(Locale.ROOT), pos);
-        assertEquals(pos.getErrorIndex(), 0);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), 0);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -289,8 +289,8 @@ public class TestTextParser extends AbstractTestPrinterParser {
     public void test_parse_strict_caseInsensitive_parseLower(TemporalField field, TextStyle style, int value, String input) throws Exception {
         setCaseSensitive(false);
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(getFormatter(field, style).parseUnresolved(input.toLowerCase(Locale.ROOT), pos).getLong(field), (long) value);
-        assertEquals(pos.getIndex(), input.length());
+        ValueAssertions.assertValueEquals(getFormatter(field, style).parseUnresolved(input.toLowerCase(Locale.ROOT), pos).getLong(field), (long) value);
+        ValueAssertions.assertValueEquals(pos.getIndex(), input.length());
     }
 
     //-----------------------------------------------------------------------
@@ -300,8 +300,8 @@ public class TestTextParser extends AbstractTestPrinterParser {
     public void test_parse_full_strict_full_match() throws Exception {
         setStrict(true);
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(getFormatter(MONTH_OF_YEAR, TextStyle.FULL).parseUnresolved("January", pos).getLong(MONTH_OF_YEAR), 1L);
-        assertEquals(pos.getIndex(), 7);
+        ValueAssertions.assertValueEquals(getFormatter(MONTH_OF_YEAR, TextStyle.FULL).parseUnresolved("January", pos).getLong(MONTH_OF_YEAR), 1L);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 7);
     }
 
     @org.junit.jupiter.api.Test
@@ -309,7 +309,7 @@ public class TestTextParser extends AbstractTestPrinterParser {
         setStrict(true);
         ParsePosition pos = new ParsePosition(0);
         getFormatter(MONTH_OF_YEAR, TextStyle.FULL).parseUnresolved("Janua", pos);
-        assertEquals(pos.getErrorIndex(), 0);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), 0);
     }
 
     @org.junit.jupiter.api.Test
@@ -317,7 +317,7 @@ public class TestTextParser extends AbstractTestPrinterParser {
         setStrict(true);
         ParsePosition pos = new ParsePosition(0);
         getFormatter(MONTH_OF_YEAR, TextStyle.FULL).parseUnresolved("1", pos);
-        assertEquals(pos.getErrorIndex(), 0);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), 0);
     }
 
     //-----------------------------------------------------------------------
@@ -325,16 +325,16 @@ public class TestTextParser extends AbstractTestPrinterParser {
     public void test_parse_short_strict_full_match() throws Exception {
         setStrict(true);
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(getFormatter(MONTH_OF_YEAR, TextStyle.SHORT).parseUnresolved("January", pos).getLong(MONTH_OF_YEAR), 1L);
-        assertEquals(pos.getIndex(), 3);
+        ValueAssertions.assertValueEquals(getFormatter(MONTH_OF_YEAR, TextStyle.SHORT).parseUnresolved("January", pos).getLong(MONTH_OF_YEAR), 1L);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 3);
     }
 
     @org.junit.jupiter.api.Test
     public void test_parse_short_strict_short_match() throws Exception {
         setStrict(true);
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(getFormatter(MONTH_OF_YEAR, TextStyle.SHORT).parseUnresolved("Janua", pos).getLong(MONTH_OF_YEAR), 1L);
-        assertEquals(pos.getIndex(), 3);
+        ValueAssertions.assertValueEquals(getFormatter(MONTH_OF_YEAR, TextStyle.SHORT).parseUnresolved("Janua", pos).getLong(MONTH_OF_YEAR), 1L);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 3);
     }
 
     @org.junit.jupiter.api.Test
@@ -342,7 +342,7 @@ public class TestTextParser extends AbstractTestPrinterParser {
         setStrict(true);
         ParsePosition pos = new ParsePosition(0);
         getFormatter(MONTH_OF_YEAR, TextStyle.SHORT).parseUnresolved("1", pos);
-        assertEquals(pos.getErrorIndex(), 0);
+        ValueAssertions.assertValueEquals(pos.getErrorIndex(), 0);
     }
 
     //-----------------------------------------------------------------------
@@ -350,24 +350,24 @@ public class TestTextParser extends AbstractTestPrinterParser {
     public void test_parse_full_lenient_full_match() throws Exception {
         setStrict(false);
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(getFormatter(MONTH_OF_YEAR, TextStyle.FULL).parseUnresolved("January.", pos).getLong(MONTH_OF_YEAR), 1L);
-        assertEquals(pos.getIndex(), 7);
+        ValueAssertions.assertValueEquals(getFormatter(MONTH_OF_YEAR, TextStyle.FULL).parseUnresolved("January.", pos).getLong(MONTH_OF_YEAR), 1L);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 7);
     }
 
     @org.junit.jupiter.api.Test
     public void test_parse_full_lenient_short_match() throws Exception {
         setStrict(false);
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(getFormatter(MONTH_OF_YEAR, TextStyle.FULL).parseUnresolved("Janua", pos).getLong(MONTH_OF_YEAR), 1L);
-        assertEquals(pos.getIndex(), 3);
+        ValueAssertions.assertValueEquals(getFormatter(MONTH_OF_YEAR, TextStyle.FULL).parseUnresolved("Janua", pos).getLong(MONTH_OF_YEAR), 1L);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 3);
     }
 
     @org.junit.jupiter.api.Test
     public void test_parse_full_lenient_number_match() throws Exception {
         setStrict(false);
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(getFormatter(MONTH_OF_YEAR, TextStyle.FULL).parseUnresolved("1", pos).getLong(MONTH_OF_YEAR), 1L);
-        assertEquals(pos.getIndex(), 1);
+        ValueAssertions.assertValueEquals(getFormatter(MONTH_OF_YEAR, TextStyle.FULL).parseUnresolved("1", pos).getLong(MONTH_OF_YEAR), 1L);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 1);
     }
 
     //-----------------------------------------------------------------------
@@ -375,24 +375,24 @@ public class TestTextParser extends AbstractTestPrinterParser {
     public void test_parse_short_lenient_full_match() throws Exception {
         setStrict(false);
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(getFormatter(MONTH_OF_YEAR, TextStyle.SHORT).parseUnresolved("January", pos).getLong(MONTH_OF_YEAR), 1L);
-        assertEquals(pos.getIndex(), 7);
+        ValueAssertions.assertValueEquals(getFormatter(MONTH_OF_YEAR, TextStyle.SHORT).parseUnresolved("January", pos).getLong(MONTH_OF_YEAR), 1L);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 7);
     }
 
     @org.junit.jupiter.api.Test
     public void test_parse_short_lenient_short_match() throws Exception {
         setStrict(false);
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(getFormatter(MONTH_OF_YEAR, TextStyle.SHORT).parseUnresolved("Janua", pos).getLong(MONTH_OF_YEAR), 1L);
-        assertEquals(pos.getIndex(), 3);
+        ValueAssertions.assertValueEquals(getFormatter(MONTH_OF_YEAR, TextStyle.SHORT).parseUnresolved("Janua", pos).getLong(MONTH_OF_YEAR), 1L);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 3);
     }
 
     @org.junit.jupiter.api.Test
     public void test_parse_short_lenient_number_match() throws Exception {
         setStrict(false);
         ParsePosition pos = new ParsePosition(0);
-        assertEquals(getFormatter(MONTH_OF_YEAR, TextStyle.SHORT).parseUnresolved("1", pos).getLong(MONTH_OF_YEAR), 1L);
-        assertEquals(pos.getIndex(), 1);
+        ValueAssertions.assertValueEquals(getFormatter(MONTH_OF_YEAR, TextStyle.SHORT).parseUnresolved("1", pos).getLong(MONTH_OF_YEAR), 1L);
+        ValueAssertions.assertValueEquals(pos.getIndex(), 1);
     }
 
 }

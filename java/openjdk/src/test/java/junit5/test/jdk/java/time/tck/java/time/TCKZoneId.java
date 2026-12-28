@@ -59,9 +59,9 @@
  */
 package tck.java.time;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -100,39 +100,39 @@ public class TCKZoneId extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     public void test_constant_OLD_IDS_POST_2024b() {
         Map<String, String> ids = ZoneId.SHORT_IDS;
-        assertEquals(ids.get("EST"), "America/Panama");
-        assertEquals(ids.get("MST"), "America/Phoenix");
-        assertEquals(ids.get("HST"), "Pacific/Honolulu");
-        assertEquals(ids.get("ACT"), "Australia/Darwin");
-        assertEquals(ids.get("AET"), "Australia/Sydney");
-        assertEquals(ids.get("AGT"), "America/Argentina/Buenos_Aires");
-        assertEquals(ids.get("ART"), "Africa/Cairo");
-        assertEquals(ids.get("AST"), "America/Anchorage");
-        assertEquals(ids.get("BET"), "America/Sao_Paulo");
-        assertEquals(ids.get("BST"), "Asia/Dhaka");
-        assertEquals(ids.get("CAT"), "Africa/Harare");
-        assertEquals(ids.get("CNT"), "America/St_Johns");
-        assertEquals(ids.get("CST"), "America/Chicago");
-        assertEquals(ids.get("CTT"), "Asia/Shanghai");
-        assertEquals(ids.get("EAT"), "Africa/Addis_Ababa");
-        assertEquals(ids.get("ECT"), "Europe/Paris");
-        assertEquals(ids.get("IET"), "America/Indiana/Indianapolis");
-        assertEquals(ids.get("IST"), "Asia/Kolkata");
-        assertEquals(ids.get("JST"), "Asia/Tokyo");
-        assertEquals(ids.get("MIT"), "Pacific/Apia");
-        assertEquals(ids.get("NET"), "Asia/Yerevan");
-        assertEquals(ids.get("NST"), "Pacific/Auckland");
-        assertEquals(ids.get("PLT"), "Asia/Karachi");
-        assertEquals(ids.get("PNT"), "America/Phoenix");
-        assertEquals(ids.get("PRT"), "America/Puerto_Rico");
-        assertEquals(ids.get("PST"), "America/Los_Angeles");
-        assertEquals(ids.get("SST"), "Pacific/Guadalcanal");
-        assertEquals(ids.get("VST"), "Asia/Ho_Chi_Minh");
+        ValueAssertions.assertValueEquals(ids.get("EST"), "America/Panama");
+        ValueAssertions.assertValueEquals(ids.get("MST"), "America/Phoenix");
+        ValueAssertions.assertValueEquals(ids.get("HST"), "Pacific/Honolulu");
+        ValueAssertions.assertValueEquals(ids.get("ACT"), "Australia/Darwin");
+        ValueAssertions.assertValueEquals(ids.get("AET"), "Australia/Sydney");
+        ValueAssertions.assertValueEquals(ids.get("AGT"), "America/Argentina/Buenos_Aires");
+        ValueAssertions.assertValueEquals(ids.get("ART"), "Africa/Cairo");
+        ValueAssertions.assertValueEquals(ids.get("AST"), "America/Anchorage");
+        ValueAssertions.assertValueEquals(ids.get("BET"), "America/Sao_Paulo");
+        ValueAssertions.assertValueEquals(ids.get("BST"), "Asia/Dhaka");
+        ValueAssertions.assertValueEquals(ids.get("CAT"), "Africa/Harare");
+        ValueAssertions.assertValueEquals(ids.get("CNT"), "America/St_Johns");
+        ValueAssertions.assertValueEquals(ids.get("CST"), "America/Chicago");
+        ValueAssertions.assertValueEquals(ids.get("CTT"), "Asia/Shanghai");
+        ValueAssertions.assertValueEquals(ids.get("EAT"), "Africa/Addis_Ababa");
+        ValueAssertions.assertValueEquals(ids.get("ECT"), "Europe/Paris");
+        ValueAssertions.assertValueEquals(ids.get("IET"), "America/Indiana/Indianapolis");
+        ValueAssertions.assertValueEquals(ids.get("IST"), "Asia/Kolkata");
+        ValueAssertions.assertValueEquals(ids.get("JST"), "Asia/Tokyo");
+        ValueAssertions.assertValueEquals(ids.get("MIT"), "Pacific/Apia");
+        ValueAssertions.assertValueEquals(ids.get("NET"), "Asia/Yerevan");
+        ValueAssertions.assertValueEquals(ids.get("NST"), "Pacific/Auckland");
+        ValueAssertions.assertValueEquals(ids.get("PLT"), "Asia/Karachi");
+        ValueAssertions.assertValueEquals(ids.get("PNT"), "America/Phoenix");
+        ValueAssertions.assertValueEquals(ids.get("PRT"), "America/Puerto_Rico");
+        ValueAssertions.assertValueEquals(ids.get("PST"), "America/Los_Angeles");
+        ValueAssertions.assertValueEquals(ids.get("SST"), "Pacific/Guadalcanal");
+        ValueAssertions.assertValueEquals(ids.get("VST"), "Asia/Ho_Chi_Minh");
     }
 
     @org.junit.jupiter.api.Test
     public void test_constant_OLD_IDS_POST_2024b_immutable() {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             Map<String, String> ids = ZoneId.SHORT_IDS;
             ids.clear();
         });
@@ -144,11 +144,11 @@ public class TCKZoneId extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     public void test_getAvailableGroupIds() {
         Set<String> zoneIds = ZoneId.getAvailableZoneIds();
-        assertEquals(zoneIds.contains("Europe/London"), true);
+        ValueAssertions.assertValueEquals(zoneIds.contains("Europe/London"), true);
         zoneIds.clear();
-        assertEquals(zoneIds.size(), 0);
+        ValueAssertions.assertValueEquals(zoneIds.size(), 0);
         Set<String> zoneIds2 = ZoneId.getAvailableZoneIds();
-        assertEquals(zoneIds2.contains("Europe/London"), true);
+        ValueAssertions.assertValueEquals(zoneIds2.contains("Europe/London"), true);
     }
 
     //-----------------------------------------------------------------------
@@ -160,7 +160,7 @@ public class TCKZoneId extends AbstractTCKTest {
         map.put("LONDON", "Europe/London");
         map.put("PARIS", "Europe/Paris");
         ZoneId test = ZoneId.of("LONDON", map);
-        assertEquals(test.getId(), "Europe/London");
+        ValueAssertions.assertValueEquals(test.getId(), "Europe/London");
     }
 
     @org.junit.jupiter.api.Test
@@ -169,19 +169,19 @@ public class TCKZoneId extends AbstractTCKTest {
         map.put("LONDON", "Europe/London");
         map.put("PARIS", "Europe/Paris");
         ZoneId test = ZoneId.of("Europe/Madrid", map);
-        assertEquals(test.getId(), "Europe/Madrid");
+        ValueAssertions.assertValueEquals(test.getId(), "Europe/Madrid");
     }
 
     @org.junit.jupiter.api.Test
     public void test_of_string_Map_emptyMap() {
         Map<String, String> map = new HashMap<>();
         ZoneId test = ZoneId.of("Europe/Madrid", map);
-        assertEquals(test.getId(), "Europe/Madrid");
+        ValueAssertions.assertValueEquals(test.getId(), "Europe/Madrid");
     }
 
     @org.junit.jupiter.api.Test
     public void test_of_string_Map_badFormat() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Map<String, String> map = new HashMap<>();
             ZoneId.of("Not known", map);
         });
@@ -189,7 +189,7 @@ public class TCKZoneId extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_of_string_Map_unknown() {
-        org.junit.jupiter.api.Assertions.assertThrows(ZoneRulesException.class, () -> {
+        Assertions.assertThrows(ZoneRulesException.class, () -> {
             Map<String, String> map = new HashMap<>();
             ZoneId.of("Unknown", map);
         });
@@ -238,12 +238,12 @@ public class TCKZoneId extends AbstractTCKTest {
     @org.junit.jupiter.params.provider.MethodSource("data_offsetBasedValid")
     public void factory_of_String_offsetBasedValid_noPrefix(String input, String id) {
         ZoneId test = ZoneId.of(input);
-        assertEquals(test.getId(), id);
-        assertEquals(test, ZoneOffset.of(id));
-        assertEquals(test.normalized(), ZoneOffset.of(id));
-        assertEquals(test.getDisplayName(TextStyle.FULL, Locale.UK), id);
-        assertEquals(test.getRules().isFixedOffset(), true);
-        assertEquals(test.getRules().getOffset(Instant.EPOCH), ZoneOffset.of(id));
+        ValueAssertions.assertValueEquals(test.getId(), id);
+        ValueAssertions.assertValueEquals(test, ZoneOffset.of(id));
+        ValueAssertions.assertValueEquals(test.normalized(), ZoneOffset.of(id));
+        ValueAssertions.assertValueEquals(test.getDisplayName(TextStyle.FULL, Locale.UK), id);
+        ValueAssertions.assertValueEquals(test.getRules().isFixedOffset(), true);
+        ValueAssertions.assertValueEquals(test.getRules().getOffset(Instant.EPOCH), ZoneOffset.of(id));
     }
 
     //-----------------------------------------------------------------------
@@ -287,36 +287,36 @@ public class TCKZoneId extends AbstractTCKTest {
     @org.junit.jupiter.params.provider.MethodSource("data_offsetBasedValidPrefix")
     public void factory_of_String_offsetBasedValid_prefixUTC(String input, String id, String offsetId) {
         ZoneId test = ZoneId.of("UTC" + input);
-        assertEquals(test.getId(), "UTC" + id);
-        assertEquals(test.getRules(), ZoneOffset.of(offsetId).getRules());
-        assertEquals(test.normalized(), ZoneOffset.of(offsetId));
-        assertEquals(test.getDisplayName(TextStyle.FULL, Locale.UK), displayName("UTC" + id));
-        assertEquals(test.getRules().isFixedOffset(), true);
-        assertEquals(test.getRules().getOffset(Instant.EPOCH), ZoneOffset.of(offsetId));
+        ValueAssertions.assertValueEquals(test.getId(), "UTC" + id);
+        ValueAssertions.assertValueEquals(test.getRules(), ZoneOffset.of(offsetId).getRules());
+        ValueAssertions.assertValueEquals(test.normalized(), ZoneOffset.of(offsetId));
+        ValueAssertions.assertValueEquals(test.getDisplayName(TextStyle.FULL, Locale.UK), displayName("UTC" + id));
+        ValueAssertions.assertValueEquals(test.getRules().isFixedOffset(), true);
+        ValueAssertions.assertValueEquals(test.getRules().getOffset(Instant.EPOCH), ZoneOffset.of(offsetId));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_offsetBasedValidPrefix")
     public void factory_of_String_offsetBasedValid_prefixGMT(String input, String id, String offsetId) {
         ZoneId test = ZoneId.of("GMT" + input);
-        assertEquals(test.getId(), "GMT" + id);
-        assertEquals(test.getRules(), ZoneOffset.of(offsetId).getRules());
-        assertEquals(test.normalized(), ZoneOffset.of(offsetId));
-        assertEquals(test.getDisplayName(TextStyle.FULL, Locale.UK), displayName("GMT" + id));
-        assertEquals(test.getRules().isFixedOffset(), true);
-        assertEquals(test.getRules().getOffset(Instant.EPOCH), ZoneOffset.of(offsetId));
+        ValueAssertions.assertValueEquals(test.getId(), "GMT" + id);
+        ValueAssertions.assertValueEquals(test.getRules(), ZoneOffset.of(offsetId).getRules());
+        ValueAssertions.assertValueEquals(test.normalized(), ZoneOffset.of(offsetId));
+        ValueAssertions.assertValueEquals(test.getDisplayName(TextStyle.FULL, Locale.UK), displayName("GMT" + id));
+        ValueAssertions.assertValueEquals(test.getRules().isFixedOffset(), true);
+        ValueAssertions.assertValueEquals(test.getRules().getOffset(Instant.EPOCH), ZoneOffset.of(offsetId));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_offsetBasedValidPrefix")
     public void factory_of_String_offsetBasedValid_prefixUT(String input, String id, String offsetId) {
         ZoneId test = ZoneId.of("UT" + input);
-        assertEquals(test.getId(), "UT" + id);
-        assertEquals(test.getRules(), ZoneOffset.of(offsetId).getRules());
-        assertEquals(test.normalized(), ZoneOffset.of(offsetId));
-        assertEquals(test.getDisplayName(TextStyle.FULL, Locale.UK), displayName("UT" + id));
-        assertEquals(test.getRules().isFixedOffset(), true);
-        assertEquals(test.getRules().getOffset(Instant.EPOCH), ZoneOffset.of(offsetId));
+        ValueAssertions.assertValueEquals(test.getId(), "UT" + id);
+        ValueAssertions.assertValueEquals(test.getRules(), ZoneOffset.of(offsetId).getRules());
+        ValueAssertions.assertValueEquals(test.normalized(), ZoneOffset.of(offsetId));
+        ValueAssertions.assertValueEquals(test.getDisplayName(TextStyle.FULL, Locale.UK), displayName("UT" + id));
+        ValueAssertions.assertValueEquals(test.getRules().isFixedOffset(), true);
+        ValueAssertions.assertValueEquals(test.getRules().getOffset(Instant.EPOCH), ZoneOffset.of(offsetId));
     }
 
     private String displayName(String id) {
@@ -348,7 +348,7 @@ public class TCKZoneId extends AbstractTCKTest {
     public void test_prefixOfOffset(String prefix, String offset) {
         ZoneOffset zoff = ZoneOffset.of(offset);
         ZoneId zoneId = ZoneId.ofOffset(prefix, zoff);
-        assertEquals(zoneId.getId(), prefix + zoff.getId(), "in correct id for : " + prefix + ", zoff: " + zoff);
+        ValueAssertions.assertValueEquals(zoneId.getId(), prefix + zoff.getId(), "in correct id for : " + prefix + ", zoff: " + zoff);
 
     }
 
@@ -366,23 +366,23 @@ public class TCKZoneId extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_prefixInvalid")
     public void test_invalidPrefixOfOffset(String prefix, String offset) {
-        org.junit.jupiter.api.Assertions.assertThrows(java.lang.IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(java.lang.IllegalArgumentException.class, () -> {
             ZoneOffset zoff = ZoneOffset.of(offset);
             ZoneId zoneId = ZoneId.ofOffset(prefix, zoff);
-            fail("should have thrown an exception for prefix: " + prefix);
+            Assertions.fail("should have thrown an exception for prefix: " + prefix);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_nullPrefixOfOffset() {
-        org.junit.jupiter.api.Assertions.assertThrows(java.lang.NullPointerException.class, () -> {
+        Assertions.assertThrows(java.lang.NullPointerException.class, () -> {
             ZoneId.ofOffset(null, ZoneOffset.ofTotalSeconds(1));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_nullOffsetOfOffset() {
-        org.junit.jupiter.api.Assertions.assertThrows(java.lang.NullPointerException.class, () -> {
+        Assertions.assertThrows(java.lang.NullPointerException.class, () -> {
             ZoneId.ofOffset("GMT", null);
         });
     }
@@ -416,9 +416,9 @@ public class TCKZoneId extends AbstractTCKTest {
     @org.junit.jupiter.params.provider.MethodSource("data_offsetBasedValidOther")
     public void factory_of_String_offsetBasedValidOther(String input, String offsetId) {
         ZoneId test = ZoneId.of(input);
-        assertEquals(test.getId(), input);
-        assertEquals(test.getRules(), ZoneOffset.of(offsetId).getRules());
-        assertEquals(test.normalized(), ZoneOffset.of(offsetId));
+        ValueAssertions.assertValueEquals(test.getId(), input);
+        ValueAssertions.assertValueEquals(test.getRules(), ZoneOffset.of(offsetId).getRules());
+        ValueAssertions.assertValueEquals(test.normalized(), ZoneOffset.of(offsetId));
     }
 
     //-----------------------------------------------------------------------
@@ -450,7 +450,7 @@ public class TCKZoneId extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_offsetBasedInvalid")
     public void factory_of_String_offsetBasedInvalid_noPrefix(String id) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             if (id.equals("Z")) {
                 throw new DateTimeException("Fake exception: Z alone is valid, not invalid");
             }
@@ -461,7 +461,7 @@ public class TCKZoneId extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_offsetBasedInvalid")
     public void factory_of_String_offsetBasedInvalid_prefixUTC(String id) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneId.of("UTC" + id);
         });
     }
@@ -469,7 +469,7 @@ public class TCKZoneId extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_offsetBasedInvalid")
     public void factory_of_String_offsetBasedInvalid_prefixGMT(String id) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             if (id.equals("0")) {
                 throw new DateTimeException("Fake exception: GMT0 is valid, not invalid");
             }
@@ -480,7 +480,7 @@ public class TCKZoneId extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_offsetBasedInvalid")
     public void factory_of_String_offsetBasedInvalid_prefixUT(String id) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             if (id.equals("C")) {
                 throw new DateTimeException("Fake exception: UT + C = UTC, thus it is valid, not invalid");
             }
@@ -508,7 +508,7 @@ public class TCKZoneId extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_regionBasedInvalid")
     public void factory_of_String_regionBasedInvalid(String id) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneId.of(id);
         });
     }
@@ -517,29 +517,29 @@ public class TCKZoneId extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     public void factory_of_String_region_EuropeLondon() {
         ZoneId test = ZoneId.of("Europe/London");
-        assertEquals(test.getId(), "Europe/London");
-        assertEquals(test.getRules().isFixedOffset(), false);
-        assertEquals(test.normalized(), test);
+        ValueAssertions.assertValueEquals(test.getId(), "Europe/London");
+        ValueAssertions.assertValueEquals(test.getRules().isFixedOffset(), false);
+        ValueAssertions.assertValueEquals(test.normalized(), test);
     }
 
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_of_String_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ZoneId.of(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_of_String_badFormat() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneId.of("Unknown rule");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_of_String_unknown() {
-        org.junit.jupiter.api.Assertions.assertThrows(ZoneRulesException.class, () -> {
+        Assertions.assertThrows(ZoneRulesException.class, () -> {
             ZoneId.of("Unknown");
         });
     }
@@ -567,25 +567,25 @@ public class TCKZoneId extends AbstractTCKTest {
                 return TemporalAccessor.super.query(query);
             }
         };
-        assertEquals(ZoneId.from(mock),  ZoneId.of("Europe/Paris"));
+        ValueAssertions.assertValueEquals(ZoneId.from(mock),  ZoneId.of("Europe/Paris"));
     }
 
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAccessor_offset() {
         ZoneOffset offset = ZoneOffset.ofHours(1);
-        assertEquals(ZoneId.from(offset), offset);
+        ValueAssertions.assertValueEquals(ZoneId.from(offset), offset);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAccessor_invalid_noDerive() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ZoneId.from(LocalTime.of(12, 30));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAccessor_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ZoneId.from(null);
         });
     }
@@ -598,26 +598,26 @@ public class TCKZoneId extends AbstractTCKTest {
         ZoneId test1 = ZoneId.of("Europe/London");
         ZoneId test2 = ZoneId.of("Europe/Paris");
         ZoneId test2b = ZoneId.of("Europe/Paris");
-        assertEquals(test1.equals(test2), false);
-        assertEquals(test2.equals(test1), false);
+        ValueAssertions.assertValueEquals(test1.equals(test2), false);
+        ValueAssertions.assertValueEquals(test2.equals(test1), false);
 
-        assertEquals(test1.equals(test1), true);
-        assertEquals(test2.equals(test2), true);
-        assertEquals(test2.equals(test2b), true);
+        ValueAssertions.assertValueEquals(test1.equals(test1), true);
+        ValueAssertions.assertValueEquals(test2.equals(test2), true);
+        ValueAssertions.assertValueEquals(test2.equals(test2b), true);
 
-        assertEquals(test1.hashCode() == test1.hashCode(), true);
-        assertEquals(test2.hashCode() == test2.hashCode(), true);
-        assertEquals(test2.hashCode() == test2b.hashCode(), true);
+        ValueAssertions.assertValueEquals(test1.hashCode() == test1.hashCode(), true);
+        ValueAssertions.assertValueEquals(test2.hashCode() == test2.hashCode(), true);
+        ValueAssertions.assertValueEquals(test2.hashCode() == test2b.hashCode(), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_null() {
-        assertEquals(ZoneId.of("Europe/London").equals(null), false);
+        ValueAssertions.assertValueEquals(ZoneId.of("Europe/London").equals(null), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_notEqualWrongType() {
-        assertEquals(ZoneId.of("Europe/London").equals("Europe/London"), false);
+        ValueAssertions.assertValueEquals(ZoneId.of("Europe/London").equals("Europe/London"), false);
     }
 
     //-----------------------------------------------------------------------
@@ -640,7 +640,7 @@ public class TCKZoneId extends AbstractTCKTest {
     @org.junit.jupiter.params.provider.MethodSource("data_toString")
     public void test_toString(String id, String expected) {
         ZoneId test = ZoneId.of(id);
-        assertEquals(test.toString(), expected);
+        ValueAssertions.assertValueEquals(test.toString(), expected);
     }
 
 }

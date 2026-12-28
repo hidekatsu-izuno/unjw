@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.Serializable;
 import java.lang.Enum.EnumDesc;
 import java.lang.constant.ClassDesc;
@@ -37,10 +39,6 @@ import java.lang.classfile.ClassFile;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 /**
  * @test
@@ -70,14 +68,14 @@ public class SwitchBootstrapsTest {
     private void testType(Object target, int start, int result, Object... labels) throws Throwable {
         MethodType switchType = MethodType.methodType(int.class, Object.class, int.class);
         MethodHandle indy = ((CallSite) BSM_TYPE_SWITCH.invoke(MethodHandles.lookup(), "", switchType, labels)).dynamicInvoker();
-        assertEquals((int) indy.invoke(target, start), result);
-        assertEquals(-1, (int) indy.invoke(null, start));
+        ValueAssertions.assertValueEquals((int) indy.invoke(target, start), result);
+        ValueAssertions.assertValueEquals(-1, (int) indy.invoke(null, start));
     }
 
     private void testPrimitiveType(Object target, Class<?> targetType, int start, int result, Object... labels) throws Throwable {
         MethodType switchType = MethodType.methodType(int.class, targetType, int.class);
         MethodHandle indy = ((CallSite) BSM_TYPE_SWITCH.invoke(MethodHandles.lookup(), "", switchType, labels)).dynamicInvoker();
-        assertEquals((int) indy.invoke(target, start), result);
+        ValueAssertions.assertValueEquals((int) indy.invoke(target, start), result);
     }
 
     private void testEnum(Enum<?> target, int start, int result, Object... labels) throws Throwable {
@@ -87,8 +85,8 @@ public class SwitchBootstrapsTest {
     private void testEnum(Class<?> targetClass, Enum<?> target, int start, int result, Object... labels) throws Throwable {
         MethodType switchType = MethodType.methodType(int.class, targetClass, int.class);
         MethodHandle indy = ((CallSite) BSM_ENUM_SWITCH.invoke(MethodHandles.lookup(), "", switchType, labels)).dynamicInvoker();
-        assertEquals((int) indy.invoke(target, start), result);
-        assertEquals(-1, (int) indy.invoke(null, start));
+        ValueAssertions.assertValueEquals((int) indy.invoke(target, start), result);
+        ValueAssertions.assertValueEquals(-1, (int) indy.invoke(null, start));
     }
 
     public enum E1 {
@@ -159,13 +157,13 @@ public class SwitchBootstrapsTest {
         testEnum(E1.B, 1, 3, "B", "C", "A", E1.class);
         try {
             testEnum(E1.B, 1, 3, "B", "C", "A", E2.class);
-            fail("Didn't get the expected exception.");
+            Assertions.fail("Didn't get the expected exception.");
         } catch (IllegalArgumentException ex) {
             //OK
         }
         try {
             testEnum(E1.B, 1, 3, "B", "C", "A", String.class);
-            fail("Didn't get the expected exception.");
+            Assertions.fail("Didn't get the expected exception.");
         } catch (IllegalArgumentException ex) {
             //OK
         }
@@ -212,7 +210,7 @@ public class SwitchBootstrapsTest {
         for (MethodType switchType : switchTypes) {
             try {
                 BSM_TYPE_SWITCH.invoke(MethodHandles.lookup(), "", switchType);
-                fail("Didn't get the expected exception.");
+                Assertions.fail("Didn't get the expected exception.");
             } catch (IllegalArgumentException ex) {
                 //OK, expected
             }
@@ -226,7 +224,7 @@ public class SwitchBootstrapsTest {
         for (MethodType enumSwitchType : enumSwitchTypes) {
             try {
                 BSM_ENUM_SWITCH.invoke(MethodHandles.lookup(), "", enumSwitchType);
-                fail("Didn't get the expected exception.");
+                Assertions.fail("Didn't get the expected exception.");
             } catch (IllegalArgumentException ex) {
                 //OK, expected
             }
@@ -238,7 +236,7 @@ public class SwitchBootstrapsTest {
         enum E {A}
         try {
             testType(E.A, 0, -1, E.A);
-            fail("Didn't get the expected exception.");
+            Assertions.fail("Didn't get the expected exception.");
         } catch (IllegalArgumentException ex) {
             //OK, expected
         }
@@ -262,28 +260,28 @@ public class SwitchBootstrapsTest {
         MethodType switchType = MethodType.methodType(int.class, Object.class, int.class);
         try {
             BSM_TYPE_SWITCH.invoke(MethodHandles.lookup(), "", switchType, (Object[]) null);
-            fail("Didn't get the expected exception.");
+            Assertions.fail("Didn't get the expected exception.");
         } catch (NullPointerException ex) {
             //OK
         }
         try {
             BSM_TYPE_SWITCH.invoke(MethodHandles.lookup(), "", switchType,
                                    new Object[] {1, null, String.class});
-            fail("Didn't get the expected exception.");
+            Assertions.fail("Didn't get the expected exception.");
         } catch (IllegalArgumentException ex) {
             //OK
         }
         MethodType enumSwitchType = MethodType.methodType(int.class, E1.class, int.class);
         try {
             BSM_TYPE_SWITCH.invoke(MethodHandles.lookup(), "", enumSwitchType, (Object[]) null);
-            fail("Didn't get the expected exception.");
+            Assertions.fail("Didn't get the expected exception.");
         } catch (NullPointerException ex) {
             //OK
         }
         try {
             BSM_TYPE_SWITCH.invoke(MethodHandles.lookup(), "", enumSwitchType,
                                    new Object[] {1, null, String.class});
-            fail("Didn't get the expected exception.");
+            Assertions.fail("Didn't get the expected exception.");
         } catch (IllegalArgumentException ex) {
             //OK
         }
@@ -305,12 +303,12 @@ public class SwitchBootstrapsTest {
         MethodType enumSwitchType = MethodType.methodType(int.class, E.class, int.class);
 
         CallSite invocation = (CallSite) BSM_ENUM_SWITCH.invoke(MethodHandles.lookup(), "", enumSwitchType, new Object[] {"A"});
-        assertFalse(enumInitialized.get());
-        assertEquals(invocation.dynamicInvoker().invoke(null, 0), -1);
-        assertFalse(enumInitialized.get());
+        Assertions.assertFalse(enumInitialized.get());
+        ValueAssertions.assertValueEquals(invocation.dynamicInvoker().invoke(null, 0), -1);
+        Assertions.assertFalse(enumInitialized.get());
         E e = E.A;
-        assertTrue(enumInitialized.get());
-        assertEquals(invocation.dynamicInvoker().invoke(e, 0), 0);
+        Assertions.assertTrue(enumInitialized.get());
+        ValueAssertions.assertValueEquals(invocation.dynamicInvoker().invoke(e, 0), 0);
     }
 
     @org.junit.jupiter.api.Test
@@ -331,27 +329,27 @@ public class SwitchBootstrapsTest {
             "test"
         };
         CallSite invocation = (CallSite) BSM_TYPE_SWITCH.invoke(MethodHandles.lookup(), "", switchType, labels);
-        assertFalse(enumInitialized.get());
-        assertEquals(invocation.dynamicInvoker().invoke(null, 0), -1);
-        assertFalse(enumInitialized.get());
-        assertEquals(invocation.dynamicInvoker().invoke("test", 0), 1);
-        assertFalse(enumInitialized.get());
+        Assertions.assertFalse(enumInitialized.get());
+        ValueAssertions.assertValueEquals(invocation.dynamicInvoker().invoke(null, 0), -1);
+        Assertions.assertFalse(enumInitialized.get());
+        ValueAssertions.assertValueEquals(invocation.dynamicInvoker().invoke("test", 0), 1);
+        Assertions.assertFalse(enumInitialized.get());
         E e = E.A;
-        assertTrue(enumInitialized.get());
-        assertEquals(invocation.dynamicInvoker().invoke(e, 0), 0);
+        Assertions.assertTrue(enumInitialized.get());
+        ValueAssertions.assertValueEquals(invocation.dynamicInvoker().invoke(e, 0), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void testIncorrectEnumLabels() throws Throwable {
         try {
             testEnum(E1.B, 0, -1, "B", 1);
-            fail("Didn't get the expected exception.");
+            Assertions.fail("Didn't get the expected exception.");
         } catch (IllegalArgumentException ex) {
             //OK
         }
         try {
             testEnum(E1.B, 0, -1, "B", null);
-            fail("Didn't get the expected exception.");
+            Assertions.fail("Didn't get the expected exception.");
         } catch (IllegalArgumentException ex) {
             //OK
         }
@@ -361,13 +359,13 @@ public class SwitchBootstrapsTest {
     public void testIncorrectEnumStartIndex() throws Throwable {
         try {
             testEnum(E1.B, -1, -1, "B");
-            fail("Didn't get the expected exception.");
+            Assertions.fail("Didn't get the expected exception.");
         } catch (IndexOutOfBoundsException ex) {
             //OK
         }
         try {
             testEnum(E1.B, 2, -1, "B");
-            fail("Didn't get the expected exception.");
+            Assertions.fail("Didn't get the expected exception.");
         } catch (IndexOutOfBoundsException ex) {
             //OK
         }
@@ -377,13 +375,13 @@ public class SwitchBootstrapsTest {
     public void testIncorrectTypeStartIndex() throws Throwable {
         try {
             testType("", -1, -1, "");
-            fail("Didn't get the expected exception.");
+            Assertions.fail("Didn't get the expected exception.");
         } catch (IndexOutOfBoundsException ex) {
             //OK
         }
         try {
             testType("", 2, -1, "");
-            fail("Didn't get the expected exception.");
+            Assertions.fail("Didn't get the expected exception.");
         } catch (IndexOutOfBoundsException ex) {
             //OK
         }

@@ -31,6 +31,8 @@
  * @run testng RemovedJDKInternals
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -47,9 +49,6 @@ import com.sun.tools.jdeps.Graph;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class RemovedJDKInternals {
@@ -70,16 +69,16 @@ public class RemovedJDKInternals {
         // compile sun.misc types
         Path sunMiscSrc = Paths.get(TEST_SRC, "patches", JDK_UNSUPPORTED);
         Path patchDir = PATCHES_DIR.resolve(JDK_UNSUPPORTED);
-        assertTrue(CompilerUtils.compile(sunMiscSrc, patchDir,
+        Assertions.assertTrue(CompilerUtils.compile(sunMiscSrc, patchDir,
                                          "--patch-module", JDK_UNSUPPORTED + "=" + sunMiscSrc.toString()));
 
         // compile com.sun.image.codec.jpeg types
         Path codecSrc = Paths.get(TEST_SRC, "patches", "java.desktop");
         Path codecDest = PATCHES_DIR;
-        assertTrue(CompilerUtils.compile(codecSrc, codecDest));
+        Assertions.assertTrue(CompilerUtils.compile(codecSrc, codecDest));
 
         // patch jdk.unsupported and set -cp to codec types
-        assertTrue(CompilerUtils.compile(Paths.get(TEST_SRC, "src", "p"),
+        Assertions.assertTrue(CompilerUtils.compile(Paths.get(TEST_SRC, "src", "p"),
                                          CLASSES_DIR,
                                          "--patch-module", "jdk.unsupported=" + patchDir,
                                          "-cp", codecDest.toString()));
@@ -111,7 +110,7 @@ public class RemovedJDKInternals {
                 .addRoot(CLASSES_DIR);
 
             DepsAnalyzer analyzer = jdeps.getDepsAnalyzer();
-            assertTrue(analyzer.run());
+            Assertions.assertTrue(analyzer.run());
             jdeps.dumpOutput(System.err);
 
             Graph<DepsAnalyzer.Node> g = analyzer.dependenceGraph();
@@ -147,11 +146,11 @@ public class RemovedJDKInternals {
         for (String cn : result.keySet()) {
             String name = result.get(cn);
             if (REMOVED_APIS.contains(cn)) {
-                assertEquals(name, REMOVED_INTERNAL_API);
+                ValueAssertions.assertValueEquals(name, REMOVED_INTERNAL_API);
             } else if (cn.startsWith("sun.reflect")){
-                assertEquals(name, "JDK internal API (jdk.unsupported)");
+                ValueAssertions.assertValueEquals(name, "JDK internal API (jdk.unsupported)");
             } else {
-                assertEquals(name, "java.base");
+                ValueAssertions.assertValueEquals(name, "java.base");
             }
         }
         REMOVED_APIS.stream().map(result::containsKey).allMatch(b -> b);
@@ -202,7 +201,7 @@ public class RemovedJDKInternals {
 
         // must match the number of JDK internal APIs
         int count = output.length-i-2;
-        assertEquals(count, REPLACEMENTS.size());
+        ValueAssertions.assertValueEquals(count, REPLACEMENTS.size());
 
         for (int j=i+2; j < output.length; j++) {
             String line = output[j];
@@ -212,10 +211,10 @@ public class RemovedJDKInternals {
             if (pos < 0)
                 pos = line.indexOf("See ");
 
-            assertTrue(pos > 0);
+            Assertions.assertTrue(pos > 0);
             String name = line.substring(0, pos).trim();
             String repl = line.substring(pos, line.length()).trim();
-            assertEquals(REPLACEMENTS.get(name), repl);
+            ValueAssertions.assertValueEquals(REPLACEMENTS.get(name), repl);
         }
     }
 }

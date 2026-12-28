@@ -36,6 +36,8 @@
 
 package jdk.jdeprscan;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import com.sun.tools.jdeprscan.Main;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
@@ -52,11 +54,9 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
-import org.testng.Assert;
 
 
 
-import static org.testng.Assert.assertTrue;
 
 
 public class TestScan {
@@ -85,7 +85,7 @@ public class TestScan {
         try (PrintStream out = new PrintStream(baos, false, "UTF-8")) {
             boolean r = Main.call(out, System.err,
                 "--class-path", deprcases, "--Xload-dir", deprcases, deprusage);
-            assertTrue(r);
+            Assertions.assertTrue(r);
         }
         byte[] bytes = baos.toByteArray();
 
@@ -115,7 +115,7 @@ public class TestScan {
             System.out.println("extra items: " + diff2);
         }
 
-        Assert.assertEquals(diff1.size(), 0);
-        Assert.assertEquals(diff2.size(), 0);
+        ValueAssertions.assertValueEquals(diff1.size(), 0);
+        ValueAssertions.assertValueEquals(diff2.size(), 0);
     }
 }

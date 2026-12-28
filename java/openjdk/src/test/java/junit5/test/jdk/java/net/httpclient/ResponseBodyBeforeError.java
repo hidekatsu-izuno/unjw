@@ -31,6 +31,8 @@
  * @run testng/othervm ResponseBodyBeforeError
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
@@ -67,8 +69,6 @@ import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.net.http.HttpResponse.BodyHandlers.ofString;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ResponseBodyBeforeError {
@@ -108,10 +108,10 @@ public class ResponseBodyBeforeError {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url)).build();
         HttpResponse<String> response = client.send(request, ofString());
         String body = response.body();
-        assertEquals(body, EXPECTED_RESPONSE_BODY);
+        ValueAssertions.assertValueEquals(body, EXPECTED_RESPONSE_BODY);
         client.sendAsync(request, ofString())
                 .thenApply(resp -> resp.body())
-                .thenAccept(b -> assertEquals(b, EXPECTED_RESPONSE_BODY))
+                .thenAccept(b -> ValueAssertions.assertValueEquals(b, EXPECTED_RESPONSE_BODY))
                 .join();
     }
 
@@ -209,11 +209,11 @@ public class ResponseBodyBeforeError {
                     HttpResponse<String> response = client.send(request, r -> bs);
                     String body = response.body();
                     out.println(response + ": " + body);
-                    fail("UNEXPECTED RESPONSE: " + response);
+                    Assertions.fail("UNEXPECTED RESPONSE: " + response);
                 } catch (IOException expected) {
                     String pm = bs.receivedAsString();
                     out.println("partial body received: " + pm);
-                    assertEquals(pm, expectedPatrialBody);
+                    ValueAssertions.assertValueEquals(pm, expectedPatrialBody);
                 }
             }
         } finally {
@@ -249,12 +249,12 @@ public class ResponseBodyBeforeError {
                     HttpResponse<String> response = client.sendAsync(request, r -> bs).get();
                     String body = response.body();
                     out.println(response + ": " + body);
-                    fail("UNEXPECTED RESPONSE: " + response);
+                    Assertions.fail("UNEXPECTED RESPONSE: " + response);
                 } catch (ExecutionException ee) {
                     if (ee.getCause() instanceof IOException) {
                         String pm = bs.receivedAsString();
                         out.println("partial body received: " + pm);
-                        assertEquals(pm, expectedPatrialBody);
+                        ValueAssertions.assertValueEquals(pm, expectedPatrialBody);
                     } else {
                         throw ee;
                     }

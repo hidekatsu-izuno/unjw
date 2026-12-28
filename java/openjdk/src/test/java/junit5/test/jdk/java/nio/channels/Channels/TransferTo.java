@@ -21,6 +21,7 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.IOException;
@@ -41,7 +42,6 @@ import java.util.concurrent.Future;
 
 
 
-import static org.testng.Assert.assertThrows;
 
 /*
  * @test
@@ -127,7 +127,7 @@ public class TransferTo extends TransferToBase {
 
                 // IllegalBlockingMode must be thrown when trying to perform
                 // a transfer
-                assertThrows(IllegalBlockingModeException.class, () -> is.transferTo(os));
+                Assertions.assertThrows(IllegalBlockingModeException.class, () -> is.transferTo(os));
             }
 
             // testing non-blocking selectable input to arbitrary output
@@ -138,7 +138,7 @@ public class TransferTo extends TransferToBase {
 
                 // IllegalBlockingMode must be thrown when trying to perform
                 // a transfer
-                assertThrows(IllegalBlockingModeException.class, () -> is.transferTo(os));
+                Assertions.assertThrows(IllegalBlockingModeException.class, () -> is.transferTo(os));
             }
         } finally {
             pipe.source().close();

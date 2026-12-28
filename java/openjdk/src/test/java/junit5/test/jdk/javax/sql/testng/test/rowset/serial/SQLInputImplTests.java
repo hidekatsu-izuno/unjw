@@ -22,6 +22,7 @@
  */
 package test.rowset.serial;
 
+import org.junit.jupiter.api.Assertions;
 import java.net.URL;
 import java.sql.Array;
 import java.sql.Blob;
@@ -33,7 +34,6 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import javax.sql.rowset.serial.SQLInputImpl;
-import static org.testng.Assert.*;
 
 
 import util.BaseTest;
@@ -71,7 +71,7 @@ public class SQLInputImplTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             SQLInputImpl x = new SQLInputImpl(null, map);
         });
     }
@@ -82,7 +82,7 @@ public class SQLInputImplTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test02() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             SQLInputImpl x = new SQLInputImpl(typeValues, null);
         });
     }
@@ -94,10 +94,10 @@ public class SQLInputImplTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test03() throws Exception {
         impl.readSQL(new SQLInputImpl(typeValues, map), "misc");
-        assertTrue(Arrays.equals(impl.toArray(), typeValues));
+        Assertions.assertTrue(Arrays.equals(impl.toArray(), typeValues));
         // Null out a field and make sure the arrays do not match
         typeValues[2] = null;
-        assertFalse(Arrays.equals(impl.toArray(), typeValues));
+        Assertions.assertFalse(Arrays.equals(impl.toArray(), typeValues));
     }
 
     /*
@@ -108,11 +108,11 @@ public class SQLInputImplTests extends BaseTest {
         Object[] values = {"Hello", null, 1};
         SQLInputImpl sqli = new SQLInputImpl(values, map);
         String s = sqli.readString();
-        assertFalse(sqli.wasNull());
+        Assertions.assertFalse(sqli.wasNull());
         s = sqli.readString();
-        assertTrue(sqli.wasNull());
+        Assertions.assertTrue(sqli.wasNull());
         int i = sqli.readInt();
-        assertFalse(sqli.wasNull());
+        Assertions.assertFalse(sqli.wasNull());
     }
 
     /*
@@ -123,7 +123,7 @@ public class SQLInputImplTests extends BaseTest {
         Object[] values = {hero};
         SQLInputImpl sqli = new SQLInputImpl(values, map);
         Object o = sqli.readObject();
-        assertTrue(hero.equals(o));
+        Assertions.assertTrue(hero.equals(o));
 
     }
 
@@ -138,8 +138,8 @@ public class SQLInputImplTests extends BaseTest {
         Object[] values = {a};
         SQLInputImpl sqli = new SQLInputImpl(values, map);
         Array a2 = sqli.readArray();
-        assertTrue(Arrays.equals((Object[]) a2.getArray(), (Object[]) a.getArray()));
-        assertTrue(a.getBaseTypeName().equals(a2.getBaseTypeName()));
+        Assertions.assertTrue(Arrays.equals((Object[]) a2.getArray(), (Object[]) a.getArray()));
+        Assertions.assertTrue(a.getBaseTypeName().equals(a2.getBaseTypeName()));
     }
 
     /*
@@ -151,7 +151,7 @@ public class SQLInputImplTests extends BaseTest {
         Object[] values = {b};
         SQLInputImpl sqli = new SQLInputImpl(values, map);
         Blob b2 = sqli.readBlob();
-        assertTrue(Arrays.equals(
+        Assertions.assertTrue(Arrays.equals(
                 b.getBytes(1, (int) b.length()),
                 b2.getBytes(1, (int) b2.length())));
     }
@@ -165,7 +165,7 @@ public class SQLInputImplTests extends BaseTest {
         Object[] values = {c};
         SQLInputImpl sqli = new SQLInputImpl(values, map);
         Clob c2 = sqli.readClob();
-        assertTrue(c.getSubString(1,
+        Assertions.assertTrue(c.getSubString(1,
                 (int) c.length()).equals(c2.getSubString(1, (int) c2.length())));
     }
 
@@ -178,8 +178,8 @@ public class SQLInputImplTests extends BaseTest {
         Object[] values = {ref};
         SQLInputImpl sqli = new SQLInputImpl(values, map);
         Ref ref2 = sqli.readRef();
-        assertTrue(ref.getObject().equals(ref2.getObject()));
-        assertTrue(ref.getBaseTypeName().equals(ref2.getBaseTypeName()));
+        Assertions.assertTrue(ref.getObject().equals(ref2.getObject()));
+        Assertions.assertTrue(ref.getBaseTypeName().equals(ref2.getBaseTypeName()));
     }
 
     /*
@@ -191,8 +191,8 @@ public class SQLInputImplTests extends BaseTest {
         Object[] values = {u};
         SQLInputImpl sqli = new SQLInputImpl(values, map);
         URL u2 = sqli.readURL();
-        assertTrue(u2.equals(u));
-        assertTrue(u2.sameFile(u));
+        Assertions.assertTrue(u2.equals(u));
+        Assertions.assertTrue(u2.sameFile(u));
     }
 
     /*
@@ -209,7 +209,7 @@ public class SQLInputImplTests extends BaseTest {
         SQLInputImpl sqli = new SQLInputImpl(values, map);
         Object o = sqli.readObject();
 
-        assertTrue(hero.equals(o));
+        Assertions.assertTrue(hero.equals(o));
 
     }
 }

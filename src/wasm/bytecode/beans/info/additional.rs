@@ -383,7 +383,19 @@ fn combine<R: Read + Seek>(
         ]);
     }
     code.push(W::LocalGet(TABLE));
-    flags(class, feature::FLAGS, W::I32Or, code);
+    // An overriding @BeanProperty can clear inherited BeanInfo flags.
+    // Unannotated descriptors retain the usual additive merge (JDK-8132669).
+    if field == 0 && linker.classes.target_release() >= 9 {
+        code.extend(get(class, feature::FLAGS, DESCRIPTOR));
+        code.extend(get(class, feature::FLAGS, DESCRIPTOR));
+        code.extend([W::I32Const(feature::ANNOTATED_PROPERTY), W::I32And]);
+        code.push(W::If(BlockType::Result(ValType::I32)));
+        code.extend([W::I32Const(0), W::Else]);
+        code.extend(get(class, feature::FLAGS, PREVIOUS));
+        code.extend([W::End, W::I32Or]);
+    } else {
+        flags(class, feature::FLAGS, W::I32Or, code);
+    }
     match kind {
         MethodDescriptor => {
             preferred(class, METHOD_REF, code);

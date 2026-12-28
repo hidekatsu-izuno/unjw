@@ -22,9 +22,7 @@
  */
 package org.xml.sax.ptests;
 
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertTrue;
+import org.junit.jupiter.api.Assertions;
 import static org.xml.sax.ptests.SAXTestConst.XML_DIR;
 
 import java.io.FileInputStream;
@@ -87,7 +85,7 @@ public class ParserAdapterTest {
     public void contentHandler01() {
         ContentHandler contentHandler = new XMLFilterImpl();
         parserAdapter.setContentHandler(contentHandler);
-        assertNotNull(parserAdapter.getContentHandler());
+        Assertions.assertNotNull(parserAdapter.getContentHandler());
     }
 
     /**
@@ -105,7 +103,7 @@ public class ParserAdapterTest {
     public void entity01() {
         XMLFilterImpl xmlFilter = new XMLFilterImpl();
         parserAdapter.setEntityResolver(xmlFilter);
-        assertNotNull(parserAdapter.getEntityResolver());
+        Assertions.assertNotNull(parserAdapter.getEntityResolver());
     }
 
     /**
@@ -123,7 +121,7 @@ public class ParserAdapterTest {
     public void dtdHandler01() {
         XMLFilterImpl xmlFilter = new XMLFilterImpl();
         parserAdapter.setDTDHandler(xmlFilter);
-        assertNotNull(parserAdapter.getDTDHandler());
+        Assertions.assertNotNull(parserAdapter.getDTDHandler());
     }
 
     /**
@@ -141,7 +139,7 @@ public class ParserAdapterTest {
     public void errorHandler01() {
         XMLFilterImpl eHandler = new XMLFilterImpl();
         parserAdapter.setErrorHandler(eHandler);
-        assertNotNull(parserAdapter.getErrorHandler());
+        Assertions.assertNotNull(parserAdapter.getErrorHandler());
     }
 
     /**
@@ -159,7 +157,7 @@ public class ParserAdapterTest {
      */
     @org.junit.jupiter.api.Test
     public void getFeature01() throws Exception {
-        assertTrue(parserAdapter.getFeature(NAMESPACES));
+        Assertions.assertTrue(parserAdapter.getFeature(NAMESPACES));
     }
 
     /**
@@ -169,7 +167,7 @@ public class ParserAdapterTest {
      */
     @org.junit.jupiter.api.Test
     public void getFeature02() throws Exception {
-        assertFalse(parserAdapter.getFeature(NAMESPACE_PREFIXES));
+        Assertions.assertFalse(parserAdapter.getFeature(NAMESPACE_PREFIXES));
     }
 
     /**
@@ -179,7 +177,7 @@ public class ParserAdapterTest {
      */
     @org.junit.jupiter.api.Test
     public void getFeature03() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
+        Assertions.assertThrows(SAXNotRecognizedException.class, () -> {
             parserAdapter.getFeature("no-meaning-feature");
         });
     }
@@ -192,7 +190,7 @@ public class ParserAdapterTest {
     @org.junit.jupiter.api.Test
     public void setFeature01() throws Exception {
         parserAdapter.setFeature(NAMESPACES, false);
-        assertFalse(parserAdapter.getFeature(NAMESPACES));
+        Assertions.assertFalse(parserAdapter.getFeature(NAMESPACES));
     }
 
     /**
@@ -203,7 +201,7 @@ public class ParserAdapterTest {
     @org.junit.jupiter.api.Test
     public void setFeature02() throws Exception {
         parserAdapter.setFeature(NAMESPACE_PREFIXES, false);
-        assertFalse(parserAdapter.getFeature(NAMESPACE_PREFIXES));
+        Assertions.assertFalse(parserAdapter.getFeature(NAMESPACE_PREFIXES));
     }
 
     /**
@@ -214,7 +212,7 @@ public class ParserAdapterTest {
     @org.junit.jupiter.api.Test
     public void setFeature03() throws Exception {
         parserAdapter.setFeature(NAMESPACES, true);
-        assertTrue(parserAdapter.getFeature(NAMESPACES));
+        Assertions.assertTrue(parserAdapter.getFeature(NAMESPACES));
     }
 
     /**
@@ -225,7 +223,7 @@ public class ParserAdapterTest {
     @org.junit.jupiter.api.Test
     public void setFeature04() throws Exception {
         parserAdapter.setFeature(NAMESPACE_PREFIXES, true);
-        assertTrue(parserAdapter.getFeature(NAMESPACE_PREFIXES));
+        Assertions.assertTrue(parserAdapter.getFeature(NAMESPACE_PREFIXES));
     }
 
     /**
@@ -235,7 +233,7 @@ public class ParserAdapterTest {
      */
     @org.junit.jupiter.api.Test
     public void parse01() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             parserAdapter.parse((InputSource)null);
         });
     }
@@ -247,7 +245,7 @@ public class ParserAdapterTest {
      */
     @org.junit.jupiter.api.Test
     public void parse02() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SAXException.class, () -> {
+        Assertions.assertThrows(SAXException.class, () -> {
             try(FileInputStream fis = new FileInputStream(XML_DIR + "invalid.xml")) {
                 InputSource is = new InputSource(fis);
                 parserAdapter.parse(is);

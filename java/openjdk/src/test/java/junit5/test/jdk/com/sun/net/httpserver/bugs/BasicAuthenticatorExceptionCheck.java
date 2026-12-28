@@ -31,12 +31,12 @@
  */
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.nio.charset.Charset;
 import com.sun.net.httpserver.BasicAuthenticator;
 
 
-import static org.testng.Assert.expectThrows;
-import static org.testng.Assert.assertEquals;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 
@@ -62,42 +62,42 @@ public class BasicAuthenticatorExceptionCheck {
     @org.junit.jupiter.api.Test
     public void testAuthenticationException() {
 
-        Throwable ex = expectThrows(NPE, () ->
+        Throwable ex = Assertions.assertThrows(NPE, () ->
                 createBasicAuthenticator("/test", null));
         System.out.println("Valid realm and Null charset provided - " +
                 "NullPointerException thrown as expected: " + ex);
 
-        ex = expectThrows(NPE, () ->
+        ex = Assertions.assertThrows(NPE, () ->
                 createBasicAuthenticator(null, UTF_8));
         System.out.println("Null realm and valid charset provided - " +
                 "NullPointerException thrown as expected: " + ex);
 
-        ex = expectThrows(IAE, () ->
+        ex = Assertions.assertThrows(IAE, () ->
                 createBasicAuthenticator("", UTF_8));
-        assertEquals(ex.getMessage(), "realm must not be empty");
+        ValueAssertions.assertValueEquals(ex.getMessage(), "realm must not be empty");
         System.out.println("Empty string for realm and valid charset provided - " +
                 "IllegalArgumentException thrown as expected: " + ex);
 
-        ex = expectThrows(NPE, () ->
+        ex = Assertions.assertThrows(NPE, () ->
                 createBasicAuthenticator(null));
         System.out.println("Null realm provided - " +
                 "NullPointerException thrown as expected: " + ex);
 
-        ex = expectThrows(IAE, () ->
+        ex = Assertions.assertThrows(IAE, () ->
                 createBasicAuthenticator(""));
-        assertEquals(ex.getMessage(), "realm must not be empty");
+        ValueAssertions.assertValueEquals(ex.getMessage(), "realm must not be empty");
         System.out.println("Empty string for realm provided - " +
                 "IllegalArgumentException thrown as expected: " + ex);
 
-        ex = expectThrows(IAE, () ->
+        ex = Assertions.assertThrows(IAE, () ->
                 createBasicAuthenticator("\"/test\""));
-        assertEquals(ex.getMessage(), "realm invalid: \"/test\"");
+        ValueAssertions.assertValueEquals(ex.getMessage(), "realm invalid: \"/test\"");
         System.out.println("Invalid string for realm provided - " +
                 "IllegalArgumentException thrown as expected: " + ex);
 
-        ex = expectThrows(IAE, () ->
+        ex = Assertions.assertThrows(IAE, () ->
                 createBasicAuthenticator("\""));
-        assertEquals(ex.getMessage(), "realm invalid: \"");
+        ValueAssertions.assertValueEquals(ex.getMessage(), "realm invalid: \"");
         System.out.println("Invalid string for realm provided - " +
                 "IllegalArgumentException thrown as expected: " + ex);
 

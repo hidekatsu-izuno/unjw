@@ -24,7 +24,6 @@
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -67,7 +66,7 @@ public class Trim {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("trims")
     public void testTrim(String res, String expected) {
-        assertEquals(res, expected);
+        openjdk.ValueAssertions.assertValueEquals(res, expected);
     }
 
 }

@@ -59,8 +59,9 @@
  */
 package tck.java.time;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.MONTH_OF_YEAR;
-import static org.testng.Assert.assertEquals;
 
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -122,20 +123,20 @@ public class TCKMonth extends AbstractDateTimeTest {
     public void test_factory_int_singleton() {
         for (int i = 1; i <= MAX_LENGTH; i++) {
             Month test = Month.of(i);
-            assertEquals(test.getValue(), i);
+            ValueAssertions.assertValueEquals(test.getValue(), i);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_tooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Month.of(0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_int_tooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Month.of(13);
         });
     }
@@ -143,19 +144,19 @@ public class TCKMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_factory_CalendricalObject() {
-        assertEquals(Month.from(LocalDate.of(2011, 6, 6)), Month.JUNE);
+        ValueAssertions.assertValueEquals(Month.from(LocalDate.of(2011, 6, 6)), Month.JUNE);
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_CalendricalObject_invalid_noDerive() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Month.from(LocalTime.of(12, 30));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_CalendricalObject_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Month.from((TemporalAccessor) null);
         });
     }
@@ -165,37 +166,37 @@ public class TCKMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_isSupported_TemporalField() {
-        assertEquals(Month.AUGUST.isSupported((TemporalField) null), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.NANO_OF_SECOND), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.NANO_OF_DAY), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.MICRO_OF_SECOND), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.MICRO_OF_DAY), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.MILLI_OF_SECOND), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.MILLI_OF_DAY), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.SECOND_OF_MINUTE), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.SECOND_OF_DAY), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.MINUTE_OF_HOUR), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.MINUTE_OF_DAY), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.HOUR_OF_AMPM), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.CLOCK_HOUR_OF_AMPM), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.HOUR_OF_DAY), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.CLOCK_HOUR_OF_DAY), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.AMPM_OF_DAY), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.DAY_OF_WEEK), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_YEAR), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.DAY_OF_MONTH), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.DAY_OF_YEAR), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.EPOCH_DAY), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.ALIGNED_WEEK_OF_MONTH), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.ALIGNED_WEEK_OF_YEAR), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.MONTH_OF_YEAR), true);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.PROLEPTIC_MONTH), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.YEAR), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.YEAR_OF_ERA), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.ERA), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.INSTANT_SECONDS), false);
-        assertEquals(Month.AUGUST.isSupported(ChronoField.OFFSET_SECONDS), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported((TemporalField) null), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.NANO_OF_SECOND), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.NANO_OF_DAY), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.MICRO_OF_SECOND), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.MICRO_OF_DAY), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.MILLI_OF_SECOND), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.MILLI_OF_DAY), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.SECOND_OF_MINUTE), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.SECOND_OF_DAY), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.MINUTE_OF_HOUR), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.MINUTE_OF_DAY), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.HOUR_OF_AMPM), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.CLOCK_HOUR_OF_AMPM), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.HOUR_OF_DAY), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.CLOCK_HOUR_OF_DAY), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.AMPM_OF_DAY), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.DAY_OF_WEEK), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_YEAR), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.DAY_OF_MONTH), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.DAY_OF_YEAR), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.EPOCH_DAY), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.ALIGNED_WEEK_OF_MONTH), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.ALIGNED_WEEK_OF_YEAR), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.MONTH_OF_YEAR), true);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.PROLEPTIC_MONTH), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.YEAR), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.YEAR_OF_ERA), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.ERA), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.INSTANT_SECONDS), false);
+        ValueAssertions.assertValueEquals(Month.AUGUST.isSupported(ChronoField.OFFSET_SECONDS), false);
     }
 
     //-----------------------------------------------------------------------
@@ -203,12 +204,12 @@ public class TCKMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_get_TemporalField() {
-        assertEquals(Month.JULY.get(ChronoField.MONTH_OF_YEAR), 7);
+        ValueAssertions.assertValueEquals(Month.JULY.get(ChronoField.MONTH_OF_YEAR), 7);
     }
 
     @org.junit.jupiter.api.Test
     public void test_getLong_TemporalField() {
-        assertEquals(Month.JULY.getLong(ChronoField.MONTH_OF_YEAR), 7);
+        ValueAssertions.assertValueEquals(Month.JULY.getLong(ChronoField.MONTH_OF_YEAR), 7);
     }
 
     //-----------------------------------------------------------------------
@@ -230,18 +231,18 @@ public class TCKMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_query")
     public <T> void test_query(TemporalAccessor temporal, TemporalQuery<T> query, T expected) {
-        assertEquals(temporal.query(query), expected);
+        ValueAssertions.assertValueEquals(temporal.query(query), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_query")
     public <T> void test_queryFrom(TemporalAccessor temporal, TemporalQuery<T> query, T expected) {
-        assertEquals(query.queryFrom(temporal), expected);
+        ValueAssertions.assertValueEquals(query.queryFrom(temporal), expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_query_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Month.JUNE.query(null);
         });
     }
@@ -251,19 +252,19 @@ public class TCKMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_getText() {
-        assertEquals(Month.JANUARY.getDisplayName(TextStyle.SHORT, Locale.US), "Jan");
+        ValueAssertions.assertValueEquals(Month.JANUARY.getDisplayName(TextStyle.SHORT, Locale.US), "Jan");
     }
 
     @org.junit.jupiter.api.Test
     public void test_getText_nullStyle() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Month.JANUARY.getDisplayName(null, Locale.US);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_getText_nullLocale() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Month.JANUARY.getDisplayName(TextStyle.FULL, null);
         });
     }
@@ -333,7 +334,7 @@ public class TCKMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_plus")
     public void test_plus_long(int base, long amount, int expected) {
-        assertEquals(Month.of(base).plus(amount), Month.of(expected));
+        ValueAssertions.assertValueEquals(Month.of(base).plus(amount), Month.of(expected));
     }
 
     //-----------------------------------------------------------------------
@@ -375,7 +376,7 @@ public class TCKMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_minus")
     public void test_minus_long(int base, long amount, int expected) {
-        assertEquals(Month.of(base).minus(amount), Month.of(expected));
+        ValueAssertions.assertValueEquals(Month.of(base).minus(amount), Month.of(expected));
     }
 
     //-----------------------------------------------------------------------
@@ -383,34 +384,34 @@ public class TCKMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_length_boolean_notLeapYear() {
-        assertEquals(Month.JANUARY.length(false), 31);
-        assertEquals(Month.FEBRUARY.length(false), 28);
-        assertEquals(Month.MARCH.length(false), 31);
-        assertEquals(Month.APRIL.length(false), 30);
-        assertEquals(Month.MAY.length(false), 31);
-        assertEquals(Month.JUNE.length(false), 30);
-        assertEquals(Month.JULY.length(false), 31);
-        assertEquals(Month.AUGUST.length(false), 31);
-        assertEquals(Month.SEPTEMBER.length(false), 30);
-        assertEquals(Month.OCTOBER.length(false), 31);
-        assertEquals(Month.NOVEMBER.length(false), 30);
-        assertEquals(Month.DECEMBER.length(false), 31);
+        ValueAssertions.assertValueEquals(Month.JANUARY.length(false), 31);
+        ValueAssertions.assertValueEquals(Month.FEBRUARY.length(false), 28);
+        ValueAssertions.assertValueEquals(Month.MARCH.length(false), 31);
+        ValueAssertions.assertValueEquals(Month.APRIL.length(false), 30);
+        ValueAssertions.assertValueEquals(Month.MAY.length(false), 31);
+        ValueAssertions.assertValueEquals(Month.JUNE.length(false), 30);
+        ValueAssertions.assertValueEquals(Month.JULY.length(false), 31);
+        ValueAssertions.assertValueEquals(Month.AUGUST.length(false), 31);
+        ValueAssertions.assertValueEquals(Month.SEPTEMBER.length(false), 30);
+        ValueAssertions.assertValueEquals(Month.OCTOBER.length(false), 31);
+        ValueAssertions.assertValueEquals(Month.NOVEMBER.length(false), 30);
+        ValueAssertions.assertValueEquals(Month.DECEMBER.length(false), 31);
     }
 
     @org.junit.jupiter.api.Test
     public void test_length_boolean_leapYear() {
-        assertEquals(Month.JANUARY.length(true), 31);
-        assertEquals(Month.FEBRUARY.length(true), 29);
-        assertEquals(Month.MARCH.length(true), 31);
-        assertEquals(Month.APRIL.length(true), 30);
-        assertEquals(Month.MAY.length(true), 31);
-        assertEquals(Month.JUNE.length(true), 30);
-        assertEquals(Month.JULY.length(true), 31);
-        assertEquals(Month.AUGUST.length(true), 31);
-        assertEquals(Month.SEPTEMBER.length(true), 30);
-        assertEquals(Month.OCTOBER.length(true), 31);
-        assertEquals(Month.NOVEMBER.length(true), 30);
-        assertEquals(Month.DECEMBER.length(true), 31);
+        ValueAssertions.assertValueEquals(Month.JANUARY.length(true), 31);
+        ValueAssertions.assertValueEquals(Month.FEBRUARY.length(true), 29);
+        ValueAssertions.assertValueEquals(Month.MARCH.length(true), 31);
+        ValueAssertions.assertValueEquals(Month.APRIL.length(true), 30);
+        ValueAssertions.assertValueEquals(Month.MAY.length(true), 31);
+        ValueAssertions.assertValueEquals(Month.JUNE.length(true), 30);
+        ValueAssertions.assertValueEquals(Month.JULY.length(true), 31);
+        ValueAssertions.assertValueEquals(Month.AUGUST.length(true), 31);
+        ValueAssertions.assertValueEquals(Month.SEPTEMBER.length(true), 30);
+        ValueAssertions.assertValueEquals(Month.OCTOBER.length(true), 31);
+        ValueAssertions.assertValueEquals(Month.NOVEMBER.length(true), 30);
+        ValueAssertions.assertValueEquals(Month.DECEMBER.length(true), 31);
     }
 
     //-----------------------------------------------------------------------
@@ -418,18 +419,18 @@ public class TCKMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_minLength() {
-        assertEquals(Month.JANUARY.minLength(), 31);
-        assertEquals(Month.FEBRUARY.minLength(), 28);
-        assertEquals(Month.MARCH.minLength(), 31);
-        assertEquals(Month.APRIL.minLength(), 30);
-        assertEquals(Month.MAY.minLength(), 31);
-        assertEquals(Month.JUNE.minLength(), 30);
-        assertEquals(Month.JULY.minLength(), 31);
-        assertEquals(Month.AUGUST.minLength(), 31);
-        assertEquals(Month.SEPTEMBER.minLength(), 30);
-        assertEquals(Month.OCTOBER.minLength(), 31);
-        assertEquals(Month.NOVEMBER.minLength(), 30);
-        assertEquals(Month.DECEMBER.minLength(), 31);
+        ValueAssertions.assertValueEquals(Month.JANUARY.minLength(), 31);
+        ValueAssertions.assertValueEquals(Month.FEBRUARY.minLength(), 28);
+        ValueAssertions.assertValueEquals(Month.MARCH.minLength(), 31);
+        ValueAssertions.assertValueEquals(Month.APRIL.minLength(), 30);
+        ValueAssertions.assertValueEquals(Month.MAY.minLength(), 31);
+        ValueAssertions.assertValueEquals(Month.JUNE.minLength(), 30);
+        ValueAssertions.assertValueEquals(Month.JULY.minLength(), 31);
+        ValueAssertions.assertValueEquals(Month.AUGUST.minLength(), 31);
+        ValueAssertions.assertValueEquals(Month.SEPTEMBER.minLength(), 30);
+        ValueAssertions.assertValueEquals(Month.OCTOBER.minLength(), 31);
+        ValueAssertions.assertValueEquals(Month.NOVEMBER.minLength(), 30);
+        ValueAssertions.assertValueEquals(Month.DECEMBER.minLength(), 31);
     }
 
     //-----------------------------------------------------------------------
@@ -437,18 +438,18 @@ public class TCKMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_maxLength() {
-        assertEquals(Month.JANUARY.maxLength(), 31);
-        assertEquals(Month.FEBRUARY.maxLength(), 29);
-        assertEquals(Month.MARCH.maxLength(), 31);
-        assertEquals(Month.APRIL.maxLength(), 30);
-        assertEquals(Month.MAY.maxLength(), 31);
-        assertEquals(Month.JUNE.maxLength(), 30);
-        assertEquals(Month.JULY.maxLength(), 31);
-        assertEquals(Month.AUGUST.maxLength(), 31);
-        assertEquals(Month.SEPTEMBER.maxLength(), 30);
-        assertEquals(Month.OCTOBER.maxLength(), 31);
-        assertEquals(Month.NOVEMBER.maxLength(), 30);
-        assertEquals(Month.DECEMBER.maxLength(), 31);
+        ValueAssertions.assertValueEquals(Month.JANUARY.maxLength(), 31);
+        ValueAssertions.assertValueEquals(Month.FEBRUARY.maxLength(), 29);
+        ValueAssertions.assertValueEquals(Month.MARCH.maxLength(), 31);
+        ValueAssertions.assertValueEquals(Month.APRIL.maxLength(), 30);
+        ValueAssertions.assertValueEquals(Month.MAY.maxLength(), 31);
+        ValueAssertions.assertValueEquals(Month.JUNE.maxLength(), 30);
+        ValueAssertions.assertValueEquals(Month.JULY.maxLength(), 31);
+        ValueAssertions.assertValueEquals(Month.AUGUST.maxLength(), 31);
+        ValueAssertions.assertValueEquals(Month.SEPTEMBER.maxLength(), 30);
+        ValueAssertions.assertValueEquals(Month.OCTOBER.maxLength(), 31);
+        ValueAssertions.assertValueEquals(Month.NOVEMBER.maxLength(), 30);
+        ValueAssertions.assertValueEquals(Month.DECEMBER.maxLength(), 31);
     }
 
     //-----------------------------------------------------------------------
@@ -456,34 +457,34 @@ public class TCKMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_firstDayOfYear_notLeapYear() {
-        assertEquals(Month.JANUARY.firstDayOfYear(false), 1);
-        assertEquals(Month.FEBRUARY.firstDayOfYear(false), 1 + 31);
-        assertEquals(Month.MARCH.firstDayOfYear(false), 1 + 31 + 28);
-        assertEquals(Month.APRIL.firstDayOfYear(false), 1 + 31 + 28 + 31);
-        assertEquals(Month.MAY.firstDayOfYear(false), 1 + 31 + 28 + 31 + 30);
-        assertEquals(Month.JUNE.firstDayOfYear(false), 1 + 31 + 28 + 31 + 30 + 31);
-        assertEquals(Month.JULY.firstDayOfYear(false), 1 + 31 + 28 + 31 + 30 + 31 + 30);
-        assertEquals(Month.AUGUST.firstDayOfYear(false), 1 + 31 + 28 + 31 + 30 + 31 + 30 + 31);
-        assertEquals(Month.SEPTEMBER.firstDayOfYear(false), 1 + 31 + 28 + 31 + 30 + 31 + 30 + 31 + 31);
-        assertEquals(Month.OCTOBER.firstDayOfYear(false), 1 + 31 + 28 + 31 + 30 + 31 + 30 + 31 + 31 + 30);
-        assertEquals(Month.NOVEMBER.firstDayOfYear(false), 1 + 31 + 28 + 31 + 30 + 31 + 30 + 31 + 31 + 30 + 31);
-        assertEquals(Month.DECEMBER.firstDayOfYear(false), 1 + 31 + 28 + 31 + 30 + 31 + 30 + 31 + 31 + 30 + 31 + 30);
+        ValueAssertions.assertValueEquals(Month.JANUARY.firstDayOfYear(false), 1);
+        ValueAssertions.assertValueEquals(Month.FEBRUARY.firstDayOfYear(false), 1 + 31);
+        ValueAssertions.assertValueEquals(Month.MARCH.firstDayOfYear(false), 1 + 31 + 28);
+        ValueAssertions.assertValueEquals(Month.APRIL.firstDayOfYear(false), 1 + 31 + 28 + 31);
+        ValueAssertions.assertValueEquals(Month.MAY.firstDayOfYear(false), 1 + 31 + 28 + 31 + 30);
+        ValueAssertions.assertValueEquals(Month.JUNE.firstDayOfYear(false), 1 + 31 + 28 + 31 + 30 + 31);
+        ValueAssertions.assertValueEquals(Month.JULY.firstDayOfYear(false), 1 + 31 + 28 + 31 + 30 + 31 + 30);
+        ValueAssertions.assertValueEquals(Month.AUGUST.firstDayOfYear(false), 1 + 31 + 28 + 31 + 30 + 31 + 30 + 31);
+        ValueAssertions.assertValueEquals(Month.SEPTEMBER.firstDayOfYear(false), 1 + 31 + 28 + 31 + 30 + 31 + 30 + 31 + 31);
+        ValueAssertions.assertValueEquals(Month.OCTOBER.firstDayOfYear(false), 1 + 31 + 28 + 31 + 30 + 31 + 30 + 31 + 31 + 30);
+        ValueAssertions.assertValueEquals(Month.NOVEMBER.firstDayOfYear(false), 1 + 31 + 28 + 31 + 30 + 31 + 30 + 31 + 31 + 30 + 31);
+        ValueAssertions.assertValueEquals(Month.DECEMBER.firstDayOfYear(false), 1 + 31 + 28 + 31 + 30 + 31 + 30 + 31 + 31 + 30 + 31 + 30);
     }
 
     @org.junit.jupiter.api.Test
     public void test_firstDayOfYear_leapYear() {
-        assertEquals(Month.JANUARY.firstDayOfYear(true), 1);
-        assertEquals(Month.FEBRUARY.firstDayOfYear(true), 1 + 31);
-        assertEquals(Month.MARCH.firstDayOfYear(true), 1 + 31 + 29);
-        assertEquals(Month.APRIL.firstDayOfYear(true), 1 + 31 + 29 + 31);
-        assertEquals(Month.MAY.firstDayOfYear(true), 1 + 31 + 29 + 31 + 30);
-        assertEquals(Month.JUNE.firstDayOfYear(true), 1 + 31 + 29 + 31 + 30 + 31);
-        assertEquals(Month.JULY.firstDayOfYear(true), 1 + 31 + 29 + 31 + 30 + 31 + 30);
-        assertEquals(Month.AUGUST.firstDayOfYear(true), 1 + 31 + 29 + 31 + 30 + 31 + 30 + 31);
-        assertEquals(Month.SEPTEMBER.firstDayOfYear(true), 1 + 31 + 29 + 31 + 30 + 31 + 30 + 31 + 31);
-        assertEquals(Month.OCTOBER.firstDayOfYear(true), 1 + 31 + 29 + 31 + 30 + 31 + 30 + 31 + 31 + 30);
-        assertEquals(Month.NOVEMBER.firstDayOfYear(true), 1 + 31 + 29 + 31 + 30 + 31 + 30 + 31 + 31 + 30 + 31);
-        assertEquals(Month.DECEMBER.firstDayOfYear(true), 1 + 31 + 29 + 31 + 30 + 31 + 30 + 31 + 31 + 30 + 31 + 30);
+        ValueAssertions.assertValueEquals(Month.JANUARY.firstDayOfYear(true), 1);
+        ValueAssertions.assertValueEquals(Month.FEBRUARY.firstDayOfYear(true), 1 + 31);
+        ValueAssertions.assertValueEquals(Month.MARCH.firstDayOfYear(true), 1 + 31 + 29);
+        ValueAssertions.assertValueEquals(Month.APRIL.firstDayOfYear(true), 1 + 31 + 29 + 31);
+        ValueAssertions.assertValueEquals(Month.MAY.firstDayOfYear(true), 1 + 31 + 29 + 31 + 30);
+        ValueAssertions.assertValueEquals(Month.JUNE.firstDayOfYear(true), 1 + 31 + 29 + 31 + 30 + 31);
+        ValueAssertions.assertValueEquals(Month.JULY.firstDayOfYear(true), 1 + 31 + 29 + 31 + 30 + 31 + 30);
+        ValueAssertions.assertValueEquals(Month.AUGUST.firstDayOfYear(true), 1 + 31 + 29 + 31 + 30 + 31 + 30 + 31);
+        ValueAssertions.assertValueEquals(Month.SEPTEMBER.firstDayOfYear(true), 1 + 31 + 29 + 31 + 30 + 31 + 30 + 31 + 31);
+        ValueAssertions.assertValueEquals(Month.OCTOBER.firstDayOfYear(true), 1 + 31 + 29 + 31 + 30 + 31 + 30 + 31 + 31 + 30);
+        ValueAssertions.assertValueEquals(Month.NOVEMBER.firstDayOfYear(true), 1 + 31 + 29 + 31 + 30 + 31 + 30 + 31 + 31 + 30 + 31);
+        ValueAssertions.assertValueEquals(Month.DECEMBER.firstDayOfYear(true), 1 + 31 + 29 + 31 + 30 + 31 + 30 + 31 + 31 + 30 + 31 + 30);
     }
 
     //-----------------------------------------------------------------------
@@ -491,18 +492,18 @@ public class TCKMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_firstMonthOfQuarter() {
-        assertEquals(Month.JANUARY.firstMonthOfQuarter(), Month.JANUARY);
-        assertEquals(Month.FEBRUARY.firstMonthOfQuarter(), Month.JANUARY);
-        assertEquals(Month.MARCH.firstMonthOfQuarter(), Month.JANUARY);
-        assertEquals(Month.APRIL.firstMonthOfQuarter(), Month.APRIL);
-        assertEquals(Month.MAY.firstMonthOfQuarter(), Month.APRIL);
-        assertEquals(Month.JUNE.firstMonthOfQuarter(), Month.APRIL);
-        assertEquals(Month.JULY.firstMonthOfQuarter(), Month.JULY);
-        assertEquals(Month.AUGUST.firstMonthOfQuarter(), Month.JULY);
-        assertEquals(Month.SEPTEMBER.firstMonthOfQuarter(), Month.JULY);
-        assertEquals(Month.OCTOBER.firstMonthOfQuarter(), Month.OCTOBER);
-        assertEquals(Month.NOVEMBER.firstMonthOfQuarter(), Month.OCTOBER);
-        assertEquals(Month.DECEMBER.firstMonthOfQuarter(), Month.OCTOBER);
+        ValueAssertions.assertValueEquals(Month.JANUARY.firstMonthOfQuarter(), Month.JANUARY);
+        ValueAssertions.assertValueEquals(Month.FEBRUARY.firstMonthOfQuarter(), Month.JANUARY);
+        ValueAssertions.assertValueEquals(Month.MARCH.firstMonthOfQuarter(), Month.JANUARY);
+        ValueAssertions.assertValueEquals(Month.APRIL.firstMonthOfQuarter(), Month.APRIL);
+        ValueAssertions.assertValueEquals(Month.MAY.firstMonthOfQuarter(), Month.APRIL);
+        ValueAssertions.assertValueEquals(Month.JUNE.firstMonthOfQuarter(), Month.APRIL);
+        ValueAssertions.assertValueEquals(Month.JULY.firstMonthOfQuarter(), Month.JULY);
+        ValueAssertions.assertValueEquals(Month.AUGUST.firstMonthOfQuarter(), Month.JULY);
+        ValueAssertions.assertValueEquals(Month.SEPTEMBER.firstMonthOfQuarter(), Month.JULY);
+        ValueAssertions.assertValueEquals(Month.OCTOBER.firstMonthOfQuarter(), Month.OCTOBER);
+        ValueAssertions.assertValueEquals(Month.NOVEMBER.firstMonthOfQuarter(), Month.OCTOBER);
+        ValueAssertions.assertValueEquals(Month.DECEMBER.firstMonthOfQuarter(), Month.OCTOBER);
     }
 
     //-----------------------------------------------------------------------
@@ -510,18 +511,18 @@ public class TCKMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_toString() {
-        assertEquals(Month.JANUARY.toString(), "JANUARY");
-        assertEquals(Month.FEBRUARY.toString(), "FEBRUARY");
-        assertEquals(Month.MARCH.toString(), "MARCH");
-        assertEquals(Month.APRIL.toString(), "APRIL");
-        assertEquals(Month.MAY.toString(), "MAY");
-        assertEquals(Month.JUNE.toString(), "JUNE");
-        assertEquals(Month.JULY.toString(), "JULY");
-        assertEquals(Month.AUGUST.toString(), "AUGUST");
-        assertEquals(Month.SEPTEMBER.toString(), "SEPTEMBER");
-        assertEquals(Month.OCTOBER.toString(), "OCTOBER");
-        assertEquals(Month.NOVEMBER.toString(), "NOVEMBER");
-        assertEquals(Month.DECEMBER.toString(), "DECEMBER");
+        ValueAssertions.assertValueEquals(Month.JANUARY.toString(), "JANUARY");
+        ValueAssertions.assertValueEquals(Month.FEBRUARY.toString(), "FEBRUARY");
+        ValueAssertions.assertValueEquals(Month.MARCH.toString(), "MARCH");
+        ValueAssertions.assertValueEquals(Month.APRIL.toString(), "APRIL");
+        ValueAssertions.assertValueEquals(Month.MAY.toString(), "MAY");
+        ValueAssertions.assertValueEquals(Month.JUNE.toString(), "JUNE");
+        ValueAssertions.assertValueEquals(Month.JULY.toString(), "JULY");
+        ValueAssertions.assertValueEquals(Month.AUGUST.toString(), "AUGUST");
+        ValueAssertions.assertValueEquals(Month.SEPTEMBER.toString(), "SEPTEMBER");
+        ValueAssertions.assertValueEquals(Month.OCTOBER.toString(), "OCTOBER");
+        ValueAssertions.assertValueEquals(Month.NOVEMBER.toString(), "NOVEMBER");
+        ValueAssertions.assertValueEquals(Month.DECEMBER.toString(), "DECEMBER");
     }
 
     //-----------------------------------------------------------------------
@@ -529,8 +530,8 @@ public class TCKMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_enum() {
-        assertEquals(Month.valueOf("JANUARY"), Month.JANUARY);
-        assertEquals(Month.values()[0], Month.JANUARY);
+        ValueAssertions.assertValueEquals(Month.valueOf("JANUARY"), Month.JANUARY);
+        ValueAssertions.assertValueEquals(Month.values()[0], Month.JANUARY);
     }
 
 }

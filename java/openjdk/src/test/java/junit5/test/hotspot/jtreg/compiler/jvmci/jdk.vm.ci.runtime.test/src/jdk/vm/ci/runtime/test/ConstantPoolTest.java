@@ -37,12 +37,13 @@
  */
 package jdk.vm.ci.runtime.test;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodHandles.Lookup;
 import java.lang.invoke.MethodType;
 
-import org.testng.Assert;
 
 
 import jdk.vm.ci.meta.JavaConstant;
@@ -114,13 +115,13 @@ public class ConstantPoolTest {
         for (ResolvedJavaMethod m : type.getDeclaredMethods()) {
             if (m.getName().startsWith("clone")) {
                 byte[] bytecode = m.getCode();
-                Assert.assertNotNull(bytecode, m.toString());
-                Assert.assertEquals(5, bytecode.length, m.toString());
-                Assert.assertEquals(ALOAD_0, beU1(bytecode, 0), m.toString());
-                Assert.assertEquals(INVOKEVIRTUAL, beU1(bytecode, 1), m.toString());
+                Assertions.assertNotNull(bytecode, m.toString());
+                ValueAssertions.assertValueEquals(5, bytecode.length, m.toString());
+                ValueAssertions.assertValueEquals(ALOAD_0, beU1(bytecode, 0), m.toString());
+                ValueAssertions.assertValueEquals(INVOKEVIRTUAL, beU1(bytecode, 1), m.toString());
                 int cpi = beU2(bytecode, 2);
                 JavaMethod callee = m.getConstantPool().lookupMethod(cpi, INVOKEVIRTUAL);
-                Assert.assertTrue(callee instanceof ResolvedJavaMethod, callee.toString());
+                Assertions.assertTrue(callee instanceof ResolvedJavaMethod, callee.toString());
             }
         }
     }
@@ -138,18 +139,18 @@ public class ConstantPoolTest {
         String methodName = "getStaticField";
         Signature methodSig = metaAccess.parseMethodDescriptor("()I");
         ResolvedJavaMethod m = type.findMethod(methodName, methodSig);
-        Assert.assertNotNull(m);
+        Assertions.assertNotNull(m);
 
         // Expected:
         // 0: getstatic "someStaticField":"I";
         // 3: ireturn;
         byte[] bytecode = m.getCode();
-        Assert.assertNotNull(bytecode);
-        Assert.assertEquals(4, bytecode.length);
-        Assert.assertEquals(GETSTATIC, beU1(bytecode, 0));
+        Assertions.assertNotNull(bytecode);
+        ValueAssertions.assertValueEquals(4, bytecode.length);
+        ValueAssertions.assertValueEquals(GETSTATIC, beU1(bytecode, 0));
         int rawIndex = beU2(bytecode, 1);
         JavaField field =  m.getConstantPool().lookupField(rawIndex, m, GETSTATIC);
-        Assert.assertEquals("someStaticField", field.getName(), "Wrong field name; rawIndex = " + rawIndex + ";");
+        ValueAssertions.assertValueEquals("someStaticField", field.getName(), "Wrong field name; rawIndex = " + rawIndex + ";");
     }
 
     static String concatString1(String a, String b) {
@@ -194,24 +195,24 @@ public class ConstantPoolTest {
         ResolvedJavaType type = metaAccess.lookupJavaType(ConstantPoolTest.class);
         Signature methodSig = metaAccess.parseMethodDescriptor("(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;");
         ResolvedJavaMethod m = type.findMethod(methodName, methodSig);
-        Assert.assertNotNull(m);
+        Assertions.assertNotNull(m);
 
         // Expected:
         // aload_0;
         // aload_1;
         // invokedynamic ...StringConcatFactory.makeConcatWithConstants...
         byte[] bytecode = m.getCode();
-        Assert.assertNotNull(bytecode);
-        Assert.assertEquals(8, bytecode.length);
-        Assert.assertEquals(ALOAD_0, beU1(bytecode, 0));
-        Assert.assertEquals(ALOAD_1, beU1(bytecode, 1));
-        Assert.assertEquals(INVOKEDYNAMIC, beU1(bytecode, 2));
+        Assertions.assertNotNull(bytecode);
+        ValueAssertions.assertValueEquals(8, bytecode.length);
+        ValueAssertions.assertValueEquals(ALOAD_0, beU1(bytecode, 0));
+        ValueAssertions.assertValueEquals(ALOAD_1, beU1(bytecode, 1));
+        ValueAssertions.assertValueEquals(INVOKEDYNAMIC, beU1(bytecode, 2));
 
         // Note: internally HotSpot stores the indy index as a native int32, but m.getCode() byte-swaps all such
         // indices so they appear to be big-endian.
         int rawIndex = beS4(bytecode, 3);
         JavaConstant constant = m.getConstantPool().lookupAppendix(rawIndex, INVOKEDYNAMIC);
-        Assert.assertTrue(constant.toString().startsWith("Object["), "wrong appendix: " + constant);
+        Assertions.assertTrue(constant.toString().startsWith("Object["), "wrong appendix: " + constant);
     }
 
     private void lookupAppendixTest_virtual() throws Exception {
@@ -219,24 +220,24 @@ public class ConstantPoolTest {
         ResolvedJavaType type = metaAccess.lookupJavaType(ConstantPoolTest.class);
         Signature methodSig = metaAccess.parseMethodDescriptor("(Ljava/lang/invoke/MethodHandle;)V");
         ResolvedJavaMethod m = type.findMethod("invokeHandle", methodSig);
-        Assert.assertNotNull(m);
+        Assertions.assertNotNull(m);
 
         // Expected
         // aload_0
         // iconst_0
         // invokevirtual #rawIndex // Method java/lang/invoke/MethodHandle.invokeExact:(I)V
         byte[] bytecode = m.getCode();
-        Assert.assertNotNull(bytecode);
-        Assert.assertEquals(6, bytecode.length);
-        Assert.assertEquals(ALOAD_0, beU1(bytecode, 0));
-        Assert.assertEquals(ICONST_0, beU1(bytecode, 1));
-        Assert.assertEquals(INVOKEVIRTUAL, beU1(bytecode, 2));
+        Assertions.assertNotNull(bytecode);
+        ValueAssertions.assertValueEquals(6, bytecode.length);
+        ValueAssertions.assertValueEquals(ALOAD_0, beU1(bytecode, 0));
+        ValueAssertions.assertValueEquals(ICONST_0, beU1(bytecode, 1));
+        ValueAssertions.assertValueEquals(INVOKEVIRTUAL, beU1(bytecode, 2));
 
         int rawIndex = beU2(bytecode, 3);
         //System.out.println("rawIndex = " + rawIndex);
         JavaConstant constant = m.getConstantPool().lookupAppendix(rawIndex, INVOKEVIRTUAL);
         //System.out.println("constant = " + constant);
-        Assert.assertTrue(constant.toString().startsWith("Object["), "wrong appendix: " + constant);
+        Assertions.assertTrue(constant.toString().startsWith("Object["), "wrong appendix: " + constant);
     }
 
     static void invokeVirtual(Object o) {
@@ -251,18 +252,18 @@ public class ConstantPoolTest {
         ResolvedJavaType type = metaAccess.lookupJavaType(ConstantPoolTest.class);
         Signature methodSig = metaAccess.parseMethodDescriptor("(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;");
         ResolvedJavaMethod m = type.findMethod("concatString1", methodSig);
-        Assert.assertNotNull(m);
+        Assertions.assertNotNull(m);
 
         // Expected:
         // aload_0;
         // aload_1;
         // invokedynamic ...StringConcatFactory.makeConcatWithConstants...
         byte[] bytecode = m.getCode();
-        Assert.assertNotNull(bytecode);
-        Assert.assertEquals(8, bytecode.length);
-        Assert.assertEquals(ALOAD_0, beU1(bytecode, 0));
-        Assert.assertEquals(ALOAD_1, beU1(bytecode, 1));
-        Assert.assertEquals(INVOKEDYNAMIC, beU1(bytecode, 2));
+        Assertions.assertNotNull(bytecode);
+        ValueAssertions.assertValueEquals(8, bytecode.length);
+        ValueAssertions.assertValueEquals(ALOAD_0, beU1(bytecode, 0));
+        ValueAssertions.assertValueEquals(ALOAD_1, beU1(bytecode, 1));
+        ValueAssertions.assertValueEquals(INVOKEDYNAMIC, beU1(bytecode, 2));
 
         // Note: internally HotSpot stores the indy index as a native int32, but m.getCode() byte-swaps all such
         // indices so they appear to be big-endian.
@@ -270,7 +271,7 @@ public class ConstantPoolTest {
         System.out.println("rawIndex = " + rawIndex);
         JavaMethod callee = m.getConstantPool().lookupMethod(rawIndex, INVOKEDYNAMIC, /*caller=*/m);
         System.out.println("callee = " + callee);
-        Assert.assertTrue(callee.toString().equals("HotSpotMethod<Invokers$Holder.linkToTargetMethod(Object, Object, Object)>"),
+        Assertions.assertTrue(callee.toString().equals("HotSpotMethod<Invokers$Holder.linkToTargetMethod(Object, Object, Object)>"),
                           "wrong method: " + callee);
     }
 
@@ -280,18 +281,18 @@ public class ConstantPoolTest {
         ResolvedJavaType type = metaAccess.lookupJavaType(ConstantPoolTest.class);
         Signature methodSig = metaAccess.parseMethodDescriptor("(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;");
         ResolvedJavaMethod m = type.findMethod("concatString3_never_call", methodSig);
-        Assert.assertNotNull(m);
+        Assertions.assertNotNull(m);
 
         // Expected:
         // aload_0;
         // aload_1;
         // invokedynamic ...StringConcatFactory.makeConcatWithConstants...
         byte[] bytecode = m.getCode();
-        Assert.assertNotNull(bytecode);
-        Assert.assertEquals(8, bytecode.length);
-        Assert.assertEquals(ALOAD_0, beU1(bytecode, 0));
-        Assert.assertEquals(ALOAD_1, beU1(bytecode, 1));
-        Assert.assertEquals(INVOKEDYNAMIC, beU1(bytecode, 2));
+        Assertions.assertNotNull(bytecode);
+        ValueAssertions.assertValueEquals(8, bytecode.length);
+        ValueAssertions.assertValueEquals(ALOAD_0, beU1(bytecode, 0));
+        ValueAssertions.assertValueEquals(ALOAD_1, beU1(bytecode, 1));
+        ValueAssertions.assertValueEquals(INVOKEDYNAMIC, beU1(bytecode, 2));
 
         // Note: internally HotSpot stores the indy index as a native int32, but m.getCode() byte-swaps all such
         // indices so they appear to be big-endian.
@@ -299,7 +300,7 @@ public class ConstantPoolTest {
         System.out.println("rawIndex = " + rawIndex);
         JavaMethod callee = m.getConstantPool().lookupMethod(rawIndex, INVOKEDYNAMIC, /*caller=*/m);
         System.out.println("callee = " + callee);
-        Assert.assertTrue(callee.toString().startsWith("jdk.vm.ci.meta.UnresolvedJavaMethod"),
+        Assertions.assertTrue(callee.toString().startsWith("jdk.vm.ci.meta.UnresolvedJavaMethod"),
                           "wrong method: " + callee);
     }
 
@@ -309,20 +310,20 @@ public class ConstantPoolTest {
         ResolvedJavaType type = metaAccess.lookupJavaType(ConstantPoolTest.class);
         Signature methodSig = metaAccess.parseMethodDescriptor("(Ljava/lang/Object;)V");
         ResolvedJavaMethod m = type.findMethod("invokeVirtual", methodSig);
-        Assert.assertNotNull(m);
+        Assertions.assertNotNull(m);
 
         // Expected
         // 0: aload_0
         // 1: invokevirtual #rawIndex // Method Method java/lang/Object.hashCode:()I
         byte[] bytecode = m.getCode();
-        Assert.assertNotNull(bytecode);
-        Assert.assertEquals(ALOAD_0, beU1(bytecode, 0));
-        Assert.assertEquals(INVOKEVIRTUAL, beU1(bytecode, 1));
+        Assertions.assertNotNull(bytecode);
+        ValueAssertions.assertValueEquals(ALOAD_0, beU1(bytecode, 0));
+        ValueAssertions.assertValueEquals(INVOKEVIRTUAL, beU1(bytecode, 1));
         int rawIndex = beU2(bytecode, 2);
         System.out.println("rawIndex = " + rawIndex);
         JavaMethod callee = m.getConstantPool().lookupMethod(rawIndex, INVOKEVIRTUAL, /*caller=*/m);
         System.out.println("callee = " + callee);
-        Assert.assertTrue(callee.toString().equals("HotSpotMethod<Object.hashCode()>"),
+        Assertions.assertTrue(callee.toString().equals("HotSpotMethod<Object.hashCode()>"),
                           "wrong method: " + callee);
     }
 }

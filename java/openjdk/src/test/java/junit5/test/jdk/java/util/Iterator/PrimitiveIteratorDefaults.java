@@ -21,16 +21,15 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.util.PrimitiveIterator;
 import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
 
-import org.testng.Assert.ThrowingRunnable;
 
 
-import static org.testng.Assert.assertThrows;
 
 /**
  * @test
@@ -94,8 +93,8 @@ public class PrimitiveIteratorDefaults {
         assertThrowsNPE(() -> i.forEachRemaining((Consumer<Double>) null));
     }
 
-    private void assertThrowsNPE(ThrowingRunnable r) {
-        assertThrows(NullPointerException.class, r);
+    private void assertThrowsNPE(org.junit.jupiter.api.function.Executable r) {
+        Assertions.assertThrows(NullPointerException.class, r);
     }
 
 }

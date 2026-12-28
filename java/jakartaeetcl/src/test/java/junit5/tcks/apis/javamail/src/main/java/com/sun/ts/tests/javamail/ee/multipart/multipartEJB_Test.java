@@ -34,7 +34,6 @@ import org.jboss.shrinkwrap.api.spec.JavaArchive;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import com.sun.ts.lib.harness.Status;
 
 import tck.arquillian.porting.lib.spi.TestArchiveProcessor;
 import tck.arquillian.protocol.common.TargetVehicle;
@@ -102,11 +101,6 @@ public class multipartEJB_Test extends multipart_Test implements Serializable {
   // Harness requirements
 
   /* Run test in standalone mode */
-  public static void main(String[] args) {
-    multipartEJB_Test theTests = new multipartEJB_Test();
-    Status s = theTests.run(args, System.out, System.err);
-    s.exit();
-  }
 
   /*
    * @testName: testAddBodyPart1

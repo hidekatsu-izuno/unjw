@@ -59,6 +59,8 @@
  */
 package tck.java.time;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoUnit.DAYS;
 import static java.time.temporal.ChronoUnit.HALF_DAYS;
 import static java.time.temporal.ChronoUnit.HOURS;
@@ -70,9 +72,6 @@ import static java.time.temporal.ChronoUnit.NANOS;
 import static java.time.temporal.ChronoUnit.SECONDS;
 import static java.time.temporal.ChronoUnit.WEEKS;
 import static java.time.temporal.ChronoUnit.YEARS;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -112,8 +111,8 @@ public class TCKDuration extends AbstractTCKTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_zero() {
-        assertEquals(Duration.ZERO.getSeconds(), 0L);
-        assertEquals(Duration.ZERO.getNano(), 0);
+        ValueAssertions.assertValueEquals(Duration.ZERO.getSeconds(), 0L);
+        ValueAssertions.assertValueEquals(Duration.ZERO.getNano(), 0);
     }
 
     //-----------------------------------------------------------------------
@@ -123,8 +122,8 @@ public class TCKDuration extends AbstractTCKTest {
     public void factory_seconds_long() {
         for (long i = -2; i <= 2; i++) {
             Duration t = Duration.ofSeconds(i);
-            assertEquals(t.getSeconds(), i);
-            assertEquals(t.getNano(), 0);
+            ValueAssertions.assertValueEquals(t.getSeconds(), i);
+            ValueAssertions.assertValueEquals(t.getNano(), 0);
         }
     }
 
@@ -136,18 +135,18 @@ public class TCKDuration extends AbstractTCKTest {
         for (long i = -2; i <= 2; i++) {
             for (int j = 0; j < 10; j++) {
                 Duration t = Duration.ofSeconds(i, j);
-                assertEquals(t.getSeconds(), i);
-                assertEquals(t.getNano(), j);
+                ValueAssertions.assertValueEquals(t.getSeconds(), i);
+                ValueAssertions.assertValueEquals(t.getNano(), j);
             }
             for (int j = -10; j < 0; j++) {
                 Duration t = Duration.ofSeconds(i, j);
-                assertEquals(t.getSeconds(), i - 1);
-                assertEquals(t.getNano(), j + 1000000000);
+                ValueAssertions.assertValueEquals(t.getSeconds(), i - 1);
+                ValueAssertions.assertValueEquals(t.getNano(), j + 1000000000);
             }
             for (int j = 999999990; j < 1000000000; j++) {
                 Duration t = Duration.ofSeconds(i, j);
-                assertEquals(t.getSeconds(), i);
-                assertEquals(t.getNano(), j);
+                ValueAssertions.assertValueEquals(t.getSeconds(), i);
+                ValueAssertions.assertValueEquals(t.getNano(), j);
             }
         }
     }
@@ -155,13 +154,13 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     public void factory_seconds_long_long_nanosNegativeAdjusted() {
         Duration test = Duration.ofSeconds(2L, -1);
-        assertEquals(test.getSeconds(), 1);
-        assertEquals(test.getNano(), 999999999);
+        ValueAssertions.assertValueEquals(test.getSeconds(), 1);
+        ValueAssertions.assertValueEquals(test.getNano(), 999999999);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_seconds_long_long_tooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration.ofSeconds(Long.MAX_VALUE, 1000000000);
         });
     }
@@ -190,8 +189,8 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_factory_millis_long")
     public void factory_millis_long(long millis, long expectedSeconds, int expectedNanoOfSecond) {
         Duration test = Duration.ofMillis(millis);
-        assertEquals(test.getSeconds(), expectedSeconds);
-        assertEquals(test.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(test.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(test.getNano(), expectedNanoOfSecond);
     }
 
     //-----------------------------------------------------------------------
@@ -200,36 +199,36 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     public void factory_nanos_nanos() {
         Duration test = Duration.ofNanos(1);
-        assertEquals(test.getSeconds(), 0);
-        assertEquals(test.getNano(), 1);
+        ValueAssertions.assertValueEquals(test.getSeconds(), 0);
+        ValueAssertions.assertValueEquals(test.getNano(), 1);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_nanos_nanosSecs() {
         Duration test = Duration.ofNanos(1000000002);
-        assertEquals(test.getSeconds(), 1);
-        assertEquals(test.getNano(), 2);
+        ValueAssertions.assertValueEquals(test.getSeconds(), 1);
+        ValueAssertions.assertValueEquals(test.getNano(), 2);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_nanos_negative() {
         Duration test = Duration.ofNanos(-2000000001);
-        assertEquals(test.getSeconds(), -3);
-        assertEquals(test.getNano(), 999999999);
+        ValueAssertions.assertValueEquals(test.getSeconds(), -3);
+        ValueAssertions.assertValueEquals(test.getNano(), 999999999);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_nanos_max() {
         Duration test = Duration.ofNanos(Long.MAX_VALUE);
-        assertEquals(test.getSeconds(), Long.MAX_VALUE / 1000000000);
-        assertEquals(test.getNano(), Long.MAX_VALUE % 1000000000);
+        ValueAssertions.assertValueEquals(test.getSeconds(), Long.MAX_VALUE / 1000000000);
+        ValueAssertions.assertValueEquals(test.getNano(), Long.MAX_VALUE % 1000000000);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_nanos_min() {
         Duration test = Duration.ofNanos(Long.MIN_VALUE);
-        assertEquals(test.getSeconds(), Long.MIN_VALUE / 1000000000 - 1);
-        assertEquals(test.getNano(), Long.MIN_VALUE % 1000000000 + 1000000000);
+        ValueAssertions.assertValueEquals(test.getSeconds(), Long.MIN_VALUE / 1000000000 - 1);
+        ValueAssertions.assertValueEquals(test.getNano(), Long.MIN_VALUE % 1000000000 + 1000000000);
     }
 
     //-----------------------------------------------------------------------
@@ -238,34 +237,34 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     public void factory_minutes() {
         Duration test = Duration.ofMinutes(2);
-        assertEquals(test.getSeconds(), 120);
-        assertEquals(test.getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getSeconds(), 120);
+        ValueAssertions.assertValueEquals(test.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_minutes_max() {
         Duration test = Duration.ofMinutes(Long.MAX_VALUE / 60);
-        assertEquals(test.getSeconds(), (Long.MAX_VALUE / 60) * 60);
-        assertEquals(test.getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getSeconds(), (Long.MAX_VALUE / 60) * 60);
+        ValueAssertions.assertValueEquals(test.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_minutes_min() {
         Duration test = Duration.ofMinutes(Long.MIN_VALUE / 60);
-        assertEquals(test.getSeconds(), (Long.MIN_VALUE / 60) * 60);
-        assertEquals(test.getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getSeconds(), (Long.MIN_VALUE / 60) * 60);
+        ValueAssertions.assertValueEquals(test.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_minutes_tooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration.ofMinutes(Long.MAX_VALUE / 60 + 1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_minutes_tooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration.ofMinutes(Long.MIN_VALUE / 60 - 1);
         });
     }
@@ -276,34 +275,34 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     public void factory_hours() {
         Duration test = Duration.ofHours(2);
-        assertEquals(test.getSeconds(), 2 * 3600);
-        assertEquals(test.getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getSeconds(), 2 * 3600);
+        ValueAssertions.assertValueEquals(test.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_hours_max() {
         Duration test = Duration.ofHours(Long.MAX_VALUE / 3600);
-        assertEquals(test.getSeconds(), (Long.MAX_VALUE / 3600) * 3600);
-        assertEquals(test.getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getSeconds(), (Long.MAX_VALUE / 3600) * 3600);
+        ValueAssertions.assertValueEquals(test.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_hours_min() {
         Duration test = Duration.ofHours(Long.MIN_VALUE / 3600);
-        assertEquals(test.getSeconds(), (Long.MIN_VALUE / 3600) * 3600);
-        assertEquals(test.getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getSeconds(), (Long.MIN_VALUE / 3600) * 3600);
+        ValueAssertions.assertValueEquals(test.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_hours_tooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration.ofHours(Long.MAX_VALUE / 3600 + 1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_hours_tooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration.ofHours(Long.MIN_VALUE / 3600 - 1);
         });
     }
@@ -314,34 +313,34 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     public void factory_days() {
         Duration test = Duration.ofDays(2);
-        assertEquals(test.getSeconds(), 2 * 86400);
-        assertEquals(test.getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getSeconds(), 2 * 86400);
+        ValueAssertions.assertValueEquals(test.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_days_max() {
         Duration test = Duration.ofDays(Long.MAX_VALUE / 86400);
-        assertEquals(test.getSeconds(), (Long.MAX_VALUE / 86400) * 86400);
-        assertEquals(test.getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getSeconds(), (Long.MAX_VALUE / 86400) * 86400);
+        ValueAssertions.assertValueEquals(test.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_days_min() {
         Duration test = Duration.ofDays(Long.MIN_VALUE / 86400);
-        assertEquals(test.getSeconds(), (Long.MIN_VALUE / 86400) * 86400);
-        assertEquals(test.getNano(), 0);
+        ValueAssertions.assertValueEquals(test.getSeconds(), (Long.MIN_VALUE / 86400) * 86400);
+        ValueAssertions.assertValueEquals(test.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_days_tooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration.ofDays(Long.MAX_VALUE / 86400 + 1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_days_tooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration.ofDays(Long.MIN_VALUE / 86400 - 1);
         });
     }
@@ -413,8 +412,8 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_factory_of_longTemporalUnit")
     public void factory_of_longTemporalUnit(long amount, TemporalUnit unit, long expectedSeconds, int expectedNanoOfSecond) {
         Duration t = Duration.of(amount, unit);
-        assertEquals(t.getSeconds(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     
@@ -432,21 +431,21 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_factory_of_longTemporalUnit_outOfRange")
     public void factory_of_longTemporalUnit_outOfRange(long amount, TemporalUnit unit) {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration.of(amount, unit);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_of_longTemporalUnit_estimatedUnit() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Duration.of(2, WEEKS);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_of_longTemporalUnit_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Duration.of(1, (TemporalUnit) null);
         });
     }
@@ -457,7 +456,7 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAmount_Duration() {
         TemporalAmount amount = Duration.ofHours(3);
-        assertEquals(Duration.from(amount), Duration.ofHours(3));
+        ValueAssertions.assertValueEquals(Duration.from(amount), Duration.ofHours(3));
     }
 
     @org.junit.jupiter.api.Test
@@ -488,13 +487,13 @@ public class TCKDuration extends AbstractTCKTest {
             }
         };
         Duration t = Duration.from(amount);
-        assertEquals(t.getSeconds(), 23 * 86400);
-        assertEquals(t.getNano(), 45);
+        ValueAssertions.assertValueEquals(t.getSeconds(), 23 * 86400);
+        ValueAssertions.assertValueEquals(t.getNano(), 45);
     }
 
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAmount_Minutes_tooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             TemporalAmount amount = new TemporalAmount() {
                 @Override
                 public long get(TemporalUnit unit) {
@@ -519,14 +518,14 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAmount_Period() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Duration.from(Period.ZERO);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_from_TemporalAmount_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Duration.from(null);
         });
     }
@@ -681,16 +680,16 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.provider.MethodSource("data_parseSuccess")
     public void factory_parse(String text, long expectedSeconds, int expectedNanoOfSecond) {
         Duration test = Duration.parse(text);
-        assertEquals(test.getSeconds(), expectedSeconds);
-        assertEquals(test.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(test.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(test.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_parseSuccess")
     public void factory_parse_plus(String text, long expectedSeconds, int expectedNanoOfSecond) {
         Duration test = Duration.parse("+" + text);
-        assertEquals(test.getSeconds(), expectedSeconds);
-        assertEquals(test.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(test.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(test.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -700,11 +699,11 @@ public class TCKDuration extends AbstractTCKTest {
         try {
             test = Duration.parse("-" + text);
         } catch (DateTimeParseException ex) {
-            assertEquals(expectedSeconds == Long.MIN_VALUE, true);
+            ValueAssertions.assertValueEquals(expectedSeconds == Long.MIN_VALUE, true);
             return;
         }
         // not inside try/catch or it breaks test
-        assertEquals(test, Duration.ofSeconds(expectedSeconds, expectedNanoOfSecond).negated());
+        ValueAssertions.assertValueEquals(test, Duration.ofSeconds(expectedSeconds, expectedNanoOfSecond).negated());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -712,16 +711,16 @@ public class TCKDuration extends AbstractTCKTest {
     public void factory_parse_comma(String text, long expectedSeconds, int expectedNanoOfSecond) {
         text = text.replace('.', ',');
         Duration test = Duration.parse(text);
-        assertEquals(test.getSeconds(), expectedSeconds);
-        assertEquals(test.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(test.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(test.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_parseSuccess")
     public void factory_parse_lowerCase(String text, long expectedSeconds, int expectedNanoOfSecond) {
         Duration test = Duration.parse(text.toLowerCase(Locale.ENGLISH));
-        assertEquals(test.getSeconds(), expectedSeconds);
-        assertEquals(test.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(test.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(test.getNano(), expectedNanoOfSecond);
     }
 
     
@@ -776,7 +775,7 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_parseFailure")
     public void factory_parseFailures(String text) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             Duration.parse(text);
         });
     }
@@ -784,43 +783,42 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_parseFailure")
     public void factory_parseFailures_comma(String text) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
-            text = text.replace('.', ',');
-            Duration.parse(text);
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
+            Duration.parse(text.replace('.', ','));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_tooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             Duration.parse("PT" + Long.MAX_VALUE + "1S");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_tooBig_decimal() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             Duration.parse("PT" + Long.MAX_VALUE + "1.1S");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_tooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             Duration.parse("PT" + Long.MIN_VALUE + "1S");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_tooSmall_decimal() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             Duration.parse("PT" + Long.MIN_VALUE + ".1S");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_nullText() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Duration.parse(null);
         });
     }
@@ -849,8 +847,8 @@ public class TCKDuration extends AbstractTCKTest {
         Instant start = Instant.ofEpochSecond(secs1, nanos1);
         Instant end = Instant.ofEpochSecond(secs2, nanos2);
         Duration t = Duration.between(start, end);
-        assertEquals(t.getSeconds(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -858,7 +856,7 @@ public class TCKDuration extends AbstractTCKTest {
     public void factory_between_TemporalTemporal_Instant_negated(long secs1, int nanos1, long secs2, int nanos2, long expectedSeconds, int expectedNanoOfSecond) {
         Instant start = Instant.ofEpochSecond(secs1, nanos1);
         Instant end = Instant.ofEpochSecond(secs2, nanos2);
-        assertEquals(Duration.between(end, start), Duration.between(start, end).negated());
+        ValueAssertions.assertValueEquals(Duration.between(end, start), Duration.between(start, end).negated());
     }
 
     
@@ -873,14 +871,14 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.provider.MethodSource("data_durationBetweenLocalTime")
     public void factory_between_TemporalTemporal_LT(LocalTime start, LocalTime end, long expectedSeconds, int expectedNanoOfSecond) {
         Duration t = Duration.between(start, end);
-        assertEquals(t.getSeconds(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_durationBetweenLocalTime")
     public void factory_between_TemporalTemporal_LT_negated(LocalTime start, LocalTime end, long expectedSeconds, int expectedNanoOfSecond) {
-        assertEquals(Duration.between(end, start), Duration.between(start, end).negated());
+        ValueAssertions.assertValueEquals(Duration.between(end, start), Duration.between(start, end).negated());
     }
 
     
@@ -914,26 +912,26 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.provider.MethodSource("data_durationBetweenLocalDateTime")
     public void factory_between_TemporalTemporal_LDT(LocalDateTime start, LocalDateTime end, long expectedSeconds, int expectedNanoOfSecond) {
         Duration t = Duration.between(start, end);
-        assertEquals(t.getSeconds(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_durationBetweenLocalDateTime")
     public void factory_between_TemporalTemporal_LDT_negated(LocalDateTime start, LocalDateTime end, long expectedSeconds, int expectedNanoOfSecond) {
-        assertEquals(Duration.between(end, start), Duration.between(start, end).negated());
+        ValueAssertions.assertValueEquals(Duration.between(end, start), Duration.between(start, end).negated());
     }
 
     @org.junit.jupiter.api.Test
     public void factory_between_TemporalTemporal_mixedTypes() {
         Instant start = Instant.ofEpochSecond(1);
         ZonedDateTime end = Instant.ofEpochSecond(4).atZone(ZoneOffset.UTC);
-        assertEquals(Duration.between(start, end), Duration.ofSeconds(3));
+        ValueAssertions.assertValueEquals(Duration.between(start, end), Duration.ofSeconds(3));
     }
 
     @org.junit.jupiter.api.Test
     public void factory_between_TemporalTemporal_invalidMixedTypes() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Instant start = Instant.ofEpochSecond(1);
             LocalDate end = LocalDate.of(2010, 6, 20);
             Duration.between(start, end);
@@ -942,7 +940,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void factory_between__TemporalTemporal_startNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Instant end = Instant.ofEpochSecond(1);
             Duration.between(null, end);
         });
@@ -950,7 +948,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void factory_between__TemporalTemporal_endNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Instant start = Instant.ofEpochSecond(1);
             Duration.between(start, null);
         });
@@ -961,42 +959,42 @@ public class TCKDuration extends AbstractTCKTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_isZero() {
-        assertEquals(Duration.ofNanos(0).isZero(), true);
-        assertEquals(Duration.ofSeconds(0).isZero(), true);
-        assertEquals(Duration.ofNanos(1).isZero(), false);
-        assertEquals(Duration.ofSeconds(1).isZero(), false);
-        assertEquals(Duration.ofSeconds(1, 1).isZero(), false);
-        assertEquals(Duration.ofNanos(-1).isZero(), false);
-        assertEquals(Duration.ofSeconds(-1).isZero(), false);
-        assertEquals(Duration.ofSeconds(-1, -1).isZero(), false);
+        ValueAssertions.assertValueEquals(Duration.ofNanos(0).isZero(), true);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(0).isZero(), true);
+        ValueAssertions.assertValueEquals(Duration.ofNanos(1).isZero(), false);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(1).isZero(), false);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(1, 1).isZero(), false);
+        ValueAssertions.assertValueEquals(Duration.ofNanos(-1).isZero(), false);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(-1).isZero(), false);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(-1, -1).isZero(), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_isPositive() {
-        assertEquals(Duration.ofNanos(0).isPositive(), false);
-        assertEquals(Duration.ofSeconds(0).isPositive(), false);
-        assertEquals(Duration.ofNanos(1).isPositive(), true);
-        assertEquals(Duration.ofSeconds(1).isPositive(), true);
-        assertEquals(Duration.ofSeconds(1, 1).isPositive(), true);
-        assertEquals(Duration.ofSeconds(Long.MAX_VALUE, 999_999_999).isPositive(), true);
-        assertEquals(Duration.ofNanos(-1).isPositive(), false);
-        assertEquals(Duration.ofSeconds(-1).isPositive(), false);
-        assertEquals(Duration.ofSeconds(-1, -1).isPositive(), false);
-        assertEquals(Duration.ofSeconds(Long.MIN_VALUE).isPositive(), false);
+        ValueAssertions.assertValueEquals(Duration.ofNanos(0).isPositive(), false);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(0).isPositive(), false);
+        ValueAssertions.assertValueEquals(Duration.ofNanos(1).isPositive(), true);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(1).isPositive(), true);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(1, 1).isPositive(), true);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(Long.MAX_VALUE, 999_999_999).isPositive(), true);
+        ValueAssertions.assertValueEquals(Duration.ofNanos(-1).isPositive(), false);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(-1).isPositive(), false);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(-1, -1).isPositive(), false);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(Long.MIN_VALUE).isPositive(), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_isNegative() {
-        assertEquals(Duration.ofNanos(0).isNegative(), false);
-        assertEquals(Duration.ofSeconds(0).isNegative(), false);
-        assertEquals(Duration.ofNanos(1).isNegative(), false);
-        assertEquals(Duration.ofSeconds(1).isNegative(), false);
-        assertEquals(Duration.ofSeconds(1, 1).isNegative(), false);
-        assertEquals(Duration.ofSeconds(Long.MAX_VALUE, 999_999_999).isNegative(), false);
-        assertEquals(Duration.ofNanos(-1).isNegative(), true);
-        assertEquals(Duration.ofSeconds(-1).isNegative(), true);
-        assertEquals(Duration.ofSeconds(-1, -1).isNegative(), true);
-        assertEquals(Duration.ofSeconds(Long.MIN_VALUE).isNegative(), true);
+        ValueAssertions.assertValueEquals(Duration.ofNanos(0).isNegative(), false);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(0).isNegative(), false);
+        ValueAssertions.assertValueEquals(Duration.ofNanos(1).isNegative(), false);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(1).isNegative(), false);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(1, 1).isNegative(), false);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(Long.MAX_VALUE, 999_999_999).isNegative(), false);
+        ValueAssertions.assertValueEquals(Duration.ofNanos(-1).isNegative(), true);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(-1).isNegative(), true);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(-1, -1).isNegative(), true);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(Long.MIN_VALUE).isNegative(), true);
     }
 
     //-----------------------------------------------------------------------
@@ -1191,13 +1189,13 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_plus")
     public void plus(long seconds, int nanos, long otherSeconds, int otherNanos, long expectedSeconds, int expectedNanoOfSecond) {
        Duration t = Duration.ofSeconds(seconds, nanos).plus(Duration.ofSeconds(otherSeconds, otherNanos));
-       assertEquals(t.getSeconds(), expectedSeconds);
-       assertEquals(t.getNano(), expectedNanoOfSecond);
+       ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds);
+       ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void plusOverflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
            Duration t = Duration.ofSeconds(Long.MAX_VALUE, 999999999);
            t.plus(Duration.ofSeconds(0, 1));
         });
@@ -1205,7 +1203,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void plusOverflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
            Duration t = Duration.ofSeconds(Long.MIN_VALUE);
            t.plus(Duration.ofSeconds(-1, 999999999));
         });
@@ -1216,37 +1214,37 @@ public class TCKDuration extends AbstractTCKTest {
     public void plus_longTemporalUnit_seconds() {
         Duration t = Duration.ofSeconds(1);
         t = t.plus(1, SECONDS);
-        assertEquals(2, t.getSeconds());
-        assertEquals(0, t.getNano());
+        ValueAssertions.assertValueEquals(2, t.getSeconds());
+        ValueAssertions.assertValueEquals(0, t.getNano());
      }
 
     @org.junit.jupiter.api.Test
     public void plus_longTemporalUnit_millis() {
         Duration t = Duration.ofSeconds(1);
         t = t.plus(1, MILLIS);
-        assertEquals(1, t.getSeconds());
-        assertEquals(1000000, t.getNano());
+        ValueAssertions.assertValueEquals(1, t.getSeconds());
+        ValueAssertions.assertValueEquals(1000000, t.getNano());
      }
 
     @org.junit.jupiter.api.Test
     public void plus_longTemporalUnit_micros() {
         Duration t = Duration.ofSeconds(1);
         t = t.plus(1, MICROS);
-        assertEquals(1, t.getSeconds());
-        assertEquals(1000, t.getNano());
+        ValueAssertions.assertValueEquals(1, t.getSeconds());
+        ValueAssertions.assertValueEquals(1000, t.getNano());
      }
 
     @org.junit.jupiter.api.Test
     public void plus_longTemporalUnit_nanos() {
         Duration t = Duration.ofSeconds(1);
         t = t.plus(1, NANOS);
-        assertEquals(1, t.getSeconds());
-        assertEquals(1, t.getNano());
+        ValueAssertions.assertValueEquals(1, t.getSeconds());
+        ValueAssertions.assertValueEquals(1, t.getNano());
      }
 
     @org.junit.jupiter.api.Test
     public void plus_longTemporalUnit_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
            Duration t = Duration.ofSeconds(1);
            t.plus(1, (TemporalUnit) null);
         });
@@ -1280,12 +1278,12 @@ public class TCKDuration extends AbstractTCKTest {
     public void plusDays_long(long days, long amount, long expectedDays) {
         Duration t = Duration.ofDays(days);
         t = t.plusDays(amount);
-        assertEquals(t.toDays(), expectedDays);
+        ValueAssertions.assertValueEquals(t.toDays(), expectedDays);
     }
 
     @org.junit.jupiter.api.Test
     public void plusDays_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofDays(1);
             t.plusDays(Long.MAX_VALUE/3600/24);
         });
@@ -1293,7 +1291,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void plusDays_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofDays(-1);
             t.plusDays(Long.MIN_VALUE/3600/24);
         });
@@ -1327,12 +1325,12 @@ public class TCKDuration extends AbstractTCKTest {
     public void plusHours_long(long hours, long amount, long expectedHours) {
         Duration t = Duration.ofHours(hours);
         t = t.plusHours(amount);
-        assertEquals(t.toHours(), expectedHours);
+        ValueAssertions.assertValueEquals(t.toHours(), expectedHours);
     }
 
     @org.junit.jupiter.api.Test
     public void plusHours_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofHours(1);
             t.plusHours(Long.MAX_VALUE/3600);
         });
@@ -1340,7 +1338,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void plusHours_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofHours(-1);
             t.plusHours(Long.MIN_VALUE/3600);
         });
@@ -1374,12 +1372,12 @@ public class TCKDuration extends AbstractTCKTest {
     public void plusMinutes_long(long minutes, long amount, long expectedMinutes) {
         Duration t = Duration.ofMinutes(minutes);
         t = t.plusMinutes(amount);
-        assertEquals(t.toMinutes(), expectedMinutes);
+        ValueAssertions.assertValueEquals(t.toMinutes(), expectedMinutes);
     }
 
     @org.junit.jupiter.api.Test
     public void plusMinutes_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofMinutes(1);
             t.plusMinutes(Long.MAX_VALUE/60);
         });
@@ -1387,7 +1385,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void plusMinutes_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofMinutes(-1);
             t.plusMinutes(Long.MIN_VALUE/60);
         });
@@ -1425,13 +1423,13 @@ public class TCKDuration extends AbstractTCKTest {
     public void plusSeconds_long(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Duration t = Duration.ofSeconds(seconds, nanos);
         t = t.plusSeconds(amount);
-        assertEquals(t.getSeconds(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void plusSeconds_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofSeconds(1, 0);
             t.plusSeconds(Long.MAX_VALUE);
         });
@@ -1439,7 +1437,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void plusSeconds_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofSeconds(-1, 0);
             t.plusSeconds(Long.MIN_VALUE);
         });
@@ -1506,37 +1504,37 @@ public class TCKDuration extends AbstractTCKTest {
     public void plusMillis_long(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Duration t = Duration.ofSeconds(seconds, nanos);
         t = t.plusMillis(amount);
-        assertEquals(t.getSeconds(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_plusMillis_long")
     public void plusMillis_long_oneMore(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Duration t = Duration.ofSeconds(seconds + 1, nanos);
         t = t.plusMillis(amount);
-        assertEquals(t.getSeconds(), expectedSeconds + 1);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds + 1);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_plusMillis_long")
     public void plusMillis_long_minusOneLess(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Duration t = Duration.ofSeconds(seconds - 1, nanos);
         t = t.plusMillis(amount);
-        assertEquals(t.getSeconds(), expectedSeconds - 1);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds - 1);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void plusMillis_long_max() {
         Duration t = Duration.ofSeconds(Long.MAX_VALUE, 998999999);
         t = t.plusMillis(1);
-        assertEquals(t.getSeconds(), Long.MAX_VALUE);
-        assertEquals(t.getNano(), 999999999);
+        ValueAssertions.assertValueEquals(t.getSeconds(), Long.MAX_VALUE);
+        ValueAssertions.assertValueEquals(t.getNano(), 999999999);
     }
 
     @org.junit.jupiter.api.Test
     public void plusMillis_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofSeconds(Long.MAX_VALUE, 999000000);
             t.plusMillis(1);
         });
@@ -1546,13 +1544,13 @@ public class TCKDuration extends AbstractTCKTest {
     public void plusMillis_long_min() {
         Duration t = Duration.ofSeconds(Long.MIN_VALUE, 1000000);
         t = t.plusMillis(-1);
-        assertEquals(t.getSeconds(), Long.MIN_VALUE);
-        assertEquals(t.getNano(), 0);
+        ValueAssertions.assertValueEquals(t.getSeconds(), Long.MIN_VALUE);
+        ValueAssertions.assertValueEquals(t.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void plusMillis_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofSeconds(Long.MIN_VALUE, 0);
             t.plusMillis(-1);
         });
@@ -1639,13 +1637,13 @@ public class TCKDuration extends AbstractTCKTest {
     public void plusNanos_long(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Duration t = Duration.ofSeconds(seconds, nanos);
         t = t.plusNanos(amount);
-        assertEquals(t.getSeconds(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void plusNanos_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofSeconds(Long.MAX_VALUE, 999999999);
             t.plusNanos(1);
         });
@@ -1653,7 +1651,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void plusNanos_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofSeconds(Long.MIN_VALUE, 0);
             t.plusNanos(-1);
         });
@@ -1849,13 +1847,13 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_minus")
     public void minus(long seconds, int nanos, long otherSeconds, int otherNanos, long expectedSeconds, int expectedNanoOfSecond) {
        Duration t = Duration.ofSeconds(seconds, nanos).minus(Duration.ofSeconds(otherSeconds, otherNanos));
-       assertEquals(t.getSeconds(), expectedSeconds);
-       assertEquals(t.getNano(), expectedNanoOfSecond);
+       ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds);
+       ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void minusOverflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
            Duration t = Duration.ofSeconds(Long.MIN_VALUE);
            t.minus(Duration.ofSeconds(0, 1));
         });
@@ -1863,7 +1861,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void minusOverflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
            Duration t = Duration.ofSeconds(Long.MAX_VALUE, 999999999);
            t.minus(Duration.ofSeconds(-1, 999999999));
         });
@@ -1874,37 +1872,37 @@ public class TCKDuration extends AbstractTCKTest {
     public void minus_longTemporalUnit_seconds() {
         Duration t = Duration.ofSeconds(1);
         t = t.minus(1, SECONDS);
-        assertEquals(0, t.getSeconds());
-        assertEquals(0, t.getNano());
+        ValueAssertions.assertValueEquals(0, t.getSeconds());
+        ValueAssertions.assertValueEquals(0, t.getNano());
      }
 
     @org.junit.jupiter.api.Test
     public void minus_longTemporalUnit_millis() {
         Duration t = Duration.ofSeconds(1);
         t = t.minus(1, MILLIS);
-        assertEquals(0, t.getSeconds());
-        assertEquals(999000000, t.getNano());
+        ValueAssertions.assertValueEquals(0, t.getSeconds());
+        ValueAssertions.assertValueEquals(999000000, t.getNano());
      }
 
     @org.junit.jupiter.api.Test
     public void minus_longTemporalUnit_micros() {
         Duration t = Duration.ofSeconds(1);
         t = t.minus(1, MICROS);
-        assertEquals(0, t.getSeconds());
-        assertEquals(999999000, t.getNano());
+        ValueAssertions.assertValueEquals(0, t.getSeconds());
+        ValueAssertions.assertValueEquals(999999000, t.getNano());
      }
 
     @org.junit.jupiter.api.Test
     public void minus_longTemporalUnit_nanos() {
         Duration t = Duration.ofSeconds(1);
         t = t.minus(1, NANOS);
-        assertEquals(0, t.getSeconds());
-        assertEquals(999999999, t.getNano());
+        ValueAssertions.assertValueEquals(0, t.getSeconds());
+        ValueAssertions.assertValueEquals(999999999, t.getNano());
      }
 
     @org.junit.jupiter.api.Test
     public void minus_longTemporalUnit_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
            Duration t = Duration.ofSeconds(1);
            t.minus(1, (TemporalUnit) null);
         });
@@ -1938,12 +1936,12 @@ public class TCKDuration extends AbstractTCKTest {
     public void minusDays_long(long days, long amount, long expectedDays) {
         Duration t = Duration.ofDays(days);
         t = t.minusDays(amount);
-        assertEquals(t.toDays(), expectedDays);
+        ValueAssertions.assertValueEquals(t.toDays(), expectedDays);
     }
 
     @org.junit.jupiter.api.Test
     public void minusDays_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofDays(Long.MAX_VALUE/3600/24);
             t.minusDays(-1);
         });
@@ -1951,7 +1949,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void minusDays_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofDays(Long.MIN_VALUE/3600/24);
             t.minusDays(1);
         });
@@ -1985,12 +1983,12 @@ public class TCKDuration extends AbstractTCKTest {
     public void minusHours_long(long hours, long amount, long expectedHours) {
         Duration t = Duration.ofHours(hours);
         t = t.minusHours(amount);
-        assertEquals(t.toHours(), expectedHours);
+        ValueAssertions.assertValueEquals(t.toHours(), expectedHours);
     }
 
     @org.junit.jupiter.api.Test
     public void minusHours_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofHours(Long.MAX_VALUE/3600);
             t.minusHours(-1);
         });
@@ -1998,7 +1996,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void minusHours_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofHours(Long.MIN_VALUE/3600);
             t.minusHours(1);
         });
@@ -2032,12 +2030,12 @@ public class TCKDuration extends AbstractTCKTest {
     public void minusMinutes_long(long minutes, long amount, long expectedMinutes) {
         Duration t = Duration.ofMinutes(minutes);
         t = t.minusMinutes(amount);
-        assertEquals(t.toMinutes(), expectedMinutes);
+        ValueAssertions.assertValueEquals(t.toMinutes(), expectedMinutes);
     }
 
     @org.junit.jupiter.api.Test
     public void minusMinutes_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofMinutes(Long.MAX_VALUE/60);
             t.minusMinutes(-1);
         });
@@ -2045,7 +2043,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void minusMinutes_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofMinutes(Long.MIN_VALUE/60);
             t.minusMinutes(1);
         });
@@ -2083,13 +2081,13 @@ public class TCKDuration extends AbstractTCKTest {
     public void minusSeconds_long(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Duration t = Duration.ofSeconds(seconds, nanos);
         t = t.minusSeconds(amount);
-        assertEquals(t.getSeconds(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void minusSeconds_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofSeconds(1, 0);
             t.minusSeconds(Long.MIN_VALUE + 1);
         });
@@ -2097,7 +2095,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void minusSeconds_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofSeconds(-2, 0);
             t.minusSeconds(Long.MAX_VALUE);
         });
@@ -2164,37 +2162,37 @@ public class TCKDuration extends AbstractTCKTest {
     public void minusMillis_long(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Duration t = Duration.ofSeconds(seconds, nanos);
         t = t.minusMillis(amount);
-        assertEquals(t.getSeconds(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_minusMillis_long")
     public void minusMillis_long_oneMore(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Duration t = Duration.ofSeconds(seconds + 1, nanos);
         t = t.minusMillis(amount);
-        assertEquals(t.getSeconds(), expectedSeconds + 1);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds + 1);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_minusMillis_long")
     public void minusMillis_long_minusOneLess(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Duration t = Duration.ofSeconds(seconds - 1, nanos);
         t = t.minusMillis(amount);
-        assertEquals(t.getSeconds(), expectedSeconds - 1);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds - 1);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void minusMillis_long_max() {
         Duration t = Duration.ofSeconds(Long.MAX_VALUE, 998999999);
         t = t.minusMillis(-1);
-        assertEquals(t.getSeconds(), Long.MAX_VALUE);
-        assertEquals(t.getNano(), 999999999);
+        ValueAssertions.assertValueEquals(t.getSeconds(), Long.MAX_VALUE);
+        ValueAssertions.assertValueEquals(t.getNano(), 999999999);
     }
 
     @org.junit.jupiter.api.Test
     public void minusMillis_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofSeconds(Long.MAX_VALUE, 999000000);
             t.minusMillis(-1);
         });
@@ -2204,13 +2202,13 @@ public class TCKDuration extends AbstractTCKTest {
     public void minusMillis_long_min() {
         Duration t = Duration.ofSeconds(Long.MIN_VALUE, 1000000);
         t = t.minusMillis(1);
-        assertEquals(t.getSeconds(), Long.MIN_VALUE);
-        assertEquals(t.getNano(), 0);
+        ValueAssertions.assertValueEquals(t.getSeconds(), Long.MIN_VALUE);
+        ValueAssertions.assertValueEquals(t.getNano(), 0);
     }
 
     @org.junit.jupiter.api.Test
     public void minusMillis_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofSeconds(Long.MIN_VALUE, 0);
             t.minusMillis(1);
         });
@@ -2297,13 +2295,13 @@ public class TCKDuration extends AbstractTCKTest {
     public void minusNanos_long(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Duration t = Duration.ofSeconds(seconds, nanos);
         t = t.minusNanos(amount);
-        assertEquals(t.getSeconds(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     @org.junit.jupiter.api.Test
     public void minusNanos_long_overflowTooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofSeconds(Long.MAX_VALUE, 999999999);
             t.minusNanos(-1);
         });
@@ -2311,7 +2309,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void minusNanos_long_overflowTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration t = Duration.ofSeconds(Long.MIN_VALUE, 0);
             t.minusNanos(1);
         });
@@ -2418,25 +2416,25 @@ public class TCKDuration extends AbstractTCKTest {
     public void multipliedBy(long seconds, int nanos, int multiplicand, long expectedSeconds, int expectedNanos) {
         Duration t = Duration.ofSeconds(seconds, nanos);
         t = t.multipliedBy(multiplicand);
-        assertEquals(t.getSeconds(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanos);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanos);
     }
 
     @org.junit.jupiter.api.Test
     public void multipliedBy_max() {
         Duration test = Duration.ofSeconds(1);
-        assertEquals(test.multipliedBy(Long.MAX_VALUE), Duration.ofSeconds(Long.MAX_VALUE));
+        ValueAssertions.assertValueEquals(test.multipliedBy(Long.MAX_VALUE), Duration.ofSeconds(Long.MAX_VALUE));
     }
 
     @org.junit.jupiter.api.Test
     public void multipliedBy_min() {
         Duration test = Duration.ofSeconds(1);
-        assertEquals(test.multipliedBy(Long.MIN_VALUE), Duration.ofSeconds(Long.MIN_VALUE));
+        ValueAssertions.assertValueEquals(test.multipliedBy(Long.MIN_VALUE), Duration.ofSeconds(Long.MIN_VALUE));
     }
 
     @org.junit.jupiter.api.Test
     public void multipliedBy_tooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration test = Duration.ofSeconds(1, 1);
             test.multipliedBy(Long.MAX_VALUE);
         });
@@ -2444,7 +2442,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void multipliedBy_tooBig_negative() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration test = Duration.ofSeconds(1, 1);
             test.multipliedBy(Long.MIN_VALUE);
         });
@@ -2555,7 +2553,7 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_truncatedToValid")
     public void test_truncatedTo_valid(Duration input, TemporalUnit unit, Duration expected) {
-        assertEquals(input.truncatedTo(unit), expected);
+        ValueAssertions.assertValueEquals(input.truncatedTo(unit), expected);
     }
 
     
@@ -2571,14 +2569,14 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_truncatedToInvalid")
     public void test_truncatedTo_invalid(Duration input, TemporalUnit unit) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             input.truncatedTo(unit);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_truncatedTo_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Duration.ofSeconds(1234).truncatedTo(null);
         });
     }
@@ -2673,24 +2671,24 @@ public class TCKDuration extends AbstractTCKTest {
     public void dividedBy(long seconds, int nanos, int divisor, long expectedSeconds, int expectedNanos) {
         Duration t = Duration.ofSeconds(seconds, nanos);
         t = t.dividedBy(divisor);
-        assertEquals(t.getSeconds(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanos);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanos);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_dividedBy")
     public void dividedByZero(long seconds, int nanos, int divisor, long expectedSeconds, int expectedNanos) {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
            Duration t = Duration.ofSeconds(seconds, nanos);
            t.dividedBy(0);
-           fail(t + " divided by zero did not throw ArithmeticException");
+           Assertions.fail(t + " divided by zero did not throw ArithmeticException");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void dividedBy_max() {
         Duration test = Duration.ofSeconds(Long.MAX_VALUE);
-        assertEquals(test.dividedBy(Long.MAX_VALUE), Duration.ofSeconds(1));
+        ValueAssertions.assertValueEquals(test.dividedBy(Long.MAX_VALUE), Duration.ofSeconds(1));
     }
 
     //-----------------------------------------------------------------------
@@ -2731,12 +2729,12 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_dividedByDur")
     public void test_dividedByDur(Duration dividend, Duration divisor, long expected) {
-        assertEquals(dividend.dividedBy(divisor), expected);
+        ValueAssertions.assertValueEquals(dividend.dividedBy(divisor), expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_dividedByDur_zero() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
            Duration t = Duration.ofSeconds(1, 0);
            t.dividedBy(Duration.ZERO);
         });
@@ -2744,7 +2742,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_dividedByDur_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
            Duration t = Duration.ofSeconds(1, 0);
            t.dividedBy(null);
         });
@@ -2752,7 +2750,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_dividedByDur_overflow() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
            Duration dur1 = Duration.ofSeconds(Long.MAX_VALUE, 0);
            Duration dur2 = Duration.ofNanos(1);
            dur1.dividedBy(dur2);
@@ -2764,19 +2762,19 @@ public class TCKDuration extends AbstractTCKTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_negated() {
-        assertEquals(Duration.ofSeconds(0).negated(), Duration.ofSeconds(0));
-        assertEquals(Duration.ofSeconds(12).negated(), Duration.ofSeconds(-12));
-        assertEquals(Duration.ofSeconds(-12).negated(), Duration.ofSeconds(12));
-        assertEquals(Duration.ofSeconds(12, 20).negated(), Duration.ofSeconds(-12, -20));
-        assertEquals(Duration.ofSeconds(12, -20).negated(), Duration.ofSeconds(-12, 20));
-        assertEquals(Duration.ofSeconds(-12, -20).negated(), Duration.ofSeconds(12, 20));
-        assertEquals(Duration.ofSeconds(-12, 20).negated(), Duration.ofSeconds(12, -20));
-        assertEquals(Duration.ofSeconds(Long.MAX_VALUE).negated(), Duration.ofSeconds(-Long.MAX_VALUE));
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(0).negated(), Duration.ofSeconds(0));
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(12).negated(), Duration.ofSeconds(-12));
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(-12).negated(), Duration.ofSeconds(12));
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(12, 20).negated(), Duration.ofSeconds(-12, -20));
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(12, -20).negated(), Duration.ofSeconds(-12, 20));
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(-12, -20).negated(), Duration.ofSeconds(12, 20));
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(-12, 20).negated(), Duration.ofSeconds(12, -20));
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(Long.MAX_VALUE).negated(), Duration.ofSeconds(-Long.MAX_VALUE));
     }
 
     @org.junit.jupiter.api.Test
     public void test_negated_overflow() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration.ofSeconds(Long.MIN_VALUE).negated();
         });
     }
@@ -2786,19 +2784,19 @@ public class TCKDuration extends AbstractTCKTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_abs() {
-        assertEquals(Duration.ofSeconds(0).abs(), Duration.ofSeconds(0));
-        assertEquals(Duration.ofSeconds(12).abs(), Duration.ofSeconds(12));
-        assertEquals(Duration.ofSeconds(-12).abs(), Duration.ofSeconds(12));
-        assertEquals(Duration.ofSeconds(12, 20).abs(), Duration.ofSeconds(12, 20));
-        assertEquals(Duration.ofSeconds(12, -20).abs(), Duration.ofSeconds(12, -20));
-        assertEquals(Duration.ofSeconds(-12, -20).abs(), Duration.ofSeconds(12, 20));
-        assertEquals(Duration.ofSeconds(-12, 20).abs(), Duration.ofSeconds(12, -20));
-        assertEquals(Duration.ofSeconds(Long.MAX_VALUE).abs(), Duration.ofSeconds(Long.MAX_VALUE));
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(0).abs(), Duration.ofSeconds(0));
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(12).abs(), Duration.ofSeconds(12));
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(-12).abs(), Duration.ofSeconds(12));
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(12, 20).abs(), Duration.ofSeconds(12, 20));
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(12, -20).abs(), Duration.ofSeconds(12, -20));
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(-12, -20).abs(), Duration.ofSeconds(12, 20));
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(-12, 20).abs(), Duration.ofSeconds(12, -20));
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(Long.MAX_VALUE).abs(), Duration.ofSeconds(Long.MAX_VALUE));
     }
 
     @org.junit.jupiter.api.Test
     public void test_abs_overflow() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration.ofSeconds(Long.MIN_VALUE).abs();
         });
     }
@@ -2808,20 +2806,20 @@ public class TCKDuration extends AbstractTCKTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_toNanos() {
-        assertEquals(Duration.ofSeconds(321, 123456789).toNanos(), 321123456789L);
-        assertEquals(Duration.ofNanos(Long.MAX_VALUE).toNanos(), 9223372036854775807L);
-        assertEquals(Duration.ofNanos(Long.MIN_VALUE).toNanos(), -9223372036854775808L);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(321, 123456789).toNanos(), 321123456789L);
+        ValueAssertions.assertValueEquals(Duration.ofNanos(Long.MAX_VALUE).toNanos(), 9223372036854775807L);
+        ValueAssertions.assertValueEquals(Duration.ofNanos(Long.MIN_VALUE).toNanos(), -9223372036854775808L);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toNanos_max() {
         Duration test = Duration.ofSeconds(0, Long.MAX_VALUE);
-        assertEquals(test.toNanos(), Long.MAX_VALUE);
+        ValueAssertions.assertValueEquals(test.toNanos(), Long.MAX_VALUE);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toNanos_tooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration test = Duration.ofSeconds(0, Long.MAX_VALUE).plusNanos(1);
             test.toNanos();
         });
@@ -2830,12 +2828,12 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     public void test_toNanos_min() {
         Duration test = Duration.ofSeconds(0, Long.MIN_VALUE);
-        assertEquals(test.toNanos(), Long.MIN_VALUE);
+        ValueAssertions.assertValueEquals(test.toNanos(), Long.MIN_VALUE);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toNanos_tooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration test = Duration.ofSeconds(0, Long.MIN_VALUE).minusNanos(1);
             test.toNanos();
         });
@@ -2846,20 +2844,20 @@ public class TCKDuration extends AbstractTCKTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_toMillis() {
-        assertEquals(Duration.ofSeconds(321, 123456789).toMillis(), 321000 + 123);
-        assertEquals(Duration.ofMillis(Long.MAX_VALUE).toMillis(), 9223372036854775807L);
-        assertEquals(Duration.ofMillis(Long.MIN_VALUE).toMillis(), -9223372036854775808L);
+        ValueAssertions.assertValueEquals(Duration.ofSeconds(321, 123456789).toMillis(), 321000 + 123);
+        ValueAssertions.assertValueEquals(Duration.ofMillis(Long.MAX_VALUE).toMillis(), 9223372036854775807L);
+        ValueAssertions.assertValueEquals(Duration.ofMillis(Long.MIN_VALUE).toMillis(), -9223372036854775808L);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toMillis_max() {
         Duration test = Duration.ofSeconds(Long.MAX_VALUE / 1000, (Long.MAX_VALUE % 1000) * 1000000);
-        assertEquals(test.toMillis(), Long.MAX_VALUE);
+        ValueAssertions.assertValueEquals(test.toMillis(), Long.MAX_VALUE);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toMillis_tooBig() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration test = Duration.ofSeconds(Long.MAX_VALUE / 1000, ((Long.MAX_VALUE % 1000) + 1) * 1000000);
             test.toMillis();
         });
@@ -2868,12 +2866,12 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     public void test_toMillis_min() {
         Duration test = Duration.ofSeconds(Long.MIN_VALUE / 1000, (Long.MIN_VALUE % 1000) * 1000000);
-        assertEquals(test.toMillis(), Long.MIN_VALUE);
+        ValueAssertions.assertValueEquals(test.toMillis(), Long.MIN_VALUE);
     }
 
     @org.junit.jupiter.api.Test
     public void test_toMillis_tooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(ArithmeticException.class, () -> {
+        Assertions.assertThrows(ArithmeticException.class, () -> {
             Duration test = Duration.ofSeconds(Long.MIN_VALUE / 1000, ((Long.MIN_VALUE % 1000) - 1) * 1000000);
             test.toMillis();
         });
@@ -2899,7 +2897,7 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_toSeconds")
     public void test_toSeconds(Duration dur, long seconds) {
-        assertEquals(dur.toSeconds(), seconds);
+        ValueAssertions.assertValueEquals(dur.toSeconds(), seconds);
     }
 
     //-----------------------------------------------------------------------
@@ -2920,7 +2918,7 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_toDaysPart")
     public void test_toDaysPart(Duration dur, long days) {
-        assertEquals(dur.toDaysPart(), days);
+        ValueAssertions.assertValueEquals(dur.toDaysPart(), days);
     }
 
     //-----------------------------------------------------------------------
@@ -2940,7 +2938,7 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_toHoursPart")
     public void test_toHoursPart(Duration dur, int hours) {
-        assertEquals(dur.toHoursPart(), hours);
+        ValueAssertions.assertValueEquals(dur.toHoursPart(), hours);
     }
 
     //-----------------------------------------------------------------------
@@ -2961,7 +2959,7 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_toMinutesPart")
     public void test_toMinutesPart(Duration dur, int minutes) {
-        assertEquals(dur.toMinutesPart(), minutes);
+        ValueAssertions.assertValueEquals(dur.toMinutesPart(), minutes);
     }
 
     //-----------------------------------------------------------------------
@@ -2982,7 +2980,7 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_toSecondsPart")
     public void test_toSecondsPart(Duration dur, int seconds) {
-        assertEquals(dur.toSecondsPart(), seconds);
+        ValueAssertions.assertValueEquals(dur.toSecondsPart(), seconds);
     }
 
     //-----------------------------------------------------------------------
@@ -3003,7 +3001,7 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_toMillisPart")
     public void test_toMillisPart(Duration dur, int millis) {
-        assertEquals(dur.toMillisPart(), millis);
+        ValueAssertions.assertValueEquals(dur.toMillisPart(), millis);
     }
 
     //-----------------------------------------------------------------------
@@ -3024,7 +3022,7 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_toNanosPart")
     public void test_toNanosPart(Duration dur, int nanos) {
-        assertEquals(dur.toNanosPart(), nanos);
+        ValueAssertions.assertValueEquals(dur.toNanosPart(), nanos);
     }
 
     //-----------------------------------------------------------------------
@@ -3055,14 +3053,14 @@ public class TCKDuration extends AbstractTCKTest {
             for (int j = 0; j < durations.length; j++) {
                 Duration b = durations[j];
                 if (i < j) {
-                    assertEquals(a.compareTo(b)< 0, true, a + " <=> " + b);
-                    assertEquals(a.equals(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.compareTo(b)< 0, true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), false, a + " <=> " + b);
                 } else if (i > j) {
-                    assertEquals(a.compareTo(b) > 0, true, a + " <=> " + b);
-                    assertEquals(a.equals(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.compareTo(b) > 0, true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), false, a + " <=> " + b);
                 } else {
-                    assertEquals(a.compareTo(b), 0, a + " <=> " + b);
-                    assertEquals(a.equals(b), true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.compareTo(b), 0, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), true, a + " <=> " + b);
                 }
             }
         }
@@ -3070,7 +3068,7 @@ public class TCKDuration extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_compareTo_ObjectNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             Duration a = Duration.ofSeconds(0L, 0);
             a.compareTo(null);
         });
@@ -3079,7 +3077,7 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.api.Test
     @SuppressWarnings({ "unchecked", "rawtypes" })
     public void compareToNonDuration() {
-        org.junit.jupiter.api.Assertions.assertThrows(ClassCastException.class, () -> {
+        Assertions.assertThrows(ClassCastException.class, () -> {
            Comparable c = Duration.ofSeconds(0L);
            c.compareTo(new Object());
         });
@@ -3095,37 +3093,37 @@ public class TCKDuration extends AbstractTCKTest {
         Duration test5n = Duration.ofSeconds(5L, 30);
         Duration test6 = Duration.ofSeconds(6L, 20);
 
-        assertEquals(test5a.equals(test5a), true);
-        assertEquals(test5a.equals(test5b), true);
-        assertEquals(test5a.equals(test5n), false);
-        assertEquals(test5a.equals(test6), false);
+        ValueAssertions.assertValueEquals(test5a.equals(test5a), true);
+        ValueAssertions.assertValueEquals(test5a.equals(test5b), true);
+        ValueAssertions.assertValueEquals(test5a.equals(test5n), false);
+        ValueAssertions.assertValueEquals(test5a.equals(test6), false);
 
-        assertEquals(test5b.equals(test5a), true);
-        assertEquals(test5b.equals(test5b), true);
-        assertEquals(test5b.equals(test5n), false);
-        assertEquals(test5b.equals(test6), false);
+        ValueAssertions.assertValueEquals(test5b.equals(test5a), true);
+        ValueAssertions.assertValueEquals(test5b.equals(test5b), true);
+        ValueAssertions.assertValueEquals(test5b.equals(test5n), false);
+        ValueAssertions.assertValueEquals(test5b.equals(test6), false);
 
-        assertEquals(test5n.equals(test5a), false);
-        assertEquals(test5n.equals(test5b), false);
-        assertEquals(test5n.equals(test5n), true);
-        assertEquals(test5n.equals(test6), false);
+        ValueAssertions.assertValueEquals(test5n.equals(test5a), false);
+        ValueAssertions.assertValueEquals(test5n.equals(test5b), false);
+        ValueAssertions.assertValueEquals(test5n.equals(test5n), true);
+        ValueAssertions.assertValueEquals(test5n.equals(test6), false);
 
-        assertEquals(test6.equals(test5a), false);
-        assertEquals(test6.equals(test5b), false);
-        assertEquals(test6.equals(test5n), false);
-        assertEquals(test6.equals(test6), true);
+        ValueAssertions.assertValueEquals(test6.equals(test5a), false);
+        ValueAssertions.assertValueEquals(test6.equals(test5b), false);
+        ValueAssertions.assertValueEquals(test6.equals(test5n), false);
+        ValueAssertions.assertValueEquals(test6.equals(test6), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_null() {
         Duration test5 = Duration.ofSeconds(5L, 20);
-        assertEquals(test5.equals(null), false);
+        ValueAssertions.assertValueEquals(test5.equals(null), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_otherClass() {
         Duration test5 = Duration.ofSeconds(5L, 20);
-        assertEquals(test5.equals(""), false);
+        ValueAssertions.assertValueEquals(test5.equals(""), false);
     }
 
     //-----------------------------------------------------------------------
@@ -3138,12 +3136,12 @@ public class TCKDuration extends AbstractTCKTest {
         Duration test5n = Duration.ofSeconds(5L, 30);
         Duration test6 = Duration.ofSeconds(6L, 20);
 
-        assertEquals(test5a.hashCode() == test5a.hashCode(), true);
-        assertEquals(test5a.hashCode() == test5b.hashCode(), true);
-        assertEquals(test5b.hashCode() == test5b.hashCode(), true);
+        ValueAssertions.assertValueEquals(test5a.hashCode() == test5a.hashCode(), true);
+        ValueAssertions.assertValueEquals(test5a.hashCode() == test5b.hashCode(), true);
+        ValueAssertions.assertValueEquals(test5b.hashCode() == test5b.hashCode(), true);
 
-        assertEquals(test5a.hashCode() == test5n.hashCode(), false);
-        assertEquals(test5a.hashCode() == test6.hashCode(), false);
+        ValueAssertions.assertValueEquals(test5a.hashCode() == test5n.hashCode(), false);
+        ValueAssertions.assertValueEquals(test5a.hashCode() == test6.hashCode(), false);
     }
 
     //-----------------------------------------------------------------------
@@ -3176,8 +3174,8 @@ public class TCKDuration extends AbstractTCKTest {
     public void withNanos_long(long seconds, int nanos, int amount, long expectedSeconds, int expectedNanoOfSecond) {
         Duration t = Duration.ofSeconds(seconds, nanos);
         t = t.withNanos(amount);
-        assertEquals(t.getSeconds(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     //-----------------------------------------------------------------------
@@ -3209,8 +3207,8 @@ public class TCKDuration extends AbstractTCKTest {
     public void withSeconds_long(long seconds, int nanos, long amount, long expectedSeconds, int expectedNanoOfSecond) {
         Duration t = Duration.ofSeconds(seconds, nanos);
         t = t.withSeconds(amount);
-        assertEquals(t.getSeconds(), expectedSeconds);
-        assertEquals(t.getNano(), expectedNanoOfSecond);
+        ValueAssertions.assertValueEquals(t.getSeconds(), expectedSeconds);
+        ValueAssertions.assertValueEquals(t.getNano(), expectedNanoOfSecond);
     }
 
     //-----------------------------------------------------------------------
@@ -3266,7 +3264,7 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_toString")
     public void test_toString(long seconds, int nanos, String expected) {
         Duration t = Duration.ofSeconds(seconds, nanos);
-        assertEquals(t.toString(), expected);
+        ValueAssertions.assertValueEquals(t.toString(), expected);
     }
 
     //-----------------------------------------------------------------------
@@ -3274,18 +3272,18 @@ public class TCKDuration extends AbstractTCKTest {
     public void test_duration_getUnits() {
         Duration duration = Duration.ofSeconds(5000, 1000);
         List<TemporalUnit> units = duration.getUnits();
-        assertEquals(units.size(), 2, "Period.getUnits length");
-        assertTrue(units.contains(ChronoUnit.SECONDS), "Period.getUnits contains ChronoUnit.SECONDS");
-        assertTrue(units.contains(ChronoUnit.NANOS), "contains ChronoUnit.NANOS");
+        ValueAssertions.assertValueEquals(units.size(), 2, "Period.getUnits length");
+        Assertions.assertTrue(units.contains(ChronoUnit.SECONDS), "Period.getUnits contains ChronoUnit.SECONDS");
+        Assertions.assertTrue(units.contains(ChronoUnit.NANOS), "contains ChronoUnit.NANOS");
     }
 
     @org.junit.jupiter.api.Test
     public void test_getUnit() {
         Duration test = Duration.ofSeconds(2000, 1000);
         long seconds = test.get(ChronoUnit.SECONDS);
-        assertEquals(seconds, 2000, "duration.get(SECONDS)");
+        ValueAssertions.assertValueEquals(seconds, 2000, "duration.get(SECONDS)");
         long nanos = test.get(ChronoUnit.NANOS);
-        assertEquals(nanos, 1000, "duration.get(NANOS)");
+        ValueAssertions.assertValueEquals(nanos, 1000, "duration.get(NANOS)");
     }
 
     
@@ -3308,7 +3306,7 @@ public class TCKDuration extends AbstractTCKTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_factory_of_badTemporalUnit")
     public void test_bad_getUnit(long amount, TemporalUnit unit) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             Duration t = Duration.of(amount, unit);
             t.get(unit);
         });

@@ -36,7 +36,6 @@ import org.jboss.shrinkwrap.api.spec.WebArchive;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.common.base.ServiceEETest;import org.junit.jupiter.api.extension.ExtendWith;
 import tck.arquillian.porting.lib.spi.TestArchiveProcessor;
@@ -79,11 +78,6 @@ public class callStmtClient12Servlet extends callStmtClient12 implements Seriali
 	};
 
 	/* Run test in standalone mode */
-	public static void main(String[] args) {
-		callStmtClient12Servlet theTests = new callStmtClient12Servlet();
-		Status s = theTests.run(args, System.out, System.err);
-		s.exit();
-	}
 
 	/*
 	 * @testName: testSetObject81

@@ -32,6 +32,8 @@
  * @run testng/othervm -Djava.net.preferIPv4Stack=true AsynchronousSocketChannelNAPITest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.test.lib.net.IPSupport;
 import org.opentest4j.TestAbortedException;
 
@@ -45,9 +47,6 @@ import java.nio.ByteBuffer;
 import java.nio.channels.AsynchronousServerSocketChannel;
 import java.nio.channels.AsynchronousSocketChannel;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 import static jdk.net.ExtendedSocketOptions.SO_INCOMING_NAPI_ID;
 
@@ -64,12 +63,12 @@ public class AsynchronousSocketChannelNAPITest {
         try (var sc = AsynchronousSocketChannel.open();
              var ssc = AsynchronousServerSocketChannel.open()) {
             if (!sc.supportedOptions().contains(SO_INCOMING_NAPI_ID)) {
-                assertThrows(UOE, () -> sc.getOption(SO_INCOMING_NAPI_ID));
-                assertThrows(UOE, () -> sc.setOption(SO_INCOMING_NAPI_ID, 42));
-                assertThrows(UOE, () -> sc.setOption(SO_INCOMING_NAPI_ID, null));
-                assertThrows(UOE, () -> ssc.getOption(SO_INCOMING_NAPI_ID));
-                assertThrows(UOE, () -> ssc.setOption(SO_INCOMING_NAPI_ID, 42));
-                assertThrows(UOE, () -> ssc.setOption(SO_INCOMING_NAPI_ID, null));
+                Assertions.assertThrows(UOE, () -> sc.getOption(SO_INCOMING_NAPI_ID));
+                Assertions.assertThrows(UOE, () -> sc.setOption(SO_INCOMING_NAPI_ID, 42));
+                Assertions.assertThrows(UOE, () -> sc.setOption(SO_INCOMING_NAPI_ID, null));
+                Assertions.assertThrows(UOE, () -> ssc.getOption(SO_INCOMING_NAPI_ID));
+                Assertions.assertThrows(UOE, () -> ssc.setOption(SO_INCOMING_NAPI_ID, 42));
+                Assertions.assertThrows(UOE, () -> ssc.setOption(SO_INCOMING_NAPI_ID, null));
                 throw new TestAbortedException("NAPI ID not supported on this system");
             }
         }
@@ -79,18 +78,18 @@ public class AsynchronousSocketChannelNAPITest {
     @org.junit.jupiter.api.Test
     public void testSetGetOptionSocketChannel() throws IOException {
         try (var sc = AsynchronousSocketChannel.open()) {
-            assertEquals((int) sc.getOption(SO_INCOMING_NAPI_ID), 0);
-            assertThrows(SE, () -> sc.setOption(SO_INCOMING_NAPI_ID, 42));
-            assertThrows(IAE, () -> sc.setOption(SO_INCOMING_NAPI_ID, null));
+            ValueAssertions.assertValueEquals((int) sc.getOption(SO_INCOMING_NAPI_ID), 0);
+            Assertions.assertThrows(SE, () -> sc.setOption(SO_INCOMING_NAPI_ID, 42));
+            Assertions.assertThrows(IAE, () -> sc.setOption(SO_INCOMING_NAPI_ID, null));
         }
     }
 
     @org.junit.jupiter.api.Test
     public void testSetGetOptionServerSocketChannel() throws IOException {
         try (var ssc = AsynchronousServerSocketChannel.open()) {
-            assertEquals((int) ssc.getOption(SO_INCOMING_NAPI_ID), 0);
-            assertThrows(SE, () -> ssc.setOption(SO_INCOMING_NAPI_ID, 42));
-            assertThrows(IAE, () -> ssc.setOption(SO_INCOMING_NAPI_ID, null));
+            ValueAssertions.assertValueEquals((int) ssc.getOption(SO_INCOMING_NAPI_ID), 0);
+            Assertions.assertThrows(SE, () -> ssc.setOption(SO_INCOMING_NAPI_ID, 42));
+            Assertions.assertThrows(IAE, () -> ssc.setOption(SO_INCOMING_NAPI_ID, null));
         }
     }
 
@@ -105,24 +104,24 @@ public class AsynchronousSocketChannelNAPITest {
                 c.connect(ss.getLocalAddress()).get();
 
                 try (var s = ss.accept().get()) {
-                    assertEquals((int) s.getOption(SO_INCOMING_NAPI_ID), 0);
+                    ValueAssertions.assertValueEquals((int) s.getOption(SO_INCOMING_NAPI_ID), 0);
 
                     for (int i = 0; i < 10; i++) {
                         s.write(ByteBuffer.wrap("test".getBytes()));
 
                         socketID = s.getOption(SO_INCOMING_NAPI_ID);
-                        assertEquals(socketID, 0, "AsynchronousSocketChannel: Sender");
+                        ValueAssertions.assertValueEquals(socketID, 0, "AsynchronousSocketChannel: Sender");
 
                         c.read(ByteBuffer.allocate(128)).get();
                         clientID = ss.getOption(SO_INCOMING_NAPI_ID);
 
                         // check ID remains consistent
                         if (initialRun) {
-                            assertTrue(clientID >= 0, "AsynchronousSocketChannel: Receiver");
+                            Assertions.assertTrue(clientID >= 0, "AsynchronousSocketChannel: Receiver");
                             initialRun = false;
                             originalClientID = clientID;
                         } else {
-                            assertEquals(clientID, originalClientID);
+                            ValueAssertions.assertValueEquals(clientID, originalClientID);
                         }
                     }
                 }

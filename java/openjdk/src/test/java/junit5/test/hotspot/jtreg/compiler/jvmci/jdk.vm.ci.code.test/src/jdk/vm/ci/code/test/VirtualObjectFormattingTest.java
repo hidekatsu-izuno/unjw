@@ -22,7 +22,6 @@
  */
 package jdk.vm.ci.code.test;
 
-import org.junit.Assert;
 
 
 import jdk.vm.ci.code.VirtualObject;
@@ -43,6 +42,6 @@ public class VirtualObjectFormattingTest extends VirtualObjectTestBase {
         // asserting.
         VirtualObject virtual = VirtualObject.get(klass, 0);
         virtual.setValues(kinds, values);
-        Assert.assertTrue(!virtual.toString().equals(""));
+        org.junit.jupiter.api.Assertions.assertTrue(!virtual.toString().equals(""));
     }
 }

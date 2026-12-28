@@ -23,6 +23,8 @@
 
 package xpath;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 
 import javax.xml.xpath.XPath;
@@ -31,8 +33,6 @@ import javax.xml.xpath.XPathExpressionException;
 import javax.xml.xpath.XPathNodes;
 import javax.xml.xpath.XPathEvaluationResult;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 
 import org.w3c.dom.Document;
@@ -54,7 +54,7 @@ public class XPathExpAnyTypeTest extends XPathTestBase {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("xpath")
     public void test02(XPath xpath) throws XPathExpressionException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             XPathExpression exp = xpath.compile("1+1");
             double result = exp.evaluateExpression((Object)null, null);
         });
@@ -69,7 +69,7 @@ public class XPathExpAnyTypeTest extends XPathTestBase {
     public void test03(XPath xpath) throws XPathExpressionException {
         XPathExpression exp = xpath.compile("1+1");
         int result = exp.evaluateExpression((Object)null, Integer.class);
-        assertTrue(result == 2);
+        Assertions.assertTrue(result == 2);
     }
 
     /*
@@ -80,7 +80,7 @@ public class XPathExpAnyTypeTest extends XPathTestBase {
     public void test04(XPath xpath, Document doc) throws XPathExpressionException {
         XPathExpression exp = xpath.compile("boolean(/Customers/Customer[@id=\"x3\"])");
         boolean result1 = exp.evaluateExpression(doc, Boolean.class);
-        assertTrue(result1);
+        Assertions.assertTrue(result1);
     }
 
     /*
@@ -91,10 +91,10 @@ public class XPathExpAnyTypeTest extends XPathTestBase {
     public void test05(XPath xpath, Document doc) throws XPathExpressionException {
         XPathExpression exp = xpath.compile("count(/Customers/Customer)");
         double result1 = exp.evaluateExpression(doc, Double.class);
-        assertTrue(result1 == 3.0);
+        Assertions.assertTrue(result1 == 3.0);
 
         int result2 = exp.evaluateExpression(doc, Integer.class);
-        assertTrue(result2 == 3);
+        Assertions.assertTrue(result2 == 3);
     }
 
     /*
@@ -105,7 +105,7 @@ public class XPathExpAnyTypeTest extends XPathTestBase {
     public void test06(XPath xpath, Document doc) throws XPathExpressionException {
         XPathExpression exp = xpath.compile("string(/Customers/Customer[@id=\"x3\"]/Phone/text())");
         String result1 = exp.evaluateExpression(doc, String.class);
-        assertTrue(result1.equals("3333333333"));
+        Assertions.assertTrue(result1.equals("3333333333"));
     }
 
     /*
@@ -116,9 +116,9 @@ public class XPathExpAnyTypeTest extends XPathTestBase {
     public void test07(XPath xpath, Document doc) throws XPathExpressionException {
         XPathExpression exp = xpath.compile("/Customers/Customer");
         XPathNodes nodes = exp.evaluateExpression(doc, XPathNodes.class);
-        assertTrue(nodes.size() == 3);
+        Assertions.assertTrue(nodes.size() == 3);
         for (Node n : nodes) {
-            assertEquals(n.getLocalName(), "Customer");
+            ValueAssertions.assertValueEquals(n.getLocalName(), "Customer");
         }
     }
 
@@ -130,7 +130,7 @@ public class XPathExpAnyTypeTest extends XPathTestBase {
     public void test08(XPath xpath, Document doc) throws XPathExpressionException {
         XPathExpression exp = xpath.compile("/Customers/Customer[@id=\"x3\"]");
         Node n = exp.evaluateExpression(doc, Node.class);
-        assertEquals(n.getLocalName(), "Customer");
+        ValueAssertions.assertValueEquals(n.getLocalName(), "Customer");
     }
 
     /*
@@ -139,7 +139,7 @@ public class XPathExpAnyTypeTest extends XPathTestBase {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("document")
     public void test09(XPath xpath, Document doc) throws XPathExpressionException {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             XPathExpression exp = xpath.compile("/Customers/Customer[@id=\"x3\"]");
             File n = exp.evaluateExpression(doc, File.class);
         });

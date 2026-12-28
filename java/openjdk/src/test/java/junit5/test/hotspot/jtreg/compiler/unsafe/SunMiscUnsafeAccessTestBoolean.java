@@ -37,9 +37,9 @@ package compiler.unsafe;
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.reflect.Field;
 
-import static org.testng.Assert.*;
 
 public class SunMiscUnsafeAccessTestBoolean {
     static final int ITERS = Integer.getInteger("iters", 1);
@@ -138,14 +138,14 @@ public class SunMiscUnsafeAccessTestBoolean {
         {
             UNSAFE.putBoolean(base, offset, true);
             boolean x = UNSAFE.getBoolean(base, offset);
-            assertEquals(x, true, "set boolean value");
+            ValueAssertions.assertValueEquals(x, true, "set boolean value");
         }
 
         // Volatile
         {
             UNSAFE.putBooleanVolatile(base, offset, false);
             boolean x = UNSAFE.getBooleanVolatile(base, offset);
-            assertEquals(x, false, "putVolatile boolean value");
+            ValueAssertions.assertValueEquals(x, false, "putVolatile boolean value");
         }
 
 

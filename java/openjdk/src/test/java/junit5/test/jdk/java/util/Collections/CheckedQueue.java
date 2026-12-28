@@ -28,15 +28,12 @@
  * @run testng CheckedQueue
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.util.Collections;
 import java.util.Queue;
 import java.util.concurrent.ArrayBlockingQueue;
 
 
-import static org.testng.Assert.fail;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertFalse;
 
 
 public class CheckedQueue {
@@ -67,7 +64,7 @@ public class CheckedQueue {
      */
     @org.junit.jupiter.api.Test
     public void testAddFail1() {
-        org.junit.jupiter.api.Assertions.assertThrows(ClassCastException.class, () -> {
+        Assertions.assertThrows(ClassCastException.class, () -> {
             int arrayLength = 10;
             ArrayBlockingQueue<String> abq = new ArrayBlockingQueue(arrayLength + 1);
     
@@ -87,7 +84,7 @@ public class CheckedQueue {
      */
     @org.junit.jupiter.api.Test
     public void testAddFail2() {
-        org.junit.jupiter.api.Assertions.assertThrows(ClassCastException.class, () -> {
+        Assertions.assertThrows(ClassCastException.class, () -> {
             ArrayBlockingQueue<String> abq = new ArrayBlockingQueue(1);
             Queue q = Collections.checkedQueue(abq, String.class);
     
@@ -106,21 +103,21 @@ public class CheckedQueue {
 
         try {
             q = Collections.checkedQueue(null, String.class);
-            fail( "should throw NullPointerException.");
+            Assertions.fail( "should throw NullPointerException.");
         } catch(NullPointerException npe) {
             // Do nothing
         }
 
         try {
             q = Collections.checkedQueue(abq, null);
-            fail( "should throw NullPointerException.");
+            Assertions.fail( "should throw NullPointerException.");
         } catch(Exception e) {
             // Do nothing
         }
 
         try {
             q = Collections.checkedQueue(null, null);
-            fail( "should throw NullPointerException.");
+            Assertions.fail( "should throw NullPointerException.");
         } catch(Exception e) {
             // Do nothing
         }
@@ -136,21 +133,21 @@ public class CheckedQueue {
 
         try {
             q.offer(null);
-            fail("should throw NullPointerException.");
+            Assertions.fail("should throw NullPointerException.");
         } catch (NullPointerException npe) {
             // Do nothing
         }
 
         try {
             q.offer(0);
-            fail("should throw ClassCastException.");
+            Assertions.fail("should throw ClassCastException.");
         } catch (ClassCastException cce) {
             // Do nothing
         }
 
-        assertTrue(q.offer("0"), "queue should have room");
+        Assertions.assertTrue(q.offer("0"), "queue should have room");
 
         // no room at the inn!
-        assertFalse(q.offer("1"), "queue should be full");
+        Assertions.assertFalse(q.offer("1"), "queue should be full");
     }
 }

@@ -37,7 +37,6 @@ import org.netbeans.jemmy.operators.JTreeOperator;
 
 
 
-import static org.testng.AssertJUnit.*;
 
 /*
  * @test
@@ -87,7 +86,7 @@ public class TreeDemoTest {
 
         JTreeOperator tree = new JTreeOperator(frame);
 
-        assertEquals("Initial number of rows in the tree", 4, tree.getRowCount());
+        org.junit.jupiter.api.Assertions.assertEquals(4, tree.getRowCount(), "Initial number of rows in the tree");
 
         int initialTreeHeight = tree.getHeight();
 
@@ -101,13 +100,12 @@ public class TreeDemoTest {
             }
         }
 
-        assertEquals("Number of rows expanded", NODES_TO_EXPAND, expandsCount);
+        org.junit.jupiter.api.Assertions.assertEquals(NODES_TO_EXPAND, expandsCount, "Number of rows expanded");
         waitRowCount(tree, NODES_TOTAL);
 
         int expandedTreeHeight = tree.getHeight();
-        assertTrue("Expanded tree height has increased, current "
-                + expandedTreeHeight + " > initial " + initialTreeHeight,
-                expandedTreeHeight > initialTreeHeight);
+        org.junit.jupiter.api.Assertions.assertTrue(expandedTreeHeight > initialTreeHeight, "Expanded tree height has increased, current "
+                + expandedTreeHeight + " > initial " + initialTreeHeight);
 
         // collapse all nodes
         int collapsesCount = 0;
@@ -119,14 +117,13 @@ public class TreeDemoTest {
             }
         }
 
-        assertEquals("Number of rows collapsed", NODES_TO_EXPAND + 1, collapsesCount);
+        org.junit.jupiter.api.Assertions.assertEquals(NODES_TO_EXPAND + 1, collapsesCount, "Number of rows collapsed");
         waitRowCount(tree, 1);
 
         int collapsedTreeHeight = tree.getHeight();
-        assertTrue("Collpased tree height is not longer than initial, "
+        org.junit.jupiter.api.Assertions.assertTrue(collapsedTreeHeight <= initialTreeHeight, "Collpased tree height is not longer than initial, "
                 + "current " + collapsedTreeHeight + " <= initial "
-                + initialTreeHeight,
-                collapsedTreeHeight <= initialTreeHeight);
+                + initialTreeHeight);
 
     }
 

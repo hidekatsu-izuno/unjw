@@ -31,6 +31,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.net.ProtocolException;
 import java.net.http.WebSocket;
@@ -44,10 +46,6 @@ import java.util.concurrent.TimeoutException;
 
 import static java.net.http.HttpClient.newHttpClient;
 import static java.net.http.WebSocket.NORMAL_CLOSURE;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 public class Abort {
 
@@ -79,7 +77,7 @@ public class Abort {
                 TimeUnit.SECONDS.sleep(5);
                 List<MockListener.Invocation> inv = listener.invocationsSoFar();
                 // no more invocations after onOpen as WebSocket was aborted
-                assertEquals(inv, List.of(MockListener.Invocation.onOpen(webSocket)));
+                ValueAssertions.assertValueEquals(inv, List.of(MockListener.Invocation.onOpen(webSocket)));
             } finally {
                 webSocket.abort();
             }
@@ -119,7 +117,7 @@ public class Abort {
                 List<MockListener.Invocation> expected = List.of(
                         MockListener.Invocation.onOpen(webSocket),
                         MockListener.Invocation.onText(webSocket, "", true));
-                assertEquals(inv, expected);
+                ValueAssertions.assertValueEquals(inv, expected);
             } finally {
                 webSocket.abort();
             }
@@ -159,7 +157,7 @@ public class Abort {
                 List<MockListener.Invocation> expected = List.of(
                         MockListener.Invocation.onOpen(webSocket),
                         MockListener.Invocation.onBinary(webSocket, ByteBuffer.allocate(0), true));
-                assertEquals(inv, expected);
+                ValueAssertions.assertValueEquals(inv, expected);
             } finally {
                 webSocket.abort();
             }
@@ -198,7 +196,7 @@ public class Abort {
                 List<MockListener.Invocation> expected = List.of(
                         MockListener.Invocation.onOpen(webSocket),
                         MockListener.Invocation.onPing(webSocket, ByteBuffer.allocate(0)));
-                assertEquals(inv, expected);
+                ValueAssertions.assertValueEquals(inv, expected);
             } finally {
                 webSocket.abort();
             }
@@ -237,7 +235,7 @@ public class Abort {
                 List<MockListener.Invocation> expected = List.of(
                         MockListener.Invocation.onOpen(webSocket),
                         MockListener.Invocation.onPong(webSocket, ByteBuffer.allocate(0)));
-                assertEquals(inv, expected);
+                ValueAssertions.assertValueEquals(inv, expected);
             } finally {
                 webSocket.abort();
             }
@@ -277,7 +275,7 @@ public class Abort {
                 List<MockListener.Invocation> expected = List.of(
                         MockListener.Invocation.onOpen(webSocket),
                         MockListener.Invocation.onClose(webSocket, 1005, ""));
-                assertEquals(inv, expected);
+                ValueAssertions.assertValueEquals(inv, expected);
             } finally {
                 webSocket.abort();
             }
@@ -318,7 +316,7 @@ public class Abort {
                         MockListener.Invocation.onOpen(webSocket),
                         MockListener.Invocation.onError(webSocket, ProtocolException.class));
                 System.out.println("actual invocations:" + Arrays.toString(inv.toArray()));
-                assertEquals(inv, expected);
+                ValueAssertions.assertValueEquals(inv, expected);
             } finally {
                 webSocket.abort();
             }
@@ -394,9 +392,9 @@ public class Abort {
                     for (int j = 0; j < 3; j++) {
                         System.out.printf("abort #%s%n", j);
                         ws.abort();
-                        assertTrue(ws.isInputClosed());
-                        assertTrue(ws.isOutputClosed());
-                        assertEquals(ws.getSubprotocol(), "");
+                        Assertions.assertTrue(ws.isInputClosed());
+                        Assertions.assertTrue(ws.isOutputClosed());
+                        ValueAssertions.assertValueEquals(ws.getSubprotocol(), "");
                     }
                     // at this point valid requests MUST be a no-op:
                     for (int j = 0; j < 3; j++) {
@@ -407,10 +405,10 @@ public class Abort {
                         ws.request(Integer.MAX_VALUE);
                         ws.request(Long.MAX_VALUE);
                         // invalid requests MUST throw IAE:
-                        assertThrows(IAE, () -> ws.request(Integer.MIN_VALUE));
-                        assertThrows(IAE, () -> ws.request(Long.MIN_VALUE));
-                        assertThrows(IAE, () -> ws.request(-1));
-                        assertThrows(IAE, () -> ws.request(0));
+                        Assertions.assertThrows(IAE, () -> ws.request(Integer.MIN_VALUE));
+                        Assertions.assertThrows(IAE, () -> ws.request(Long.MIN_VALUE));
+                        Assertions.assertThrows(IAE, () -> ws.request(-1));
+                        Assertions.assertThrows(IAE, () -> ws.request(0));
                     }
                 }
                 // even though there is a bunch of messages readily available on the
@@ -418,7 +416,7 @@ public class Abort {
                 // the first request
                 try {
                     messageReceived.get(5, TimeUnit.SECONDS);
-                    fail();
+                    Assertions.fail();
                 } catch (TimeoutException expected) {
                     System.out.println("Finished waiting");
                 }
@@ -431,13 +429,13 @@ public class Abort {
                     Support.assertFails(IOE, ws.sendPing(ByteBuffer.allocate(16)));
                     Support.assertFails(IOE, ws.sendPong(ByteBuffer.allocate(16)));
                     Support.assertFails(IOE, ws.sendClose(NORMAL_CLOSURE, "a reason"));
-                    assertThrows(NPE, () -> ws.sendText(null, false));
-                    assertThrows(NPE, () -> ws.sendText(null, true));
-                    assertThrows(NPE, () -> ws.sendBinary(null, false));
-                    assertThrows(NPE, () -> ws.sendBinary(null, true));
-                    assertThrows(NPE, () -> ws.sendPing(null));
-                    assertThrows(NPE, () -> ws.sendPong(null));
-                    assertThrows(NPE, () -> ws.sendClose(NORMAL_CLOSURE, null));
+                    Assertions.assertThrows(NPE, () -> ws.sendText(null, false));
+                    Assertions.assertThrows(NPE, () -> ws.sendText(null, true));
+                    Assertions.assertThrows(NPE, () -> ws.sendBinary(null, false));
+                    Assertions.assertThrows(NPE, () -> ws.sendBinary(null, true));
+                    Assertions.assertThrows(NPE, () -> ws.sendPing(null));
+                    Assertions.assertThrows(NPE, () -> ws.sendPong(null));
+                    Assertions.assertThrows(NPE, () -> ws.sendClose(NORMAL_CLOSURE, null));
                 }
             } finally {
                 ws.abort();

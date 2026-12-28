@@ -33,14 +33,13 @@
 
 package test.java.lang.invoke;
 
-import org.junit.*;
+import org.junit.jupiter.api.*;
 import test.java.lang.invoke.lib.CodeCacheOverflowProcessor;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodType;
 import java.util.Arrays;
 
-import static org.junit.Assert.*;
 
 public class MethodHandlesAsCollectorTest extends MethodHandlesTest {
 
@@ -86,7 +85,7 @@ public class MethodHandlesAsCollectorTest extends MethodHandlesTest {
             System.out.println("collect from "+Arrays.asList(args)+" ["+pos+".."+nargs+"]");
         MethodHandle result = target.asCollector(Object[].class, nargs-pos).asType(newType);
         Object[] returnValue = (Object[]) result.invokeWithArguments(args);
-        assertArrayEquals(collectedArgs, returnValue);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(collectedArgs, returnValue);
     }
 
     public void testAsCollector1() throws Throwable {
@@ -133,6 +132,6 @@ public class MethodHandlesAsCollectorTest extends MethodHandlesTest {
             System.out.println("collect "+collect+" from "+Arrays.asList(args)+" ["+pos+".."+(pos+collect)+"[");
         MethodHandle result = target.asCollector(pos, Object[].class, collect).asType(newType);
         Object[] returnValue = (Object[]) result.invokeWithArguments(args);
-        assertArrayEquals(collectedArgs, returnValue);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(collectedArgs, returnValue);
     }
 }

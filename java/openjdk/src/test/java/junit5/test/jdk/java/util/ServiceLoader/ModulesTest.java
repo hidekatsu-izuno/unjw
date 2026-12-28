@@ -33,6 +33,7 @@
  * @summary Basic test for ServiceLoader with a provider deployed as a module.
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.File;
 import java.lang.module.Configuration;
 import java.lang.module.ModuleFinder;
@@ -57,7 +58,6 @@ import jdk.test.lib.util.JarUtils;
 
 
 
-import static org.testng.Assert.*;
 
 /**
  * Basic test for ServiceLoader. The test make use of two service providers:
@@ -96,8 +96,8 @@ public class ModulesTest {
                 .stream()
                 .map(ScriptEngineFactory::getEngineName)
                 .collect(Collectors.toSet());
-        assertTrue(names.contains("BananaScriptEngine"));
-        assertTrue(names.contains("PearScriptEngine"));
+        Assertions.assertTrue(names.contains("BananaScriptEngine"));
+        Assertions.assertTrue(names.contains("PearScriptEngine"));
     }
 
     /**
@@ -113,7 +113,7 @@ public class ModulesTest {
         for (ScriptEngineFactory factory : collectAll(loader)) {
             if (factory.getClass().getModule().isNamed()) {
                 if (foundUnnamed) {
-                    assertTrue(false, "Named module element after unnamed");
+                    Assertions.assertTrue(false, "Named module element after unnamed");
                 }
             } else {
                 foundUnnamed = true;
@@ -131,8 +131,8 @@ public class ModulesTest {
                 .map(Provider::type)
                 .map(Class::getName)
                 .collect(Collectors.toSet());
-        assertTrue(types.contains("org.banana.BananaScriptEngineFactory"));
-        assertTrue(types.contains("org.pear.PearScriptEngineFactory"));
+        Assertions.assertTrue(types.contains("org.banana.BananaScriptEngineFactory"));
+        Assertions.assertTrue(types.contains("org.pear.PearScriptEngineFactory"));
     }
 
     /**
@@ -145,8 +145,8 @@ public class ModulesTest {
                 .map(Provider::get)
                 .map(ScriptEngineFactory::getEngineName)
                 .collect(Collectors.toSet());
-        assertTrue(names.contains("BananaScriptEngine"));
-        assertTrue(names.contains("PearScriptEngine"));
+        Assertions.assertTrue(names.contains("BananaScriptEngine"));
+        Assertions.assertTrue(names.contains("PearScriptEngine"));
     }
 
     /**
@@ -160,13 +160,13 @@ public class ModulesTest {
                 .stream()
                 .filter(p -> p.type().getName().equals("org.banana.BananaScriptEngineFactory"))
                 .findFirst();
-        assertTrue(oprovider.isPresent());
+        Assertions.assertTrue(oprovider.isPresent());
         Provider<ScriptEngineFactory> provider = oprovider.get();
 
         // invoke Provider::get twice
         ScriptEngineFactory factory1 = provider.get();
         ScriptEngineFactory factory2 = provider.get();
-        assertTrue(factory1 == factory2);
+        Assertions.assertTrue(factory1 == factory2);
     }
 
     /**
@@ -184,7 +184,7 @@ public class ModulesTest {
         for (Class<?> factoryClass : types) {
             if (factoryClass.getModule().isNamed()) {
                 if (foundUnnamed) {
-                    assertTrue(false, "Named module element after unnamed");
+                    Assertions.assertTrue(false, "Named module element after unnamed");
                 }
             } else {
                 foundUnnamed = true;
@@ -199,12 +199,12 @@ public class ModulesTest {
     public void testFindFirst() {
         Optional<ScriptEngineFactory> ofactory
             = ServiceLoader.load(ScriptEngineFactory.class).findFirst();
-        assertTrue(ofactory.isPresent());
+        Assertions.assertTrue(ofactory.isPresent());
         ScriptEngineFactory factory = ofactory.get();
-        assertTrue(factory.getClass().getModule().isNamed());
+        Assertions.assertTrue(factory.getClass().getModule().isNamed());
 
         class S { }
-        assertFalse(ServiceLoader.load(S.class).findFirst().isPresent());
+        Assertions.assertFalse(ServiceLoader.load(S.class).findFirst().isPresent());
     }
 
     /**
@@ -222,8 +222,8 @@ public class ModulesTest {
                 .stream()
                 .map(ScriptEngineFactory::getEngineName)
                 .collect(Collectors.toSet());
-        assertFalse(names.contains("BananaScriptEngine"));
-        assertFalse(names.contains("PearScriptEngine"));
+        Assertions.assertFalse(names.contains("BananaScriptEngine"));
+        Assertions.assertFalse(names.contains("PearScriptEngine"));
 
         // stream
         names = ServiceLoader.load(ScriptEngineFactory.class, pcl)
@@ -231,8 +231,8 @@ public class ModulesTest {
                 .map(Provider::get)
                 .map(ScriptEngineFactory::getEngineName)
                 .collect(Collectors.toSet());
-        assertFalse(names.contains("BananaScriptEngine"));
-        assertFalse(names.contains("PearScriptEngine"));
+        Assertions.assertFalse(names.contains("BananaScriptEngine"));
+        Assertions.assertFalse(names.contains("PearScriptEngine"));
     }
 
     /**
@@ -251,11 +251,11 @@ public class ModulesTest {
         ModuleLayer bootLayer = ModuleLayer.boot();
         Configuration parent = bootLayer.configuration();
         Configuration cf = parent.resolveAndBind(finder, ModuleFinder.of(), Set.of());
-        assertTrue(cf.modules().size() == 1);
+        Assertions.assertTrue(cf.modules().size() == 1);
 
         ClassLoader scl = ClassLoader.getSystemClassLoader();
         ModuleLayer layer = bootLayer.defineModulesWithOneLoader(cf, scl);
-        assertTrue(layer.modules().size() == 1);
+        Assertions.assertTrue(layer.modules().size() == 1);
 
         ClassLoader loader = layer.findLoader("pearscript");
         ScriptEngineFactory factory;
@@ -264,15 +264,15 @@ public class ModulesTest {
         factory = ServiceLoader.load(ScriptEngineFactory.class, loader)
                 .findFirst()
                 .orElse(null);
-        assertNotNull(factory);
-        assertTrue(factory.getClass().getClassLoader() == loader);
+        Assertions.assertNotNull(factory);
+        Assertions.assertTrue(factory.getClass().getClassLoader() == loader);
 
         // load using the layer as context
         factory = ServiceLoader.load(layer, ScriptEngineFactory.class)
                 .findFirst()
                 .orElse(null);
-        assertNotNull(factory);
-        assertTrue(factory.getClass().getClassLoader() == loader);
+        Assertions.assertNotNull(factory);
+        Assertions.assertTrue(factory.getClass().getClassLoader() == loader);
     }
 
     /**
@@ -288,21 +288,21 @@ public class ModulesTest {
             = collectAll(ServiceLoader.load(ScriptEngineFactory.class, loader));
 
         // should have at least 2 x bananascript + pearscript
-        assertTrue(providers.size() >= 3);
+        Assertions.assertTrue(providers.size() >= 3);
 
         // first element should be the provider in the custom layer
         ScriptEngineFactory factory = providers.get(0);
-        assertTrue(factory.getClass().getClassLoader() == loader);
-        assertTrue(factory.getClass().getModule().getLayer() == layer);
-        assertTrue(factory.getEngineName().equals("BananaScriptEngine"));
+        Assertions.assertTrue(factory.getClass().getClassLoader() == loader);
+        Assertions.assertTrue(factory.getClass().getModule().getLayer() == layer);
+        Assertions.assertTrue(factory.getEngineName().equals("BananaScriptEngine"));
 
         // remainder should be the boot layer
         providers.remove(0);
         Set<String> names = providers.stream()
                 .map(ScriptEngineFactory::getEngineName)
                 .collect(Collectors.toSet());
-        assertTrue(names.contains("BananaScriptEngine"));
-        assertTrue(names.contains("PearScriptEngine"));
+        Assertions.assertTrue(names.contains("BananaScriptEngine"));
+        Assertions.assertTrue(names.contains("PearScriptEngine"));
     }
 
     /**
@@ -316,20 +316,20 @@ public class ModulesTest {
             = collectAll(ServiceLoader.load(layer, ScriptEngineFactory.class));
 
         // should have at least 2 x bananascript
-        assertTrue(factories.size() >= 2);
+        Assertions.assertTrue(factories.size() >= 2);
 
         // first element should be the provider in the custom layer
         ScriptEngineFactory factory = factories.get(0);
-        assertTrue(factory.getClass().getModule().getLayer() == layer);
-        assertTrue(factory.getEngineName().equals("BananaScriptEngine"));
+        Assertions.assertTrue(factory.getClass().getModule().getLayer() == layer);
+        Assertions.assertTrue(factory.getEngineName().equals("BananaScriptEngine"));
 
         // remainder should be the boot layer
         factories.remove(0);
         Set<String> names = factories.stream()
                 .map(ScriptEngineFactory::getEngineName)
                 .collect(Collectors.toSet());
-        assertTrue(names.contains("BananaScriptEngine"));
-        assertFalse(names.contains("PearScriptEngine"));
+        Assertions.assertTrue(names.contains("BananaScriptEngine"));
+        Assertions.assertFalse(names.contains("PearScriptEngine"));
     }
 
     /**
@@ -352,8 +352,8 @@ public class ModulesTest {
         List<ScriptEngineFactory> factories
             = collectAll(ServiceLoader.load(bootLayer, ScriptEngineFactory.class));
         int countInBootLayer = factories.size();
-        assertTrue(countInBootLayer >= 1);
-        assertTrue(factories.stream()
+        Assertions.assertTrue(countInBootLayer >= 1);
+        Assertions.assertTrue(factories.stream()
                 .map(p -> p.getEngineName())
                 .filter("BananaScriptEngine"::equals)
                 .findAny()
@@ -365,12 +365,12 @@ public class ModulesTest {
         // layer1
         Configuration cf1 = cf0.resolveAndBind(finder, ModuleFinder.of(), Set.of());
         ModuleLayer layer1 = bootLayer.defineModulesWithOneLoader(cf1, scl);
-        assertTrue(layer1.modules().size() == 1);
+        Assertions.assertTrue(layer1.modules().size() == 1);
 
         // layer2
         Configuration cf2 = cf0.resolveAndBind(finder, ModuleFinder.of(), Set.of());
         ModuleLayer layer2 = bootLayer.defineModulesWithOneLoader(cf2, scl);
-        assertTrue(layer2.modules().size() == 1);
+        Assertions.assertTrue(layer2.modules().size() == 1);
 
         // layer3 with layer1 and layer2 as parents
         Configuration cf3 = Configuration.resolveAndBind(finder,
@@ -379,51 +379,51 @@ public class ModulesTest {
                 Set.of());
         ModuleLayer layer3
             = ModuleLayer.defineModulesWithOneLoader(cf3, List.of(layer1, layer2), scl).layer();
-        assertTrue(layer3.modules().size() == 1);
+        Assertions.assertTrue(layer3.modules().size() == 1);
 
 
         // class loaders
         ClassLoader loader1 = layer1.findLoader("bananascript");
         ClassLoader loader2 = layer2.findLoader("bananascript");
         ClassLoader loader3 = layer3.findLoader("bananascript");
-        assertTrue(loader1 != loader2);
-        assertTrue(loader1 != loader3);
-        assertTrue(loader2 != loader3);
+        Assertions.assertTrue(loader1 != loader2);
+        Assertions.assertTrue(loader1 != loader3);
+        Assertions.assertTrue(loader2 != loader3);
 
         // load all factories with layer3 as the context
         factories = collectAll(ServiceLoader.load(layer3, ScriptEngineFactory.class));
         int count = factories.size();
-        assertTrue(count == countInBootLayer + 3);
+        Assertions.assertTrue(count == countInBootLayer + 3);
 
         // the ordering should be layer3, layer1, boot layer, layer2
 
         ScriptEngineFactory factory = factories.get(0);
-        assertTrue(factory.getClass().getModule().getLayer() == layer3);
-        assertTrue(factory.getClass().getClassLoader() == loader3);
-        assertTrue(factory.getEngineName().equals("BananaScriptEngine"));
+        Assertions.assertTrue(factory.getClass().getModule().getLayer() == layer3);
+        Assertions.assertTrue(factory.getClass().getClassLoader() == loader3);
+        Assertions.assertTrue(factory.getEngineName().equals("BananaScriptEngine"));
 
         factory = factories.get(1);
-        assertTrue(factory.getClass().getModule().getLayer() == layer1);
-        assertTrue(factory.getClass().getClassLoader() == loader1);
-        assertTrue(factory.getEngineName().equals("BananaScriptEngine"));
+        Assertions.assertTrue(factory.getClass().getModule().getLayer() == layer1);
+        Assertions.assertTrue(factory.getClass().getClassLoader() == loader1);
+        Assertions.assertTrue(factory.getEngineName().equals("BananaScriptEngine"));
 
         // boot layer "bananascript" and maybe other factories
         int last = count -1;
         boolean found = false;
         for (int i=2; i<last; i++) {
             factory = factories.get(i);
-            assertTrue(factory.getClass().getModule().getLayer() == bootLayer);
+            Assertions.assertTrue(factory.getClass().getModule().getLayer() == bootLayer);
             if (factory.getEngineName().equals("BananaScriptEngine")) {
-                assertFalse(found);
+                Assertions.assertFalse(found);
                 found = true;
             }
         }
-        assertTrue(found);
+        Assertions.assertTrue(found);
 
         factory = factories.get(last);
-        assertTrue(factory.getClass().getModule().getLayer() == layer2);
-        assertTrue(factory.getClass().getClassLoader() == loader2);
-        assertTrue(factory.getEngineName().equals("BananaScriptEngine"));
+        Assertions.assertTrue(factory.getClass().getModule().getLayer() == layer2);
+        Assertions.assertTrue(factory.getClass().getClassLoader() == loader2);
+        Assertions.assertTrue(factory.getEngineName().equals("BananaScriptEngine"));
     }
 
 
@@ -431,21 +431,21 @@ public class ModulesTest {
 
     @org.junit.jupiter.api.Test
     public void testLoadNull1() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ServiceLoader.load(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testLoadNull2() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ServiceLoader.load((Class<?>) null, ClassLoader.getSystemClassLoader());
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testLoadNull3() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             class S { }
             ServiceLoader.load((ModuleLayer) null, S.class);
         });
@@ -453,14 +453,14 @@ public class ModulesTest {
 
     @org.junit.jupiter.api.Test
     public void testLoadNull4() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ServiceLoader.load(ModuleLayer.empty(), null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testLoadNull5() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ServiceLoader.loadInstalled(null);
         });
     }
@@ -478,7 +478,7 @@ public class ModulesTest {
         Configuration cf = parent.resolve(finder, ModuleFinder.of(), roots);
         ClassLoader scl = ClassLoader.getSystemClassLoader();
         ModuleLayer layer = bootLayer.defineModulesWithOneLoader(cf, scl);
-        assertTrue(layer.modules().size() == 1);
+        Assertions.assertTrue(layer.modules().size() == 1);
         return layer;
     }
 

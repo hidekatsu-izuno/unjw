@@ -21,13 +21,13 @@
  * questions.
  */
 
+import openjdk.ValueAssertions;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import impl.SimpleResolverProviderImpl;
-import org.testng.Assert;
 
 
 
@@ -64,20 +64,20 @@ public class AddressesStaleCachingTest {
         Thread.sleep(10000); // intentionally big delay > x2 stale property
         // The refreshTime is expired, we will do the successful lookup.
         Lookup second = doLookup(false, 0);
-        Assert.assertNotEquals(first.timestamp, second.timestamp,
+        ValueAssertions.assertValueNotEquals(first.timestamp, second.timestamp,
                                "Two lookups are expected");
 
         Thread.sleep(10000); // intentionally big delay > x2 stale property
         // The refreshTime is expired again, we will do the failed lookup.
         Lookup third = doLookup(true, 0);
-        Assert.assertNotEquals(second.timestamp, third.timestamp,
+        ValueAssertions.assertValueNotEquals(second.timestamp, third.timestamp,
                                "Two lookups are expected");
 
         // The stale cache is enabled, so we should get valid/same data for
         // all requests(even for the failed request).
-        Assert.assertEquals(first.address, second.address,
+        ValueAssertions.assertValueEquals(first.address, second.address,
                             "Same address is expected");
-        Assert.assertEquals(second.address, third.address,
+        ValueAssertions.assertValueEquals(second.address, third.address,
                             "Same address is expected");
     }
 
@@ -133,10 +133,10 @@ public class AddressesStaleCachingTest {
             byte[] secondAddress = InetAddress.getByName("javaTest.org").getAddress();
             long secondTimestamp = SimpleResolverProviderImpl.getLastLookupTimestamp();
 
-            Assert.assertEquals(firstAddress, secondAddress,
+            ValueAssertions.assertValueEquals(firstAddress, secondAddress,
                                 "Same address is expected");
             if (timeout == 0 || timeout - System.nanoTime() > 0) {
-                Assert.assertEquals(firstTimestamp, secondTimestamp,
+                ValueAssertions.assertValueEquals(firstTimestamp, secondTimestamp,
                         "Only one positive lookup is expected with caching enabled");
             }
             return new Lookup(firstAddress, firstTimestamp);

@@ -31,6 +31,8 @@
  * @run testng/othervm -Djava.net.preferIPv4Stack=true DatagramChannelNAPITest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.test.lib.net.IPSupport;
 import org.opentest4j.TestAbortedException;
 
@@ -43,9 +45,6 @@ import java.net.SocketException;
 import java.nio.ByteBuffer;
 import java.nio.channels.DatagramChannel;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 import static jdk.net.ExtendedSocketOptions.SO_INCOMING_NAPI_ID;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
@@ -60,9 +59,9 @@ public class DatagramChannelNAPITest {
         IPSupport.throwSkippedExceptionIfNonOperational();
         try (var dc = DatagramChannel.open()) {
             if (!dc.supportedOptions().contains(SO_INCOMING_NAPI_ID)) {
-                assertThrows(UOE, () -> dc.getOption(SO_INCOMING_NAPI_ID));
-                assertThrows(UOE, () -> dc.setOption(SO_INCOMING_NAPI_ID, 42));
-                assertThrows(UOE, () -> dc.setOption(SO_INCOMING_NAPI_ID, null));
+                Assertions.assertThrows(UOE, () -> dc.getOption(SO_INCOMING_NAPI_ID));
+                Assertions.assertThrows(UOE, () -> dc.setOption(SO_INCOMING_NAPI_ID, 42));
+                Assertions.assertThrows(UOE, () -> dc.setOption(SO_INCOMING_NAPI_ID, null));
                 throw new TestAbortedException("NAPI ID not supported on this system");
             }
         }
@@ -72,9 +71,9 @@ public class DatagramChannelNAPITest {
     @org.junit.jupiter.api.Test
     public void testSetGetOptionDatagramChannel() throws IOException {
         try (var dc = DatagramChannel.open()) {
-            assertEquals((int) dc.getOption(SO_INCOMING_NAPI_ID), 0);
-            assertThrows(SE, () -> dc.setOption(SO_INCOMING_NAPI_ID, 42));
-            assertThrows(IAE, () -> dc.setOption(SO_INCOMING_NAPI_ID, null));
+            ValueAssertions.assertValueEquals((int) dc.getOption(SO_INCOMING_NAPI_ID), 0);
+            Assertions.assertThrows(SE, () -> dc.setOption(SO_INCOMING_NAPI_ID, 42));
+            Assertions.assertThrows(IAE, () -> dc.setOption(SO_INCOMING_NAPI_ID, null));
         }
     }
 
@@ -92,16 +91,16 @@ public class DatagramChannelNAPITest {
                 for (int i = 0; i < 10; i++) {
                     s.send(ByteBuffer.wrap("test".getBytes()), addr);
                     senderID = s.getOption(SO_INCOMING_NAPI_ID);
-                    assertEquals(senderID, 0, "DatagramChannel: Sender");
+                    ValueAssertions.assertValueEquals(senderID, 0, "DatagramChannel: Sender");
 
                     r.receive(ByteBuffer.allocate(128));
                     receiverID = r.getOption(SO_INCOMING_NAPI_ID);
 
                     // check ID remains consistent
                     if (initialRun) {
-                        assertTrue(receiverID >= 0, "DatagramChannel: Receiver");
+                        Assertions.assertTrue(receiverID >= 0, "DatagramChannel: Receiver");
                     } else {
-                        assertEquals(receiverID, tempID);
+                        ValueAssertions.assertValueEquals(receiverID, tempID);
                         initialRun = false;
                     }
                     tempID = receiverID;

@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.Enum.EnumDesc;
 import java.lang.constant.MethodTypeDesc;
 import java.lang.invoke.MethodHandles;
@@ -40,13 +42,6 @@ import static java.lang.constant.ConstantDescs.CD_Object;
 import static java.lang.constant.ConstantDescs.CD_String;
 import static java.lang.constant.ConstantDescs.CD_VarHandle;
 import static java.lang.constant.ConstantDescs.CD_int;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotEquals;
-import static org.testng.Assert.assertNotSame;
-import static org.testng.Assert.assertNull;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertTrue;
 
 /*
  * @test
@@ -60,27 +55,27 @@ public class CondyDescTest extends SymbolicDescTest {
     private final static ClassDesc CD_ConstantBootstraps = ClassDesc.of("java.lang.invoke.ConstantBootstraps");
 
     private static<T> void testDCR(DynamicConstantDesc<T> r, T c) throws ReflectiveOperationException {
-        assertEquals(r, DynamicConstantDesc.ofNamed(r.bootstrapMethod(), r.constantName(), r.constantType(), r.bootstrapArgs()));
-        assertEquals(r.resolveConstantDesc(LOOKUP), c);
+        ValueAssertions.assertValueEquals(r, DynamicConstantDesc.ofNamed(r.bootstrapMethod(), r.constantName(), r.constantType(), r.bootstrapArgs()));
+        ValueAssertions.assertValueEquals(r.resolveConstantDesc(LOOKUP), c);
     }
 
     private void testVarHandleDesc(DynamicConstantDesc<VarHandle> r, VarHandle vh) throws ReflectiveOperationException  {
         testSymbolicDesc(r);
-        assertEquals(vh.describeConstable().orElseThrow(), r);
+        ValueAssertions.assertValueEquals(vh.describeConstable().orElseThrow(), r);
     }
 
     private static<E extends Enum<E>> void testEnumDesc(EnumDesc<E> r, E e) throws ReflectiveOperationException {
         testSymbolicDesc(r);
 
-        assertEquals(r, EnumDesc.of(r.constantType(), r.constantName()));
-        assertEquals(r.resolveConstantDesc(LOOKUP), e);
+        ValueAssertions.assertValueEquals(r, EnumDesc.of(r.constantType(), r.constantName()));
+        ValueAssertions.assertValueEquals(r.resolveConstantDesc(LOOKUP), e);
     }
 
     @org.junit.jupiter.api.Test
     public void testNullConstant() throws ReflectiveOperationException {
         DynamicConstantDesc<?> r = (DynamicConstantDesc<?>) ConstantDescs.NULL;
-        assertEquals(r, DynamicConstantDesc.ofNamed(r.bootstrapMethod(), r.constantName(), r.constantType(), r.bootstrapArgs()));
-        assertNull(r.resolveConstantDesc(LOOKUP));
+        ValueAssertions.assertValueEquals(r, DynamicConstantDesc.ofNamed(r.bootstrapMethod(), r.constantName(), r.constantType(), r.bootstrapArgs()));
+        Assertions.assertNull(r.resolveConstantDesc(LOOKUP));
     }
 
     static String concatBSM(MethodHandles.Lookup lookup, String name, Class<?> type, String a, String b) {
@@ -104,7 +99,7 @@ public class CondyDescTest extends SymbolicDescTest {
         String s = (String) invoker.resolveConstantDesc(LOOKUP)
                                    .invoke(LOOKUP, "", String.class,
                                            format.resolveConstantDesc(LOOKUP), "%s%s", "moo", "cow");
-        assertEquals(s, "moocow");
+        ValueAssertions.assertValueEquals(s, "moocow");
 
         DynamicConstantDesc<String> desc = DynamicConstantDesc.of(invoker, format, "%s%s", "moo", "cow");
         testDCR(desc, "moocow");
@@ -124,10 +119,10 @@ public class CondyDescTest extends SymbolicDescTest {
         testEnumDesc(EnumDesc.of(enumClass, "C"), MyEnum.C);
 
         DynamicConstantDesc<MyEnum> denum = DynamicConstantDesc.ofNamed(ConstantDescs.BSM_ENUM_CONSTANT, "A", enumClass, EMPTY_ARGS);
-        assertEquals(MyEnum.A, denum.resolveConstantDesc(LOOKUP));
+        ValueAssertions.assertValueEquals(MyEnum.A, denum.resolveConstantDesc(LOOKUP));
 
         EnumDesc<MyEnum> enumDesc = (EnumDesc<MyEnum>)DynamicConstantDesc.<MyEnum>ofCanonical(ConstantDescs.BSM_ENUM_CONSTANT, "A", enumClass, EMPTY_ARGS);
-        assertEquals(MyEnum.A, enumDesc.resolveConstantDesc(LOOKUP));
+        ValueAssertions.assertValueEquals(MyEnum.A, enumDesc.resolveConstantDesc(LOOKUP));
     }
 
     static class MyClass {
@@ -145,20 +140,20 @@ public class CondyDescTest extends SymbolicDescTest {
         VarHandle varHandle = LOOKUP.findStaticVarHandle(MyClass.class, "sf", int.class);
         testVarHandleDesc(vhc, varHandle);
 
-        assertEquals(varHandle.varType(), int.class);
+        ValueAssertions.assertValueEquals(varHandle.varType(), int.class);
         varHandle.set(8);
-        assertEquals(8, (int) varHandle.get());
-        assertEquals(MyClass.sf, 8);
+        ValueAssertions.assertValueEquals(8, (int) varHandle.get());
+        ValueAssertions.assertValueEquals(MyClass.sf, 8);
 
         // static varHandle
         vhc = VarHandleDesc.ofField(testClass, "f", CD_int);
         varHandle = LOOKUP.findVarHandle(MyClass.class, "f", int.class);
         testVarHandleDesc(vhc, varHandle);
 
-        assertEquals(varHandle.varType(), int.class);
+        ValueAssertions.assertValueEquals(varHandle.varType(), int.class);
         varHandle.set(instance, 9);
-        assertEquals(9, (int) varHandle.get(instance));
-        assertEquals(instance.f, 9);
+        ValueAssertions.assertValueEquals(9, (int) varHandle.get(instance));
+        ValueAssertions.assertValueEquals(instance.f, 9);
 
         vhc = VarHandleDesc.ofArray(CD_int.arrayType());
         varHandle = MethodHandles.arrayElementVarHandle(int[].class);
@@ -169,12 +164,12 @@ public class CondyDescTest extends SymbolicDescTest {
         varHandle.set(ints, 1, 2);
         varHandle.set(ints, 2, 3);
 
-        assertEquals(1, varHandle.get(ints, 0));
-        assertEquals(2, varHandle.get(ints, 1));
-        assertEquals(3, varHandle.get(ints, 2));
-        assertEquals(1, ints[0]);
-        assertEquals(2, ints[1]);
-        assertEquals(3, ints[2]);
+        ValueAssertions.assertValueEquals(1, varHandle.get(ints, 0));
+        ValueAssertions.assertValueEquals(2, varHandle.get(ints, 1));
+        ValueAssertions.assertValueEquals(3, varHandle.get(ints, 2));
+        ValueAssertions.assertValueEquals(1, ints[0]);
+        ValueAssertions.assertValueEquals(2, ints[1]);
+        ValueAssertions.assertValueEquals(3, ints[2]);
 
         // static var handle obtained using the DynamicConstantDesc
         DynamicConstantDesc<VarHandle> dcd = DynamicConstantDesc.ofNamed(ConstantDescs.BSM_VARHANDLE_STATIC_FIELD, "sf", CD_VarHandle, new ConstantDesc[] {testClass, CD_int });
@@ -207,27 +202,27 @@ public class CondyDescTest extends SymbolicDescTest {
                                  ConstantDesc canonical) {
         Class<?> clazz = prototype.getClass();
 
-        assertNotSame(canonical, nonCanonical);
-        assertTrue(clazz.isAssignableFrom(canonical.getClass()));
-        assertFalse(clazz.isAssignableFrom(nonCanonical.getClass()));
-        assertEquals(prototype, canonical);
-        assertEquals(canonical, prototype);
+        Assertions.assertNotSame(canonical, nonCanonical);
+        Assertions.assertTrue(clazz.isAssignableFrom(canonical.getClass()));
+        Assertions.assertFalse(clazz.isAssignableFrom(nonCanonical.getClass()));
+        ValueAssertions.assertValueEquals(prototype, canonical);
+        ValueAssertions.assertValueEquals(canonical, prototype);
         if (prototype instanceof DynamicConstantDesc) {
-            assertEquals(canonical, nonCanonical);
-            assertEquals(nonCanonical, canonical);
-            assertEquals(prototype, nonCanonical);
-            assertEquals(nonCanonical, prototype);
+            ValueAssertions.assertValueEquals(canonical, nonCanonical);
+            ValueAssertions.assertValueEquals(nonCanonical, canonical);
+            ValueAssertions.assertValueEquals(prototype, nonCanonical);
+            ValueAssertions.assertValueEquals(nonCanonical, prototype);
         }
     }
 
     @org.junit.jupiter.api.Test
     public void testLifting() {
         DynamicConstantDesc<Object> unliftedNull = DynamicConstantDesc.ofNamed(ConstantDescs.BSM_NULL_CONSTANT, "_", CD_Object, EMPTY_ARGS);
-        assertEquals(ConstantDescs.NULL, unliftedNull);
-        assertNotSame(ConstantDescs.NULL, unliftedNull);
-        assertSame(ConstantDescs.NULL, DynamicConstantDesc.ofCanonical(ConstantDescs.BSM_NULL_CONSTANT, "_", CD_Object, EMPTY_ARGS));
-        assertSame(ConstantDescs.NULL, DynamicConstantDesc.ofCanonical(ConstantDescs.BSM_NULL_CONSTANT, "_", CD_String, EMPTY_ARGS));
-        assertSame(ConstantDescs.NULL, DynamicConstantDesc.ofCanonical(ConstantDescs.BSM_NULL_CONSTANT, "wahoo", CD_Object, EMPTY_ARGS));
+        ValueAssertions.assertValueEquals(ConstantDescs.NULL, unliftedNull);
+        Assertions.assertNotSame(ConstantDescs.NULL, unliftedNull);
+        Assertions.assertSame(ConstantDescs.NULL, DynamicConstantDesc.ofCanonical(ConstantDescs.BSM_NULL_CONSTANT, "_", CD_Object, EMPTY_ARGS));
+        Assertions.assertSame(ConstantDescs.NULL, DynamicConstantDesc.ofCanonical(ConstantDescs.BSM_NULL_CONSTANT, "_", CD_String, EMPTY_ARGS));
+        Assertions.assertSame(ConstantDescs.NULL, DynamicConstantDesc.ofCanonical(ConstantDescs.BSM_NULL_CONSTANT, "wahoo", CD_Object, EMPTY_ARGS));
 
         assertLifted(CD_int,
                      DynamicConstantDesc.ofNamed(ConstantDescs.BSM_PRIMITIVE_CLASS, "I", ConstantDescs.CD_Class, EMPTY_ARGS),

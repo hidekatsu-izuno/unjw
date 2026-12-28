@@ -23,6 +23,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -33,10 +35,6 @@ import java.util.List;
 import java.util.ListIterator;
 import java.util.NoSuchElementException;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 /**
  * @test
@@ -76,7 +74,7 @@ public class IteratorDefaults {
 
         try {
             iterator.remove();
-            fail("expected UnsupportedOperationException from remove not thrown");
+            Assertions.fail("expected UnsupportedOperationException from remove not thrown");
         } catch (UnsupportedOperationException ignore) {
         }
     }
@@ -85,7 +83,7 @@ public class IteratorDefaults {
     public void testRemoveOverride() {
         final IteratorWithRemove iterator = new IteratorWithRemove();
         iterator.remove();
-        assertTrue(iterator.removed);
+        Assertions.assertTrue(iterator.removed);
     }
 
     @org.junit.jupiter.api.Test
@@ -125,9 +123,9 @@ public class IteratorDefaults {
             iterator.forEachRemaining(target::add);
             if ("java.util.HashSet".equals(iterableClass)) {
                 target.sort((x, y) -> x - y);
-                assertEquals(target, source);
+                ValueAssertions.assertValueEquals(target, source);
             } else {
-                assertEquals(target, source);
+                ValueAssertions.assertValueEquals(target, source);
             }
 
             // verify that for an iterator that has been advanced via next(),
@@ -143,13 +141,13 @@ public class IteratorDefaults {
             final List<Integer> target2 = new ArrayList<>(reference2.size());
             iterator2.forEachRemaining(target2::add);
             if ("java.util.HashSet".equals(iterableClass)) {
-                assertEquals(target2.size(), reference2.size());
+                ValueAssertions.assertValueEquals(target2.size(), reference2.size());
                 target2.addAll(removed2);
                 target2.sort((x, y) -> x - y);
-                assertEquals(target2, source);
-                assertEquals(target2.subList(OFFSET, source.size()), reference2);
+                ValueAssertions.assertValueEquals(target2, source);
+                ValueAssertions.assertValueEquals(target2.subList(OFFSET, source.size()), reference2);
             } else {
-                assertEquals(target2, reference2);
+                ValueAssertions.assertValueEquals(target2, reference2);
             }
         }
     }
@@ -179,22 +177,22 @@ public class IteratorDefaults {
                     }
                     final List<Integer> target = new ArrayList<>(list.size());
                     final ListIterator<Integer> iterator = list.listIterator();
-                    assertTrue(iterator.hasNext());
-                    assertFalse(iterator.hasPrevious());
-                    assertEquals(iterator.nextIndex(), 0);
-                    assertEquals(iterator.previousIndex(), -1);
+                    Assertions.assertTrue(iterator.hasNext());
+                    Assertions.assertFalse(iterator.hasPrevious());
+                    ValueAssertions.assertValueEquals(iterator.nextIndex(), 0);
+                    ValueAssertions.assertValueEquals(iterator.previousIndex(), -1);
 
                     iterator.forEachRemaining(target::add);
-                    assertEquals(target, list);
+                    ValueAssertions.assertValueEquals(target, list);
 
-                    assertFalse(iterator.hasNext());
-                    assertTrue(iterator.hasPrevious());
-                    assertEquals(iterator.nextIndex(), list.size());
-                    assertEquals(iterator.previousIndex(), list.size() - 1);
+                    Assertions.assertFalse(iterator.hasNext());
+                    Assertions.assertTrue(iterator.hasPrevious());
+                    ValueAssertions.assertValueEquals(iterator.nextIndex(), list.size());
+                    ValueAssertions.assertValueEquals(iterator.previousIndex(), list.size() - 1);
 
                     try {
                         iterator.next();
-                        fail(listClass + " iterator advanced beyond end");
+                        Assertions.fail(listClass + " iterator advanced beyond end");
                     } catch (NoSuchElementException ignore) {
                     }
                 }
@@ -224,26 +222,26 @@ public class IteratorDefaults {
                     (List<Integer>) Class.forName(listClass).newInstance();
             list.addAll(source);
             final ListIterator<Integer> iterator = list.listIterator();
-            assertFalse(iterator.hasPrevious());
+            Assertions.assertFalse(iterator.hasPrevious());
             for (int i=0; i < OFFSET; i++) {
                 iterator.next();
             }
-            assertTrue(iterator.hasNext());
-            assertTrue(iterator.hasPrevious());
-            assertEquals(iterator.nextIndex(), OFFSET);
-            assertEquals(iterator.previousIndex(), OFFSET - 1);
+            Assertions.assertTrue(iterator.hasNext());
+            Assertions.assertTrue(iterator.hasPrevious());
+            ValueAssertions.assertValueEquals(iterator.nextIndex(), OFFSET);
+            ValueAssertions.assertValueEquals(iterator.previousIndex(), OFFSET - 1);
 
             iterator.forEachRemaining(e -> {
                 target.set(e, e + 1);
             });
             for (int i=OFFSET; i < data.length; i++) {
-                assertEquals(target.get(i).intValue(), source.get(i)+1);
+                ValueAssertions.assertValueEquals(target.get(i).intValue(), source.get(i)+1);
             }
 
-            assertFalse(iterator.hasNext());
-            assertTrue(iterator.hasPrevious());
-            assertEquals(iterator.nextIndex(), data.length);
-            assertEquals(iterator.previousIndex(), data.length - 1);
+            Assertions.assertFalse(iterator.hasNext());
+            Assertions.assertTrue(iterator.hasPrevious());
+            ValueAssertions.assertValueEquals(iterator.nextIndex(), data.length);
+            ValueAssertions.assertValueEquals(iterator.previousIndex(), data.length - 1);
 
             // CopyOnWriteArrayList.listIterator().remove() is unsupported
             if (!"java.util.concurrent.CopyOnWriteArrayList".equals(listClass)) {
@@ -253,12 +251,12 @@ public class IteratorDefaults {
                         iterator.previous();
                     }
                 }
-                assertTrue(list.isEmpty());
+                Assertions.assertTrue(list.isEmpty());
             }
 
             try {
                 iterator.next();
-                fail(listClass + " iterator advanced beyond end");
+                Assertions.fail(listClass + " iterator advanced beyond end");
             } catch (NoSuchElementException ignore) {
             }
         }

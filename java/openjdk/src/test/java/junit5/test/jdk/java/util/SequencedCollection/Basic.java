@@ -21,16 +21,14 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.*;
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 /*
  * @test
@@ -383,32 +381,32 @@ public class Basic {
         var list1 = new ArrayList<String>();
         for (var s : seq)
             list1.add(s);
-        assertEquals(list1, ref);
+        ValueAssertions.assertValueEquals(list1, ref);
 
         var list2 = new ArrayList<String>();
         seq.forEach(list2::add);
-        assertEquals(list2, ref);
+        ValueAssertions.assertValueEquals(list2, ref);
 
         var list3 = Arrays.asList(seq.toArray());
-        assertEquals(list3, ref);
+        ValueAssertions.assertValueEquals(list3, ref);
 
         var list4 = Arrays.asList(seq.toArray(new String[0]));
-        assertEquals(list4, ref);
+        ValueAssertions.assertValueEquals(list4, ref);
 
         var list5 = Arrays.asList(seq.toArray(String[]::new));
-        assertEquals(list5, ref);
+        ValueAssertions.assertValueEquals(list5, ref);
 
         var list6 = seq.stream().toList();
-        assertEquals(list6, ref);
+        ValueAssertions.assertValueEquals(list6, ref);
 
         var list7 = seq.parallelStream().toList();
-        assertEquals(list7, ref);
+        ValueAssertions.assertValueEquals(list7, ref);
 
-        assertEquals(seq.size(), ref.size());
-        assertEquals(seq.isEmpty(), ref.isEmpty());
+        ValueAssertions.assertValueEquals(seq.size(), ref.size());
+        ValueAssertions.assertValueEquals(seq.isEmpty(), ref.isEmpty());
 
         for (var s : ref) {
-            assertTrue(seq.contains(s));
+            Assertions.assertTrue(seq.contains(s));
         }
     }
 
@@ -439,15 +437,15 @@ public class Basic {
     public void checkUnmodifiable1(SequencedCollection<String> seq) {
         final var UOE = UnsupportedOperationException.class;
 
-        assertThrows(UOE, () -> seq.add("x"));
-        assertThrows(UOE, () -> seq.clear());
-        assertThrows(UOE, () -> { var it = seq.iterator(); it.next(); it.remove(); });
-        assertThrows(UOE, () -> seq.removeIf(x -> true));
+        Assertions.assertThrows(UOE, () -> seq.add("x"));
+        Assertions.assertThrows(UOE, () -> seq.clear());
+        Assertions.assertThrows(UOE, () -> { var it = seq.iterator(); it.next(); it.remove(); });
+        Assertions.assertThrows(UOE, () -> seq.removeIf(x -> true));
 
-        assertThrows(UOE, () -> seq.addFirst("x"));
-        assertThrows(UOE, () -> seq.addLast("x"));
-        assertThrows(UOE, () -> seq.removeFirst());
-        assertThrows(UOE, () -> seq.removeLast());
+        Assertions.assertThrows(UOE, () -> seq.addFirst("x"));
+        Assertions.assertThrows(UOE, () -> seq.addLast("x"));
+        Assertions.assertThrows(UOE, () -> seq.removeFirst());
+        Assertions.assertThrows(UOE, () -> seq.removeLast());
 
 // TODO these ops should throw unconditionally, but they don't in some implementations
      // assertThrows(UOE, () -> seq.addAll(List.of()));
@@ -455,10 +453,10 @@ public class Basic {
      // assertThrows(UOE, () -> seq.removeAll(List.of()));
      // assertThrows(UOE, () -> seq.removeIf(x -> false));
      // assertThrows(UOE, () -> seq.retainAll(seq));
-        assertThrows(UOE, () -> seq.addAll(seq));
-        assertThrows(UOE, () -> seq.remove(seq.iterator().next()));
-        assertThrows(UOE, () -> seq.removeAll(seq));
-        assertThrows(UOE, () -> seq.retainAll(List.of()));
+        Assertions.assertThrows(UOE, () -> seq.addAll(seq));
+        Assertions.assertThrows(UOE, () -> seq.remove(seq.iterator().next()));
+        Assertions.assertThrows(UOE, () -> seq.removeAll(seq));
+        Assertions.assertThrows(UOE, () -> seq.retainAll(List.of()));
     }
 
     /**
@@ -476,22 +474,22 @@ public class Basic {
 
     public void checkCheckedList(List<String> list) {
         List<Object> objList = (List<Object>)(List)list;
-        assertThrows(CCE, () -> { objList.addFirst(new Object()); });
-        assertThrows(CCE, () -> { objList.addLast(new Object()); });
-        assertThrows(CCE, () -> { objList.reversed().addFirst(new Object()); });
-        assertThrows(CCE, () -> { objList.reversed().addLast(new Object()); });
+        Assertions.assertThrows(CCE, () -> { objList.addFirst(new Object()); });
+        Assertions.assertThrows(CCE, () -> { objList.addLast(new Object()); });
+        Assertions.assertThrows(CCE, () -> { objList.reversed().addFirst(new Object()); });
+        Assertions.assertThrows(CCE, () -> { objList.reversed().addLast(new Object()); });
     }
 
     public void checkCheckedNavSet(NavigableSet<String> set) {
         NavigableSet<Object> objSet = (NavigableSet<Object>)(NavigableSet)set;
-        assertThrows(CCE, () -> { objSet.add(new Object()); });
-        assertThrows(CCE, () -> { objSet.reversed().add(new Object()); });
+        Assertions.assertThrows(CCE, () -> { objSet.add(new Object()); });
+        Assertions.assertThrows(CCE, () -> { objSet.reversed().add(new Object()); });
     }
 
     public void checkCheckedSortedSet(SortedSet<String> set) {
         SortedSet<Object> objSet = (SortedSet<Object>)(SortedSet)set;
-        assertThrows(CCE, () -> { objSet.add(new Object()); });
-        assertThrows(CCE, () -> { objSet.reversed().add(new Object()); });
+        Assertions.assertThrows(CCE, () -> { objSet.add(new Object()); });
+        Assertions.assertThrows(CCE, () -> { objSet.reversed().add(new Object()); });
     }
 
     // ========== Tests ==========
@@ -505,32 +503,32 @@ public class Basic {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("populated")
     public void testGetFirst(String label, SequencedCollection<String> seq, List<String> ref) {
-        assertEquals(seq.getFirst(), ref.get(0));
-        assertEquals(seq.reversed().getFirst(), ref.get(ref.size() - 1));
+        ValueAssertions.assertValueEquals(seq.getFirst(), ref.get(0));
+        ValueAssertions.assertValueEquals(seq.reversed().getFirst(), ref.get(ref.size() - 1));
         checkContents(seq, ref);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("populated")
     public void testGetLast(String label, SequencedCollection<String> seq, List<String> ref) {
-        assertEquals(seq.getLast(), ref.get(ref.size() - 1));
-        assertEquals(seq.reversed().getLast(), ref.get(0));
+        ValueAssertions.assertValueEquals(seq.getLast(), ref.get(ref.size() - 1));
+        ValueAssertions.assertValueEquals(seq.reversed().getLast(), ref.get(0));
         checkContents(seq, ref);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("empties")
     public void testEmptyGetFirst(String label, SequencedCollection<String> seq, List<String> ref) {
-        assertThrows(NoSuchElementException.class, () -> seq.getFirst());
-        assertThrows(NoSuchElementException.class, () -> seq.reversed().getFirst());
+        Assertions.assertThrows(NoSuchElementException.class, () -> seq.getFirst());
+        Assertions.assertThrows(NoSuchElementException.class, () -> seq.reversed().getFirst());
         checkContents(seq, ref);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("empties")
     public void testEmptyGetLast(String label, SequencedCollection<String> seq, List<String> ref) {
-        assertThrows(NoSuchElementException.class, () -> seq.getLast());
-        assertThrows(NoSuchElementException.class, () -> seq.reversed().getLast());
+        Assertions.assertThrows(NoSuchElementException.class, () -> seq.getLast());
+        Assertions.assertThrows(NoSuchElementException.class, () -> seq.reversed().getLast());
         checkContents(seq, ref);
     }
 
@@ -594,7 +592,7 @@ public class Basic {
         var ref = new ArrayList<>(baseref);
         var exp = ref.remove(0);
         var act = seq.removeFirst();
-        assertEquals(act, exp);
+        ValueAssertions.assertValueEquals(act, exp);
         checkContents(seq, ref);
     }
 
@@ -604,7 +602,7 @@ public class Basic {
         var ref = new ArrayList<>(baseref);
         var exp = ref.remove(ref.size() - 1);
         var act = seq.reversed().removeFirst();
-        assertEquals(act, exp);
+        ValueAssertions.assertValueEquals(act, exp);
         checkContents(seq, ref);
     }
 
@@ -614,7 +612,7 @@ public class Basic {
         var ref = new ArrayList<>(baseref);
         var exp = ref.remove(ref.size() - 1);
         var act = seq.removeLast();
-        assertEquals(act, exp);
+        ValueAssertions.assertValueEquals(act, exp);
         checkContents(seq, ref);
     }
 
@@ -624,23 +622,23 @@ public class Basic {
         var ref = new ArrayList<>(baseref);
         var exp = ref.remove(0);
         var act = seq.reversed().removeLast();
-        assertEquals(act, exp);
+        ValueAssertions.assertValueEquals(act, exp);
         checkContents(seq, ref);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("emptyRemoves")
     public void testEmptyRemoveFirst(String label, SequencedCollection<String> seq, List<String> baseref) {
-        assertThrows(NoSuchElementException.class, () -> seq.removeFirst());
-        assertThrows(NoSuchElementException.class, () -> seq.reversed().removeFirst());
+        Assertions.assertThrows(NoSuchElementException.class, () -> seq.removeFirst());
+        Assertions.assertThrows(NoSuchElementException.class, () -> seq.reversed().removeFirst());
         checkContents(seq, baseref);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("emptyRemoves")
     public void testEmptyRemoveLast(String label, SequencedCollection<String> seq, List<String> baseref) {
-        assertThrows(NoSuchElementException.class, () -> seq.removeLast());
-        assertThrows(NoSuchElementException.class, () -> seq.reversed().removeLast());
+        Assertions.assertThrows(NoSuchElementException.class, () -> seq.removeLast());
+        Assertions.assertThrows(NoSuchElementException.class, () -> seq.reversed().removeLast());
         checkContents(seq, baseref);
     }
 
@@ -668,7 +666,7 @@ public class Basic {
     {
         var baos = new ByteArrayOutputStream();
         try (var oos = new ObjectOutputStream(baos)) {
-            assertThrows(ObjectStreamException.class, () -> oos.writeObject(seq));
+            Assertions.assertThrows(ObjectStreamException.class, () -> oos.writeObject(seq));
         }
     }
 
@@ -676,7 +674,7 @@ public class Basic {
     @org.junit.jupiter.params.provider.MethodSource("doubleReverse")
     public void testDoubleReverse(String label, SequencedCollection<String> seq) {
         var rrseq = seq.reversed().reversed();
-        assertSame(rrseq, seq);
+        Assertions.assertSame(rrseq, seq);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -716,8 +714,8 @@ public class Basic {
     @org.junit.jupiter.params.provider.MethodSource("subListMods")
     public void testSubListGet(String label, int mode, List<String> list, List<String> base) {
         var sub = applyMode(mode, list);
-        assertEquals(sub.getFirst(), isReversed(mode) ? "e" : "c");
-        assertEquals(sub.getLast(),  isReversed(mode) ? "c" : "e");
+        ValueAssertions.assertValueEquals(sub.getFirst(), isReversed(mode) ? "e" : "c");
+        ValueAssertions.assertValueEquals(sub.getLast(),  isReversed(mode) ? "c" : "e");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -761,7 +759,7 @@ public class Basic {
         var act = sub.removeFirst();
         var exp = refSub.remove(0);
 
-        assertEquals(act, exp);
+        ValueAssertions.assertValueEquals(act, exp);
         checkContents(sub, refSub);
         checkContents(list, refList);
     }
@@ -777,7 +775,7 @@ public class Basic {
         var act = sub.removeLast();
         var exp = refSub.remove(refSub.size() - 1);
 
-        assertEquals(act, exp);
+        ValueAssertions.assertValueEquals(act, exp);
         checkContents(sub, refSub);
         checkContents(list, refList);
     }
@@ -829,7 +827,7 @@ public class Basic {
         it.next();
         it.add("x");
 
-        assertEquals(it.next(), rev ? "e" : "c");
+        ValueAssertions.assertValueEquals(it.next(), rev ? "e" : "c");
         checkContents(list, ref);
     }
 
@@ -844,7 +842,7 @@ public class Basic {
         it.next();
         it.set("x");
 
-        assertEquals(it.next(), rev ? "e" : "c");
+        ValueAssertions.assertValueEquals(it.next(), rev ? "e" : "c");
         checkContents(list, ref);
     }
 
@@ -859,7 +857,7 @@ public class Basic {
         it.next();
         it.remove();
 
-        assertEquals(it.next(), rev ? "e" : "c");
+        ValueAssertions.assertValueEquals(it.next(), rev ? "e" : "c");
         checkContents(list, ref);
     }
 
@@ -878,7 +876,7 @@ public class Basic {
         refList.add(isReversed(mode) ? 4 : 3, "x");
         refSub.add(1, "x");
 
-        assertEquals(it.next(), "d");
+        ValueAssertions.assertValueEquals(it.next(), "d");
         checkContents(sub, refSub);
         checkContents(list, refList);
     }
@@ -896,7 +894,7 @@ public class Basic {
         refList.set(isReversed(mode) ? 4 : 2, "x");
         refSub.set(0, "x");
 
-        assertEquals(it.next(), "d");
+        ValueAssertions.assertValueEquals(it.next(), "d");
         checkContents(sub, refSub);
         checkContents(list, refList);
     }
@@ -914,7 +912,7 @@ public class Basic {
         refList.remove(isReversed(mode) ? 4 : 2);
         refSub.remove(0);
 
-        assertEquals(it.next(), "d");
+        ValueAssertions.assertValueEquals(it.next(), "d");
         checkContents(sub, refSub);
         checkContents(list, refList);
     }
@@ -924,17 +922,17 @@ public class Basic {
         var list = sylist(ORIGINAL);
         var rev1 = list.reversed();
         var rev2 = list.reversed();
-        assertSame(rev1, rev2);
+        Assertions.assertSame(rev1, rev2);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("randomAccessLists")
     public void testRandomAccess(String label, List<String> list) {
-        assertEquals(list.reversed() instanceof RandomAccess, list instanceof RandomAccess);
+        ValueAssertions.assertValueEquals(list.reversed() instanceof RandomAccess, list instanceof RandomAccess);
 
         // Collections.synchronizedList() preservation of RandomAccess is somewhat
         // tested by java/util/Collection/MOAT.java but it might not have all these cases.
-        assertEquals(sylist(list) instanceof RandomAccess, list instanceof RandomAccess);
-        assertEquals(sylist(list).reversed() instanceof RandomAccess, sylist(list) instanceof RandomAccess);
+        ValueAssertions.assertValueEquals(sylist(list) instanceof RandomAccess, list instanceof RandomAccess);
+        ValueAssertions.assertValueEquals(sylist(list).reversed() instanceof RandomAccess, sylist(list) instanceof RandomAccess);
     }
 }

@@ -37,13 +37,14 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class VarHandleTestAccessString extends VarHandleBaseTest {
@@ -147,55 +148,55 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
         for (int i = 0; i < vhs1.length; i++) {
             for (int j = 0; j < vhs1.length; j++) {
                 if (i != j) {
-                    assertNotEquals(vhs1[i], vhs1[j]);
-                    assertNotEquals(vhs1[i], vhs2[j]);
+                    ValueAssertions.assertValueNotEquals(vhs1[i], vhs1[j]);
+                    ValueAssertions.assertValueNotEquals(vhs1[i], vhs2[j]);
                 }
             }
         }
 
         VarHandle[] vhs3 = allocate(false);
         for (int i = 0; i < vhs1.length; i++) {
-            assertNotEquals(vhs1[i], vhs3[i]);
+            ValueAssertions.assertValueNotEquals(vhs1[i], vhs3[i]);
         }
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("varHandlesProvider")
     public void testIsAccessModeSupported(VarHandle vh) {
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_VOLATILE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_VOLATILE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_ACQUIRE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_RELEASE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_OPAQUE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_OPAQUE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_VOLATILE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_VOLATILE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_ACQUIRE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_RELEASE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_OPAQUE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.SET_OPAQUE));
 
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_SET));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE_ACQUIRE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE_RELEASE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_PLAIN));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_ACQUIRE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_RELEASE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET_ACQUIRE));
-        assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET_RELEASE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_SET));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE_ACQUIRE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.COMPARE_AND_EXCHANGE_RELEASE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_PLAIN));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_ACQUIRE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.WEAK_COMPARE_AND_SET_RELEASE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET_ACQUIRE));
+        Assertions.assertTrue(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_SET_RELEASE));
 
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD_ACQUIRE));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD_RELEASE));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD_ACQUIRE));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_ADD_RELEASE));
 
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR_ACQUIRE));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR_RELEASE));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND_ACQUIRE));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND_RELEASE));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR_ACQUIRE));
-        assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR_RELEASE));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR_ACQUIRE));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_OR_RELEASE));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND_ACQUIRE));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_AND_RELEASE));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR_ACQUIRE));
+        Assertions.assertFalse(vh.isAccessModeSupported(VarHandle.AccessMode.GET_AND_BITWISE_XOR_RELEASE));
     }
 
 
@@ -212,9 +213,9 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("typesProvider")
     public void testTypes(VarHandle vh, List<Class<?>> pts) {
-        assertEquals(vh.varType(), String.class);
+        ValueAssertions.assertValueEquals(vh.varType(), String.class);
 
-        assertEquals(vh.coordinateTypes(), pts);
+        ValueAssertions.assertValueEquals(vh.coordinateTypes(), pts);
 
         testTypes(vh);
     }
@@ -308,26 +309,26 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
         // Plain
         {
             String x = (String) vh.get(recv);
-            assertEquals(x, "foo", "get String value");
+            ValueAssertions.assertValueEquals(x, "foo", "get String value");
         }
 
 
         // Volatile
         {
             String x = (String) vh.getVolatile(recv);
-            assertEquals(x, "foo", "getVolatile String value");
+            ValueAssertions.assertValueEquals(x, "foo", "getVolatile String value");
         }
 
         // Lazy
         {
             String x = (String) vh.getAcquire(recv);
-            assertEquals(x, "foo", "getRelease String value");
+            ValueAssertions.assertValueEquals(x, "foo", "getRelease String value");
         }
 
         // Opaque
         {
             String x = (String) vh.getOpaque(recv);
-            assertEquals(x, "foo", "getOpaque String value");
+            ValueAssertions.assertValueEquals(x, "foo", "getOpaque String value");
         }
     }
 
@@ -403,26 +404,26 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
         // Plain
         {
             String x = (String) vh.get();
-            assertEquals(x, "foo", "get String value");
+            ValueAssertions.assertValueEquals(x, "foo", "get String value");
         }
 
 
         // Volatile
         {
             String x = (String) vh.getVolatile();
-            assertEquals(x, "foo", "getVolatile String value");
+            ValueAssertions.assertValueEquals(x, "foo", "getVolatile String value");
         }
 
         // Lazy
         {
             String x = (String) vh.getAcquire();
-            assertEquals(x, "foo", "getRelease String value");
+            ValueAssertions.assertValueEquals(x, "foo", "getRelease String value");
         }
 
         // Opaque
         {
             String x = (String) vh.getOpaque();
-            assertEquals(x, "foo", "getOpaque String value");
+            ValueAssertions.assertValueEquals(x, "foo", "getOpaque String value");
         }
     }
 
@@ -499,7 +500,7 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
         {
             vh.set(recv, "foo");
             String x = (String) vh.get(recv);
-            assertEquals(x, "foo", "set String value");
+            ValueAssertions.assertValueEquals(x, "foo", "set String value");
         }
 
 
@@ -507,21 +508,21 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
         {
             vh.setVolatile(recv, "bar");
             String x = (String) vh.getVolatile(recv);
-            assertEquals(x, "bar", "setVolatile String value");
+            ValueAssertions.assertValueEquals(x, "bar", "setVolatile String value");
         }
 
         // Lazy
         {
             vh.setRelease(recv, "foo");
             String x = (String) vh.getAcquire(recv);
-            assertEquals(x, "foo", "setRelease String value");
+            ValueAssertions.assertValueEquals(x, "foo", "setRelease String value");
         }
 
         // Opaque
         {
             vh.setOpaque(recv, "bar");
             String x = (String) vh.getOpaque(recv);
-            assertEquals(x, "bar", "setOpaque String value");
+            ValueAssertions.assertValueEquals(x, "bar", "setOpaque String value");
         }
 
         vh.set(recv, "foo");
@@ -529,58 +530,58 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
         // Compare
         {
             boolean r = vh.compareAndSet(recv, "foo", "bar");
-            assertEquals(r, true, "success compareAndSet String");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSet String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "bar", "success compareAndSet String value");
+            ValueAssertions.assertValueEquals(x, "bar", "success compareAndSet String value");
         }
 
         {
             boolean r = vh.compareAndSet(recv, "foo", "baz");
-            assertEquals(r, false, "failing compareAndSet String");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSet String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "bar", "failing compareAndSet String value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing compareAndSet String value");
         }
 
         {
             String r = (String) vh.compareAndExchange(recv, "bar", "foo");
-            assertEquals(r, "bar", "success compareAndExchange String");
+            ValueAssertions.assertValueEquals(r, "bar", "success compareAndExchange String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "foo", "success compareAndExchange String value");
+            ValueAssertions.assertValueEquals(x, "foo", "success compareAndExchange String value");
         }
 
         {
             String r = (String) vh.compareAndExchange(recv, "bar", "baz");
-            assertEquals(r, "foo", "failing compareAndExchange String");
+            ValueAssertions.assertValueEquals(r, "foo", "failing compareAndExchange String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "foo", "failing compareAndExchange String value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing compareAndExchange String value");
         }
 
         {
             String r = (String) vh.compareAndExchangeAcquire(recv, "foo", "bar");
-            assertEquals(r, "foo", "success compareAndExchangeAcquire String");
+            ValueAssertions.assertValueEquals(r, "foo", "success compareAndExchangeAcquire String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "bar", "success compareAndExchangeAcquire String value");
+            ValueAssertions.assertValueEquals(x, "bar", "success compareAndExchangeAcquire String value");
         }
 
         {
             String r = (String) vh.compareAndExchangeAcquire(recv, "foo", "baz");
-            assertEquals(r, "bar", "failing compareAndExchangeAcquire String");
+            ValueAssertions.assertValueEquals(r, "bar", "failing compareAndExchangeAcquire String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "bar", "failing compareAndExchangeAcquire String value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing compareAndExchangeAcquire String value");
         }
 
         {
             String r = (String) vh.compareAndExchangeRelease(recv, "bar", "foo");
-            assertEquals(r, "bar", "success compareAndExchangeRelease String");
+            ValueAssertions.assertValueEquals(r, "bar", "success compareAndExchangeRelease String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "foo", "success compareAndExchangeRelease String value");
+            ValueAssertions.assertValueEquals(x, "foo", "success compareAndExchangeRelease String value");
         }
 
         {
             String r = (String) vh.compareAndExchangeRelease(recv, "bar", "baz");
-            assertEquals(r, "foo", "failing compareAndExchangeRelease String");
+            ValueAssertions.assertValueEquals(r, "foo", "failing compareAndExchangeRelease String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "foo", "failing compareAndExchangeRelease String value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing compareAndExchangeRelease String value");
         }
 
         {
@@ -589,16 +590,16 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
                 success = vh.weakCompareAndSetPlain(recv, "foo", "bar");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetPlain String");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "bar", "success weakCompareAndSetPlain String value");
+            ValueAssertions.assertValueEquals(x, "bar", "success weakCompareAndSetPlain String value");
         }
 
         {
             boolean success = vh.weakCompareAndSetPlain(recv, "foo", "baz");
-            assertEquals(success, false, "failing weakCompareAndSetPlain String");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "bar", "failing weakCompareAndSetPlain String value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing weakCompareAndSetPlain String value");
         }
 
         {
@@ -607,16 +608,16 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
                 success = vh.weakCompareAndSetAcquire(recv, "bar", "foo");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetAcquire String");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "foo", "success weakCompareAndSetAcquire String");
+            ValueAssertions.assertValueEquals(x, "foo", "success weakCompareAndSetAcquire String");
         }
 
         {
             boolean success = vh.weakCompareAndSetAcquire(recv, "bar", "baz");
-            assertEquals(success, false, "failing weakCompareAndSetAcquire String");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "foo", "failing weakCompareAndSetAcquire String value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing weakCompareAndSetAcquire String value");
         }
 
         {
@@ -625,16 +626,16 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
                 success = vh.weakCompareAndSetRelease(recv, "foo", "bar");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetRelease String");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "bar", "success weakCompareAndSetRelease String");
+            ValueAssertions.assertValueEquals(x, "bar", "success weakCompareAndSetRelease String");
         }
 
         {
             boolean success = vh.weakCompareAndSetRelease(recv, "foo", "baz");
-            assertEquals(success, false, "failing weakCompareAndSetRelease String");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "bar", "failing weakCompareAndSetRelease String value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing weakCompareAndSetRelease String value");
         }
 
         {
@@ -643,16 +644,16 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
                 success = vh.weakCompareAndSet(recv, "bar", "foo");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSet String");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "foo", "success weakCompareAndSet String value");
+            ValueAssertions.assertValueEquals(x, "foo", "success weakCompareAndSet String value");
         }
 
         {
             boolean success = vh.weakCompareAndSet(recv, "bar", "baz");
-            assertEquals(success, false, "failing weakCompareAndSet String");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "foo", "failing weakCompareAndSet String value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing weakCompareAndSet String value");
         }
 
         // Compare set and get
@@ -660,27 +661,27 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
             vh.set(recv, "foo");
 
             String o = (String) vh.getAndSet(recv, "bar");
-            assertEquals(o, "foo", "getAndSet String");
+            ValueAssertions.assertValueEquals(o, "foo", "getAndSet String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "bar", "getAndSet String value");
+            ValueAssertions.assertValueEquals(x, "bar", "getAndSet String value");
         }
 
         {
             vh.set(recv, "foo");
 
             String o = (String) vh.getAndSetAcquire(recv, "bar");
-            assertEquals(o, "foo", "getAndSetAcquire String");
+            ValueAssertions.assertValueEquals(o, "foo", "getAndSetAcquire String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "bar", "getAndSetAcquire String value");
+            ValueAssertions.assertValueEquals(x, "bar", "getAndSetAcquire String value");
         }
 
         {
             vh.set(recv, "foo");
 
             String o = (String) vh.getAndSetRelease(recv, "bar");
-            assertEquals(o, "foo", "getAndSetRelease String");
+            ValueAssertions.assertValueEquals(o, "foo", "getAndSetRelease String");
             String x = (String) vh.get(recv);
-            assertEquals(x, "bar", "getAndSetRelease String value");
+            ValueAssertions.assertValueEquals(x, "bar", "getAndSetRelease String value");
         }
 
 
@@ -743,7 +744,7 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
         {
             vh.set("foo");
             String x = (String) vh.get();
-            assertEquals(x, "foo", "set String value");
+            ValueAssertions.assertValueEquals(x, "foo", "set String value");
         }
 
 
@@ -751,21 +752,21 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
         {
             vh.setVolatile("bar");
             String x = (String) vh.getVolatile();
-            assertEquals(x, "bar", "setVolatile String value");
+            ValueAssertions.assertValueEquals(x, "bar", "setVolatile String value");
         }
 
         // Lazy
         {
             vh.setRelease("foo");
             String x = (String) vh.getAcquire();
-            assertEquals(x, "foo", "setRelease String value");
+            ValueAssertions.assertValueEquals(x, "foo", "setRelease String value");
         }
 
         // Opaque
         {
             vh.setOpaque("bar");
             String x = (String) vh.getOpaque();
-            assertEquals(x, "bar", "setOpaque String value");
+            ValueAssertions.assertValueEquals(x, "bar", "setOpaque String value");
         }
 
         vh.set("foo");
@@ -773,58 +774,58 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
         // Compare
         {
             boolean r = vh.compareAndSet("foo", "bar");
-            assertEquals(r, true, "success compareAndSet String");
+            ValueAssertions.assertValueEquals(r, true, "success compareAndSet String");
             String x = (String) vh.get();
-            assertEquals(x, "bar", "success compareAndSet String value");
+            ValueAssertions.assertValueEquals(x, "bar", "success compareAndSet String value");
         }
 
         {
             boolean r = vh.compareAndSet("foo", "baz");
-            assertEquals(r, false, "failing compareAndSet String");
+            ValueAssertions.assertValueEquals(r, false, "failing compareAndSet String");
             String x = (String) vh.get();
-            assertEquals(x, "bar", "failing compareAndSet String value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing compareAndSet String value");
         }
 
         {
             String r = (String) vh.compareAndExchange("bar", "foo");
-            assertEquals(r, "bar", "success compareAndExchange String");
+            ValueAssertions.assertValueEquals(r, "bar", "success compareAndExchange String");
             String x = (String) vh.get();
-            assertEquals(x, "foo", "success compareAndExchange String value");
+            ValueAssertions.assertValueEquals(x, "foo", "success compareAndExchange String value");
         }
 
         {
             String r = (String) vh.compareAndExchange("bar", "baz");
-            assertEquals(r, "foo", "failing compareAndExchange String");
+            ValueAssertions.assertValueEquals(r, "foo", "failing compareAndExchange String");
             String x = (String) vh.get();
-            assertEquals(x, "foo", "failing compareAndExchange String value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing compareAndExchange String value");
         }
 
         {
             String r = (String) vh.compareAndExchangeAcquire("foo", "bar");
-            assertEquals(r, "foo", "success compareAndExchangeAcquire String");
+            ValueAssertions.assertValueEquals(r, "foo", "success compareAndExchangeAcquire String");
             String x = (String) vh.get();
-            assertEquals(x, "bar", "success compareAndExchangeAcquire String value");
+            ValueAssertions.assertValueEquals(x, "bar", "success compareAndExchangeAcquire String value");
         }
 
         {
             String r = (String) vh.compareAndExchangeAcquire("foo", "baz");
-            assertEquals(r, "bar", "failing compareAndExchangeAcquire String");
+            ValueAssertions.assertValueEquals(r, "bar", "failing compareAndExchangeAcquire String");
             String x = (String) vh.get();
-            assertEquals(x, "bar", "failing compareAndExchangeAcquire String value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing compareAndExchangeAcquire String value");
         }
 
         {
             String r = (String) vh.compareAndExchangeRelease("bar", "foo");
-            assertEquals(r, "bar", "success compareAndExchangeRelease String");
+            ValueAssertions.assertValueEquals(r, "bar", "success compareAndExchangeRelease String");
             String x = (String) vh.get();
-            assertEquals(x, "foo", "success compareAndExchangeRelease String value");
+            ValueAssertions.assertValueEquals(x, "foo", "success compareAndExchangeRelease String value");
         }
 
         {
             String r = (String) vh.compareAndExchangeRelease("bar", "baz");
-            assertEquals(r, "foo", "failing compareAndExchangeRelease String");
+            ValueAssertions.assertValueEquals(r, "foo", "failing compareAndExchangeRelease String");
             String x = (String) vh.get();
-            assertEquals(x, "foo", "failing compareAndExchangeRelease String value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing compareAndExchangeRelease String value");
         }
 
         {
@@ -833,16 +834,16 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
                 success = vh.weakCompareAndSetPlain("foo", "bar");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetPlain String");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain String");
             String x = (String) vh.get();
-            assertEquals(x, "bar", "success weakCompareAndSetPlain String value");
+            ValueAssertions.assertValueEquals(x, "bar", "success weakCompareAndSetPlain String value");
         }
 
         {
             boolean success = vh.weakCompareAndSetPlain("foo", "baz");
-            assertEquals(success, false, "failing weakCompareAndSetPlain String");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain String");
             String x = (String) vh.get();
-            assertEquals(x, "bar", "failing weakCompareAndSetPlain String value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing weakCompareAndSetPlain String value");
         }
 
         {
@@ -851,16 +852,16 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
                 success = vh.weakCompareAndSetAcquire("bar", "foo");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetAcquire String");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire String");
             String x = (String) vh.get();
-            assertEquals(x, "foo", "success weakCompareAndSetAcquire String");
+            ValueAssertions.assertValueEquals(x, "foo", "success weakCompareAndSetAcquire String");
         }
 
         {
             boolean success = vh.weakCompareAndSetAcquire("bar", "baz");
-            assertEquals(success, false, "failing weakCompareAndSetAcquire String");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire String");
             String x = (String) vh.get();
-            assertEquals(x, "foo", "failing weakCompareAndSetAcquire String value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing weakCompareAndSetAcquire String value");
         }
 
         {
@@ -869,16 +870,16 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
                 success = vh.weakCompareAndSetRelease("foo", "bar");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSetRelease String");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease String");
             String x = (String) vh.get();
-            assertEquals(x, "bar", "success weakCompareAndSetRelease String");
+            ValueAssertions.assertValueEquals(x, "bar", "success weakCompareAndSetRelease String");
         }
 
         {
             boolean success = vh.weakCompareAndSetRelease("foo", "baz");
-            assertEquals(success, false, "failing weakCompareAndSetRelease String");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease String");
             String x = (String) vh.get();
-            assertEquals(x, "bar", "failing weakCompareAndSetRelease String value");
+            ValueAssertions.assertValueEquals(x, "bar", "failing weakCompareAndSetRelease String value");
         }
 
         {
@@ -887,16 +888,16 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
                 success = vh.weakCompareAndSet("bar", "foo");
                 if (!success) weakDelay();
             }
-            assertEquals(success, true, "success weakCompareAndSet String");
+            ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet String");
             String x = (String) vh.get();
-            assertEquals(x, "foo", "success weakCompareAndSet String");
+            ValueAssertions.assertValueEquals(x, "foo", "success weakCompareAndSet String");
         }
 
         {
             boolean success = vh.weakCompareAndSet("bar", "baz");
-            assertEquals(success, false, "failing weakCompareAndSet String");
+            ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet String");
             String x = (String) vh.get();
-            assertEquals(x, "foo", "failing weakCompareAndSet String value");
+            ValueAssertions.assertValueEquals(x, "foo", "failing weakCompareAndSet String value");
         }
 
         // Compare set and get
@@ -904,27 +905,27 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
             vh.set("foo");
 
             String o = (String) vh.getAndSet("bar");
-            assertEquals(o, "foo", "getAndSet String");
+            ValueAssertions.assertValueEquals(o, "foo", "getAndSet String");
             String x = (String) vh.get();
-            assertEquals(x, "bar", "getAndSet String value");
+            ValueAssertions.assertValueEquals(x, "bar", "getAndSet String value");
         }
 
         {
             vh.set("foo");
 
             String o = (String) vh.getAndSetAcquire("bar");
-            assertEquals(o, "foo", "getAndSetAcquire String");
+            ValueAssertions.assertValueEquals(o, "foo", "getAndSetAcquire String");
             String x = (String) vh.get();
-            assertEquals(x, "bar", "getAndSetAcquire String value");
+            ValueAssertions.assertValueEquals(x, "bar", "getAndSetAcquire String value");
         }
 
         {
             vh.set("foo");
 
             String o = (String) vh.getAndSetRelease("bar");
-            assertEquals(o, "foo", "getAndSetRelease String");
+            ValueAssertions.assertValueEquals(o, "foo", "getAndSetRelease String");
             String x = (String) vh.get();
-            assertEquals(x, "bar", "getAndSetRelease String value");
+            ValueAssertions.assertValueEquals(x, "bar", "getAndSetRelease String value");
         }
 
 
@@ -990,7 +991,7 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
             {
                 vh.set(array, i, "foo");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "foo", "get String value");
+                ValueAssertions.assertValueEquals(x, "foo", "get String value");
             }
 
 
@@ -998,21 +999,21 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
             {
                 vh.setVolatile(array, i, "bar");
                 String x = (String) vh.getVolatile(array, i);
-                assertEquals(x, "bar", "setVolatile String value");
+                ValueAssertions.assertValueEquals(x, "bar", "setVolatile String value");
             }
 
             // Lazy
             {
                 vh.setRelease(array, i, "foo");
                 String x = (String) vh.getAcquire(array, i);
-                assertEquals(x, "foo", "setRelease String value");
+                ValueAssertions.assertValueEquals(x, "foo", "setRelease String value");
             }
 
             // Opaque
             {
                 vh.setOpaque(array, i, "bar");
                 String x = (String) vh.getOpaque(array, i);
-                assertEquals(x, "bar", "setOpaque String value");
+                ValueAssertions.assertValueEquals(x, "bar", "setOpaque String value");
             }
 
             vh.set(array, i, "foo");
@@ -1020,58 +1021,58 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
             // Compare
             {
                 boolean r = vh.compareAndSet(array, i, "foo", "bar");
-                assertEquals(r, true, "success compareAndSet String");
+                ValueAssertions.assertValueEquals(r, true, "success compareAndSet String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "bar", "success compareAndSet String value");
+                ValueAssertions.assertValueEquals(x, "bar", "success compareAndSet String value");
             }
 
             {
                 boolean r = vh.compareAndSet(array, i, "foo", "baz");
-                assertEquals(r, false, "failing compareAndSet String");
+                ValueAssertions.assertValueEquals(r, false, "failing compareAndSet String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "bar", "failing compareAndSet String value");
+                ValueAssertions.assertValueEquals(x, "bar", "failing compareAndSet String value");
             }
 
             {
                 String r = (String) vh.compareAndExchange(array, i, "bar", "foo");
-                assertEquals(r, "bar", "success compareAndExchange String");
+                ValueAssertions.assertValueEquals(r, "bar", "success compareAndExchange String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "foo", "success compareAndExchange String value");
+                ValueAssertions.assertValueEquals(x, "foo", "success compareAndExchange String value");
             }
 
             {
                 String r = (String) vh.compareAndExchange(array, i, "bar", "baz");
-                assertEquals(r, "foo", "failing compareAndExchange String");
+                ValueAssertions.assertValueEquals(r, "foo", "failing compareAndExchange String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "foo", "failing compareAndExchange String value");
+                ValueAssertions.assertValueEquals(x, "foo", "failing compareAndExchange String value");
             }
 
             {
                 String r = (String) vh.compareAndExchangeAcquire(array, i, "foo", "bar");
-                assertEquals(r, "foo", "success compareAndExchangeAcquire String");
+                ValueAssertions.assertValueEquals(r, "foo", "success compareAndExchangeAcquire String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "bar", "success compareAndExchangeAcquire String value");
+                ValueAssertions.assertValueEquals(x, "bar", "success compareAndExchangeAcquire String value");
             }
 
             {
                 String r = (String) vh.compareAndExchangeAcquire(array, i, "foo", "baz");
-                assertEquals(r, "bar", "failing compareAndExchangeAcquire String");
+                ValueAssertions.assertValueEquals(r, "bar", "failing compareAndExchangeAcquire String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "bar", "failing compareAndExchangeAcquire String value");
+                ValueAssertions.assertValueEquals(x, "bar", "failing compareAndExchangeAcquire String value");
             }
 
             {
                 String r = (String) vh.compareAndExchangeRelease(array, i, "bar", "foo");
-                assertEquals(r, "bar", "success compareAndExchangeRelease String");
+                ValueAssertions.assertValueEquals(r, "bar", "success compareAndExchangeRelease String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "foo", "success compareAndExchangeRelease String value");
+                ValueAssertions.assertValueEquals(x, "foo", "success compareAndExchangeRelease String value");
             }
 
             {
                 String r = (String) vh.compareAndExchangeRelease(array, i, "bar", "baz");
-                assertEquals(r, "foo", "failing compareAndExchangeRelease String");
+                ValueAssertions.assertValueEquals(r, "foo", "failing compareAndExchangeRelease String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "foo", "failing compareAndExchangeRelease String value");
+                ValueAssertions.assertValueEquals(x, "foo", "failing compareAndExchangeRelease String value");
             }
 
             {
@@ -1080,16 +1081,16 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
                     success = vh.weakCompareAndSetPlain(array, i, "foo", "bar");
                     if (!success) weakDelay();
                 }
-                assertEquals(success, true, "success weakCompareAndSetPlain String");
+                ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetPlain String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "bar", "success weakCompareAndSetPlain String value");
+                ValueAssertions.assertValueEquals(x, "bar", "success weakCompareAndSetPlain String value");
             }
 
             {
                 boolean success = vh.weakCompareAndSetPlain(array, i, "foo", "baz");
-                assertEquals(success, false, "failing weakCompareAndSetPlain String");
+                ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetPlain String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "bar", "failing weakCompareAndSetPlain String value");
+                ValueAssertions.assertValueEquals(x, "bar", "failing weakCompareAndSetPlain String value");
             }
 
             {
@@ -1098,16 +1099,16 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
                     success = vh.weakCompareAndSetAcquire(array, i, "bar", "foo");
                     if (!success) weakDelay();
                 }
-                assertEquals(success, true, "success weakCompareAndSetAcquire String");
+                ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetAcquire String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "foo", "success weakCompareAndSetAcquire String");
+                ValueAssertions.assertValueEquals(x, "foo", "success weakCompareAndSetAcquire String");
             }
 
             {
                 boolean success = vh.weakCompareAndSetAcquire(array, i, "bar", "baz");
-                assertEquals(success, false, "failing weakCompareAndSetAcquire String");
+                ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetAcquire String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "foo", "failing weakCompareAndSetAcquire String value");
+                ValueAssertions.assertValueEquals(x, "foo", "failing weakCompareAndSetAcquire String value");
             }
 
             {
@@ -1116,16 +1117,16 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
                     success = vh.weakCompareAndSetRelease(array, i, "foo", "bar");
                     if (!success) weakDelay();
                 }
-                assertEquals(success, true, "success weakCompareAndSetRelease String");
+                ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSetRelease String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "bar", "success weakCompareAndSetRelease String");
+                ValueAssertions.assertValueEquals(x, "bar", "success weakCompareAndSetRelease String");
             }
 
             {
                 boolean success = vh.weakCompareAndSetRelease(array, i, "foo", "baz");
-                assertEquals(success, false, "failing weakCompareAndSetRelease String");
+                ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSetRelease String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "bar", "failing weakCompareAndSetRelease String value");
+                ValueAssertions.assertValueEquals(x, "bar", "failing weakCompareAndSetRelease String value");
             }
 
             {
@@ -1134,16 +1135,16 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
                     success = vh.weakCompareAndSet(array, i, "bar", "foo");
                     if (!success) weakDelay();
                 }
-                assertEquals(success, true, "success weakCompareAndSet String");
+                ValueAssertions.assertValueEquals(success, true, "success weakCompareAndSet String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "foo", "success weakCompareAndSet String");
+                ValueAssertions.assertValueEquals(x, "foo", "success weakCompareAndSet String");
             }
 
             {
                 boolean success = vh.weakCompareAndSet(array, i, "bar", "baz");
-                assertEquals(success, false, "failing weakCompareAndSet String");
+                ValueAssertions.assertValueEquals(success, false, "failing weakCompareAndSet String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "foo", "failing weakCompareAndSet String value");
+                ValueAssertions.assertValueEquals(x, "foo", "failing weakCompareAndSet String value");
             }
 
             // Compare set and get
@@ -1151,27 +1152,27 @@ public class VarHandleTestAccessString extends VarHandleBaseTest {
                 vh.set(array, i, "foo");
 
                 String o = (String) vh.getAndSet(array, i, "bar");
-                assertEquals(o, "foo", "getAndSet String");
+                ValueAssertions.assertValueEquals(o, "foo", "getAndSet String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "bar", "getAndSet String value");
+                ValueAssertions.assertValueEquals(x, "bar", "getAndSet String value");
             }
 
             {
                 vh.set(array, i, "foo");
 
                 String o = (String) vh.getAndSetAcquire(array, i, "bar");
-                assertEquals(o, "foo", "getAndSetAcquire String");
+                ValueAssertions.assertValueEquals(o, "foo", "getAndSetAcquire String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "bar", "getAndSetAcquire String value");
+                ValueAssertions.assertValueEquals(x, "bar", "getAndSetAcquire String value");
             }
 
             {
                 vh.set(array, i, "foo");
 
                 String o = (String) vh.getAndSetRelease(array, i, "bar");
-                assertEquals(o, "foo", "getAndSetRelease String");
+                ValueAssertions.assertValueEquals(o, "foo", "getAndSetRelease String");
                 String x = (String) vh.get(array, i);
-                assertEquals(x, "bar", "getAndSetRelease String value");
+                ValueAssertions.assertValueEquals(x, "bar", "getAndSetRelease String value");
             }
 
 

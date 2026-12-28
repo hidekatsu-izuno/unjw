@@ -22,8 +22,8 @@
  */
 package org.w3c.dom.ptests;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static org.w3c.dom.DOMException.INDEX_SIZE_ERR;
 import static org.w3c.dom.ptests.DOMTestUtil.DOMEXCEPTION_EXPECTED;
 
@@ -57,7 +57,7 @@ public abstract class AbstractCharacterDataTest {
     @org.junit.jupiter.params.provider.MethodSource("getDataForTestLength")
     public void testGetLength(String text, int length) throws Exception {
         CharacterData cd = createCharacterData(text);
-        assertEquals(cd.getLength(), length);
+        ValueAssertions.assertValueEquals(cd.getLength(), length);
 
     }
 
@@ -68,7 +68,7 @@ public abstract class AbstractCharacterDataTest {
     public void testAppendData() throws Exception {
         CharacterData cd = createCharacterData("DOM");
         cd.appendData("2");
-        assertEquals(cd.getData(), "DOM2");
+        ValueAssertions.assertValueEquals(cd.getData(), "DOM2");
 
     }
 
@@ -88,7 +88,7 @@ public abstract class AbstractCharacterDataTest {
     public void testDeleteData(String text, int offset, int count, String result) throws Exception {
         CharacterData cd = createCharacterData(text);
         cd.deleteData(offset, count);
-        assertEquals(cd.getData(), result);
+        ValueAssertions.assertValueEquals(cd.getData(), result);
     }
 
     
@@ -108,7 +108,7 @@ public abstract class AbstractCharacterDataTest {
     public void testReplaceData(String text, int offset, int count, String arg, String result) throws Exception {
         CharacterData cd = createCharacterData(text);
         cd.replaceData(offset, count, arg);
-        assertEquals(cd.getData(), result);
+        ValueAssertions.assertValueEquals(cd.getData(), result);
     }
 
     
@@ -129,9 +129,9 @@ public abstract class AbstractCharacterDataTest {
         CharacterData cd = createCharacterData(text);
         try {
             cd.replaceData(offset, count, arg);
-            fail(DOMEXCEPTION_EXPECTED);
+            Assertions.fail(DOMEXCEPTION_EXPECTED);
         } catch (DOMException e) {
-            assertEquals(e.code, INDEX_SIZE_ERR);
+            ValueAssertions.assertValueEquals(e.code, INDEX_SIZE_ERR);
         }
     }
 
@@ -150,7 +150,7 @@ public abstract class AbstractCharacterDataTest {
     public void testInsertData(String text, int offset, String arg, String result) throws Exception {
         CharacterData cd = createCharacterData(text);
         cd.insertData(offset, arg);
-        assertEquals(cd.getData(), result);
+        ValueAssertions.assertValueEquals(cd.getData(), result);
     }
 
     
@@ -170,9 +170,9 @@ public abstract class AbstractCharacterDataTest {
         CharacterData cd = createCharacterData(text);
         try {
             cd.insertData(offset, "TEST");
-            fail(DOMEXCEPTION_EXPECTED);
+            Assertions.fail(DOMEXCEPTION_EXPECTED);
         } catch (DOMException e) {
-            assertEquals(e.code, INDEX_SIZE_ERR);
+            ValueAssertions.assertValueEquals(e.code, INDEX_SIZE_ERR);
         }
     }
 
@@ -183,7 +183,7 @@ public abstract class AbstractCharacterDataTest {
     public void testSetData() throws Exception {
         CharacterData cd = createCharacterData("DOM");
         cd.setData("SAX");
-        assertEquals(cd.getData(), "SAX");
+        ValueAssertions.assertValueEquals(cd.getData(), "SAX");
     }
 
     
@@ -202,7 +202,7 @@ public abstract class AbstractCharacterDataTest {
     public void testSubstringData(String text, int offset, int count, String result) throws Exception {
         CharacterData cd = createCharacterData(text);
         String retStr = cd.substringData(offset, count);
-        assertEquals(retStr, result);
+        ValueAssertions.assertValueEquals(retStr, result);
     }
 
     
@@ -223,9 +223,9 @@ public abstract class AbstractCharacterDataTest {
         CharacterData cd = createCharacterData(text);
         try {
             cd.substringData(offset, count);
-            fail(DOMEXCEPTION_EXPECTED);
+            Assertions.fail(DOMEXCEPTION_EXPECTED);
         } catch (DOMException e) {
-            assertEquals(e.code, INDEX_SIZE_ERR);
+            ValueAssertions.assertValueEquals(e.code, INDEX_SIZE_ERR);
         }
 
     }

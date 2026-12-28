@@ -30,6 +30,8 @@
  * @run testng GetPackages
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -40,7 +42,6 @@ import java.lang.reflect.*;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class GetPackages {
@@ -68,24 +69,24 @@ public class GetPackages {
      */
     void checkPackage() throws ClassNotFoundException {
         // Name of an unnamed package is empty string
-        assertEquals(this.getClass().getPackage().getName(), "");
+        ValueAssertions.assertValueEquals(this.getClass().getPackage().getName(), "");
 
-        assertEquals(fooClass.getClassLoader(), loader);
+        ValueAssertions.assertValueEquals(fooClass.getClassLoader(), loader);
 
         Package p = loader.getDefinedPackage("foo");
-        assertEquals(p.getName(), "foo");
-        assertEquals(p, loader.getPackage("foo"));
+        ValueAssertions.assertValueEquals(p.getName(), "foo");
+        ValueAssertions.assertValueEquals(p, loader.getPackage("foo"));
 
         if (loader.getParent() != null) {
             Package p2 = ((TestClassLoader)loader.getParent()).getDefinedPackage("foo");
-            assertTrue(p != p2);
+            Assertions.assertTrue(p != p2);
         }
 
         long count = Arrays.stream(loader.getDefinedPackages())
                             .map(Package::getName)
                             .filter(pn -> pn.equals("foo"))
                             .count();
-        assertEquals(count, 1);
+        ValueAssertions.assertValueEquals(count, 1);
     }
 
     /*
@@ -133,8 +134,8 @@ public class GetPackages {
         // check package "foo" existence
         test.checkPackage();
 
-        assertEquals(numFooPackages(test.getPackagesFromLoader()), expected);
-        assertEquals(numFooPackages(test.getPackagesFromFoo()), expected);
+        ValueAssertions.assertValueEquals(numFooPackages(test.getPackagesFromLoader()), expected);
+        ValueAssertions.assertValueEquals(numFooPackages(test.getPackagesFromFoo()), expected);
     }
 }
 

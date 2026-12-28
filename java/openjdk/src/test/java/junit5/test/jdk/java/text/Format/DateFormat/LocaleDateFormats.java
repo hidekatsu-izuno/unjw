@@ -29,10 +29,10 @@
  * @summary This file contains tests for JRE locales date formats
  */
 
+import openjdk.ValueAssertions;
 import java.text.DateFormat;
 import java.util.Calendar;
 import java.util.Locale;
-import static org.testng.Assert.assertEquals;
 
 
 
@@ -47,7 +47,7 @@ public class LocaleDateFormats {
         // Create date formatter based on requested style and test locale
         DateFormat df = DateFormat.getDateInstance(style, loc);
         // Test the date format
-        assertEquals(df.format(cal.getTime()), expectedString);
+        ValueAssertions.assertValueEquals(df.format(cal.getTime()), expectedString);
     }
 
     

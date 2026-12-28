@@ -22,9 +22,10 @@
  */
 package xpath;
 
-import org.testng.Assert;
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import org.w3c.dom.Document;
 import org.w3c.dom.Node;
 import org.w3c.dom.NodeList;
@@ -200,11 +201,11 @@ public class XPathExpChildTest {
         NodeList nl = (NodeList) xPath.evaluate(exp, doc,
                 XPathConstants.NODESET);
         Node node = xPath.evaluateExpression(exp, doc, Node.class);
-        Assert.assertEquals(nl.item(0).getNodeName(), node.getNodeName());
-        Assert.assertEquals(nl.item(0).getNodeValue(), node.getNodeValue());
-        Assert.assertEquals(nl.item(0).getAttributes(), node.getAttributes());
+        ValueAssertions.assertValueEquals(nl.item(0).getNodeName(), node.getNodeName());
+        ValueAssertions.assertValueEquals(nl.item(0).getNodeValue(), node.getNodeValue());
+        ValueAssertions.assertValueEquals(nl.item(0).getAttributes(), node.getAttributes());
 
-        Assert.assertEquals(node.getNodeName() + "_" +
+        ValueAssertions.assertValueEquals(node.getNodeName() + "_" +
                         node.getAttributes().item(0).getNodeValue(),
                 expected);
     }
@@ -220,7 +221,7 @@ public class XPathExpChildTest {
     void testZeroChildrenExp(String exp) throws Exception {
         XPath xPath = XPathFactory.newInstance().newXPath();
         Node node = xPath.evaluateExpression(exp, doc, Node.class);
-        Assert.assertNull(node);
+        Assertions.assertNull(node);
     }
 
     /**
@@ -234,7 +235,7 @@ public class XPathExpChildTest {
     @org.junit.jupiter.params.provider.MethodSource("getInvalidExp")
     void testInvalidExp(String exp, Class throwableClass) throws Exception {
         XPath xPath = XPathFactory.newInstance().newXPath();
-        Assert.assertThrows(throwableClass,
+        Assertions.assertThrows(throwableClass,
                 () -> ((NodeList) xPath.evaluate(exp, doc,
                         XPathConstants.NODESET)).item(0).getNodeName());
     }

@@ -21,14 +21,14 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 public abstract class EditorTestBase extends ReplToolTesting {
 
@@ -61,11 +61,11 @@ public abstract class EditorTestBase extends ReplToolTesting {
     }
 
     void assertEditInput(boolean after, String cmd, String input, Action action) {
-        assertEditInput(after, cmd, s -> assertEquals(s, input, "Input"), action);
+        assertEditInput(after, cmd, s -> ValueAssertions.assertValueEquals(s, input, "Input"), action);
     }
 
     void assertEditOutput(boolean after, String cmd, String output, Action action) {
-        assertEditOutput(after, cmd, s -> assertEquals(s.trim(), output.trim(), "command"), action);
+        assertEditOutput(after, cmd, s -> ValueAssertions.assertValueEquals(s.trim(), output.trim(), "command"), action);
     }
 
     @org.junit.jupiter.api.Test
@@ -225,10 +225,10 @@ public abstract class EditorTestBase extends ReplToolTesting {
                 a -> assertClass(a, "class A {}", "class", "A"),
                 a -> assertEditInput(a, "/ed", s -> {
                     String[] ss = s.split("\n");
-                    assertEquals(ss.length, 3, "Expected 3 lines: " + s);
-                    assertEquals(ss[0], "int a;");
-                    assertEquals(ss[1], "void f() {}");
-                    assertEquals(ss[2], "class A {}");
+                    ValueAssertions.assertValueEquals(ss.length, 3, "Expected 3 lines: " + s);
+                    ValueAssertions.assertValueEquals(ss[0], "int a;");
+                    ValueAssertions.assertValueEquals(ss[1], "void f() {}");
+                    ValueAssertions.assertValueEquals(ss[2], "class A {}");
                 }, this::exit)
         );
     }
@@ -236,7 +236,7 @@ public abstract class EditorTestBase extends ReplToolTesting {
     @org.junit.jupiter.api.Test
     public void testStartup() {
         testEditor(true, new String[0],
-                a -> assertEditInput(a, "/ed", s -> assertTrue(s.isEmpty(), "Checking of startup: " + s), this::cancel),
+                a -> assertEditInput(a, "/ed", s -> Assertions.assertTrue(s.isEmpty(), "Checking of startup: " + s), this::cancel),
                 a -> assertEditInput(a, "/ed s1", assertStartsWith("import"), this::cancel));
     }
 

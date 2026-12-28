@@ -26,6 +26,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.DatagramSocket;
@@ -35,9 +37,6 @@ import java.net.MulticastSocket;
 import java.net.SocketException;
 import java.nio.channels.DatagramChannel;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.expectThrows;
 
 /*
  * @test
@@ -81,10 +80,10 @@ public class ConnectPortZero {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("variants")
     public void testConnect(DatagramSocket ds, InetAddress addr) {
-        Throwable t = expectThrows(UCIOE, () -> ds.connect(addr, 0));
-        assertEquals(t.getCause().getClass(), SE);
+        Throwable t = Assertions.assertThrows(UCIOE, () -> ds.connect(addr, 0));
+        ValueAssertions.assertValueEquals(t.getCause().getClass(), SE);
 
-        assertThrows(SE, () -> ds
+        Assertions.assertThrows(SE, () -> ds
                 .connect(new InetSocketAddress(addr, 0)));
     }
 

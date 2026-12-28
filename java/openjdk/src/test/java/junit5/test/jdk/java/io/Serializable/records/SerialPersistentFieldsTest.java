@@ -29,6 +29,8 @@
  * @run testng SerialPersistentFieldsTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -65,8 +67,6 @@ import static java.lang.constant.ConstantDescs.CD_void;
 import static java.lang.constant.ConstantDescs.CLASS_INIT_NAME;
 import static java.lang.constant.ConstantDescs.INIT_NAME;
 import static java.lang.constant.ConstantDescs.MTD_void;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 /**
  * Checks that the serialPersistentFields declaration is effectively ignored.
@@ -193,8 +193,8 @@ public class SerialPersistentFieldsTest {
         out.println("serializing : " + objToSerialize);
         var objDeserialized = serializeDeserialize(objToSerialize);
         out.println("deserialized: " + objDeserialized);
-        assertEquals(objToSerialize, objDeserialized);
-        assertEquals(objDeserialized, objToSerialize);
+        ValueAssertions.assertValueEquals(objToSerialize, objDeserialized);
+        ValueAssertions.assertValueEquals(objDeserialized, objToSerialize);
     }
 
     <T> byte[] serialize(T obj) throws IOException {
@@ -298,12 +298,12 @@ public class SerialPersistentFieldsTest {
         out.println("\n---");
         out.println(obj);
         Field f = obj.getClass().getDeclaredField("serialPersistentFields");
-        assertTrue((f.getModifiers() & Modifier.PRIVATE) != 0);
-        assertTrue((f.getModifiers() & Modifier.STATIC) != 0);
-        assertTrue((f.getModifiers() & Modifier.FINAL) != 0);
+        Assertions.assertTrue((f.getModifiers() & Modifier.PRIVATE) != 0);
+        Assertions.assertTrue((f.getModifiers() & Modifier.STATIC) != 0);
+        Assertions.assertTrue((f.getModifiers() & Modifier.FINAL) != 0);
         f.setAccessible(true);
         ObjectStreamField[] fv = (ObjectStreamField[])f.get(obj);
-        assertTrue(fv != null, "Unexpected null value");
-        assertTrue(fv.length >= 0, "Unexpected negative length:" + fv.length);
+        Assertions.assertTrue(fv != null, "Unexpected null value");
+        Assertions.assertTrue(fv.length >= 0, "Unexpected negative length:" + fv.length);
     }
 }

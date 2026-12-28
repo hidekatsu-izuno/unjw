@@ -22,9 +22,9 @@
  */
 package test.java.time.temporal;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.DAY_OF_WEEK;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -64,44 +64,44 @@ public class TestIsoWeekFields {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_Fields")
     public void test_WOWBY_basics(TemporalField weekField, TemporalField yearField) {
-        assertEquals(weekField.isDateBased(), true);
-        assertEquals(weekField.isTimeBased(), false);
-        assertEquals(weekField.getBaseUnit(), ChronoUnit.WEEKS);
-        assertEquals(weekField.getRangeUnit(), IsoFields.WEEK_BASED_YEARS);
+        ValueAssertions.assertValueEquals(weekField.isDateBased(), true);
+        ValueAssertions.assertValueEquals(weekField.isTimeBased(), false);
+        ValueAssertions.assertValueEquals(weekField.getBaseUnit(), ChronoUnit.WEEKS);
+        ValueAssertions.assertValueEquals(weekField.getRangeUnit(), IsoFields.WEEK_BASED_YEARS);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_Fields")
     public void test_WOWBY_isSupportedBy(TemporalField weekField, TemporalField yearField) {
-        assertEquals(weekField.isSupportedBy(LocalTime.NOON), false);
-        assertEquals(weekField.isSupportedBy(MonthDay.of(2, 1)), false);
-        assertEquals(weekField.isSupportedBy(LocalDate.MIN), true);
-        assertEquals(weekField.isSupportedBy(OffsetDateTime.MAX), true);
-        assertEquals(weekField.isSupportedBy(ThaiBuddhistDate.now()), true);
+        ValueAssertions.assertValueEquals(weekField.isSupportedBy(LocalTime.NOON), false);
+        ValueAssertions.assertValueEquals(weekField.isSupportedBy(MonthDay.of(2, 1)), false);
+        ValueAssertions.assertValueEquals(weekField.isSupportedBy(LocalDate.MIN), true);
+        ValueAssertions.assertValueEquals(weekField.isSupportedBy(OffsetDateTime.MAX), true);
+        ValueAssertions.assertValueEquals(weekField.isSupportedBy(ThaiBuddhistDate.now()), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_WOWBY_isSupportedBy_fieldsDiffer() {
-        assertEquals(IsoFields.WEEK_OF_WEEK_BASED_YEAR.isSupportedBy(HijrahDate.now()), false);
-        assertEquals(WeekFields.ISO.weekOfWeekBasedYear().isSupportedBy(HijrahDate.now()), true);
+        ValueAssertions.assertValueEquals(IsoFields.WEEK_OF_WEEK_BASED_YEAR.isSupportedBy(HijrahDate.now()), false);
+        ValueAssertions.assertValueEquals(WeekFields.ISO.weekOfWeekBasedYear().isSupportedBy(HijrahDate.now()), true);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_Fields")
     public void test_WOWBY_range(TemporalField weekField, TemporalField yearField) {
-        assertEquals(weekField.range(), ValueRange.of(1, 52, 53));
+        ValueAssertions.assertValueEquals(weekField.range(), ValueRange.of(1, 52, 53));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_Fields")
     public void test_WOWBY_rangeRefinedBy(TemporalField weekField, TemporalField yearField) {
-        assertEquals(weekField.rangeRefinedBy(LocalDate.of(2012, 12, 31)), ValueRange.of(1, 52));
-        assertEquals(weekField.rangeRefinedBy(LocalDate.of(2013, 12, 29)), ValueRange.of(1, 52));
-        assertEquals(weekField.rangeRefinedBy(LocalDate.of(2013, 12, 30)), ValueRange.of(1, 52));
-        assertEquals(weekField.rangeRefinedBy(LocalDate.of(2014, 12, 28)), ValueRange.of(1, 52));
-        assertEquals(weekField.rangeRefinedBy(LocalDate.of(2014, 12, 29)), ValueRange.of(1, 53));
-        assertEquals(weekField.rangeRefinedBy(LocalDate.of(2016, 1, 3)), ValueRange.of(1, 53));
-        assertEquals(weekField.rangeRefinedBy(LocalDate.of(2016, 1, 4)), ValueRange.of(1, 52));
+        ValueAssertions.assertValueEquals(weekField.rangeRefinedBy(LocalDate.of(2012, 12, 31)), ValueRange.of(1, 52));
+        ValueAssertions.assertValueEquals(weekField.rangeRefinedBy(LocalDate.of(2013, 12, 29)), ValueRange.of(1, 52));
+        ValueAssertions.assertValueEquals(weekField.rangeRefinedBy(LocalDate.of(2013, 12, 30)), ValueRange.of(1, 52));
+        ValueAssertions.assertValueEquals(weekField.rangeRefinedBy(LocalDate.of(2014, 12, 28)), ValueRange.of(1, 52));
+        ValueAssertions.assertValueEquals(weekField.rangeRefinedBy(LocalDate.of(2014, 12, 29)), ValueRange.of(1, 53));
+        ValueAssertions.assertValueEquals(weekField.rangeRefinedBy(LocalDate.of(2016, 1, 3)), ValueRange.of(1, 53));
+        ValueAssertions.assertValueEquals(weekField.rangeRefinedBy(LocalDate.of(2016, 1, 4)), ValueRange.of(1, 52));
     }
 
     //-----------------------------------------------------------------------
@@ -110,47 +110,47 @@ public class TestIsoWeekFields {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_Fields")
     public void test_WBY_basics(TemporalField weekField, TemporalField yearField) {
-        assertEquals(yearField.isDateBased(), true);
-        assertEquals(yearField.isTimeBased(), false);
-        assertEquals(yearField.getBaseUnit(), IsoFields.WEEK_BASED_YEARS);
-        assertEquals(yearField.getRangeUnit(), ChronoUnit.FOREVER);
+        ValueAssertions.assertValueEquals(yearField.isDateBased(), true);
+        ValueAssertions.assertValueEquals(yearField.isTimeBased(), false);
+        ValueAssertions.assertValueEquals(yearField.getBaseUnit(), IsoFields.WEEK_BASED_YEARS);
+        ValueAssertions.assertValueEquals(yearField.getRangeUnit(), ChronoUnit.FOREVER);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_Fields")
     public void test_WBY_isSupportedBy(TemporalField weekField, TemporalField yearField) {
-        assertEquals(yearField.isSupportedBy(LocalTime.NOON), false);
-        assertEquals(yearField.isSupportedBy(MonthDay.of(2, 1)), false);
-        assertEquals(yearField.isSupportedBy(LocalDate.MIN), true);
-        assertEquals(yearField.isSupportedBy(OffsetDateTime.MAX), true);
-        assertEquals(yearField.isSupportedBy(ThaiBuddhistDate.now()), true);
+        ValueAssertions.assertValueEquals(yearField.isSupportedBy(LocalTime.NOON), false);
+        ValueAssertions.assertValueEquals(yearField.isSupportedBy(MonthDay.of(2, 1)), false);
+        ValueAssertions.assertValueEquals(yearField.isSupportedBy(LocalDate.MIN), true);
+        ValueAssertions.assertValueEquals(yearField.isSupportedBy(OffsetDateTime.MAX), true);
+        ValueAssertions.assertValueEquals(yearField.isSupportedBy(ThaiBuddhistDate.now()), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_WBY_isSupportedBy_ISO() {
-        assertEquals(IsoFields.WEEK_BASED_YEAR.isSupportedBy(HijrahDate.now()), false);
+        ValueAssertions.assertValueEquals(IsoFields.WEEK_BASED_YEAR.isSupportedBy(HijrahDate.now()), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_Unit_isSupportedBy_ISO() {
-        assertEquals(IsoFields.WEEK_BASED_YEARS.isSupportedBy(LocalDate.now()), true);
-        assertEquals(IsoFields.WEEK_BASED_YEARS.isSupportedBy(ThaiBuddhistDate.now()), true);
-        assertEquals(IsoFields.WEEK_BASED_YEARS.isSupportedBy(HijrahDate.now()), false);
-        assertEquals(IsoFields.QUARTER_YEARS.isSupportedBy(LocalDate.now()), true);
-        assertEquals(IsoFields.QUARTER_YEARS.isSupportedBy(ThaiBuddhistDate.now()), true);
-        assertEquals(IsoFields.QUARTER_YEARS.isSupportedBy(HijrahDate.now()), false);
+        ValueAssertions.assertValueEquals(IsoFields.WEEK_BASED_YEARS.isSupportedBy(LocalDate.now()), true);
+        ValueAssertions.assertValueEquals(IsoFields.WEEK_BASED_YEARS.isSupportedBy(ThaiBuddhistDate.now()), true);
+        ValueAssertions.assertValueEquals(IsoFields.WEEK_BASED_YEARS.isSupportedBy(HijrahDate.now()), false);
+        ValueAssertions.assertValueEquals(IsoFields.QUARTER_YEARS.isSupportedBy(LocalDate.now()), true);
+        ValueAssertions.assertValueEquals(IsoFields.QUARTER_YEARS.isSupportedBy(ThaiBuddhistDate.now()), true);
+        ValueAssertions.assertValueEquals(IsoFields.QUARTER_YEARS.isSupportedBy(HijrahDate.now()), false);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_Fields")
     public void test_WBY_range(TemporalField weekField, TemporalField yearField) {
-        assertEquals(yearField.range(), ValueRange.of(Year.MIN_VALUE, Year.MAX_VALUE));
+        ValueAssertions.assertValueEquals(yearField.range(), ValueRange.of(Year.MIN_VALUE, Year.MAX_VALUE));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_Fields")
     public void test_WBY_rangeRefinedBy(TemporalField weekField, TemporalField yearField) {
-        assertEquals(yearField.rangeRefinedBy(LocalDate.of(2012, 12, 31)), ValueRange.of(Year.MIN_VALUE, Year.MAX_VALUE));
+        ValueAssertions.assertValueEquals(yearField.rangeRefinedBy(LocalDate.of(2012, 12, 31)), ValueRange.of(Year.MIN_VALUE, Year.MAX_VALUE));
     }
 
     //-----------------------------------------------------------------------
@@ -163,9 +163,9 @@ public class TestIsoWeekFields {
         int week = 1;
         int dow = 1;
         for (int i = 1; i <= ((52 + 52 + 52 + 52 + 53 + 52) * 7); i++) {
-            assertEquals(yearField.getFrom(date), wby);
-            assertEquals(weekField.getFrom(date), week);
-            assertEquals(DAY_OF_WEEK.getFrom(date), dow);
+            ValueAssertions.assertValueEquals(yearField.getFrom(date), wby);
+            ValueAssertions.assertValueEquals(weekField.getFrom(date), week);
+            ValueAssertions.assertValueEquals(DAY_OF_WEEK.getFrom(date), dow);
             if (dow == 7) {
                 dow = 1;
                 week++;
@@ -178,9 +178,9 @@ public class TestIsoWeekFields {
             }
             date = date.plusDays(1);
         }
-        assertEquals(yearField.getFrom(date), 2017);
-        assertEquals(weekField.getFrom(date), 1);
-        assertEquals(DAY_OF_WEEK.getFrom(date), 1);
+        ValueAssertions.assertValueEquals(yearField.getFrom(date), 2017);
+        ValueAssertions.assertValueEquals(weekField.getFrom(date), 1);
+        ValueAssertions.assertValueEquals(DAY_OF_WEEK.getFrom(date), 1);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -194,9 +194,9 @@ public class TestIsoWeekFields {
         for (int i = 1; i <= ((52 + 52 + 52 + 53 + 52) * 7); i++) {
             for (int j = 1; j <= 7; j++) {
                 LocalDate adjusted = DAY_OF_WEEK.adjustInto(date, j);
-                assertEquals(adjusted.get(DAY_OF_WEEK), j);
-                assertEquals(adjusted.get(weekField), week);
-                assertEquals(adjusted.get(yearField), wby);
+                ValueAssertions.assertValueEquals(adjusted.get(DAY_OF_WEEK), j);
+                ValueAssertions.assertValueEquals(adjusted.get(weekField), week);
+                ValueAssertions.assertValueEquals(adjusted.get(yearField), wby);
             }
             if (dow == 7) {
                 dow = 1;
@@ -224,9 +224,9 @@ public class TestIsoWeekFields {
             int weeksInYear = (wby == 2015 ? 53 : 52);
             for (int j = 1; j <= weeksInYear; j++) {
                 LocalDate adjusted = weekField.adjustInto(date, j);
-                assertEquals(adjusted.get(weekField), j);
-                assertEquals(adjusted.get(DAY_OF_WEEK), dow);
-                assertEquals(adjusted.get(yearField), wby);
+                ValueAssertions.assertValueEquals(adjusted.get(weekField), j);
+                ValueAssertions.assertValueEquals(adjusted.get(DAY_OF_WEEK), dow);
+                ValueAssertions.assertValueEquals(adjusted.get(yearField), wby);
             }
             if (dow == 7) {
                 dow = 1;
@@ -253,9 +253,9 @@ public class TestIsoWeekFields {
         for (int i = 1; i <= ((52 + 52 + 52 + 53 + 52) * 7); i++) {
             for (int j = 2004; j <= 2015; j++) {
                 LocalDate adjusted = yearField.adjustInto(date, j);
-                assertEquals(adjusted.get(yearField), j);
-                assertEquals(adjusted.get(DAY_OF_WEEK), dow);
-                assertEquals(adjusted.get(weekField), (week == 53 && wbyLen(j) == 52 ? 52 : week), "" + date + " " + adjusted);
+                ValueAssertions.assertValueEquals(adjusted.get(yearField), j);
+                ValueAssertions.assertValueEquals(adjusted.get(DAY_OF_WEEK), dow);
+                ValueAssertions.assertValueEquals(adjusted.get(weekField), (week == 53 && wbyLen(j) == 52 ? 52 : week), "" + date + " " + adjusted);
             }
             if (dow == 7) {
                 dow = 1;
@@ -282,9 +282,9 @@ public class TestIsoWeekFields {
         for (int i = 1; i <= ((52 + 52 + 52 + 53 + 52) * 7); i++) {
             for (int j = -5; j <= 5; j++) {
                 LocalDate adjusted = IsoFields.WEEK_BASED_YEARS.addTo(date, j);
-                assertEquals(adjusted.get(yearField), wby + j);
-                assertEquals(adjusted.get(DAY_OF_WEEK), dow);
-                assertEquals(adjusted.get(weekField), (week == 53 && wbyLen(wby + j) == 52 ? 52 : week), "" + date + " " + adjusted);
+                ValueAssertions.assertValueEquals(adjusted.get(yearField), wby + j);
+                ValueAssertions.assertValueEquals(adjusted.get(DAY_OF_WEEK), dow);
+                ValueAssertions.assertValueEquals(adjusted.get(weekField), (week == 53 && wbyLen(wby + j) == 52 ? 52 : week), "" + date + " " + adjusted);
             }
             if (dow == 7) {
                 dow = 1;
@@ -302,7 +302,7 @@ public class TestIsoWeekFields {
 
     @org.junit.jupiter.api.Test
     public void test_ISOSingleton() {
-        assertTrue(WeekFields.ISO == WeekFields.of(DayOfWeek.MONDAY, 4));
+        Assertions.assertTrue(WeekFields.ISO == WeekFields.of(DayOfWeek.MONDAY, 4));
     }
 
     private int wbyLen(int wby) {

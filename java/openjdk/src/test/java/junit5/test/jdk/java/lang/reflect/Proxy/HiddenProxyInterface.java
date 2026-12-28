@@ -27,6 +27,7 @@
  * @run testng HiddenProxyInterface
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
@@ -36,7 +37,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 
 
-import static org.testng.Assert.*;
 
 public class HiddenProxyInterface {
     private static final Path CLASSES_DIR = Paths.get(System.getProperty("test.classes"));
@@ -47,7 +47,7 @@ public class HiddenProxyInterface {
 
     @org.junit.jupiter.api.Test
     public void testHiddenInterface() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Path classFile = CLASSES_DIR.resolve("HiddenProxyInterface$Intf.class");
             byte[] bytes = Files.readAllBytes(classFile);
             Class<?> hiddenIntf = MethodHandles.lookup().defineHiddenClass(bytes, false).lookupClass();

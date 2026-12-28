@@ -22,6 +22,7 @@
  */
 package common.config;
 
+import openjdk.ValueAssertions;
 import static common.config.ConfigurationTest.getPath;
 import java.util.Iterator;
 import javax.xml.namespace.NamespaceContext;
@@ -40,7 +41,6 @@ import javax.xml.stream.events.Namespace;
 import javax.xml.stream.events.ProcessingInstruction;
 import javax.xml.stream.events.StartDocument;
 import javax.xml.stream.events.StartElement;
-import org.testng.Assert;
 
 
 
@@ -71,7 +71,7 @@ public class EventFactoryTest extends XMLEventFactory {
 
         XMLEventFactory ef = XMLEventFactory.newFactory();
         System.clearProperty(ConfigurationTest.SP_CONFIG);
-        Assert.assertEquals(ef.getClass().getName(), expected);
+        ValueAssertions.assertValueEquals(ef.getClass().getName(), expected);
     }
 
     @Override

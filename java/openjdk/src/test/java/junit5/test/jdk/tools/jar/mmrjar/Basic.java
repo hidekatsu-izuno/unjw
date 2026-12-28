@@ -35,10 +35,11 @@
  * @run testng Basic
  */
 
-import org.testng.Assert;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -137,7 +138,7 @@ public class Basic {
     public void test1() {
         // successful build of multi-release jar
         int rc = jar("-cf mmr.jar -C classes . --release 9 -C mr9 p/Hi.class");
-        Assert.assertEquals(rc, 0);
+        ValueAssertions.assertValueEquals(rc, 0);
 
         jar("-tf mmr.jar");
 
@@ -149,14 +150,14 @@ public class Basic {
                 "p/Hi.class",
                 "META-INF/versions/9/p/Hi.class"
         );
-        Assert.assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
 
         // failed build because of new public class
         rc = jar("-uf mmr.jar --release 9 -C mr9 p/internal/Bar.class");
-        Assert.assertEquals(rc, 1);
+        ValueAssertions.assertValueEquals(rc, 1);
 
         String s = new String(errbytes.toByteArray());
-        Assert.assertTrue(Message.NOT_FOUND_IN_BASE_ENTRY.match(s, "p/internal/Bar.class"));
+        Assertions.assertTrue(Message.NOT_FOUND_IN_BASE_ENTRY.match(s, "p/internal/Bar.class"));
     }
 
     // updates a valid multi-release jar with a module-info class and new
@@ -165,14 +166,14 @@ public class Basic {
     public void test2() {
         // successful build of multi-release jar
         int rc = jar("-cf mmr.jar -C classes . --release 9 -C mr9 p/Hi.class");
-        Assert.assertEquals(rc, 0);
+        ValueAssertions.assertValueEquals(rc, 0);
 
         // successful build because of module-info and new public class
         rc = jar("-uf mmr.jar module-info.class --release 9 -C mr9 p/internal/Bar.class");
-        Assert.assertEquals(rc, 0);
+        ValueAssertions.assertValueEquals(rc, 0);
 
         String s = new String(errbytes.toByteArray());
-        Assert.assertTrue(Message.NEW_CONCEALED_PACKAGE_WARNING.match(s, "p/internal/Bar.class"));
+        Assertions.assertTrue(Message.NEW_CONCEALED_PACKAGE_WARNING.match(s, "p/internal/Bar.class"));
 
         jar("-tf mmr.jar");
 
@@ -186,17 +187,17 @@ public class Basic {
                 "META-INF/versions/9/p/internal/Bar.class",
                 "module-info.class"
         );
-        Assert.assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
     }
 
     // jar tool fails building mmr.jar because of new public class
     @org.junit.jupiter.api.Test
     public void test3() {
         int rc = jar("-cf mmr.jar -C classes . --release 9 -C mr9 .");
-        Assert.assertEquals(rc, 1);
+        ValueAssertions.assertValueEquals(rc, 1);
 
         String s = new String(errbytes.toByteArray());
-        Assert.assertTrue(Message.NOT_FOUND_IN_BASE_ENTRY.match(s, "p/internal/Bar.class"));
+        Assertions.assertTrue(Message.NOT_FOUND_IN_BASE_ENTRY.match(s, "p/internal/Bar.class"));
     }
 
     // jar tool succeeds building mmr.jar because of concealed package
@@ -204,10 +205,10 @@ public class Basic {
     public void test4() {
         int rc = jar("-cf mmr.jar module-info.class -C classes . " +
                 "--release 9 module-info.class -C mr9 .");
-        Assert.assertEquals(rc, 0);
+        ValueAssertions.assertValueEquals(rc, 0);
 
         String s = new String(errbytes.toByteArray());
-        Assert.assertTrue(Message.NEW_CONCEALED_PACKAGE_WARNING.match(s, "p/internal/Bar.class"));
+        Assertions.assertTrue(Message.NEW_CONCEALED_PACKAGE_WARNING.match(s, "p/internal/Bar.class"));
 
         jar("-tf mmr.jar");
 
@@ -225,7 +226,7 @@ public class Basic {
                 "META-INF/versions/9/p/internal/",
                 "META-INF/versions/9/p/internal/Bar.class"
         );
-        Assert.assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
     }
 
     // jar tool does two updates, no exported packages, all concealed.
@@ -249,11 +250,11 @@ public class Basic {
         javac(modinfo, Paths.get("test5"), 9);
 
         int rc = jar("--create --file mr.jar -C classes .");
-        Assert.assertEquals(rc, 0);
+        ValueAssertions.assertValueEquals(rc, 0);
 
         rc = jar("--update --file mr.jar -C test5 module-info.class"
                 + " --release 9 -C mr9 .");
-        Assert.assertEquals(rc, 0);
+        ValueAssertions.assertValueEquals(rc, 0);
 
         jar("tf mr.jar");
 
@@ -270,7 +271,7 @@ public class Basic {
                 "META-INF/versions/9/p/internal/Bar.class",
                 "module-info.class"
         );
-        Assert.assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
 
         jar("-d --file mr.jar");
 
@@ -284,10 +285,10 @@ public class Basic {
                 "contains p",
                 "contains p.internal"
         );
-        Assert.assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
 
         rc = jar("--update --file mr.jar --release 10 -C mr10 .");
-        Assert.assertEquals(rc, 0);
+        ValueAssertions.assertValueEquals(rc, 0);
 
         jar("tf mr.jar");
 
@@ -309,7 +310,7 @@ public class Basic {
                 "META-INF/versions/10/p/internal/bar/Gee.class",
                 "module-info.class"
         );
-        Assert.assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
 
         jar("-d --file mr.jar");
 
@@ -321,12 +322,12 @@ public class Basic {
                 "contains p.internal",
                 "contains p.internal.bar"
         );
-        Assert.assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
 
         for (String release : new String[] {"9" , "10", "100", "1000"}) {
             jar("-d --file mr.jar --release " + release);
             actual = lines(outbytes);
-            Assert.assertEquals(actual, expected);
+            ValueAssertions.assertValueEquals(actual, expected);
         }
     }
 
@@ -357,7 +358,7 @@ public class Basic {
         Files.write(Paths.get("test6-v9", "module-info.class"), baos.toByteArray());
 
         int rc = jar("--create --file mmr.jar -C test6 . --release 9 -C test6-v9 .");
-        Assert.assertEquals(rc, 0);
+        ValueAssertions.assertValueEquals(rc, 0);
 
 
         // different main-class
@@ -369,9 +370,9 @@ public class Basic {
         Files.write(Paths.get("test6-v9", "module-info.class"), baos.toByteArray());
 
         rc = jar("--create --file mmr.jar -C test6 . --release 9 -C test6-v9 .");
-        Assert.assertEquals(rc, 1);
+        ValueAssertions.assertValueEquals(rc, 1);
 
-        Assert.assertTrue(Message.CONTAINS_DIFFERENT_MAINCLASS.match(
+        Assertions.assertTrue(Message.CONTAINS_DIFFERENT_MAINCLASS.match(
             new String(errbytes.toByteArray()),
             "META-INF/versions/9/module-info.class"));
 
@@ -384,9 +385,9 @@ public class Basic {
         Files.write(Paths.get("test6-v9", "module-info.class"), baos.toByteArray());
 
         rc = jar("--create --file mmr.jar -C test6 . --release 9 -C test6-v9 .");
-        Assert.assertEquals(rc, 1);
+        ValueAssertions.assertValueEquals(rc, 1);
 
-        Assert.assertTrue(Message.CONTAINS_DIFFERENT_VERSION.match(
+        Assertions.assertTrue(Message.CONTAINS_DIFFERENT_VERSION.match(
             new String(errbytes.toByteArray()),
             "META-INF/versions/9/module-info.class"));
 
@@ -413,7 +414,7 @@ public class Basic {
                    Paths.get("test7-v10", "module-info.class"));
 
         int rc = jar("--create --file mmr.jar --main-class=p.Main -C test7 . --release 9 -C test7-v9 . --release 10 -C test7-v10 .");
-        Assert.assertEquals(rc, 0);
+        ValueAssertions.assertValueEquals(rc, 0);
 
         jar("-d --file=mmr.jar");
         Set<String> actual = lines(outbytes);
@@ -421,7 +422,7 @@ public class Basic {
                 "releases: 9 10",
                 "No root module descriptor, specify --release"
         );
-        Assert.assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
 
         String uriPrefix = "jar:" + (Paths.get("mmr.jar")).toUri().toString();
 
@@ -434,7 +435,7 @@ public class Basic {
                 "exports p",
                 "main-class p.Main"
         );
-        Assert.assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
 
         jar("-d --file=mmr.jar --release 10");
         actual = lines(outbytes);
@@ -445,25 +446,25 @@ public class Basic {
                 "exports p",
                 "main-class p.Main"
         );
-        Assert.assertEquals(actual, expected);
+        ValueAssertions.assertValueEquals(actual, expected);
 
         for (String release : new String[] {"11", "12", "15", "100"}) {
             jar("-d --file mmr.jar --release " + release);
             actual = lines(outbytes);
-            Assert.assertEquals(actual, expected);
+            ValueAssertions.assertValueEquals(actual, expected);
         }
 
         Optional<String> exp = Optional.of("p.Main");
         try (ZipFile zf = new ZipFile("mmr.jar")) {
-            Assert.assertTrue(zf.getEntry("module-info.class") == null);
+            Assertions.assertTrue(zf.getEntry("module-info.class") == null);
 
             ModuleDescriptor md = ModuleDescriptor.read(
                 zf.getInputStream(zf.getEntry("META-INF/versions/9/module-info.class")));
-            Assert.assertEquals(md.mainClass(), exp);
+            ValueAssertions.assertValueEquals(md.mainClass(), exp);
 
             md = ModuleDescriptor.read(
                 zf.getInputStream(zf.getEntry("META-INF/versions/10/module-info.class")));
-            Assert.assertEquals(md.mainClass(), exp);
+            ValueAssertions.assertValueEquals(md.mainClass(), exp);
         }
     }
 

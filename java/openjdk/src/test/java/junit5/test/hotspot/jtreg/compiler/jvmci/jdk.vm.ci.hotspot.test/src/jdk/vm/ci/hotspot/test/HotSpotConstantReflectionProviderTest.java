@@ -39,13 +39,14 @@
 
 package jdk.vm.ci.hotspot.test;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.vm.ci.meta.Constant;
 import jdk.vm.ci.meta.JavaConstant;
 import jdk.vm.ci.meta.MemoryAccessProvider;
 import jdk.vm.ci.meta.MethodHandleAccessProvider;
 import jdk.vm.ci.meta.ResolvedJavaField;
 import jdk.vm.ci.meta.ResolvedJavaType;
-import org.testng.Assert;
 
 
 import static jdk.vm.ci.hotspot.test.TestHelper.CONSTANT_REFLECTION_PROVIDER;
@@ -56,38 +57,38 @@ public class HotSpotConstantReflectionProviderTest {
     @org.junit.jupiter.params.provider.MethodSource("forObjectDataProvider")
     public void testForObject(Object obj, String expected) {
         JavaConstant jConst = TestHelper.CONSTANT_REFLECTION_PROVIDER.forObject(obj);
-        Assert.assertNotNull(jConst,
+        Assertions.assertNotNull(jConst,
                         "An instance of JavaConstant returned by" + " \"forObject\" method should not be null");
-        Assert.assertEquals(jConst.toString(), expected, "Unexpected result:");
+        ValueAssertions.assertValueEquals(jConst.toString(), expected, "Unexpected result:");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("forStringDataProvider")
     public void testForString(String string, String expected) {
         JavaConstant jConst = CONSTANT_REFLECTION_PROVIDER.forString(string);
-        Assert.assertNotNull(jConst,
+        Assertions.assertNotNull(jConst,
                         "An instance of JavaConstant returned by" + " \"forString\" method should not be null");
-        Assert.assertEquals(jConst.toString(), expected, "Unexpected result:");
+        ValueAssertions.assertValueEquals(jConst.toString(), expected, "Unexpected result:");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("constantEqualsDataProvider")
     public void testConstantEquals(Constant const1, Constant const2, Boolean expected) {
-        Assert.assertEquals(CONSTANT_REFLECTION_PROVIDER.constantEquals(const1, const2), expected,
+        ValueAssertions.assertValueEquals(CONSTANT_REFLECTION_PROVIDER.constantEquals(const1, const2), expected,
                         "Unexpected result:");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("readArrayLengthDataProvider")
     public void testReadArrayLength(JavaConstant array, Integer expected) {
-        Assert.assertEquals(CONSTANT_REFLECTION_PROVIDER.readArrayLength(array), expected,
+        ValueAssertions.assertValueEquals(CONSTANT_REFLECTION_PROVIDER.readArrayLength(array), expected,
                         "Unexpected result:");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("readArrayElementDataProvider")
     public void testReadArrayElement(JavaConstant array, int index, Object expected) {
-        Assert.assertEquals(CONSTANT_REFLECTION_PROVIDER.readArrayElement(array, index), expected,
+        ValueAssertions.assertValueEquals(CONSTANT_REFLECTION_PROVIDER.readArrayElement(array, index), expected,
                         "Unexpected result:");
     }
 
@@ -95,14 +96,14 @@ public class HotSpotConstantReflectionProviderTest {
     @org.junit.jupiter.params.provider.MethodSource("readFieldValueDataProvider")
     public void testReadFieldValue(ResolvedJavaField field, JavaConstant receiver, JavaConstant expected) {
         JavaConstant actual = CONSTANT_REFLECTION_PROVIDER.readFieldValue(field, receiver);
-        Assert.assertEquals(actual == null ? "null" : actual.toString(),
+        ValueAssertions.assertValueEquals(actual == null ? "null" : actual.toString(),
                         expected == null ? "null" : expected.toString(), "Unexpected result:");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("readFieldValueNegativeDataProvider")
     public void testNegativeReadFieldValue(ResolvedJavaField field, JavaConstant receiver) {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             CONSTANT_REFLECTION_PROVIDER.readFieldValue(field, receiver);
         });
     }
@@ -111,7 +112,7 @@ public class HotSpotConstantReflectionProviderTest {
     @org.junit.jupiter.params.provider.MethodSource("asJavaTypeDataProvider")
     public void testAsJavaType(JavaConstant constant, String expected) {
         ResolvedJavaType actual = CONSTANT_REFLECTION_PROVIDER.asJavaType(constant);
-        Assert.assertEquals(actual == null ? "null" : actual.toJavaName(),
+        ValueAssertions.assertValueEquals(actual == null ? "null" : actual.toJavaName(),
                         expected == null ? "null" : expected,
                         "Unexpected result, wrong type returned:");
     }
@@ -120,26 +121,26 @@ public class HotSpotConstantReflectionProviderTest {
     @org.junit.jupiter.params.provider.MethodSource("boxPrimitiveDataProvider")
     public void testBoxPrimitive(JavaConstant constant, JavaConstant expected) {
         JavaConstant actual = CONSTANT_REFLECTION_PROVIDER.boxPrimitive(constant);
-        Assert.assertEquals(actual, expected, "Unexpected result:");
+        ValueAssertions.assertValueEquals(actual, expected, "Unexpected result:");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("unboxPrimitiveDataProvider")
     public void testUnboxPrimitive(JavaConstant constant, JavaConstant expected) {
         JavaConstant actual = CONSTANT_REFLECTION_PROVIDER.unboxPrimitive(constant);
-        Assert.assertEquals(actual, expected, "Unexpected result:");
+        ValueAssertions.assertValueEquals(actual, expected, "Unexpected result:");
     }
 
     @org.junit.jupiter.api.Test
     public void testGetMemoryAccessProvider() {
         MemoryAccessProvider actual = CONSTANT_REFLECTION_PROVIDER.getMemoryAccessProvider();
-        Assert.assertNotNull(actual, "Returned MemoryAccessProvider instance should not be null");
+        Assertions.assertNotNull(actual, "Returned MemoryAccessProvider instance should not be null");
     }
 
     @org.junit.jupiter.api.Test
     public void testGetMethodHandleAccess() {
         MethodHandleAccessProvider actual = CONSTANT_REFLECTION_PROVIDER.getMethodHandleAccess();
-        Assert.assertNotNull(actual,
+        Assertions.assertNotNull(actual,
                         "Returned MethodHandleAccessProvider instance should not be null");
     }
 }

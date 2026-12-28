@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.InvalidObjectException;
 import java.util.Collection;
 import java.util.List;
@@ -51,7 +53,6 @@ import javax.management.remote.JMXServiceURL;
 
 
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -381,7 +382,7 @@ public class RecordsMXBeanTest {
             throws Exception {
 
         // test RecordsMXBean via MBeanServerConnection
-        assertTrue(JMX.isMXBeanInterface(RecordsMXBean.class));
+        Assertions.assertTrue(JMX.isMXBeanInterface(RecordsMXBean.class));
         Records records = new Records(new DataPoint(
                 new Data(List.of(1, 2), Map.of("foo", List.of("bar"))),
                 new Data(List.of(3, 4), Map.of("bar", List.of("foo"))),
@@ -394,13 +395,13 @@ public class RecordsMXBeanTest {
         server.registerMBean(mbean, recname);
         RecordsMXBean mxBean = JMX.newMXBeanProxy(connection, recname, RecordsMXBean.class);
         Records retrieved = new Records(mxBean.getDataPoint());
-        assertEquals(retrieved, records);
-        assertEquals(mxBean.allPoints(), records.allPoints());
+        ValueAssertions.assertValueEquals(retrieved, records);
+        ValueAssertions.assertValueEquals(mxBean.allPoints(), records.allPoints());
 
         // test Records2MXBean via MBeanServerConnection
-        assertTrue(JMX.isMXBeanInterface(Records2MXBean.class));
+        Assertions.assertTrue(JMX.isMXBeanInterface(Records2MXBean.class));
         Records2 records2 = new Records2();
-        assertEquals(records2.allPoints(), records.allPoints());
+        ValueAssertions.assertValueEquals(records2.allPoints(), records.allPoints());
         ObjectName recname2 = new ObjectName("test:type=Records2");
         var mbean2 = standard
                 ? new StandardMBean(records2, Records2MXBean.class, true)
@@ -408,14 +409,14 @@ public class RecordsMXBeanTest {
         server.registerMBean(mbean2, recname2);
         Records2MXBean mxBean2 = JMX.newMXBeanProxy(connection, recname2, Records2MXBean.class);
         Records retrieved2 = new Records(mxBean2.getDataPoint());
-        assertEquals(retrieved2, records);
-        assertEquals(mxBean2.allPoints(), records.allPoints());
+        ValueAssertions.assertValueEquals(retrieved2, records);
+        ValueAssertions.assertValueEquals(mxBean2.allPoints(), records.allPoints());
 
         // mutate Records2MXBean via MBeanServerConnection
         DataPoint point2 = new DataPoint(records.point().y(), records.point().x(), records.point().mixed());
         mxBean2.setDataPoint(point2);
-        assertEquals(mxBean2.getDataPoint(), point2);
-        assertEquals(mxBean2.allPoints(), Map.of("point", point2));
+        ValueAssertions.assertValueEquals(mxBean2.getDataPoint(), point2);
+        ValueAssertions.assertValueEquals(mxBean2.allPoints(), Map.of("point", point2));
 
         // test reconstruction through non-canonical constructor and from method
         Complex complex = new Complex();
@@ -425,7 +426,7 @@ public class RecordsMXBeanTest {
         server.registerMBean(complexMBean, recname3);
         ComplexMXBean mBean5 = JMX.newMXBeanProxy(connection, recname3, ComplexMXBean.class);
         var annotated = mBean5.getAnnotated();
-        assertEquals(annotated, complex.getAnnotated());
+        ValueAssertions.assertValueEquals(annotated, complex.getAnnotated());
         // Obtain the CompositeData that corresponds to the Annotated record
         var cd = (CompositeData) complexMBean.getAttribute("Annotated");
         var ct = cd.getCompositeType();
@@ -440,52 +441,52 @@ public class RecordsMXBeanTest {
         // sets z = -1)
         connection.setAttribute(recname3, new Attribute("Annotated", ncd));
         var annotated2 = mBean5.getAnnotated();
-        assertEquals(annotated2.x(), annotated.x());
-        assertEquals(annotated2.y(), annotated2.y());
-        assertEquals(annotated2.z(), -1);
+        ValueAssertions.assertValueEquals(annotated2.x(), annotated.x());
+        ValueAssertions.assertValueEquals(annotated2.y(), annotated2.y());
+        ValueAssertions.assertValueEquals(annotated2.z(), -1);
         // gets the FromMethod record, and check that the `from` method
         // we defined was called. When reconstructed from our `from` method,
         // z will be set to z = -x -y;
         var from = mBean5.getFromMethod();
-        assertEquals(from.x(), 1);
-        assertEquals(from.y(), 2);
-        assertEquals(from.z(), -3);
+        ValueAssertions.assertValueEquals(from.x(), 1);
+        ValueAssertions.assertValueEquals(from.y(), 2);
+        ValueAssertions.assertValueEquals(from.z(), -3);
         mBean5.setFromMethod(new FromMethod(2, 1, 3));
         from = mBean5.getFromMethod();
-        assertEquals(from.x(), 2);
-        assertEquals(from.y(), 1);
-        assertEquals(from.z(), -3);
+        ValueAssertions.assertValueEquals(from.x(), 2);
+        ValueAssertions.assertValueEquals(from.y(), 1);
+        ValueAssertions.assertValueEquals(from.z(), -3);
         // checks that the presence of getter-like methods doesn't
         // prevent the record from being reconstructed.
         var cdtrick = (CompositeData) connection.getAttribute(recname3, "Trickster");
         println("tricky", cdtrick);
-        assertEquals(cdtrick.getCompositeType().keySet(), Set.of("x", "y"));
+        ValueAssertions.assertValueEquals(cdtrick.getCompositeType().keySet(), Set.of("x", "y"));
         var trick = mBean5.getTrickster();
-        assertEquals(trick.x(), 4);
-        assertEquals(trick.y(), 5);
-        assertEquals(trick.getZ(), -9);
-        assertTrue(trick.isTricky());
+        ValueAssertions.assertValueEquals(trick.x(), 4);
+        ValueAssertions.assertValueEquals(trick.y(), 5);
+        ValueAssertions.assertValueEquals(trick.getZ(), -9);
+        Assertions.assertTrue(trick.isTricky());
         mBean5.setTrickster(new Trickster(5, 4));
         trick = mBean5.getTrickster();
-        assertEquals(trick.x(), 5);
-        assertEquals(trick.y(), 4);
-        assertEquals(trick.getZ(), -9);
-        assertTrue(trick.isTricky());
+        ValueAssertions.assertValueEquals(trick.x(), 5);
+        ValueAssertions.assertValueEquals(trick.y(), 4);
+        ValueAssertions.assertValueEquals(trick.getZ(), -9);
+        Assertions.assertTrue(trick.isTricky());
         // get the "TricksterToo" composite data
         var cdtoo = (CompositeData) connection.getAttribute(recname3, "TricksterToo");
         println("tricky too", cdtoo);
-        assertEquals(cdtoo.getCompositeType().keySet(), Set.of("x", "y", "tricky", "z"));
+        ValueAssertions.assertValueEquals(cdtoo.getCompositeType().keySet(), Set.of("x", "y", "tricky", "z"));
         var too = mBean5.getTricksterToo();
-        assertEquals(too.getX(), 6);
-        assertEquals(too.getY(), 7);
-        assertEquals(too.getZ(), -13);
-        assertTrue(too.isTricky());
+        ValueAssertions.assertValueEquals(too.getX(), 6);
+        ValueAssertions.assertValueEquals(too.getY(), 7);
+        ValueAssertions.assertValueEquals(too.getZ(), -13);
+        Assertions.assertTrue(too.isTricky());
         mBean5.setTricksterToo(new TricksterToo(7, 6));
         too = mBean5.getTricksterToo();
-        assertEquals(too.getX(), 7);
-        assertEquals(too.getY(), 6);
-        assertEquals(too.getZ(), -13);
-        assertTrue(too.isTricky());
+        ValueAssertions.assertValueEquals(too.getX(), 7);
+        ValueAssertions.assertValueEquals(too.getY(), 6);
+        ValueAssertions.assertValueEquals(too.getZ(), -13);
+        Assertions.assertTrue(too.isTricky());
 
         // builds a composite data that contains more fields than
         // the record...
@@ -506,75 +507,75 @@ public class RecordsMXBeanTest {
         connection.setAttribute(recname3, new Attribute("Trickster", cdtrick2));
         // get the composite data we just set
         var cdtrick3 = (CompositeData) connection.getAttribute(recname3, "Trickster");
-        assertEquals(cdtrick3.getCompositeType().keySet(), Set.of("x", "y"));
+        ValueAssertions.assertValueEquals(cdtrick3.getCompositeType().keySet(), Set.of("x", "y"));
         // get the "Trickster" through the MXBean proxy
         var trick3 = mBean5.getTrickster();
-        assertEquals(trick3.x(), 6);
-        assertEquals(trick3.y(), 7);
-        assertEquals(trick3.getZ(), -13);
-        assertEquals(trick3.isTricky(), true);
+        ValueAssertions.assertValueEquals(trick3.x(), 6);
+        ValueAssertions.assertValueEquals(trick3.y(), 7);
+        ValueAssertions.assertValueEquals(trick3.getZ(), -13);
+        ValueAssertions.assertValueEquals(trick3.isTricky(), true);
         // get record that has both x() and getX()
         var rWithGetter = mBean5.getR();
-        assertEquals(rWithGetter.x(), rWithGetter.getX());
-        assertEquals(rWithGetter.x(), 8);
-        assertEquals(rWithGetter.y(), 9);
+        ValueAssertions.assertValueEquals(rWithGetter.x(), rWithGetter.getX());
+        ValueAssertions.assertValueEquals(rWithGetter.x(), 8);
+        ValueAssertions.assertValueEquals(rWithGetter.y(), 9);
         mBean5.setR(new RWithGetter(rWithGetter.y(), rWithGetter.x()));
         rWithGetter = mBean5.getR();
-        assertEquals(rWithGetter.x(), rWithGetter.getX());
-        assertEquals(rWithGetter.x(), 9);
-        assertEquals(rWithGetter.y(), 8);
+        ValueAssertions.assertValueEquals(rWithGetter.x(), rWithGetter.getX());
+        ValueAssertions.assertValueEquals(rWithGetter.x(), 9);
+        ValueAssertions.assertValueEquals(rWithGetter.y(), 8);
 
         var withAnno = mBean5.getWithAnno();
-        assertEquals(withAnno.x(), 10);
-        assertEquals(withAnno.y(), 11);
+        ValueAssertions.assertValueEquals(withAnno.x(), 10);
+        ValueAssertions.assertValueEquals(withAnno.y(), 11);
         withAnno = new WithAnno(12, 13);
         mBean5.setWithAnno(withAnno);
         withAnno = mBean5.getWithAnno();
-        assertEquals(withAnno.x(), 12);
-        assertEquals(withAnno.y(), 13);
+        ValueAssertions.assertValueEquals(withAnno.x(), 12);
+        ValueAssertions.assertValueEquals(withAnno.y(), 13);
 
         // WithCDV.toCompositeData adds 1 to x and 2 to y,
         // we can check how many time it's been called
         // by looking at the values for x and y.
         var cdv = mBean5.getCDV();
-        assertEquals(cdv.x(), 13 /* 12 + 1 */, "x");
-        assertEquals(cdv.y(), 15 /* 13 + 2 */, "y");
+        ValueAssertions.assertValueEquals(cdv.x(), 13 /* 12 + 1 */, "x");
+        ValueAssertions.assertValueEquals(cdv.y(), 15 /* 13 + 2 */, "y");
         mBean5.setCDV(new WithCDV(14, 15));
         cdv = mBean5.getCDV();
-        assertEquals(cdv.x(), 16 /* 14 + 1*2 */, "x");
-        assertEquals(cdv.y(), 19 /* 15 + 2*2 */, "y");
+        ValueAssertions.assertValueEquals(cdv.x(), 16 /* 14 + 1*2 */, "x");
+        ValueAssertions.assertValueEquals(cdv.y(), 19 /* 15 + 2*2 */, "y");
 
         // Test non compliant records: this one has an Object (not mappable to OpenType)
         var recname4 = new ObjectName("test:type=NCR1");
         var x = standard
-                ? expectThrows(IllegalArgumentException.class,
+                ? Assertions.assertThrows(IllegalArgumentException.class,
                 () -> new StandardMBean(new NC1(), NC1MXBean.class, true))
-                : expectThrows(NotCompliantMBeanException.class,
+                : Assertions.assertThrows(NotCompliantMBeanException.class,
                 () -> server.registerMBean(new NC1(), recname4));
         reportExpected(x);
-        assertEquals( originalCause(x).getClass(), OpenDataException.class);
+        ValueAssertions.assertValueEquals( originalCause(x).getClass(), OpenDataException.class);
 
         // Test non compliant records: this one has a List<? super Integer>
         // (not mappable to OpenType)
         var recname5 = new ObjectName("test:type=NCR2");
         var x2 = standard
-                ? expectThrows(IllegalArgumentException.class,
+                ? Assertions.assertThrows(IllegalArgumentException.class,
                 () -> new StandardMBean(new NC2(), NC2MXBean.class, true))
-                : expectThrows(NotCompliantMBeanException.class,
+                : Assertions.assertThrows(NotCompliantMBeanException.class,
                 () -> server.registerMBean(new NC2(), recname5));
         reportExpected(x2);
-        assertEquals( originalCause(x2).getClass(), OpenDataException.class);
+        ValueAssertions.assertValueEquals( originalCause(x2).getClass(), OpenDataException.class);
 
         // Test non compliant records: this one has no getters
         // (not mappable to OpenType)
         var recname6 = new ObjectName("test:type=NCR3");
         var x3 = standard
-                ? expectThrows(IllegalArgumentException.class,
+                ? Assertions.assertThrows(IllegalArgumentException.class,
                 () -> new StandardMBean(new NC3(), NC3MXBean.class, true))
-                : expectThrows(NotCompliantMBeanException.class,
+                : Assertions.assertThrows(NotCompliantMBeanException.class,
                 () -> server.registerMBean(new NC3(), recname6));
         reportExpected(x3);
-        assertEquals( originalCause(x3).getClass(), OpenDataException.class);
+        ValueAssertions.assertValueEquals( originalCause(x3).getClass(), OpenDataException.class);
 
         // test that a composite data that doesn't have all the records
         // components prevents the record from being reconstructed.
@@ -604,11 +605,11 @@ public class RecordsMXBeanTest {
                 .toArray();
         var notmappableVal = new CompositeDataSupport(notmappable, itemNames7, itemValues7);
         var attribute6 = new Attribute("DataPoint", notmappableVal);
-        var x4 = expectThrows(MBeanException.class,
+        var x4 = Assertions.assertThrows(MBeanException.class,
                 standard ? () -> ((StandardMBean)mbean7).setAttribute(attribute6)
                          : () -> server.setAttribute(recname7, attribute6));
         reportExpected(x4);
-        assertEquals(originalCause(x4).getClass(), InvalidObjectException.class);
+        ValueAssertions.assertValueEquals(originalCause(x4).getClass(), InvalidObjectException.class);
 
     }
 

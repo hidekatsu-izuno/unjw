@@ -12,7 +12,7 @@ probes=(LocalTimePrintfProbe CoreLibraryBugsProbe PropertiesXmlWhitespaceProbe
         ModuleVersionHashProbe CoreLibraryNamesProbe CoreLibrarySetProbe MemoryUsageNullProbe CatalogNullSystemProbe
         RegionalOrderProbe StylesheetPrefixProbe StylesheetSpaceProbe
         XmlDeclarationProbe SaxSubsetProbe MonitorReentryProbe ProviderAliasProbe
-        SignedObjectFilterProbe KeyStoreChainProbe UnsignedConvolutionProbe ImageColorWriteProbe PngGrayKeyProbe PngAlphaMetadataProbe BmpPaletteSizeProbe JpegCompressionModeProbe GraphicsThinStrokeProbe ForcedBreakProbe CubicRepeatedProbe HangulLayoutProbe BeanInfoVariantProbe AccessibleRoleNameProbe
+        SignedObjectFilterProbe KeyStoreChainProbe UnsignedConvolutionProbe ImageColorWriteProbe PngGrayKeyProbe PngAlphaMetadataProbe BmpPaletteSizeProbe JpegCompressionModeProbe GraphicsThinStrokeProbe ForcedBreakProbe CubicRepeatedProbe HangulLayoutProbe BeanInfoVariantProbe BeanPropertyOverrideProbe AccessibleRoleNameProbe
         AiffChunkProbe BeanContextParentProbe AccessibleBundleProbe CardRemovalProbe
         CoreLibraryArchiveProbe CoreLibraryPreferencesProbe CoreLibraryIoProbe CoreLibraryTextProbe
         CoreLibraryZipFsProbe CoreLibraryPckProbe CoreLibraryCycleProbe CoreLibraryDateProbe CoreLibraryHandlerProbe CoreLibraryRowSetProbe)
@@ -21,7 +21,7 @@ if [[ ${UNJW_TEST_LARGE_BITSET:-0} == 1 ]]; then probes+=(BitSetCapacityProbe); 
 for probe in "${probes[@]}"; do
     release=8
     case "$probe" in
-        ModuleVersionHashProbe|CoreLibraryZipFsProbe|CatalogNullSystemProbe|SignedObjectFilterProbe|PngGrayKeyProbe|HangulLayoutProbe)
+        ModuleVersionHashProbe|CoreLibraryZipFsProbe|CatalogNullSystemProbe|SignedObjectFilterProbe|PngGrayKeyProbe|HangulLayoutProbe|BeanPropertyOverrideProbe)
             release=11 ;;
     esac
     sources=("tests/fixtures/$probe.java")

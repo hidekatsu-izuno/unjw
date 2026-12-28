@@ -59,9 +59,9 @@
  */
 package tck.java.time.temporal.serial;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -120,7 +120,7 @@ public class TCKValueRangeSerialization extends AbstractTCKTest {
             oos.writeObject(range);
 
             byte[] actual = baos.toByteArray();
-            assertEquals(actual, expected, "Serialized bytes incorrect");
+            ValueAssertions.assertValueEquals(actual, expected, "Serialized bytes incorrect");
         }
     }
 
@@ -149,7 +149,7 @@ public class TCKValueRangeSerialization extends AbstractTCKTest {
         System.arraycopy(bad1, 0, val, 114, bad1.length);
         try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(val))) {
             in.readObject();
-            fail("Invalid minSmallest > minLargest " + ValueRange.class.getName());
+            Assertions.fail("Invalid minSmallest > minLargest " + ValueRange.class.getName());
         } catch (InvalidObjectException ioe) {
             // Expected exception
         }
@@ -160,7 +160,7 @@ public class TCKValueRangeSerialization extends AbstractTCKTest {
         System.arraycopy(bad1, 0, val, 114, bad2.length);
         try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(val))) {
             in.readObject();
-            fail("Invalid maxSmallest > maxLargest " + ValueRange.class.getName());
+            Assertions.fail("Invalid maxSmallest > maxLargest " + ValueRange.class.getName());
         } catch (InvalidObjectException ioe) {
             // Expected exception
         }
@@ -171,7 +171,7 @@ public class TCKValueRangeSerialization extends AbstractTCKTest {
         System.arraycopy(bad1, 0, val, 114, bad3.length);
         try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(val))) {
             in.readObject();
-            fail("Invalid minLagest > maxLargest " + ValueRange.class.getName());
+            Assertions.fail("Invalid minLagest > maxLargest " + ValueRange.class.getName());
         } catch (InvalidObjectException ioe) {
             // Expected exception
         }

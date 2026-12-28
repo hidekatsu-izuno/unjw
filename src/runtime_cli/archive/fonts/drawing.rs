@@ -229,6 +229,18 @@ pub(super) fn shape(
         if w < 0 || h < 0 || ((op == 0 || op == 3) && (w == 0 || h == 0)) {
             return;
         }
+        // SmallPrimitives (JDK-8047070): there is no interior row between
+        // the two sides of a one-pixel outline. Include both endpoints.
+        if !antialias && transform.is_none() && op >= 3 {
+            let edge = i32::from(op == 4);
+            if w.min(h) <= 2 - edge {
+                canvas.draw_rect(
+                    &Rect::from_xywh(x as f32, y as f32, w as f32 + edge as f32, h as f32 + edge as f32),
+                    paint,
+                );
+                return;
+            }
+        }
         // Large ovals require adaptive subdivision. Use Skia's native
         // clipped conic path once a quadrant exceeds 256 pixels.
         if !antialias && transform.is_none() && op == 4 && w > 0 && h > 0 && w.max(h) <= 512 {

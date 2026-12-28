@@ -26,6 +26,8 @@
  * @run testng TestMemoryAlignment
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.IOException;
 import java.lang.foreign.*;
@@ -46,8 +48,6 @@ import java.nio.file.StandardOpenOption;
 import java.util.stream.LongStream;
 import java.util.stream.Stream;
 
-import org.testng.annotations.*;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestMemoryAlignment {
@@ -57,15 +57,15 @@ public class TestMemoryAlignment {
     public void testAlignedAccess(long align) {
         ValueLayout layout = ValueLayout.JAVA_INT
                 .withOrder(ByteOrder.BIG_ENDIAN);
-        assertEquals(layout.byteAlignment(), 4);
+        ValueAssertions.assertValueEquals(layout.byteAlignment(), 4);
         ValueLayout aligned = layout.withByteAlignment(align);
-        assertEquals(aligned.byteAlignment(), align); //unreasonable alignment here, to make sure access throws
+        ValueAssertions.assertValueEquals(aligned.byteAlignment(), align); //unreasonable alignment here, to make sure access throws
         VarHandle vh = aligned.varHandle();
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment segment = arena.allocate(aligned);;
             vh.set(segment, 0L, -42);
             int val = (int)vh.get(segment, 0L);
-            assertEquals(val, -42);
+            ValueAssertions.assertValueEquals(val, -42);
         }
     }
 
@@ -74,17 +74,17 @@ public class TestMemoryAlignment {
     public void testUnalignedAccess(long align) {
         ValueLayout layout = ValueLayout.JAVA_INT
                 .withOrder(ByteOrder.BIG_ENDIAN);
-        assertEquals(layout.byteAlignment(), 4);
+        ValueAssertions.assertValueEquals(layout.byteAlignment(), 4);
         ValueLayout aligned = layout.withByteAlignment(align);
         try (Arena arena = Arena.ofConfined()) {
             MemoryLayout alignedGroup = MemoryLayout.structLayout(MemoryLayout.paddingLayout(1), aligned);
-            assertEquals(alignedGroup.byteAlignment(), align);
+            ValueAssertions.assertValueEquals(alignedGroup.byteAlignment(), align);
             VarHandle vh = aligned.varHandle();
             MemorySegment segment = arena.allocate(alignedGroup);;
             vh.set(segment.asSlice(1L), 0L, -42);
-            assertEquals(align, 8); //this is the only case where access is aligned
+            ValueAssertions.assertValueEquals(align, 8); //this is the only case where access is aligned
         } catch (IllegalArgumentException ex) {
-            assertNotEquals(align, 8); //if align != 8, access is always unaligned
+            ValueAssertions.assertValueNotEquals(align, 8); //if align != 8, access is always unaligned
         }
     }
 
@@ -96,9 +96,9 @@ public class TestMemoryAlignment {
         try {
             GroupLayout alignedGroup = MemoryLayout.structLayout(MemoryLayout.paddingLayout(1), aligned);
             alignedGroup.varHandle(PathElement.groupElement("value"));
-            assertEquals(align, 1); //this is the only case where path is aligned
+            ValueAssertions.assertValueEquals(align, 1); //this is the only case where path is aligned
         } catch (IllegalArgumentException ex) {
-            assertNotEquals(align, 1); //if align != 8, path is always unaligned
+            ValueAssertions.assertValueNotEquals(align, 1); //if align != 8, path is always unaligned
         }
     }
 
@@ -115,7 +115,7 @@ public class TestMemoryAlignment {
                 }
             }
         } catch (IllegalArgumentException ex) {
-            assertTrue(align > 4); //if align > 4, access is always unaligned (for some elements)
+            Assertions.assertTrue(align > 4); //if align > 4, access is always unaligned (for some elements)
         }
     }
 
@@ -128,18 +128,18 @@ public class TestMemoryAlignment {
         GroupLayout g = MemoryLayout.structLayout(vChar.withByteAlignment(1).withName("a"),
                                vShort.withByteAlignment(1).withName("b"),
                                vInt.withByteAlignment(1).withName("c"));
-        assertEquals(g.byteAlignment(), 1);
+        ValueAssertions.assertValueEquals(g.byteAlignment(), 1);
         VarHandle vh_c = g.varHandle(PathElement.groupElement("a"));
         VarHandle vh_s = g.varHandle(PathElement.groupElement("b"));
         VarHandle vh_i = g.varHandle(PathElement.groupElement("c"));
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment segment = arena.allocate(g);;
             vh_c.set(segment, 0L, Byte.MIN_VALUE);
-            assertEquals(vh_c.get(segment, 0L), Byte.MIN_VALUE);
+            ValueAssertions.assertValueEquals(vh_c.get(segment, 0L), Byte.MIN_VALUE);
             vh_s.set(segment, 0L, Short.MIN_VALUE);
-            assertEquals(vh_s.get(segment, 0L), Short.MIN_VALUE);
+            ValueAssertions.assertValueEquals(vh_s.get(segment, 0L), Short.MIN_VALUE);
             vh_i.set(segment, 0L, Integer.MIN_VALUE);
-            assertEquals(vh_i.get(segment, 0L), Integer.MIN_VALUE);
+            ValueAssertions.assertValueEquals(vh_i.get(segment, 0L), Integer.MIN_VALUE);
         }
     }
 
@@ -151,10 +151,10 @@ public class TestMemoryAlignment {
         }
         try (Arena arena = Arena.ofConfined()) {
             var segment = arena.allocate(4, align);
-            assertTrue(segment.maxByteAlignment() >= align);
+            Assertions.assertTrue(segment.maxByteAlignment() >= align);
             // Power of two?
-            assertEquals(Long.bitCount(segment.maxByteAlignment()), 1);
-            assertEquals(segment.asSlice(1).maxByteAlignment(), 1);
+            ValueAssertions.assertValueEquals(Long.bitCount(segment.maxByteAlignment()), 1);
+            ValueAssertions.assertValueEquals(segment.asSlice(1).maxByteAlignment(), 1);
         }
     }
 
@@ -165,10 +165,10 @@ public class TestMemoryAlignment {
             var segment =channel.map(FileChannel.MapMode.READ_WRITE, 0L, 32L, arena);
             // We do not know anything about mapping alignment other than it should
             // be positive.
-            assertTrue(segment.maxByteAlignment() >= Byte.BYTES);
+            Assertions.assertTrue(segment.maxByteAlignment() >= Byte.BYTES);
             // Power of two?
-            assertEquals(Long.bitCount(segment.maxByteAlignment()), 1);
-            assertEquals(segment.asSlice(1).maxByteAlignment(), 1);
+            ValueAssertions.assertValueEquals(Long.bitCount(segment.maxByteAlignment()), 1);
+            ValueAssertions.assertValueEquals(segment.asSlice(1).maxByteAlignment(), 1);
         } finally {
             tmp.delete();
         }
@@ -177,16 +177,16 @@ public class TestMemoryAlignment {
     @org.junit.jupiter.api.Test
     public void testActualByteAlignmentNull() {
         long alignment = MemorySegment.NULL.maxByteAlignment();
-        assertEquals(1L << 62, alignment);
+        ValueAssertions.assertValueEquals(1L << 62, alignment);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("heapSegments")
     public void testActualByteAlignmentHeap(MemorySegment segment, int bytes) {
-        assertEquals(segment.maxByteAlignment(), bytes);
+        ValueAssertions.assertValueEquals(segment.maxByteAlignment(), bytes);
         // A slice at offset 1 should always have an alignment of 1
         var segmentSlice = segment.asSlice(1);
-        assertEquals(segmentSlice.maxByteAlignment(), 1);
+        ValueAssertions.assertValueEquals(segmentSlice.maxByteAlignment(), 1);
     }
 
     

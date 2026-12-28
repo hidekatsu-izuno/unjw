@@ -32,6 +32,7 @@
  *                              ExpectContinueResetTest
  */
 
+import openjdk.ValueAssertions;
 import jdk.httpclient.test.lib.common.HttpServerAdapters;
 import jdk.httpclient.test.lib.http2.BodyOutputStream;
 import jdk.httpclient.test.lib.http2.Http2Handler;
@@ -42,7 +43,6 @@ import jdk.httpclient.test.lib.http2.Http2TestServerConnection;
 
 import jdk.internal.net.http.common.HttpHeadersBuilder;
 import jdk.internal.net.http.frame.ResetFrame;
-import org.testng.TestException;
 
 
 
@@ -63,7 +63,6 @@ import java.util.concurrent.ExecutionException;
 
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ExpectContinueResetTest {
@@ -107,7 +106,7 @@ public class ExpectContinueResetTest {
             throw new AssertionError("Unexpected null cause for " + expectedException,
                     expectedException);
         }
-        assertEquals(testThrowable.getClass(), IOException.class,
+        ValueAssertions.assertValueEquals(testThrowable.getClass(), IOException.class,
                 "Test should have closed with an IOException");
         testThrowable.printStackTrace();
     }
@@ -194,10 +193,10 @@ public class ExpectContinueResetTest {
                 switch (exchange.getRequestURI().getPath()) {
                     case "/partialResponse/codeNoError" -> testExchange.addResetToOutputQ(ResetFrame.NO_ERROR);
                     case "/partialResponse/codeError" -> testExchange.addResetToOutputQ(ResetFrame.PROTOCOL_ERROR);
-                    default -> throw new TestException("Invalid Request Path");
+                    default -> throw new AssertionError("Invalid Request Path");
                 }
             } else {
-                throw new TestException("Wrong Exchange type used");
+                throw new AssertionError("Wrong Exchange type used");
             }
         }
     }
@@ -216,10 +215,10 @@ public class ExpectContinueResetTest {
                 switch (exchange.getRequestURI().getPath()) {
                     case "/fullResponse/codeNoError" -> testExchange.addResetToOutputQ(ResetFrame.NO_ERROR);
                     case "/fullResponse/codeError" -> testExchange.addResetToOutputQ(ResetFrame.PROTOCOL_ERROR);
-                    default -> throw new TestException("Invalid Request Path");
+                    default -> throw new AssertionError("Invalid Request Path");
                 }
             } else {
-                throw new TestException("Wrong Exchange type used");
+                throw new AssertionError("Wrong Exchange type used");
             }
         }
     }

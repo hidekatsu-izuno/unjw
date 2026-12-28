@@ -29,6 +29,8 @@
  * @run testng/othervm RuleBasedCollatorTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.text.CollationElementIterator;
 import java.text.CollationKey;
 import java.text.RuleBasedCollator;
@@ -41,7 +43,6 @@ import java.util.Locale;
 
 
 import org.opentest4j.TestAbortedException;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class RuleBasedCollatorTest {
@@ -97,7 +98,7 @@ public class RuleBasedCollatorTest {
     public void testRules(String rules, String[] testData, String[] expected)
             throws ParseException {
         Arrays.sort(testData, new RuleBasedCollator(rules));
-        assertEquals(testData, expected);
+        ValueAssertions.assertValueEquals(testData, expected);
 
     }
 
@@ -121,7 +122,7 @@ public class RuleBasedCollatorTest {
         String rules = US_RULES + french_rule;
         RuleBasedCollator rc = new RuleBasedCollator(rules);
         int result = rc.compare(sData, tData);
-        assertEquals(expected, result);
+        ValueAssertions.assertValueEquals(expected, result);
     }
 
     
@@ -140,7 +141,7 @@ public class RuleBasedCollatorTest {
         String rules = US_RULES + thai_rule;
         RuleBasedCollator rc = new RuleBasedCollator(rules);
         int result = rc.compare(sData, tData);
-        assertEquals(expected, result);
+        ValueAssertions.assertValueEquals(expected, result);
     }
 
     @org.junit.jupiter.api.Test
@@ -150,7 +151,7 @@ public class RuleBasedCollatorTest {
         CollationElementIterator iter = rc.getCollationElementIterator("f");
         int element = iter.next();
         int primary = iter.primaryOrder(element);
-        assertEquals(primary, 0);
+        ValueAssertions.assertValueEquals(primary, 0);
     }
 
     
@@ -172,7 +173,7 @@ public class RuleBasedCollatorTest {
             int result) {
         RuleBasedCollator rc = (RuleBasedCollator)USC.clone();
         rc.setDecomposition(decomp);
-        assertEquals(rc.compare(sData, tData), result);
+        ValueAssertions.assertValueEquals(rc.compare(sData, tData), result);
     }
 
     @org.junit.jupiter.api.Test
@@ -180,7 +181,7 @@ public class RuleBasedCollatorTest {
         String rule1 = "<a=b";
         RuleBasedCollator rc1= new RuleBasedCollator(rule1);
         //test equals()
-        assertTrue(rc1.equals(new RuleBasedCollator(rule1)));
+        Assertions.assertTrue(rc1.equals(new RuleBasedCollator(rule1)));
 
         //test semantic equality
         String[] array1 = {"b", "c", "a"};
@@ -191,8 +192,8 @@ public class RuleBasedCollatorTest {
 
         Arrays.sort(array1, rc1);
         Arrays.sort(array2, rc2);
-        assertEquals(array1, array2);
-        assertEquals(array1, expected);
+        ValueAssertions.assertValueEquals(array1, array2);
+        ValueAssertions.assertValueEquals(array1, expected);
     }
 
     @org.junit.jupiter.api.Test
@@ -208,10 +209,10 @@ public class RuleBasedCollatorTest {
         CollationKey k2 = c2.getCollationKey(s);
         CollationKey k3 = c3.getCollationKey(s);
         //rule1 should not equals to rule2
-        assertEquals(k1.compareTo(k2) == 0, false);
+        ValueAssertions.assertValueEquals(k1.compareTo(k2) == 0, false);
 
         //rule2 should equals to rule3
-        assertEquals(k2.compareTo(k3) == 0, true);
+        ValueAssertions.assertValueEquals(k2.compareTo(k3) == 0, true);
     }
 
     
@@ -228,14 +229,14 @@ public class RuleBasedCollatorTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("ParseData")
     public void testParseException(String rule) throws ParseException{
-        org.junit.jupiter.api.Assertions.assertThrows(ParseException.class, () -> {
+        Assertions.assertThrows(ParseException.class, () -> {
             new RuleBasedCollator(rule);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void testNullParseException() throws ParseException{
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             new RuleBasedCollator(null);
         });
     }

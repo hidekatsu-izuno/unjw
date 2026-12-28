@@ -31,8 +31,8 @@
  * @run testng/othervm CurrencyTests
  */
 
-import static org.testng.Assert.assertEquals;
 
+import openjdk.ValueAssertions;
 import java.util.Currency;
 import java.util.Locale;
 
@@ -98,12 +98,12 @@ public class CurrencyTests {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getInstanceData")
     public void test_getInstance(Locale locale, Currency currencyExpected) {
-        assertEquals(Currency.getInstance(locale), currencyExpected);
+        ValueAssertions.assertValueEquals(Currency.getInstance(locale), currencyExpected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getSymbolData")
     public void test_getSymbol(Currency c, Locale locale, String expected) {
-        assertEquals(c.getSymbol(locale), expected);
+        ValueAssertions.assertValueEquals(c.getSymbol(locale), expected);
     }
 }

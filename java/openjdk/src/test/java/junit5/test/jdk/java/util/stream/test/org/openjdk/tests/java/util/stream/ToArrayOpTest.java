@@ -24,12 +24,12 @@ package org.openjdk.tests.java.util.stream;
 
 
 
+import openjdk.ValueAssertions;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.*;
 
 import static java.util.stream.LambdaTestHelpers.*;
-import static org.testng.Assert.assertEquals;
 
 
 /**
@@ -118,10 +118,10 @@ public class ToArrayOpTest extends OpTestCase {
             exerciseTerminalOps(data, f, s -> s.toArray());
 
             Integer[] is = exerciseTerminalOps(data, f, s -> s.toArray(Integer[]::new));
-            assertEquals(is.getClass(), Integer[].class);
+            ValueAssertions.assertValueEquals(is.getClass(), Integer[].class);
 
             Number[] ns = exerciseTerminalOps(data, f, s -> s.toArray(Number[]::new));
-            assertEquals(ns.getClass(), Number[].class);
+            ValueAssertions.assertValueEquals(ns.getClass(), Number[].class);
 
             if (data.size() > 0) {
                 Exception caught = null;
@@ -131,7 +131,7 @@ public class ToArrayOpTest extends OpTestCase {
                     caught = e;
                 }
                 assertTrue(caught != null);
-                assertEquals(caught.getClass(), ArrayStoreException.class);
+                ValueAssertions.assertValueEquals(caught.getClass(), ArrayStoreException.class);
             }
         }
     }
@@ -159,7 +159,7 @@ public class ToArrayOpTest extends OpTestCase {
 
                     List<T> actual = Arrays.asList(act);
 
-                    assertEquals(actual.size(), exp.length);
+                    ValueAssertions.assertValueEquals(actual.size(), exp.length);
                     assertTrue(expected.containsAll(actual));
                     return;
                 }
@@ -169,7 +169,7 @@ public class ToArrayOpTest extends OpTestCase {
                     return;
                 }
             }
-            assertEquals(act, exp);
+            ValueAssertions.assertValueEquals(act, exp);
         };
     }
 
@@ -184,12 +184,12 @@ public class ToArrayOpTest extends OpTestCase {
             Integer[] is = withData(data).terminal(f, s -> s.toArray(Integer[]::new))
                     .resultAsserter(statefulOpResultAsserter(data))
                     .exercise();
-            assertEquals(is.getClass(), Integer[].class);
+            ValueAssertions.assertValueEquals(is.getClass(), Integer[].class);
 
             Number[] ns = withData(data).terminal(f, s -> s.toArray(Number[]::new))
                     .resultAsserter(statefulOpResultAsserter(data))
                     .exercise();
-            assertEquals(ns.getClass(), Number[].class);
+            ValueAssertions.assertValueEquals(ns.getClass(), Number[].class);
 
             if (data.size() > 0) {
                 Exception caught = null;
@@ -199,7 +199,7 @@ public class ToArrayOpTest extends OpTestCase {
                     caught = e;
                 }
                 assertTrue(caught != null);
-                assertEquals(caught.getClass(), ArrayStoreException.class);
+                ValueAssertions.assertValueEquals(caught.getClass(), ArrayStoreException.class);
             }
         }
     }

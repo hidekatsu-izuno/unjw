@@ -25,6 +25,8 @@ package javax.xml.xpath.ptests;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import org.w3c.dom.Node;
 
 import javax.xml.namespace.QName;
@@ -36,7 +38,6 @@ import java.math.BigInteger;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -55,8 +56,8 @@ public class XPathEvaluationResultTest {
     @org.junit.jupiter.params.provider.MethodSource("getSupportedTypes")
     public void testQNameTypeSupportedTypes(QName expectedQName, Class<?> type) {
         QName qName = XPathEvaluationResult.XPathResultType.getQNameType(type);
-        assertNotNull(qName);
-        assertEquals(expectedQName, qName);
+        Assertions.assertNotNull(qName);
+        ValueAssertions.assertValueEquals(expectedQName, qName);
     }
 
     /*
@@ -66,7 +67,7 @@ public class XPathEvaluationResultTest {
     @org.junit.jupiter.params.provider.MethodSource("getUnsupportedTypes")
     public void testQNameTypeUnsupportedTypes(Class<?> type) {
         QName qName = XPathEvaluationResult.XPathResultType.getQNameType(type);
-        assertNull(qName);
+        Assertions.assertNull(qName);
     }
 
     /*
@@ -75,7 +76,7 @@ public class XPathEvaluationResultTest {
     @org.junit.jupiter.api.Test
     public void testQNameTypeNullType() {
         QName qName = XPathEvaluationResult.XPathResultType.getQNameType(null);
-        assertNull(qName);
+        Assertions.assertNull(qName);
     }
 
     /*

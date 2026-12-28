@@ -23,10 +23,11 @@
 
 package dom.ls;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
-import org.testng.Assert;
 
 import org.w3c.dom.DOMConfiguration;
 import org.w3c.dom.DOMError;
@@ -80,7 +81,7 @@ public class LSParserTest {
             domImpl = DocumentBuilderFactory.newInstance().newDocumentBuilder().getDOMImplementation();
         } catch (ParserConfigurationException parserConfigurationException) {
             parserConfigurationException.printStackTrace();
-            Assert.fail(parserConfigurationException.toString());
+            Assertions.fail(parserConfigurationException.toString());
         }
 
         DOMImplementationLS lsImpl = (DOMImplementationLS) domImpl.getFeature("LS", "3.0");
@@ -95,13 +96,13 @@ public class LSParserTest {
             try {
                 config.setParameter(param, val);
                 Object returned = config.getParameter(param);
-                Assert.assertEquals(val, returned, "'" + param + "' is set to " + returned + ", but expected " + val);
+                ValueAssertions.assertValueEquals(val, returned, "'" + param + "' is set to " + returned + ", but expected " + val);
                 System.out.println("set '" + param + "'" + " to '" + val + "'" + " and returned '" + returned + "'");
             } catch (DOMException e) {
                 String settings = "setting '" + param + "' to " + val;
                 System.err.println(settings);
                 e.printStackTrace();
-                Assert.fail(settings + ", " + e.toString());
+                Assertions.fail(settings + ", " + e.toString());
             }
         }
     }

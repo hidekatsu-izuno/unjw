@@ -29,14 +29,14 @@
  * @run testng/othervm HttpContextTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import com.sun.net.httpserver.HttpContext;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertThrows;
 
 public class HttpContextTest {
 
@@ -47,24 +47,24 @@ public class HttpContextTest {
         final var server = HttpServer.create(null, 0);
         final var path = "/foo/";
 
-        assertThrows(IAE, () -> server.removeContext(path));
+        Assertions.assertThrows(IAE, () -> server.removeContext(path));
         HttpContext context = server.createContext(path);
-        assertEquals(context.getPath(), path);
-        assertThrows(IAE, () -> server.createContext(path));
-        assertThrows(IAE, () -> server.createContext(path, new Handler()));
+        ValueAssertions.assertValueEquals(context.getPath(), path);
+        Assertions.assertThrows(IAE, () -> server.createContext(path));
+        Assertions.assertThrows(IAE, () -> server.createContext(path, new Handler()));
 
         context.setHandler(new Handler());
-        assertThrows(IAE, () -> server.createContext(path));
-        assertThrows(IAE, () -> server.createContext(path, new Handler()));
+        Assertions.assertThrows(IAE, () -> server.createContext(path));
+        Assertions.assertThrows(IAE, () -> server.createContext(path, new Handler()));
         server.removeContext(context);
-        assertThrows(IAE, () -> server.removeContext(path));
+        Assertions.assertThrows(IAE, () -> server.removeContext(path));
 
         context = server.createContext(path, new Handler());
-        assertEquals(context.getPath(), path);
-        assertThrows(IAE, () -> server.createContext(path));
-        assertThrows(IAE, () -> server.createContext(path, new Handler()));
+        ValueAssertions.assertValueEquals(context.getPath(), path);
+        Assertions.assertThrows(IAE, () -> server.createContext(path));
+        Assertions.assertThrows(IAE, () -> server.createContext(path, new Handler()));
         server.removeContext(path);
-        assertThrows(IAE, () -> server.removeContext(path));
+        Assertions.assertThrows(IAE, () -> server.removeContext(path));
     }
 
     /**

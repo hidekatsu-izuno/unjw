@@ -23,7 +23,6 @@
 
 package jdk.test.failurehandler.value;
 
-import org.junit.Assert;
 
 
 public class DefaultParserTest {
@@ -32,12 +31,12 @@ public class DefaultParserTest {
         DefaultParser parser = new DefaultParser();
         String line = "a aa   aaa";
         String[] result = {"a", "aa", "", "", "aaa"};
-        Assert.assertArrayEquals(result,
+        org.junit.jupiter.api.Assertions.assertArrayEquals(result,
                 (Object[]) parser.parse(result.getClass(), line, " "));
 
         line = null;
         result = new String[]{};
-        Assert.assertArrayEquals(result,
+        org.junit.jupiter.api.Assertions.assertArrayEquals(result,
                 (Object[]) parser.parse(result.getClass(), line, " "));
     }
 
@@ -46,10 +45,10 @@ public class DefaultParserTest {
         DefaultParser parser = new DefaultParser();
         String line = "a aa   aaa";
         String[] result = {"a", "aa", "", "", "aaa"};
-        Assert.assertArrayEquals(result,
+        org.junit.jupiter.api.Assertions.assertArrayEquals(result,
                 (String[]) parser.parse(result.getClass(), line, " "));
         Object[] result2 = {"a", "aa", "", "", "aaa"};
-        Assert.assertArrayEquals(result2,
+        org.junit.jupiter.api.Assertions.assertArrayEquals(result2,
                 (Object[]) parser.parse(result.getClass(), line, " "));
     }
 
@@ -58,11 +57,11 @@ public class DefaultParserTest {
         DefaultParser parser = new DefaultParser();
         String line = "a b c a";
         char[] result = {'a', 'b', 'c', 'a'};
-        Assert.assertArrayEquals(result,
+        org.junit.jupiter.api.Assertions.assertArrayEquals(result,
                 (char[]) parser.parse(result.getClass(), line, " "));
 
         Character[] result2 = {'a', 'b', 'c', 'a'};
-        Assert.assertArrayEquals(result2,
+        org.junit.jupiter.api.Assertions.assertArrayEquals(result2,
                 (Character[]) parser.parse(result2.getClass(), line, " "));
     }
 
@@ -70,48 +69,48 @@ public class DefaultParserTest {
     public void testParseBoolean() throws Exception {
         DefaultParser parser = new DefaultParser();
         String line = "a b c a";
-        Assert.assertEquals(false,
+        org.junit.jupiter.api.Assertions.assertEquals(false,
                 (boolean) parser.parse(boolean.class, line, " "));
-        Assert.assertEquals(Boolean.FALSE,
+        org.junit.jupiter.api.Assertions.assertEquals(Boolean.FALSE,
                 parser.parse(Boolean.class, line, " "));
         line = "trUe";
-        Assert.assertEquals(true,
+        org.junit.jupiter.api.Assertions.assertEquals(true,
                 (boolean) parser.parse(boolean.class, line, " "));
-        Assert.assertEquals(Boolean.TRUE,
+        org.junit.jupiter.api.Assertions.assertEquals(Boolean.TRUE,
                 parser.parse(Boolean.class, line, " "));
     }
 
     @org.junit.jupiter.api.Test
     public void testParseShort() throws Exception {
         DefaultParser parser = new DefaultParser();
-        Assert.assertSame("10", (short) 10,
-                parser.parse(short.class, "10", " "));
-        Assert.assertSame("010", (short) 8,
-                parser.parse(short.class, "010", " "));
-        Assert.assertSame("0x10", (short) 16,
-                parser.parse(short.class, "0x10", " "));
+        org.junit.jupiter.api.Assertions.assertSame((short) 10,
+                parser.parse(short.class, "10", " "), "10");
+        org.junit.jupiter.api.Assertions.assertSame((short) 8,
+                parser.parse(short.class, "010", " "), "010");
+        org.junit.jupiter.api.Assertions.assertSame((short) 16,
+                parser.parse(short.class, "0x10", " "), "0x10");
     }
 
     @org.junit.jupiter.api.Test
     public void testParseByte() throws Exception {
         DefaultParser parser = new DefaultParser();
-        Assert.assertSame("11", (byte) 11,
-                parser.parse(byte.class, "11", " "));
-        Assert.assertSame("011", (byte) 9,
-                parser.parse(byte.class, "011", " "));
-        Assert.assertSame("0x11", (byte) 17,
-                parser.parse(byte.class, "0x11", " "));
+        org.junit.jupiter.api.Assertions.assertSame((byte) 11,
+                parser.parse(byte.class, "11", " "), "11");
+        org.junit.jupiter.api.Assertions.assertSame((byte) 9,
+                parser.parse(byte.class, "011", " "), "011");
+        org.junit.jupiter.api.Assertions.assertSame((byte) 17,
+                parser.parse(byte.class, "0x11", " "), "0x11");
     }
 
     @org.junit.jupiter.api.Test
     public void testParseInt() throws Exception {
         DefaultParser parser = new DefaultParser();
-        Assert.assertEquals("20", (int) 20,
-                parser.parse(int.class, "20", " "));
-        Assert.assertEquals("020", (int) 16,
-                parser.parse(int.class, "020", " "));
-        Assert.assertEquals("0x20", (int) 32,
-                parser.parse(int.class, "0x20", " "));
+        org.junit.jupiter.api.Assertions.assertEquals((int) 20,
+                parser.parse(int.class, "20", " "), "20");
+        org.junit.jupiter.api.Assertions.assertEquals((int) 16,
+                parser.parse(int.class, "020", " "), "020");
+        org.junit.jupiter.api.Assertions.assertEquals((int) 32,
+                parser.parse(int.class, "0x20", " "), "0x20");
     }
 
 

@@ -61,6 +61,8 @@ package tck.java.time.serial;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import tck.java.time.AbstractTCKTest;
 
 import java.io.ByteArrayInputStream;
@@ -72,8 +74,6 @@ import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.time.zone.ZoneRulesException;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.fail;
 
 /**
  * Test serialization of ZoneId.
@@ -106,15 +106,15 @@ public class TCKZoneIdSerialization extends AbstractTCKTest {
         String id = "QWERTYUIOPASDFGHJKLZXCVBNM~/._+-";
         ZoneId deser = deserialize(id);
         // getId, equals, hashCode, toString and normalized are OK
-        assertEquals(deser.getId(), id);
-        assertEquals(deser.toString(), id);
-        assertEquals(deser, deser);
-        assertEquals(deser.hashCode(), deser.hashCode());
-        assertEquals(deser.normalized(), deser);
+        ValueAssertions.assertValueEquals(deser.getId(), id);
+        ValueAssertions.assertValueEquals(deser.toString(), id);
+        ValueAssertions.assertValueEquals(deser, deser);
+        ValueAssertions.assertValueEquals(deser.hashCode(), deser.hashCode());
+        ValueAssertions.assertValueEquals(deser.normalized(), deser);
         // getting the rules is not
         try {
             deser.getRules();
-            fail();
+            Assertions.fail();
         } catch (ZoneRulesException ex) {
             // expected
         }
@@ -122,7 +122,7 @@ public class TCKZoneIdSerialization extends AbstractTCKTest {
 
     @org.junit.jupiter.api.Test
     public void test_deserialization_lenient_badCharacters() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             // an ID can be loaded without validation during deserialization
             // but there is a check to ensure the ID format is valid
             deserialize("|!?");
@@ -133,32 +133,32 @@ public class TCKZoneIdSerialization extends AbstractTCKTest {
     @org.junit.jupiter.params.provider.MethodSource("data_offsetBasedValid")
     public void test_deserialization_lenient_offsetNotAllowed_noPrefix(String input, String resolvedId) throws Exception {
         ZoneId deserialized = deserialize(input);
-        assertEquals(deserialized, ZoneId.of(input));
-        assertEquals(deserialized, ZoneId.of(resolvedId));
+        ValueAssertions.assertValueEquals(deserialized, ZoneId.of(input));
+        ValueAssertions.assertValueEquals(deserialized, ZoneId.of(resolvedId));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_offsetBasedValidPrefix")
     public void test_deserialization_lenient_offsetNotAllowed_prefixUTC(String input, String resolvedId, String offsetId) throws Exception {
         ZoneId deserialized = deserialize("UTC" + input);
-        assertEquals(deserialized, ZoneId.of("UTC" + input));
-        assertEquals(deserialized, ZoneId.of("UTC" + resolvedId));
+        ValueAssertions.assertValueEquals(deserialized, ZoneId.of("UTC" + input));
+        ValueAssertions.assertValueEquals(deserialized, ZoneId.of("UTC" + resolvedId));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_offsetBasedValidPrefix")
     public void test_deserialization_lenient_offsetNotAllowed_prefixGMT(String input, String resolvedId, String offsetId) throws Exception {
         ZoneId deserialized = deserialize("GMT" + input);
-        assertEquals(deserialized, ZoneId.of("GMT" + input));
-        assertEquals(deserialized, ZoneId.of("GMT" + resolvedId));
+        ValueAssertions.assertValueEquals(deserialized, ZoneId.of("GMT" + input));
+        ValueAssertions.assertValueEquals(deserialized, ZoneId.of("GMT" + resolvedId));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_offsetBasedValidPrefix")
     public void test_deserialization_lenient_offsetNotAllowed_prefixUT(String input, String resolvedId, String offsetId) throws Exception {
         ZoneId deserialized = deserialize("UT" + input);
-        assertEquals(deserialized, ZoneId.of("UT" + input));
-        assertEquals(deserialized, ZoneId.of("UT" + resolvedId));
+        ValueAssertions.assertValueEquals(deserialized, ZoneId.of("UT" + input));
+        ValueAssertions.assertValueEquals(deserialized, ZoneId.of("UT" + resolvedId));
     }
 
     private ZoneId deserialize(String id) throws Exception {

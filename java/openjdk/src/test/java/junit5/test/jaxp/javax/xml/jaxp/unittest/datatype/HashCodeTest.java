@@ -23,10 +23,11 @@
 
 package datatype;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import javax.xml.datatype.DatatypeFactory;
 import javax.xml.datatype.XMLGregorianCalendar;
 
-import org.testng.Assert;
 
 
 /*
@@ -72,11 +73,11 @@ public class HashCodeTest {
         int hashCode2 = cal2.hashCode();
 
         if (equal) {
-            Assert.assertTrue(cal1.equals(cal2));
-            Assert.assertEquals(hashCode1, hashCode2);
+            Assertions.assertTrue(cal1.equals(cal2));
+            ValueAssertions.assertValueEquals(hashCode1, hashCode2);
         } else {
-            Assert.assertFalse(cal1.equals(cal2));
-            Assert.assertNotEquals(hashCode1, hashCode2);
+            Assertions.assertFalse(cal1.equals(cal2));
+            ValueAssertions.assertValueNotEquals(hashCode1, hashCode2);
         }
     }
 }

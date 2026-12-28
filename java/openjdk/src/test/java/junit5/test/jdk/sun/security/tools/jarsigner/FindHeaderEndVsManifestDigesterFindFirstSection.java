@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayOutputStream;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -34,7 +36,6 @@ import sun.security.util.ManifestDigester;
 
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -71,7 +72,8 @@ import static org.testng.Assert.*;
  * attributes whereas the test here is about changes related to raw manifest
  * reproduction and in the end test pretty much the same behavior.
  */
-@org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
+@org.junit.jupiter.params.ParameterizedClass
+@org.junit.jupiter.params.provider.MethodSource("parameters")
 public class FindHeaderEndVsManifestDigesterFindFirstSection {
 
     static final boolean FIXED_8217375 = true; // FIXME
@@ -118,13 +120,6 @@ public class FindHeaderEndVsManifestDigesterFindFirstSection {
         return tests.toArray(new Object[tests.size()][]);
     }
 
-    @Factory(dataProvider = "parameters")
-    public static Object[] createTests(String lineBreak, int numLineBreaks,
-            String individualSectionName) {
-        return new Object[]{new FindHeaderEndVsManifestDigesterFindFirstSection(
-                lineBreak, numLineBreaks, individualSectionName
-        )};
-    }
 
     final String lineBreak;
     final int numLineBreaks; // number of line breaks after main attributes
@@ -170,9 +165,9 @@ public class FindHeaderEndVsManifestDigesterFindFirstSection {
                 && individualSectionName == null;
         try {
             test.call();
-            if (failureExpected) fail("expected an exception");
+            if (failureExpected) Assertions.fail("expected an exception");
         } catch (NullPointerException | IllegalStateException e) {
-            if (!failureExpected) fail("unexpected " + e.getMessage(), e);
+            if (!failureExpected) Assertions.fail("unexpected " + e.getMessage(), e);
         }
     }
 
@@ -196,7 +191,7 @@ public class FindHeaderEndVsManifestDigesterFindFirstSection {
     @org.junit.jupiter.api.Test
     public void startOfNextLengthWithBlankLine() throws Exception {
         catchNoLineBreakAfterMainAttributes(() ->
-            assertEquals(lengthWithBlankLine(), findHeaderEnd(rawBytes))
+            ValueAssertions.assertValueEquals(lengthWithBlankLine(), findHeaderEnd(rawBytes))
         );
     }
 
@@ -273,7 +268,7 @@ public class FindHeaderEndVsManifestDigesterFindFirstSection {
             // so just remove it and skip the test for regression
             md.getMainAttsEntry().reproduceRaw(buf); // FIXME
 
-            assertEquals(buf.size(), findHeaderEnd(rawBytes));
+            ValueAssertions.assertValueEquals(buf.size(), findHeaderEnd(rawBytes));
         });
     }
 

@@ -21,9 +21,9 @@
  * questions.
  */
 
-import org.testng.Assert;
 
 
+import org.junit.jupiter.api.Assertions;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.Arrays;
@@ -40,7 +40,7 @@ public class EmptyResultsStreamTest {
 
     @org.junit.jupiter.api.Test
     public void getAllByNameTest() throws UnknownHostException {
-        org.junit.jupiter.api.Assertions.assertThrows(UnknownHostException.class, () -> {
+        Assertions.assertThrows(UnknownHostException.class, () -> {
             System.err.println("getAllByName unexpectedly completed: " +
                     Arrays.deepToString(InetAddress.getAllByName("test1.org")));
         });
@@ -48,7 +48,7 @@ public class EmptyResultsStreamTest {
 
     @org.junit.jupiter.api.Test
     public void getByNameTest() throws UnknownHostException {
-        org.junit.jupiter.api.Assertions.assertThrows(UnknownHostException.class, () -> {
+        Assertions.assertThrows(UnknownHostException.class, () -> {
             System.err.println("getByName unexpectedly completed: " +
                     InetAddress.getByName("test2.org"));
         });

@@ -31,6 +31,8 @@
  * @run testng/othervm ImmutableFlowItems
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -65,7 +67,6 @@ import jdk.test.lib.net.SimpleSSLContext;
 
 import static java.lang.System.out;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ImmutableFlowItems {
@@ -117,14 +118,14 @@ public class ImmutableFlowItems {
         BodyHandler<String> handler = new CRSBodyHandler();
         client.sendAsync(req, handler)
                 .thenApply(HttpResponse::body)
-                .thenAccept(body -> assertEquals(body, BODY))
+                .thenAccept(body -> ValueAssertions.assertValueEquals(body, BODY))
                 .join();
     }
 
     static class CRSBodyHandler implements BodyHandler<String> {
         @Override
         public BodySubscriber<String> apply(HttpResponse.ResponseInfo rinfo) {
-            assertEquals(rinfo.statusCode(), 200);
+            ValueAssertions.assertValueEquals(rinfo.statusCode(), 200);
             return new CRSBodySubscriber();
         }
     }
@@ -141,7 +142,7 @@ public class ImmutableFlowItems {
         public void onNext(List<ByteBuffer> item) {
             assertUnmodifiableList(item);
             long c = item.stream().filter(ByteBuffer::isReadOnly).count();
-            assertEquals(c, item.size(), "Unexpected writable buffer in: " +item);
+            ValueAssertions.assertValueEquals(c, item.size(), "Unexpected writable buffer in: " +item);
             ofString.onNext(item);
         }
 
@@ -164,11 +165,11 @@ public class ImmutableFlowItems {
     static final Class<UnsupportedOperationException> UOE = UnsupportedOperationException.class;
 
     static void assertUnmodifiableList(List<ByteBuffer> list) {
-        assertNotNull(list);
+        Assertions.assertNotNull(list);
         ByteBuffer b = list.get(0);
-        assertNotNull(b);
-        assertThrows(UOE, () -> list.add(ByteBuffer.wrap(new byte[0])));
-        assertThrows(UOE, () -> list.remove(b));
+        Assertions.assertNotNull(b);
+        Assertions.assertThrows(UOE, () -> list.add(ByteBuffer.wrap(new byte[0])));
+        Assertions.assertThrows(UOE, () -> list.remove(b));
     }
 
     static String serverAuthority(HttpServer server) {

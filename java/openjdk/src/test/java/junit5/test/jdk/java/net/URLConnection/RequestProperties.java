@@ -29,10 +29,10 @@
  * @run testng RequestProperties
  */
 
-import org.testng.Assert;
 
 
 
+import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLConnection;
@@ -71,7 +71,7 @@ public class RequestProperties {
     @org.junit.jupiter.params.provider.MethodSource("urls")
     public void testSetRequestPropertyNullPointerException(final String url) throws Exception {
         final URLConnection conn = new URL(url).openConnection();
-        Assert.assertThrows(NPE, () -> conn.setRequestProperty(null, "bar"));
+        Assertions.assertThrows(NPE, () -> conn.setRequestProperty(null, "bar"));
         // expected to pass
         conn.setRequestProperty("key", null);
     }
@@ -84,7 +84,7 @@ public class RequestProperties {
     @org.junit.jupiter.params.provider.MethodSource("urls")
     public void testAddRequestPropertyNullPointerException(final String url) throws Exception {
         final URLConnection conn = new URL(url).openConnection();
-        Assert.assertThrows(NPE, () -> conn.addRequestProperty(null, "hello"));
+        Assertions.assertThrows(NPE, () -> conn.addRequestProperty(null, "hello"));
         // expected to pass
         conn.addRequestProperty("key", null);
     }
@@ -97,7 +97,7 @@ public class RequestProperties {
     @org.junit.jupiter.params.provider.MethodSource("urls")
     public void testGetRequestPropertyReturnsNull(final String url) throws Exception {
         final URLConnection conn = new URL(url).openConnection();
-        Assert.assertNull(conn.getRequestProperty(null),
+        Assertions.assertNull(conn.getRequestProperty(null),
                 "getRequestProperty was expected to return null for null key");
     }
 
@@ -109,7 +109,7 @@ public class RequestProperties {
     public void testSetRequestPropertyIllegalStateException() throws Exception {
         final URLConnection conn = createAndConnectURLConnection();
         try {
-            Assert.assertThrows(ISE, () -> conn.setRequestProperty("foo", "bar"));
+            Assertions.assertThrows(ISE, () -> conn.setRequestProperty("foo", "bar"));
         } finally {
             safeClose(conn);
         }
@@ -123,7 +123,7 @@ public class RequestProperties {
     public void testAddRequestPropertyIllegalStateException() throws Exception {
         final URLConnection conn = createAndConnectURLConnection();
         try {
-            Assert.assertThrows(ISE, () -> conn.addRequestProperty("foo", "bar"));
+            Assertions.assertThrows(ISE, () -> conn.addRequestProperty("foo", "bar"));
         } finally {
             safeClose(conn);
         }
@@ -137,7 +137,7 @@ public class RequestProperties {
     public void testGetRequestPropertyIllegalStateException() throws Exception {
         final URLConnection conn = createAndConnectURLConnection();
         try {
-            Assert.assertThrows(ISE, () -> conn.getRequestProperty("hello"));
+            Assertions.assertThrows(ISE, () -> conn.getRequestProperty("hello"));
         } finally {
             safeClose(conn);
         }
@@ -151,7 +151,7 @@ public class RequestProperties {
     public void testGetRequestPropertiesIllegalStateException() throws Exception {
         final URLConnection conn = createAndConnectURLConnection();
         try {
-            Assert.assertThrows(ISE, () -> conn.getRequestProperties());
+            Assertions.assertThrows(ISE, () -> conn.getRequestProperties());
         } finally {
             safeClose(conn);
         }

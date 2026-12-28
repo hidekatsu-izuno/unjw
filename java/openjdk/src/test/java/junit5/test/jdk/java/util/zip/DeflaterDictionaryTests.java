@@ -21,17 +21,17 @@
  * questions.
  */
 
-import org.testng.Assert;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 import java.util.zip.Deflater;
 import java.util.zip.Inflater;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertThrows;
 
 /**
  * @test
@@ -117,8 +117,8 @@ public class DeflaterDictionaryTests {
             System.out.printf("Inflater::getAdler:%d, length: %d%n",
                     inflater.getAdler(), resultLength);
 
-            Assert.assertEquals(SRC_DATA.length(), resultLength);
-            Assert.assertEquals(input, Arrays.copyOf(result, resultLength));
+            ValueAssertions.assertValueEquals(SRC_DATA.length(), resultLength);
+            ValueAssertions.assertValueEquals(input, Arrays.copyOf(result, resultLength));
         } finally {
             // Release Resources
             deflater.end();
@@ -165,8 +165,8 @@ public class DeflaterDictionaryTests {
             System.out.printf("Inflater::getAdler:%d, length: %d%n",
                     inflater.getAdler(), resultLength);
 
-            Assert.assertEquals(SRC_DATA.length(), resultLength);
-            Assert.assertEquals(input, Arrays.copyOf(result, resultLength));
+            ValueAssertions.assertValueEquals(SRC_DATA.length(), resultLength);
+            ValueAssertions.assertValueEquals(input, Arrays.copyOf(result, resultLength));
         } finally {
             // Release Resources
             deflater.end();
@@ -219,8 +219,8 @@ public class DeflaterDictionaryTests {
             System.out.printf("Inflater::getAdler:%d, length: %d%n",
                     inflater.getAdler(), resultLength);
 
-            Assert.assertEquals(SRC_DATA.length(), resultLength);
-            Assert.assertEquals(input, Arrays.copyOf(result, resultLength));
+            ValueAssertions.assertValueEquals(SRC_DATA.length(), resultLength);
+            ValueAssertions.assertValueEquals(input, Arrays.copyOf(result, resultLength));
         } finally {
             // Release Resources
             deflater.end();
@@ -242,9 +242,9 @@ public class DeflaterDictionaryTests {
         Deflater deflater = new Deflater();
         Inflater inflater = new Inflater();
         try {
-            assertThrows(ArrayIndexOutOfBoundsException.class, () ->
+            Assertions.assertThrows(ArrayIndexOutOfBoundsException.class, () ->
                     deflater.setDictionary(dictionary, dictionary_offset, DICTIONARY_LENGTH));
-            assertThrows(ArrayIndexOutOfBoundsException.class, () ->
+            Assertions.assertThrows(ArrayIndexOutOfBoundsException.class, () ->
                     inflater.setDictionary(dictionary, dictionary_offset, DICTIONARY_LENGTH));
         } finally {
             // Release Resources

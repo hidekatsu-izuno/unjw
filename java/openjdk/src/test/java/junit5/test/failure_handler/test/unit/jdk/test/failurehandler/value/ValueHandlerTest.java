@@ -23,7 +23,6 @@
 
 package jdk.test.failurehandler.value;
 
-import org.junit.Assert;
 
 
 import java.lang.reflect.Field;
@@ -41,30 +40,30 @@ public class ValueHandlerTest {
         Field f = o.getClass().getDeclaredField("i1");
         f.setAccessible(true);
         int value = f.getInt(o);
-        Assert.assertEquals(value, -1);
+        org.junit.jupiter.api.Assertions.assertEquals(value, -1);
         f.setAccessible(false);
         ValueHandler.apply(o, p, null);
         f.setAccessible(true);
         value = f.getInt(o);
-        Assert.assertEquals(value, 8);
+        org.junit.jupiter.api.Assertions.assertEquals(value, 8);
         f.setAccessible(false);
     }
 
     @org.junit.jupiter.api.Test
     public void testApplyPublicStaticWithDefault() throws Exception {
-        Assert.assertEquals(StaticDefaultCase.s, null);
+        org.junit.jupiter.api.Assertions.assertEquals(StaticDefaultCase.s, null);
         Properties p = new Properties();
         StaticDefaultCase o = new StaticDefaultCase();
         ValueHandler.apply(o, p, "prefix");
-        Assert.assertEquals(StaticDefaultCase.s, "default");
+        org.junit.jupiter.api.Assertions.assertEquals(StaticDefaultCase.s, "default");
         p.put("s", "new2");
         ValueHandler.apply(o, p, "prefix");
-        Assert.assertEquals(StaticDefaultCase.s, "new2");
+        org.junit.jupiter.api.Assertions.assertEquals(StaticDefaultCase.s, "new2");
         p.put("prefix.s", "new");
         ValueHandler.apply(o, p, "prefix");
-        Assert.assertEquals(StaticDefaultCase.s, "new");
+        org.junit.jupiter.api.Assertions.assertEquals(StaticDefaultCase.s, "new");
         ValueHandler.apply(o, p, null);
-        Assert.assertEquals(StaticDefaultCase.s, "new2");
+        org.junit.jupiter.api.Assertions.assertEquals(StaticDefaultCase.s, "new2");
     }
 
     protected class InnerClass1 {
@@ -86,20 +85,20 @@ public class ValueHandlerTest {
     @org.junit.jupiter.api.Test
     public void testApplySub() throws Exception {
         InnerClass2 o = new InnerClass2();
-        Assert.assertArrayEquals(o.arr, null);
-        Assert.assertArrayEquals(o.inner1.arr, null);
-        Assert.assertArrayEquals(o.inner2.arr, null);
-        Assert.assertEquals(o.f, 0.0f, Float.MIN_VALUE);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(o.arr, null);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(o.inner1.arr, null);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(o.inner2.arr, null);
+        org.junit.jupiter.api.Assertions.assertEquals(0.0f, Float.MIN_VALUE, o.f);
 
         Properties p = new Properties();
         p.put("float", "1.f");
         p.put("innerClass", "a b");
         p.put("inner.innerClass", "a b c");
         ValueHandler.apply(o, p, "");
-        Assert.assertArrayEquals(o.arr, new String[]{"a", "b"});
-        Assert.assertArrayEquals(o.inner1.arr, new String[]{"a", "b", "c"});
-        Assert.assertArrayEquals(o.inner2.arr, new String[]{"a", "b"});
-        Assert.assertEquals(o.f, 1.0f, Float.MIN_VALUE);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(o.arr, new String[]{"a", "b"});
+        org.junit.jupiter.api.Assertions.assertArrayEquals(o.inner1.arr, new String[]{"a", "b", "c"});
+        org.junit.jupiter.api.Assertions.assertArrayEquals(o.inner2.arr, new String[]{"a", "b"});
+        org.junit.jupiter.api.Assertions.assertEquals(1.0f, Float.MIN_VALUE, o.f);
     }
 }
 

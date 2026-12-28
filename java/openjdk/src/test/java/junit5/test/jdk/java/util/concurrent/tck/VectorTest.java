@@ -32,6 +32,8 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
@@ -39,36 +41,36 @@ import java.util.List;
 import java.util.Vector;
 import java.util.concurrent.ThreadLocalRandom;
 
-import junit.framework.Test;
 
 public class VectorTest extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
+
+    static class Implementation implements CollectionImplementation {
+        public Class<?> klazz() { return Vector.class; }
+        public List emptyCollection() { return new Vector(); }
+        public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
+        public boolean isConcurrent() { return false; }
+        public boolean permitsNulls() { return true; }
+    }
+    static class SubListImplementation extends Implementation {
+        @SuppressWarnings("unchecked")
+        public List emptyCollection() {
+            List list = super.emptyCollection();
+            ThreadLocalRandom rnd = ThreadLocalRandom.current();
+            if (rnd.nextBoolean())
+                list.add(makeElement(rnd.nextInt()));
+            int i = rnd.nextInt(list.size() + 1);
+            return list.subList(i, i);
+        }
     }
 
-    public static Test suite() {
-        class Implementation implements CollectionImplementation {
-            public Class<?> klazz() { return Vector.class; }
-            public List emptyCollection() { return new Vector(); }
-            public Object makeElement(int i) { return JSR166TestCase.itemFor(i); }
-            public boolean isConcurrent() { return false; }
-            public boolean permitsNulls() { return true; }
-        }
-        class SubListImplementation extends Implementation {
-            @SuppressWarnings("unchecked")
-            public List emptyCollection() {
-                List list = super.emptyCollection();
-                ThreadLocalRandom rnd = ThreadLocalRandom.current();
-                if (rnd.nextBoolean())
-                    list.add(makeElement(rnd.nextInt()));
-                int i = rnd.nextInt(list.size() + 1);
-                return list.subList(i, i);
-            }
-        }
-        return newTestSuite(
-                VectorTest.class,
-                CollectionTest.testSuite(new Implementation()),
-                CollectionTest.testSuite(new SubListImplementation()));
+    @org.junit.jupiter.api.Nested
+    class ImplementationContract extends Collection8Test {
+        ImplementationContract() { super(new Implementation()); }
+    }
+
+    @org.junit.jupiter.api.Nested
+    class SubListImplementationContract extends Collection8Test {
+        SubListImplementationContract() { super(new SubListImplementation()); }
     }
 
     static Vector<Item> populatedList(int n) {

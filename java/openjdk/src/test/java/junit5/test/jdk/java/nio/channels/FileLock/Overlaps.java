@@ -27,6 +27,7 @@
  * @summary Verify FileLock.overlaps
  * @run testng Overlaps
  */
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
@@ -37,7 +38,6 @@ import java.nio.file.Path;
 import static java.lang.Boolean.*;
 import static java.nio.file.StandardOpenOption.*;
 
-import static org.testng.Assert.assertEquals;
 
 
 
@@ -91,7 +91,7 @@ public class Overlaps {
     public void overlaps(long lockPos, long lockSize, long pos, long size,
         boolean overlaps) throws IOException {
         try (FileLock lock = fc.lock(lockPos, lockSize, false)) {
-            assertEquals(lock.overlaps(pos, size), overlaps);
+            ValueAssertions.assertValueEquals(lock.overlaps(pos, size), overlaps);
         }
     }
 }

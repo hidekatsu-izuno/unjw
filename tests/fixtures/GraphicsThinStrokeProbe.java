@@ -48,7 +48,34 @@ public class GraphicsThinStrokeProbe {
         }
     }
 
+    // JDK-8047070: compare the horizontal and vertical pairs in SmallPrimitives.
+    static void smallPrimitives() {
+        for (int kind = 0; kind < 3; kind++) {
+            for (int thin = 0; thin <= (kind == 2 ? 2 : 1); thin++) {
+                for (boolean vertical : new boolean[]{false, true}) {
+                    int w = vertical ? thin : 10, h = vertical ? 10 : thin;
+                    int edge = kind == 2 ? 0 : 1;
+                    BufferedImage b = new BufferedImage(14, 14, BufferedImage.TYPE_INT_ARGB);
+                    Graphics2D g = b.createGraphics();
+                    g.setColor(new Color(0, 0, 0, 128));
+                    if (kind == 0) g.drawRoundRect(1, 1, w, h, 4, 4);
+                    if (kind == 1) g.drawOval(1, 1, w, h);
+                    if (kind == 2) g.fillOval(1, 1, w, h);
+                    g.dispose();
+                    for (int y = 0; y < 14; y++) {
+                        for (int x = 0; x < 14; x++) {
+                            boolean inside = x > 0 && y > 0 && x <= w + edge && y <= h + edge;
+                            if ((b.getRGB(x, y) >>> 24) != (inside ? 128 : 0))
+                                throw new AssertionError(kind + " " + w + "x" + h + " at " + x + "," + y);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     public static void main(String[] args) {
+        smallPrimitives();
         for (int alpha : new int[]{128, 255}) {
             diagonal(alpha, 0, 49);
             diagonal(alpha, 49, 0);

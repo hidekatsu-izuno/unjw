@@ -27,6 +27,8 @@
  * @run testng TestVarHandleCombinators
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.Arena;
 import java.lang.foreign.ValueLayout;
 
@@ -37,7 +39,6 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.nio.ByteOrder;
 
-import static org.testng.Assert.assertEquals;
 
 public class TestVarHandleCombinators {
 
@@ -47,12 +48,12 @@ public class TestVarHandleCombinators {
 
         byte[] arr = { 0, 0, -1, 0 };
         MemorySegment segment = MemorySegment.ofArray(arr);
-        assertEquals((byte) vh.get(segment, 2), (byte) -1);
+        ValueAssertions.assertValueEquals((byte) vh.get(segment, 2), (byte) -1);
     }
 
     @org.junit.jupiter.api.Test
     public void testUnalignedElement() {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             VarHandle vh = ValueLayout.JAVA_BYTE.withByteAlignment(4).varHandle();
             MemorySegment segment = MemorySegment.ofArray(new byte[4]);
             vh.get(segment, 2L); //should throw
@@ -69,7 +70,7 @@ public class TestVarHandleCombinators {
         Arena scope = Arena.ofAuto();
         MemorySegment segment = scope.allocate(1L, 2);
         vh.set(segment, 0L, (byte) 10); // fine, memory region is aligned
-        assertEquals((byte) vh.get(segment, 0L), (byte) 10);
+        ValueAssertions.assertValueEquals((byte) vh.get(segment, 0L), (byte) 10);
     }
 
     @org.junit.jupiter.api.Test
@@ -78,8 +79,8 @@ public class TestVarHandleCombinators {
         byte[] arr = new byte[2];
         MemorySegment segment = MemorySegment.ofArray(arr);
         vh.set(segment, 0L, (short) 0xFF);
-        assertEquals(arr[0], (byte) 0xFF);
-        assertEquals(arr[1], (byte) 0);
+        ValueAssertions.assertValueEquals(arr[0], (byte) 0xFF);
+        ValueAssertions.assertValueEquals(arr[1], (byte) 0);
     }
 
     @org.junit.jupiter.api.Test
@@ -88,8 +89,8 @@ public class TestVarHandleCombinators {
         byte[] arr = new byte[2];
         MemorySegment segment = MemorySegment.ofArray(arr);
         vh.set(segment, 0L, (short) 0xFF);
-        assertEquals(arr[0], (byte) 0);
-        assertEquals(arr[1], (byte) 0xFF);
+        ValueAssertions.assertValueEquals(arr[0], (byte) 0);
+        ValueAssertions.assertValueEquals(arr[1], (byte) 0xFF);
     }
 
     @org.junit.jupiter.api.Test
@@ -106,7 +107,7 @@ public class TestVarHandleCombinators {
             for (long i = 0; i < outer_size; i++) {
                 for (long j = 0; j < inner_size; j++) {
                     vh.set(segment, i * 40 + j * 8, count);
-                    assertEquals(
+                    ValueAssertions.assertValueEquals(
                             (int)vh.get(segment.asSlice(i * inner_size * 8), j * 8),
                             count);
                     count++;

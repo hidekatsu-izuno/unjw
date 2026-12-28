@@ -22,8 +22,8 @@
  */
 package test.java.util;
 
-import static org.testng.Assert.assertEquals;
 
+import openjdk.ValueAssertions;
 import java.time.Instant;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -130,7 +130,7 @@ public class TestFormatter {
                 System.out.println("All tests (" + total + ") PASSED");
             }
         }
-        assertEquals(failure, 0);
+        ValueAssertions.assertValueEquals(failure, 0);
     }
 
     private String getClassName(Object o) {

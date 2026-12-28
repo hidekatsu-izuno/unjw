@@ -37,12 +37,12 @@
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.foreign.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-import static org.testng.Assert.assertEquals;
 
 public class TestDowncallScope extends TestDowncallBase {
 
@@ -69,7 +69,7 @@ public class TestDowncallScope extends TestDowncallBase {
                 checks.forEach(c -> c.accept(res));
                 if (needsScope) {
                     // check that return struct has indeed been allocated in the native scope
-                    assertEquals(((MemorySegment)res).scope(), arena.scope());
+                    ValueAssertions.assertValueEquals(((MemorySegment)res).scope(), arena.scope());
                 }
             }
         }

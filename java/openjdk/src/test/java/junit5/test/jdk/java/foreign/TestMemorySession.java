@@ -27,6 +27,8 @@
  * @run testng/othervm TestMemorySession
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.Arena;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -39,7 +41,6 @@ import jdk.internal.foreign.MemorySessionImpl;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestMemorySession {
@@ -54,10 +55,10 @@ public class TestMemorySession {
             int delta = i;
             addCloseAction(arena, () -> acc.addAndGet(delta));
         }
-        assertEquals(acc.get(), 0);
+        ValueAssertions.assertValueEquals(acc.get(), 0);
 
         arena.close();
-        assertEquals(acc.get(), IntStream.range(0, N_THREADS).sum());
+        ValueAssertions.assertValueEquals(acc.get(), IntStream.range(0, N_THREADS).sum());
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -69,11 +70,11 @@ public class TestMemorySession {
             int delta = i;
             addCloseAction(session, () -> acc.addAndGet(delta));
         }
-        assertEquals(acc.get(), 0);
+        ValueAssertions.assertValueEquals(acc.get(), 0);
 
         if (!TestMemorySession.ArenaSupplier.isImplicit(session)) {
             TestMemorySession.ArenaSupplier.close(session);
-            assertEquals(acc.get(), IntStream.range(0, N_THREADS).sum());
+            ValueAssertions.assertValueEquals(acc.get(), IntStream.range(0, N_THREADS).sum());
         } else {
             session = null;
             int expected = IntStream.range(0, N_THREADS).sum();
@@ -104,7 +105,7 @@ public class TestMemorySession {
             });
             threads.add(thread);
         }
-        assertEquals(acc.get(), 0);
+        ValueAssertions.assertValueEquals(acc.get(), 0);
         threads.forEach(Thread::start);
 
         // if no cleaner, close - not all segments might have been added to the session!
@@ -124,12 +125,12 @@ public class TestMemorySession {
             try {
                 t.join();
             } catch (InterruptedException ex) {
-                fail();
+                Assertions.fail();
             }
         });
 
         if (!TestMemorySession.ArenaSupplier.isImplicit(session)) {
-            assertEquals(acc.get(), IntStream.range(0, N_THREADS).sum());
+            ValueAssertions.assertValueEquals(acc.get(), IntStream.range(0, N_THREADS).sum());
         } else {
             session = null;
             sessionRef.set(null);
@@ -153,10 +154,10 @@ public class TestMemorySession {
         while (true) {
             try {
                 arena.close();
-                assertEquals(handles.size(), 0);
+                ValueAssertions.assertValueEquals(handles.size(), 0);
                 break;
             } catch (IllegalStateException ex) {
-                assertTrue(handles.size() > 0);
+                Assertions.assertTrue(handles.size() > 0);
                 Arena handle = handles.remove(0);
                 handle.close();
             }
@@ -183,7 +184,7 @@ public class TestMemorySession {
         while (true) {
             try {
                 arena.close();
-                assertEquals(lockCount.get(), 0);
+                ValueAssertions.assertValueEquals(lockCount.get(), 0);
                 break;
             } catch (IllegalStateException ex) {
                 waitSomeTime();
@@ -217,8 +218,8 @@ public class TestMemorySession {
         t.start();
         try {
             t.join();
-            assertNotNull(failure.get());
-            assertEquals(failure.get().getClass(), WrongThreadException.class);
+            Assertions.assertNotNull(failure.get());
+            ValueAssertions.assertValueEquals(failure.get().getClass(), WrongThreadException.class);
         } catch (Throwable ex) {
             throw new AssertionError(ex);
         }
@@ -241,7 +242,7 @@ public class TestMemorySession {
                 acquireRecursive(session, acquireCount - 1);
             }
             if (!ArenaSupplier.isImplicit(session)) {
-                assertThrows(IllegalStateException.class, () -> ArenaSupplier.close(session));
+                Assertions.assertThrows(IllegalStateException.class, () -> ArenaSupplier.close(session));
             }
         }
     }
@@ -308,8 +309,8 @@ public class TestMemorySession {
     public void testNonCloseableSessions(ArenaSupplier arenaSupplier) {
         var arena = arenaSupplier.get();
         var sessionImpl = ((MemorySessionImpl) arena.scope());
-        assertFalse(sessionImpl.isCloseable());
-        assertThrows(UnsupportedOperationException.class, () ->
+        Assertions.assertFalse(sessionImpl.isCloseable());
+        Assertions.assertThrows(UnsupportedOperationException.class, () ->
                 sessionImpl.close());
     }
 
@@ -318,10 +319,10 @@ public class TestMemorySession {
     public void testIsCloseableBy(ArenaSupplier arenaSupplier) {
         var arena = arenaSupplier.get();
         var sessionImpl = ((MemorySessionImpl) arena.scope());
-        assertEquals(sessionImpl.isCloseableBy(Thread.currentThread()), sessionImpl.isCloseable());
+        ValueAssertions.assertValueEquals(sessionImpl.isCloseableBy(Thread.currentThread()), sessionImpl.isCloseable());
         Thread otherThread = new Thread();
         boolean isCloseableByOther = sessionImpl.isCloseable() && !"ConfinedSession".equals(sessionImpl.getClass().getSimpleName());
-        assertEquals(sessionImpl.isCloseableBy(otherThread), isCloseableByOther);
+        ValueAssertions.assertValueEquals(sessionImpl.isCloseableBy(otherThread), isCloseableByOther);
     }
 
     /**
@@ -389,7 +390,7 @@ public class TestMemorySession {
         t2.start();
         t1.join();
         t2.join();
-        assertFalse(result[0]);
+        Assertions.assertFalse(result[0]);
     }
 
     private void waitSomeTime() {

@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.System;
 import java.util.Arrays;
 import java.util.List;
@@ -28,7 +30,6 @@ import java.util.Objects;
 import java.util.Properties;
 import java.util.stream.Collectors;
 
-import org.testng.Assert;
 
 
 
@@ -87,17 +88,17 @@ public class PropertyTest {
     @org.junit.jupiter.api.Test
      void getTest() {
         System.setProperty("blah", "blech");
-        Assert.assertEquals(System.getProperty("blah"), "blech");
+        ValueAssertions.assertValueEquals(System.getProperty("blah"), "blech");
 
         try {
             System.getProperty(null);
-            Assert.fail("Failed: expected NullPointerException");
+            Assertions.fail("Failed: expected NullPointerException");
         } catch (NullPointerException npe) {
             // Correct result
         }
         try {
             System.getProperty("");
-            Assert.fail("Failed: expected IllegalArgumentException");
+            Assertions.fail("Failed: expected IllegalArgumentException");
         } catch (IllegalArgumentException iae) {
             // Correct result
         }
@@ -106,20 +107,20 @@ public class PropertyTest {
     @org.junit.jupiter.api.Test
      void clearTest() {
         System.setProperty("blah", "blech");
-        Assert.assertEquals(System.getProperty("blah"), "blech");
+        ValueAssertions.assertValueEquals(System.getProperty("blah"), "blech");
 
         System.clearProperty("blah");
-        Assert.assertNull(System.getProperty("blah"));
+        Assertions.assertNull(System.getProperty("blah"));
 
         try {
             System.clearProperty(null);
-            Assert.fail("Failed: expected NullPointerException");
+            Assertions.fail("Failed: expected NullPointerException");
         } catch (NullPointerException npe) {
             // Correct result
         }
         try {
             System.clearProperty("");
-            Assert.fail("Failed: expected IllegalArgumentException");
+            Assertions.fail("Failed: expected IllegalArgumentException");
         } catch (IllegalArgumentException iae) {
             // Correct result
         }
@@ -128,41 +129,41 @@ public class PropertyTest {
     @org.junit.jupiter.api.Test
      void setTest() {
         System.setProperty("blah", "blech");
-        Assert.assertEquals(System.getProperty("blah"), "blech");
+        ValueAssertions.assertValueEquals(System.getProperty("blah"), "blech");
 
         System.setProperty("blah", "");
-        Assert.assertEquals(System.getProperty("blah"), "");
+        ValueAssertions.assertValueEquals(System.getProperty("blah"), "");
 
         try {
             System.setProperty(null, null);
-            Assert.fail("Failed: expected NullPointerException");
+            Assertions.fail("Failed: expected NullPointerException");
         } catch (NullPointerException npe) {
             // Correct result
         }
 
         try {
             System.setProperty("blah", null);
-            Assert.fail("Failed: expected NullPointerException");
+            Assertions.fail("Failed: expected NullPointerException");
         } catch (NullPointerException npe) {
             // Correct result
         }
 
         try {
             System.setProperty(null, "blech");
-            Assert.fail("Failed: expected NullPointerException");
+            Assertions.fail("Failed: expected NullPointerException");
         } catch (NullPointerException npe) {
             // Correct result
         }
 
         try {
             System.setProperty("", "blech");
-            Assert.fail("Failed: expected IllegalArgumentException");
+            Assertions.fail("Failed: expected IllegalArgumentException");
         } catch (IllegalArgumentException iae) {
             // Correct result
         }
         try {
             System.setProperty("", "");
-            Assert.fail("Failed: expected IllegalArgumentException");
+            Assertions.fail("Failed: expected IllegalArgumentException");
         } catch (IllegalArgumentException iae) {
             // Correct result
         }
@@ -175,7 +176,7 @@ public class PropertyTest {
         oldProps.forEach( (k,v) -> newProps.put(k,v));
         System.setProperties(newProps);
 
-        Assert.assertSame(System.getProperties(), newProps,
+        Assertions.assertSame(System.getProperties(), newProps,
                 "getProperties not the same as setProperties");
 
         final String KEY = "blah";
@@ -183,19 +184,19 @@ public class PropertyTest {
 
         // Set via Property instance; get via System methods
         newProps.setProperty(KEY, VALUE);
-        Assert.assertEquals(System.getProperty(KEY), VALUE, KEY);
+        ValueAssertions.assertValueEquals(System.getProperty(KEY), VALUE, KEY);
 
         String s = (String)newProps.remove(KEY);
-        Assert.assertEquals(s, VALUE);
-        Assert.assertNull(System.getProperty(KEY), KEY);
+        ValueAssertions.assertValueEquals(s, VALUE);
+        Assertions.assertNull(System.getProperty(KEY), KEY);
 
         // Set via System methods; Get via Property instance;
         System.setProperty(KEY, VALUE);
-        Assert.assertEquals(newProps.getProperty(KEY), VALUE);
+        ValueAssertions.assertValueEquals(newProps.getProperty(KEY), VALUE);
 
         String t = System.clearProperty(KEY);
-        Assert.assertEquals(t, VALUE, KEY);
-        Assert.assertNull(newProps.getProperty(KEY), KEY);
+        ValueAssertions.assertValueEquals(t, VALUE, KEY);
+        Assertions.assertNull(newProps.getProperty(KEY), KEY);
     }
 
     @org.junit.jupiter.api.Test
@@ -216,9 +217,9 @@ public class PropertyTest {
         Object[][] propnames = requiredProperties();
         for (Object[] p : propnames) {
             String name = (String)p[0];
-            Assert.assertEquals(System.getProperty(name), savedProps.getProperty(name), name);
+            ValueAssertions.assertValueEquals(System.getProperty(name), savedProps.getProperty(name), name);
 
-            Assert.assertEquals(newProps.getProperty(name), savedProps.getProperty(name), name);
+            ValueAssertions.assertValueEquals(newProps.getProperty(name), savedProps.getProperty(name), name);
         }
     }
 
@@ -227,10 +228,10 @@ public class PropertyTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("requiredProperties")
      void checkRequiredProperties(String name) {
-        Assert.assertNotNull(System.getProperty(name), name);
+        Assertions.assertNotNull(System.getProperty(name), name);
 
         Properties props = System.getProperties();
-        Assert.assertNotNull(props.getProperty(name), name);
+        Assertions.assertNotNull(props.getProperty(name), name);
     }
 
     

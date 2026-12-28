@@ -30,8 +30,8 @@
  * @run testng CurrencyFormatTests
  */
 
-import static org.testng.Assert.assertEquals;
 
+import openjdk.ValueAssertions;
 import java.text.NumberFormat;
 import java.util.Locale;
 
@@ -101,6 +101,6 @@ public class CurrencyFormatTests {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getInstanceData")
     public void test_getInstance(Locale locale, int amount, String expected) {
-        assertEquals(NumberFormat.getCurrencyInstance(locale).format(amount), expected);
+        ValueAssertions.assertValueEquals(NumberFormat.getCurrencyInstance(locale).format(amount), expected);
     }
 }

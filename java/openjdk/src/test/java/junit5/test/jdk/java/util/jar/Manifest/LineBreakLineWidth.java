@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.io.ByteArrayInputStream;
@@ -32,7 +34,6 @@ import java.util.jar.Attributes;
 import java.util.jar.Attributes.Name;
 
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -108,7 +109,7 @@ public class LineBreakLineWidth {
             return;
         }
 
-        fail("no error writing manifest considered invalid");
+        Assertions.fail("no error writing manifest considered invalid");
     }
 
     /**
@@ -218,7 +219,7 @@ public class LineBreakLineWidth {
             throw new AssertionError(e.getMessage(), e);
         }
 
-        assertTrue(nameValid, "failed to detect invalid manifest");
+        Assertions.assertTrue(nameValid, "failed to detect invalid manifest");
 
         assertMainAndSectionValues(mf, name, value);
     }
@@ -278,8 +279,8 @@ public class LineBreakLineWidth {
         String mainValue = mf.getMainAttributes().getValue(name);
         String sectionValue = mf.getAttributes(name).getValue(name);
 
-        assertEquals(value, mainValue, "value different in main section");
-        assertEquals(value, sectionValue, "value different in named section");
+        ValueAssertions.assertValueEquals(value, mainValue, "value different in main section");
+        ValueAssertions.assertValueEquals(value, sectionValue, "value different in named section");
     }
 
 }

@@ -34,6 +34,7 @@
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.foreign.*;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -45,7 +46,6 @@ import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_CHAR;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_SHORT;
-import static org.testng.Assert.assertEquals;
 
 // test normalization of smaller than int primitive types
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
@@ -127,8 +127,8 @@ public class TestNormalize extends NativeTestHelper {
     private static void doCall(MethodHandle downcallHandle, MemorySegment upcallStub,
                                int[] box, int dirtyValue, int hobMask) throws Throwable {
         int result = (int) downcallHandle.invokeExact(upcallStub, dirtyValue);
-        assertEquals(box[0] & hobMask, 0); // check normalized upcall arg
-        assertEquals(result & hobMask, 0); // check normalized downcall return value
+        ValueAssertions.assertValueEquals(box[0] & hobMask, 0); // check normalized upcall arg
+        ValueAssertions.assertValueEquals(result & hobMask, 0); // check normalized downcall return value
     }
 
     public static void saveBooleanAsInt(boolean b, int[] box) {
@@ -185,8 +185,8 @@ public class TestNormalize extends NativeTestHelper {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment callback = LINKER.upcallStub(upcallTarget, FunctionDescriptor.ofVoid(JAVA_BOOLEAN), arena);
             boolean result = (boolean) target.invokeExact(callback, testValue);
-            assertEquals(box[0], expected);
-            assertEquals(result, expected);
+            ValueAssertions.assertValueEquals(box[0], expected);
+            ValueAssertions.assertValueEquals(result, expected);
         }
     }
 

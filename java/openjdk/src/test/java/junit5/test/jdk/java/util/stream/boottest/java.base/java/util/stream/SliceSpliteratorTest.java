@@ -25,6 +25,7 @@ package java.util.stream;
 
 
 
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -33,7 +34,6 @@ import java.util.Spliterator;
 import java.util.SpliteratorTestHelper;
 
 import static java.util.stream.Collectors.toList;
-import static org.testng.Assert.assertEquals;
 
 /**
  * @bug 8012987
@@ -52,10 +52,10 @@ public class SliceSpliteratorTest extends LoggingTestCase {
         @Override
         public void assertContents(Collection<T> actual, Collection<T> expected, boolean isOrdered) {
             if (isOrdered) {
-                assertEquals(actual, expected);
+                ValueAssertions.assertValueEquals(actual, expected);
             }
             else {
-                assertEquals(actual.size(), expected.size());
+                ValueAssertions.assertValueEquals(actual.size(), expected.size());
                 assertTrue(source.containsAll(actual));
             }
         }

@@ -23,8 +23,8 @@
 
 package javax.xml.parsers.ptests;
 
-import static org.testng.Assert.assertNotNull;
 
+import org.junit.jupiter.api.Assertions;
 import javax.xml.parsers.FactoryConfigurationError;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.parsers.SAXParser;
@@ -63,7 +63,7 @@ public class SAXFactoryNewInstanceTest {
     public void testNewInstance(String factoryClassName, ClassLoader classLoader) throws ParserConfigurationException, SAXException {
         SAXParserFactory spf = SAXParserFactory.newInstance(factoryClassName, classLoader);
         SAXParser sp = spf.newSAXParser();
-        assertNotNull(sp);
+        Assertions.assertNotNull(sp);
     }
 
     /*
@@ -74,7 +74,7 @@ public class SAXFactoryNewInstanceTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("new-instance-neg")
     public void testNewInstanceNeg(String factoryClassName, ClassLoader classLoader) {
-        org.junit.jupiter.api.Assertions.assertThrows(FactoryConfigurationError.class, () -> {
+        Assertions.assertThrows(FactoryConfigurationError.class, () -> {
             SAXParserFactory.newInstance(factoryClassName, classLoader);
         });
     }

@@ -54,10 +54,9 @@
  */
 package tck.java.time.chrono;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.ERA;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.time.chrono.Era;
 import java.time.chrono.JapaneseChronology;
@@ -103,9 +102,9 @@ public class TCKJapaneseEra {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_of_eras")
     public void test_valueOf(JapaneseEra era , String eraName, int eraValue) {
-        assertEquals(era.getValue(), eraValue);
-        assertEquals(JapaneseEra.of(eraValue), era);
-        assertEquals(JapaneseEra.valueOf(eraName), era);
+        ValueAssertions.assertValueEquals(era.getValue(), eraValue);
+        ValueAssertions.assertValueEquals(JapaneseEra.of(eraValue), era);
+        ValueAssertions.assertValueEquals(JapaneseEra.valueOf(eraName), era);
     }
 
     //-----------------------------------------------------------------------
@@ -115,9 +114,9 @@ public class TCKJapaneseEra {
     public void test_values() {
         List<Era> eraList = JapaneseChronology.INSTANCE.eras();
         JapaneseEra[] eras = JapaneseEra.values();
-        assertEquals(eraList.size(), eras.length);
+        ValueAssertions.assertValueEquals(eraList.size(), eras.length);
         for (JapaneseEra era : eras) {
-            assertTrue(eraList.contains(era));
+            Assertions.assertTrue(eraList.contains(era));
         }
     }
 
@@ -128,10 +127,10 @@ public class TCKJapaneseEra {
     public void test_range() {
         // eras may be added after release
         for (JapaneseEra era : JapaneseEra.values()) {
-            assertEquals(era.range(ERA).getMinimum(), -1);
-            assertEquals(era.range(ERA).getLargestMinimum(), -1);
-            assertEquals(era.range(ERA).getSmallestMaximum(), era.range(ERA).getMaximum());
-            assertEquals(era.range(ERA).getMaximum() >= 2, true);
+            ValueAssertions.assertValueEquals(era.range(ERA).getMinimum(), -1);
+            ValueAssertions.assertValueEquals(era.range(ERA).getLargestMinimum(), -1);
+            ValueAssertions.assertValueEquals(era.range(ERA).getSmallestMaximum(), era.range(ERA).getMaximum());
+            ValueAssertions.assertValueEquals(era.range(ERA).getMaximum() >= 2, true);
         }
     }
 
@@ -141,7 +140,7 @@ public class TCKJapaneseEra {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_of_invalid_eras")
     public void test_outofrange(int era) {
-        org.junit.jupiter.api.Assertions.assertThrows(java.time.DateTimeException.class, () -> {
+        Assertions.assertThrows(java.time.DateTimeException.class, () -> {
             JapaneseChronology.INSTANCE.eraOf(era);
         });
     }

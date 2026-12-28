@@ -24,8 +24,8 @@
 
 
 
+import openjdk.ValueAssertions;
 import java.util.Map;
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -180,7 +180,7 @@ public class RegionMatches extends CompactString {
         map.getOrDefault(str, Map.of(str, str)) // Allow data provider to test adhoc strings
                 .forEach(
                         (source, data) -> {
-                            assertEquals(
+                            ValueAssertions.assertValueEquals(
                                     data.regionMatches(ignoreCase, toffset,
                                             other, ooffset, len),
                                     expected,

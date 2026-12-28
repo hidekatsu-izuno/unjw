@@ -11,7 +11,7 @@ class Compile288c932e9e1cTest extends openjdk.CompilerCase {
         useJavacProcess();
         checkCompile(false, null, "-proc:none", "JavacTestingAbstractProcessor.java");
         checkCompile(false, null, "ClassProcessor.java", "package-info.java");
-        checkCompile(false, null, "-cp", ".", "-processor", "ClassProcessor", "-Akind=java", "java.lang.Object");
-        checkCompile(false, null, "-cp", ".", "-processor", "ClassProcessor", "-Akind=class", "java.lang.Object");
+        checkCompile(false, null, "-cp", "${test.classes}", "-processor", "ClassProcessor", "-Akind=java", "java.lang.Object");
+        checkCompile(false, null, "-cp", "${test.classes}", "-processor", "ClassProcessor", "-Akind=class", "java.lang.Object");
     }
 }

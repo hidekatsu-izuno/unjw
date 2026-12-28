@@ -22,12 +22,13 @@
  */
 package test.rowset.serial;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.sql.Ref;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
 import javax.sql.rowset.serial.SerialRef;
-import static org.testng.Assert.*;
 
 
 import util.BaseTest;
@@ -53,7 +54,7 @@ public class SerialRefTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test01() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             SerialRef sr = new SerialRef(null);
         });
     }
@@ -64,7 +65,7 @@ public class SerialRefTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test02() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             SerialRef sr = new SerialRef(new StubRef(null, hero));
         });
     }
@@ -76,7 +77,7 @@ public class SerialRefTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test03() throws Exception {
         SerialRef sr = new SerialRef(ref);
-        assertEquals(sr.getBaseTypeName(), sqlType);
+        ValueAssertions.assertValueEquals(sr.getBaseTypeName(), sqlType);
     }
 
     /*
@@ -85,7 +86,7 @@ public class SerialRefTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test04() throws Exception {
         SerialRef sr = new SerialRef(ref);
-        assertTrue(hero.equals(sr.getObject()));
+        Assertions.assertTrue(hero.equals(sr.getObject()));
     }
 
     /*
@@ -95,7 +96,7 @@ public class SerialRefTests extends BaseTest {
     @org.junit.jupiter.api.Disabled
     public void test05() throws Exception {
         SerialRef sr = new SerialRef(ref);
-        assertTrue(hero.equals(sr.getObject(map)));
+        Assertions.assertTrue(hero.equals(sr.getObject(map)));
     }
 
     /*
@@ -105,10 +106,10 @@ public class SerialRefTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test06() throws Exception {
         SerialRef sr = new SerialRef(ref);
-        assertTrue(hero.equals(sr.getObject()));
+        Assertions.assertTrue(hero.equals(sr.getObject()));
         SuperHero h = new SuperHero(sqlType, "Dick", "Grayson", 1940, "Robin");
         sr.setObject(h);
-        assertFalse(hero.equals(sr.getObject()));
+        Assertions.assertFalse(hero.equals(sr.getObject()));
     }
 
     /*
@@ -119,7 +120,7 @@ public class SerialRefTests extends BaseTest {
     public void test09() throws Exception {
         SerialRef sr = new SerialRef(ref);
         SerialRef sr1 = (SerialRef) sr.clone();
-        assertTrue(sr.equals(sr1));
+        Assertions.assertTrue(sr.equals(sr1));
     }
 
     /**
@@ -130,7 +131,7 @@ public class SerialRefTests extends BaseTest {
     public void test10() throws Exception {
         SerialRef sr = new SerialRef(ref);
         SerialRef sr1 = serializeDeserializeObject(sr);
-        assertTrue(sr1.getObject().equals(sr.getObject())
+        Assertions.assertTrue(sr1.getObject().equals(sr.getObject())
                 && sr1.getBaseTypeName().equals(sr.getBaseTypeName()));
     }
 }

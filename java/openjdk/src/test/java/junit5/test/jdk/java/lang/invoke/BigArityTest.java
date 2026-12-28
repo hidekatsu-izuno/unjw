@@ -40,7 +40,6 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Objects;
 
-import static org.junit.Assert.assertEquals;
 
 public class BigArityTest {
 
@@ -208,7 +207,7 @@ public class BigArityTest {
             MethodType mt = MethodType.genericMethodType(i);
             MethodType expMT = mt.insertParameterTypes(0, MethodHandle.class);
             if (i < 254) {
-                assertEquals(expMT, MethodHandles.invoker(mt).type());
+                org.junit.jupiter.api.Assertions.assertEquals(expMT, MethodHandles.invoker(mt).type());
             } else {
                 try {
                     MethodHandles.invoker(mt);
@@ -226,7 +225,7 @@ public class BigArityTest {
             MethodType mt = MethodType.genericMethodType(i);
             MethodType expMT = mt.insertParameterTypes(0, MethodHandle.class);
             if (i < 254) {
-                assertEquals(expMT, MethodHandles.exactInvoker(mt).type());
+                org.junit.jupiter.api.Assertions.assertEquals(expMT, MethodHandles.exactInvoker(mt).type());
             } else {
                 try {
                     MethodHandles.exactInvoker(mt);
@@ -291,13 +290,13 @@ public class BigArityTest {
         MethodHandle mh = MH_hashArguments(3);
         Object r;
         r = mh.invokeExact(args[0], args[1], args[2]);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         r = mh.invoke(args[0], args[1], args[2]);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         r = mh.invoke((Comparable) args[0], (Integer) args[1], (Number) args[2]);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         r = mh.invokeWithArguments(args);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         for (Class<?> cls0 : new Class<?>[] {
             Object[].class, Number[].class, Integer[].class, Comparable[].class
         }) {
@@ -320,8 +319,8 @@ public class BigArityTest {
                 r = smh.invoke(tail);
                 hr = hsmh.invoke(head);
             }
-            assertEquals(r0, r);
-            assertEquals(r0, hr);
+            org.junit.jupiter.api.Assertions.assertEquals(r0, r);
+            org.junit.jupiter.api.Assertions.assertEquals(r0, hr);
             smh = mh.asSpreader(cls, nargs - (skip = 1));
             hsmh = mh.asSpreader(0, cls, nargs - skip);
             tail = Arrays.copyOfRange(args, skip, nargs, cls);
@@ -336,8 +335,8 @@ public class BigArityTest {
                 r = smh.invoke(args[0], tail);
                 hr = hsmh.invoke(head, args[2]);
             }
-            assertEquals(r0, r);
-            assertEquals(r0, hr);
+            org.junit.jupiter.api.Assertions.assertEquals(r0, r);
+            org.junit.jupiter.api.Assertions.assertEquals(r0, hr);
             smh = mh.asSpreader(cls, nargs - (skip = 2));
             hsmh = mh.asSpreader(0, cls, nargs - skip);
             tail = Arrays.copyOfRange(args, skip, nargs, cls);
@@ -352,8 +351,8 @@ public class BigArityTest {
                 r = smh.invoke(args[0], args[1], tail);
                 hr = hsmh.invoke(head, args[1], args[2]);
             }
-            assertEquals(r0, r);
-            assertEquals(r0, hr);
+            org.junit.jupiter.api.Assertions.assertEquals(r0, r);
+            org.junit.jupiter.api.Assertions.assertEquals(r0, hr);
             smh = mh.asSpreader(cls, nargs - (skip = 3));
             hsmh = mh.asSpreader(0, cls, nargs - skip);
             tail = Arrays.copyOfRange(args, skip, nargs, cls);
@@ -368,8 +367,8 @@ public class BigArityTest {
                 r = smh.invoke(args[0], args[1], args[2], tail);
                 hr = hsmh.invoke(head, args[0], args[1], args[2]);
             }
-            assertEquals(r0, r);
-            assertEquals(r0, hr);
+            org.junit.jupiter.api.Assertions.assertEquals(r0, r);
+            org.junit.jupiter.api.Assertions.assertEquals(r0, hr);
             // Try null array in addition to zero-length array:
             tail = null;
             head = null;
@@ -383,8 +382,8 @@ public class BigArityTest {
                 r = smh.invoke(args[0], args[1], args[2], tail);
                 hr = hsmh.invoke(head, args[0], args[1], args[2]);
             }
-            assertEquals(r0, r);
-            assertEquals(r0, hr);
+            org.junit.jupiter.api.Assertions.assertEquals(r0, r);
+            org.junit.jupiter.api.Assertions.assertEquals(r0, hr);
         }
     }
 
@@ -395,14 +394,14 @@ public class BigArityTest {
             Object[] args = testArgs(arity);
             Object r0 = Objects.hash(args);
             Object r = MH_hashArguments(arity).invokeWithArguments(args);
-            assertEquals("arity="+arity, r0, r);
+            org.junit.jupiter.api.Assertions.assertEquals(r0, r, "arity="+arity);
         }
         // The next one is the most likely to fail:
         int arity = MAX_ARITY;
         Object[] args = testArgs(arity);
         Object r0 = Objects.hash(args);
         Object r = MH_hashArguments(arity).invokeWithArguments(args);
-        assertEquals("arity=MAX_ARITY", r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r, "arity=MAX_ARITY");
     }
 
     @org.junit.jupiter.api.Test
@@ -414,15 +413,15 @@ public class BigArityTest {
             Object[] args = testArgs(arity);
             Object r0 = Objects.hash(args);
 
-            assertEquals("jumbo arity="+arity, r0, MH_hashArguments_VA.invokeWithArguments(args));
-            assertEquals("jumbo arity="+arity, r0, MH_hashArguments1_VA.invokeWithArguments(args));
+            org.junit.jupiter.api.Assertions.assertEquals(r0, MH_hashArguments_VA.invokeWithArguments(args), "jumbo arity="+arity);
+            org.junit.jupiter.api.Assertions.assertEquals(r0, MH_hashArguments1_VA.invokeWithArguments(args), "jumbo arity="+arity);
 
             // use primitive typed argument lists also:
-            assertEquals("jumbo int arity="+arity, r0, MH_hashArguments_IVA.invokeWithArguments(args));
-            assertEquals("jumbo int arity="+arity, r0, MH_hashArguments1_IVA.invokeWithArguments(args));
+            org.junit.jupiter.api.Assertions.assertEquals(r0, MH_hashArguments_IVA.invokeWithArguments(args), "jumbo int arity="+arity);
+            org.junit.jupiter.api.Assertions.assertEquals(r0, MH_hashArguments1_IVA.invokeWithArguments(args), "jumbo int arity="+arity);
 
-            assertEquals("jumbo long arity="+arity, r0, MH_hashArguments_JVA.invokeWithArguments(args));
-            assertEquals("jumbo long arity="+arity, r0, MH_hashArguments1_JVA.invokeWithArguments(args));
+            org.junit.jupiter.api.Assertions.assertEquals(r0, MH_hashArguments_JVA.invokeWithArguments(args), "jumbo long arity="+arity);
+            org.junit.jupiter.api.Assertions.assertEquals(r0, MH_hashArguments1_JVA.invokeWithArguments(args), "jumbo long arity="+arity);
         }
         System.out.println("  jumbo arities = "+arities);
     }
@@ -565,17 +564,17 @@ public class BigArityTest {
                 r = mh_VA.invoke(args);
                 hr = mh_VA_h.invoke(Arrays.copyOfRange(args, 0, arity - 1), args[arity - 1]);
             }
-            assertEquals(r0, r);
-            assertEquals(r0, hr);
+            org.junit.jupiter.api.Assertions.assertEquals(r0, r);
+            org.junit.jupiter.api.Assertions.assertEquals(r0, hr);
             r = mh.invokeWithArguments(args);
-            assertEquals(r0, r);
+            org.junit.jupiter.api.Assertions.assertEquals(r0, r);
             if (ximh != null) {
                 r = ximh.invokeWithArguments(mh_args);
-                assertEquals(r0, r);
+                org.junit.jupiter.api.Assertions.assertEquals(r0, r);
             }
             if (gimh != null) {
                 r = gimh.invokeWithArguments(mh_args);
-                assertEquals(r0, r);
+                org.junit.jupiter.api.Assertions.assertEquals(r0, r);
             }
         }
     }
@@ -701,7 +700,7 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB]); // hashArguments_252
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         MethodType mt = MethodType.genericMethodType(ARITY);
         MethodHandle mh = MethodHandles.lookup().findStatic(BigArityTest.class, "hashArguments_"+ARITY, mt);
         test252(mh, a, r0);
@@ -732,9 +731,9 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB]);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         r = mh.invokeWithArguments(a);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         MethodHandle ximh = MethodHandles.exactInvoker(mh.type());
         r = ximh.invokeExact(mh,
     // <editor-fold defaultstate="collapsed" desc="a[0x00], a[0x01], a[0x02], a[0x03], a[0x04], ...">
@@ -756,9 +755,9 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB]);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         r = ximh.invokeWithArguments(cat(mh,a));
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         MethodHandle gimh = MethodHandles.invoker(mh.type());
         r = gimh.invoke(mh,
     // <editor-fold defaultstate="collapsed" desc="(Number) a[0x00], a[0x01], a[0x02], a[0x03], a[0x04], ...">
@@ -781,9 +780,9 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB]);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         r = gimh.invokeWithArguments(cat(mh,a));
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         mh = mh.asType(mh.type().changeParameterType(0x10, Integer.class));
         //System.out.println("type="+mh.type().toString().replaceAll("Object", ""));
         r = mh.invokeExact(
@@ -807,7 +806,7 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB]);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         r = mh.invoke(
     // <editor-fold defaultstate="collapsed" desc="(Comparable) a[0x00], a[0x01], a[0x02], a[0x03], a[0x04], ...">
     (Comparable<?>)
@@ -829,7 +828,7 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB]);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
     }
 
     static Object hashArguments_253(
@@ -953,7 +952,7 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB], a[0xFC]); // hashArguments_253
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         MethodType mt = MethodType.genericMethodType(ARITY);
         MethodHandle mh = MethodHandles.lookup().findStatic(BigArityTest.class, "hashArguments_"+ARITY, mt);
         test253(mh, a, r0);
@@ -984,9 +983,9 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB], a[0xFC]);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         r = mh.invokeWithArguments(a);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         MethodHandle ximh = MethodHandles.exactInvoker(mh.type());
         r = ximh.invokeExact(mh,
     // <editor-fold defaultstate="collapsed" desc="a[0x00], a[0x01], a[0x02], a[0x03], a[0x04], ...">
@@ -1008,9 +1007,9 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB], a[0xFC]);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         r = ximh.invokeWithArguments(cat(mh,a));
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         MethodHandle gimh = MethodHandles.invoker(mh.type());
         r = gimh.invoke(mh,
     // <editor-fold defaultstate="collapsed" desc="(Number) a[0x00], a[0x01], a[0x02], a[0x03], a[0x04], ...">
@@ -1033,9 +1032,9 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB], a[0xFC]);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         r = gimh.invokeWithArguments(cat(mh,a));
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         mh = mh.asType(mh.type().changeParameterType(0x10, Integer.class));
         //System.out.println("type="+mh.type().toString().replaceAll("Object", ""));
         r = mh.invokeExact(
@@ -1059,7 +1058,7 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB], a[0xFC]);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         r = mh.invoke(
     // <editor-fold defaultstate="collapsed" desc="(Comparable) a[0x00], a[0x01], a[0x02], a[0x03], a[0x04], ...">
     (Comparable<?>)
@@ -1081,7 +1080,7 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB], a[0xFC]);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
     }
 
     static Object hashArguments_254(
@@ -1205,7 +1204,7 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB], a[0xFC], a[0xFD]); // hashArguments_254
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         MethodType mt = MethodType.genericMethodType(ARITY);
         MethodHandle mh = MethodHandles.lookup().findStatic(BigArityTest.class, "hashArguments_"+ARITY, mt);
         test254(mh, a, r0);
@@ -1236,9 +1235,9 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB], a[0xFC], a[0xFD]);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         r = mh.invokeWithArguments(a);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         try {
             MethodHandle ximh = MethodHandles.exactInvoker(mh.type());
             throw new AssertionError("should have thrown IAE; cannot have 1+1+254 arguments");
@@ -1268,7 +1267,7 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB], a[0xFC], a[0xFD]);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         mh = mh.asType(mh.type().changeParameterType(0xE0, Number.class));
         //System.out.println("type="+mh.type().toString().replaceAll("Object", ""));
         r = mh.invokeExact(
@@ -1293,7 +1292,7 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB], a[0xFC], a[0xFD]);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         r = mh.invoke(
     // <editor-fold defaultstate="collapsed" desc="(Comparable) a[0x00], a[0x01], a[0x02], a[0x03], a[0x04], ...">
     (Comparable<?>)
@@ -1315,7 +1314,7 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB], a[0xFC], a[0xFD]);
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
     }
 
     static Object hashArguments_255(
@@ -1439,7 +1438,7 @@ public class BigArityTest {
     a[0xF0], a[0xF1], a[0xF2], a[0xF3], a[0xF4], a[0xF5], a[0xF6], a[0xF7],
     // </editor-fold>
     a[0xF8], a[0xF9], a[0xFA], a[0xFB], a[0xFC], a[0xFD], a[0xFE]); // hashArguments_255
-        assertEquals(r0, r);
+        org.junit.jupiter.api.Assertions.assertEquals(r0, r);
         MethodType mt = MethodType.genericMethodType(ARITY);
         MethodHandle mh;
         try {

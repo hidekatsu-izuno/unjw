@@ -30,6 +30,7 @@
  * @run testng TestLayoutEquality
  */
 
+import openjdk.ValueAssertions;
 import java.lang.foreign.AddressLayout;
 import java.lang.foreign.ValueLayout;
 
@@ -42,7 +43,6 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestLayoutEquality {
@@ -57,12 +57,12 @@ public class TestLayoutEquality {
         }
 
         // properties should be equal
-        assertEquals(newLayout.byteSize(), layout.byteSize());
-        assertEquals(newLayout.byteAlignment(), layout.byteAlignment());
-        assertEquals(newLayout.name(), layout.name());
+        ValueAssertions.assertValueEquals(newLayout.byteSize(), layout.byteSize());
+        ValueAssertions.assertValueEquals(newLayout.byteAlignment(), layout.byteAlignment());
+        ValueAssertions.assertValueEquals(newLayout.name(), layout.name());
 
         // layouts should be equals
-        assertEquals(newLayout, layout);
+        ValueAssertions.assertValueEquals(newLayout, layout);
     }
 
     

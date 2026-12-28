@@ -34,9 +34,6 @@ import static java.lang.invoke.MethodHandles.*;
 import static java.lang.invoke.MethodType.*;
 import java.lang.reflect.*;
 import java.util.*;
-import org.testng.*;
-import static org.testng.AssertJUnit.*;
-import org.testng.annotations.*;
 
 /**
  *
@@ -128,7 +125,7 @@ public class InvokeGenericTest {
         System.out.println("actual:     "+actual);
         System.out.println("ex. types:  "+getClasses(expected));
         System.out.println("act. types: "+getClasses(actual));
-        assertEquals("previous method call", expected, actual);
+        org.junit.jupiter.api.Assertions.assertEquals(expected, actual, "previous method call");
     }
     static void printCalled(MethodHandle target, String name, Object... args) {
         if (verbosity >= 3)
@@ -338,7 +335,7 @@ public class InvokeGenericTest {
         Object res; List<?> resl;
         res = resl = (List<?>) mh.invoke((String)args[0], (Object)args[1]);
         //System.out.println(res);
-        assertEquals(Arrays.asList(args), res);
+        org.junit.jupiter.api.Assertions.assertEquals(Arrays.asList(args), res);
     }
 
     @org.junit.jupiter.api.Test
@@ -350,7 +347,7 @@ public class InvokeGenericTest {
         Object res; List<?> resl;
         res = resl = (List<?>) mh.invoke(args[0], args[1]);
         //System.out.println(res);
-        assertEquals(Arrays.toString(args), res.toString());
+        org.junit.jupiter.api.Assertions.assertEquals(Arrays.toString(args), res.toString());
     }
 
     @org.junit.jupiter.api.Test
@@ -362,7 +359,7 @@ public class InvokeGenericTest {
         Object res; List<?> resl;
         res = resl = (List<?>) mh.invoke((String)args[0], (Object)args[1]);
         //System.out.println(res);
-        assertEquals(Arrays.asList(args), res);
+        org.junit.jupiter.api.Assertions.assertEquals(Arrays.asList(args), res);
     }
 
     @org.junit.jupiter.api.Test
@@ -476,23 +473,23 @@ public class InvokeGenericTest {
         Object res = null;
         if (nargs == 2) {
             res = mh.invoke((Object)args[0], (Object)args[1]);
-            assertEquals(expectString, res);
+            org.junit.jupiter.api.Assertions.assertEquals(expectString, res);
             res = mh.invoke((String)args[0], (Object)args[1]);
-            assertEquals(expectString, res);
+            org.junit.jupiter.api.Assertions.assertEquals(expectString, res);
             res = mh.invoke((Object)args[0], (String)args[1]);
-            assertEquals(expectString, res);
+            org.junit.jupiter.api.Assertions.assertEquals(expectString, res);
             res = mh.invoke((String)args[0], (String)args[1]);
-            assertEquals(expectString, res);
+            org.junit.jupiter.api.Assertions.assertEquals(expectString, res);
             res = mh.invoke((String)args[0], (CharSequence)args[1]);
-            assertEquals(expectString, res);
+            org.junit.jupiter.api.Assertions.assertEquals(expectString, res);
             res = mh.invoke((CharSequence)args[0], (Object)args[1]);
-            assertEquals(expectString, res);
+            org.junit.jupiter.api.Assertions.assertEquals(expectString, res);
             res = (String) mh.invoke((Object)args[0], (Object)args[1]);
-            assertEquals(expectString, res);
+            org.junit.jupiter.api.Assertions.assertEquals(expectString, res);
             res = (String) mh.invoke((String)args[0], (Object)args[1]);
-            assertEquals(expectString, res);
+            org.junit.jupiter.api.Assertions.assertEquals(expectString, res);
             res = (CharSequence) mh.invoke((String)args[0], (Object)args[1]);
-            assertEquals(expectString, res);
+            org.junit.jupiter.api.Assertions.assertEquals(expectString, res);
         } else {
             assert(false);  // write this code
         }
@@ -509,13 +506,13 @@ public class InvokeGenericTest {
         Object res; List<?> resl; int resi;
         res = resl = (List<?>) mh.invoke((int)args[0], (Object)args[1]);
         //System.out.println(res);
-        assertEquals(Arrays.asList(args), res);
+        org.junit.jupiter.api.Assertions.assertEquals(Arrays.asList(args), res);
         mh = MethodHandles.identity(int.class);
         mh = MethodHandles.dropArguments(mh, 1, int.class);
         res = resi = (int) mh.invoke((Object) args[0], (Object) args[1]);
-        assertEquals(args[0], res);
+        org.junit.jupiter.api.Assertions.assertEquals(args[0], res);
         res = resi = (int) mh.invoke((int) args[0], (Object) args[1]);
-        assertEquals(args[0], res);
+        org.junit.jupiter.api.Assertions.assertEquals(args[0], res);
     }
 
 }

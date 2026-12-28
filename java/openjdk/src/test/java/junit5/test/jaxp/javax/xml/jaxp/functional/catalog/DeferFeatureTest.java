@@ -23,6 +23,7 @@
 
 package catalog;
 
+import openjdk.ValueAssertions;
 import static catalog.CatalogTestUtils.DEFER_FALSE;
 import static catalog.CatalogTestUtils.DEFER_TRUE;
 import static catalog.CatalogTestUtils.getCatalogPath;
@@ -36,7 +37,6 @@ import javax.xml.catalog.CatalogFeatures;
 import javax.xml.catalog.CatalogManager;
 import javax.xml.catalog.CatalogResolver;
 
-import org.testng.Assert;
 
 
 
@@ -57,7 +57,7 @@ public class DeferFeatureTest {
     @org.junit.jupiter.params.provider.MethodSource("data")
     public void testDeferFeature(Catalog catalog, int catalogCount)
             throws Exception {
-        Assert.assertEquals(loadedCatalogCount(catalog), catalogCount);
+        ValueAssertions.assertValueEquals(loadedCatalogCount(catalog), catalogCount);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -70,7 +70,7 @@ public class DeferFeatureTest {
             cr.resolveEntity("-//REMOTE//DTD ALICE DOCALICE", "http://remote/dtd/alice/");
         } catch (CatalogException ce) {}
 
-        Assert.assertEquals(loadedCatalogCount(catalog), catalogCount);
+        ValueAssertions.assertValueEquals(loadedCatalogCount(catalog), catalogCount);
     }
 
     

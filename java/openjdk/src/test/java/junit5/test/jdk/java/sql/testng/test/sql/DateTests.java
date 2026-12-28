@@ -22,10 +22,10 @@
  */
 package test.sql;
 
+import org.junit.jupiter.api.Assertions;
 import java.sql.Date;
 import java.time.Instant;
 import java.time.LocalDate;
-import static org.testng.Assert.*;
 
 
 import util.BaseTest;
@@ -39,7 +39,7 @@ public class DateTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidDateValues")
     public void test(String d) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Date.valueOf(d);
         });
     }
@@ -53,7 +53,7 @@ public class DateTests extends BaseTest {
     public void test00(String d, String expectedD) {
         Date d1 = Date.valueOf(d);
         Date d2 = Date.valueOf(expectedD);
-        assertTrue(d1.equals(d2) && d2.equals(d1)
+        Assertions.assertTrue(d1.equals(d2) && d2.equals(d1)
                 && d1.toString().equals(expectedD), "Error d1 != d2");
     }
 
@@ -63,7 +63,7 @@ public class DateTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test01() {
         Date d = Date.valueOf("1961-08-30");
-        assertFalse(d.after(d), "Error d.after(d) = true");
+        Assertions.assertFalse(d.after(d), "Error d.after(d) = true");
     }
 
     /*
@@ -74,7 +74,7 @@ public class DateTests extends BaseTest {
     public void test2() {
         Date d = Date.valueOf("1961-08-30");
         Date d2 = new Date(System.currentTimeMillis());
-        assertTrue(d2.after(d), "Error d2.after(d) = false");
+        Assertions.assertTrue(d2.after(d), "Error d2.after(d) = false");
     }
 
     /*
@@ -85,7 +85,7 @@ public class DateTests extends BaseTest {
     public void test3() {
         Date d = Date.valueOf("1961-08-30");
         Date d2 = new Date(d.getTime());
-        assertFalse(d.after(d2), "Error d.after(d2) = true");
+        Assertions.assertFalse(d.after(d2), "Error d.after(d2) = true");
     }
 
     /*
@@ -96,8 +96,8 @@ public class DateTests extends BaseTest {
     public void test4() {
         Date d = Date.valueOf("1961-08-30");
         Date d2 = new Date(d.getTime());
-        assertFalse(d.after(d2), "Error d.after(d2) = true");
-        assertFalse(d2.after(d), "Error d2.after(d) = true");
+        Assertions.assertFalse(d.after(d2), "Error d.after(d2) = true");
+        Assertions.assertFalse(d2.after(d), "Error d2.after(d) = true");
     }
 
     /*
@@ -106,7 +106,7 @@ public class DateTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test5() {
         Date d = Date.valueOf("1961-08-30");
-        assertFalse(d.before(d), "Error d.before(d) = true");
+        Assertions.assertFalse(d.before(d), "Error d.before(d) = true");
     }
 
     /*
@@ -117,7 +117,7 @@ public class DateTests extends BaseTest {
     public void test6() {
         Date d = Date.valueOf("1961-08-30");
         Date d2 = new Date(System.currentTimeMillis());
-        assertTrue(d.before(d2), "Error d.before(d2) = false");
+        Assertions.assertTrue(d.before(d2), "Error d.before(d2) = false");
     }
 
     /*
@@ -128,7 +128,7 @@ public class DateTests extends BaseTest {
     public void test7() {
         Date d = Date.valueOf("1961-08-30");
         Date d2 = new Date(d.getTime());
-        assertFalse(d2.before(d), "Error d2.before(d) = true");
+        Assertions.assertFalse(d2.before(d), "Error d2.before(d) = true");
     }
 
     /*
@@ -139,8 +139,8 @@ public class DateTests extends BaseTest {
     public void test8() {
         Date d = Date.valueOf("1961-08-30");
         Date d2 = new Date(d.getTime());
-        assertFalse(d.before(d2), "Error d.before(d2) = true");
-        assertFalse(d2.before(d), "Error d2.before(d) = true");
+        Assertions.assertFalse(d.before(d2), "Error d.before(d2) = true");
+        Assertions.assertFalse(d2.before(d), "Error d2.before(d) = true");
     }
 
     /*
@@ -150,7 +150,7 @@ public class DateTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test9() {
         Date d = Date.valueOf("1961-08-30");
-        assertTrue(d.compareTo(d) == 0, "Error d.compareTo(d) !=0");
+        Assertions.assertTrue(d.compareTo(d) == 0, "Error d.compareTo(d) !=0");
     }
 
     /*
@@ -161,7 +161,7 @@ public class DateTests extends BaseTest {
     public void test10() {
         Date d = Date.valueOf("1961-08-30");
         Date d2 = new Date(d.getTime());
-        assertTrue(d.compareTo(d2) == 0, "Error d.compareTo(d2) !=0");
+        Assertions.assertTrue(d.compareTo(d2) == 0, "Error d.compareTo(d2) !=0");
     }
 
     /*
@@ -172,7 +172,7 @@ public class DateTests extends BaseTest {
     public void test11() {
         Date d = Date.valueOf("1961-08-30");
         Date d2 = new Date(System.currentTimeMillis());
-        assertTrue(d.compareTo(d2) == -1, "Error d.compareTo(d2) != -1");
+        Assertions.assertTrue(d.compareTo(d2) == -1, "Error d.compareTo(d2) != -1");
     }
 
     /*
@@ -183,7 +183,7 @@ public class DateTests extends BaseTest {
     public void test12() {
         Date d = Date.valueOf("1961-08-30");
         Date d2 = new Date(System.currentTimeMillis());
-        assertTrue(d2.compareTo(d) == 1, "Error d.compareTo(d2) != 1");
+        Assertions.assertTrue(d2.compareTo(d) == 1, "Error d.compareTo(d2) != 1");
     }
 
     /*
@@ -194,7 +194,7 @@ public class DateTests extends BaseTest {
         Date d = Date.valueOf("1961-08-30");
         LocalDate ldt = d.toLocalDate();
         Date d2 = Date.valueOf(ldt);
-        assertTrue(d.equals(d2), "Error d != d2");
+        Assertions.assertTrue(d.equals(d2), "Error d != d2");
     }
 
     /*
@@ -204,7 +204,7 @@ public class DateTests extends BaseTest {
     public void test14() {
         LocalDate ldt = LocalDate.now();
         Date d = Date.valueOf(ldt);
-        assertTrue(ldt.equals(d.toLocalDate()),
+        Assertions.assertTrue(ldt.equals(d.toLocalDate()),
                 "Error LocalDate values are not equal");
     }
 
@@ -213,7 +213,7 @@ public class DateTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test15() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             LocalDate ld = null;
             Date.valueOf(ld);
         });
@@ -225,7 +225,7 @@ public class DateTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test16() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class, () -> {
+        Assertions.assertThrows(UnsupportedOperationException.class, () -> {
             Date d = Date.valueOf("1961-08-30");
             Instant instant = d.toInstant();
         });
@@ -239,7 +239,7 @@ public class DateTests extends BaseTest {
     public void test17() {
         Date d = Date.valueOf("1961-08-30");
         Date d2 = Date.valueOf(d.toString());
-        assertTrue(d.equals(d2) && d2.equals(d), "Error d != d2");
+        Assertions.assertTrue(d.equals(d2) && d2.equals(d), "Error d != d2");
     }
 
     /*
@@ -251,7 +251,7 @@ public class DateTests extends BaseTest {
 
         Date d = Date.valueOf("1961-08-30");
         Date d2 = new Date(61, 7, 30);
-        assertTrue(d.equals(d2), "Error d != d2");
+        Assertions.assertTrue(d.equals(d2), "Error d != d2");
     }
 
     /*
@@ -263,7 +263,7 @@ public class DateTests extends BaseTest {
 
         Date d = Date.valueOf("1961-08-30");
         Date d2 = new Date(d.getTime());
-        assertTrue(d.equals(d2), "Error d != d2");
+        Assertions.assertTrue(d.equals(d2), "Error d != d2");
     }
 
     /*
@@ -273,7 +273,7 @@ public class DateTests extends BaseTest {
     public void test20() {
 
         Date d = Date.valueOf("1961-08-30");
-        assertTrue(d.equals(d), "Error d != d");
+        Assertions.assertTrue(d.equals(d), "Error d != d");
     }
 
     /*
@@ -281,7 +281,7 @@ public class DateTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test21() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Date d = Date.valueOf("1961-08-30");
             d.getHours();
         });
@@ -292,7 +292,7 @@ public class DateTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test22() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Date d = Date.valueOf("1961-08-30");
             d.getMinutes();
         });
@@ -303,7 +303,7 @@ public class DateTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test23() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Date d = Date.valueOf("1961-08-30");
             d.getSeconds();
         });
@@ -314,7 +314,7 @@ public class DateTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test24() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Date d = Date.valueOf("1961-08-30");
             d.setHours(8);
         });
@@ -325,7 +325,7 @@ public class DateTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test25() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Date d = Date.valueOf("1961-08-30");
             d.setMinutes(0);
         });
@@ -336,7 +336,7 @@ public class DateTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test26() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Date d = Date.valueOf("1961-08-30");
             d.setSeconds(0);
         });

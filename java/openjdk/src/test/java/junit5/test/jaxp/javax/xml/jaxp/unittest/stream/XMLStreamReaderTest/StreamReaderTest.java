@@ -22,13 +22,13 @@
  */
 package stream.XMLStreamReaderTest;
 
+import org.junit.jupiter.api.Assertions;
 import java.io.StringReader;
 import java.util.NoSuchElementException;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamReader;
 
-import org.testng.Assert;
 
 
 
@@ -43,7 +43,7 @@ import org.testng.Assert;
 public class StreamReaderTest {
     @org.junit.jupiter.api.Test
     public void testNext() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NoSuchElementException.class, () -> {
+        Assertions.assertThrows(NoSuchElementException.class, () -> {
             XMLInputFactory xmlInputFactory = XMLInputFactory.newInstance();
             XMLStreamReader xmlStreamReader = xmlInputFactory.createXMLStreamReader(
                     new StringReader("<?xml version='1.0'?><foo/>"));
@@ -77,7 +77,7 @@ public class StreamReaderTest {
             if (event == XMLStreamConstants.START_ELEMENT) {
                 if (xmlStreamReader.getLocalName().equals("body")) {
                     String elementText = xmlStreamReader.getElementText();
-                    Assert.assertTrue(!elementText.contains("</body>"),
+                    Assertions.assertTrue(!elementText.contains("</body>"),
                             "Fail: elementText contains </body>");
                 }
             }
@@ -102,7 +102,7 @@ public class StreamReaderTest {
         if (r.hasName()) {
             System.out.println("hasName returned true on ENTITY_REFERENCE event.");
         }
-        Assert.assertFalse(r.hasName()); // fails
+        Assertions.assertFalse(r.hasName()); // fails
     }
 
     /*

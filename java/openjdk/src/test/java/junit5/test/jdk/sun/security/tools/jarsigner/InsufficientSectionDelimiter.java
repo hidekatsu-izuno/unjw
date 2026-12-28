@@ -58,20 +58,21 @@ import static java.nio.charset.StandardCharsets.UTF_8;
  * correctly determining whether or not to re-write the manifest, and</li>
  * <li>{@code diffend.sh} for another similar test</li></ul>
  */
-@org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
+@org.junit.jupiter.params.ParameterizedClass
+@org.junit.jupiter.params.provider.MethodSource("parameters")
 public class InsufficientSectionDelimiter {
 
     static final String KEYSTORE_FILENAME = "test.jks";
 
     @org.junit.jupiter.api.BeforeAll
-    public void prepareCertificate() throws Exception {
+    public static void prepareCertificate() throws Exception {
         SecurityTools.keytool("-genkeypair -keyalg EC -keystore "
                 + KEYSTORE_FILENAME + " -storepass changeit -keypass changeit"
                 + " -alias a -dname CN=A").shouldHaveExitValue(0);
     }
 
     @org.junit.jupiter.api.BeforeAll
-    public void prepareFakeSfFile() throws IOException {
+    public static void prepareFakeSfFile() throws IOException {
         new File("META-INF").mkdir();
         Files.write(Path.of("META-INF/.SF"), (
                 Name.SIGNATURE_VERSION + ": 1.0\r\n" +
@@ -83,10 +84,6 @@ public class InsufficientSectionDelimiter {
         return new String[][] { { "" }, { "\n" }, { "\r" }, { "\r\n" } };
     }
 
-    @Factory(dataProvider = "parameters")
-    public static Object[] createTests(String lineBreak) {
-        return new Object[] { new InsufficientSectionDelimiter(lineBreak) };
-    }
 
     final String lineBreak;
     final String jarFilenameSuffix;

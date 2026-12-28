@@ -23,8 +23,8 @@
 
 package stream.XMLStreamFilterTest;
 
-import static org.testng.Assert.assertThrows;
 
+import org.junit.jupiter.api.Assertions;
 import java.io.Reader;
 import java.io.StringReader;
 
@@ -71,7 +71,7 @@ public class XMLStreamReaderFilterTest {
 
         try (Reader source = new StringReader(XMLSOURCE1)) {
             XMLStreamReader reader = factory.createXMLStreamReader(source);
-            assertThrows(XMLStreamException.class, () -> factory.createFilteredReader(reader, filter));
+            Assertions.assertThrows(XMLStreamException.class, () -> factory.createFilteredReader(reader, filter));
         }
     }
 

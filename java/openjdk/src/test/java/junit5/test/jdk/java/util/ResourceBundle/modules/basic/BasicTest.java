@@ -46,6 +46,7 @@
  * @run testng BasicTest
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
@@ -58,7 +59,6 @@ import jdk.test.lib.process.ProcessTools;
 
 
 import static jdk.test.lib.Asserts.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -171,7 +171,7 @@ public class BasicTest {
             throws Throwable {
         boolean compiled = CompilerUtils.compile(srcPath.resolve("extra"),
                 classPath);
-        assertTrue(compiled, "Compile Java files for extra_basic.jar failed.");
+        Assertions.assertTrue(compiled, "Compile Java files for extra_basic.jar failed.");
 
         JDKToolLauncher launcher = JDKToolLauncher.createUsingTestJDK("jar");
         launcher.addToolArg("-cf")

@@ -24,6 +24,7 @@ package jdk.internal.net.http.hpack;
 
 
 
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
@@ -33,8 +34,6 @@ import java.util.List;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
 import static jdk.internal.net.http.hpack.TestHelper.*;
 
 //
@@ -402,9 +401,9 @@ public final class DecoderTest {
     @org.junit.jupiter.api.Test
     public void sizeUpdate() throws IOException {
         Decoder d = new Decoder(4096);
-        assertEquals(d.getTable().maxSize(), 4096);
+        ValueAssertions.assertValueEquals(d.getTable().maxSize(), 4096);
         d.decode(ByteBuffer.wrap(new byte[]{0b00111110}), true, nopCallback()); // newSize = 30
-        assertEquals(d.getTable().maxSize(), 30);
+        ValueAssertions.assertValueEquals(d.getTable().maxSize(), 30);
     }
 
     @org.junit.jupiter.api.Test
@@ -650,8 +649,8 @@ public final class DecoderTest {
                     throw new UncheckedIOException(e);
                 }
             } while (i.hasNext());
-            assertEquals(d.getTable().getStateString(), expectedHeaderTable);
-            assertEquals(actual.stream().collect(Collectors.joining("\n")), expectedHeaderList);
+            ValueAssertions.assertValueEquals(d.getTable().getStateString(), expectedHeaderTable);
+            ValueAssertions.assertValueEquals(actual.stream().collect(Collectors.joining("\n")), expectedHeaderList);
         });
 
         // Now introduce last ByteBuffer which is empty and EOF (mimics idiom
@@ -690,8 +689,8 @@ public final class DecoderTest {
                 throw new UncheckedIOException(e);
             }
 
-            assertEquals(d.getTable().getStateString(), expectedHeaderTable);
-            assertEquals(actual.stream().collect(Collectors.joining("\n")), expectedHeaderList);
+            ValueAssertions.assertValueEquals(d.getTable().getStateString(), expectedHeaderTable);
+            ValueAssertions.assertValueEquals(actual.stream().collect(Collectors.joining("\n")), expectedHeaderList);
         });
     }
 
@@ -717,8 +716,8 @@ public final class DecoderTest {
             throw new UncheckedIOException(e);
         }
 
-        assertEquals(d.getTable().getStateString(), expectedHeaderTable);
-        assertEquals(actual.stream().collect(Collectors.joining("\n")), expectedHeaderList);
+        ValueAssertions.assertValueEquals(d.getTable().getStateString(), expectedHeaderTable);
+        ValueAssertions.assertValueEquals(actual.stream().collect(Collectors.joining("\n")), expectedHeaderList);
     }
 
     private static DecodingCallback nopCallback() {

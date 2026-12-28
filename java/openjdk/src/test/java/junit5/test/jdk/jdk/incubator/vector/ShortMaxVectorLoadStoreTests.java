@@ -34,6 +34,8 @@
 
 // -- This file was mechanically generated: Do not edit! -- //
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.Arena;
 import java.lang.foreign.ValueLayout;
@@ -43,7 +45,6 @@ import jdk.incubator.vector.VectorShape;
 import jdk.incubator.vector.VectorSpecies;
 import jdk.incubator.vector.VectorShuffle;
 import jdk.internal.vm.annotation.DontInline;
-import org.testng.Assert;
 
 
 
@@ -73,10 +74,10 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
         int i = 0;
         try {
             for (; i < a.length; i++) {
-                Assert.assertEquals(r[i], mask[i % SPECIES.length()] ? a[i] : (short) 0);
+                ValueAssertions.assertValueEquals(r[i], mask[i % SPECIES.length()] ? a[i] : (short) 0);
             }
         } catch (AssertionError e) {
-            Assert.assertEquals(r[i], mask[i % SPECIES.length()] ? a[i] : (short) 0, "at index #" + i);
+            ValueAssertions.assertValueEquals(r[i], mask[i % SPECIES.length()] ? a[i] : (short) 0, "at index #" + i);
         }
     }
 
@@ -331,7 +332,7 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
                 av.intoArray(r, i);
             }
         }
-        Assert.assertEquals(r, a);
+        ValueAssertions.assertValueEquals(r, a);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -352,11 +353,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
         try {
             fromArray(a, index);
             if (shouldFail) {
-                Assert.fail("Failed to throw IndexOutOfBoundsException");
+                Assertions.fail("Failed to throw IndexOutOfBoundsException");
             }
         } catch (IndexOutOfBoundsException e) {
             if (!shouldFail) {
-                Assert.fail("Unexpected IndexOutOfBoundsException");
+                Assertions.fail("Unexpected IndexOutOfBoundsException");
             }
         }
     }
@@ -380,11 +381,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
             ShortVector av = ShortVector.fromArray(SPECIES, a, 0);
             intoArray(av, r, index);
             if (shouldFail) {
-                Assert.fail("Failed to throw IndexOutOfBoundsException");
+                Assertions.fail("Failed to throw IndexOutOfBoundsException");
             }
         } catch (IndexOutOfBoundsException e) {
             if (!shouldFail) {
-                Assert.fail("Unexpected IndexOutOfBoundsException");
+                Assertions.fail("Unexpected IndexOutOfBoundsException");
             }
         }
     }
@@ -439,11 +440,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
         try {
             fromArray(a, index, vmask);
             if (shouldFail) {
-                Assert.fail("Failed to throw IndexOutOfBoundsException");
+                Assertions.fail("Failed to throw IndexOutOfBoundsException");
             }
         } catch (IndexOutOfBoundsException e) {
             if (!shouldFail) {
-                Assert.fail("Unexpected IndexOutOfBoundsException");
+                Assertions.fail("Unexpected IndexOutOfBoundsException");
             }
         }
     }
@@ -469,11 +470,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
             ShortVector av = ShortVector.fromArray(SPECIES, a, 0);
             intoArray(av, a, index, vmask);
             if (shouldFail) {
-                Assert.fail("Failed to throw IndexOutOfBoundsException");
+                Assertions.fail("Failed to throw IndexOutOfBoundsException");
             }
         } catch (IndexOutOfBoundsException e) {
             if (!shouldFail) {
-                Assert.fail("Unexpected IndexOutOfBoundsException");
+                Assertions.fail("Unexpected IndexOutOfBoundsException");
             }
         }
     }
@@ -492,7 +493,7 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
                 vmask.intoArray(r, i);
             }
         }
-        Assert.assertEquals(r, mask);
+        ValueAssertions.assertValueEquals(r, mask);
     }
 
 
@@ -514,7 +515,7 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
             }
         }
         long m = r.mismatch(a);
-        Assert.assertEquals(m, -1, "Segments not equal");
+        ValueAssertions.assertValueEquals(m, -1, "Segments not equal");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -538,11 +539,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
         try {
             fromMemorySegment(a, index, ByteOrder.nativeOrder());
             if (shouldFail) {
-                Assert.fail("Failed to throw IndexOutOfBoundsException");
+                Assertions.fail("Failed to throw IndexOutOfBoundsException");
             }
         } catch (IndexOutOfBoundsException e) {
             if (!shouldFail) {
-                Assert.fail("Unexpected IndexOutOfBoundsException");
+                Assertions.fail("Unexpected IndexOutOfBoundsException");
             }
         }
     }
@@ -569,11 +570,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
             ShortVector av = ShortVector.fromMemorySegment(SPECIES, a, 0, ByteOrder.nativeOrder());
             intoMemorySegment(av, r, index, ByteOrder.nativeOrder());
             if (shouldFail) {
-                Assert.fail("Failed to throw IndexOutOfBoundsException");
+                Assertions.fail("Failed to throw IndexOutOfBoundsException");
             }
         } catch (IndexOutOfBoundsException e) {
             if (!shouldFail) {
-                Assert.fail("Unexpected IndexOutOfBoundsException");
+                Assertions.fail("Unexpected IndexOutOfBoundsException");
             }
         }
     }
@@ -636,11 +637,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
         try {
             fromMemorySegment(a, index, ByteOrder.nativeOrder(), vmask);
             if (shouldFail) {
-                Assert.fail("Failed to throw IndexOutOfBoundsException");
+                Assertions.fail("Failed to throw IndexOutOfBoundsException");
             }
         } catch (IndexOutOfBoundsException e) {
             if (!shouldFail) {
-                Assert.fail("Unexpected IndexOutOfBoundsException");
+                Assertions.fail("Unexpected IndexOutOfBoundsException");
             }
         }
     }
@@ -669,11 +670,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
             ShortVector av = ShortVector.fromMemorySegment(SPECIES, a, 0, ByteOrder.nativeOrder());
             intoMemorySegment(av, a, index, ByteOrder.nativeOrder(), vmask);
             if (shouldFail) {
-                Assert.fail("Failed to throw IndexOutOfBoundsException");
+                Assertions.fail("Failed to throw IndexOutOfBoundsException");
             }
         } catch (IndexOutOfBoundsException e) {
             if (!shouldFail) {
-                Assert.fail("Unexpected IndexOutOfBoundsException");
+                Assertions.fail("Unexpected IndexOutOfBoundsException");
             }
         }
     }
@@ -685,24 +686,24 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
                                                ByteOrder bo) {
         MemorySegment a = toSegment(fa.apply(SPECIES.length()), fb).asReadOnly();
 
-        Assert.assertThrows(
+        Assertions.assertThrows(
                 UnsupportedOperationException.class,
                 () -> SPECIES.zero().intoMemorySegment(a, 0, bo)
         );
 
-        Assert.assertThrows(
+        Assertions.assertThrows(
                 UnsupportedOperationException.class,
                 () -> SPECIES.zero().intoMemorySegment(a, 0, bo, SPECIES.maskAll(true))
         );
 
-        Assert.assertThrows(
+        Assertions.assertThrows(
                 UnsupportedOperationException.class,
                 () -> SPECIES.zero().intoMemorySegment(a, 0, bo, SPECIES.maskAll(false))
         );
 
         VectorMask<Short> m = SPECIES.shuffleFromOp(i -> i % 2 == 0 ? 1 : -1)
                 .laneIsValid();
-        Assert.assertThrows(
+        Assertions.assertThrows(
                 UnsupportedOperationException.class,
                 () -> SPECIES.zero().intoMemorySegment(a, 0, bo, m)
         );
@@ -721,7 +722,7 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
                 vmask.intoArray(r, i);
             }
         }
-        Assert.assertEquals(r, a);
+        ValueAssertions.assertValueEquals(r, a);
     }
 
 
@@ -739,7 +740,7 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
        }
 
        for (int i = 0; i < a.length; i++) {
-          Assert.assertEquals(testPartiallyWrapIndex(SPECIES, a[i]), r[i]);
+          ValueAssertions.assertValueEquals(testPartiallyWrapIndex(SPECIES, a[i]), r[i]);
        }
 
    }
@@ -763,11 +764,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
            VectorShuffle<Short> shuffle = shuffleFromArray(a, index);
            shuffleIntoArray(shuffle, r, index);
            if (shouldFail) {
-               Assert.fail("Failed to throw IndexOutOfBoundsException");
+               Assertions.fail("Failed to throw IndexOutOfBoundsException");
            }
        } catch (IndexOutOfBoundsException e) {
            if (!shouldFail) {
-               Assert.fail("Unexpected IndexOutOfBoundsException");
+               Assertions.fail("Unexpected IndexOutOfBoundsException");
            }
        }
    }
@@ -790,11 +791,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
        try {
            shuffleFromArray(a, index);
            if (shouldFail) {
-               Assert.fail("Failed to throw IndexOutOfBoundsException");
+               Assertions.fail("Failed to throw IndexOutOfBoundsException");
            }
        } catch (IndexOutOfBoundsException e) {
            if (!shouldFail) {
-               Assert.fail("Unexpected IndexOutOfBoundsException");
+               Assertions.fail("Unexpected IndexOutOfBoundsException");
            }
        }
    }
@@ -820,7 +821,7 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
        for (int i = 0; i < l / 4; i++) {
            int ai = a.getAtIndex(ValueLayout.JAVA_INT_UNALIGNED.withOrder(bo), i);
            int ri = r.getAtIndex(ValueLayout.JAVA_INT_UNALIGNED.withOrder(bo), i);
-           Assert.assertEquals(testPartiallyWrapIndex(SPECIES, ai), ri);
+           ValueAssertions.assertValueEquals(testPartiallyWrapIndex(SPECIES, ai), ri);
        }
    }
 
@@ -845,11 +846,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
        try {
            shuffleFromMemorySegment(a, index, ByteOrder.nativeOrder());
            if (shouldFail) {
-               Assert.fail("Failed to throw IndexOutOfBoundsException");
+               Assertions.fail("Failed to throw IndexOutOfBoundsException");
            }
        } catch (IndexOutOfBoundsException e) {
            if (!shouldFail) {
-               Assert.fail("Unexpected IndexOutOfBoundsException");
+               Assertions.fail("Unexpected IndexOutOfBoundsException");
            }
        }
    }
@@ -878,11 +879,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
                    VectorShuffle.fromMemorySegment(SPECIES, a, 0, ByteOrder.nativeOrder());
            shuffleIntoMemorySegment(shuffle, r, index, ByteOrder.nativeOrder());
            if (shouldFail) {
-               Assert.fail("Failed to throw IndexOutOfBoundsException");
+               Assertions.fail("Failed to throw IndexOutOfBoundsException");
            }
        } catch (IndexOutOfBoundsException e) {
            if (!shouldFail) {
-               Assert.fail("Unexpected IndexOutOfBoundsException");
+               Assertions.fail("Unexpected IndexOutOfBoundsException");
            }
        }
    }
@@ -891,10 +892,10 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
         int i = 0;
         try {
             for (; i < a.length; i++) {
-                Assert.assertEquals(mask[i % SPECIES.length()] ? a[i] : (char) 0, r[i]);
+                ValueAssertions.assertValueEquals(mask[i % SPECIES.length()] ? a[i] : (char) 0, r[i]);
             }
         } catch (AssertionError e) {
-            Assert.assertEquals(mask[i % SPECIES.length()] ? a[i] : (char) 0, r[i], "at index #" + i);
+            ValueAssertions.assertValueEquals(mask[i % SPECIES.length()] ? a[i] : (char) 0, r[i], "at index #" + i);
         }
     }
 
@@ -991,7 +992,7 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
                 av.intoCharArray(r, i);
             }
         }
-        Assert.assertEquals(a, r);
+        ValueAssertions.assertValueEquals(a, r);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -1012,11 +1013,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
         try {
             fromCharArray(a, index);
             if (shouldFail) {
-                Assert.fail("Failed to throw IndexOutOfBoundsException");
+                Assertions.fail("Failed to throw IndexOutOfBoundsException");
             }
         } catch (IndexOutOfBoundsException e) {
             if (!shouldFail) {
-                Assert.fail("Unexpected IndexOutOfBoundsException");
+                Assertions.fail("Unexpected IndexOutOfBoundsException");
             }
         }
     }
@@ -1040,11 +1041,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
             ShortVector av = ShortVector.fromCharArray(SPECIES, a, 0);
             intoCharArray(av, r, index);
             if (shouldFail) {
-                Assert.fail("Failed to throw IndexOutOfBoundsException");
+                Assertions.fail("Failed to throw IndexOutOfBoundsException");
             }
         } catch (IndexOutOfBoundsException e) {
             if (!shouldFail) {
-                Assert.fail("Unexpected IndexOutOfBoundsException");
+                Assertions.fail("Unexpected IndexOutOfBoundsException");
             }
         }
     }
@@ -1098,11 +1099,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
         try {
             fromCharArray(a, index, vmask);
             if (shouldFail) {
-                Assert.fail("Failed to throw IndexOutOfBoundsException");
+                Assertions.fail("Failed to throw IndexOutOfBoundsException");
             }
         } catch (IndexOutOfBoundsException e) {
             if (!shouldFail) {
-                Assert.fail("Unexpected IndexOutOfBoundsException");
+                Assertions.fail("Unexpected IndexOutOfBoundsException");
             }
         }
     }
@@ -1128,11 +1129,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
             ShortVector av = ShortVector.fromCharArray(SPECIES, a, 0);
             intoCharArray(av, a, index, vmask);
             if (shouldFail) {
-                Assert.fail("Failed to throw IndexOutOfBoundsException");
+                Assertions.fail("Failed to throw IndexOutOfBoundsException");
             }
         } catch (IndexOutOfBoundsException e) {
             if (!shouldFail) {
-                Assert.fail("Unexpected IndexOutOfBoundsException");
+                Assertions.fail("Unexpected IndexOutOfBoundsException");
             }
         }
     }
@@ -1149,11 +1150,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
             for (; i < a.length; i += SPECIES.length()) {
                 j = i;
                 for (; j < i + SPECIES.length(); j++) {
-                    Assert.assertEquals(r[j], a[i + indexMap[j]]);
+                    ValueAssertions.assertValueEquals(r[j], a[i + indexMap[j]]);
                 }
             }
         } catch (AssertionError e) {
-            Assert.assertEquals(r[j], a[i + indexMap[j]], "at index #" + j);
+            ValueAssertions.assertValueEquals(r[j], a[i + indexMap[j]], "at index #" + j);
         }
     }
 
@@ -1164,11 +1165,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
             for (; i < a.length; i += SPECIES.length()) {
                 j = i;
                 for (; j < i + SPECIES.length(); j++) {
-                    Assert.assertEquals(r[j], mask[j % SPECIES.length()] ? a[i + indexMap[j]]: (short) 0);
+                    ValueAssertions.assertValueEquals(r[j], mask[j % SPECIES.length()] ? a[i + indexMap[j]]: (short) 0);
                 }
             }
         } catch (AssertionError e) {
-            Assert.assertEquals(r[i], mask[j % SPECIES.length()] ? a[i + indexMap[j]]: (short) 0, "at index #" + j);
+            ValueAssertions.assertValueEquals(r[i], mask[j % SPECIES.length()] ? a[i + indexMap[j]]: (short) 0, "at index #" + j);
         }
     }
 
@@ -1184,7 +1185,7 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
             }
         }
 
-        Assert.assertEquals(r, expected);
+        ValueAssertions.assertValueEquals(r, expected);
     }
 
     static void assertScatterArraysEquals(short[] r, short[] a, int[] indexMap) {
@@ -1197,7 +1198,7 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
             }
         }
 
-        Assert.assertEquals(r, expected);
+        ValueAssertions.assertValueEquals(r, expected);
     }
 
     
@@ -1299,11 +1300,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
             for (; i < a.length; i += SPECIES.length()) {
                 j = i;
                 for (; j < i + SPECIES.length(); j++) {
-                    Assert.assertEquals(r[j], a[i + indexMap[j]]);
+                    ValueAssertions.assertValueEquals(r[j], a[i + indexMap[j]]);
                 }
             }
         } catch (AssertionError e) {
-            Assert.assertEquals(r[j], a[i + indexMap[j]], "at index #" + j);
+            ValueAssertions.assertValueEquals(r[j], a[i + indexMap[j]], "at index #" + j);
         }
     }
 
@@ -1314,11 +1315,11 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
             for (; i < a.length; i += SPECIES.length()) {
                 j = i;
                 for (; j < i + SPECIES.length(); j++) {
-                    Assert.assertEquals(r[j], mask[j % SPECIES.length()] ? a[i + indexMap[j]]: (char) 0);
+                    ValueAssertions.assertValueEquals(r[j], mask[j % SPECIES.length()] ? a[i + indexMap[j]]: (char) 0);
                 }
             }
         } catch (AssertionError e) {
-            Assert.assertEquals(r[i], mask[j % SPECIES.length()] ? a[i + indexMap[j]]: (char) 0, "at index #" + j);
+            ValueAssertions.assertValueEquals(r[i], mask[j % SPECIES.length()] ? a[i + indexMap[j]]: (char) 0, "at index #" + j);
         }
     }
 
@@ -1334,7 +1335,7 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
             }
         }
 
-        Assert.assertEquals(r, expected);
+        ValueAssertions.assertValueEquals(r, expected);
     }
 
     static void assertScatterArraysEquals(char[] r, char[] a, int[] indexMap) {
@@ -1347,7 +1348,7 @@ public class ShortMaxVectorLoadStoreTests extends AbstractVectorLoadStoreTest {
             }
         }
 
-        Assert.assertEquals(r, expected);
+        ValueAssertions.assertValueEquals(r, expected);
     }
 
     

@@ -22,12 +22,12 @@
  */
 package test.rowset.spi;
 
+import org.junit.jupiter.api.Assertions;
 import com.sun.rowset.internal.SyncResolverImpl;
 import java.sql.SQLException;
 import javax.sql.rowset.spi.SyncProviderException;
 import javax.sql.rowset.spi.SyncResolver;
 
-import static org.testng.Assert.*;
 
 
 
@@ -61,7 +61,7 @@ public class SyncProviderExceptionTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test() {
         SyncProviderException ex = new SyncProviderException();
-        assertTrue(ex.getMessage() == null
+        Assertions.assertTrue(ex.getMessage() == null
                 && ex.getSQLState() == null
                 && ex.getCause() == null
                 && ex.getErrorCode() == 0
@@ -76,7 +76,7 @@ public class SyncProviderExceptionTests extends BaseTest {
     public void test01() {
         SyncProviderException ex = new SyncProviderException();
         ex.setSyncResolver(new StubSyncResolver());
-        assertTrue(ex.getMessage() == null
+        Assertions.assertTrue(ex.getMessage() == null
                 && ex.getSQLState() == null
                 && ex.getCause() == null
                 && ex.getErrorCode() == 0
@@ -89,7 +89,7 @@ public class SyncProviderExceptionTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test02() {
         SyncProviderException ex = new SyncProviderException(reason);
-        assertTrue(ex.getMessage().equals(reason)
+        Assertions.assertTrue(ex.getMessage().equals(reason)
                 && ex.getSQLState() == null
                 && ex.getCause() == null
                 && ex.getErrorCode() == 0
@@ -105,7 +105,7 @@ public class SyncProviderExceptionTests extends BaseTest {
         SyncProviderException ex = new SyncProviderException(reason);
         ex.setSyncResolver(new StubSyncResolver());
 
-        assertTrue(ex.getMessage().equals(reason)
+        Assertions.assertTrue(ex.getMessage().equals(reason)
                 && ex.getSQLState() == null
                 && ex.getCause() == null
                 && ex.getErrorCode() == 0
@@ -118,7 +118,7 @@ public class SyncProviderExceptionTests extends BaseTest {
     @org.junit.jupiter.api.Test
     public void test04() {
         SyncProviderException ex = new SyncProviderException(new StubSyncResolver());
-        assertTrue(ex.getMessage() == null
+        Assertions.assertTrue(ex.getMessage() == null
                 && ex.getSQLState() == null
                 && ex.getCause() == null
                 && ex.getErrorCode() == 0
@@ -140,7 +140,7 @@ public class SyncProviderExceptionTests extends BaseTest {
         ex.setNextException(ex2);
         int num = 0;
         for (Throwable e : ex) {
-            assertTrue(msgs[num++].equals(e.getMessage()));
+            Assertions.assertTrue(msgs[num++].equals(e.getMessage()));
         }
     }
 
@@ -159,10 +159,10 @@ public class SyncProviderExceptionTests extends BaseTest {
         ex.setNextException(ex2);
         int num = 0;
         while (ex != null) {
-            assertTrue(msgs[num++].equals(ex.getMessage()));
+            Assertions.assertTrue(msgs[num++].equals(ex.getMessage()));
             Throwable c = ex.getCause();
             while (c != null) {
-                assertTrue(msgs[num++].equals(c.getMessage()));
+                Assertions.assertTrue(msgs[num++].equals(c.getMessage()));
                 c = c.getCause();
             }
             ex = ex.getNextException();
@@ -176,7 +176,7 @@ public class SyncProviderExceptionTests extends BaseTest {
     public void test07() throws Exception {
         SyncProviderException e = new SyncProviderException(reason);
         SyncProviderException ex1 = createSerializedException(e);
-        assertTrue(ex1.getMessage().equals(reason)
+        Assertions.assertTrue(ex1.getMessage().equals(reason)
                 && ex1.getSQLState() == null
                 && ex1.getCause() == null
                 && ex1.getErrorCode() == 0
@@ -192,7 +192,7 @@ public class SyncProviderExceptionTests extends BaseTest {
         e.setSyncResolver(new StubSyncResolver());
 
         SyncProviderException ex1 = createSerializedException(e);
-        assertTrue(ex1.getMessage().equals(reason)
+        Assertions.assertTrue(ex1.getMessage().equals(reason)
                 && ex1.getSQLState() == null
                 && ex1.getCause() == null
                 && ex1.getErrorCode() == 0
@@ -228,7 +228,7 @@ public class SyncProviderExceptionTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void testConflictedValueByInt() throws SQLException {
-        assertThrows(SQLException.class, () ->resolver.getConflictValue(1));
+        Assertions.assertThrows(SQLException.class, () ->resolver.getConflictValue(1));
     }
 
     /*
@@ -236,7 +236,7 @@ public class SyncProviderExceptionTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void testConflictedValueByName() throws SQLException {
-        assertThrows(SQLException.class, () -> resolver.getConflictValue("foo"));
+        Assertions.assertThrows(SQLException.class, () -> resolver.getConflictValue("foo"));
     }
 
     /*
@@ -244,7 +244,7 @@ public class SyncProviderExceptionTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void testSetResolvedValueByInt() throws SQLException {
-        assertThrows(SQLException.class, () -> resolver.setResolvedValue(1, "foo"));
+        Assertions.assertThrows(SQLException.class, () -> resolver.setResolvedValue(1, "foo"));
     }
 
     /*
@@ -252,6 +252,6 @@ public class SyncProviderExceptionTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void testSetResolvedValueByName() throws SQLException {
-        assertThrows(SQLException.class, () -> resolver.setResolvedValue("foo", "bar"));
+        Assertions.assertThrows(SQLException.class, () -> resolver.setResolvedValue("foo", "bar"));
     }
 }

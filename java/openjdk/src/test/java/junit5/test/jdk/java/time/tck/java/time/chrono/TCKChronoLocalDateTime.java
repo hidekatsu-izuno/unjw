@@ -54,9 +54,9 @@
  */
 package tck.java.time.chrono;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
@@ -85,7 +85,6 @@ import java.time.temporal.ValueRange;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.testng.Assert;
 
 
 
@@ -121,7 +120,7 @@ public class TCKChronoLocalDateTime {
             if (chrono != chrono2) {
                 try {
                     cdt.with(adjuster);
-                    Assert.fail("WithAdjuster should have thrown a ClassCastException, "
+                    Assertions.fail("WithAdjuster should have thrown a ClassCastException, "
                             + "required: " + cdt + ", supplied: " + cdt2);
                 } catch (ClassCastException cce) {
                     // Expected exception; not an error
@@ -129,7 +128,7 @@ public class TCKChronoLocalDateTime {
             } else {
                 // Same chronology,
                 ChronoLocalDateTime<?> result = cdt.with(adjuster);
-                assertEquals(result, cdt2, "WithAdjuster failed to replace date");
+                ValueAssertions.assertValueEquals(result, cdt2, "WithAdjuster failed to replace date");
             }
         }
     }
@@ -146,7 +145,7 @@ public class TCKChronoLocalDateTime {
             if (chrono != chrono2) {
                 try {
                     cdt.plus(adjuster);
-                    Assert.fail("WithAdjuster should have thrown a ClassCastException, "
+                    Assertions.fail("WithAdjuster should have thrown a ClassCastException, "
                             + "required: " + cdt + ", supplied: " + cdt2);
                 } catch (ClassCastException cce) {
                     // Expected exception; not an error
@@ -154,7 +153,7 @@ public class TCKChronoLocalDateTime {
             } else {
                 // Same chronology,
                 ChronoLocalDateTime<?> result = cdt.plus(adjuster);
-                assertEquals(result, cdt2, "WithAdjuster failed to replace date time");
+                ValueAssertions.assertValueEquals(result, cdt2, "WithAdjuster failed to replace date time");
             }
         }
     }
@@ -171,7 +170,7 @@ public class TCKChronoLocalDateTime {
             if (chrono != chrono2) {
                 try {
                     cdt.minus(adjuster);
-                    Assert.fail("WithAdjuster should have thrown a ClassCastException, "
+                    Assertions.fail("WithAdjuster should have thrown a ClassCastException, "
                             + "required: " + cdt + ", supplied: " + cdt2);
                 } catch (ClassCastException cce) {
                     // Expected exception; not an error
@@ -179,7 +178,7 @@ public class TCKChronoLocalDateTime {
             } else {
                 // Same chronology,
                 ChronoLocalDateTime<?> result = cdt.minus(adjuster);
-                assertEquals(result, cdt2, "WithAdjuster failed to replace date");
+                ValueAssertions.assertValueEquals(result, cdt2, "WithAdjuster failed to replace date");
             }
         }
     }
@@ -196,7 +195,7 @@ public class TCKChronoLocalDateTime {
             if (chrono != chrono2) {
                 try {
                     cdt.plus(1, adjuster);
-                    Assert.fail("TemporalUnit.doPlus plus should have thrown a ClassCastException" + cdt
+                    Assertions.fail("TemporalUnit.doPlus plus should have thrown a ClassCastException" + cdt
                             + ", can not be cast to " + cdt2);
                 } catch (ClassCastException cce) {
                     // Expected exception; not an error
@@ -204,7 +203,7 @@ public class TCKChronoLocalDateTime {
             } else {
                 // Same chronology,
                 ChronoLocalDateTime<?> result = cdt.plus(1, adjuster);
-                assertEquals(result, cdt2, "WithAdjuster failed to replace date");
+                ValueAssertions.assertValueEquals(result, cdt2, "WithAdjuster failed to replace date");
             }
         }
     }
@@ -221,7 +220,7 @@ public class TCKChronoLocalDateTime {
             if (chrono != chrono2) {
                 try {
                     cdt.minus(1, adjuster);
-                    Assert.fail("TemporalUnit.doPlus minus should have thrown a ClassCastException" + cdt.getClass()
+                    Assertions.fail("TemporalUnit.doPlus minus should have thrown a ClassCastException" + cdt.getClass()
                             + ", can not be cast to " + cdt2.getClass());
                 } catch (ClassCastException cce) {
                     // Expected exception; not an error
@@ -229,7 +228,7 @@ public class TCKChronoLocalDateTime {
             } else {
                 // Same chronology,
                 ChronoLocalDateTime<?> result = cdt.minus(1, adjuster);
-                assertEquals(result, cdt2, "WithAdjuster failed to replace date");
+                ValueAssertions.assertValueEquals(result, cdt2, "WithAdjuster failed to replace date");
             }
         }
     }
@@ -246,7 +245,7 @@ public class TCKChronoLocalDateTime {
             if (chrono != chrono2) {
                 try {
                     cdt.with(adjuster, 1);
-                    Assert.fail("TemporalField doWith() should have thrown a ClassCastException" + cdt.getClass()
+                    Assertions.fail("TemporalField doWith() should have thrown a ClassCastException" + cdt.getClass()
                             + ", can not be cast to " + cdt2.getClass());
                 } catch (ClassCastException cce) {
                     // Expected exception; not an error
@@ -254,7 +253,7 @@ public class TCKChronoLocalDateTime {
             } else {
                 // Same chronology,
                 ChronoLocalDateTime<?> result = cdt.with(adjuster, 1);
-                assertEquals(result, cdt2, "TemporalField doWith() failed to replace date");
+                ValueAssertions.assertValueEquals(result, cdt2, "TemporalField doWith() failed to replace date");
             }
         }
     }
@@ -303,20 +302,20 @@ public class TCKChronoLocalDateTime {
                     ChronoLocalDateTime<?> b = otherDates.get(j);
                     int cmp = ChronoLocalDateTime.timeLineOrder().compare(a, b);
                     if (i < j) {
-                        assertTrue(cmp < 0, a + " compare " + b);
-                        assertEquals(a.isBefore(b), true, a + " isBefore " + b);
-                        assertEquals(a.isAfter(b), false, a + " isAfter " + b);
-                        assertEquals(a.isEqual(b), false, a + " isEqual " + b);
+                        Assertions.assertTrue(cmp < 0, a + " compare " + b);
+                        ValueAssertions.assertValueEquals(a.isBefore(b), true, a + " isBefore " + b);
+                        ValueAssertions.assertValueEquals(a.isAfter(b), false, a + " isAfter " + b);
+                        ValueAssertions.assertValueEquals(a.isEqual(b), false, a + " isEqual " + b);
                     } else if (i > j) {
-                        assertTrue(cmp > 0, a + " compare " + b);
-                        assertEquals(a.isBefore(b), false, a + " isBefore " + b);
-                        assertEquals(a.isAfter(b), true, a + " isAfter " + b);
-                        assertEquals(a.isEqual(b), false, a + " isEqual " + b);
+                        Assertions.assertTrue(cmp > 0, a + " compare " + b);
+                        ValueAssertions.assertValueEquals(a.isBefore(b), false, a + " isBefore " + b);
+                        ValueAssertions.assertValueEquals(a.isAfter(b), true, a + " isAfter " + b);
+                        ValueAssertions.assertValueEquals(a.isEqual(b), false, a + " isEqual " + b);
                     } else {
-                        assertTrue(cmp == 0, a + " compare " + b);
-                        assertEquals(a.isBefore(b), false, a + " isBefore " + b);
-                        assertEquals(a.isAfter(b), false, a + " isAfter " + b);
-                        assertEquals(a.isEqual(b), true, a + " isEqual " + b);
+                        Assertions.assertTrue(cmp == 0, a + " compare " + b);
+                        ValueAssertions.assertValueEquals(a.isBefore(b), false, a + " isBefore " + b);
+                        ValueAssertions.assertValueEquals(a.isAfter(b), false, a + " isAfter " + b);
+                        ValueAssertions.assertValueEquals(a.isEqual(b), true, a + " isEqual " + b);
                     }
                 }
             }
@@ -330,28 +329,28 @@ public class TCKChronoLocalDateTime {
         LocalDateTime refDateTime = LocalDateTime.of(2013, 1, 1, 12, 30);
         ChronoLocalDateTime<?> dateTime = chrono.localDateTime(refDateTime);
         ChronoLocalDateTime<?> test1 = ChronoLocalDateTime.from(dateTime);
-        assertEquals(test1, dateTime);
+        ValueAssertions.assertValueEquals(test1, dateTime);
         ChronoLocalDateTime<?> test2 = ChronoLocalDateTime.from(dateTime.atZone(ZoneOffset.UTC));
-        assertEquals(test2, dateTime);
+        ValueAssertions.assertValueEquals(test2, dateTime);
     }
 
     @org.junit.jupiter.api.Test
     public void test_from_TemporalAccessor_dateOnly() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ChronoLocalDateTime.from(LocalDate.of(2013, 1, 1));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_from_TemporalAccessor_timeOnly() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             ChronoLocalDateTime.from(LocalTime.of(12, 30));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_from_TemporalAccessor_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             ChronoLocalDateTime.from(null);
         });
     }
@@ -361,7 +360,7 @@ public class TCKChronoLocalDateTime {
     @org.junit.jupiter.params.provider.MethodSource("data_of_calendars")
     public void test_getChronology(Chronology chrono) {
         ChronoLocalDateTime<?> test = chrono.localDateTime(LocalDateTime.of(2010, 6, 30, 11, 30));
-        assertEquals(test.getChronology(), chrono);
+        ValueAssertions.assertValueEquals(test.getChronology(), chrono);
     }
 
     //-----------------------------------------------------------------------

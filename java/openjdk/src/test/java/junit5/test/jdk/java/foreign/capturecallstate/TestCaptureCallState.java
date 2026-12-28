@@ -31,6 +31,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -48,7 +50,6 @@ import static java.lang.foreign.MemoryLayout.PathElement.groupElement;
 import static java.lang.foreign.ValueLayout.JAVA_DOUBLE;
 import static java.lang.foreign.ValueLayout.JAVA_INT;
 import static java.lang.foreign.ValueLayout.JAVA_LONG;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestCaptureCallState extends NativeTestHelper {
@@ -65,12 +66,12 @@ public class TestCaptureCallState extends NativeTestHelper {
     // Basic sanity tests around Java API contracts
     @org.junit.jupiter.api.Test
     public void testApiContracts() {
-        assertThrows(IllegalArgumentException.class, () -> Linker.Option.captureCallState("Does not exist"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> Linker.Option.captureCallState("Does not exist"));
         var duplicateOpt = Linker.Option.captureCallState("errno", "errno"); // duplicates
         var noDuplicateOpt = Linker.Option.captureCallState("errno");
-        assertEquals(duplicateOpt, noDuplicateOpt, "auto deduplication");
+        ValueAssertions.assertValueEquals(duplicateOpt, noDuplicateOpt, "auto deduplication");
         var display = duplicateOpt.toString();
-        assertTrue(display.contains("errno"), "toString should contain state name 'errno': " + display);
+        Assertions.assertTrue(display.contains("errno"), "toString should contain state name 'errno': " + display);
     }
 
     private record SaveValuesCase(String nativeTarget, FunctionDescriptor nativeDesc, String threadLocalName,
@@ -99,7 +100,7 @@ public class TestCaptureCallState extends NativeTestHelper {
                 : handle.invoke(saveSeg, testValue);
             testCase.resultCheck().accept(result);
             int savedErrno = (int) errnoHandle.get(saveSeg, 0L);
-            assertEquals(savedErrno, testValue);
+            ValueAssertions.assertValueEquals(savedErrno, testValue);
         }
     }
 
@@ -119,8 +120,8 @@ public class TestCaptureCallState extends NativeTestHelper {
             int testValue = 42;
             handle.invoke(captureSegment, testValue); // should throw
         } catch (Throwable t) {
-            assertTrue(expectedExceptionType.isInstance(t));
-            assertTrue(t.getMessage().matches(expectedExceptionMessage));
+            Assertions.assertTrue(expectedExceptionType.isInstance(t));
+            Assertions.assertTrue(t.getMessage().matches(expectedExceptionMessage));
         }
     }
 
@@ -132,9 +133,9 @@ public class TestCaptureCallState extends NativeTestHelper {
             cases.add(new SaveValuesCase("set_errno_V", FunctionDescriptor.ofVoid(JAVA_INT),
                     "errno", o -> {}, critical));
             cases.add(new SaveValuesCase("set_errno_I", FunctionDescriptor.of(JAVA_INT, JAVA_INT),
-                    "errno", o -> assertEquals((int) o, 42), critical));
+                    "errno", o -> ValueAssertions.assertValueEquals((int) o, 42), critical));
             cases.add(new SaveValuesCase("set_errno_D", FunctionDescriptor.of(JAVA_DOUBLE, JAVA_INT),
-                    "errno", o -> assertEquals((double) o, 42.0), critical));
+                    "errno", o -> ValueAssertions.assertValueEquals((double) o, 42.0), critical));
 
             cases.add(structCase("SL", Map.of(JAVA_LONG.withName("x"), 42L), critical));
             cases.add(structCase("SLL", Map.of(JAVA_LONG.withName("x"), 42L,
@@ -168,7 +169,7 @@ public class TestCaptureCallState extends NativeTestHelper {
             MemoryLayout fieldLayout = field.getKey();
             VarHandle fieldHandle = layout.varHandle(MemoryLayout.PathElement.groupElement(fieldLayout.name().get()));
             Object value = field.getValue();
-            check = check.andThen(o -> assertEquals(fieldHandle.get(o, 0L), value));
+            check = check.andThen(o -> ValueAssertions.assertValueEquals(fieldHandle.get(o, 0L), value));
         }
 
         return new SaveValuesCase("set_errno_" + name, FunctionDescriptor.of(layout, JAVA_INT),

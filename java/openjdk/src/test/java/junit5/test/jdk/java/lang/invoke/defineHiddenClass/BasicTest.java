@@ -34,6 +34,7 @@
  * @run testng/othervm BasicTest
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.io.File;
 import java.io.IOException;
 import java.lang.classfile.ClassFile;
@@ -61,7 +62,6 @@ import static java.lang.constant.ConstantDescs.CD_Enum;
 import static java.lang.constant.ConstantDescs.CD_Object;
 import static java.lang.invoke.MethodHandles.lookup;
 import static java.lang.invoke.MethodHandles.Lookup.ClassOption.*;
-import static org.testng.Assert.*;
 
 interface HiddenTest {
     void test();
@@ -113,16 +113,16 @@ public class BasicTest {
         // sanity check
         Class<?> c = t.getClass();
         Class<?>[] intfs = c.getInterfaces();
-        assertTrue(c.isHidden());
-        assertFalse(c.isPrimitive());
-        assertTrue(intfs.length == 1);
-        assertTrue(intfs[0] == HiddenTest.class);
-        assertTrue(c.getCanonicalName() == null);
+        Assertions.assertTrue(c.isHidden());
+        Assertions.assertFalse(c.isPrimitive());
+        Assertions.assertTrue(intfs.length == 1);
+        Assertions.assertTrue(intfs[0] == HiddenTest.class);
+        Assertions.assertTrue(c.getCanonicalName() == null);
 
         String hcName = "HiddenClass";
         String hcSuffix = "0x[0-9a-f]+";
-        assertTrue(c.getName().matches(hcName + "/" + hcSuffix));
-        assertTrue(c.descriptorString().matches("L" + hcName + "." + hcSuffix + ";"), c.descriptorString());
+        Assertions.assertTrue(c.getName().matches(hcName + "/" + hcSuffix));
+        Assertions.assertTrue(c.descriptorString().matches("L" + hcName + "." + hcSuffix + ";"), c.descriptorString());
 
         // test array of hidden class
         testHiddenArray(c);
@@ -135,34 +135,34 @@ public class BasicTest {
     // primitive class is not a hidden class
     @org.junit.jupiter.api.Test
     public void primitiveClass() {
-        assertFalse(int.class.isHidden());
-        assertFalse(String.class.isHidden());
+        Assertions.assertFalse(int.class.isHidden());
+        Assertions.assertFalse(String.class.isHidden());
     }
 
     private void testHiddenArray(Class<?> type) throws Exception {
         // array of hidden class
         Object array = Array.newInstance(type, 2);
         Class<?> arrayType = array.getClass();
-        assertTrue(arrayType.isArray());
-        assertTrue(Array.getLength(array) == 2);
-        assertFalse(arrayType.isHidden());
+        Assertions.assertTrue(arrayType.isArray());
+        Assertions.assertTrue(Array.getLength(array) == 2);
+        Assertions.assertFalse(arrayType.isHidden());
 
         String hcName = "HiddenClass";
         String hcSuffix = "0x[0-9a-f]+";
-        assertTrue(arrayType.getName().matches("\\[" + "L" + hcName + "/" + hcSuffix + ";"));
-        assertTrue(arrayType.descriptorString().matches("\\[" + "L" + hcName + "." + hcSuffix + ";"));
+        Assertions.assertTrue(arrayType.getName().matches("\\[" + "L" + hcName + "/" + hcSuffix + ";"));
+        Assertions.assertTrue(arrayType.descriptorString().matches("\\[" + "L" + hcName + "." + hcSuffix + ";"));
 
-        assertTrue(arrayType.getComponentType().isHidden());
-        assertTrue(arrayType.getComponentType() == type);
+        Assertions.assertTrue(arrayType.getComponentType().isHidden());
+        Assertions.assertTrue(arrayType.getComponentType() == type);
         Object t = type.newInstance();
         Array.set(array, 0, t);
         Object o = Array.get(array, 0);
-        assertTrue(o == t);
+        Assertions.assertTrue(o == t);
     }
 
     private void checkSetAccessible(Class<?> c, String name, Class<?>... ptypes) throws Exception {
         Method m = c.getDeclaredMethod(name, ptypes);
-        assertTrue(m.trySetAccessible());
+        Assertions.assertTrue(m.trySetAccessible());
         m.setAccessible(true);
     }
 
@@ -206,16 +206,16 @@ public class BasicTest {
         Class<?> member = lookup2.lookupClass();
 
         // test nest membership and reflection API
-        assertTrue(host.isNestmateOf(member));
-        assertTrue(host.getNestHost() == host);
+        Assertions.assertTrue(host.isNestmateOf(member));
+        Assertions.assertTrue(host.getNestHost() == host);
         // getNestHost and getNestMembers return the same value when calling
         // on a nest member and the nest host
-        assertTrue(member.getNestHost() == host.getNestHost());
-        assertTrue(Arrays.equals(member.getNestMembers(), host.getNestMembers()));
+        Assertions.assertTrue(member.getNestHost() == host.getNestHost());
+        Assertions.assertTrue(Arrays.equals(member.getNestMembers(), host.getNestMembers()));
         // getNestMembers includes the nest host that can be a hidden class but
         // only includes static nest members
-        assertTrue(host.getNestMembers().length == 1);
-        assertTrue(host.getNestMembers()[0] == host);
+        Assertions.assertTrue(host.getNestMembers().length == 1);
+        Assertions.assertTrue(host.getNestMembers()[0] == host);
     }
 
     
@@ -254,9 +254,9 @@ public class BasicTest {
             hc = lookup().defineHiddenClass(bytes, false).lookupClass();
             host = hc;
         }
-        assertTrue(hc.getNestHost() == host);
-        assertTrue(hc.getNestMembers().length == 1);
-        assertTrue(hc.getNestMembers()[0] == host);
+        Assertions.assertTrue(hc.getNestHost() == host);
+        Assertions.assertTrue(hc.getNestMembers().length == 1);
+        Assertions.assertTrue(hc.getNestMembers()[0] == host);
     }
 
     
@@ -286,44 +286,44 @@ public class BasicTest {
         Class<?> hc = lookup().defineHiddenClass(bytes, false).lookupClass();
         switch (accessFlags) {
             case ACC_SYNTHETIC:
-                assertTrue(hc.isSynthetic());
-                assertFalse(hc.isEnum());
-                assertFalse(hc.isAnnotation());
-                assertFalse(hc.isInterface());
+                Assertions.assertTrue(hc.isSynthetic());
+                Assertions.assertFalse(hc.isEnum());
+                Assertions.assertFalse(hc.isAnnotation());
+                Assertions.assertFalse(hc.isInterface());
                 break;
             case ACC_ENUM:
-                assertFalse(hc.isSynthetic());
-                assertTrue(hc.isEnum());
-                assertFalse(hc.isAnnotation());
-                assertFalse(hc.isInterface());
+                Assertions.assertFalse(hc.isSynthetic());
+                Assertions.assertTrue(hc.isEnum());
+                Assertions.assertFalse(hc.isAnnotation());
+                Assertions.assertFalse(hc.isInterface());
                 break;
             case ACC_ABSTRACT:
-                assertFalse(hc.isSynthetic());
-                assertFalse(hc.isEnum());
-                assertFalse(hc.isAnnotation());
-                assertFalse(hc.isInterface());
+                Assertions.assertFalse(hc.isSynthetic());
+                Assertions.assertFalse(hc.isEnum());
+                Assertions.assertFalse(hc.isAnnotation());
+                Assertions.assertFalse(hc.isInterface());
                 break;
             case ACC_ABSTRACT|ACC_INTERFACE:
-                assertFalse(hc.isSynthetic());
-                assertFalse(hc.isEnum());
-                assertFalse(hc.isAnnotation());
-                assertTrue(hc.isInterface());
+                Assertions.assertFalse(hc.isSynthetic());
+                Assertions.assertFalse(hc.isEnum());
+                Assertions.assertFalse(hc.isAnnotation());
+                Assertions.assertTrue(hc.isInterface());
                 break;
             case ACC_ANNOTATION|ACC_ABSTRACT|ACC_INTERFACE:
-                assertFalse(hc.isSynthetic());
-                assertFalse(hc.isEnum());
-                assertTrue(hc.isAnnotation());
-                assertTrue(hc.isInterface());
+                Assertions.assertFalse(hc.isSynthetic());
+                Assertions.assertFalse(hc.isEnum());
+                Assertions.assertTrue(hc.isAnnotation());
+                Assertions.assertTrue(hc.isInterface());
                 break;
             default:
                 throw new IllegalArgumentException("unexpected access flag: " + accessFlags);
         }
-        assertTrue(hc.isHidden());
-        assertTrue(hc.getModifiers() == (ACC_PUBLIC|accessFlags));
-        assertFalse(hc.isLocalClass());
-        assertFalse(hc.isMemberClass());
-        assertFalse(hc.isAnonymousClass());
-        assertFalse(hc.isArray());
+        Assertions.assertTrue(hc.isHidden());
+        Assertions.assertTrue(hc.getModifiers() == (ACC_PUBLIC|accessFlags));
+        Assertions.assertFalse(hc.isLocalClass());
+        Assertions.assertFalse(hc.isMemberClass());
+        Assertions.assertFalse(hc.isAnonymousClass());
+        Assertions.assertFalse(hc.isArray());
     }
 
     // These class files can't be defined as hidden classes
@@ -348,7 +348,7 @@ public class BasicTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("cantBeHiddenClasses")
     public void failToDeriveAsHiddenClass(String name) throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(NoClassDefFoundError.class, () -> {
+        Assertions.assertThrows(NoClassDefFoundError.class, () -> {
             byte[] bytes = Files.readAllBytes(CLASSES_DIR.resolve(name + ".class"));
             Class<?> hc = lookup().defineHiddenClass(bytes, false).lookupClass();
         });
@@ -367,8 +367,8 @@ public class BasicTest {
 
         Class<?> c = t.getClass();
         Class<?>[] intfs = c.getInterfaces();
-        assertTrue(intfs.length == 1);
-        assertTrue(intfs[0] == HiddenTest.class);
+        Assertions.assertTrue(intfs.length == 1);
+        Assertions.assertTrue(intfs[0] == HiddenTest.class);
 
         try {
             // this would cause loading of class HiddenCantReflect and NCDFE due
@@ -384,7 +384,7 @@ public class BasicTest {
 
     @org.junit.jupiter.api.Test
     public void cantDefineModule() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Path src = Paths.get("module-info.java");
             Path dir = CLASSES_DIR.resolve("m");
             Files.write(src, List.of("module m {}"), StandardCharsets.UTF_8);
@@ -397,7 +397,7 @@ public class BasicTest {
 
     @org.junit.jupiter.api.Test
     public void cantDefineClassInAnotherPackage() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> {
+        Assertions.assertThrows(IllegalArgumentException.class, () -> {
             Path src = Paths.get("ClassInAnotherPackage.java");
             Files.write(src, List.of("package p;", "public class ClassInAnotherPackage {}"), StandardCharsets.UTF_8);
             compileSources(src, CLASSES_DIR);
@@ -409,7 +409,7 @@ public class BasicTest {
 
     @org.junit.jupiter.api.Test
     public void lessPrivilegedLookup() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(IllegalAccessException.class, () -> {
+        Assertions.assertThrows(IllegalAccessException.class, () -> {
             Lookup lookup = lookup().dropLookupMode(Lookup.PRIVATE);
             lookup.defineHiddenClass(hiddenClassBytes, false);
         });
@@ -417,7 +417,7 @@ public class BasicTest {
 
     @org.junit.jupiter.api.Test
     public void badClassFileVersion() throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedClassVersionError.class, () -> {
+        Assertions.assertThrows(UnsupportedClassVersionError.class, () -> {
             Path dir = Paths.get(System.getProperty("test.classes", "."));
             byte[] bytes = Files.readAllBytes(dir.resolve("BadClassFileVersion.class"));
             lookup().defineHiddenClass(bytes, false);
@@ -441,7 +441,7 @@ public class BasicTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("malformedClassFiles")
     public void badClassFile(byte[] bytes) throws Throwable {
-        org.junit.jupiter.api.Assertions.assertThrows(ClassFormatError.class, () -> {
+        Assertions.assertThrows(ClassFormatError.class, () -> {
             lookup().defineHiddenClass(bytes, false);
         });
     }
@@ -478,33 +478,33 @@ public class BasicTest {
         byte[] bytes = Files.readAllBytes(CLASSES_DIR.resolve("Outer.class"));
         Class<?> hc = lookup().defineHiddenClass(bytes, false).lookupClass();
         assertHiddenClass(hc);
-        assertTrue(hc.getNestHost() == hc);
+        Assertions.assertTrue(hc.getNestHost() == hc);
         Class<?>[] members = hc.getNestMembers();
-        assertTrue(members.length == 1 && members[0] == hc);
+        Assertions.assertTrue(members.length == 1 && members[0] == hc);
     }
 
     // a hidden class with bad InnerClasses or EnclosingMethod attribute
     private void hiddenClassWithBadAttribute(Class<?> hc, String badDeclaringClassName) {
-        assertTrue(hc.isHidden());
-        assertTrue(hc.getCanonicalName() == null);
-        assertTrue(hc.getName().contains("/"));
+        Assertions.assertTrue(hc.isHidden());
+        Assertions.assertTrue(hc.getCanonicalName() == null);
+        Assertions.assertTrue(hc.getName().contains("/"));
 
         if (badDeclaringClassName == null) {
             // the following reflection API assumes a good name in InnerClasses
             // or EnclosingMethod attribute can successfully be resolved.
-            assertTrue(hc.getSimpleName().length() > 0);
-            assertFalse(hc.isAnonymousClass());
-            assertFalse(hc.isLocalClass());
-            assertFalse(hc.isMemberClass());
+            Assertions.assertTrue(hc.getSimpleName().length() > 0);
+            Assertions.assertFalse(hc.isAnonymousClass());
+            Assertions.assertFalse(hc.isLocalClass());
+            Assertions.assertFalse(hc.isMemberClass());
         } else {
             declaringClassNotFound(hc, badDeclaringClassName);
         }
 
         // validation of nest membership
-        assertTrue(hc.getNestHost() == hc);
+        Assertions.assertTrue(hc.getNestHost() == hc);
         // validate the static nest membership
         Class<?>[] members = hc.getNestMembers();
-        assertTrue(members.length == 1 && members[0] == hc);
+        Assertions.assertTrue(members.length == 1 && members[0] == hc);
     }
 
     // Class::getSimpleName, Class::isMemberClass
@@ -512,7 +512,7 @@ public class BasicTest {
         try {
             // fail to find declaring/enclosing class
             c.isMemberClass();
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NoClassDefFoundError e) {
             if (!e.getMessage().equals(cn)) {
                 throw e;
@@ -521,7 +521,7 @@ public class BasicTest {
         try {
             // fail to find declaring/enclosing class
             c.getSimpleName();
-            assertTrue(false);
+            Assertions.assertTrue(false);
         } catch (NoClassDefFoundError e) {
             if (!e.getMessage().equals(cn)) {
                 throw e;
@@ -530,19 +530,19 @@ public class BasicTest {
     }
 
     private static void singletonNest(Class<?> hc) {
-        assertTrue(hc.getNestHost() == hc);
-        assertTrue(hc.getNestMembers().length == 1);
-        assertTrue(hc.getNestMembers()[0] == hc);
+        Assertions.assertTrue(hc.getNestHost() == hc);
+        Assertions.assertTrue(hc.getNestMembers().length == 1);
+        Assertions.assertTrue(hc.getNestMembers()[0] == hc);
     }
 
     private static void assertHiddenClass(Class<?> hc) {
-        assertTrue(hc.isHidden());
-        assertTrue(hc.getCanonicalName() == null);
-        assertTrue(hc.getName().contains("/"));
-        assertFalse(hc.isAnonymousClass());
-        assertFalse(hc.isLocalClass());
-        assertFalse(hc.isMemberClass());
-        assertFalse(hc.getSimpleName().isEmpty()); // sanity check
+        Assertions.assertTrue(hc.isHidden());
+        Assertions.assertTrue(hc.getCanonicalName() == null);
+        Assertions.assertTrue(hc.getName().contains("/"));
+        Assertions.assertFalse(hc.isAnonymousClass());
+        Assertions.assertFalse(hc.isLocalClass());
+        Assertions.assertFalse(hc.isMemberClass());
+        Assertions.assertFalse(hc.getSimpleName().isEmpty()); // sanity check
     }
 
     private static byte[] classBytes(String classname, int accessFlags) {

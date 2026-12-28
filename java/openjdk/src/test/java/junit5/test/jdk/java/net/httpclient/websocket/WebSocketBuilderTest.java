@@ -32,6 +32,7 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -42,7 +43,6 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import static org.testng.Assert.assertThrows;
 
 /*
  * In some places in this test a new String is created out of a string literal.
@@ -58,43 +58,43 @@ public final class WebSocketBuilderTest {
     public void nullArguments() {
         HttpClient c = HttpClient.newHttpClient();
 
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                      () -> c.newWebSocketBuilder()
                              .buildAsync(null, listener()));
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                      () -> c.newWebSocketBuilder()
                              .buildAsync(VALID_URI, null));
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                      () -> c.newWebSocketBuilder()
                              .buildAsync(null, null));
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                      () -> c.newWebSocketBuilder()
                              .header(null, "value"));
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                      () -> c.newWebSocketBuilder()
                              .header("name", null));
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                      () -> c.newWebSocketBuilder()
                              .header(null, null));
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                      () -> c.newWebSocketBuilder()
                              .subprotocols(null));
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                      () -> c.newWebSocketBuilder()
                              .subprotocols(null, "sub2.example.com"));
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                      () -> c.newWebSocketBuilder()
                              .subprotocols("sub1.example.com", (String) null));
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                      () -> c.newWebSocketBuilder()
                              .subprotocols("sub1.example.com", (String[]) null));
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                      () -> c.newWebSocketBuilder()
                              .subprotocols("sub1.example.com", "sub2.example.com", null));
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                      () -> c.newWebSocketBuilder()
                              .subprotocols("sub1.example.com", null, "sub3.example.com"));
-        assertThrows(NullPointerException.class,
+        Assertions.assertThrows(NullPointerException.class,
                      () -> c.newWebSocketBuilder()
                              .connectTimeout(null));
     }

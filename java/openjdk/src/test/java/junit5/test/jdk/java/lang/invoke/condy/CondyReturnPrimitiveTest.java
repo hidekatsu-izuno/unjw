@@ -29,8 +29,8 @@
  * @run testng/othervm -XX:+UnlockDiagnosticVMOptions -XX:UseBootstrapCallInfo=3 CondyReturnPrimitiveTest
  */
 
+import openjdk.ValueAssertions;
 import java.lang.classfile.ClassFile;
-import org.testng.Assert;
 
 
 
@@ -294,7 +294,7 @@ public class CondyReturnPrimitiveTest {
         // Ensure when run a second time that the bootstrap method is not
         // invoked and the constants are cached
         testConstants();
-        Assert.assertEquals(callCount.get(), expectedCallCount);
+        ValueAssertions.assertValueEquals(callCount.get(), expectedCallCount);
     }
 
     @org.junit.jupiter.api.Test
@@ -324,6 +324,6 @@ public class CondyReturnPrimitiveTest {
 
     void testConstant(String name, Object expected) throws Exception {
         Method m = gc.getDeclaredMethod(name);
-        Assert.assertEquals(m.invoke(null), expected);
+        ValueAssertions.assertValueEquals(m.invoke(null), expected);
     }
 }

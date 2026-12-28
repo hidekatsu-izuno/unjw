@@ -59,15 +59,12 @@
  */
 package tck.java.time.temporal;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.DayOfWeek.MONDAY;
 import static java.time.DayOfWeek.TUESDAY;
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertSame;
-import static org.testng.Assert.assertTrue;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -91,12 +88,12 @@ public class TCKTemporalAdjusters {
     @org.junit.jupiter.api.Test
     public void factory_ofDateAdjuster() {
         TemporalAdjuster test = TemporalAdjusters.ofDateAdjuster(date -> date.plusDays(2));
-        assertEquals(LocalDate.of(2012, 6, 30).with(test), LocalDate.of(2012, 7, 2));
+        ValueAssertions.assertValueEquals(LocalDate.of(2012, 6, 30).with(test), LocalDate.of(2012, 7, 2));
     }
 
     @org.junit.jupiter.api.Test
     public void factory_ofDateAdjuster_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TemporalAdjusters.ofDateAdjuster(null);
         });
     }
@@ -107,7 +104,7 @@ public class TCKTemporalAdjusters {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_firstDayOfMonth() {
-        assertNotNull(TemporalAdjusters.firstDayOfMonth());
+        Assertions.assertNotNull(TemporalAdjusters.firstDayOfMonth());
     }
 
     @org.junit.jupiter.api.Test
@@ -116,9 +113,9 @@ public class TCKTemporalAdjusters {
             for (int i = 1; i <= month.length(false); i++) {
                 LocalDate date = date(2007, month, i);
                 LocalDate test = (LocalDate) TemporalAdjusters.firstDayOfMonth().adjustInto(date);
-                assertEquals(test.getYear(), 2007);
-                assertEquals(test.getMonth(), month);
-                assertEquals(test.getDayOfMonth(), 1);
+                ValueAssertions.assertValueEquals(test.getYear(), 2007);
+                ValueAssertions.assertValueEquals(test.getMonth(), month);
+                ValueAssertions.assertValueEquals(test.getDayOfMonth(), 1);
             }
         }
     }
@@ -129,9 +126,9 @@ public class TCKTemporalAdjusters {
             for (int i = 1; i <= month.length(true); i++) {
                 LocalDate date = date(2008, month, i);
                 LocalDate test = (LocalDate) TemporalAdjusters.firstDayOfMonth().adjustInto(date);
-                assertEquals(test.getYear(), 2008);
-                assertEquals(test.getMonth(), month);
-                assertEquals(test.getDayOfMonth(), 1);
+                ValueAssertions.assertValueEquals(test.getYear(), 2008);
+                ValueAssertions.assertValueEquals(test.getMonth(), month);
+                ValueAssertions.assertValueEquals(test.getDayOfMonth(), 1);
             }
         }
     }
@@ -141,7 +138,7 @@ public class TCKTemporalAdjusters {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_lastDayOfMonth() {
-        assertNotNull(TemporalAdjusters.lastDayOfMonth());
+        Assertions.assertNotNull(TemporalAdjusters.lastDayOfMonth());
     }
 
     @org.junit.jupiter.api.Test
@@ -150,9 +147,9 @@ public class TCKTemporalAdjusters {
             for (int i = 1; i <= month.length(false); i++) {
                 LocalDate date = date(2007, month, i);
                 LocalDate test = (LocalDate) TemporalAdjusters.lastDayOfMonth().adjustInto(date);
-                assertEquals(test.getYear(), 2007);
-                assertEquals(test.getMonth(), month);
-                assertEquals(test.getDayOfMonth(), month.length(false));
+                ValueAssertions.assertValueEquals(test.getYear(), 2007);
+                ValueAssertions.assertValueEquals(test.getMonth(), month);
+                ValueAssertions.assertValueEquals(test.getDayOfMonth(), month.length(false));
             }
         }
     }
@@ -163,9 +160,9 @@ public class TCKTemporalAdjusters {
             for (int i = 1; i <= month.length(true); i++) {
                 LocalDate date = date(2008, month, i);
                 LocalDate test = (LocalDate) TemporalAdjusters.lastDayOfMonth().adjustInto(date);
-                assertEquals(test.getYear(), 2008);
-                assertEquals(test.getMonth(), month);
-                assertEquals(test.getDayOfMonth(), month.length(true));
+                ValueAssertions.assertValueEquals(test.getYear(), 2008);
+                ValueAssertions.assertValueEquals(test.getMonth(), month);
+                ValueAssertions.assertValueEquals(test.getDayOfMonth(), month.length(true));
             }
         }
     }
@@ -175,7 +172,7 @@ public class TCKTemporalAdjusters {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_firstDayOfNextMonth() {
-        assertNotNull(TemporalAdjusters.firstDayOfNextMonth());
+        Assertions.assertNotNull(TemporalAdjusters.firstDayOfNextMonth());
     }
 
     @org.junit.jupiter.api.Test
@@ -184,9 +181,9 @@ public class TCKTemporalAdjusters {
             for (int i = 1; i <= month.length(false); i++) {
                 LocalDate date = date(2007, month, i);
                 LocalDate test = (LocalDate) TemporalAdjusters.firstDayOfNextMonth().adjustInto(date);
-                assertEquals(test.getYear(), month == DECEMBER ? 2008 : 2007);
-                assertEquals(test.getMonth(), month.plus(1));
-                assertEquals(test.getDayOfMonth(), 1);
+                ValueAssertions.assertValueEquals(test.getYear(), month == DECEMBER ? 2008 : 2007);
+                ValueAssertions.assertValueEquals(test.getMonth(), month.plus(1));
+                ValueAssertions.assertValueEquals(test.getDayOfMonth(), 1);
             }
         }
     }
@@ -197,9 +194,9 @@ public class TCKTemporalAdjusters {
             for (int i = 1; i <= month.length(true); i++) {
                 LocalDate date = date(2008, month, i);
                 LocalDate test = (LocalDate) TemporalAdjusters.firstDayOfNextMonth().adjustInto(date);
-                assertEquals(test.getYear(), month == DECEMBER ? 2009 : 2008);
-                assertEquals(test.getMonth(), month.plus(1));
-                assertEquals(test.getDayOfMonth(), 1);
+                ValueAssertions.assertValueEquals(test.getYear(), month == DECEMBER ? 2009 : 2008);
+                ValueAssertions.assertValueEquals(test.getMonth(), month.plus(1));
+                ValueAssertions.assertValueEquals(test.getDayOfMonth(), 1);
             }
         }
     }
@@ -209,7 +206,7 @@ public class TCKTemporalAdjusters {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_firstDayOfYear() {
-        assertNotNull(TemporalAdjusters.firstDayOfYear());
+        Assertions.assertNotNull(TemporalAdjusters.firstDayOfYear());
     }
 
     @org.junit.jupiter.api.Test
@@ -218,9 +215,9 @@ public class TCKTemporalAdjusters {
             for (int i = 1; i <= month.length(false); i++) {
                 LocalDate date = date(2007, month, i);
                 LocalDate test = (LocalDate) TemporalAdjusters.firstDayOfYear().adjustInto(date);
-                assertEquals(test.getYear(), 2007);
-                assertEquals(test.getMonth(), Month.JANUARY);
-                assertEquals(test.getDayOfMonth(), 1);
+                ValueAssertions.assertValueEquals(test.getYear(), 2007);
+                ValueAssertions.assertValueEquals(test.getMonth(), Month.JANUARY);
+                ValueAssertions.assertValueEquals(test.getDayOfMonth(), 1);
             }
         }
     }
@@ -231,9 +228,9 @@ public class TCKTemporalAdjusters {
             for (int i = 1; i <= month.length(true); i++) {
                 LocalDate date = date(2008, month, i);
                 LocalDate test = (LocalDate) TemporalAdjusters.firstDayOfYear().adjustInto(date);
-                assertEquals(test.getYear(), 2008);
-                assertEquals(test.getMonth(), Month.JANUARY);
-                assertEquals(test.getDayOfMonth(), 1);
+                ValueAssertions.assertValueEquals(test.getYear(), 2008);
+                ValueAssertions.assertValueEquals(test.getMonth(), Month.JANUARY);
+                ValueAssertions.assertValueEquals(test.getDayOfMonth(), 1);
             }
         }
     }
@@ -243,7 +240,7 @@ public class TCKTemporalAdjusters {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_lastDayOfYear() {
-        assertNotNull(TemporalAdjusters.lastDayOfYear());
+        Assertions.assertNotNull(TemporalAdjusters.lastDayOfYear());
     }
 
     @org.junit.jupiter.api.Test
@@ -252,9 +249,9 @@ public class TCKTemporalAdjusters {
             for (int i = 1; i <= month.length(false); i++) {
                 LocalDate date = date(2007, month, i);
                 LocalDate test = (LocalDate) TemporalAdjusters.lastDayOfYear().adjustInto(date);
-                assertEquals(test.getYear(), 2007);
-                assertEquals(test.getMonth(), Month.DECEMBER);
-                assertEquals(test.getDayOfMonth(), 31);
+                ValueAssertions.assertValueEquals(test.getYear(), 2007);
+                ValueAssertions.assertValueEquals(test.getMonth(), Month.DECEMBER);
+                ValueAssertions.assertValueEquals(test.getDayOfMonth(), 31);
             }
         }
     }
@@ -265,9 +262,9 @@ public class TCKTemporalAdjusters {
             for (int i = 1; i <= month.length(true); i++) {
                 LocalDate date = date(2008, month, i);
                 LocalDate test = (LocalDate) TemporalAdjusters.lastDayOfYear().adjustInto(date);
-                assertEquals(test.getYear(), 2008);
-                assertEquals(test.getMonth(), Month.DECEMBER);
-                assertEquals(test.getDayOfMonth(), 31);
+                ValueAssertions.assertValueEquals(test.getYear(), 2008);
+                ValueAssertions.assertValueEquals(test.getMonth(), Month.DECEMBER);
+                ValueAssertions.assertValueEquals(test.getDayOfMonth(), 31);
             }
         }
     }
@@ -277,7 +274,7 @@ public class TCKTemporalAdjusters {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_firstDayOfNextYear() {
-        assertNotNull(TemporalAdjusters.firstDayOfNextYear());
+        Assertions.assertNotNull(TemporalAdjusters.firstDayOfNextYear());
     }
 
     @org.junit.jupiter.api.Test
@@ -286,9 +283,9 @@ public class TCKTemporalAdjusters {
             for (int i = 1; i <= month.length(false); i++) {
                 LocalDate date = date(2007, month, i);
                 LocalDate test = (LocalDate) TemporalAdjusters.firstDayOfNextYear().adjustInto(date);
-                assertEquals(test.getYear(), 2008);
-                assertEquals(test.getMonth(), JANUARY);
-                assertEquals(test.getDayOfMonth(), 1);
+                ValueAssertions.assertValueEquals(test.getYear(), 2008);
+                ValueAssertions.assertValueEquals(test.getMonth(), JANUARY);
+                ValueAssertions.assertValueEquals(test.getDayOfMonth(), 1);
             }
         }
     }
@@ -299,9 +296,9 @@ public class TCKTemporalAdjusters {
             for (int i = 1; i <= month.length(true); i++) {
                 LocalDate date = date(2008, month, i);
                 LocalDate test = (LocalDate) TemporalAdjusters.firstDayOfNextYear().adjustInto(date);
-                assertEquals(test.getYear(), 2009);
-                assertEquals(test.getMonth(), JANUARY);
-                assertEquals(test.getDayOfMonth(), 1);
+                ValueAssertions.assertValueEquals(test.getYear(), 2009);
+                ValueAssertions.assertValueEquals(test.getMonth(), JANUARY);
+                ValueAssertions.assertValueEquals(test.getDayOfMonth(), 1);
             }
         }
     }
@@ -311,12 +308,12 @@ public class TCKTemporalAdjusters {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_dayOfWeekInMonth() {
-        assertNotNull(TemporalAdjusters.dayOfWeekInMonth(1, MONDAY));
+        Assertions.assertNotNull(TemporalAdjusters.dayOfWeekInMonth(1, MONDAY));
     }
 
     @org.junit.jupiter.api.Test
     public void factory_dayOfWeekInMonth_nullDayOfWeek() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TemporalAdjusters.dayOfWeekInMonth(1, null);
         });
     }
@@ -346,7 +343,7 @@ public class TCKTemporalAdjusters {
             for (int day = 1; day <= Month.of(month).length(false); day++) {
                 LocalDate date = date(year, month, day);
                 LocalDate test = (LocalDate) TemporalAdjusters.dayOfWeekInMonth(ordinal, dow).adjustInto(date);
-                assertEquals(test, expected.plusWeeks(ordinal - 1));
+                ValueAssertions.assertValueEquals(test, expected.plusWeeks(ordinal - 1));
             }
         }
     }
@@ -375,7 +372,7 @@ public class TCKTemporalAdjusters {
         for (int day = 1; day <= Month.of(month).length(false); day++) {
             LocalDate date = date(year, month, day);
             LocalDate test = (LocalDate) TemporalAdjusters.dayOfWeekInMonth(0, dow).adjustInto(date);
-            assertEquals(test, expected);
+            ValueAssertions.assertValueEquals(test, expected);
         }
     }
 
@@ -404,7 +401,7 @@ public class TCKTemporalAdjusters {
             for (int day = 1; day <= Month.of(month).length(false); day++) {
                 LocalDate date = date(year, month, day);
                 LocalDate test = (LocalDate) TemporalAdjusters.dayOfWeekInMonth(-1 - ordinal, dow).adjustInto(date);
-                assertEquals(test, expected.minusWeeks(ordinal));
+                ValueAssertions.assertValueEquals(test, expected.minusWeeks(ordinal));
             }
         }
     }
@@ -414,12 +411,12 @@ public class TCKTemporalAdjusters {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_firstInMonth() {
-        assertNotNull(TemporalAdjusters.firstInMonth(MONDAY));
+        Assertions.assertNotNull(TemporalAdjusters.firstInMonth(MONDAY));
     }
 
     @org.junit.jupiter.api.Test
     public void factory_firstInMonth_nullDayOfWeek() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TemporalAdjusters.firstInMonth(null);
         });
     }
@@ -430,7 +427,7 @@ public class TCKTemporalAdjusters {
         for (int day = 1; day <= Month.of(month).length(false); day++) {
             LocalDate date = date(year, month, day);
             LocalDate test = (LocalDate) TemporalAdjusters.firstInMonth(dow).adjustInto(date);
-            assertEquals(test, expected, "day-of-month=" + day);
+            ValueAssertions.assertValueEquals(test, expected, "day-of-month=" + day);
         }
     }
 
@@ -439,12 +436,12 @@ public class TCKTemporalAdjusters {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_lastInMonth() {
-        assertNotNull(TemporalAdjusters.lastInMonth(MONDAY));
+        Assertions.assertNotNull(TemporalAdjusters.lastInMonth(MONDAY));
     }
 
     @org.junit.jupiter.api.Test
     public void factory_lastInMonth_nullDayOfWeek() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TemporalAdjusters.lastInMonth(null);
         });
     }
@@ -455,7 +452,7 @@ public class TCKTemporalAdjusters {
         for (int day = 1; day <= Month.of(month).length(false); day++) {
             LocalDate date = date(year, month, day);
             LocalDate test = (LocalDate) TemporalAdjusters.lastInMonth(dow).adjustInto(date);
-            assertEquals(test, expected, "day-of-month=" + day);
+            ValueAssertions.assertValueEquals(test, expected, "day-of-month=" + day);
         }
     }
 
@@ -464,12 +461,12 @@ public class TCKTemporalAdjusters {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_next() {
-        assertNotNull(TemporalAdjusters.next(MONDAY));
+        Assertions.assertNotNull(TemporalAdjusters.next(MONDAY));
     }
 
     @org.junit.jupiter.api.Test
     public void factory_next_nullDayOfWeek() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TemporalAdjusters.next(null);
         });
     }
@@ -483,17 +480,17 @@ public class TCKTemporalAdjusters {
                 for (DayOfWeek dow : DayOfWeek.values()) {
                     LocalDate test = (LocalDate) TemporalAdjusters.next(dow).adjustInto(date);
 
-                    assertSame(test.getDayOfWeek(), dow, date + " " + test);
+                    Assertions.assertSame(test.getDayOfWeek(), dow, date + " " + test);
 
                     if (test.getYear() == 2007) {
                         int dayDiff = test.getDayOfYear() - date.getDayOfYear();
-                        assertTrue(dayDiff > 0 && dayDiff < 8);
+                        Assertions.assertTrue(dayDiff > 0 && dayDiff < 8);
                     } else {
-                        assertSame(month, Month.DECEMBER);
-                        assertTrue(date.getDayOfMonth() > 24);
-                        assertEquals(test.getYear(), 2008);
-                        assertSame(test.getMonth(), Month.JANUARY);
-                        assertTrue(test.getDayOfMonth() < 8);
+                        Assertions.assertSame(month, Month.DECEMBER);
+                        Assertions.assertTrue(date.getDayOfMonth() > 24);
+                        ValueAssertions.assertValueEquals(test.getYear(), 2008);
+                        Assertions.assertSame(test.getMonth(), Month.JANUARY);
+                        Assertions.assertTrue(test.getDayOfMonth() < 8);
                     }
                 }
             }
@@ -505,12 +502,12 @@ public class TCKTemporalAdjusters {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_nextOrCurrent() {
-        assertNotNull(TemporalAdjusters.nextOrSame(MONDAY));
+        Assertions.assertNotNull(TemporalAdjusters.nextOrSame(MONDAY));
     }
 
     @org.junit.jupiter.api.Test
     public void factory_nextOrCurrent_nullDayOfWeek() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TemporalAdjusters.nextOrSame(null);
         });
     }
@@ -524,19 +521,19 @@ public class TCKTemporalAdjusters {
                 for (DayOfWeek dow : DayOfWeek.values()) {
                     LocalDate test = (LocalDate) TemporalAdjusters.nextOrSame(dow).adjustInto(date);
 
-                    assertSame(test.getDayOfWeek(), dow);
+                    Assertions.assertSame(test.getDayOfWeek(), dow);
 
                     if (test.getYear() == 2007) {
                         int dayDiff = test.getDayOfYear() - date.getDayOfYear();
-                        assertTrue(dayDiff < 8);
-                        assertEquals(date.equals(test), date.getDayOfWeek() == dow);
+                        Assertions.assertTrue(dayDiff < 8);
+                        ValueAssertions.assertValueEquals(date.equals(test), date.getDayOfWeek() == dow);
                     } else {
-                        assertFalse(date.getDayOfWeek() == dow);
-                        assertSame(month, Month.DECEMBER);
-                        assertTrue(date.getDayOfMonth() > 24);
-                        assertEquals(test.getYear(), 2008);
-                        assertSame(test.getMonth(), Month.JANUARY);
-                        assertTrue(test.getDayOfMonth() < 8);
+                        Assertions.assertFalse(date.getDayOfWeek() == dow);
+                        Assertions.assertSame(month, Month.DECEMBER);
+                        Assertions.assertTrue(date.getDayOfMonth() > 24);
+                        ValueAssertions.assertValueEquals(test.getYear(), 2008);
+                        Assertions.assertSame(test.getMonth(), Month.JANUARY);
+                        Assertions.assertTrue(test.getDayOfMonth() < 8);
                     }
                 }
             }
@@ -548,12 +545,12 @@ public class TCKTemporalAdjusters {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_previous() {
-        assertNotNull(TemporalAdjusters.previous(MONDAY));
+        Assertions.assertNotNull(TemporalAdjusters.previous(MONDAY));
     }
 
     @org.junit.jupiter.api.Test
     public void factory_previous_nullDayOfWeek() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TemporalAdjusters.previous(null);
         });
     }
@@ -567,17 +564,17 @@ public class TCKTemporalAdjusters {
                 for (DayOfWeek dow : DayOfWeek.values()) {
                     LocalDate test = (LocalDate) TemporalAdjusters.previous(dow).adjustInto(date);
 
-                    assertSame(test.getDayOfWeek(), dow, date + " " + test);
+                    Assertions.assertSame(test.getDayOfWeek(), dow, date + " " + test);
 
                     if (test.getYear() == 2007) {
                         int dayDiff = test.getDayOfYear() - date.getDayOfYear();
-                        assertTrue(dayDiff < 0 && dayDiff > -8, dayDiff + " " + test);
+                        Assertions.assertTrue(dayDiff < 0 && dayDiff > -8, dayDiff + " " + test);
                     } else {
-                        assertSame(month, Month.JANUARY);
-                        assertTrue(date.getDayOfMonth() < 8);
-                        assertEquals(test.getYear(), 2006);
-                        assertSame(test.getMonth(), Month.DECEMBER);
-                        assertTrue(test.getDayOfMonth() > 24);
+                        Assertions.assertSame(month, Month.JANUARY);
+                        Assertions.assertTrue(date.getDayOfMonth() < 8);
+                        ValueAssertions.assertValueEquals(test.getYear(), 2006);
+                        Assertions.assertSame(test.getMonth(), Month.DECEMBER);
+                        Assertions.assertTrue(test.getDayOfMonth() > 24);
                     }
                 }
             }
@@ -589,12 +586,12 @@ public class TCKTemporalAdjusters {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_previousOrCurrent() {
-        assertNotNull(TemporalAdjusters.previousOrSame(MONDAY));
+        Assertions.assertNotNull(TemporalAdjusters.previousOrSame(MONDAY));
     }
 
     @org.junit.jupiter.api.Test
     public void factory_previousOrCurrent_nullDayOfWeek() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TemporalAdjusters.previousOrSame(null);
         });
     }
@@ -608,19 +605,19 @@ public class TCKTemporalAdjusters {
                 for (DayOfWeek dow : DayOfWeek.values()) {
                     LocalDate test = (LocalDate) TemporalAdjusters.previousOrSame(dow).adjustInto(date);
 
-                    assertSame(test.getDayOfWeek(), dow);
+                    Assertions.assertSame(test.getDayOfWeek(), dow);
 
                     if (test.getYear() == 2007) {
                         int dayDiff = test.getDayOfYear() - date.getDayOfYear();
-                        assertTrue(dayDiff <= 0 && dayDiff > -7);
-                        assertEquals(date.equals(test), date.getDayOfWeek() == dow);
+                        Assertions.assertTrue(dayDiff <= 0 && dayDiff > -7);
+                        ValueAssertions.assertValueEquals(date.equals(test), date.getDayOfWeek() == dow);
                     } else {
-                        assertFalse(date.getDayOfWeek() == dow);
-                        assertSame(month, Month.JANUARY);
-                        assertTrue(date.getDayOfMonth() < 7);
-                        assertEquals(test.getYear(), 2006);
-                        assertSame(test.getMonth(), Month.DECEMBER);
-                        assertTrue(test.getDayOfMonth() > 25);
+                        Assertions.assertFalse(date.getDayOfWeek() == dow);
+                        Assertions.assertSame(month, Month.JANUARY);
+                        Assertions.assertTrue(date.getDayOfMonth() < 7);
+                        ValueAssertions.assertValueEquals(test.getYear(), 2006);
+                        Assertions.assertSame(test.getMonth(), Month.DECEMBER);
+                        Assertions.assertTrue(test.getDayOfMonth() > 25);
                     }
                 }
             }

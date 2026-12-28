@@ -31,6 +31,8 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 
 import java.util.Arrays;
@@ -42,8 +44,6 @@ import java.util.concurrent.ForkJoinWorkerThread;
 import java.util.concurrent.RecursiveAction;
 import java.util.concurrent.TimeoutException;
 
-import junit.framework.Test;
-import junit.framework.TestSuite;
 
 public class ForkJoinTask8Test extends JSR166TestCase {
 
@@ -60,14 +60,6 @@ public class ForkJoinTask8Test extends JSR166TestCase {
     static final short INITIAL_STATE = -1;
     static final short COMPLETE_STATE = 0;
     static final short EXCEPTION_STATE = 1;
-
-    public static void main(String[] args) {
-        main(suite(), args);
-    }
-
-    public static Test suite() {
-        return new TestSuite(ForkJoinTask8Test.class);
-    }
 
     // Runs with "mainPool" use > 1 thread. singletonPool tests use 1
     static final int mainPoolSize =

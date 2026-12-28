@@ -23,12 +23,12 @@
 
 
 
+import openjdk.ValueAssertions;
 import sun.security.x509.GeneralNameInterface;
 import sun.security.x509.IPAddressName;
 
 import java.io.IOException;
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -74,7 +74,7 @@ public class ConstrainsTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("names")
     public void testNameContains(IPAddressName addr1, IPAddressName addr2, int result) throws IOException {
-        assertEquals(addr1.constrains(addr2), result);
+        ValueAssertions.assertValueEquals(addr1.constrains(addr2), result);
     }
 
 }

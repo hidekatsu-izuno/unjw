@@ -29,6 +29,8 @@
  * @summary Unit test for java.nio.file.Files methods that return a Stream
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
@@ -56,7 +58,6 @@ import java.util.stream.Collectors;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 
@@ -143,16 +144,16 @@ public class StreamTest {
     public void testBasic() {
         try (Stream<Path> s = Files.list(testFolder)) {
             Object[] actual = s.sorted().toArray();
-            assertEquals(actual, level1);
+            ValueAssertions.assertValueEquals(actual, level1);
         } catch (IOException ioe) {
-            fail("Unexpected IOException");
+            Assertions.fail("Unexpected IOException");
         }
 
         try (Stream<Path> s = Files.list(testFolder.resolve("empty"))) {
             int count = s.mapToInt(p -> 1).reduce(0, Integer::sum);
-            assertEquals(count, 0, "Expect empty stream.");
+            ValueAssertions.assertValueEquals(count, 0, "Expect empty stream.");
         } catch (IOException ioe) {
-            fail("Unexpected IOException");
+            Assertions.fail("Unexpected IOException");
         }
     }
 
@@ -160,9 +161,9 @@ public class StreamTest {
     public void testWalk() {
         try (Stream<Path> s = Files.walk(testFolder)) {
             Object[] actual = s.sorted().toArray();
-            assertEquals(actual, all);
+            ValueAssertions.assertValueEquals(actual, all);
         } catch (IOException ioe) {
-            fail("Unexpected IOException");
+            Assertions.fail("Unexpected IOException");
         }
     }
 
@@ -172,9 +173,9 @@ public class StreamTest {
             Object[] actual = s.filter(path -> ! path.equals(testFolder))
                                .sorted()
                                .toArray();
-            assertEquals(actual, level1);
+            ValueAssertions.assertValueEquals(actual, level1);
         } catch (IOException ioe) {
-            fail("Unexpected IOException");
+            Assertions.fail("Unexpected IOException");
         }
     }
 
@@ -184,9 +185,9 @@ public class StreamTest {
         // We still want to test the behavior with FOLLOW_LINKS option.
         try (Stream<Path> s = Files.walk(testFolder, FileVisitOption.FOLLOW_LINKS)) {
             Object[] actual = s.sorted().toArray();
-            assertEquals(actual, allFollowLinks);
+            ValueAssertions.assertValueEquals(actual, allFollowLinks);
         } catch (IOException ioe) {
-            fail("Unexpected IOException");
+            Assertions.fail("Unexpected IOException");
         }
     }
 
@@ -194,7 +195,7 @@ public class StreamTest {
         try (Stream<Path> s = Files.walk(start, FileVisitOption.FOLLOW_LINKS)) {
             try {
                 int count = s.mapToInt(p -> 1).reduce(0, Integer::sum);
-                fail("Should got FileSystemLoopException, but got " + count + "elements.");
+                Assertions.fail("Should got FileSystemLoopException, but got " + count + "elements.");
             } catch (UncheckedIOException uioe) {
                 IOException ioe = uioe.getCause();
                 if (ioe instanceof FileSystemLoopException) {
@@ -206,13 +207,13 @@ public class StreamTest {
                             break;
                         }
                     }
-                    assertTrue(match);
+                    Assertions.assertTrue(match);
                 } else {
-                    fail("Unexpected UncheckedIOException cause " + ioe.toString());
+                    Assertions.fail("Unexpected UncheckedIOException cause " + ioe.toString());
                 }
             }
         } catch(IOException ex) {
-            fail("Unexpected IOException " + ex);
+            Assertions.fail("Unexpected IOException " + ex);
         }
     }
 
@@ -264,7 +265,7 @@ public class StreamTest {
             validateFileSystemLoopException(linkdir,
                     linkdir.resolve(Paths.get("lnDir2", "lnDir")));
         } catch(IOException ioe) {
-            fail("Unexpected IOException " + ioe);
+            Assertions.fail("Unexpected IOException " + ioe);
         }
     }
 
@@ -292,28 +293,28 @@ public class StreamTest {
 
         try (Stream<Path> s = Files.find(testFolder, Integer.MAX_VALUE, pred)) {
             Set<Path> result = s.collect(Collectors.toCollection(TreeSet::new));
-            assertEquals(pred.visited(), all);
-            assertEquals(result.toArray(new Path[0]), pred.visited());
+            ValueAssertions.assertValueEquals(pred.visited(), all);
+            ValueAssertions.assertValueEquals(result.toArray(new Path[0]), pred.visited());
         }
 
         pred = new PathBiPredicate((path, attrs) -> attrs.isSymbolicLink());
         try (Stream<Path> s = Files.find(testFolder, Integer.MAX_VALUE, pred)) {
-            s.forEach(path -> assertTrue(Files.isSymbolicLink(path)));
-            assertEquals(pred.visited(), all);
+            s.forEach(path -> Assertions.assertTrue(Files.isSymbolicLink(path)));
+            ValueAssertions.assertValueEquals(pred.visited(), all);
         }
 
         pred = new PathBiPredicate((path, attrs) ->
             path.getFileName().toString().startsWith("e"));
         try (Stream<Path> s = Files.find(testFolder, Integer.MAX_VALUE, pred)) {
-            s.forEach(path -> assertEquals(path.getFileName().toString(), "empty"));
-            assertEquals(pred.visited(), all);
+            s.forEach(path -> ValueAssertions.assertValueEquals(path.getFileName().toString(), "empty"));
+            ValueAssertions.assertValueEquals(pred.visited(), all);
         }
 
         pred = new PathBiPredicate((path, attrs) ->
             path.getFileName().toString().startsWith("l") && attrs.isRegularFile());
         try (Stream<Path> s = Files.find(testFolder, Integer.MAX_VALUE, pred)) {
-            s.forEach(path -> fail("Expect empty stream"));
-            assertEquals(pred.visited(), all);
+            s.forEach(path -> Assertions.fail("Expect empty stream"));
+            ValueAssertions.assertValueEquals(pred.visited(), all);
         }
     }
 
@@ -325,7 +326,7 @@ public class StreamTest {
 
         try {
             // zero lines
-            assertTrue(Files.size(tmpfile) == 0, "File should be empty");
+            Assertions.assertTrue(Files.size(tmpfile) == 0, "File should be empty");
             try (Stream<String> s = Files.lines(tmpfile)) {
                 checkLines(s, Collections.emptyList());
             }
@@ -375,17 +376,17 @@ public class StreamTest {
 
     private void checkLines(Stream<String> s, List<String> expected) {
         List<String> lines = s.collect(Collectors.toList());
-        assertTrue(lines.size() == expected.size(), "Unexpected number of lines");
-        assertTrue(lines.equals(expected), "Unexpected content");
+        Assertions.assertTrue(lines.size() == expected.size(), "Unexpected number of lines");
+        Assertions.assertTrue(lines.equals(expected), "Unexpected content");
     }
 
     private void checkMalformedInputException(Stream<String> s) {
         try {
             List<String> lines = s.collect(Collectors.toList());
-            fail("UncheckedIOException expected");
+            Assertions.fail("UncheckedIOException expected");
         } catch (UncheckedIOException ex) {
             IOException cause = ex.getCause();
-            assertTrue(cause instanceof MalformedInputException,
+            Assertions.assertTrue(cause instanceof MalformedInputException,
                 "MalformedInputException expected");
         }
     }
@@ -393,10 +394,10 @@ public class StreamTest {
     private void checkNullPointerException(Callable<?> c) {
         try {
             c.call();
-            fail("NullPointerException expected");
+            Assertions.fail("NullPointerException expected");
         } catch (NullPointerException ignore) {
         } catch (Exception e) {
-            fail(e + " not expected");
+            Assertions.fail(e + " not expected");
         }
     }
 
@@ -413,10 +414,10 @@ public class StreamTest {
             Path fakeRoot = fs.getRoot();
             try {
                 try (Stream<Path> s = Files.list(fakeRoot)) {
-                    s.forEach(path -> assertEquals(path.getFileName().toString(), "DirectoryIteratorException"));
+                    s.forEach(path -> ValueAssertions.assertValueEquals(path.getFileName().toString(), "DirectoryIteratorException"));
                 }
             } catch (UncheckedIOException uioe) {
-                fail("Unexpected exception.");
+                Assertions.fail("Unexpected exception.");
             }
 
             fsp.setFaultyMode(true);
@@ -427,18 +428,18 @@ public class StreamTest {
                         itor.next();
                     }
                 }
-                fail("Shoule throw DirectoryIteratorException");
+                Assertions.fail("Shoule throw DirectoryIteratorException");
             } catch (DirectoryIteratorException die) {
             }
 
             try {
                 try (Stream<Path> s = Files.list(fakeRoot)) {
-                    s.forEach(path -> fail("should not get here"));
+                    s.forEach(path -> Assertions.fail("should not get here"));
                 }
             } catch (UncheckedIOException uioe) {
-                assertTrue(uioe.getCause() instanceof FaultyFileSystem.FaultyException);
+                Assertions.assertTrue(uioe.getCause() instanceof FaultyFileSystem.FaultyException);
             } catch (DirectoryIteratorException die) {
-                fail("Should have been converted into UncheckedIOException.");
+                Assertions.fail("Should have been converted into UncheckedIOException.");
             }
         } finally {
             // Cleanup
@@ -464,29 +465,29 @@ public class StreamTest {
             Path fakeRoot = fs.getRoot();
             try (Stream<Path> s = Files.list(fakeRoot.resolve("dir2"))) {
                 // only one file
-                s.forEach(path -> assertEquals(path.getFileName().toString(), "IOException"));
+                s.forEach(path -> ValueAssertions.assertValueEquals(path.getFileName().toString(), "IOException"));
             }
 
             try (Stream<Path> s = Files.walk(fakeRoot.resolve("empty"))) {
                 String[] result = s.map(path -> path.getFileName().toString())
                                    .toArray(String[]::new);
                 // ordered as depth-first
-                assertEquals(result, new String[] { "empty", "IOException", "file"});
+                ValueAssertions.assertValueEquals(result, new String[] { "empty", "IOException", "file"});
             }
 
             fsp.setFaultyMode(true);
             try (Stream<Path> s = Files.list(fakeRoot.resolve("dir2"))) {
-                s.forEach(path -> fail("should have caused exception"));
+                s.forEach(path -> Assertions.fail("should have caused exception"));
             } catch (UncheckedIOException uioe) {
-                assertTrue(uioe.getCause() instanceof FaultyFileSystem.FaultyException);
+                Assertions.assertTrue(uioe.getCause() instanceof FaultyFileSystem.FaultyException);
             }
 
             try (Stream<Path> s = Files.walk(fakeRoot.resolve("empty"))) {
                 String[] result = s.map(path -> path.getFileName().toString())
                                    .toArray(String[]::new);
-                fail("should not reach here due to IOException");
+                Assertions.fail("should not reach here due to IOException");
             } catch (UncheckedIOException uioe) {
-                assertTrue(uioe.getCause() instanceof FaultyFileSystem.FaultyException);
+                Assertions.assertTrue(uioe.getCause() instanceof FaultyFileSystem.FaultyException);
             }
 
             try (Stream<Path> s = Files.walk(
@@ -494,11 +495,11 @@ public class StreamTest {
             {
                 String[] result = s.map(path -> path.getFileName().toString())
                                    .toArray(String[]::new);
-                fail("should not reach here due to IOException");
+                Assertions.fail("should not reach here due to IOException");
             } catch (IOException ioe) {
-                assertTrue(ioe instanceof FaultyFileSystem.FaultyException);
+                Assertions.assertTrue(ioe instanceof FaultyFileSystem.FaultyException);
             } catch (UncheckedIOException ex) {
-                fail("Top level should be repored as is");
+                Assertions.fail("Top level should be repored as is");
             }
          } finally {
             // Cleanup
@@ -513,9 +514,9 @@ public class StreamTest {
     @org.junit.jupiter.api.Test
     public void testConstructException() {
         try (Stream<String> s = Files.lines(testFolder.resolve("notExist"), Charset.forName("UTF-8"))) {
-            s.forEach(l -> fail("File is not even exist!"));
+            s.forEach(l -> Assertions.fail("File is not even exist!"));
         } catch (IOException ioe) {
-            assertTrue(ioe instanceof NoSuchFileException);
+            Assertions.assertTrue(ioe instanceof NoSuchFileException);
         }
     }
 
@@ -524,7 +525,7 @@ public class StreamTest {
         try (Stream<Path> s = Files.list(testFolder)) {
             s.close();
             Object[] actual = s.sorted().toArray();
-            fail("Operate on closed stream should throw IllegalStateException");
+            Assertions.fail("Operate on closed stream should throw IllegalStateException");
         } catch (IllegalStateException ex) {
             // expected
         }
@@ -532,7 +533,7 @@ public class StreamTest {
         try (Stream<Path> s = Files.walk(testFolder)) {
             s.close();
             Object[] actual = s.sorted().toArray();
-            fail("Operate on closed stream should throw IllegalStateException");
+            Assertions.fail("Operate on closed stream should throw IllegalStateException");
         } catch (IllegalStateException ex) {
             // expected
         }
@@ -541,7 +542,7 @@ public class StreamTest {
                     (p, attr) -> true)) {
             s.close();
             Object[] actual = s.sorted().toArray();
-            fail("Operate on closed stream should throw IllegalStateException");
+            Assertions.fail("Operate on closed stream should throw IllegalStateException");
         } catch (IllegalStateException ex) {
             // expected
         }
@@ -556,7 +557,7 @@ public class StreamTest {
                 String s =
                     Files.lines(path).collect(Collectors.joining(NEW_LINE));
                 if (s.length() == 0) {
-                    fail("Files.lines(\"" + path + "\") returns no data");
+                    Assertions.fail("Files.lines(\"" + path + "\") returns no data");
                 }
             }
         }

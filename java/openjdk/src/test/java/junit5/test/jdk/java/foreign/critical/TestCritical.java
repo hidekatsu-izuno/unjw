@@ -31,6 +31,7 @@
 
 
 
+import openjdk.ValueAssertions;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.Linker;
@@ -48,7 +49,6 @@ import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class TestCritical extends NativeTestHelper {
@@ -70,7 +70,7 @@ public class TestCritical extends NativeTestHelper {
     public void testIdentity() throws Throwable {
         MethodHandle handle = downcallHandle("identity", FunctionDescriptor.of(C_INT, C_INT), Linker.Option.critical(false));
         int result = (int) handle.invokeExact(42);
-        assertEquals(result, 42);
+        ValueAssertions.assertValueEquals(result, 42);
     }
 
     @org.junit.jupiter.api.Test
@@ -85,9 +85,9 @@ public class TestCritical extends NativeTestHelper {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment result = (MemorySegment) handle.invokeExact((SegmentAllocator) arena);
             long x = (long) vhX.get(result, 0L);
-            assertEquals(x, 10);
+            ValueAssertions.assertValueEquals(x, 10);
             long y = (long) vhY.get(result, 0L);
-            assertEquals(y, 11);
+            ValueAssertions.assertValueEquals(y, 11);
         }
     }
 
@@ -140,7 +140,7 @@ public class TestCritical extends NativeTestHelper {
 
             if (testCase.captureErrno()) {
                 int errno = (int) ERRNO_HANDLE.get(captureSegment, 0L);
-                assertEquals(errno, 42);
+                ValueAssertions.assertValueEquals(errno, 42);
             }
         }
     }

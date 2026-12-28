@@ -34,6 +34,8 @@
  * @run testng ExceptionsTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -48,7 +50,6 @@ import java.nio.file.Paths;
 
 
 
-import static org.testng.Assert.*;
 
 
 public class ExceptionsTest extends KullaTesting {
@@ -373,16 +374,16 @@ public class ExceptionsTest extends KullaTesting {
     }
 
     private void assertExceptionMatch(Throwable exception, String source, ExceptionInfo exceptionInfo) {
-        assertNotNull(exception, "Expected exception was not thrown: " + exceptionInfo.exception);
+        Assertions.assertNotNull(exception, "Expected exception was not thrown: " + exceptionInfo.exception);
         if (exception instanceof EvalException) {
             EvalException ex = (EvalException) exception;
             String actualException = ex.getExceptionClassName();
             String expectedException = exceptionInfo.exception.getCanonicalName();
-            assertEquals(actualException, expectedException,
+            ValueAssertions.assertValueEquals(actualException, expectedException,
                     String.format("Given \"%s\" expected exception: %s, got: %s%nStack trace:%n%s",
                             source, expectedException, actualException, getStackTrace(ex)));
             if (exceptionInfo.message != null) {
-                assertEquals(ex.getMessage(), exceptionInfo.message,
+                ValueAssertions.assertValueEquals(ex.getMessage(), exceptionInfo.message,
                         String.format("Given \"%s\" expected message: %s, got: %s",
                                 source, exceptionInfo.message, ex.getMessage()));
             }
@@ -391,7 +392,7 @@ public class ExceptionsTest extends KullaTesting {
                 assertAnyExceptionMatch(exception.getCause(), exceptionInfo.cause);
             }
         } else {
-            fail("Unexpected exception: " + exception + " or exceptionInfo: " + exceptionInfo);
+            Assertions.fail("Unexpected exception: " + exception + " or exceptionInfo: " + exceptionInfo);
         }
     }
 
@@ -407,12 +408,12 @@ public class ExceptionsTest extends KullaTesting {
         if (exceptionInfo instanceof ExceptionInfo) {
             assertExceptionMatch(exception, "", (ExceptionInfo) exceptionInfo);
         } else {
-            assertTrue(exceptionInfo instanceof UnresolvedExceptionInfo, "Bad exceptionInfo: " + exceptionInfo);
-            assertTrue(exception instanceof UnresolvedReferenceException,
+            Assertions.assertTrue(exceptionInfo instanceof UnresolvedExceptionInfo, "Bad exceptionInfo: " + exceptionInfo);
+            Assertions.assertTrue(exception instanceof UnresolvedReferenceException,
                     "Expected UnresolvedReferenceException: " + exception);
             UnresolvedExceptionInfo uei = (UnresolvedExceptionInfo) exceptionInfo;
             UnresolvedReferenceException ure = (UnresolvedReferenceException) exception;
-            assertEquals(ure.getSnippet(), uei.sn);
+            ValueAssertions.assertValueEquals(ure.getSnippet(), uei.sn);
             assertStackMatch(ure, "", exceptionInfo);
         }
     }
@@ -420,22 +421,22 @@ public class ExceptionsTest extends KullaTesting {
     private void assertStackTrace(StackTraceElement[] actual, StackTraceElement[] expected, String message) {
         if (actual != expected) {
             if (actual == null || expected == null) {
-                fail(message);
+                Assertions.fail(message);
             } else {
-                assertEquals(actual.length, expected.length, message + " : arrays do not have the same size");
+                ValueAssertions.assertValueEquals(actual.length, expected.length, message + " : arrays do not have the same size");
                 for (int i = 0; i < actual.length; ++i) {
                     StackTraceElement actualElement = actual[i];
                     StackTraceElement expectedElement = expected[i];
-                    assertEquals(actualElement.getClassName(), expectedElement.getClassName(), message + " : class names [" + i + "]");
+                    ValueAssertions.assertValueEquals(actualElement.getClassName(), expectedElement.getClassName(), message + " : class names [" + i + "]");
                     String expectedMethodName = expectedElement.getMethodName();
                     if (expectedMethodName.startsWith("lambda$")) {
-                        assertTrue(actualElement.getMethodName().startsWith("lambda$"), message + " : method names");
+                        Assertions.assertTrue(actualElement.getMethodName().startsWith("lambda$"), message + " : method names");
                     } else {
-                        assertEquals(actualElement.getMethodName(), expectedElement.getMethodName(), message + " : method names [" + i + "]");
+                        ValueAssertions.assertValueEquals(actualElement.getMethodName(), expectedElement.getMethodName(), message + " : method names [" + i + "]");
                     }
-                    assertEquals(actualElement.getFileName(), expectedElement.getFileName(), message + " : file names [" + i + "]");
+                    ValueAssertions.assertValueEquals(actualElement.getFileName(), expectedElement.getFileName(), message + " : file names [" + i + "]");
                     if (expectedElement.getLineNumber() >= 0) {
-                        assertEquals(actualElement.getLineNumber(), expectedElement.getLineNumber(), message + " : line numbers [" + i + "]"
+                        ValueAssertions.assertValueEquals(actualElement.getLineNumber(), expectedElement.getLineNumber(), message + " : line numbers [" + i + "]"
                                 + " -- actual: " + actualElement.getLineNumber() + ", expected: " + expectedElement.getLineNumber() +
                                 " -- in: " + actualElement.getClassName());
                     }

@@ -23,11 +23,12 @@
 
 package sax;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.StringReader;
 import javax.xml.parsers.SAXParser;
 import javax.xml.parsers.SAXParserFactory;
-import org.testng.Assert;
 
 
 
@@ -171,9 +172,9 @@ public class DeclarationTest {
         SAXParser parser = SAXParserFactory.newDefaultInstance().newSAXParser();
         NewMethodImpl h = new NewMethodImpl();
         parser.parse(xml, h);
-        Assert.assertEquals(h.version, version);
-        Assert.assertEquals(h.encoding, encoding);
-        Assert.assertEquals(h.standalone, standalone);
+        ValueAssertions.assertValueEquals(h.version, version);
+        ValueAssertions.assertValueEquals(h.encoding, encoding);
+        ValueAssertions.assertValueEquals(h.standalone, standalone);
     }
 
     /**
@@ -191,9 +192,9 @@ public class DeclarationTest {
         XMLReader r = SAXParserFactory.newDefaultInstance().newSAXParser().getXMLReader();
         r.setContentHandler(h);
         r.parse(new InputSource(new StringReader(xml)));
-        Assert.assertEquals(h.version, version);
-        Assert.assertEquals(h.encoding, encoding);
-        Assert.assertEquals(h.standalone, standalone);
+        ValueAssertions.assertValueEquals(h.version, version);
+        ValueAssertions.assertValueEquals(h.encoding, encoding);
+        ValueAssertions.assertValueEquals(h.standalone, standalone);
     }
 
     class DefaultImpl extends DefaultHandler{
@@ -217,7 +218,7 @@ public class DeclarationTest {
                 throws SAXException
         {
             super.declaration(version, encoding, standalone);
-            Assert.assertTrue(startDocumentInvoked, "declaration follows startDocument");
+            Assertions.assertTrue(startDocumentInvoked, "declaration follows startDocument");
             this.version = version;
             this.encoding = encoding;
             this.standalone = standalone;

@@ -21,8 +21,8 @@
  * questions.
  */
 
-import org.testng.Assert;
 
+import org.junit.jupiter.api.Assertions;
 import java.io.IOException;
 import java.net.ProtocolFamily;
 import java.net.http.HttpClient;
@@ -50,8 +50,8 @@ public class HttpClientExceptionTest {
     @org.junit.jupiter.api.Test
     public void testHttpClientException() {
         for(int i = 0; i < ITERATIONS; i++) {
-            Assert.assertThrows(HttpClient.newBuilder()::build);
-            Assert.assertThrows(HttpClient::newHttpClient);
+            Assertions.assertThrows(Throwable.class, HttpClient.newBuilder()::build);
+            Assertions.assertThrows(Throwable.class, HttpClient::newHttpClient);
         }
     }
 

@@ -23,6 +23,8 @@
 
 package dom.ls;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static org.w3c.dom.ls.DOMImplementationLS.MODE_SYNCHRONOUS;
 
 import java.io.IOException;
@@ -34,7 +36,6 @@ import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
-import org.testng.Assert;
 
 
 import org.w3c.dom.DOMError;
@@ -72,7 +73,7 @@ public class LSSerializerTest {
             }
 
             // unexpected error
-            Assert.fail("Unexpected Error Type: " + error.getType() + " @ (" + error.getLocation().getLineNumber() + ", "
+            Assertions.fail("Unexpected Error Type: " + error.getType() + " @ (" + error.getLocation().getLineNumber() + ", "
                     + error.getLocation().getColumnNumber() + ")" + ", " + error.getMessage());
 
             return false;
@@ -116,7 +117,7 @@ public class LSSerializerTest {
     public void testDefaultLSSerializer() throws Exception {
         DOMImplementationLS domImpl = (DOMImplementationLS) DocumentBuilderFactory.newInstance().newDocumentBuilder().getDOMImplementation();
         LSSerializer lsSerializer = domImpl.createLSSerializer();
-        Assert.assertTrue(lsSerializer.getClass().getName().endsWith("dom3.LSSerializerImpl"));
+        Assertions.assertTrue(lsSerializer.getClass().getName().endsWith("dom3.LSSerializerImpl"));
     }
 
     @org.junit.jupiter.api.Test
@@ -137,7 +138,7 @@ public class LSSerializerTest {
 
         } catch (Throwable e) {
             e.printStackTrace();
-            Assert.fail(e.toString());
+            Assertions.fail(e.toString());
         }
 
         DOMImplementation impl = doc.getImplementation();
@@ -154,16 +155,16 @@ public class LSSerializerTest {
             serialized = writer.write(doc, new Output());
 
             // unexpected success
-            Assert.fail("Serialized without raising an LSException due to " + "'no-output-specified'.");
+            Assertions.fail("Serialized without raising an LSException due to " + "'no-output-specified'.");
         } catch (LSException lsException) {
             // expected exception
             System.out.println("Expected LSException: " + lsException.toString());
             // continue processing
         }
 
-        Assert.assertFalse(serialized, "Expected writer.write(doc, new Output()) == false");
+        Assertions.assertFalse(serialized, "Expected writer.write(doc, new Output()) == false");
 
-        Assert.assertTrue(eh.NoOutputSpecifiedErrorReceived, "'no-output-specified' error was expected");
+        Assertions.assertTrue(eh.NoOutputSpecifiedErrorReceived, "'no-output-specified' error was expected");
     }
 
     @org.junit.jupiter.api.Test
@@ -192,7 +193,7 @@ public class LSSerializerTest {
             documentBuilder = documentBuilderFactory.newDocumentBuilder();
         } catch (ParserConfigurationException parserConfigurationException) {
             parserConfigurationException.printStackTrace();
-            Assert.fail(parserConfigurationException.toString());
+            Assertions.fail(parserConfigurationException.toString());
         }
         Document document = null;
 
@@ -202,10 +203,10 @@ public class LSSerializerTest {
             document = documentBuilder.parse(inputSource);
         } catch (SAXException saxException) {
             saxException.printStackTrace();
-            Assert.fail(saxException.toString());
+            Assertions.fail(saxException.toString());
         } catch (IOException ioException) {
             ioException.printStackTrace();
-            Assert.fail(ioException.toString());
+            Assertions.fail(ioException.toString());
         }
 
         // query DOM Interfaces to get to a LSSerializer
@@ -221,7 +222,7 @@ public class LSSerializerTest {
         System.out.println("XML 1.1 serialization = \"" + defaultSerialization + "\"");
 
         // output should == input
-        Assert.assertEquals(XML11_DOCUMENT_OUTPUT, defaultSerialization, "Invalid serialization of XML 1.1 document: ");
+        ValueAssertions.assertValueEquals(XML11_DOCUMENT_OUTPUT, defaultSerialization, "Invalid serialization of XML 1.1 document: ");
     }
 
     // XML source
@@ -349,6 +350,6 @@ public class LSSerializerTest {
                 lsSerializer.getDomConfig().getParameter("entities"));
 
         String result = lsSerializer.writeToString(document);
-        Assert.assertEquals(result, expected);
+        ValueAssertions.assertValueEquals(result, expected);
     }
 }

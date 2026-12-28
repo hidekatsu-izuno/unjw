@@ -29,6 +29,8 @@
  * @run testng/othervm UnmodifiableHeadersTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -43,10 +45,6 @@ import com.sun.net.httpserver.HttpPrincipal;
 
 
 import sun.net.httpserver.UnmodifiableHeaders;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class UnmodifiableHeadersTest {
@@ -55,15 +53,15 @@ public class UnmodifiableHeadersTest {
     public  void testEquality() {
         var headers = new Headers();
         var unmodifiableHeaders1 = new UnmodifiableHeaders(headers);
-        assertEquals(unmodifiableHeaders1, headers);
-        assertEquals(unmodifiableHeaders1.hashCode(), headers.hashCode());
-        assertEquals(unmodifiableHeaders1.get("Foo"), headers.get("Foo"));
+        ValueAssertions.assertValueEquals(unmodifiableHeaders1, headers);
+        ValueAssertions.assertValueEquals(unmodifiableHeaders1.hashCode(), headers.hashCode());
+        ValueAssertions.assertValueEquals(unmodifiableHeaders1.get("Foo"), headers.get("Foo"));
 
         headers.add("Foo", "Bar");
         var unmodifiableHeaders2 = new UnmodifiableHeaders(headers);
-        assertEquals(unmodifiableHeaders2, headers);
-        assertEquals(unmodifiableHeaders2.hashCode(), headers.hashCode());
-        assertEquals(unmodifiableHeaders2.get("Foo"), headers.get("Foo"));
+        ValueAssertions.assertValueEquals(unmodifiableHeaders2, headers);
+        ValueAssertions.assertValueEquals(unmodifiableHeaders2.hashCode(), headers.hashCode());
+        ValueAssertions.assertValueEquals(unmodifiableHeaders2.get("Foo"), headers.get("Foo"));
     }
 
     
@@ -108,19 +106,19 @@ public class UnmodifiableHeadersTest {
     @org.junit.jupiter.params.provider.MethodSource("toStringHeaders")
     public void testToString(final Headers headers) {
         final Headers copy = Headers.of(headers);
-        assertNotNull(copy, "Headers.of() returned null");
+        Assertions.assertNotNull(copy, "Headers.of() returned null");
         final String actualToString = copy.toString();
-        assertNotNull(actualToString, "toString() returned null");
+        Assertions.assertNotNull(actualToString, "toString() returned null");
         for (final Map.Entry<String, List<String>> originalHeadersEntry : headers.entrySet()) {
             final String expectedKey = originalHeadersEntry.getKey();
             // We just verify the presence of key and value in the toString()
             // return value. We intentionally don't expect or verify that the
             // toString() content is in some specific form.
-            assertTrue(actualToString.contains(expectedKey),
+            Assertions.assertTrue(actualToString.contains(expectedKey),
                     expectedKey + " missing in output of Headers.of().toString()");
             final List<String> expectedVals = originalHeadersEntry.getValue();
             for (final String val : expectedVals) {
-                assertTrue(actualToString.contains(val), val + " for header key "
+                Assertions.assertTrue(actualToString.contains(val), val + " for header key "
                         + expectedKey + " missing in output of Headers.of().toString()");
             }
         }
@@ -129,38 +127,38 @@ public class UnmodifiableHeadersTest {
     static final Class<UnsupportedOperationException> UOP = UnsupportedOperationException.class;
 
     static void assertUnsupportedOperation(Headers headers) {
-        assertThrows(UOP, () -> headers.add("a", "b"));
-        assertThrows(UOP, () -> headers.compute("c", (k, v) -> List.of("c")));
-        assertThrows(UOP, () -> headers.computeIfAbsent("d", k -> List.of("d")));
-        assertThrows(UOP, () -> headers.computeIfPresent("Foo", (k, v) -> null));
-        assertThrows(UOP, () -> headers.merge("e", List.of("e"), (k, v) -> List.of("e")));
-        assertThrows(UOP, () -> headers.put("f", List.of("f")));
-        assertThrows(UOP, () -> headers.putAll(Map.of()));
-        assertThrows(UOP, () -> headers.putIfAbsent("g", List.of("g")));
-        assertThrows(UOP, () -> headers.remove("h"));
-        assertThrows(UOP, () -> headers.replace("i", List.of("i")));
-        assertThrows(UOP, () -> headers.replace("j", List.of("j"), List.of("j")));
-        assertThrows(UOP, () -> headers.replaceAll((k, v) -> List.of("k")));
-        assertThrows(UOP, () -> headers.set("l", "m"));
-        assertThrows(UOP, () -> headers.clear());
+        Assertions.assertThrows(UOP, () -> headers.add("a", "b"));
+        Assertions.assertThrows(UOP, () -> headers.compute("c", (k, v) -> List.of("c")));
+        Assertions.assertThrows(UOP, () -> headers.computeIfAbsent("d", k -> List.of("d")));
+        Assertions.assertThrows(UOP, () -> headers.computeIfPresent("Foo", (k, v) -> null));
+        Assertions.assertThrows(UOP, () -> headers.merge("e", List.of("e"), (k, v) -> List.of("e")));
+        Assertions.assertThrows(UOP, () -> headers.put("f", List.of("f")));
+        Assertions.assertThrows(UOP, () -> headers.putAll(Map.of()));
+        Assertions.assertThrows(UOP, () -> headers.putIfAbsent("g", List.of("g")));
+        Assertions.assertThrows(UOP, () -> headers.remove("h"));
+        Assertions.assertThrows(UOP, () -> headers.replace("i", List.of("i")));
+        Assertions.assertThrows(UOP, () -> headers.replace("j", List.of("j"), List.of("j")));
+        Assertions.assertThrows(UOP, () -> headers.replaceAll((k, v) -> List.of("k")));
+        Assertions.assertThrows(UOP, () -> headers.set("l", "m"));
+        Assertions.assertThrows(UOP, () -> headers.clear());
     }
 
     static void assertUnmodifiableCollection(Headers headers) {
         var entry = new AbstractMap.SimpleEntry<>("n", List.of("n"));
 
-        assertThrows(UOP, () -> headers.values().remove(List.of("Bar")));
-        assertThrows(UOP, () -> headers.values().removeAll(List.of("Bar")));
-        assertThrows(UOP, () -> headers.keySet().remove("Foo"));
-        assertThrows(UOP, () -> headers.keySet().removeAll(List.of("Foo")));
-        assertThrows(UOP, () -> headers.entrySet().remove(entry));
-        assertThrows(UOP, () -> headers.entrySet().removeAll(List.of(entry)));
+        Assertions.assertThrows(UOP, () -> headers.values().remove(List.of("Bar")));
+        Assertions.assertThrows(UOP, () -> headers.values().removeAll(List.of("Bar")));
+        Assertions.assertThrows(UOP, () -> headers.keySet().remove("Foo"));
+        Assertions.assertThrows(UOP, () -> headers.keySet().removeAll(List.of("Foo")));
+        Assertions.assertThrows(UOP, () -> headers.entrySet().remove(entry));
+        Assertions.assertThrows(UOP, () -> headers.entrySet().removeAll(List.of(entry)));
     }
 
     static void assertUnmodifiableList(Headers headers) {
-        assertThrows(UOP, () -> headers.get("Foo").remove(0));
-        assertThrows(UOP, () -> headers.get("foo").remove(0));
-        assertThrows(UOP, () -> headers.values().stream().findFirst().orElseThrow().remove(0));
-        assertThrows(UOP, () -> headers.entrySet().stream().findFirst().orElseThrow().getValue().remove(0));
+        Assertions.assertThrows(UOP, () -> headers.get("Foo").remove(0));
+        Assertions.assertThrows(UOP, () -> headers.get("foo").remove(0));
+        Assertions.assertThrows(UOP, () -> headers.values().stream().findFirst().orElseThrow().remove(0));
+        Assertions.assertThrows(UOP, () -> headers.entrySet().stream().findFirst().orElseThrow().getValue().remove(0));
     }
 
     static class TestHttpExchange extends StubHttpExchange {

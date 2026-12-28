@@ -36,7 +36,6 @@ import jdk.httpclient.test.lib.common.HttpServerAdapters.HttpTestExchange;
 import jdk.httpclient.test.lib.common.HttpServerAdapters.HttpTestHandler;
 import jdk.httpclient.test.lib.common.HttpServerAdapters.HttpTestResponseHeaders;
 import jdk.httpclient.test.lib.common.HttpServerAdapters.HttpTestServer;
-import org.testng.TestException;
 
 
 
@@ -130,7 +129,7 @@ public class RedirectTimeoutTest {
         } catch (IOException e) {
             if (e.getClass() == HttpTimeoutException.class) {
                 e.printStackTrace(System.out);
-                throw new TestException("Timeout from original HttpRequest expired on redirect when it should have been cancelled.");
+                throw new AssertionError("Timeout from original HttpRequest expired on redirect when it should have been cancelled.");
             } else {
                 throw new RuntimeException(e);
             }

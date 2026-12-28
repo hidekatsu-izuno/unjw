@@ -24,14 +24,14 @@ package java.util.stream;
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.*;
 import java.util.stream.Stream;
 import java.util.stream.StreamOpFlag;
 import java.util.stream.Streams;
 
 import static java.util.stream.StreamOpFlag.*;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 /**
  * StreamFlagsTest
@@ -51,9 +51,9 @@ public class StreamFlagsTest {
 
     private void assertFlags(int value, EnumSet<StreamOpFlag> setFlags, EnumSet<StreamOpFlag> clearFlags) {
         for (StreamOpFlag flag : setFlags)
-            assertTrue(flag.isKnown(value));
+            Assertions.assertTrue(flag.isKnown(value));
         for (StreamOpFlag flag : clearFlags)
-            assertTrue(!flag.isKnown(value));
+            Assertions.assertTrue(!flag.isKnown(value));
     }
 
     @org.junit.jupiter.api.Test
@@ -92,7 +92,7 @@ public class StreamFlagsTest {
             int filteredFlags = OpTestCase.getStreamFlags(s.filter((Object e) -> true));
             int expectedFlags = baseFlags & ~SIZED.set();
 
-            assertEquals(filteredFlags, expectedFlags);
+            ValueAssertions.assertValueEquals(filteredFlags, expectedFlags);
         }
     }
 }

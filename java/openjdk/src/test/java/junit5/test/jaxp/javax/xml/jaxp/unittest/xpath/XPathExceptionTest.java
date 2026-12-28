@@ -23,6 +23,7 @@
 
 package xpath;
 
+import org.junit.jupiter.api.Assertions;
 import java.io.StringReader;
 import javax.xml.namespace.QName;
 import javax.xml.parsers.DocumentBuilder;
@@ -38,7 +39,6 @@ import javax.xml.xpath.XPathExpression;
 import javax.xml.xpath.XPathExpressionException;
 import javax.xml.xpath.XPathFactory;
 import javax.xml.xpath.XPathNodes;
-import org.testng.Assert;
 
 
 import org.w3c.dom.Document;
@@ -210,19 +210,19 @@ public class XPathExceptionTest {
         XPath xPath = XPathFactory.newInstance().newXPath();
 
         // test with XPath::evaluate
-        Assert.assertThrows(NullPointerException.class, () -> xpathEvaluate(
+        Assertions.assertThrows(NullPointerException.class, () -> xpathEvaluate(
                 xPath, expression, item, useSource, source, qn, provided));
 
         // test with XPathExpression::evaluate
-        Assert.assertThrows(NullPointerException.class, () -> xpathExpressionEvaluate(
+        Assertions.assertThrows(NullPointerException.class, () -> xpathExpressionEvaluate(
                 xPath, expression, item, useSource, source, qn, provided));
 
         // test with XPath::evaluateExpression
-        Assert.assertThrows(NullPointerException.class, () -> xpathEvaluateExpression(
+        Assertions.assertThrows(NullPointerException.class, () -> xpathEvaluateExpression(
                 xPath, expression, item, useSource, source, cls, provided));
 
         // test with XPathExpression::evaluateExpression
-        Assert.assertThrows(NullPointerException.class, () -> xpathExpressionEvaluateExpression(
+        Assertions.assertThrows(NullPointerException.class, () -> xpathExpressionEvaluateExpression(
                 xPath, expression, item, useSource, source, cls, provided));
     }
 
@@ -236,7 +236,7 @@ public class XPathExceptionTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getInvalidExp")
     public void testXPathCompile(String invalidExp) throws Exception {
-        Assert.assertThrows(XPathExpressionException.class, () -> xpathCompile(invalidExp));
+        Assertions.assertThrows(XPathExpressionException.class, () -> xpathCompile(invalidExp));
     }
 
     /**
@@ -257,19 +257,19 @@ public class XPathExceptionTest {
         XPath xPath = XPathFactory.newInstance().newXPath();
 
         // test with XPath::evaluate
-        Assert.assertThrows(XPathExpressionException.class, () -> xpathEvaluate(
+        Assertions.assertThrows(XPathExpressionException.class, () -> xpathEvaluate(
                 xPath, expression, (Node)null, false, null, null, false));
 
         // test with XPathExpression::evaluate
-        Assert.assertThrows(XPathExpressionException.class, () -> xpathExpressionEvaluate(
+        Assertions.assertThrows(XPathExpressionException.class, () -> xpathExpressionEvaluate(
                 xPath, expression, (Node)null, false, null, null, false));
 
         // test with XPath::evaluateExpression
-        Assert.assertThrows(XPathExpressionException.class, () -> xpathEvaluateExpression(
+        Assertions.assertThrows(XPathExpressionException.class, () -> xpathEvaluateExpression(
                 xPath, expression, (Node)null, false, null, null, false));
 
         // test with XPathExpression::evaluateExpression
-        Assert.assertThrows(XPathExpressionException.class, () -> xpathExpressionEvaluateExpression(
+        Assertions.assertThrows(XPathExpressionException.class, () -> xpathExpressionEvaluateExpression(
                 xPath, expression, (Node)null, false, null, null, false));
     }
 
@@ -298,19 +298,19 @@ public class XPathExceptionTest {
         XPath xPath = XPathFactory.newInstance().newXPath();
 
         // test with XPath::evaluate
-        Assert.assertThrows(XPathExpressionException.class, () -> xpathEvaluate(
+        Assertions.assertThrows(XPathExpressionException.class, () -> xpathEvaluate(
                 xPath, expression, item, useSource, source, qn, provided));
 
         // test with XPathExpression::evaluate
-        Assert.assertThrows(XPathExpressionException.class, () -> xpathExpressionEvaluate(
+        Assertions.assertThrows(XPathExpressionException.class, () -> xpathExpressionEvaluate(
                 xPath, expression, item, useSource, source, qn, provided));
 
         // test with XPath::evaluateExpression
-        Assert.assertThrows(XPathExpressionException.class, () -> xpathEvaluateExpression(
+        Assertions.assertThrows(XPathExpressionException.class, () -> xpathEvaluateExpression(
                 xPath, expression, item, useSource, source, cls, provided));
 
         // test with XPathExpression::evaluateExpression
-        Assert.assertThrows(XPathExpressionException.class, () -> xpathExpressionEvaluateExpression(
+        Assertions.assertThrows(XPathExpressionException.class, () -> xpathExpressionEvaluateExpression(
                 xPath, expression, item, useSource, source, cls, provided));
     }
 
@@ -342,21 +342,21 @@ public class XPathExceptionTest {
 
         for (QName qn1 : qns) {
             // test with XPath::evaluate
-            Assert.assertThrows(XPathExpressionException.class, () -> xpathEvaluate(
+            Assertions.assertThrows(XPathExpressionException.class, () -> xpathEvaluate(
                     xPath, expression, item, useSource, source, qn1, provided));
 
             // test with XPathExpression::evaluate
-            Assert.assertThrows(XPathExpressionException.class, () -> xpathExpressionEvaluate(
+            Assertions.assertThrows(XPathExpressionException.class, () -> xpathExpressionEvaluate(
                     xPath, expression, item, useSource, source, qn1, provided));
         }
 
         for (Class<?> cls1 : classes) {
             // test with XPath::evaluateExpression
-            Assert.assertThrows(XPathExpressionException.class, () -> xpathEvaluateExpression(
+            Assertions.assertThrows(XPathExpressionException.class, () -> xpathEvaluateExpression(
                     xPath, expression, item, useSource, source, cls1, provided));
 
             // test with XPathExpression::evaluateExpression
-            Assert.assertThrows(XPathExpressionException.class, () -> xpathExpressionEvaluateExpression(
+            Assertions.assertThrows(XPathExpressionException.class, () -> xpathExpressionEvaluateExpression(
                     xPath, expression, item, useSource, source, cls1, provided));
         }
     }
@@ -420,19 +420,19 @@ public class XPathExceptionTest {
         XPath xPath = XPathFactory.newInstance().newXPath();
 
         // test with XPath::evaluate
-        Assert.assertThrows(XPathExpressionException.class, () -> xpathEvaluate(
+        Assertions.assertThrows(XPathExpressionException.class, () -> xpathEvaluate(
                 xPath, expression, item, useSource, source, qn, provided));
 
         // test with XPathExpression::evaluate
-        Assert.assertThrows(XPathExpressionException.class, () -> xpathExpressionEvaluate(
+        Assertions.assertThrows(XPathExpressionException.class, () -> xpathExpressionEvaluate(
                 xPath, expression, item, useSource, source, qn, provided));
 
         // test with XPath::evaluateExpression
-        Assert.assertThrows(XPathExpressionException.class, () -> xpathEvaluateExpression(
+        Assertions.assertThrows(XPathExpressionException.class, () -> xpathEvaluateExpression(
                 xPath, expression, item, useSource, source, cls, provided));
 
         // test with XPathExpression::evaluateExpression
-        Assert.assertThrows(XPathExpressionException.class, () -> xpathExpressionEvaluateExpression(
+        Assertions.assertThrows(XPathExpressionException.class, () -> xpathExpressionEvaluateExpression(
                 xPath, expression, item, useSource, source, cls, provided));
     }
 

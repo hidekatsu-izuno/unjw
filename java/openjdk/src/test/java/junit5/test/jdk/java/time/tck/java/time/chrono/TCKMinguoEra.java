@@ -55,9 +55,9 @@
 package tck.java.time.chrono;
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.ERA;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 import java.time.chrono.Era;
 import java.time.chrono.MinguoChronology;
@@ -89,9 +89,9 @@ public class TCKMinguoEra {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_of_eras")
     public void test_valueOf(MinguoEra era , String eraName, int eraValue) {
-        assertEquals(era.getValue(), eraValue);
-        assertEquals(MinguoEra.of(eraValue), era);
-        assertEquals(MinguoEra.valueOf(eraName), era);
+        ValueAssertions.assertValueEquals(era.getValue(), eraValue);
+        ValueAssertions.assertValueEquals(MinguoEra.of(eraValue), era);
+        ValueAssertions.assertValueEquals(MinguoEra.valueOf(eraName), era);
     }
 
 
@@ -102,9 +102,9 @@ public class TCKMinguoEra {
     public void test_values() {
         List<Era> eraList = MinguoChronology.INSTANCE.eras();
         MinguoEra[] eras = MinguoEra.values() ;
-        assertEquals(eraList.size(), eras.length);
+        ValueAssertions.assertValueEquals(eraList.size(), eras.length);
         for (MinguoEra era : eras) {
-            assertTrue(eraList.contains(era));
+            Assertions.assertTrue(eraList.contains(era));
         }
     }
 
@@ -114,7 +114,7 @@ public class TCKMinguoEra {
     @org.junit.jupiter.api.Test
     public void test_range() {
         for (MinguoEra era : MinguoEra.values()) {
-            assertEquals(era.range(ERA), ValueRange.of(0, 1));
+            ValueAssertions.assertValueEquals(era.range(ERA), ValueRange.of(0, 1));
         }
     }
 

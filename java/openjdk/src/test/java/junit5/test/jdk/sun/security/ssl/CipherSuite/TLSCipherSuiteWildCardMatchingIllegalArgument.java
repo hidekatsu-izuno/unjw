@@ -28,8 +28,6 @@
  * @run testng/othervm TLSCipherSuiteWildCardMatchingIllegalArgument
  */
 
-import static org.testng.AssertJUnit.assertEquals;
-import static org.testng.AssertJUnit.fail;
 
 
 
@@ -61,11 +59,11 @@ public class TLSCipherSuiteWildCardMatchingIllegalArgument {
     public void testChainedBefore() throws Exception {
         try {
             SSLContext.getInstance("TLS");
-            fail("No IllegalArgumentException was thrown");
+            org.junit.jupiter.api.Assertions.fail("No IllegalArgumentException was thrown");
         } catch (ExceptionInInitializerError e) {
-            assertEquals(IllegalArgumentException.class,
+            org.junit.jupiter.api.Assertions.assertEquals(IllegalArgumentException.class,
                          e.getCause().getClass());
-            assertEquals("Wildcard pattern must start with \"TLS_\"",
+            org.junit.jupiter.api.Assertions.assertEquals("Wildcard pattern must start with \"TLS_\"",
                          e.getCause().getMessage());
         }
     }

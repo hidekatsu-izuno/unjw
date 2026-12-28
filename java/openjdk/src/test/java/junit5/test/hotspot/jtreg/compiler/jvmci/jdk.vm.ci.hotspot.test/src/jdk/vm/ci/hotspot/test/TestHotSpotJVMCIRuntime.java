@@ -40,12 +40,13 @@
 
 package jdk.vm.ci.hotspot.test;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Predicate;
 
-import org.testng.Assert;
 
 
 import jdk.test.lib.process.ProcessTools;
@@ -88,15 +89,15 @@ public class TestHotSpotJVMCIRuntime {
         try {
             int result = runtime.writeDebugOutput(bytes, offset, length, flush, canThrow);
             if (expect instanceof Integer) {
-                Assert.assertEquals((int) expect, result);
+                ValueAssertions.assertValueEquals((int) expect, result);
             } else {
-                Assert.fail("expected " + expect + ", got " + result + " for bytes == " + Arrays.toString(bytes));
+                Assertions.fail("expected " + expect + ", got " + result + " for bytes == " + Arrays.toString(bytes));
             }
         } catch (Exception e) {
             if (expect instanceof Integer) {
-                Assert.fail("expected " + expect + ", got " + e + " for bytes == " + Arrays.toString(bytes));
+                Assertions.fail("expected " + expect + ", got " + e + " for bytes == " + Arrays.toString(bytes));
             } else {
-                Assert.assertTrue(((Class<?>) expect).isInstance(e), e.toString());
+                Assertions.assertTrue(((Class<?>) expect).isInstance(e), e.toString());
             }
         }
     }
@@ -125,7 +126,7 @@ public class TestHotSpotJVMCIRuntime {
             ClassLoader cl = c.getClassLoader();
             boolean expected = cl == null || cl == jvmciLoader || cl == platformLoader;
             boolean actual = predicate.test(metaAccess.lookupJavaType(c));
-            Assert.assertEquals(expected, actual, c + ": cl=" + cl);
+            ValueAssertions.assertValueEquals(expected, actual, c + ": cl=" + cl);
         }
     }
 

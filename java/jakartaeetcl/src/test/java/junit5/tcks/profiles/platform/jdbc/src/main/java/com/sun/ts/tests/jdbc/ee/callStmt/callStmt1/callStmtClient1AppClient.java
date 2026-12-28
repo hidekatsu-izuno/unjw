@@ -37,7 +37,6 @@ import org.jboss.shrinkwrap.api.spec.JavaArchive;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.common.base.ServiceEETest;import tck.arquillian.porting.lib.spi.TestArchiveProcessor;
 import tck.arquillian.protocol.common.TargetVehicle;
@@ -86,11 +85,6 @@ public class callStmtClient1AppClient extends callStmtClient1 implements Seriali
 	};
 
 	/* Run test in standalone mode */
-	public static void main(String[] args) {
-		callStmtClient1AppClient theTests = new callStmtClient1AppClient();
-		Status s = theTests.run(args, System.out, System.err);
-		s.exit();
-	}
 
 	/*
 	 * @testName: testGetBigDecimal01

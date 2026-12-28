@@ -59,11 +59,10 @@
  */
 package tck.java.time;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.DAY_OF_MONTH;
 import static java.time.temporal.ChronoField.MONTH_OF_YEAR;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -140,8 +139,8 @@ public class TCKMonthDay extends AbstractDateTimeTest {
 
     //-----------------------------------------------------------------------
     void check(MonthDay test, int m, int d) {
-        assertEquals(test.getMonth().getValue(), m);
-        assertEquals(test.getDayOfMonth(), d);
+        ValueAssertions.assertValueEquals(test.getMonth().getValue(), m);
+        ValueAssertions.assertValueEquals(test.getDayOfMonth(), d);
     }
 
     //-----------------------------------------------------------------------
@@ -158,7 +157,7 @@ public class TCKMonthDay extends AbstractDateTimeTest {
             expected = MonthDay.now(Clock.systemDefaultZone());
             test = MonthDay.now();
         }
-        assertEquals(test, expected);
+        ValueAssertions.assertValueEquals(test, expected);
     }
 
     //-----------------------------------------------------------------------
@@ -166,7 +165,7 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void now_ZoneId_nullZoneId() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             MonthDay.now((ZoneId) null);
         });
     }
@@ -183,7 +182,7 @@ public class TCKMonthDay extends AbstractDateTimeTest {
             expected = MonthDay.now(Clock.system(zone));
             test = MonthDay.now(zone);
         }
-        assertEquals(test, expected);
+        ValueAssertions.assertValueEquals(test, expected);
     }
 
     //-----------------------------------------------------------------------
@@ -194,13 +193,13 @@ public class TCKMonthDay extends AbstractDateTimeTest {
         Instant instant = LocalDateTime.of(2010, 12, 31, 0, 0).toInstant(ZoneOffset.UTC);
         Clock clock = Clock.fixed(instant, ZoneOffset.UTC);
         MonthDay test = MonthDay.now(clock);
-        assertEquals(test.getMonth(), Month.DECEMBER);
-        assertEquals(test.getDayOfMonth(), 31);
+        ValueAssertions.assertValueEquals(test.getMonth(), Month.DECEMBER);
+        ValueAssertions.assertValueEquals(test.getDayOfMonth(), 31);
     }
 
     @org.junit.jupiter.api.Test
     public void now_Clock_nullClock() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             MonthDay.now((Clock) null);
         });
     }
@@ -208,26 +207,26 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_intMonth() {
-        assertEquals(TEST_07_15, MonthDay.of(Month.JULY, 15));
+        ValueAssertions.assertValueEquals(TEST_07_15, MonthDay.of(Month.JULY, 15));
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_intMonth_dayTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             MonthDay.of(Month.JANUARY, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_intMonth_dayTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             MonthDay.of(Month.JANUARY, 32);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_intMonth_nullMonth() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             MonthDay.of(null, 15);
         });
     }
@@ -240,14 +239,14 @@ public class TCKMonthDay extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_ints_dayTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             MonthDay.of(1, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_ints_dayTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             MonthDay.of(1, 32);
         });
     }
@@ -255,14 +254,14 @@ public class TCKMonthDay extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_ints_monthTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             MonthDay.of(0, 1);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_ints_monthTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             MonthDay.of(13, 1);
         });
     }
@@ -270,19 +269,19 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_factory_CalendricalObject() {
-        assertEquals(MonthDay.from(LocalDate.of(2007, 7, 15)), TEST_07_15);
+        ValueAssertions.assertValueEquals(MonthDay.from(LocalDate.of(2007, 7, 15)), TEST_07_15);
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_CalendricalObject_invalid_noDerive() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             MonthDay.from(LocalTime.of(12, 30));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_CalendricalObject_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             MonthDay.from((TemporalAccessor) null);
         });
     }
@@ -324,7 +323,7 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_goodParseData")
     public void factory_parse_success(String text, MonthDay expected) {
         MonthDay monthDay = MonthDay.parse(text);
-        assertEquals(monthDay, expected);
+        ValueAssertions.assertValueEquals(monthDay, expected);
     }
 
     //-----------------------------------------------------------------------
@@ -342,14 +341,14 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_badParseData")
     public void factory_parse_fail(String text, int pos) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             try {
                 MonthDay.parse(text);
-                fail(String.format("Parse should have failed for %s at position %d", text, pos));
+                Assertions.fail(String.format("Parse should have failed for %s at position %d", text, pos));
             }
             catch (DateTimeParseException ex) {
-                assertEquals(ex.getParsedString(), text);
-                assertEquals(ex.getErrorIndex(), pos);
+                ValueAssertions.assertValueEquals(ex.getParsedString(), text);
+                ValueAssertions.assertValueEquals(ex.getErrorIndex(), pos);
                 throw ex;
             }
         });
@@ -358,28 +357,28 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_parse_illegalValue_Day() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             MonthDay.parse("--06-32");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_invalidValue_Day() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             MonthDay.parse("--06-31");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_illegalValue_Month() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             MonthDay.parse("--13-25");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_nullText() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             MonthDay.parse(null);
         });
     }
@@ -391,12 +390,12 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     public void factory_parse_formatter() {
         DateTimeFormatter f = DateTimeFormatter.ofPattern("M d");
         MonthDay test = MonthDay.parse("12 3", f);
-        assertEquals(test, MonthDay.of(12, 3));
+        ValueAssertions.assertValueEquals(test, MonthDay.of(12, 3));
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_formatter_nullText() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter f = DateTimeFormatter.ofPattern("M d");
             MonthDay.parse((String) null, f);
         });
@@ -404,7 +403,7 @@ public class TCKMonthDay extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void factory_parse_formatter_nullFormatter() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             MonthDay.parse("ANY", null);
         });
     }
@@ -414,37 +413,37 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_isSupported_TemporalField() {
-        assertEquals(TEST_07_15.isSupported((TemporalField) null), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.NANO_OF_SECOND), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.NANO_OF_DAY), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.MICRO_OF_SECOND), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.MICRO_OF_DAY), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.MILLI_OF_SECOND), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.MILLI_OF_DAY), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.SECOND_OF_MINUTE), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.SECOND_OF_DAY), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.MINUTE_OF_HOUR), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.MINUTE_OF_DAY), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.HOUR_OF_AMPM), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.CLOCK_HOUR_OF_AMPM), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.HOUR_OF_DAY), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.CLOCK_HOUR_OF_DAY), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.AMPM_OF_DAY), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.DAY_OF_WEEK), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_YEAR), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.DAY_OF_MONTH), true);
-        assertEquals(TEST_07_15.isSupported(ChronoField.DAY_OF_YEAR), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.EPOCH_DAY), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.ALIGNED_WEEK_OF_MONTH), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.ALIGNED_WEEK_OF_YEAR), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.MONTH_OF_YEAR), true);
-        assertEquals(TEST_07_15.isSupported(ChronoField.PROLEPTIC_MONTH), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.YEAR), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.YEAR_OF_ERA), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.ERA), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.INSTANT_SECONDS), false);
-        assertEquals(TEST_07_15.isSupported(ChronoField.OFFSET_SECONDS), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported((TemporalField) null), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.NANO_OF_SECOND), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.NANO_OF_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.MICRO_OF_SECOND), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.MICRO_OF_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.MILLI_OF_SECOND), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.MILLI_OF_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.SECOND_OF_MINUTE), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.SECOND_OF_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.MINUTE_OF_HOUR), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.MINUTE_OF_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.HOUR_OF_AMPM), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.CLOCK_HOUR_OF_AMPM), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.HOUR_OF_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.CLOCK_HOUR_OF_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.AMPM_OF_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.DAY_OF_WEEK), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_YEAR), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.DAY_OF_MONTH), true);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.DAY_OF_YEAR), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.EPOCH_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.ALIGNED_WEEK_OF_MONTH), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.ALIGNED_WEEK_OF_YEAR), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.MONTH_OF_YEAR), true);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.PROLEPTIC_MONTH), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.YEAR), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.YEAR_OF_ERA), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.ERA), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.INSTANT_SECONDS), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.isSupported(ChronoField.OFFSET_SECONDS), false);
     }
 
     //-----------------------------------------------------------------------
@@ -452,14 +451,14 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_get_TemporalField() {
-        assertEquals(TEST_07_15.get(ChronoField.DAY_OF_MONTH), 15);
-        assertEquals(TEST_07_15.get(ChronoField.MONTH_OF_YEAR), 7);
+        ValueAssertions.assertValueEquals(TEST_07_15.get(ChronoField.DAY_OF_MONTH), 15);
+        ValueAssertions.assertValueEquals(TEST_07_15.get(ChronoField.MONTH_OF_YEAR), 7);
     }
 
     @org.junit.jupiter.api.Test
     public void test_getLong_TemporalField() {
-        assertEquals(TEST_07_15.getLong(ChronoField.DAY_OF_MONTH), 15);
-        assertEquals(TEST_07_15.getLong(ChronoField.MONTH_OF_YEAR), 7);
+        ValueAssertions.assertValueEquals(TEST_07_15.getLong(ChronoField.DAY_OF_MONTH), 15);
+        ValueAssertions.assertValueEquals(TEST_07_15.getLong(ChronoField.MONTH_OF_YEAR), 7);
     }
 
     //-----------------------------------------------------------------------
@@ -481,18 +480,18 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_query")
     public <T> void test_query(TemporalAccessor temporal, TemporalQuery<T> query, T expected) {
-        assertEquals(temporal.query(query), expected);
+        ValueAssertions.assertValueEquals(temporal.query(query), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_query")
     public <T> void test_queryFrom(TemporalAccessor temporal, TemporalQuery<T> query, T expected) {
-        assertEquals(query.queryFrom(temporal), expected);
+        ValueAssertions.assertValueEquals(query.queryFrom(temporal), expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_query_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_07_15.query(null);
         });
     }
@@ -517,9 +516,9 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleDates")
     public void test_get(int m, int d) {
         MonthDay a = MonthDay.of(m, d);
-        assertEquals(a.getMonth(), Month.of(m));
-        assertEquals(a.getMonthValue(), m);
-        assertEquals(a.getDayOfMonth(), d);
+        ValueAssertions.assertValueEquals(a.getMonth(), Month.of(m));
+        ValueAssertions.assertValueEquals(a.getMonthValue(), m);
+        ValueAssertions.assertValueEquals(a.getDayOfMonth(), d);
     }
 
     //-----------------------------------------------------------------------
@@ -527,28 +526,28 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_with_Month() {
-        assertEquals(MonthDay.of(6, 30).with(Month.JANUARY), MonthDay.of(1, 30));
+        ValueAssertions.assertValueEquals(MonthDay.of(6, 30).with(Month.JANUARY), MonthDay.of(1, 30));
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_Month_adjustToValid() {
-        assertEquals(MonthDay.of(7, 31).with(Month.JUNE), MonthDay.of(6, 30));
+        ValueAssertions.assertValueEquals(MonthDay.of(7, 31).with(Month.JUNE), MonthDay.of(6, 30));
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_Month_adjustToValidFeb() {
-        assertEquals(MonthDay.of(7, 31).with(Month.FEBRUARY), MonthDay.of(2, 29));
+        ValueAssertions.assertValueEquals(MonthDay.of(7, 31).with(Month.FEBRUARY), MonthDay.of(2, 29));
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_Month_noChangeEqual() {
         MonthDay test = MonthDay.of(6, 30);
-        assertEquals(test.with(Month.JUNE), test);
+        ValueAssertions.assertValueEquals(test.with(Month.JUNE), test);
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_Month_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             MonthDay.of(6, 30).with((Month) null);
         });
     }
@@ -558,35 +557,35 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_withMonth() {
-        assertEquals(MonthDay.of(6, 30).withMonth(1), MonthDay.of(1, 30));
+        ValueAssertions.assertValueEquals(MonthDay.of(6, 30).withMonth(1), MonthDay.of(1, 30));
     }
 
     @org.junit.jupiter.api.Test
     public void test_withMonth_adjustToValid() {
-        assertEquals(MonthDay.of(7, 31).withMonth(6), MonthDay.of(6, 30));
+        ValueAssertions.assertValueEquals(MonthDay.of(7, 31).withMonth(6), MonthDay.of(6, 30));
     }
 
     @org.junit.jupiter.api.Test
     public void test_withMonth_adjustToValidFeb() {
-        assertEquals(MonthDay.of(7, 31).withMonth(2), MonthDay.of(2, 29));
+        ValueAssertions.assertValueEquals(MonthDay.of(7, 31).withMonth(2), MonthDay.of(2, 29));
     }
 
     @org.junit.jupiter.api.Test
     public void test_withMonth_int_noChangeEqual() {
         MonthDay test = MonthDay.of(6, 30);
-        assertEquals(test.withMonth(6), test);
+        ValueAssertions.assertValueEquals(test.withMonth(6), test);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withMonth_tooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             MonthDay.of(6, 30).withMonth(0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_withMonth_tooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             MonthDay.of(6, 30).withMonth(13);
         });
     }
@@ -596,37 +595,37 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_withDayOfMonth() {
-        assertEquals(MonthDay.of(6, 30).withDayOfMonth(1), MonthDay.of(6, 1));
+        ValueAssertions.assertValueEquals(MonthDay.of(6, 30).withDayOfMonth(1), MonthDay.of(6, 1));
     }
 
     @org.junit.jupiter.api.Test
     public void test_withDayOfMonth_invalid() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             MonthDay.of(6, 30).withDayOfMonth(31);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_withDayOfMonth_adjustToValidFeb() {
-        assertEquals(MonthDay.of(2, 1).withDayOfMonth(29), MonthDay.of(2, 29));
+        ValueAssertions.assertValueEquals(MonthDay.of(2, 1).withDayOfMonth(29), MonthDay.of(2, 29));
     }
 
     @org.junit.jupiter.api.Test
     public void test_withDayOfMonth_noChangeEqual() {
         MonthDay test = MonthDay.of(6, 30);
-        assertEquals(test.withDayOfMonth(30), test);
+        ValueAssertions.assertValueEquals(test.withDayOfMonth(30), test);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withDayOfMonth_tooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             MonthDay.of(6, 30).withDayOfMonth(0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_withDayOfMonth_tooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             MonthDay.of(6, 30).withDayOfMonth(32);
         });
     }
@@ -638,26 +637,26 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     public void test_adjustDate() {
         MonthDay test = MonthDay.of(6, 30);
         LocalDate date = LocalDate.of(2007, 1, 1);
-        assertEquals(test.adjustInto(date), LocalDate.of(2007, 6, 30));
+        ValueAssertions.assertValueEquals(test.adjustInto(date), LocalDate.of(2007, 6, 30));
     }
 
     @org.junit.jupiter.api.Test
     public void test_adjustDate_resolve() {
         MonthDay test = MonthDay.of(2, 29);
         LocalDate date = LocalDate.of(2007, 6, 30);
-        assertEquals(test.adjustInto(date), LocalDate.of(2007, 2, 28));
+        ValueAssertions.assertValueEquals(test.adjustInto(date), LocalDate.of(2007, 2, 28));
     }
 
     @org.junit.jupiter.api.Test
     public void test_adjustDate_equal() {
         MonthDay test = MonthDay.of(6, 30);
         LocalDate date = LocalDate.of(2007, 6, 30);
-        assertEquals(test.adjustInto(date), date);
+        ValueAssertions.assertValueEquals(test.adjustInto(date), date);
     }
 
     @org.junit.jupiter.api.Test
     public void test_adjustDate_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_07_15.adjustInto((LocalDate) null);
         });
     }
@@ -668,19 +667,19 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_isValidYear_june() {
         MonthDay test = MonthDay.of(6, 30);
-        assertEquals(test.isValidYear(2007), true);
+        ValueAssertions.assertValueEquals(test.isValidYear(2007), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_isValidYear_febNonLeap() {
         MonthDay test = MonthDay.of(2, 29);
-        assertEquals(test.isValidYear(2007), false);
+        ValueAssertions.assertValueEquals(test.isValidYear(2007), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_isValidYear_febLeap() {
         MonthDay test = MonthDay.of(2, 29);
-        assertEquals(test.isValidYear(2008), true);
+        ValueAssertions.assertValueEquals(test.isValidYear(2008), true);
     }
 
     //-----------------------------------------------------------------------
@@ -690,12 +689,12 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     public void test_format_formatter() {
         DateTimeFormatter f = DateTimeFormatter.ofPattern("M d");
         String t = MonthDay.of(12, 3).format(f);
-        assertEquals(t, "12 3");
+        ValueAssertions.assertValueEquals(t, "12 3");
     }
 
     @org.junit.jupiter.api.Test
     public void test_format_formatter_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             MonthDay.of(12, 3).format(null);
         });
     }
@@ -706,18 +705,18 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_atYear_int() {
         MonthDay test = MonthDay.of(6, 30);
-        assertEquals(test.atYear(2008), LocalDate.of(2008, 6, 30));
+        ValueAssertions.assertValueEquals(test.atYear(2008), LocalDate.of(2008, 6, 30));
     }
 
     @org.junit.jupiter.api.Test
     public void test_atYear_int_leapYearAdjust() {
         MonthDay test = MonthDay.of(2, 29);
-        assertEquals(test.atYear(2005), LocalDate.of(2005, 2, 28));
+        ValueAssertions.assertValueEquals(test.atYear(2005), LocalDate.of(2005, 2, 28));
     }
 
     @org.junit.jupiter.api.Test
     public void test_atYear_int_invalidYear() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             MonthDay test = MonthDay.of(6, 30);
             test.atYear(Integer.MIN_VALUE);
         });
@@ -744,20 +743,20 @@ public class TCKMonthDay extends AbstractDateTimeTest {
             for (int j = 0; j < localDates.length; j++) {
                 MonthDay b = localDates[j];
                 if (i < j) {
-                    assertTrue(a.compareTo(b) < 0, a + " <=> " + b);
-                    assertEquals(a.isBefore(b), true, a + " <=> " + b);
-                    assertEquals(a.isAfter(b), false, a + " <=> " + b);
-                    assertEquals(a.equals(b), false, a + " <=> " + b);
+                    Assertions.assertTrue(a.compareTo(b) < 0, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isBefore(b), true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isAfter(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), false, a + " <=> " + b);
                 } else if (i > j) {
-                    assertTrue(a.compareTo(b) > 0, a + " <=> " + b);
-                    assertEquals(a.isBefore(b), false, a + " <=> " + b);
-                    assertEquals(a.isAfter(b), true, a + " <=> " + b);
-                    assertEquals(a.equals(b), false, a + " <=> " + b);
+                    Assertions.assertTrue(a.compareTo(b) > 0, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isBefore(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isAfter(b), true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), false, a + " <=> " + b);
                 } else {
-                    assertEquals(a.compareTo(b), 0, a + " <=> " + b);
-                    assertEquals(a.isBefore(b), false, a + " <=> " + b);
-                    assertEquals(a.isAfter(b), false, a + " <=> " + b);
-                    assertEquals(a.equals(b), true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.compareTo(b), 0, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isBefore(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isAfter(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), true, a + " <=> " + b);
                 }
             }
         }
@@ -765,21 +764,21 @@ public class TCKMonthDay extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_compareTo_ObjectNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_07_15.compareTo(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_isBefore_ObjectNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_07_15.isBefore(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_isAfter_ObjectNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_07_15.isAfter(null);
         });
     }
@@ -794,40 +793,40 @@ public class TCKMonthDay extends AbstractDateTimeTest {
         MonthDay c = MonthDay.of(2, 1);
         MonthDay d = MonthDay.of(1, 2);
 
-        assertEquals(a.equals(a), true);
-        assertEquals(a.equals(b), true);
-        assertEquals(a.equals(c), false);
-        assertEquals(a.equals(d), false);
+        ValueAssertions.assertValueEquals(a.equals(a), true);
+        ValueAssertions.assertValueEquals(a.equals(b), true);
+        ValueAssertions.assertValueEquals(a.equals(c), false);
+        ValueAssertions.assertValueEquals(a.equals(d), false);
 
-        assertEquals(b.equals(a), true);
-        assertEquals(b.equals(b), true);
-        assertEquals(b.equals(c), false);
-        assertEquals(b.equals(d), false);
+        ValueAssertions.assertValueEquals(b.equals(a), true);
+        ValueAssertions.assertValueEquals(b.equals(b), true);
+        ValueAssertions.assertValueEquals(b.equals(c), false);
+        ValueAssertions.assertValueEquals(b.equals(d), false);
 
-        assertEquals(c.equals(a), false);
-        assertEquals(c.equals(b), false);
-        assertEquals(c.equals(c), true);
-        assertEquals(c.equals(d), false);
+        ValueAssertions.assertValueEquals(c.equals(a), false);
+        ValueAssertions.assertValueEquals(c.equals(b), false);
+        ValueAssertions.assertValueEquals(c.equals(c), true);
+        ValueAssertions.assertValueEquals(c.equals(d), false);
 
-        assertEquals(d.equals(a), false);
-        assertEquals(d.equals(b), false);
-        assertEquals(d.equals(c), false);
-        assertEquals(d.equals(d), true);
+        ValueAssertions.assertValueEquals(d.equals(a), false);
+        ValueAssertions.assertValueEquals(d.equals(b), false);
+        ValueAssertions.assertValueEquals(d.equals(c), false);
+        ValueAssertions.assertValueEquals(d.equals(d), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_itself_true() {
-        assertEquals(TEST_07_15.equals(TEST_07_15), true);
+        ValueAssertions.assertValueEquals(TEST_07_15.equals(TEST_07_15), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_string_false() {
-        assertEquals(TEST_07_15.equals("2007-07-15"), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.equals("2007-07-15"), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_null_false() {
-        assertEquals(TEST_07_15.equals(null), false);
+        ValueAssertions.assertValueEquals(TEST_07_15.equals(null), false);
     }
 
     //-----------------------------------------------------------------------
@@ -837,9 +836,9 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleDates")
     public void test_hashCode(int m, int d) {
         MonthDay a = MonthDay.of(m, d);
-        assertEquals(a.hashCode(), a.hashCode());
+        ValueAssertions.assertValueEquals(a.hashCode(), a.hashCode());
         MonthDay b = MonthDay.of(m, d);
-        assertEquals(a.hashCode(), b.hashCode());
+        ValueAssertions.assertValueEquals(a.hashCode(), b.hashCode());
     }
 
     @org.junit.jupiter.api.Test
@@ -849,7 +848,7 @@ public class TCKMonthDay extends AbstractDateTimeTest {
         for (int i = 1; i <= 12; i++) {
             for (int j = 1; j <= 31; j++) {
                 if (YearMonth.of(leapYear, i).isValidDay(j)) {
-                    assertTrue(uniques.add(MonthDay.of(i, j).hashCode()));
+                    Assertions.assertTrue(uniques.add(MonthDay.of(i, j).hashCode()));
                 }
             }
         }
@@ -872,7 +871,7 @@ public class TCKMonthDay extends AbstractDateTimeTest {
     public void test_toString(int m, int d, String expected) {
         MonthDay test = MonthDay.of(m, d);
         String str = test.toString();
-        assertEquals(str, expected);
+        ValueAssertions.assertValueEquals(str, expected);
     }
 
 }

@@ -21,9 +21,9 @@
  * questions.
  */
 
+import openjdk.ValueAssertions;
 import jdk.incubator.vector.*;
 import jdk.internal.vm.vector.VectorSupport;
-import org.testng.Assert;
 
 
 
@@ -89,8 +89,8 @@ public class PreferredSpeciesTest {
         int maxLaneCount = Math.max(VectorSupport.getMaxLaneCount(c), 64 / elemSize);
 
         System.out.println("class = "+c+"; preferred shape"+shape+"; preferred species = "+species+"; maxSize="+maxLaneCount);
-        Assert.assertEquals(species.vectorShape(), shape);
-        Assert.assertEquals(species.length(), Math.min(species.length(), maxLaneCount));
+        ValueAssertions.assertValueEquals(species.vectorShape(), shape);
+        ValueAssertions.assertValueEquals(species.length(), Math.min(species.length(), maxLaneCount));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -126,9 +126,9 @@ public class PreferredSpeciesTest {
         VectorShape largestShape = VectorShape.forBitSize(maxLaneCount * elemSize);
 
         System.out.println("class = "+c+"; largest species = "+largestSpecies+"; maxSize="+maxLaneCount);
-        Assert.assertEquals(largestSpecies.vectorShape(), largestShape);
-        Assert.assertEquals(largestSpecies.length(), maxLaneCount);
-        Assert.assertEquals(largestSpecies.length(), Math.max(species.length(), maxLaneCount));
+        ValueAssertions.assertValueEquals(largestSpecies.vectorShape(), largestShape);
+        ValueAssertions.assertValueEquals(largestSpecies.length(), maxLaneCount);
+        ValueAssertions.assertValueEquals(largestSpecies.length(), Math.max(species.length(), maxLaneCount));
     }
 
     // Testing VectorShape.largestShapeFor() for 8356549
@@ -158,6 +158,6 @@ public class PreferredSpeciesTest {
         int maxLaneCount = VectorSupport.getMaxLaneCount(c);
         int max = Math.max(maxLaneCount * elemSize, S_64_BITS);
 
-        Assert.assertEquals(vs.vectorBitSize(), max);
+        ValueAssertions.assertValueEquals(vs.vectorBitSize(), max);
     }
 }

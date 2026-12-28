@@ -29,6 +29,8 @@
  */
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.List;
 
 import javax.tools.Diagnostic;
@@ -38,9 +40,6 @@ import jdk.jshell.VarSnippet;
 import jdk.jshell.SnippetEvent;
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 import static jdk.jshell.Snippet.Status.OVERWRITTEN;
 import static jdk.jshell.Snippet.SubKind.TEMP_VAR_EXPRESSION_SUBKIND;
 import static jdk.jshell.Snippet.Status.VALID;
@@ -81,9 +80,9 @@ public class SimpleRegressionTest extends KullaTesting {
                 chain(added(VALID)),
                 chain(added(VALID)),
                 chain(added(VALID)));
-        assertEquals(events.get(0).value(), "3");
-        assertEquals(events.get(1).value(), "6");
-        assertEquals(events.get(2).value(), "600");
+        ValueAssertions.assertValueEquals(events.get(0).value(), "3");
+        ValueAssertions.assertValueEquals(events.get(1).value(), "6");
+        ValueAssertions.assertValueEquals(events.get(2).value(), "600");
         assertEval("c;", "600");
     }
 
@@ -125,7 +124,7 @@ public class SimpleRegressionTest extends KullaTesting {
         assertDeclareWarn1("<T> void f(T...a) {}", (ExpectedDiagnostic) null);
         Snippet sn = methodKey(assertEval("<R> R n(R x) { return x; }", added(VALID)));
         VarSnippet sne = varKey(assertEval("n(5)", added(VALID)));
-        assertEquals(sne.typeName(), "Integer");
+        ValueAssertions.assertValueEquals(sne.typeName(), "Integer");
     }
 
     @org.junit.jupiter.api.Test
@@ -137,9 +136,9 @@ public class SimpleRegressionTest extends KullaTesting {
         });
         for (String len : new String[]{"12345", "64000", "65535", "65536", "120000"}) {
             List<SnippetEvent> el = assertEval("m(" + len + ");");
-            assertFalse(shut[0], "JShell died with long string");
-            assertEquals(el.size(), 1, "Excepted one event");
-            assertTrue(el.get(0).value().length() > 10000,
+            Assertions.assertFalse(shut[0], "JShell died with long string");
+            ValueAssertions.assertValueEquals(el.size(), 1, "Excepted one event");
+            Assertions.assertTrue(el.get(0).value().length() > 10000,
                     "Expected truncated but long String, got: " + el.get(0).value().length());
         }
     }
@@ -154,9 +153,9 @@ public class SimpleRegressionTest extends KullaTesting {
         });
         for (String len : new String[]{"12345", "21843", "21844", "21845", "21846", "64000", "65535", "65536", "120000"}) {
             List<SnippetEvent> el = assertEval("m(" + len + ");");
-            assertFalse(shut[0], "JShell died with long string");
-            assertEquals(el.size(), 1, "Excepted one event");
-            assertTrue(el.get(0).value().length() > 10000,
+            Assertions.assertFalse(shut[0], "JShell died with long string");
+            ValueAssertions.assertValueEquals(el.size(), 1, "Excepted one event");
+            Assertions.assertTrue(el.get(0).value().length() > 10000,
                     "Expected truncated but long String, got: " + el.get(0).value().length());
         }
     }

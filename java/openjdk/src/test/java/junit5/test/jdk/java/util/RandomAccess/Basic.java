@@ -31,8 +31,8 @@
 
 
 
-import static org.testng.Assert.assertEquals;
 
+import openjdk.ValueAssertions;
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Function;
@@ -70,27 +70,27 @@ public class Basic {
     public void testRandomAccess(List<Integer> list, boolean expectedRA, String failMsg) {
 
         var actualRA = list instanceof RandomAccess;
-        assertEquals(actualRA, expectedRA, failMsg);
+        ValueAssertions.assertValueEquals(actualRA, expectedRA, failMsg);
 
         List<Integer> unmodList = Collections.unmodifiableList(list);
         List<Integer> syncList = Collections.synchronizedList(list);
-        assertEquals((unmodList instanceof RandomAccess), actualRA,
+        ValueAssertions.assertValueEquals((unmodList instanceof RandomAccess), actualRA,
                 "Unmodifiable fails to preserve RandomAccess");
-        assertEquals((syncList instanceof RandomAccess), actualRA,
+        ValueAssertions.assertValueEquals((syncList instanceof RandomAccess), actualRA,
                 "Synchronized fails to preserve RandomAccess");
 
         while (list.size() > 0) {
             list = list.subList(0, list.size() - 1);
-            assertEquals((list instanceof RandomAccess), actualRA,
+            ValueAssertions.assertValueEquals((list instanceof RandomAccess), actualRA,
                     "SubList fails to preserve RandomAccess: " + list.size());
 
             unmodList = unmodList.subList(0, unmodList.size() - 1);
-            assertEquals((unmodList instanceof RandomAccess), actualRA,
+            ValueAssertions.assertValueEquals((unmodList instanceof RandomAccess), actualRA,
                     "SubList(unmodifiable) fails to preserve RandomAccess: "
                             + unmodList.size());
 
             syncList = syncList.subList(0, syncList.size() - 1);
-            assertEquals((syncList instanceof RandomAccess), actualRA,
+            ValueAssertions.assertValueEquals((syncList instanceof RandomAccess), actualRA,
                     "SubList(synchronized) fails to preserve RandomAccess: "
                             + syncList.size());
         }
@@ -102,7 +102,7 @@ public class Basic {
         ArrayList testCollection = new ArrayList<>(Collections.nCopies(100, 0));
         // Test that copy works on random & sequential access
         Collections.copy(list, testCollection);
-        assertEquals(list, testCollection, "Copy failed: " + failMsg);
+        ValueAssertions.assertValueEquals(list, testCollection, "Copy failed: " + failMsg);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -111,7 +111,7 @@ public class Basic {
         ArrayList testCollection = new ArrayList<>(Collections.nCopies(100, 0));
         // Test that copy works on random & sequential access
         Collections.fill(list, 0);
-        assertEquals(list, testCollection, "Fill failed: " + failMsg);
+        ValueAssertions.assertValueEquals(list, testCollection, "Fill failed: " + failMsg);
     }
 
     /*
@@ -149,7 +149,7 @@ public class Basic {
         for (int i = 0; i < 100; i++) {
             Collections.shuffle(l1, new Random(666));
             Collections.shuffle(l2, new Random(666));
-            assertEquals(l1, l2, "Shuffle failed: " + description);
+            ValueAssertions.assertValueEquals(l1, l2, "Shuffle failed: " + description);
         }
     }
 
@@ -167,7 +167,7 @@ public class Basic {
         List<Integer> l2 = otherListFactory.apply(l1);
         for (int i = 0; i < 500; i++) {
             Integer key = Integer.valueOf(new Random(666).nextInt(20000));
-            assertEquals(Collections.binarySearch(l1, key), Collections
+            ValueAssertions.assertValueEquals(Collections.binarySearch(l1, key), Collections
                     .binarySearch(l2, key), "Binary search failed: " + description);
         }
     }

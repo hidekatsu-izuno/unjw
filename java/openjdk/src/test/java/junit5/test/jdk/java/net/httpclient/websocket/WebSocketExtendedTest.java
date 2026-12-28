@@ -31,6 +31,8 @@
  *      -Djdk.httpclient.websocket.intermediateBufferSize=2048 WebSocketExtendedTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.internal.net.http.websocket.Frame;
 
 
@@ -43,8 +45,6 @@ import java.util.List;
 import java.util.Random;
 import static java.net.http.HttpClient.Builder.NO_PROXY;
 import static java.net.http.HttpClient.newBuilder;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 
 /*
@@ -78,11 +78,11 @@ public class WebSocketExtendedTest {
             ws.sendBinary(expected.duplicate(), true).join();
             ws.abort();
             List<DummyWebSocketServer.DecodedFrame> frames = server.readFrames();
-            assertEquals(frames.size(), 1);
+            ValueAssertions.assertValueEquals(frames.size(), 1);
             DummyWebSocketServer.DecodedFrame f = frames.get(0);
-            assertTrue(f.last());
-            assertEquals(f.opcode(), Frame.Opcode.BINARY);
-            assertEquals(f.data(), expected);
+            Assertions.assertTrue(f.last());
+            ValueAssertions.assertValueEquals(f.opcode(), Frame.Opcode.BINARY);
+            ValueAssertions.assertValueEquals(f.data(), expected);
         }
     }
 
@@ -98,13 +98,13 @@ public class WebSocketExtendedTest {
             ws.sendPing(expected.duplicate()).join();
             ws.abort();
             List<DummyWebSocketServer.DecodedFrame> frames = server.readFrames();
-            assertEquals(frames.size(), 1);
+            ValueAssertions.assertValueEquals(frames.size(), 1);
             DummyWebSocketServer.DecodedFrame f = frames.get(0);
-            assertEquals(f.opcode(), Frame.Opcode.PING);
+            ValueAssertions.assertValueEquals(f.opcode(), Frame.Opcode.PING);
             ByteBuffer actual = ByteBuffer.allocate(expected.remaining());
             actual.put(f.data());
             actual.flip();
-            assertEquals(actual, expected);
+            ValueAssertions.assertValueEquals(actual, expected);
         }
     }
 
@@ -120,13 +120,13 @@ public class WebSocketExtendedTest {
             ws.sendPong(expected.duplicate()).join();
             ws.abort();
             List<DummyWebSocketServer.DecodedFrame> frames = server.readFrames();
-            assertEquals(frames.size(), 1);
+            ValueAssertions.assertValueEquals(frames.size(), 1);
             DummyWebSocketServer.DecodedFrame f = frames.get(0);
-            assertEquals(f.opcode(), Frame.Opcode.PONG);
+            ValueAssertions.assertValueEquals(f.opcode(), Frame.Opcode.PONG);
             ByteBuffer actual = ByteBuffer.allocate(expected.remaining());
             actual.put(f.data());
             actual.flip();
-            assertEquals(actual, expected);
+            ValueAssertions.assertValueEquals(actual, expected);
         }
     }
 
@@ -142,14 +142,14 @@ public class WebSocketExtendedTest {
             ws.sendClose(statusCode, reason).join();
             ws.abort();
             List<DummyWebSocketServer.DecodedFrame> frames = server.readFrames();
-            assertEquals(frames.size(), 1);
+            ValueAssertions.assertValueEquals(frames.size(), 1);
             DummyWebSocketServer.DecodedFrame f = frames.get(0);
-            assertEquals(f.opcode(), Frame.Opcode.CLOSE);
+            ValueAssertions.assertValueEquals(f.opcode(), Frame.Opcode.CLOSE);
             ByteBuffer actual = ByteBuffer.allocate(Frame.MAX_CONTROL_FRAME_PAYLOAD_LENGTH);
             actual.put(f.data());
             actual.flip();
-            assertEquals(actual.getChar(), statusCode);
-            assertEquals(StandardCharsets.UTF_8.decode(actual).toString(), reason);
+            ValueAssertions.assertValueEquals(actual.getChar(), statusCode);
+            ValueAssertions.assertValueEquals(StandardCharsets.UTF_8.decode(actual).toString(), reason);
         }
     }
 
@@ -169,7 +169,7 @@ public class WebSocketExtendedTest {
             ByteBuffer actual = ByteBuffer.allocate(maxBytes);
             frames.stream().forEachOrdered(f -> actual.put(f.data()));
             actual.flip();
-            assertEquals(StandardCharsets.UTF_8.decode(actual).toString(), expected);
+            ValueAssertions.assertValueEquals(StandardCharsets.UTF_8.decode(actual).toString(), expected);
         }
     }
 

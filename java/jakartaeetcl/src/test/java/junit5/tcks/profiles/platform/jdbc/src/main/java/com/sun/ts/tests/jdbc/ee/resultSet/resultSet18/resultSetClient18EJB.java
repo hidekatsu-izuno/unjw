@@ -35,7 +35,6 @@ import org.jboss.shrinkwrap.api.spec.JavaArchive;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.common.base.ServiceEETest;
 import com.sun.ts.tests.jdbc.ee.resultSet.resultSet1.resultSetClient1EJB;
@@ -114,11 +113,6 @@ public class resultSetClient18EJB extends resultSetClient18 implements Serializa
 	};
 
 	/* Run test in standalone mode */
-	public static void main(String[] args) {
-		resultSetClient18EJB theTests = new resultSetClient18EJB();
-		Status s = theTests.run(args, System.out, System.err);
-		s.exit();
-	}
 
 	/*
 	 * @testName: testGetInt04

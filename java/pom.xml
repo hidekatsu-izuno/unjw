@@ -15,7 +15,7 @@
   <properties>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <extra.tests>additional/**/*.java</extra.tests>
-    <junit.version>5.12.2</junit.version>
+    <junit.version>5.14.4</junit.version>
   </properties>
   <dependencyManagement>
     <dependencies>

@@ -59,6 +59,8 @@
  */
 package tck.java.time;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import static java.time.temporal.ChronoField.ERA;
 import static java.time.temporal.ChronoField.MONTH_OF_YEAR;
 import static java.time.temporal.ChronoField.PROLEPTIC_MONTH;
@@ -71,9 +73,6 @@ import static java.time.temporal.ChronoUnit.HOURS;
 import static java.time.temporal.ChronoUnit.MILLENNIA;
 import static java.time.temporal.ChronoUnit.MONTHS;
 import static java.time.temporal.ChronoUnit.YEARS;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
 
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -159,8 +158,8 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     //-----------------------------------------------------------------------
     void check(YearMonth test, int y, int m) {
-        assertEquals(test.getYear(), y);
-        assertEquals(test.getMonth().getValue(), m);
+        ValueAssertions.assertValueEquals(test.getYear(), y);
+        ValueAssertions.assertValueEquals(test.getMonth().getValue(), m);
     }
 
     //-----------------------------------------------------------------------
@@ -177,7 +176,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
             expected = YearMonth.now(Clock.systemDefaultZone());
             test = YearMonth.now();
         }
-        assertEquals(test, expected);
+        ValueAssertions.assertValueEquals(test, expected);
     }
 
     //-----------------------------------------------------------------------
@@ -185,7 +184,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void now_ZoneId_nullZoneId() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             YearMonth.now((ZoneId) null);
         });
     }
@@ -202,7 +201,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
             expected = YearMonth.now(Clock.system(zone));
             test = YearMonth.now(zone);
         }
-        assertEquals(test, expected);
+        ValueAssertions.assertValueEquals(test, expected);
     }
 
     //-----------------------------------------------------------------------
@@ -213,13 +212,13 @@ public class TCKYearMonth extends AbstractDateTimeTest {
         Instant instant = LocalDateTime.of(2010, 12, 31, 0, 0).toInstant(ZoneOffset.UTC);
         Clock clock = Clock.fixed(instant, ZoneOffset.UTC);
         YearMonth test = YearMonth.now(clock);
-        assertEquals(test.getYear(), 2010);
-        assertEquals(test.getMonth(), Month.DECEMBER);
+        ValueAssertions.assertValueEquals(test.getYear(), 2010);
+        ValueAssertions.assertValueEquals(test.getMonth(), Month.DECEMBER);
     }
 
     @org.junit.jupiter.api.Test
     public void now_Clock_nullClock() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             YearMonth.now((Clock) null);
         });
     }
@@ -233,21 +232,21 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_intsMonth_yearTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth.of(Year.MIN_VALUE - 1, Month.JANUARY);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_intsMonth_dayTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth.of(Year.MAX_VALUE + 1, Month.JANUARY);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_intsMonth_nullMonth() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             YearMonth.of(2008, null);
         });
     }
@@ -261,28 +260,28 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_factory_ints_yearTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth.of(Year.MIN_VALUE - 1, 2);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_ints_dayTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth.of(Year.MAX_VALUE + 1, 2);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_ints_monthTooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth.of(2008, 0);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_factory_ints_monthTooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth.of(2008, 13);
         });
     }
@@ -290,19 +289,19 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_from_TemporalAccessor() {
-        assertEquals(YearMonth.from(LocalDate.of(2007, 7, 15)), YearMonth.of(2007, 7));
+        ValueAssertions.assertValueEquals(YearMonth.from(LocalDate.of(2007, 7, 15)), YearMonth.of(2007, 7));
     }
 
     @org.junit.jupiter.api.Test
     public void test_from_TemporalAccessor_invalid_noDerive() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth.from(LocalTime.of(12, 30));
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_from_TemporalAccessor_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             YearMonth.from((TemporalAccessor) null);
         });
     }
@@ -344,7 +343,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_goodParseData")
     public void factory_parse_success(String text, YearMonth expected) {
         YearMonth yearMonth = YearMonth.parse(text);
-        assertEquals(yearMonth, expected);
+        ValueAssertions.assertValueEquals(yearMonth, expected);
     }
 
     //-----------------------------------------------------------------------
@@ -372,13 +371,13 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider_badParseData")
     public void factory_parse_fail(String text, int pos) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             try {
                 YearMonth.parse(text);
-                fail(String.format("Parse should have failed for %s at position %d", text, pos));
+                Assertions.fail(String.format("Parse should have failed for %s at position %d", text, pos));
             } catch (DateTimeParseException ex) {
-                assertEquals(ex.getParsedString(), text);
-                assertEquals(ex.getErrorIndex(), pos);
+                ValueAssertions.assertValueEquals(ex.getParsedString(), text);
+                ValueAssertions.assertValueEquals(ex.getErrorIndex(), pos);
                 throw ex;
             }
         });
@@ -387,14 +386,14 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void factory_parse_illegalValue_Month() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeParseException.class, () -> {
+        Assertions.assertThrows(DateTimeParseException.class, () -> {
             YearMonth.parse("2008-13");
         });
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_nullText() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             YearMonth.parse(null);
         });
     }
@@ -406,12 +405,12 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     public void factory_parse_formatter() {
         DateTimeFormatter f = DateTimeFormatter.ofPattern("y M");
         YearMonth test = YearMonth.parse("2010 12", f);
-        assertEquals(test, YearMonth.of(2010, 12));
+        ValueAssertions.assertValueEquals(test, YearMonth.of(2010, 12));
     }
 
     @org.junit.jupiter.api.Test
     public void factory_parse_formatter_nullText() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             DateTimeFormatter f = DateTimeFormatter.ofPattern("y M");
             YearMonth.parse((String) null, f);
         });
@@ -419,7 +418,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void factory_parse_formatter_nullFormatter() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             YearMonth.parse("ANY", null);
         });
     }
@@ -429,37 +428,37 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_isSupported_TemporalField() {
-        assertEquals(TEST_2008_06.isSupported((TemporalField) null), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.NANO_OF_SECOND), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.NANO_OF_DAY), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.MICRO_OF_SECOND), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.MICRO_OF_DAY), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.MILLI_OF_SECOND), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.MILLI_OF_DAY), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.SECOND_OF_MINUTE), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.SECOND_OF_DAY), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.MINUTE_OF_HOUR), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.MINUTE_OF_DAY), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.HOUR_OF_AMPM), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.CLOCK_HOUR_OF_AMPM), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.HOUR_OF_DAY), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.CLOCK_HOUR_OF_DAY), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.AMPM_OF_DAY), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.DAY_OF_WEEK), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_YEAR), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.DAY_OF_MONTH), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.DAY_OF_YEAR), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.EPOCH_DAY), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.ALIGNED_WEEK_OF_MONTH), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.ALIGNED_WEEK_OF_YEAR), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.MONTH_OF_YEAR), true);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.PROLEPTIC_MONTH), true);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.YEAR), true);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.YEAR_OF_ERA), true);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.ERA), true);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.INSTANT_SECONDS), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoField.OFFSET_SECONDS), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported((TemporalField) null), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.NANO_OF_SECOND), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.NANO_OF_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.MICRO_OF_SECOND), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.MICRO_OF_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.MILLI_OF_SECOND), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.MILLI_OF_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.SECOND_OF_MINUTE), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.SECOND_OF_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.MINUTE_OF_HOUR), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.MINUTE_OF_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.HOUR_OF_AMPM), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.CLOCK_HOUR_OF_AMPM), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.HOUR_OF_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.CLOCK_HOUR_OF_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.AMPM_OF_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.DAY_OF_WEEK), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_MONTH), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.ALIGNED_DAY_OF_WEEK_IN_YEAR), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.DAY_OF_MONTH), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.DAY_OF_YEAR), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.EPOCH_DAY), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.ALIGNED_WEEK_OF_MONTH), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.ALIGNED_WEEK_OF_YEAR), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.MONTH_OF_YEAR), true);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.PROLEPTIC_MONTH), true);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.YEAR), true);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.YEAR_OF_ERA), true);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.ERA), true);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.INSTANT_SECONDS), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoField.OFFSET_SECONDS), false);
     }
 
     //-----------------------------------------------------------------------
@@ -467,23 +466,23 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_isSupported_TemporalUnit() {
-        assertEquals(TEST_2008_06.isSupported((TemporalUnit) null), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoUnit.NANOS), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoUnit.MICROS), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoUnit.MILLIS), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoUnit.SECONDS), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoUnit.MINUTES), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoUnit.HOURS), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoUnit.HALF_DAYS), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoUnit.DAYS), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoUnit.WEEKS), false);
-        assertEquals(TEST_2008_06.isSupported(ChronoUnit.MONTHS), true);
-        assertEquals(TEST_2008_06.isSupported(ChronoUnit.YEARS), true);
-        assertEquals(TEST_2008_06.isSupported(ChronoUnit.DECADES), true);
-        assertEquals(TEST_2008_06.isSupported(ChronoUnit.CENTURIES), true);
-        assertEquals(TEST_2008_06.isSupported(ChronoUnit.MILLENNIA), true);
-        assertEquals(TEST_2008_06.isSupported(ChronoUnit.ERAS), true);
-        assertEquals(TEST_2008_06.isSupported(ChronoUnit.FOREVER), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported((TemporalUnit) null), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoUnit.NANOS), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoUnit.MICROS), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoUnit.MILLIS), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoUnit.SECONDS), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoUnit.MINUTES), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoUnit.HOURS), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoUnit.HALF_DAYS), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoUnit.DAYS), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoUnit.WEEKS), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoUnit.MONTHS), true);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoUnit.YEARS), true);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoUnit.DECADES), true);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoUnit.CENTURIES), true);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoUnit.MILLENNIA), true);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoUnit.ERAS), true);
+        ValueAssertions.assertValueEquals(TEST_2008_06.isSupported(ChronoUnit.FOREVER), false);
     }
 
     //-----------------------------------------------------------------------
@@ -491,19 +490,19 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_get_TemporalField() {
-        assertEquals(TEST_2008_06.get(YEAR), 2008);
-        assertEquals(TEST_2008_06.get(MONTH_OF_YEAR), 6);
-        assertEquals(TEST_2008_06.get(YEAR_OF_ERA), 2008);
-        assertEquals(TEST_2008_06.get(ERA), 1);
+        ValueAssertions.assertValueEquals(TEST_2008_06.get(YEAR), 2008);
+        ValueAssertions.assertValueEquals(TEST_2008_06.get(MONTH_OF_YEAR), 6);
+        ValueAssertions.assertValueEquals(TEST_2008_06.get(YEAR_OF_ERA), 2008);
+        ValueAssertions.assertValueEquals(TEST_2008_06.get(ERA), 1);
     }
 
     @org.junit.jupiter.api.Test
     public void test_getLong_TemporalField() {
-        assertEquals(TEST_2008_06.getLong(YEAR), 2008);
-        assertEquals(TEST_2008_06.getLong(MONTH_OF_YEAR), 6);
-        assertEquals(TEST_2008_06.getLong(YEAR_OF_ERA), 2008);
-        assertEquals(TEST_2008_06.getLong(ERA), 1);
-        assertEquals(TEST_2008_06.getLong(PROLEPTIC_MONTH), 2008 * 12 + 6 - 1);
+        ValueAssertions.assertValueEquals(TEST_2008_06.getLong(YEAR), 2008);
+        ValueAssertions.assertValueEquals(TEST_2008_06.getLong(MONTH_OF_YEAR), 6);
+        ValueAssertions.assertValueEquals(TEST_2008_06.getLong(YEAR_OF_ERA), 2008);
+        ValueAssertions.assertValueEquals(TEST_2008_06.getLong(ERA), 1);
+        ValueAssertions.assertValueEquals(TEST_2008_06.getLong(PROLEPTIC_MONTH), 2008 * 12 + 6 - 1);
     }
 
     //-----------------------------------------------------------------------
@@ -525,18 +524,18 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_query")
     public <T> void test_query(TemporalAccessor temporal, TemporalQuery<T> query, T expected) {
-        assertEquals(temporal.query(query), expected);
+        ValueAssertions.assertValueEquals(temporal.query(query), expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_query")
     public <T> void test_queryFrom(TemporalAccessor temporal, TemporalQuery<T> query, T expected) {
-        assertEquals(query.queryFrom(temporal), expected);
+        ValueAssertions.assertValueEquals(query.queryFrom(temporal), expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_query_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_2008_06.query(null);
         });
     }
@@ -558,9 +557,9 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleDates")
     public void test_get(int y, int m) {
         YearMonth a = YearMonth.of(y, m);
-        assertEquals(a.getYear(), y);
-        assertEquals(a.getMonth(), Month.of(m));
-        assertEquals(a.getMonthValue(), m);
+        ValueAssertions.assertValueEquals(a.getYear(), y);
+        ValueAssertions.assertValueEquals(a.getMonth(), Month.of(m));
+        ValueAssertions.assertValueEquals(a.getMonthValue(), m);
     }
 
     //-----------------------------------------------------------------------
@@ -569,18 +568,18 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_with_Year() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.with(Year.of(2000)), YearMonth.of(2000, 6));
+        ValueAssertions.assertValueEquals(test.with(Year.of(2000)), YearMonth.of(2000, 6));
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_Year_noChange_equal() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.with(Year.of(2008)), test);
+        ValueAssertions.assertValueEquals(test.with(Year.of(2008)), test);
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_Year_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             YearMonth test = YearMonth.of(2008, 6);
             test.with((Year) null);
         });
@@ -592,18 +591,18 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_with_Month() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.with(Month.JANUARY), YearMonth.of(2008, 1));
+        ValueAssertions.assertValueEquals(test.with(Month.JANUARY), YearMonth.of(2008, 1));
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_Month_noChange_equal() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.with(Month.JUNE), test);
+        ValueAssertions.assertValueEquals(test.with(Month.JUNE), test);
     }
 
     @org.junit.jupiter.api.Test
     public void test_with_Month_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             YearMonth test = YearMonth.of(2008, 6);
             test.with((Month) null);
         });
@@ -615,18 +614,18 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_withYear() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.withYear(1999), YearMonth.of(1999, 6));
+        ValueAssertions.assertValueEquals(test.withYear(1999), YearMonth.of(1999, 6));
     }
 
     @org.junit.jupiter.api.Test
     public void test_withYear_int_noChange_equal() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.withYear(2008), test);
+        ValueAssertions.assertValueEquals(test.withYear(2008), test);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withYear_tooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(2008, 6);
             test.withYear(Year.MIN_VALUE - 1);
         });
@@ -634,7 +633,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_withYear_tooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(2008, 6);
             test.withYear(Year.MAX_VALUE + 1);
         });
@@ -646,18 +645,18 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_withMonth() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.withMonth(1), YearMonth.of(2008, 1));
+        ValueAssertions.assertValueEquals(test.withMonth(1), YearMonth.of(2008, 1));
     }
 
     @org.junit.jupiter.api.Test
     public void test_withMonth_int_noChange_equal() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.withMonth(6), test);
+        ValueAssertions.assertValueEquals(test.withMonth(6), test);
     }
 
     @org.junit.jupiter.api.Test
     public void test_withMonth_tooLow() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(2008, 6);
             test.withMonth(0);
         });
@@ -665,7 +664,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_withMonth_tooHigh() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(2008, 6);
             test.withMonth(13);
         });
@@ -677,30 +676,30 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_plusYears_long() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.plusYears(1), YearMonth.of(2009, 6));
+        ValueAssertions.assertValueEquals(test.plusYears(1), YearMonth.of(2009, 6));
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusYears_long_noChange_equal() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.plusYears(0), test);
+        ValueAssertions.assertValueEquals(test.plusYears(0), test);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusYears_long_negative() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.plusYears(-1), YearMonth.of(2007, 6));
+        ValueAssertions.assertValueEquals(test.plusYears(-1), YearMonth.of(2007, 6));
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusYears_long_big() {
         YearMonth test = YearMonth.of(-40, 6);
-        assertEquals(test.plusYears(20L + Year.MAX_VALUE), YearMonth.of((int) (-40L + 20L + Year.MAX_VALUE), 6));
+        ValueAssertions.assertValueEquals(test.plusYears(20L + Year.MAX_VALUE), YearMonth.of((int) (-40L + 20L + Year.MAX_VALUE), 6));
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusYears_long_invalidTooLarge() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(Year.MAX_VALUE, 6);
             test.plusYears(1);
         });
@@ -708,7 +707,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_plusYears_long_invalidTooLargeMaxAddMax() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(Year.MAX_VALUE, 12);
             test.plusYears(Long.MAX_VALUE);
         });
@@ -716,7 +715,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_plusYears_long_invalidTooLargeMaxAddMin() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(Year.MAX_VALUE, 12);
             test.plusYears(Long.MIN_VALUE);
         });
@@ -724,7 +723,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_plusYears_long_invalidTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(Year.MIN_VALUE, 6);
             test.plusYears(-1);
         });
@@ -736,43 +735,43 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_plusMonths_long() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.plusMonths(1), YearMonth.of(2008, 7));
+        ValueAssertions.assertValueEquals(test.plusMonths(1), YearMonth.of(2008, 7));
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusMonths_long_noChange_equal() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.plusMonths(0), test);
+        ValueAssertions.assertValueEquals(test.plusMonths(0), test);
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusMonths_long_overYears() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.plusMonths(7), YearMonth.of(2009, 1));
+        ValueAssertions.assertValueEquals(test.plusMonths(7), YearMonth.of(2009, 1));
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusMonths_long_negative() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.plusMonths(-1), YearMonth.of(2008, 5));
+        ValueAssertions.assertValueEquals(test.plusMonths(-1), YearMonth.of(2008, 5));
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusMonths_long_negativeOverYear() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.plusMonths(-6), YearMonth.of(2007, 12));
+        ValueAssertions.assertValueEquals(test.plusMonths(-6), YearMonth.of(2007, 12));
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusMonths_long_big() {
         YearMonth test = YearMonth.of(-40, 6);
         long months = 20L + Integer.MAX_VALUE;
-        assertEquals(test.plusMonths(months), YearMonth.of((int) (-40L + months / 12), 6 + (int) (months % 12)));
+        ValueAssertions.assertValueEquals(test.plusMonths(months), YearMonth.of((int) (-40L + months / 12), 6 + (int) (months % 12)));
     }
 
     @org.junit.jupiter.api.Test
     public void test_plusMonths_long_invalidTooLarge() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(Year.MAX_VALUE, 12);
             test.plusMonths(1);
         });
@@ -780,7 +779,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_plusMonths_long_invalidTooLargeMaxAddMax() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(Year.MAX_VALUE, 12);
             test.plusMonths(Long.MAX_VALUE);
         });
@@ -788,7 +787,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_plusMonths_long_invalidTooLargeMaxAddMin() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(Year.MAX_VALUE, 12);
             test.plusMonths(Long.MIN_VALUE);
         });
@@ -796,7 +795,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_plusMonths_long_invalidTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(Year.MIN_VALUE, 1);
             test.plusMonths(-1);
         });
@@ -840,13 +839,13 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("data_plus_long_TemporalUnit")
     public void test_plus_long_TemporalUnit(YearMonth base, long amount, TemporalUnit unit, YearMonth expectedYearMonth, Class<?> expectedEx) {
         if (expectedEx == null) {
-            assertEquals(base.plus(amount, unit), expectedYearMonth);
+            ValueAssertions.assertValueEquals(base.plus(amount, unit), expectedYearMonth);
         } else {
             try {
                 YearMonth result = base.plus(amount, unit);
-                fail();
+                Assertions.fail();
             } catch (Exception ex) {
-                assertTrue(expectedEx.isInstance(ex));
+                Assertions.assertTrue(expectedEx.isInstance(ex));
             }
         }
     }
@@ -893,13 +892,13 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("data_plus_TemporalAmount")
     public void test_plus_TemporalAmount(YearMonth base, TemporalAmount temporalAmount, YearMonth expectedYearMonth, Class<?> expectedEx) {
         if (expectedEx == null) {
-            assertEquals(base.plus(temporalAmount), expectedYearMonth);
+            ValueAssertions.assertValueEquals(base.plus(temporalAmount), expectedYearMonth);
         } else {
             try {
                 YearMonth result = base.plus(temporalAmount);
-                fail();
+                Assertions.fail();
             } catch (Exception ex) {
-                assertTrue(expectedEx.isInstance(ex));
+                Assertions.assertTrue(expectedEx.isInstance(ex));
             }
         }
     }
@@ -910,30 +909,30 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_minusYears_long() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.minusYears(1), YearMonth.of(2007, 6));
+        ValueAssertions.assertValueEquals(test.minusYears(1), YearMonth.of(2007, 6));
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusYears_long_noChange_equal() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.minusYears(0), test);
+        ValueAssertions.assertValueEquals(test.minusYears(0), test);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusYears_long_negative() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.minusYears(-1), YearMonth.of(2009, 6));
+        ValueAssertions.assertValueEquals(test.minusYears(-1), YearMonth.of(2009, 6));
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusYears_long_big() {
         YearMonth test = YearMonth.of(40, 6);
-        assertEquals(test.minusYears(20L + Year.MAX_VALUE), YearMonth.of((int) (40L - 20L - Year.MAX_VALUE), 6));
+        ValueAssertions.assertValueEquals(test.minusYears(20L + Year.MAX_VALUE), YearMonth.of((int) (40L - 20L - Year.MAX_VALUE), 6));
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusYears_long_invalidTooLarge() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(Year.MAX_VALUE, 6);
             test.minusYears(-1);
         });
@@ -941,7 +940,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_minusYears_long_invalidTooLargeMaxSubtractMax() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(Year.MIN_VALUE, 12);
             test.minusYears(Long.MAX_VALUE);
         });
@@ -949,7 +948,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_minusYears_long_invalidTooLargeMaxSubtractMin() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(Year.MIN_VALUE, 12);
             test.minusYears(Long.MIN_VALUE);
         });
@@ -957,7 +956,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_minusYears_long_invalidTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(Year.MIN_VALUE, 6);
             test.minusYears(1);
         });
@@ -969,43 +968,43 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_minusMonths_long() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.minusMonths(1), YearMonth.of(2008, 5));
+        ValueAssertions.assertValueEquals(test.minusMonths(1), YearMonth.of(2008, 5));
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusMonths_long_noChange_equal() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.minusMonths(0), test);
+        ValueAssertions.assertValueEquals(test.minusMonths(0), test);
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusMonths_long_overYears() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.minusMonths(6), YearMonth.of(2007, 12));
+        ValueAssertions.assertValueEquals(test.minusMonths(6), YearMonth.of(2007, 12));
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusMonths_long_negative() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.minusMonths(-1), YearMonth.of(2008, 7));
+        ValueAssertions.assertValueEquals(test.minusMonths(-1), YearMonth.of(2008, 7));
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusMonths_long_negativeOverYear() {
         YearMonth test = YearMonth.of(2008, 6);
-        assertEquals(test.minusMonths(-7), YearMonth.of(2009, 1));
+        ValueAssertions.assertValueEquals(test.minusMonths(-7), YearMonth.of(2009, 1));
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusMonths_long_big() {
         YearMonth test = YearMonth.of(40, 6);
         long months = 20L + Integer.MAX_VALUE;
-        assertEquals(test.minusMonths(months), YearMonth.of((int) (40L - months / 12), 6 - (int) (months % 12)));
+        ValueAssertions.assertValueEquals(test.minusMonths(months), YearMonth.of((int) (40L - months / 12), 6 - (int) (months % 12)));
     }
 
     @org.junit.jupiter.api.Test
     public void test_minusMonths_long_invalidTooLarge() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(Year.MAX_VALUE, 12);
             test.minusMonths(-1);
         });
@@ -1013,7 +1012,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_minusMonths_long_invalidTooLargeMaxSubtractMax() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(Year.MAX_VALUE, 12);
             test.minusMonths(Long.MAX_VALUE);
         });
@@ -1021,7 +1020,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_minusMonths_long_invalidTooLargeMaxSubtractMin() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(Year.MAX_VALUE, 12);
             test.minusMonths(Long.MIN_VALUE);
         });
@@ -1029,7 +1028,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_minusMonths_long_invalidTooSmall() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth test = YearMonth.of(Year.MIN_VALUE, 1);
             test.minusMonths(1);
         });
@@ -1073,13 +1072,13 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("data_minus_long_TemporalUnit")
     public void test_minus_long_TemporalUnit(YearMonth base, long amount, TemporalUnit unit, YearMonth expectedYearMonth, Class<?> expectedEx) {
         if (expectedEx == null) {
-            assertEquals(base.minus(amount, unit), expectedYearMonth);
+            ValueAssertions.assertValueEquals(base.minus(amount, unit), expectedYearMonth);
         } else {
             try {
                 YearMonth result = base.minus(amount, unit);
-                fail();
+                Assertions.fail();
             } catch (Exception ex) {
-                assertTrue(expectedEx.isInstance(ex));
+                Assertions.assertTrue(expectedEx.isInstance(ex));
             }
         }
     }
@@ -1126,13 +1125,13 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("data_minus_TemporalAmount")
     public void test_minus_TemporalAmount(YearMonth base, TemporalAmount temporalAmount, YearMonth expectedYearMonth, Class<?> expectedEx) {
         if (expectedEx == null) {
-            assertEquals(base.minus(temporalAmount), expectedYearMonth);
+            ValueAssertions.assertValueEquals(base.minus(temporalAmount), expectedYearMonth);
         } else {
             try {
                 YearMonth result = base.minus(temporalAmount);
-                fail();
+                Assertions.fail();
             } catch (Exception ex) {
-                assertTrue(expectedEx.isInstance(ex));
+                Assertions.assertTrue(expectedEx.isInstance(ex));
             }
         }
     }
@@ -1144,33 +1143,33 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     public void test_adjustDate() {
         YearMonth test = YearMonth.of(2008, 6);
         LocalDate date = LocalDate.of(2007, 1, 1);
-        assertEquals(test.adjustInto(date), LocalDate.of(2008, 6, 1));
+        ValueAssertions.assertValueEquals(test.adjustInto(date), LocalDate.of(2008, 6, 1));
     }
 
     @org.junit.jupiter.api.Test
     public void test_adjustDate_preserveDoM() {
         YearMonth test = YearMonth.of(2011, 3);
         LocalDate date = LocalDate.of(2008, 2, 29);
-        assertEquals(test.adjustInto(date), LocalDate.of(2011, 3, 29));
+        ValueAssertions.assertValueEquals(test.adjustInto(date), LocalDate.of(2011, 3, 29));
     }
 
     @org.junit.jupiter.api.Test
     public void test_adjustDate_resolve() {
         YearMonth test = YearMonth.of(2007, 2);
         LocalDate date = LocalDate.of(2008, 3, 31);
-        assertEquals(test.adjustInto(date), LocalDate.of(2007, 2, 28));
+        ValueAssertions.assertValueEquals(test.adjustInto(date), LocalDate.of(2007, 2, 28));
     }
 
     @org.junit.jupiter.api.Test
     public void test_adjustDate_equal() {
         YearMonth test = YearMonth.of(2008, 6);
         LocalDate date = LocalDate.of(2008, 6, 30);
-        assertEquals(test.adjustInto(date), date);
+        ValueAssertions.assertValueEquals(test.adjustInto(date), date);
     }
 
     @org.junit.jupiter.api.Test
     public void test_adjustDate_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_2008_06.adjustInto((LocalDate) null);
         });
     }
@@ -1180,8 +1179,8 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_isLeapYear() {
-        assertEquals(YearMonth.of(2007, 6).isLeapYear(), false);
-        assertEquals(YearMonth.of(2008, 6).isLeapYear(), true);
+        ValueAssertions.assertValueEquals(YearMonth.of(2007, 6).isLeapYear(), false);
+        ValueAssertions.assertValueEquals(YearMonth.of(2008, 6).isLeapYear(), true);
     }
 
     //-----------------------------------------------------------------------
@@ -1190,19 +1189,19 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_lengthOfMonth_june() {
         YearMonth test = YearMonth.of(2007, 6);
-        assertEquals(test.lengthOfMonth(), 30);
+        ValueAssertions.assertValueEquals(test.lengthOfMonth(), 30);
     }
 
     @org.junit.jupiter.api.Test
     public void test_lengthOfMonth_febNonLeap() {
         YearMonth test = YearMonth.of(2007, 2);
-        assertEquals(test.lengthOfMonth(), 28);
+        ValueAssertions.assertValueEquals(test.lengthOfMonth(), 28);
     }
 
     @org.junit.jupiter.api.Test
     public void test_lengthOfMonth_febLeap() {
         YearMonth test = YearMonth.of(2008, 2);
-        assertEquals(test.lengthOfMonth(), 29);
+        ValueAssertions.assertValueEquals(test.lengthOfMonth(), 29);
     }
 
     //-----------------------------------------------------------------------
@@ -1210,8 +1209,8 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     //-----------------------------------------------------------------------
     @org.junit.jupiter.api.Test
     public void test_lengthOfYear() {
-        assertEquals(YearMonth.of(2007, 6).lengthOfYear(), 365);
-        assertEquals(YearMonth.of(2008, 6).lengthOfYear(), 366);
+        ValueAssertions.assertValueEquals(YearMonth.of(2007, 6).lengthOfYear(), 365);
+        ValueAssertions.assertValueEquals(YearMonth.of(2008, 6).lengthOfYear(), 366);
     }
 
     //-----------------------------------------------------------------------
@@ -1220,37 +1219,37 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.api.Test
     public void test_isValidDay_int_june() {
         YearMonth test = YearMonth.of(2007, 6);
-        assertEquals(test.isValidDay(1), true);
-        assertEquals(test.isValidDay(30), true);
+        ValueAssertions.assertValueEquals(test.isValidDay(1), true);
+        ValueAssertions.assertValueEquals(test.isValidDay(30), true);
 
-        assertEquals(test.isValidDay(-1), false);
-        assertEquals(test.isValidDay(0), false);
-        assertEquals(test.isValidDay(31), false);
-        assertEquals(test.isValidDay(32), false);
+        ValueAssertions.assertValueEquals(test.isValidDay(-1), false);
+        ValueAssertions.assertValueEquals(test.isValidDay(0), false);
+        ValueAssertions.assertValueEquals(test.isValidDay(31), false);
+        ValueAssertions.assertValueEquals(test.isValidDay(32), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_isValidDay_int_febNonLeap() {
         YearMonth test = YearMonth.of(2007, 2);
-        assertEquals(test.isValidDay(1), true);
-        assertEquals(test.isValidDay(28), true);
+        ValueAssertions.assertValueEquals(test.isValidDay(1), true);
+        ValueAssertions.assertValueEquals(test.isValidDay(28), true);
 
-        assertEquals(test.isValidDay(-1), false);
-        assertEquals(test.isValidDay(0), false);
-        assertEquals(test.isValidDay(29), false);
-        assertEquals(test.isValidDay(32), false);
+        ValueAssertions.assertValueEquals(test.isValidDay(-1), false);
+        ValueAssertions.assertValueEquals(test.isValidDay(0), false);
+        ValueAssertions.assertValueEquals(test.isValidDay(29), false);
+        ValueAssertions.assertValueEquals(test.isValidDay(32), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_isValidDay_int_febLeap() {
         YearMonth test = YearMonth.of(2008, 2);
-        assertEquals(test.isValidDay(1), true);
-        assertEquals(test.isValidDay(29), true);
+        ValueAssertions.assertValueEquals(test.isValidDay(1), true);
+        ValueAssertions.assertValueEquals(test.isValidDay(29), true);
 
-        assertEquals(test.isValidDay(-1), false);
-        assertEquals(test.isValidDay(0), false);
-        assertEquals(test.isValidDay(30), false);
-        assertEquals(test.isValidDay(32), false);
+        ValueAssertions.assertValueEquals(test.isValidDay(-1), false);
+        ValueAssertions.assertValueEquals(test.isValidDay(0), false);
+        ValueAssertions.assertValueEquals(test.isValidDay(30), false);
+        ValueAssertions.assertValueEquals(test.isValidDay(32), false);
     }
 
     //-----------------------------------------------------------------------
@@ -1336,33 +1335,33 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("data_periodUntilUnit")
     public void test_until_TemporalUnit(YearMonth ym1, YearMonth ym2, TemporalUnit unit, long expected) {
         long amount = ym1.until(ym2, unit);
-        assertEquals(amount, expected);
+        ValueAssertions.assertValueEquals(amount, expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_periodUntilUnit")
     public void test_until_TemporalUnit_negated(YearMonth ym1, YearMonth ym2, TemporalUnit unit, long expected) {
         long amount = ym2.until(ym1, unit);
-        assertEquals(amount, -expected);
+        ValueAssertions.assertValueEquals(amount, -expected);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_periodUntilUnit")
     public void test_until_TemporalUnit_between(YearMonth ym1, YearMonth ym2, TemporalUnit unit, long expected) {
         long amount = unit.between(ym1, ym2);
-        assertEquals(amount, expected);
+        ValueAssertions.assertValueEquals(amount, expected);
     }
 
     @org.junit.jupiter.api.Test
     public void test_until_convertedType() {
         YearMonth start = YearMonth.of(2010, 6);
         LocalDate end = start.plusMonths(2).atDay(12);
-        assertEquals(start.until(end, MONTHS), 2);
+        ValueAssertions.assertValueEquals(start.until(end, MONTHS), 2);
     }
 
     @org.junit.jupiter.api.Test
     public void test_until_invalidType() {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             YearMonth start = YearMonth.of(2010, 6);
             start.until(LocalTime.of(11, 30), MONTHS);
         });
@@ -1370,21 +1369,21 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_until_TemporalUnit_unsupportedUnit() {
-        org.junit.jupiter.api.Assertions.assertThrows(UnsupportedTemporalTypeException.class, () -> {
+        Assertions.assertThrows(UnsupportedTemporalTypeException.class, () -> {
             TEST_2008_06.until(TEST_2008_06, HOURS);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_until_TemporalUnit_nullEnd() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_2008_06.until(null, DAYS);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_until_TemporalUnit_nullUnit() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_2008_06.until(TEST_2008_06, null);
         });
     }
@@ -1396,12 +1395,12 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     public void test_format_formatter() {
         DateTimeFormatter f = DateTimeFormatter.ofPattern("y M");
         String t = YearMonth.of(2010, 12).format(f);
-        assertEquals(t, "2010 12");
+        ValueAssertions.assertValueEquals(t, "2010 12");
     }
 
     @org.junit.jupiter.api.Test
     public void test_format_formatter_null() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             YearMonth.of(2010, 12).format(null);
         });
     }
@@ -1432,11 +1431,11 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("data_atDay")
     public void test_atDay(YearMonth test, int day, LocalDate expected) {
         if (expected != null) {
-            assertEquals(test.atDay(day), expected);
+            ValueAssertions.assertValueEquals(test.atDay(day), expected);
         } else {
             try {
                 test.atDay(day);
-                fail();
+                Assertions.fail();
             } catch (DateTimeException ex) {
                 // expected
             }
@@ -1470,7 +1469,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("data_atEndOfMonth")
     public void test_atEndOfMonth(YearMonth test, LocalDate expected) {
-        assertEquals(test.atEndOfMonth(), expected);
+        ValueAssertions.assertValueEquals(test.atEndOfMonth(), expected);
     }
 
     //-----------------------------------------------------------------------
@@ -1497,20 +1496,20 @@ public class TCKYearMonth extends AbstractDateTimeTest {
             for (int j = 0; j < localDates.length; j++) {
                 YearMonth b = localDates[j];
                 if (i < j) {
-                    assertTrue(a.compareTo(b) < 0, a + " <=> " + b);
-                    assertEquals(a.isBefore(b), true, a + " <=> " + b);
-                    assertEquals(a.isAfter(b), false, a + " <=> " + b);
-                    assertEquals(a.equals(b), false, a + " <=> " + b);
+                    Assertions.assertTrue(a.compareTo(b) < 0, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isBefore(b), true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isAfter(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), false, a + " <=> " + b);
                 } else if (i > j) {
-                    assertTrue(a.compareTo(b) > 0, a + " <=> " + b);
-                    assertEquals(a.isBefore(b), false, a + " <=> " + b);
-                    assertEquals(a.isAfter(b), true, a + " <=> " + b);
-                    assertEquals(a.equals(b), false, a + " <=> " + b);
+                    Assertions.assertTrue(a.compareTo(b) > 0, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isBefore(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isAfter(b), true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), false, a + " <=> " + b);
                 } else {
-                    assertEquals(a.compareTo(b), 0, a + " <=> " + b);
-                    assertEquals(a.isBefore(b), false, a + " <=> " + b);
-                    assertEquals(a.isAfter(b), false, a + " <=> " + b);
-                    assertEquals(a.equals(b), true, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.compareTo(b), 0, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isBefore(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.isAfter(b), false, a + " <=> " + b);
+                    ValueAssertions.assertValueEquals(a.equals(b), true, a + " <=> " + b);
                 }
             }
         }
@@ -1518,21 +1517,21 @@ public class TCKYearMonth extends AbstractDateTimeTest {
 
     @org.junit.jupiter.api.Test
     public void test_compareTo_ObjectNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_2008_06.compareTo(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_isBefore_ObjectNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_2008_06.isBefore(null);
         });
     }
 
     @org.junit.jupiter.api.Test
     public void test_isAfter_ObjectNull() {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             TEST_2008_06.isAfter(null);
         });
     }
@@ -1547,40 +1546,40 @@ public class TCKYearMonth extends AbstractDateTimeTest {
         YearMonth c = YearMonth.of(2007, 6);
         YearMonth d = YearMonth.of(2008, 5);
 
-        assertEquals(a.equals(a), true);
-        assertEquals(a.equals(b), true);
-        assertEquals(a.equals(c), false);
-        assertEquals(a.equals(d), false);
+        ValueAssertions.assertValueEquals(a.equals(a), true);
+        ValueAssertions.assertValueEquals(a.equals(b), true);
+        ValueAssertions.assertValueEquals(a.equals(c), false);
+        ValueAssertions.assertValueEquals(a.equals(d), false);
 
-        assertEquals(b.equals(a), true);
-        assertEquals(b.equals(b), true);
-        assertEquals(b.equals(c), false);
-        assertEquals(b.equals(d), false);
+        ValueAssertions.assertValueEquals(b.equals(a), true);
+        ValueAssertions.assertValueEquals(b.equals(b), true);
+        ValueAssertions.assertValueEquals(b.equals(c), false);
+        ValueAssertions.assertValueEquals(b.equals(d), false);
 
-        assertEquals(c.equals(a), false);
-        assertEquals(c.equals(b), false);
-        assertEquals(c.equals(c), true);
-        assertEquals(c.equals(d), false);
+        ValueAssertions.assertValueEquals(c.equals(a), false);
+        ValueAssertions.assertValueEquals(c.equals(b), false);
+        ValueAssertions.assertValueEquals(c.equals(c), true);
+        ValueAssertions.assertValueEquals(c.equals(d), false);
 
-        assertEquals(d.equals(a), false);
-        assertEquals(d.equals(b), false);
-        assertEquals(d.equals(c), false);
-        assertEquals(d.equals(d), true);
+        ValueAssertions.assertValueEquals(d.equals(a), false);
+        ValueAssertions.assertValueEquals(d.equals(b), false);
+        ValueAssertions.assertValueEquals(d.equals(c), false);
+        ValueAssertions.assertValueEquals(d.equals(d), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_itself_true() {
-        assertEquals(TEST_2008_06.equals(TEST_2008_06), true);
+        ValueAssertions.assertValueEquals(TEST_2008_06.equals(TEST_2008_06), true);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_string_false() {
-        assertEquals(TEST_2008_06.equals("2007-07-15"), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.equals("2007-07-15"), false);
     }
 
     @org.junit.jupiter.api.Test
     public void test_equals_null_false() {
-        assertEquals(TEST_2008_06.equals(null), false);
+        ValueAssertions.assertValueEquals(TEST_2008_06.equals(null), false);
     }
 
     //-----------------------------------------------------------------------
@@ -1590,9 +1589,9 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_sampleDates")
     public void test_hashCode(int y, int m) {
         YearMonth a = YearMonth.of(y, m);
-        assertEquals(a.hashCode(), a.hashCode());
+        ValueAssertions.assertValueEquals(a.hashCode(), a.hashCode());
         YearMonth b = YearMonth.of(y, m);
-        assertEquals(a.hashCode(), b.hashCode());
+        ValueAssertions.assertValueEquals(a.hashCode(), b.hashCode());
     }
 
     @org.junit.jupiter.api.Test
@@ -1600,7 +1599,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
         Set<Integer> uniques = new HashSet<Integer>(201 * 12);
         for (int i = 1900; i <= 2100; i++) {
             for (int j = 1; j <= 12; j++) {
-                assertTrue(uniques.add(YearMonth.of(i, j).hashCode()));
+                Assertions.assertTrue(uniques.add(YearMonth.of(i, j).hashCode()));
             }
         }
     }
@@ -1624,7 +1623,7 @@ public class TCKYearMonth extends AbstractDateTimeTest {
     public void test_toString(int y, int m, String expected) {
         YearMonth test = YearMonth.of(y, m);
         String str = test.toString();
-        assertEquals(str, expected);
+        ValueAssertions.assertValueEquals(str, expected);
     }
 
     private YearMonth ym(int year, int month) {

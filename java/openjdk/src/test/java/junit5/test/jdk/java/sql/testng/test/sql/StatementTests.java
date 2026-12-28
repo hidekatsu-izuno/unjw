@@ -22,8 +22,9 @@
  */
 package test.sql;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.sql.SQLException;
-import static org.testng.Assert.assertEquals;
 
 
 
@@ -59,7 +60,7 @@ public class StatementTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("validEnquotedLiteralValues")
     public void test00(String s, String expected) throws SQLException {
-        assertEquals(stmt.enquoteLiteral(s), expected);
+        ValueAssertions.assertValueEquals(stmt.enquoteLiteral(s), expected);
     }
 
     /*
@@ -68,7 +69,7 @@ public class StatementTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test01() throws SQLException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             stmt.enquoteLiteral(null);
     
         });
@@ -80,7 +81,7 @@ public class StatementTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("validEnquotedIdentifierValues")
     public void test02(String s, boolean alwaysQuote, String expected) throws SQLException {
-        assertEquals(stmt.enquoteIdentifier(s, alwaysQuote), expected);
+        ValueAssertions.assertValueEquals(stmt.enquoteIdentifier(s, alwaysQuote), expected);
 
     }
 
@@ -91,7 +92,7 @@ public class StatementTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidEnquotedIdentifierValues")
     public void test03(String s, boolean alwaysQuote) throws SQLException {
-        org.junit.jupiter.api.Assertions.assertThrows(SQLException.class, () -> {
+        Assertions.assertThrows(SQLException.class, () -> {
             stmt.enquoteIdentifier(s, alwaysQuote);
     
         });
@@ -104,7 +105,7 @@ public class StatementTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("trueFalse")
     public void test04(boolean alwaysQuote) throws SQLException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             stmt.enquoteIdentifier(null, alwaysQuote);
     
         });
@@ -116,7 +117,7 @@ public class StatementTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("simpleIdentifierValues")
     public void test05(String s, boolean expected) throws SQLException {
-        assertEquals(stmt.isSimpleIdentifier(s), expected);
+        ValueAssertions.assertValueEquals(stmt.isSimpleIdentifier(s), expected);
     }
 
     /*
@@ -125,7 +126,7 @@ public class StatementTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test06() throws SQLException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             stmt.isSimpleIdentifier(null);
     
         });
@@ -138,7 +139,7 @@ public class StatementTests extends BaseTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("validEnquotedNCharLiteralValues")
     public void test07(String s, String expected) throws SQLException {
-        assertEquals(stmt.enquoteNCharLiteral(s), expected);
+        ValueAssertions.assertValueEquals(stmt.enquoteNCharLiteral(s), expected);
     }
 
     /*
@@ -147,7 +148,7 @@ public class StatementTests extends BaseTest {
      */
     @org.junit.jupiter.api.Test
     public void test08() throws SQLException {
-        org.junit.jupiter.api.Assertions.assertThrows(NullPointerException.class, () -> {
+        Assertions.assertThrows(NullPointerException.class, () -> {
             stmt.enquoteNCharLiteral(null);
         });
     }

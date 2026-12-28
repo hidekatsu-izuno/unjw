@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.*;
 import java.lang.reflect.Field;
 
@@ -28,7 +30,6 @@ import java.lang.reflect.Field;
 
 
 
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -81,7 +82,7 @@ public class VMOptionsTest {
     public void testCoder(String str, byte expected) throws Exception {
         byte c = (byte) coder.get(str);
         expected = compactStringEnabled ? expected : UTF16;
-        assertEquals(c, expected);
+        ValueAssertions.assertValueEquals(c, expected);
     }
 
     /*
@@ -90,6 +91,6 @@ public class VMOptionsTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("provider")
     public void testCompactStringFlag(String str, byte ignore) throws Exception {
-        assertTrue(COMPACT_STRINGS.get(str).equals(compactStringEnabled));
+        Assertions.assertTrue(COMPACT_STRINGS.get(str).equals(compactStringEnabled));
     }
 }

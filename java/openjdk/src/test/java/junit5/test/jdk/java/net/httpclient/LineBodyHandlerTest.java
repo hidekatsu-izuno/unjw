@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -70,10 +72,6 @@ import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_16;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.net.http.HttpRequest.BodyPublishers.ofString;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertThrows;
-import static org.testng.Assert.assertTrue;
 
 /*
  * @test
@@ -119,56 +117,56 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
 
     @org.junit.jupiter.api.Test
     public void testNull() {
-        assertThrows(NPE, () -> BodyHandlers.fromLineSubscriber(null));
-        assertNotNull(BodyHandlers.fromLineSubscriber(new StringSubscriber()));
-        assertThrows(NPE, () -> BodyHandlers.fromLineSubscriber(null, Function.identity(), "\n"));
-        assertThrows(NPE, () -> BodyHandlers.fromLineSubscriber(new StringSubscriber(), null, "\n"));
-        assertNotNull(BodyHandlers.fromLineSubscriber(new StringSubscriber(), Function.identity(), null));
-        assertThrows(NPE, () -> BodyHandlers.fromLineSubscriber(null, null, "\n"));
-        assertThrows(NPE, () -> BodyHandlers.fromLineSubscriber(null, Function.identity(), null));
-        assertThrows(NPE, () -> BodyHandlers.fromLineSubscriber(new StringSubscriber(), null, null));
+        Assertions.assertThrows(NPE, () -> BodyHandlers.fromLineSubscriber(null));
+        Assertions.assertNotNull(BodyHandlers.fromLineSubscriber(new StringSubscriber()));
+        Assertions.assertThrows(NPE, () -> BodyHandlers.fromLineSubscriber(null, Function.identity(), "\n"));
+        Assertions.assertThrows(NPE, () -> BodyHandlers.fromLineSubscriber(new StringSubscriber(), null, "\n"));
+        Assertions.assertNotNull(BodyHandlers.fromLineSubscriber(new StringSubscriber(), Function.identity(), null));
+        Assertions.assertThrows(NPE, () -> BodyHandlers.fromLineSubscriber(null, null, "\n"));
+        Assertions.assertThrows(NPE, () -> BodyHandlers.fromLineSubscriber(null, Function.identity(), null));
+        Assertions.assertThrows(NPE, () -> BodyHandlers.fromLineSubscriber(new StringSubscriber(), null, null));
 
-        assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null));
-        assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null, Function.identity(),
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null));
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null, Function.identity(),
                 Charset.defaultCharset(), System.lineSeparator()));
-        assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(new StringSubscriber(), null,
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(new StringSubscriber(), null,
                 Charset.defaultCharset(), System.lineSeparator()));
-        assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(new StringSubscriber(), Function.identity(),
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(new StringSubscriber(), Function.identity(),
                 null, System.lineSeparator()));
-        assertNotNull(BodySubscribers.fromLineSubscriber(new StringSubscriber(), Function.identity(),
+        Assertions.assertNotNull(BodySubscribers.fromLineSubscriber(new StringSubscriber(), Function.identity(),
                 Charset.defaultCharset(), null));
-        assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null, null,
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null, null,
                 Charset.defaultCharset(), System.lineSeparator()));
-        assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null, Function.identity(),
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null, Function.identity(),
                 null, System.lineSeparator()));
-        assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null, Function.identity(),
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null, Function.identity(),
                 Charset.defaultCharset(), null));
-        assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(new StringSubscriber(), null,
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(new StringSubscriber(), null,
                 null, System.lineSeparator()));
-        assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(new StringSubscriber(), null,
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(new StringSubscriber(), null,
                 Charset.defaultCharset(), null));
-        assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(new StringSubscriber(), Function.identity(),
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(new StringSubscriber(), Function.identity(),
                 null, null));
-        assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(new StringSubscriber(), null, null, null));
-        assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null, Function.identity(),
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(new StringSubscriber(), null, null, null));
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null, Function.identity(),
                 null, null));
-        assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null, null,
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null, null,
                 Charset.defaultCharset(), null));
-        assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null, null,
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null, null,
                 null, System.lineSeparator()));
-        assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null, null, null, null));
+        Assertions.assertThrows(NPE, () -> BodySubscribers.fromLineSubscriber(null, null, null, null));
     }
 
     @org.junit.jupiter.api.Test
     public void testIAE() {
-        assertThrows(IAE, () -> BodyHandlers.fromLineSubscriber(new StringSubscriber(), Function.identity(),""));
-        assertThrows(IAE, () -> BodyHandlers.fromLineSubscriber(new CharSequenceSubscriber(), Function.identity(),""));
-        assertThrows(IAE, () -> BodyHandlers.fromLineSubscriber(new ObjectSubscriber(), Function.identity(), ""));
-        assertThrows(IAE, () -> BodySubscribers.fromLineSubscriber(new StringSubscriber(), Function.identity(),
+        Assertions.assertThrows(IAE, () -> BodyHandlers.fromLineSubscriber(new StringSubscriber(), Function.identity(),""));
+        Assertions.assertThrows(IAE, () -> BodyHandlers.fromLineSubscriber(new CharSequenceSubscriber(), Function.identity(),""));
+        Assertions.assertThrows(IAE, () -> BodyHandlers.fromLineSubscriber(new ObjectSubscriber(), Function.identity(), ""));
+        Assertions.assertThrows(IAE, () -> BodySubscribers.fromLineSubscriber(new StringSubscriber(), Function.identity(),
                     StandardCharsets.UTF_8, ""));
-        assertThrows(IAE, () -> BodySubscribers.fromLineSubscriber(new CharSequenceSubscriber(), Function.identity(),
+        Assertions.assertThrows(IAE, () -> BodySubscribers.fromLineSubscriber(new CharSequenceSubscriber(), Function.identity(),
                     StandardCharsets.UTF_16, ""));
-        assertThrows(IAE, () -> BodySubscribers.fromLineSubscriber(new ObjectSubscriber(), Function.identity(),
+        Assertions.assertThrows(IAE, () -> BodySubscribers.fromLineSubscriber(new ObjectSubscriber(), Function.identity(),
                     StandardCharsets.US_ASCII, ""));
     }
 
@@ -219,9 +217,9 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
         HttpResponse<String> response = cf.join();
         String text = response.body();
         System.out.println(text);
-        assertEquals(response.statusCode(), 200);
-        assertEquals(text, body);
-        assertEquals(subscriber.list, lines(body, "\n"));
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        ValueAssertions.assertValueEquals(text, body);
+        ValueAssertions.assertValueEquals(subscriber.list, lines(body, "\n"));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -241,10 +239,10 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
         List<String> list = stream.collect(Collectors.toList());
         String text = list.stream().collect(Collectors.joining("|"));
         System.out.println(text);
-        assertEquals(response.statusCode(), 200);
-        assertEquals(text, body);
-        assertEquals(list, List.of(body));
-        assertEquals(list, lines(body, null));
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        ValueAssertions.assertValueEquals(text, body);
+        ValueAssertions.assertValueEquals(list, List.of(body));
+        ValueAssertions.assertValueEquals(list, lines(body, null));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -265,9 +263,9 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
         HttpResponse<Void> response = cf.join();
         String text = subscriber.get();
         System.out.println(text);
-        assertEquals(response.statusCode(), 200);
-        assertEquals(text, body.replace("\r\n", "\n"));
-        assertEquals(subscriber.list, lines(body, null));
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        ValueAssertions.assertValueEquals(text, body.replace("\r\n", "\n"));
+        ValueAssertions.assertValueEquals(subscriber.list, lines(body, null));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -287,12 +285,12 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
         List<String> list = stream.collect(Collectors.toList());
         String text = list.stream().collect(Collectors.joining("|"));
         System.out.println(text);
-        assertEquals(response.statusCode(), 200);
-        assertEquals(text, "May the luck|| of the Irish be with you!");
-        assertEquals(list, List.of("May the luck",
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        ValueAssertions.assertValueEquals(text, "May the luck|| of the Irish be with you!");
+        ValueAssertions.assertValueEquals(list, List.of("May the luck",
                                    "",
                                    " of the Irish be with you!"));
-        assertEquals(list, lines(body, null));
+        ValueAssertions.assertValueEquals(list, lines(body, null));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -308,9 +306,9 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
                 BodyHandlers.fromLineSubscriber(subscriber, Supplier::get, "\n"));
         String text = response.body();
         System.out.println(text);
-        assertEquals(response.statusCode(), 200);
-        assertEquals(text, "May the luck of the Irish be with you!");
-        assertEquals(subscriber.list, lines(body, "\n"));
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        ValueAssertions.assertValueEquals(text, "May the luck of the Irish be with you!");
+        ValueAssertions.assertValueEquals(subscriber.list, lines(body, "\n"));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -326,9 +324,9 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
                 BodyHandlers.fromLineSubscriber(subscriber));
         String text = subscriber.get();
         System.out.println(text);
-        assertEquals(response.statusCode(), 200);
-        assertEquals(text, "May the luck of the Irish be with you!");
-        assertEquals(subscriber.list, lines(body, null));
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        ValueAssertions.assertValueEquals(text, "May the luck of the Irish be with you!");
+        ValueAssertions.assertValueEquals(subscriber.list, lines(body, null));
     }
 
     // Subscriber<Object>
@@ -350,15 +348,15 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
         List<String> list = stream.collect(Collectors.toList());
         String text = list.stream().collect(Collectors.joining("|"));
         System.out.println(text);
-        assertEquals(response.statusCode(), 200);
-        assertTrue(text.length() != 0);  // what else can be asserted!
-        assertEquals(text, "May| the wind| always be|at your back.|");
-        assertEquals(list, List.of("May",
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        Assertions.assertTrue(text.length() != 0);  // what else can be asserted!
+        ValueAssertions.assertValueEquals(text, "May| the wind| always be|at your back.|");
+        ValueAssertions.assertValueEquals(list, List.of("May",
                                    " the wind",
                                    " always be",
                                    "at your back.",
                                    ""));
-        assertEquals(list, lines(body, null));
+        ValueAssertions.assertValueEquals(list, lines(body, null));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -378,14 +376,14 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
         List<String> list = stream.collect(Collectors.toList());
         String text = list.stream().collect(Collectors.joining("|"));
         System.out.println(text);
-        assertEquals(response.statusCode(), 200);
-        assertTrue(text.length() != 0);  // what else can be asserted!
-        assertEquals(text, "May| the wind| always be|at your back.|");
-        assertEquals(list, List.of("May",
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        Assertions.assertTrue(text.length() != 0);  // what else can be asserted!
+        ValueAssertions.assertValueEquals(text, "May| the wind| always be|at your back.|");
+        ValueAssertions.assertValueEquals(list, List.of("May",
                                    " the wind",
                                    " always be",
                                    "at your back.", ""));
-        assertEquals(list, lines(body, null));
+        ValueAssertions.assertValueEquals(list, lines(body, null));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -405,15 +403,15 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
         List<String> list = stream.collect(Collectors.toList());
         String text = list.stream().collect(Collectors.joining("|"));
         System.out.println(text);
-        assertEquals(response.statusCode(), 200);
-        assertTrue(text.length() != 0);  // what else can be asserted!
-        assertEquals(text, "May| the wind| always be|at your back.|");
-        assertEquals(list, List.of("May",
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        Assertions.assertTrue(text.length() != 0);  // what else can be asserted!
+        ValueAssertions.assertValueEquals(text, "May| the wind| always be|at your back.|");
+        ValueAssertions.assertValueEquals(list, List.of("May",
                                    " the wind",
                                    " always be",
                                    "at your back.",
                                    ""));
-        assertEquals(list, lines(body, null));
+        ValueAssertions.assertValueEquals(list, lines(body, null));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -433,13 +431,13 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
         HttpResponse<String> response = cf.join();
         String text = response.body();
         System.out.println(text);
-        assertEquals(response.statusCode(), 200);
-        assertTrue(text.length() != 0);  // what else can be asserted!
-        assertEquals(text, "May\n the wind\n always be\rat your back.");
-        assertEquals(subscriber.list, List.of("May",
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        Assertions.assertTrue(text.length() != 0);  // what else can be asserted!
+        ValueAssertions.assertValueEquals(text, "May\n the wind\n always be\rat your back.");
+        ValueAssertions.assertValueEquals(subscriber.list, List.of("May",
                                               " the wind",
                                               " always be\rat your back."));
-        assertEquals(subscriber.list, lines(body, "\r\n"));
+        ValueAssertions.assertValueEquals(subscriber.list, lines(body, "\r\n"));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -458,15 +456,15 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
         HttpResponse<String> response = cf.join();
         String text = response.body();
         System.out.println(text);
-        assertEquals(response.statusCode(), 200);
-        assertTrue(text.length() != 0);  // what else can be asserted!
-        assertEquals(text, "May\n the wind\n always be\nat your back.\n");
-        assertEquals(subscriber.list, List.of("May",
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        Assertions.assertTrue(text.length() != 0);  // what else can be asserted!
+        ValueAssertions.assertValueEquals(text, "May\n the wind\n always be\nat your back.\n");
+        ValueAssertions.assertValueEquals(subscriber.list, List.of("May",
                                               " the wind",
                                               " always be",
                                               "at your back.",
                                               ""));
-        assertEquals(subscriber.list, lines(body, null));
+        ValueAssertions.assertValueEquals(subscriber.list, lines(body, null));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -486,14 +484,14 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
         HttpResponse<Void> response = cf.join();
         String text = subscriber.get();
         System.out.println(text);
-        assertEquals(response.statusCode(), 200);
-        assertTrue(text.length() != 0);  // what else can be asserted!
-        assertEquals(text, "May\n the wind\n always be\nat your back.");
-        assertEquals(subscriber.list, List.of("May",
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        Assertions.assertTrue(text.length() != 0);  // what else can be asserted!
+        ValueAssertions.assertValueEquals(text, "May\n the wind\n always be\nat your back.");
+        ValueAssertions.assertValueEquals(subscriber.list, List.of("May",
                                               " the wind",
                                               " always be",
                                               "at your back."));
-        assertEquals(subscriber.list, lines(body, null));
+        ValueAssertions.assertValueEquals(subscriber.list, lines(body, null));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -512,13 +510,13 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
                                    "\r\n"));
         String text = response.body();
         System.out.println(text);
-        assertEquals(response.statusCode(), 200);
-        assertTrue(text.length() != 0);  // what else can be asserted!
-        assertEquals(text, "May\n the wind\n always be\nat your back.");
-        assertEquals(subscriber.list, List.of("May",
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        Assertions.assertTrue(text.length() != 0);  // what else can be asserted!
+        ValueAssertions.assertValueEquals(text, "May\n the wind\n always be\nat your back.");
+        ValueAssertions.assertValueEquals(subscriber.list, List.of("May",
                                               " the wind",
                                               " always be\nat your back."));
-        assertEquals(subscriber.list, lines(body, "\r\n"));
+        ValueAssertions.assertValueEquals(subscriber.list, lines(body, "\r\n"));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -535,14 +533,14 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
                 BodyHandlers.fromLineSubscriber(subscriber));
         String text = subscriber.get();
         System.out.println(text);
-        assertEquals(response.statusCode(), 200);
-        assertTrue(text.length() != 0);  // what else can be asserted!
-        assertEquals(text, "May\n the wind\n always be\nat your back.");
-        assertEquals(subscriber.list, List.of("May",
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        Assertions.assertTrue(text.length() != 0);  // what else can be asserted!
+        ValueAssertions.assertValueEquals(text, "May\n the wind\n always be\nat your back.");
+        ValueAssertions.assertValueEquals(subscriber.list, List.of("May",
                                               " the wind",
                                               " always be",
                                               "at your back."));
-        assertEquals(subscriber.list, lines(body, null));
+        ValueAssertions.assertValueEquals(subscriber.list, lines(body, null));
     }
 
     static private final String LINE = "Bient\u00f4t nous plongerons dans les" +
@@ -574,9 +572,9 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
         HttpResponse<String> response = cf.join();
         String text = response.body();
         System.out.println(text);
-        assertEquals(response.statusCode(), 200);
-        assertEquals(text, bigtext.replace("\r\n", "\n"));
-        assertEquals(subscriber.list, lines(bigtext, "\r\n"));
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        ValueAssertions.assertValueEquals(text, bigtext.replace("\r\n", "\n"));
+        ValueAssertions.assertValueEquals(subscriber.list, lines(bigtext, "\r\n"));
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -596,10 +594,10 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
         List<String> list = stream.collect(Collectors.toList());
         String text = list.stream().collect(Collectors.joining("|"));
         System.out.println(text);
-        assertEquals(response.statusCode(), 200);
-        assertEquals(text, bigtext.replace("\r\n", "|"));
-        assertEquals(list, List.of(bigtext.split("\r\n")));
-        assertEquals(list, lines(bigtext, null));
+        ValueAssertions.assertValueEquals(response.statusCode(), 200);
+        ValueAssertions.assertValueEquals(text, bigtext.replace("\r\n", "|"));
+        ValueAssertions.assertValueEquals(list, List.of(bigtext.split("\r\n")));
+        ValueAssertions.assertValueEquals(list, lines(bigtext, null));
     }
 
     /** An abstract Subscriber that converts all received data into a String. */
@@ -742,9 +740,9 @@ public class LineBodyHandlerTest implements HttpServerAdapters {
     }
 
     private static void assertNoObtrusion(CompletableFuture<?> cf) {
-        assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(UnsupportedOperationException.class,
                      () -> cf.obtrudeException(new RuntimeException()));
-        assertThrows(UnsupportedOperationException.class,
+        Assertions.assertThrows(UnsupportedOperationException.class,
                      () -> cf.obtrudeValue(null));
     }
 }

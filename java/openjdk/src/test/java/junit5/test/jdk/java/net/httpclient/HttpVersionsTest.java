@@ -31,6 +31,8 @@
  * @run testng/othervm HttpVersionsTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -56,8 +58,6 @@ import static java.lang.System.out;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.net.http.HttpResponse.BodyHandlers.ofString;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class HttpVersionsTest {
@@ -106,11 +106,11 @@ public class HttpVersionsTest {
             out.println("Got response: " + response);
             out.println("Got body: " + response.body());
 
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), HTTP_2);
-            assertEquals(response.body(), "");
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), HTTP_2);
+            ValueAssertions.assertValueEquals(response.body(), "");
             if (uri.startsWith("https"))
-                assertTrue(response.sslSession().isPresent());
+                Assertions.assertTrue(response.sslSession().isPresent());
         }
     }
 
@@ -134,11 +134,11 @@ public class HttpVersionsTest {
             out.println("Got response: " + response);
             out.println("Got body: " + response.body());
 
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), HTTP_2);
-            assertEquals(response.body(), msg);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), HTTP_2);
+            ValueAssertions.assertValueEquals(response.body(), msg);
             if (uri.startsWith("https"))
-                assertTrue(response.sslSession().isPresent());
+                Assertions.assertTrue(response.sslSession().isPresent());
         }
     }
 
@@ -162,14 +162,14 @@ public class HttpVersionsTest {
             out.println("Got body: " + response.body());
             response.headers().firstValue("X-Received-Body").ifPresent(s -> out.println("X-Received-Body:" + s));
 
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), HTTP_1_1);
-            assertEquals(response.body(), "");
-            assertEquals(response.headers().firstValue("X-Magic").get(),
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), HTTP_1_1);
+            ValueAssertions.assertValueEquals(response.body(), "");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("X-Magic").get(),
                          "HTTP/1.1 request received by HTTP/2 server");
-            assertEquals(response.headers().firstValue("X-Received-Body").get(), "");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("X-Received-Body").get(), "");
             if (uri.startsWith("https"))
-                assertTrue(response.sslSession().isPresent());
+                Assertions.assertTrue(response.sslSession().isPresent());
         }
     }
 
@@ -193,14 +193,14 @@ public class HttpVersionsTest {
             out.println("Got body: " + response.body());
             response.headers().firstValue("X-Received-Body").ifPresent(s -> out.println("X-Received-Body:" + s));
 
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.version(), HTTP_1_1);
-            assertEquals(response.body(), "");
-            assertEquals(response.headers().firstValue("X-Magic").get(),
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.version(), HTTP_1_1);
+            ValueAssertions.assertValueEquals(response.body(), "");
+            ValueAssertions.assertValueEquals(response.headers().firstValue("X-Magic").get(),
                          "HTTP/1.1 request received by HTTP/2 server");
-            assertEquals(response.headers().firstValue("X-Received-Body").get(), msg);
+            ValueAssertions.assertValueEquals(response.headers().firstValue("X-Received-Body").get(), msg);
             if (uri.startsWith("https"))
-                assertTrue(response.sslSession().isPresent());
+                Assertions.assertTrue(response.sslSession().isPresent());
         }
     }
 

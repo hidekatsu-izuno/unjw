@@ -21,6 +21,8 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.internal.misc.TerminatingThreadLocal;
 
 import java.lang.reflect.Constructor;
@@ -39,7 +41,6 @@ import java.util.stream.Stream;
 
 
 
-import static org.testng.Assert.*;
 
 /*
  * @test
@@ -107,7 +108,7 @@ public class TestTerminatingThreadLocal {
         thread.start();
         thread.join();
 
-        assertEquals(terminatedValues, expectedTerminatedValues);
+        ValueAssertions.assertValueEquals(terminatedValues, expectedTerminatedValues);
     }
 
     /**
@@ -149,14 +150,14 @@ public class TestTerminatingThreadLocal {
                 executor.submit(() -> ttlOps.accept(ttl)).get();
             }
 
-            assertTrue(terminatedValues.isEmpty(),
+            Assertions.assertTrue(terminatedValues.isEmpty(),
                        "Unexpected terminated values after virtual thread terminated");
         }
 
         // wait for carrier to terminate
         carrier.join();
 
-        assertEquals(terminatedValues, expectedTerminatedValues);
+        ValueAssertions.assertValueEquals(terminatedValues, expectedTerminatedValues);
     }
 
     /**
@@ -184,16 +185,16 @@ public class TestTerminatingThreadLocal {
                 tl.set(tlValue);
                 ttl.set(ttlValue);
 
-                assertEquals(tl.get(), tlValue);
-                assertEquals(ttl.get(), ttlValue);
+                ValueAssertions.assertValueEquals(tl.get(), tlValue);
+                ValueAssertions.assertValueEquals(ttl.get(), ttlValue);
 
                 // set Thread.threadLocals to null
                 Field f = Thread.class.getDeclaredField("threadLocals");
                 f.setAccessible(true);
                 f.set(Thread.currentThread(), null);
 
-                assertNull(tl.get());
-                assertEquals(ttl.get(), ttlValue);
+                Assertions.assertNull(tl.get());
+                ValueAssertions.assertValueEquals(ttl.get(), ttlValue);
             } catch (Throwable t) {
                 throwableRef.set(t);
             }
@@ -203,7 +204,7 @@ public class TestTerminatingThreadLocal {
             throw t;
         }
 
-        assertEquals(terminatedValues, List.of(ttlValue));
+        ValueAssertions.assertValueEquals(terminatedValues, List.of(ttlValue));
     }
 
     /**

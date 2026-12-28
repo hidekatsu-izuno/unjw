@@ -22,6 +22,7 @@
  */
 package common.config;
 
+import openjdk.ValueAssertions;
 import static common.config.ConfigurationTest.getPath;
 import java.io.OutputStream;
 import java.io.Writer;
@@ -30,7 +31,6 @@ import javax.xml.stream.XMLOutputFactory;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamWriter;
 import javax.xml.transform.Result;
-import org.testng.Assert;
 
 
 
@@ -61,7 +61,7 @@ public class OutputFactoryTest extends XMLOutputFactory {
 
         XMLOutputFactory xof = XMLOutputFactory.newFactory();
         System.clearProperty(ConfigurationTest.SP_CONFIG);
-        Assert.assertEquals(xof.getClass().getName(), expected);
+        ValueAssertions.assertValueEquals(xof.getClass().getName(), expected);
     }
 
     @Override

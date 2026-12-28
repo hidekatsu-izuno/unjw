@@ -30,6 +30,8 @@
  * @summary Test parsing of module-info.class with different class file versions
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.classfile.ClassFile;
 import java.lang.module.InvalidModuleDescriptorException;
 import java.lang.module.ModuleDescriptor;
@@ -45,7 +47,6 @@ import jdk.test.lib.util.ModuleInfoWriter;
 
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ClassFileVersionsTest {
@@ -136,13 +137,13 @@ public class ClassFileVersionsTest {
         ByteBuffer bb = ModuleInfoWriter.toByteBuffer(descriptor);
         classFileVersion(bb, major, minor);
         descriptor = ModuleDescriptor.read(bb);
-        assertEquals(descriptor.name(), "foo");
+        ValueAssertions.assertValueEquals(descriptor.name(), "foo");
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("unsupported")
     public void testUnsupported(int major, int minor, Set<Modifier> ms) {
-        org.junit.jupiter.api.Assertions.assertThrows(InvalidModuleDescriptorException.class, () -> {
+        Assertions.assertThrows(InvalidModuleDescriptorException.class, () -> {
             ModuleDescriptor descriptor = ModuleDescriptor.newModule("foo")
                     .requires(ms, "java.base")
                     .build();

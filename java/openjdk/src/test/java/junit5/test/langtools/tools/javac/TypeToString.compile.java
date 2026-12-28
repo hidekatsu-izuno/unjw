@@ -8,7 +8,7 @@ class Compile87fa41ce6003Test extends openjdk.CompilerCase {
         helper("JavacTestingAbstractProcessor.java");
         useJavacProcess();
         checkCompile(false, null, "-proc:none", "JavacTestingAbstractProcessor.java", "TypeToString.java");
-        checkCompile(false, null, "-cp", ".", "-processor", "TypeToString", "-proc:only", "TypeToString.java");
-        checkCompile(false, null, "-cp", ".", "-processor", "TypeToString", "-proc:only", "Test");
+        checkCompile(false, null, "-cp", "${test.classes}", "-processor", "TypeToString", "-proc:only", "TypeToString.java");
+        checkCompile(false, null, "-cp", "${test.classes}", "-processor", "TypeToString", "-proc:only", "Test");
     }
 }

@@ -30,11 +30,12 @@
  * @run testng MultiReleaseJar
  */
 
-import org.testng.Assert;
 
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
@@ -383,10 +384,10 @@ public class MultiReleaseJar {
             throw new Exception("rc=" + r.rc);
         }
         String[] out = r.out.split("\r?\n");
-        Assert.assertEquals(out.length, lines.length);
+        ValueAssertions.assertValueEquals(out.length, lines.length);
         int n = 0;
         for (String line : lines) {
-            Assert.assertTrue(out[n++].contains(line), "\"" + line + "\"");
+            Assertions.assertTrue(out[n++].contains(line), "\"" + line + "\"");
         }
         System.out.println();
     }

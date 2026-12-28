@@ -21,6 +21,7 @@
  * questions.
  */
 
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileReader;
@@ -30,7 +31,6 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
-import org.testng.Assert;
 
 
 
@@ -88,7 +88,7 @@ public class ConstructorTest {
                 InputStreamReader isr = new InputStreamReader(is, charset);) {
             String result1 = readAll(fr, BUFFER_SIZE);
             String result2 = readAll(isr, BUFFER_SIZE);
-            Assert.assertEquals(result1, result2);
+            ValueAssertions.assertValueEquals(result1, result2);
         }
     }
 

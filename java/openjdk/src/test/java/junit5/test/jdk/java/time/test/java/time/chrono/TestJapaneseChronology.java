@@ -23,6 +23,8 @@
 
 package test.java.time.chrono;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.time.*;
 import java.time.chrono.*;
 import java.time.temporal.*;
@@ -31,8 +33,6 @@ import java.util.Locale;
 
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 /**
  * Tests for the Japanese chronology
@@ -172,27 +172,27 @@ public class TestJapaneseChronology {
     @org.junit.jupiter.api.Test
     public void test_ofLocale() {
         // must be a singleton
-        assertEquals(Chronology.ofLocale(jaJPJP) == JAPANESE, true);
+        ValueAssertions.assertValueEquals(Chronology.ofLocale(jaJPJP) == JAPANESE, true);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("transitionData")
     public void test_transitions(JapaneseEra era, int yearOfEra, int month, int dayOfMonth, int gregorianYear) {
-        assertEquals(JAPANESE.prolepticYear(era, yearOfEra), gregorianYear);
+        ValueAssertions.assertValueEquals(JAPANESE.prolepticYear(era, yearOfEra), gregorianYear);
 
         JapaneseDate jdate1 = JapaneseDate.of(era, yearOfEra, month, dayOfMonth);
         JapaneseDate jdate2 = JapaneseDate.of(gregorianYear, month, dayOfMonth);
-        assertEquals(jdate1, jdate2);
+        ValueAssertions.assertValueEquals(jdate1, jdate2);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("rangeData")
     public void test_range(ChronoField field, int minSmallest, int minLargest, int maxSmallest, int maxLargest) {
         ValueRange range = JAPANESE.range(field);
-        assertEquals(range.getMinimum(), minSmallest);
-        assertEquals(range.getLargestMinimum(), minLargest);
-        assertEquals(range.getSmallestMaximum(), maxSmallest);
-        assertEquals(range.getMaximum(), maxLargest);
+        ValueAssertions.assertValueEquals(range.getMinimum(), minSmallest);
+        ValueAssertions.assertValueEquals(range.getLargestMinimum(), minLargest);
+        ValueAssertions.assertValueEquals(range.getSmallestMaximum(), maxSmallest);
+        ValueAssertions.assertValueEquals(range.getMaximum(), maxLargest);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
@@ -200,13 +200,13 @@ public class TestJapaneseChronology {
     public void test_firstDayOfEra(JapaneseEra era, int yearOfEra, int dayOfYear, int month, int dayOfMonth) {
         JapaneseDate date1 = JAPANESE.dateYearDay(era, yearOfEra, dayOfYear);
         JapaneseDate date2 = JAPANESE.date(era, yearOfEra, month, dayOfMonth);
-        assertEquals(date1, date2);
+        ValueAssertions.assertValueEquals(date1, date2);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidDatesData")
     public void test_invalidDate(JapaneseEra era, int yearOfEra, int month, int dayOfMonth) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             JapaneseDate jdate = JapaneseDate.of(era, yearOfEra, month, dayOfMonth);
             System.out.printf("No DateTimeException with %s %d.%02d.%02d%n", era, yearOfEra, month, dayOfMonth);
         });
@@ -215,7 +215,7 @@ public class TestJapaneseChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidEraYearData")
     public void test_invalidEraYear(JapaneseEra era, int yearOfEra) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             int year = JAPANESE.prolepticYear(era, yearOfEra);
             System.out.printf("No DateTimeException with era=%s, year=%d%n", era, yearOfEra);
         });
@@ -224,7 +224,7 @@ public class TestJapaneseChronology {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidDayYearData")
     public void test_invalidDayYear(JapaneseEra era, int yearOfEra, int dayOfYear) {
-        org.junit.jupiter.api.Assertions.assertThrows(DateTimeException.class, () -> {
+        Assertions.assertThrows(DateTimeException.class, () -> {
             JapaneseDate date = JAPANESE.dateYearDay(era, yearOfEra, dayOfYear);
             System.out.printf("No DateTimeException with era=%s, year=%d, dayOfYear=%d%n", era, yearOfEra, dayOfYear);
         });
@@ -234,9 +234,9 @@ public class TestJapaneseChronology {
     @org.junit.jupiter.params.provider.MethodSource("eraNameData")
     public void test_eraName(String eraName, JapaneseEra era, Class expectedEx) {
         try {
-            assertEquals(JapaneseEra.valueOf(eraName), era);
+            ValueAssertions.assertValueEquals(JapaneseEra.valueOf(eraName), era);
         } catch (Exception ex) {
-            assertTrue(expectedEx.isInstance(ex));
+            Assertions.assertTrue(expectedEx.isInstance(ex));
         }
     }
 }

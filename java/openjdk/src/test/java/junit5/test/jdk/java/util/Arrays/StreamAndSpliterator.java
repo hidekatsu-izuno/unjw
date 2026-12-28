@@ -30,12 +30,11 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
 import java.util.Arrays;
 import java.util.Spliterators;
 
-import org.testng.Assert.ThrowingRunnable;
 
-import static org.testng.Assert.assertThrows;
 
 public class StreamAndSpliterator {
     @org.junit.jupiter.api.Test
@@ -127,11 +126,11 @@ public class StreamAndSpliterator {
         assertThrowsAIOOB(() -> Spliterators.spliterator(new String[]{}, 0, 1, 0));
     }
 
-    void assertThrowsNPE(ThrowingRunnable r) {
-        assertThrows(NullPointerException.class, r);
+    void assertThrowsNPE(org.junit.jupiter.api.function.Executable r) {
+        Assertions.assertThrows(NullPointerException.class, r);
     }
 
-    void assertThrowsAIOOB(ThrowingRunnable r) {
-        assertThrows(ArrayIndexOutOfBoundsException.class, r);
+    void assertThrowsAIOOB(org.junit.jupiter.api.function.Executable r) {
+        Assertions.assertThrows(ArrayIndexOutOfBoundsException.class, r);
     }
 }

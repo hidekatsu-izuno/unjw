@@ -40,7 +40,6 @@ import org.jboss.shrinkwrap.api.spec.JavaArchive;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import com.sun.ts.lib.harness.Status;
 
 import tck.arquillian.porting.lib.spi.TestArchiveProcessor;
 import tck.arquillian.protocol.common.TargetVehicle;
@@ -113,11 +112,6 @@ public class ClientEJB extends Client implements Serializable {
     };
 
     /* Run test in standalone mode */
-    public static void main(String[] args) {
-        ClientEJB theTests = new ClientEJB();
-        Status s = theTests.run(args, System.out, System.err);
-        s.exit();
-    }
 
     /* Run tests */
     /*

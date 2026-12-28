@@ -34,6 +34,8 @@
  * Pat Fisher, Mike Judd.
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -45,24 +47,20 @@ import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-import junit.framework.Test;
 
 public class ConcurrentHashMapTest extends JSR166TestCase {
-    public static void main(String[] args) {
-        main(suite(), args);
+    static class Implementation implements MapImplementation {
+        public Class<?> klazz() { return ConcurrentHashMap.class; }
+        public Map emptyMap() { return new ConcurrentHashMap(); }
+        public boolean isConcurrent() { return true; }
+        public boolean permitsNullKeys() { return false; }
+        public boolean permitsNullValues() { return false; }
+        public boolean supportsSetValue() { return true; }
     }
-    public static Test suite() {
-        class Implementation implements MapImplementation {
-            public Class<?> klazz() { return ConcurrentHashMap.class; }
-            public Map emptyMap() { return new ConcurrentHashMap(); }
-            public boolean isConcurrent() { return true; }
-            public boolean permitsNullKeys() { return false; }
-            public boolean permitsNullValues() { return false; }
-            public boolean supportsSetValue() { return true; }
-        }
-        return newTestSuite(
-            ConcurrentHashMapTest.class,
-            MapTest.testSuite(new Implementation()));
+
+    @org.junit.jupiter.api.Nested
+    class ImplementationContract extends MapTest {
+        ImplementationContract() { super(new Implementation()); }
     }
 
     /**

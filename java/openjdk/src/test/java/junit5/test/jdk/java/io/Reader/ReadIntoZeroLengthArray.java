@@ -21,6 +21,7 @@
  * questions.
  */
 
+import openjdk.ValueAssertions;
 import java.io.CharArrayReader;
 import java.io.File;
 import java.io.FileReader;
@@ -29,7 +30,6 @@ import java.io.LineNumberReader;
 import java.io.PushbackReader;
 import java.io.Reader;
 import java.io.StringReader;
-import org.testng.Assert;
 
 
 
@@ -75,12 +75,12 @@ public class ReadIntoZeroLengthArray {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getReaders")
     void test0(Reader r) throws IOException {
-        Assert.assertEquals(r.read(cbuf0), 0);
+        ValueAssertions.assertValueEquals(r.read(cbuf0), 0);
     }
 
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("getReaders")
     void test1(Reader r) throws IOException {
-        Assert.assertEquals(r.read(cbuf1, 0, 0), 0);
+        ValueAssertions.assertValueEquals(r.read(cbuf1, 0, 0), 0);
     }
 }

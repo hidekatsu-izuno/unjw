@@ -20,7 +20,6 @@
 
 package com.sun.ts.tests.jdbc.ee.callStmt.callStmt22;
 
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.tests.common.base.ServiceEETest;
 import org.jboss.arquillian.container.test.api.Deployment;
@@ -93,11 +92,6 @@ public class callStmtClient22AppClient extends callStmtClient22 implements Seria
 	};
 
 	/* Run test in standalone mode */
-	public static void main(String[] args) {
-		callStmtClient22AppClient theTests = new callStmtClient22AppClient();
-		Status s = theTests.run(args, System.out, System.err);
-		s.exit();
-	}
 
 	/*
 	 * @testName: testRegisterOutParameter49

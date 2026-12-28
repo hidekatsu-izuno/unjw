@@ -63,11 +63,6 @@ public class AdaptersCustomizationCDIJspTest extends AdaptersCustomizationCDITes
 
     static final String VEHICLE_ARCHIVE = "jsonb_cdi_customizedmapping_adapters_jsp_vehicle";
 
-    public static void main(String[] args) {
-        AdaptersCustomizationCDIJspTest t = new AdaptersCustomizationCDIJspTest();
-        Status s = t.run(args, System.out, System.err);
-        s.exit();
-    }
 
     private static final Logger logger = System.getLogger(AdaptersCustomizationCDIJspTest.class.getName());
 

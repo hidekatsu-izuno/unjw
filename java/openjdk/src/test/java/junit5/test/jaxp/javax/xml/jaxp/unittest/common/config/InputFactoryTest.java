@@ -22,6 +22,7 @@
  */
 package common.config;
 
+import openjdk.ValueAssertions;
 import static common.config.ConfigurationTest.getPath;
 import java.io.InputStream;
 import java.io.Reader;
@@ -35,7 +36,6 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.stream.util.XMLEventAllocator;
 import javax.xml.transform.Source;
-import org.testng.Assert;
 
 
 
@@ -66,7 +66,7 @@ public class InputFactoryTest extends XMLInputFactory {
 
         XMLInputFactory xif = XMLInputFactory.newFactory();
         System.clearProperty(ConfigurationTest.SP_CONFIG);
-        Assert.assertEquals(xif.getClass().getName(), expected);
+        ValueAssertions.assertValueEquals(xif.getClass().getName(), expected);
     }
 
     @Override

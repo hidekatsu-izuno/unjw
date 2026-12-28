@@ -11,7 +11,9 @@ public class GraphicsOvalSweep {
                 BufferedImage target = new BufferedImage(w + 1, h + 1, BufferedImage.TYPE_INT_ARGB);
                 Graphics g = target.getGraphics();
                 g.setColor(Color.WHITE);
-                g.drawOval(0, 0, w, h);
+                // JDK-8047070: use the SmallPrimitives reference for thin outlines.
+                if (args.length > 0 && (w == 1 || h == 1)) g.fillRect(0, 0, w + 1, h + 1);
+                else g.drawOval(0, 0, w, h);
                 g.dispose();
                 for (int y = 0; y <= h; y++) {
                     for (int x = 0; x <= w; x++) {

@@ -25,6 +25,8 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -37,7 +39,6 @@ import java.util.zip.ZipFile;
 
 import static java.lang.String.format;
 import static java.util.stream.Collectors.joining;
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -221,8 +222,8 @@ public class CopyMoveTests {
         // Entries e0 and e1 should exist
         verify(zipFile, e0, e1);
         // Check to see if the file exists and the bytes match
-        assertTrue(Files.isRegularFile(osFile));
-        assertEquals(Files.readAllBytes(osFile), e0.bytes);
+        Assertions.assertTrue(Files.isRegularFile(osFile));
+        ValueAssertions.assertValueEquals(Files.readAllBytes(osFile), e0.bytes);
         Files.deleteIfExists(zipFile);
         Files.deleteIfExists(osFile);
     }
@@ -327,8 +328,8 @@ public class CopyMoveTests {
         // Only Entry e1 should exist
         verify(zipFile, e1);
         // Check to see if the file exists and the bytes match
-        assertTrue(Files.isRegularFile(osFile));
-        assertEquals(Files.readAllBytes(osFile), e0.bytes);
+        Assertions.assertTrue(Files.isRegularFile(osFile));
+        ValueAssertions.assertValueEquals(Files.readAllBytes(osFile), e0.bytes);
         Files.deleteIfExists(zipFile);
         Files.deleteIfExists(osFile);
     }
@@ -356,7 +357,7 @@ public class CopyMoveTests {
         createZipFile(zipFile, createMap, e0, e1);
         try (FileSystem zipfs =
                      FileSystems.newFileSystem(zipFile, createMap)) {
-            assertThrows(FileAlreadyExistsException.class, () ->
+            Assertions.assertThrows(FileAlreadyExistsException.class, () ->
                     Files.copy(zipfs.getPath(e0.name),
                             zipfs.getPath(e1.name)));
         }
@@ -453,17 +454,17 @@ public class CopyMoveTests {
         // check entries with zip API
         try (ZipFile zf = new ZipFile(zipfile.toFile())) {
             // check entry count
-            assertEquals(entries.length, zf.size());
+            ValueAssertions.assertValueEquals(entries.length, zf.size());
 
             // check compression method and content of each entry
             for (Entry e : entries) {
                 ZipEntry ze = zf.getEntry(e.name);
                 //System.out.printf("Name: %s, method: %s, Expected Method: %s%n", e.name, ze.getMethod(), e.method);
-                assertNotNull(ze);
-                assertEquals(e.method, ze.getMethod());
+                Assertions.assertNotNull(ze);
+                ValueAssertions.assertValueEquals(e.method, ze.getMethod());
                 try (InputStream in = zf.getInputStream(ze)) {
                     byte[] bytes = in.readAllBytes();
-                    assertTrue(Arrays.equals(bytes, e.bytes));
+                    Assertions.assertTrue(Arrays.equals(bytes, e.bytes));
                 }
             }
         }
@@ -474,13 +475,13 @@ public class CopyMoveTests {
             Path top = fs.getPath("/");
             long count = Files.find(top, Integer.MAX_VALUE,
                     (path, attrs) -> attrs.isRegularFile()).count();
-            assertEquals(entries.length, count);
+            ValueAssertions.assertValueEquals(entries.length, count);
 
             // check content of each entry
             for (Entry e : entries) {
                 Path file = fs.getPath(e.name);
                 byte[] bytes = Files.readAllBytes(file);
-                assertTrue(Arrays.equals(bytes, e.bytes));
+                Assertions.assertTrue(Arrays.equals(bytes, e.bytes));
             }
         }
     }

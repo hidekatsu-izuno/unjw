@@ -22,12 +22,12 @@
  */
 package common.config;
 
+import openjdk.ValueAssertions;
 import static common.config.ConfigurationTest.SP_CONFIG;
 import static common.config.ConfigurationTest.getPath;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
-import org.testng.Assert;
 
 
 
@@ -63,7 +63,7 @@ public class DOMImplTest extends DocumentBuilderFactory {
         }
         DocumentBuilderFactory dbf = DocumentBuilderFactory.newInstance();
         System.clearProperty(SP_CONFIG);
-        Assert.assertEquals(dbf.getClass().getName(), expected);
+        ValueAssertions.assertValueEquals(dbf.getClass().getName(), expected);
     }
 
     @Override

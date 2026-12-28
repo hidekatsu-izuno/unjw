@@ -30,8 +30,9 @@
  * @run testng/othervm -XX:+UnlockDiagnosticVMOptions -XX:UseBootstrapCallInfo=3 CondyRepeatFailedResolution
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.classfile.ClassFile;
-import org.testng.Assert;
 
 
 
@@ -322,27 +323,27 @@ public class CondyRepeatFailedResolution {
         bsm_called = 0;
         try {
             Object r1 = m.invoke(null);
-            Assert.fail("InvocationTargetException expected to be thrown after first invocation");
+            Assertions.fail("InvocationTargetException expected to be thrown after first invocation");
         } catch (InvocationTargetException e1) {
             // bsm_called should have been incremented prior to the exception
-            Assert.assertEquals(bsm_called, 1);
-            Assert.assertTrue(e1.getCause() instanceof BootstrapMethodError);
+            ValueAssertions.assertValueEquals(bsm_called, 1);
+            Assertions.assertTrue(e1.getCause() instanceof BootstrapMethodError);
             // Try invoking method again to ensure that the bootstrap
             // method is not invoked twice and a resolution failure
             // results.
             try {
                 Object r2 = m.invoke(null);
-                Assert.fail("InvocationTargetException expected to be thrown after second invocation");
+                Assertions.fail("InvocationTargetException expected to be thrown after second invocation");
             } catch (InvocationTargetException e2) {
                 // bsm_called should remain at 1 since the bootstrap
                 // method should not have been invoked.
-                Assert.assertEquals(bsm_called, 1);
-                Assert.assertTrue(e2.getCause() instanceof BootstrapMethodError);
+                ValueAssertions.assertValueEquals(bsm_called, 1);
+                Assertions.assertTrue(e2.getCause() instanceof BootstrapMethodError);
             } catch (Throwable t2) {
-                Assert.fail("InvocationTargetException expected to be thrown");
+                Assertions.fail("InvocationTargetException expected to be thrown");
             }
         } catch (Throwable t1) {
-                Assert.fail("InvocationTargetException expected to be thrown");
+                Assertions.fail("InvocationTargetException expected to be thrown");
         }
     }
 }

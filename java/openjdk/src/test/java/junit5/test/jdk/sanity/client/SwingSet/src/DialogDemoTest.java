@@ -28,7 +28,6 @@ import java.awt.Dimension;
 import java.awt.Point;
 import javax.swing.JDialog;
 import javax.swing.UIManager;
-import static org.testng.AssertJUnit.*;
 
 import static org.jemmy2ext.JemmyExt.isIconified;
 import static org.jemmy2ext.JemmyExt.ByClassChooser;
@@ -80,10 +79,10 @@ public class DialogDemoTest {
 
     private void initialCheckWithLabel(JFrameOperator frame, JDialogOperator jdo) {
         JLabelOperator label = new JLabelOperator(jdo);
-        assertFalse("JFrame is not iconified", isIconified(frame));
-        assertEquals("Only one JDialog is present", 1,
-                countWindows(jDialogClassChooser));
-        assertEquals(LABEL_CONTENT, label.getText());
+        org.junit.jupiter.api.Assertions.assertFalse(isIconified(frame), "JFrame is not iconified");
+        org.junit.jupiter.api.Assertions.assertEquals(1,
+                countWindows(jDialogClassChooser), "Only one JDialog is present");
+        org.junit.jupiter.api.Assertions.assertEquals(LABEL_CONTENT, label.getText());
     }
 
     private void checkShowDialogButton(JDialogOperator jdo, JButtonOperator jbo)
@@ -91,9 +90,9 @@ public class DialogDemoTest {
         //Check that the button does not change the number of JDialog
         jbo.push();
         Thread.sleep(500);
-        assertEquals("Only one JDialog is present", 1,
-                countWindows(jDialogClassChooser));
-        assertTrue("Check JDialog is visible", jdo.isVisible());
+        org.junit.jupiter.api.Assertions.assertEquals(1,
+                countWindows(jDialogClassChooser), "Only one JDialog is present");
+        org.junit.jupiter.api.Assertions.assertTrue(jdo.isVisible(), "Check JDialog is visible");
         jdo.requestClose();
         jdo.waitClosed();
         //Check that the button makes the JDialog visible
@@ -101,7 +100,7 @@ public class DialogDemoTest {
         jbo.push();
         jdo.waitComponentVisible(true);
         Thread.sleep(500);
-        assertEquals("Only one JDialog is present", 1,
-                countWindows(jDialogClassChooser));
+        org.junit.jupiter.api.Assertions.assertEquals(1,
+                countWindows(jDialogClassChooser), "Only one JDialog is present");
     }
 }

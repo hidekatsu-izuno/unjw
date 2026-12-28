@@ -33,6 +33,8 @@
  * @run testng TestMacOsAArch64CallArranger
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.lang.foreign.FunctionDescriptor;
 import java.lang.foreign.MemoryLayout;
 import java.lang.foreign.StructLayout;
@@ -54,9 +56,6 @@ import static jdk.internal.foreign.abi.Binding.*;
 import static jdk.internal.foreign.abi.aarch64.AArch64Architecture.*;
 import static jdk.internal.foreign.abi.aarch64.AArch64Architecture.Regs.*;
 import static platform.PlatformLayouts.AArch64.*;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 public class TestMacOsAArch64CallArranger extends CallArrangerTestBase {
 
@@ -69,10 +68,10 @@ public class TestMacOsAArch64CallArranger extends CallArrangerTestBase {
         FunctionDescriptor fdExpected = FunctionDescriptor.ofVoid(ADDRESS, C_INT, C_INT, C_FLOAT);
         CallArranger.Bindings bindings = CallArranger.MACOS.getBindings(mt, fd, false, LinkerOptions.forDowncall(fd, firstVariadicArg(1)));
 
-        assertFalse(bindings.isInMemoryReturn());
+        Assertions.assertFalse(bindings.isInMemoryReturn());
         CallingSequence callingSequence = bindings.callingSequence();
-        assertEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
-        assertEquals(callingSequence.functionDesc(), fdExpected);
+        ValueAssertions.assertValueEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
+        ValueAssertions.assertValueEquals(callingSequence.functionDesc(), fdExpected);
 
         // The two variadic arguments should be allocated on the stack
         checkArgumentBindings(callingSequence, new Binding[][]{
@@ -97,10 +96,10 @@ public class TestMacOsAArch64CallArranger extends CallArrangerTestBase {
                 C_INT, C_INT, C_SHORT, C_CHAR);
         CallArranger.Bindings bindings = CallArranger.MACOS.getBindings(mt, fd, false);
 
-        assertFalse(bindings.isInMemoryReturn());
+        Assertions.assertFalse(bindings.isInMemoryReturn());
         CallingSequence callingSequence = bindings.callingSequence();
-        assertEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
-        assertEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
+        ValueAssertions.assertValueEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
+        ValueAssertions.assertValueEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
 
         checkArgumentBindings(callingSequence, new Binding[][]{
             { unboxAddress(), vmStore(TARGET_ADDRESS_STORAGE, long.class) },
@@ -141,10 +140,10 @@ public class TestMacOsAArch64CallArranger extends CallArrangerTestBase {
                 C_INT, struct);
         CallArranger.Bindings bindings = CallArranger.MACOS.getBindings(mt, fd, false);
 
-        assertFalse(bindings.isInMemoryReturn());
+        Assertions.assertFalse(bindings.isInMemoryReturn());
         CallingSequence callingSequence = bindings.callingSequence();
-        assertEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
-        assertEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
+        ValueAssertions.assertValueEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
+        ValueAssertions.assertValueEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
 
         checkArgumentBindings(callingSequence, new Binding[][]{
             { unboxAddress(), vmStore(TARGET_ADDRESS_STORAGE, long.class) },
@@ -197,10 +196,10 @@ public class TestMacOsAArch64CallArranger extends CallArrangerTestBase {
                 struct, C_FLOAT);
         CallArranger.Bindings bindings = CallArranger.MACOS.getBindings(mt, fd, false);
 
-        assertFalse(bindings.isInMemoryReturn());
+        Assertions.assertFalse(bindings.isInMemoryReturn());
         CallingSequence callingSequence = bindings.callingSequence();
-        assertEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
-        assertEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
+        ValueAssertions.assertValueEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
+        ValueAssertions.assertValueEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
 
         checkArgumentBindings(callingSequence, new Binding[][]{
             { unboxAddress(), vmStore(TARGET_ADDRESS_STORAGE, long.class) },
@@ -250,10 +249,10 @@ public class TestMacOsAArch64CallArranger extends CallArrangerTestBase {
                 C_FLOAT, struct);
         CallArranger.Bindings bindings = CallArranger.MACOS.getBindings(mt, fd, false);
 
-        assertFalse(bindings.isInMemoryReturn());
+        Assertions.assertFalse(bindings.isInMemoryReturn());
         CallingSequence callingSequence = bindings.callingSequence();
-        assertEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
-        assertEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
+        ValueAssertions.assertValueEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
+        ValueAssertions.assertValueEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
 
         checkArgumentBindings(callingSequence, new Binding[][]{
             { unboxAddress(), vmStore(TARGET_ADDRESS_STORAGE, long.class) },
@@ -302,10 +301,10 @@ public class TestMacOsAArch64CallArranger extends CallArrangerTestBase {
                 struct, C_INT, C_POINTER);
         CallArranger.Bindings bindings = CallArranger.MACOS.getBindings(mt, fd, false);
 
-        assertFalse(bindings.isInMemoryReturn());
+        Assertions.assertFalse(bindings.isInMemoryReturn());
         CallingSequence callingSequence = bindings.callingSequence();
-        assertEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
-        assertEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
+        ValueAssertions.assertValueEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
+        ValueAssertions.assertValueEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
 
         checkArgumentBindings(callingSequence, new Binding[][]{
             { unboxAddress(), vmStore(TARGET_ADDRESS_STORAGE, long.class) },
@@ -356,10 +355,10 @@ public class TestMacOsAArch64CallArranger extends CallArrangerTestBase {
                 C_INT, struct, C_DOUBLE, C_POINTER);
         CallArranger.Bindings bindings = CallArranger.MACOS.getBindings(mt, fd, false);
 
-        assertFalse(bindings.isInMemoryReturn());
+        Assertions.assertFalse(bindings.isInMemoryReturn());
         CallingSequence callingSequence = bindings.callingSequence();
-        assertEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
-        assertEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
+        ValueAssertions.assertValueEquals(callingSequence.callerMethodType(), mt.insertParameterTypes(0, MemorySegment.class));
+        ValueAssertions.assertValueEquals(callingSequence.functionDesc(), fd.insertArgumentLayouts(0, ADDRESS));
 
         checkArgumentBindings(callingSequence, new Binding[][]{
             { unboxAddress(), vmStore(TARGET_ADDRESS_STORAGE, long.class) },

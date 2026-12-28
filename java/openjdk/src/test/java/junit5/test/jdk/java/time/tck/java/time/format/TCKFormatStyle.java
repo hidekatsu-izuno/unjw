@@ -54,6 +54,7 @@
  */
 package tck.java.time.format;
 
+import openjdk.ValueAssertions;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
@@ -64,7 +65,6 @@ import java.time.format.FormatStyle;
 import java.time.temporal.Temporal;
 import java.util.Locale;
 
-import static org.testng.Assert.assertEquals;
 
 
 
@@ -85,7 +85,7 @@ public class TCKFormatStyle {
     @org.junit.jupiter.api.Test
     public void test_valueOf() {
         for (FormatStyle style : FormatStyle.values()) {
-            assertEquals(FormatStyle.valueOf(style.name()), style);
+            ValueAssertions.assertValueEquals(FormatStyle.valueOf(style.name()), style);
         }
     }
 
@@ -110,6 +110,6 @@ public class TCKFormatStyle {
         DateTimeFormatterBuilder builder = new DateTimeFormatterBuilder();
         DateTimeFormatter formatter = builder.appendLocalized(style, style).appendLiteral(" ").appendZoneOrOffsetId().toFormatter();
         formatter = formatter.withLocale(Locale.US);
-        assertEquals(formatter.format(temporal), formattedStr);
+        ValueAssertions.assertValueEquals(formatter.format(temporal), formattedStr);
     }
 }

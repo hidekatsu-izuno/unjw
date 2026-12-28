@@ -31,6 +31,8 @@
  *       BasicRedirectTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
@@ -57,9 +59,6 @@ import static java.lang.System.out;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class BasicRedirectTest implements HttpServerAdapters {
@@ -123,10 +122,10 @@ public class BasicRedirectTest implements HttpServerAdapters {
             out.println("  Got body Path: " + response.body());
             out.println("  Got response.request: " + response.request());
 
-            assertEquals(response.statusCode(), 200);
-            assertEquals(response.body(), MESSAGE);
+            ValueAssertions.assertValueEquals(response.statusCode(), 200);
+            ValueAssertions.assertValueEquals(response.body(), MESSAGE);
             // asserts redirected URI in response.request().uri()
-            assertTrue(response.uri().getPath().endsWith("message"));
+            Assertions.assertTrue(response.uri().getPath().endsWith("message"));
             assertPreviousRedirectResponses(request, response);
         }
     }
@@ -141,18 +140,18 @@ public class BasicRedirectTest implements HttpServerAdapters {
         do {
             URI uri = response.uri();
             response = response.previousResponse().get();
-            assertTrue(300 <= response.statusCode() && response.statusCode() <= 309,
+            Assertions.assertTrue(300 <= response.statusCode() && response.statusCode() <= 309,
                        "Expected 300 <= code <= 309, got:" + response.statusCode());
-            assertEquals(response.body(), null, "Unexpected body: " + response.body());
+            ValueAssertions.assertValueEquals(response.body(), null, "Unexpected body: " + response.body());
             String locationHeader = response.headers().firstValue("Location")
                       .orElseThrow(() -> new RuntimeException("no previous Location"));
-            assertTrue(uri.toString().endsWith(locationHeader),
+            Assertions.assertTrue(uri.toString().endsWith(locationHeader),
                       "URI: " + uri + ", Location: " + locationHeader);
 
         } while (response.previousResponse().isPresent());
 
         // initial
-        assertEquals(initialRequest, response.request(),
+        ValueAssertions.assertValueEquals(initialRequest, response.request(),
                 String.format("Expected initial request [%s] to equal last prev req [%s]",
                               initialRequest, response.request()));
     }
@@ -197,11 +196,11 @@ public class BasicRedirectTest implements HttpServerAdapters {
             out.println("  Got body Path: " + response.body());
             out.println("  Got response.request: " + response.request());
 
-            assertEquals(response.statusCode(), 302);
-            assertEquals(response.body(), "XY");
+            ValueAssertions.assertValueEquals(response.statusCode(), 302);
+            ValueAssertions.assertValueEquals(response.body(), "XY");
             // asserts original URI in response.request().uri()
-            assertTrue(response.uri().equals(uri));
-            assertFalse(response.previousResponse().isPresent());
+            Assertions.assertTrue(response.uri().equals(uri));
+            Assertions.assertFalse(response.previousResponse().isPresent());
         }
     }
 

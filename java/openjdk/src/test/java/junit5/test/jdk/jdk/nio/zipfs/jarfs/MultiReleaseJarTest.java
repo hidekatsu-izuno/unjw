@@ -35,6 +35,8 @@
  * @run testng MultiReleaseJarTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.IOException;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -47,8 +49,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import org.testng.Assert;
-import org.testng.annotations.*;
 import jdk.test.lib.util.JarBuilder;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
@@ -149,16 +149,16 @@ public class MultiReleaseJarTest {
         Map<String,String> env = new HashMap<>();
         // no configuration, treat multi-release jar as unversioned
         try (FileSystem fs = FileSystems.newFileSystem(mruri, env)) {
-            Assert.assertTrue(readAndCompare(fs, 8));
+            Assertions.assertTrue(readAndCompare(fs, 8));
         }
         env.put(PROPERTY_RELEASE_VERSION, "runtime");
         // a configuration and jar file is multi-release
         try (FileSystem fs = FileSystems.newFileSystem(mruri, env)) {
-            Assert.assertTrue(readAndCompare(fs, MAJOR_VERSION));
+            Assertions.assertTrue(readAndCompare(fs, MAJOR_VERSION));
         }
         // a configuration but jar file is unversioned
         try (FileSystem fs = FileSystems.newFileSystem(uvuri, env)) {
-            Assert.assertTrue(readAndCompare(fs, 8));
+            Assertions.assertTrue(readAndCompare(fs, 8));
         }
     }
 
@@ -217,7 +217,7 @@ public class MultiReleaseJarTest {
     @org.junit.jupiter.params.ParameterizedTest
     @org.junit.jupiter.params.provider.MethodSource("invalidVersions")
     public void testInvalidVersions(Map<String,?> env) throws Throwable {
-        Assert.assertThrows(IllegalArgumentException.class, () ->
+        Assertions.assertThrows(IllegalArgumentException.class, () ->
                 FileSystems.newFileSystem(Path.of(userdir,
                         "multi-release.jar"), env));
     }
@@ -258,7 +258,7 @@ public class MultiReleaseJarTest {
             byte [] bytes = Files.readAllBytes(version);
             Class<?> vcls = (new ByteArrayClassLoader(fs)).defineClass(className, bytes);
             MethodHandle mh = MethodHandles.lookup().findVirtual(vcls, "getVersion", mt);
-            Assert.assertEquals((int)mh.invoke(vcls.getDeclaredConstructor().newInstance()), expected);
+            ValueAssertions.assertValueEquals((int)mh.invoke(vcls.getDeclaredConstructor().newInstance()), expected);
         }
     }
 
@@ -289,7 +289,7 @@ public class MultiReleaseJarTest {
         jb.build();
         Map<String,String> env = Map.of(PROPERTY_RELEASE_VERSION, "runtime");
         try (FileSystem fs = FileSystems.newFileSystem(uri, env)) {
-            Assert.assertTrue(true);
+            Assertions.assertTrue(true);
         }
         Files.delete(jfpath);
     }
@@ -308,9 +308,9 @@ public class MultiReleaseJarTest {
         URI customJar = new URI("jar", ssp , null);
         try (FileSystem fs = FileSystems.newFileSystem(customJar, env)) {
             if (expected) {
-                Assert.assertTrue(readAndCompare(fs, MAJOR_VERSION));
+                Assertions.assertTrue(readAndCompare(fs, MAJOR_VERSION));
             } else {
-                Assert.assertTrue(readAndCompare(fs, 8));
+                Assertions.assertTrue(readAndCompare(fs, 8));
             }
         }
         Files.delete(filePath);

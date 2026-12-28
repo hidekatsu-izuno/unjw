@@ -24,7 +24,6 @@
 
 
 
-import static org.testng.Assert.assertEquals;
 
 /*
  * @test
@@ -73,7 +72,7 @@ public class IndexOf extends CompactString {
     public void testIndexOf(String str, int ch, int expected) {
         map.get(str).forEach(
                 (source, data) -> {
-                    assertEquals(data.indexOf(ch), expected, String.format(
+                    openjdk.ValueAssertions.assertValueEquals(data.indexOf(ch), expected, String.format(
                             "testing String(%s).indexOf(%d), source : %s, ",
                             escapeNonASCIIs(data), ch, source));
                 });
@@ -114,7 +113,7 @@ public class IndexOf extends CompactString {
         map.get(str)
                 .forEach(
                         (source, data) -> {
-                            assertEquals(
+                            openjdk.ValueAssertions.assertValueEquals(
                                     data.indexOf(ch, fromIndex),
                                     expected,
                                     String.format(
@@ -170,7 +169,7 @@ public class IndexOf extends CompactString {
         map.get(str)
                 .forEach(
                         (source, data) -> {
-                            assertEquals(
+                            openjdk.ValueAssertions.assertValueEquals(
                                     data.indexOf(anotherString),
                                     expected,
                                     String.format(
@@ -241,7 +240,7 @@ public class IndexOf extends CompactString {
         map.get(str)
                 .forEach(
                         (source, data) -> {
-                            assertEquals(
+                            openjdk.ValueAssertions.assertValueEquals(
                                     data.indexOf(anotherString, fromIndex),
                                     expected,
                                     String.format(

@@ -16,14 +16,12 @@
 
 package com.sun.ts.tests.jsonp.api.common;
 
-import static com.sun.ts.tests.jsonp.common.JSONP_Util.toStringJsonArray;
-import static com.sun.ts.tests.jsonp.common.JSONP_Util.toStringJsonObject;
 
 import java.io.StringReader;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
-import com.sun.ts.lib.util.TestUtil;
+
 
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
@@ -44,9 +42,9 @@ public class JsonAssert {
     if (actual.equals(expected)) {
       return true;
     } else {
-      TestUtil.logMsg("   " + message);
-      TestUtil.logMsg("     Expected: " + toStringJsonObject(expected));
-      TestUtil.logMsg("     Actual:   " + toStringJsonObject(actual));
+      System.out.println("   " + message);
+      System.out.println("     Expected: " + String.valueOf(expected));
+      System.out.println("     Actual:   " + String.valueOf(actual));
       return false;
     }
   }
@@ -56,9 +54,9 @@ public class JsonAssert {
     if (actual.equals(expected)) {
       return true;
     } else {
-      TestUtil.logMsg("   " + message);
-      TestUtil.logMsg("     Expected: " + toStringJsonArray(expected));
-      TestUtil.logMsg("     Actual:   " + toStringJsonArray(actual));
+      System.out.println("   " + message);
+      System.out.println("     Expected: " + String.valueOf(expected));
+      System.out.println("     Actual:   " + String.valueOf(actual));
       return false;
     }
   }
@@ -68,9 +66,9 @@ public class JsonAssert {
     if (actual.equals(expected)) {
       return true;
     } else {
-      TestUtil.logMsg("   " + message);
-      TestUtil.logMsg("     Expected: " + expected.getString());
-      TestUtil.logMsg("     Actual:   " + actual.getString());
+      System.out.println("   " + message);
+      System.out.println("     Expected: " + expected.getString());
+      System.out.println("     Actual:   " + actual.getString());
       return false;
     }
   }
@@ -80,9 +78,9 @@ public class JsonAssert {
     if (actual.equals(expected)) {
       return true;
     } else {
-      TestUtil.logMsg("   " + message);
-      TestUtil.logMsg("     Expected: " + expected.toString());
-      TestUtil.logMsg("     Actual:   " + actual.toString());
+      System.out.println("   " + message);
+      System.out.println("     Expected: " + expected.toString());
+      System.out.println("     Actual:   " + actual.toString());
       return false;
     }
   }
@@ -103,18 +101,18 @@ public class JsonAssert {
       if (expected == actual) {
         return true;
       } else {
-        TestUtil.logMsg("   " + message);
-        TestUtil.logMsg("     Expected: " + expected.toString());
-        TestUtil.logMsg("     Actual:   " + actual.toString());
+        System.out.println("   " + message);
+        System.out.println("     Expected: " + expected.toString());
+        System.out.println("     Actual:   " + actual.toString());
         return false;
       }
     default:
       if (actual.equals(expected)) {
         return true;
       } else {
-        TestUtil.logMsg("   " + message);
-        TestUtil.logMsg("     Expected: " + expected.toString());
-        TestUtil.logMsg("     Actual:   " + actual.toString());
+        System.out.println("   " + message);
+        System.out.println("     Expected: " + expected.toString());
+        System.out.println("     Actual:   " + actual.toString());
         return false;
       }
     }
@@ -188,9 +186,9 @@ public class JsonAssert {
   public static String valueToString(final JsonValue value) {
     switch (value.getValueType()) {
     case OBJECT:
-      return toStringJsonObject((JsonObject) value);
+      return String.valueOf((JsonObject) value);
     case ARRAY:
-      return toStringJsonArray((JsonArray) value);
+      return String.valueOf((JsonArray) value);
     case STRING:
       return ((JsonString) value).getString();
     case NUMBER:

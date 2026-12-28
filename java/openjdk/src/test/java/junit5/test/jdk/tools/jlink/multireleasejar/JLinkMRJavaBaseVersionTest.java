@@ -34,6 +34,7 @@
  * @run testng/othervm JLinkMRJavaBaseVersionTest
  */
 
+import openjdk.ValueAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
@@ -50,7 +51,6 @@ import java.util.stream.Stream;
 
 import jdk.internal.module.ModulePath;
 import jdk.test.lib.process.ProcessTools;
-import org.testng.Assert;
 
 
 
@@ -112,7 +112,7 @@ public class JLinkMRJavaBaseVersionTest {
                      .filter(s -> s.endsWith(".java"))
         ).toArray(String[]::new);
         int rc = JAVAC_TOOL.run(System.out, System.err, args);
-        Assert.assertEquals(rc, 0);
+        ValueAssertions.assertValueEquals(rc, 0);
     }
 
     @org.junit.jupiter.api.Test
@@ -161,9 +161,9 @@ public class JLinkMRJavaBaseVersionTest {
         int exitCode = JLINK_TOOL.run(System.out, System.err, args.toArray(new String[0]));
         boolean isJDK9 = System.getProperty("java9.home") != null;
         if (isJDK9) {
-            Assert.assertNotEquals(exitCode, 0);
+            ValueAssertions.assertValueNotEquals(exitCode, 0);
         } else {
-            Assert.assertEquals(exitCode, 0);
+            ValueAssertions.assertValueEquals(exitCode, 0);
         }
         return isJDK9;
     }

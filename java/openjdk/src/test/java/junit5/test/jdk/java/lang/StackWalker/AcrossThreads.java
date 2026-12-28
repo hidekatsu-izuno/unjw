@@ -29,6 +29,8 @@
  * @run testng AcrossThreads
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -38,8 +40,6 @@ import java.util.Map;
 import java.lang.StackWalker.StackFrame;
 import static java.lang.StackWalker.Option.*;
 
-import org.testng.annotations.*;
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class AcrossThreads {
@@ -102,18 +102,18 @@ public class AcrossThreads {
                 });
 
                 // verify that walker.forEach(...) reaches the specified methods.
-                assertTrue(methods.get("consume") == 1);
-                assertTrue(methods.get("run") == 1);
-                assertTrue(methods.get("assertWalker") == LOOPS);
+                Assertions.assertTrue(methods.get("consume") == 1);
+                Assertions.assertTrue(methods.get("run") == 1);
+                Assertions.assertTrue(methods.get("assertWalker") == LOOPS);
 
                 // verify that walker.walk(...) reaches the specified methods.
-                assertTrue(walker.walk(s -> s.map(StackFrame::getMethodName)
+                Assertions.assertTrue(walker.walk(s -> s.map(StackFrame::getMethodName)
                                              .filter(mn -> mn.equals("consume"))
                                              .count()) == 1);
-                assertTrue(walker.walk(s -> s.map(StackFrame::getMethodName)
+                Assertions.assertTrue(walker.walk(s -> s.map(StackFrame::getMethodName)
                                              .filter(mn -> mn.equals("run"))
                                              .count()) == 1);
-                assertTrue(walker.walk(s -> s.map(StackFrame::getMethodName)
+                Assertions.assertTrue(walker.walk(s -> s.map(StackFrame::getMethodName)
                                              .filter(mn -> mn.equals("assertWalker"))
                                              .count()) == LOOPS);
             } else {
@@ -145,11 +145,11 @@ public class AcrossThreads {
             assertWalker(walker, LOOPS);
 
             // verify walker.walk() reaches T1 class through methods run() and consume().
-            assertTrue(walker.walk(s -> s.filter(f -> T1.class == f.getDeclaringClass())
+            Assertions.assertTrue(walker.walk(s -> s.filter(f -> T1.class == f.getDeclaringClass())
                                          .count()) == 2);
 
             assertCallerClass(walker);
-            assertEquals(T1.class, walker.getCallerClass());
+            ValueAssertions.assertValueEquals(T1.class, walker.getCallerClass());
         }
     }
 
@@ -176,15 +176,15 @@ public class AcrossThreads {
             assertWalker(walker, LOOPS);
 
             // verify walker.walk() reaches T2 class through methods run() and consume().
-            assertTrue(walker.walk(s -> s.filter(f -> T2.class == f.getDeclaringClass())
+            Assertions.assertTrue(walker.walk(s -> s.filter(f -> T2.class == f.getDeclaringClass())
                                          .count()) == 2);
             // verify T1 is not reached, even if call is invoked
             // from test()->T1.start()->T1.run()->T2
-            assertTrue(walker.walk(s -> s.filter(f -> T1.class == f.getDeclaringClass())
+            Assertions.assertTrue(walker.walk(s -> s.filter(f -> T1.class == f.getDeclaringClass())
                                          .count()) == 0);
 
             assertCallerClass(walker);
-            assertEquals(T2.class, walker.getCallerClass());
+            ValueAssertions.assertValueEquals(T2.class, walker.getCallerClass());
         }
     }
 
@@ -203,17 +203,17 @@ public class AcrossThreads {
             assertWalker(walker, LOOPS);
 
             // verify walker.walk() reaches T1 class through methods run() and consume().
-            assertTrue(walker.walk(s -> s.filter(f -> T3.class == f.getDeclaringClass())
+            Assertions.assertTrue(walker.walk(s -> s.filter(f -> T3.class == f.getDeclaringClass())
                                          .count()) == 2);
             // verify T1, T2 is not reached, even if call is invoked
             // from test() -> T1.start() -> T1.run() -> T2.start() -> T2.run() -> T3
-            assertTrue(walker.walk(s -> s.filter(f -> T2.class == f.getDeclaringClass())
+            Assertions.assertTrue(walker.walk(s -> s.filter(f -> T2.class == f.getDeclaringClass())
                                          .count()) == 0);
-            assertTrue(walker.walk(s -> s.filter(f -> T1.class == f.getDeclaringClass())
+            Assertions.assertTrue(walker.walk(s -> s.filter(f -> T1.class == f.getDeclaringClass())
                                          .count()) == 0);
 
             assertCallerClass(walker);
-            assertEquals(T3.class, walker.getCallerClass());
+            ValueAssertions.assertValueEquals(T3.class, walker.getCallerClass());
         }
     }
 
@@ -224,6 +224,6 @@ public class AcrossThreads {
 
     static void call(StackWalker walker) {
         Class<?> c = walker.getCallerClass();
-        assertEquals(c, AcrossThreads.class);
+        ValueAssertions.assertValueEquals(c, AcrossThreads.class);
     }
 }

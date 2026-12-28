@@ -31,13 +31,13 @@
  * @run testng InheritIOTest
  */
 
+import openjdk.ValueAssertions;
 import java.util.List;
 import static java.lang.ProcessBuilder.Redirect.INHERIT;
 import jdk.test.lib.process.OutputAnalyzer;
 import jdk.test.lib.process.ProcessTools;
 
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class InheritIOTest {
@@ -60,8 +60,8 @@ public class InheritIOTest {
         ProcessBuilder processBuilder = ProcessTools.createLimitedTestJavaProcessBuilder(arguments);
         OutputAnalyzer outputAnalyzer = ProcessTools.executeCommand(processBuilder);
         outputAnalyzer.shouldHaveExitValue(0);
-        assertEquals(outputAnalyzer.getStdout(), EXPECTED_RESULT_STDOUT);
-        assertEquals(outputAnalyzer.getStderr(), EXPECTED_RESULT_STDERR);
+        ValueAssertions.assertValueEquals(outputAnalyzer.getStdout(), EXPECTED_RESULT_STDOUT);
+        ValueAssertions.assertValueEquals(outputAnalyzer.getStderr(), EXPECTED_RESULT_STDERR);
     }
 
     public static class TestInheritIO {

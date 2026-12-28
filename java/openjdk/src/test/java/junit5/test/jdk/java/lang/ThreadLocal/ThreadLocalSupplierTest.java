@@ -21,10 +21,11 @@
  * questions.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
-import static org.testng.Assert.*;
 
 /**
  * @test
@@ -94,11 +95,11 @@ public class ThreadLocalSupplierTest {
                 @Override
                 public void run() {
                     final int threadId = threadLocal.get();
-                    assertFalse(visited[threadId], "visited[" + threadId + "]=" + visited[threadId]);
+                    Assertions.assertFalse(visited[threadId], "visited[" + threadId + "]=" + visited[threadId]);
                     visited[threadId] = true;
                     // check the get() again
                     final int secondCheckThreadId = threadLocal.get();
-                    assertEquals(secondCheckThreadId, threadId);
+                    ValueAssertions.assertValueEquals(secondCheckThreadId, threadId);
                 }
             };
             th[i].start();
@@ -109,12 +110,12 @@ public class ThreadLocalSupplierTest {
             th[i].join();
         }
 
-        assertEquals(theSupply.numCalls(), threadCount);
+        ValueAssertions.assertValueEquals(theSupply.numCalls(), threadCount);
         // make sure the provided initialValue() has not been called
-        assertFalse(threadLocal.everCalled);
+        Assertions.assertFalse(threadLocal.everCalled);
         // Check results
         for (int i = 0; i < threadCount; i++) {
-            assertTrue(visited[i], "visited[" + i + "]=" + visited[i]);
+            Assertions.assertTrue(visited[i], "visited[" + i + "]=" + visited[i]);
         }
     }
 
@@ -122,6 +123,6 @@ public class ThreadLocalSupplierTest {
     public void testSimple() {
         final String expected = "OneWithEverything";
         final ThreadLocal<String> threadLocal = ThreadLocal.<String>withInitial(() -> expected);
-        assertEquals(expected, threadLocal.get());
+        ValueAssertions.assertValueEquals(expected, threadLocal.get());
     }
 }

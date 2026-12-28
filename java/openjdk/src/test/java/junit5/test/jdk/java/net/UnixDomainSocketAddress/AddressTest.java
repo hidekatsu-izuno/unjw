@@ -28,6 +28,7 @@
  * @run testng/othervm AddressTest
  */
 
+import org.junit.jupiter.api.Assertions;
 import java.net.UnixDomainSocketAddress;
 import java.net.URI;
 import java.nio.file.FileSystems;
@@ -36,7 +37,6 @@ import java.nio.file.Path;
 
 
 
-import static org.testng.Assert.assertThrows;
 
 /**
  * Verify that UnixDomainSocketAddress.of(path) throws IAE
@@ -53,6 +53,6 @@ public class AddressTest {
     public  void runTest() throws Exception {
         var fsp = new testfsp.TestProvider(FileSystems.getDefault().provider());
         Path path = fsp.getPath(URI.create("file:/"));
-        assertThrows(IAE, () -> UnixDomainSocketAddress.of(path));
+        Assertions.assertThrows(IAE, () -> UnixDomainSocketAddress.of(path));
     }
 }

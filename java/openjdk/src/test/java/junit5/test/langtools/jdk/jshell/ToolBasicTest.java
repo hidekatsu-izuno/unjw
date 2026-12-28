@@ -36,6 +36,8 @@
  * @key intermittent
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -59,10 +61,6 @@ import java.util.stream.Stream;
 import com.sun.net.httpserver.HttpServer;
 
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.fail;
 
 
 public class ToolBasicTest extends ReplToolTesting {
@@ -82,7 +80,7 @@ public class ToolBasicTest extends ReplToolTesting {
                             }
                         }
                     }
-                    assertEquals(cnt, 1, "Expected only one listed line");
+                    ValueAssertions.assertValueEquals(cnt, 1, "Expected only one listed line");
                 })
         );
     }
@@ -96,7 +94,7 @@ public class ToolBasicTest extends ReplToolTesting {
                 (a) -> assertCommand(a, "/save " + path.toString(), "")
         );
         try (Stream<String> lines = Files.lines(path)) {
-            assertEquals(lines.count(), 1, "Expected only one saved line");
+            ValueAssertions.assertValueEquals(lines.count(), 1, "Expected only one saved line");
         }
     }
 
@@ -174,7 +172,7 @@ public class ToolBasicTest extends ReplToolTesting {
                     } while (i++ < n && !isStopped);
                     if (!isStopped) {
                         System.err.println(writer.toString());
-                        fail("Evaluation was not stopped: '" + cmd + "'");
+                        Assertions.fail("Evaluation was not stopped: '" + cmd + "'");
                     }
                 }
             });
@@ -227,8 +225,8 @@ public class ToolBasicTest extends ReplToolTesting {
             final int finalI = i;
             Consumer<String> check = (s) -> {
                 String[] ss = s.split("\n");
-                assertEquals(ss[0], codes[finalI]);
-                assertTrue(ss.length > 1, s);
+                ValueAssertions.assertValueEquals(ss[0], codes[finalI]);
+                Assertions.assertTrue(ss.length > 1, s);
             };
             tests.add((a) -> assertCommandCheckOutput(a, "/" + (finalI + 1), check));
         }
@@ -237,8 +235,8 @@ public class ToolBasicTest extends ReplToolTesting {
             final int finalI = i;
             Consumer<String> check = (s) -> {
                 String[] ss = s.split("\n");
-                assertEquals(ss[0], codes[codes.length - finalI - 1]);
-                assertTrue(ss.length > 1, s);
+                ValueAssertions.assertValueEquals(ss[0], codes[codes.length - finalI - 1]);
+                Assertions.assertTrue(ss.length > 1, s);
             };
             tests.add((a) -> assertCommandCheckOutput(a, "/-" + (2 * finalI + 1), check));
         }
@@ -252,7 +250,7 @@ public class ToolBasicTest extends ReplToolTesting {
         Function<String, BiFunction<String, Integer, ReplTest>> assertRerun = cmd -> (code, assertionCount) ->
                 (a) -> assertCommandCheckOutput(a, cmd, s -> {
                             String[] ss = s.split("\n");
-                            assertEquals(ss[0], code);
+                            ValueAssertions.assertValueEquals(ss[0], code);
                             loadVariable(a, "int", "assertionCount", Integer.toString(assertionCount), Integer.toString(assertionCount));
                         });
         ReplTest assertVariables = (a) -> assertCommandCheckOutput(a, "/v", assertVariables());
@@ -263,7 +261,7 @@ public class ToolBasicTest extends ReplToolTesting {
                 "void add(int n) { assertionCount += n; }");
         test(new String[]{"--startup", startup.toString()},
                 (a) -> assertCommand(a, "add(1)", ""), // id: 1
-                (a) -> assertCommandCheckOutput(a, "add(ONE)", s -> assertEquals(s.split("\n")[0], "|  Error:")), // id: e1
+                (a) -> assertCommandCheckOutput(a, "add(ONE)", s -> ValueAssertions.assertValueEquals(s.split("\n")[0], "|  Error:")), // id: e1
                 (a) -> assertVariable(a, "int", "ONE", "1", "1"),
                 assertRerun.apply("/1").apply("add(1)", 2), assertVariables,
                 assertRerun.apply("/e1").apply("add(ONE)", 3), assertVariables,
@@ -597,7 +595,7 @@ public class ToolBasicTest extends ReplToolTesting {
                     (a) -> assertClass(a, "class A { public String toString() { return \"A\"; } }", "class", "A"),
                     (a) -> assertCommand(a, "/save " + path.toString(), "")
             );
-            assertEquals(Files.readAllLines(path), list);
+            ValueAssertions.assertValueEquals(Files.readAllLines(path), list);
         }
         {
             List<String> output = new ArrayList<>();
@@ -613,7 +611,7 @@ public class ToolBasicTest extends ReplToolTesting {
                             .collect(Collectors.toList()))),
                     (a) -> assertCommand(a, "/save -all " + path.toString(), "")
             );
-            assertEquals(Files.readAllLines(path), output);
+            ValueAssertions.assertValueEquals(Files.readAllLines(path), output);
         }
         {
             List<String> output = new ArrayList<>();
@@ -630,7 +628,7 @@ public class ToolBasicTest extends ReplToolTesting {
                             .collect(Collectors.toList()))),
                     (a) -> assertCommand(a, "/save 2-3 1 4 " + path.toString(), "")
             );
-            assertEquals(Files.readAllLines(path), output);
+            ValueAssertions.assertValueEquals(Files.readAllLines(path), output);
         }
         {
             List<String> output = new ArrayList<>();
@@ -645,7 +643,7 @@ public class ToolBasicTest extends ReplToolTesting {
                     (a) -> assertCommand(a, "/save -history " + path.toString(), "")
             );
             output.add("/save -history " + path.toString());
-            assertEquals(Files.readAllLines(path), output);
+            ValueAssertions.assertValueEquals(Files.readAllLines(path), output);
         }
     }
 
@@ -688,7 +686,7 @@ public class ToolBasicTest extends ReplToolTesting {
         List<String> lines = Files.lines(startSave)
                 .filter(s -> !s.isEmpty())
                 .collect(Collectors.toList());
-        assertEquals(lines, START_UP);
+        ValueAssertions.assertValueEquals(lines, START_UP);
     }
 
     @org.junit.jupiter.api.Test
@@ -697,7 +695,7 @@ public class ToolBasicTest extends ReplToolTesting {
                 a -> assertClass(a, "class XYZZY { }", "class", "XYZZY"),
                 a -> assertVariable(a, "XYZZY", "xyzzy"),
                 a -> assertCommandCheckOutput(a, "import java.util.stream.*",
-                        (out) -> assertTrue(out.trim().isEmpty(), "Expected no output, got: " + out))
+                        (out) -> Assertions.assertTrue(out.trim().isEmpty(), "Expected no output, got: " + out))
         );
     }
 
@@ -708,7 +706,7 @@ public class ToolBasicTest extends ReplToolTesting {
                 a -> assertCommandCheckOutput(a, "/vars", assertVariables()),
                 a -> assertCommandOutputContains(a, "System.exit(5);", "terminated"),
                 a -> assertCommandCheckOutput(a, "/vars", s ->
-                        assertTrue(s.trim().isEmpty(), s)),
+                        Assertions.assertTrue(s.trim().isEmpty(), s)),
                 a -> assertMethod(a, "void f() { }", "()void", "f"),
                 a -> assertCommandCheckOutput(a, "/methods", assertMethods())
         );
@@ -841,9 +839,9 @@ public class ToolBasicTest extends ReplToolTesting {
                         "", null, "s4\ns5\ns6\n2\n3\n4\n", ""),
                 a -> assertCommandCheckOutput(a, "/e1-e2",
                         s -> {
-                            assertTrue(s.trim().startsWith("frog\n|  Error:"),
+                            Assertions.assertTrue(s.trim().startsWith("frog\n|  Error:"),
                                     "Output: \'" + s + "' does not start with: " + "|  Error:");
-                            assertTrue(s.trim().lastIndexOf("|  Error:") > 10,
+                            Assertions.assertTrue(s.trim().lastIndexOf("|  Error:") > 10,
                                     "Output: \'" + s + "' does not have second: " + "|  Error:");
                         }),
                 a -> assertCommand(a, "/4  s4 2",
@@ -908,8 +906,8 @@ public class ToolBasicTest extends ReplToolTesting {
                 a -> assertCommand(a, "abstract class A<T> { A(T t){} }", "|  created class A"),
                 a -> assertCommandCheckOutput(a, "new A(\"\") {}", s -> {
                             assertStartsWith("|  Warning:");
-                            assertTrue(s.contains("unchecked call"));
-                            assertFalse(s.contains("Exception"));
+                            Assertions.assertTrue(s.contains("unchecked call"));
+                            Assertions.assertFalse(s.contains("Exception"));
                         })
         );
     }

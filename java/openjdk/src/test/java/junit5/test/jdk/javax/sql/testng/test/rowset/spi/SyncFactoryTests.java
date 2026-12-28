@@ -22,6 +22,7 @@
  */
 package test.rowset.spi;
 
+import org.junit.jupiter.api.Assertions;
 import com.sun.rowset.providers.RIOptimisticProvider;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -33,7 +34,6 @@ import javax.naming.Context;
 import javax.sql.rowset.spi.SyncFactory;
 import javax.sql.rowset.spi.SyncFactoryException;
 import javax.sql.rowset.spi.SyncProvider;
-import static org.testng.Assert.*;
 
 
 import util.PropertyStubProvider;
@@ -80,7 +80,7 @@ public class SyncFactoryTests {
     @org.junit.jupiter.api.Test
     public void test() throws SyncFactoryException {
         SyncFactory syncFactory = SyncFactory.getSyncFactory();
-        assertTrue(syncFactory != null);
+        Assertions.assertTrue(syncFactory != null);
     }
 
     /*
@@ -90,7 +90,7 @@ public class SyncFactoryTests {
     @org.junit.jupiter.api.Test
     public void test00() throws SyncFactoryException {
         SyncProvider p = SyncFactory.getInstance(propertyStubProvider);
-        assertTrue(p instanceof PropertyStubProvider);
+        Assertions.assertTrue(p instanceof PropertyStubProvider);
     }
 
     /*
@@ -101,7 +101,7 @@ public class SyncFactoryTests {
     public void test01() throws SyncFactoryException {
         SyncFactory.registerProvider(stubProvider);
         SyncProvider p = SyncFactory.getInstance(stubProvider);
-        assertTrue(p instanceof StubSyncProvider);
+        Assertions.assertTrue(p instanceof StubSyncProvider);
     }
 
     /*
@@ -111,10 +111,10 @@ public class SyncFactoryTests {
     @org.junit.jupiter.api.Test
     public void test02() throws SyncFactoryException {
         SyncProvider p = SyncFactory.getInstance("");
-        assertTrue(p instanceof RIOptimisticProvider);
+        Assertions.assertTrue(p instanceof RIOptimisticProvider);
         // Attempt to get an invalid provider and get the default provider
         p = SyncFactory.getInstance("util.InvalidSyncProvider");
-        assertTrue(p instanceof RIOptimisticProvider);
+        Assertions.assertTrue(p instanceof RIOptimisticProvider);
     }
 
     /*
@@ -122,7 +122,7 @@ public class SyncFactoryTests {
      */
     @org.junit.jupiter.api.Test
     public void test03() throws SyncFactoryException {
-        org.junit.jupiter.api.Assertions.assertThrows(SyncFactoryException.class, () -> {
+        Assertions.assertThrows(SyncFactoryException.class, () -> {
             SyncProvider p = SyncFactory.getInstance(null);
         });
     }
@@ -132,7 +132,7 @@ public class SyncFactoryTests {
      */
     @org.junit.jupiter.api.Test
     public void test04() throws SyncFactoryException {
-        org.junit.jupiter.api.Assertions.assertThrows(SyncFactoryException.class, () -> {
+        Assertions.assertThrows(SyncFactoryException.class, () -> {
             Logger l = SyncFactory.getLogger();
         });
     }
@@ -144,7 +144,7 @@ public class SyncFactoryTests {
     public void test05() throws SyncFactoryException {
         SyncFactory.setLogger(alogger);
         Logger l = SyncFactory.getLogger();
-        assertTrue(l.equals(alogger));
+        Assertions.assertTrue(l.equals(alogger));
     }
 
     /*
@@ -154,7 +154,7 @@ public class SyncFactoryTests {
     public void test06() throws SyncFactoryException {
         SyncFactory.setLogger(alogger, Level.INFO);
         Logger l = SyncFactory.getLogger();
-        assertTrue(l.equals(alogger));
+        Assertions.assertTrue(l.equals(alogger));
     }
 
     /*
@@ -185,7 +185,7 @@ public class SyncFactoryTests {
      */
     @org.junit.jupiter.api.Test
     public void test08() throws Exception {
-        org.junit.jupiter.api.Assertions.assertThrows(SyncFactoryException.class, () -> {
+        Assertions.assertThrows(SyncFactoryException.class, () -> {
             SyncFactory.setJNDIContext(null);
         });
     }
@@ -210,7 +210,7 @@ public class SyncFactoryTests {
             SyncProvider p = providers.nextElement();
             results.add(p.getProviderID());
         }
-        assertTrue(expectedProviders.containsAll(results)
+        Assertions.assertTrue(expectedProviders.containsAll(results)
                 && results.size() == expectedProviders.size());
     }
 

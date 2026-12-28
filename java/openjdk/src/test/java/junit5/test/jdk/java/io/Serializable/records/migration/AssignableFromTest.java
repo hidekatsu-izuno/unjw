@@ -32,12 +32,12 @@
  * @run testng AssignableFromTest
  */
 
+import openjdk.ValueAssertions;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 
 
 import static java.lang.System.out;
-import static org.testng.Assert.assertEquals;
 
 /**
  * Basic test to check that stream field values that are not the exact
@@ -70,9 +70,9 @@ public class AssignableFromTest extends AbstractTest {
         assert objDeserialized.getClass().isRecord();
         out.println("deserialized: " + objDeserialized);
 
-        assertEquals(objToSerialize.number(), objDeserialized.number());
-        assertEquals(objDeserialized.number(), objToSerialize.number());
-        assertEquals(objDeserialized.number().getClass(), objDeserialized.number().getClass());
+        ValueAssertions.assertValueEquals(objToSerialize.number(), objDeserialized.number());
+        ValueAssertions.assertValueEquals(objDeserialized.number(), objToSerialize.number());
+        ValueAssertions.assertValueEquals(objDeserialized.number().getClass(), objDeserialized.number().getClass());
 
     }
 
@@ -99,9 +99,9 @@ public class AssignableFromTest extends AbstractTest {
         assert !objDeserialized.getClass().isRecord();
         out.println("deserialized: " + objDeserialized);
 
-        assertEquals(objToSerialize.number(), objDeserialized.number());
-        assertEquals(objDeserialized.number(), objToSerialize.number());
-        assertEquals(objDeserialized.number().getClass(), objDeserialized.number().getClass());
+        ValueAssertions.assertValueEquals(objToSerialize.number(), objDeserialized.number());
+        ValueAssertions.assertValueEquals(objDeserialized.number(), objToSerialize.number());
+        ValueAssertions.assertValueEquals(objDeserialized.number().getClass(), objDeserialized.number().getClass());
     }
 
     static AssignableFrom newPlainAssignableFrom(Number number) {

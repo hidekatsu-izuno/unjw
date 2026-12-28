@@ -23,6 +23,8 @@
 
 package org.openjdk.tests.vm;
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import org.openjdk.tests.separate.Compiler;
 import org.openjdk.tests.separate.TestHarness;
 
@@ -36,9 +38,6 @@ import static org.openjdk.tests.separate.SourceModel.Extends;
 import static org.openjdk.tests.separate.SourceModel.Interface;
 import static org.openjdk.tests.separate.SourceModel.MethodParameter;
 import static org.openjdk.tests.separate.SourceModel.TypeParameter;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.fail;
 
 
 public class DefaultMethodsTest extends TestHarness {
@@ -462,35 +461,35 @@ public class DefaultMethodsTest extends TestHarness {
         try {
             cls = compiler.compileAndLoad(C);
         } catch (ClassNotFoundException e) {
-            fail("Could not load class");
+            Assertions.fail("Could not load class");
         }
 
         java.lang.reflect.Method method = null;
         try {
             method = cls.getMethod(stdMethodName);
         } catch (NoSuchMethodException e) {
-            fail("Could not find method in class");
+            Assertions.fail("Could not find method in class");
         }
-        assertNotNull(method);
+        Assertions.assertNotNull(method);
 
         Object c = null;
         try {
             c = cls.newInstance();
         } catch (InstantiationException | IllegalAccessException e) {
-            fail("Could not create instance of class");
+            Assertions.fail("Could not create instance of class");
         }
-        assertNotNull(c);
+        Assertions.assertNotNull(c);
 
         Integer res = null;
         try {
             res = (Integer)method.invoke(c);
         } catch (IllegalAccessException |
                  java.lang.reflect.InvocationTargetException e) {
-            fail("Could not invoke default instance method");
+            Assertions.fail("Could not invoke default instance method");
         }
-        assertNotNull(res);
+        Assertions.assertNotNull(res);
 
-        assertEquals(res.intValue(), 99);
+        ValueAssertions.assertValueEquals(res.intValue(), 99);
 
         compiler.cleanup();
     }
@@ -847,7 +846,7 @@ public class DefaultMethodsTest extends TestHarness {
         try {
             java.lang.Class.forName("org.openjdk.tests.vm.StrictfpDefault");
         } catch (Exception e) {
-            fail("Could not load class", e);
+            Assertions.fail("Could not load class", e);
         }
     }
 }

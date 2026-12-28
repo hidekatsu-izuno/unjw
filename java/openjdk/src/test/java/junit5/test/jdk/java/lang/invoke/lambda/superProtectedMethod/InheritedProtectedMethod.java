@@ -34,6 +34,8 @@
  *          is changed from public to protected.
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import jdk.test.lib.compiler.CompilerUtils;
 import jdk.test.lib.Utils;
 
@@ -48,7 +50,6 @@ import java.net.URLClassLoader;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 
-import static org.testng.Assert.*;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class InheritedProtectedMethod {
@@ -57,11 +58,11 @@ public class InheritedProtectedMethod {
 
     @org.junit.jupiter.api.BeforeAll
     static void setup() throws IOException {
-        assertTrue(CompilerUtils.compile(SRC_DIR, CLASSES_DIR));
+        Assertions.assertTrue(CompilerUtils.compile(SRC_DIR, CLASSES_DIR));
 
         // compile the modified version of MethodSupplierOuter.java
         Path file = Paths.get(Utils.TEST_SRC, "modified", "MethodSupplierOuter.java");
-        assertTrue(CompilerUtils.compile(file, CLASSES_DIR));
+        Assertions.assertTrue(CompilerUtils.compile(file, CLASSES_DIR));
     }
 
     @org.junit.jupiter.api.Test
@@ -72,6 +73,6 @@ public class InheritedProtectedMethod {
         Method invokeMethod = methodInvokeClass.getMethod("invoke");
 
         String result = (String)invokeMethod.invoke(null);
-        assertEquals(result, "protected inherited method");
+        ValueAssertions.assertValueEquals(result, "protected inherited method");
     }
 }

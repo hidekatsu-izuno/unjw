@@ -23,13 +23,12 @@
 
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.Comparator;
 import java.util.function.BinaryOperator;
 import java.util.function.IntBinaryOperator;
 
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
 
 import java.util.function.DoubleBinaryOperator;
 import java.util.function.LongBinaryOperator;
@@ -51,25 +50,25 @@ public class PrimitiveSumMinMaxTest {
         BinaryOperator<Boolean> xor = Boolean::logicalXor;
         Comparator<Boolean> cmp = Boolean::compare;
 
-        assertTrue(and.apply(true, true));
-        assertFalse(and.apply(true, false));
-        assertFalse(and.apply(false, true));
-        assertFalse(and.apply(false, false));
+        Assertions.assertTrue(and.apply(true, true));
+        Assertions.assertFalse(and.apply(true, false));
+        Assertions.assertFalse(and.apply(false, true));
+        Assertions.assertFalse(and.apply(false, false));
 
-        assertTrue(or.apply(true, true));
-        assertTrue(or.apply(true, false));
-        assertTrue(or.apply(false, true));
-        assertFalse(or.apply(false, false));
+        Assertions.assertTrue(or.apply(true, true));
+        Assertions.assertTrue(or.apply(true, false));
+        Assertions.assertTrue(or.apply(false, true));
+        Assertions.assertFalse(or.apply(false, false));
 
-        assertFalse(xor.apply(true, true));
-        assertTrue(xor.apply(true, false));
-        assertTrue(xor.apply(false, true));
-        assertFalse(xor.apply(false, false));
+        Assertions.assertFalse(xor.apply(true, true));
+        Assertions.assertTrue(xor.apply(true, false));
+        Assertions.assertTrue(xor.apply(false, true));
+        Assertions.assertFalse(xor.apply(false, false));
 
-        assertEquals(Boolean.TRUE.compareTo(Boolean.TRUE), cmp.compare(true, true));
-        assertEquals(Boolean.TRUE.compareTo(Boolean.FALSE), cmp.compare(true, false));
-        assertEquals(Boolean.FALSE.compareTo(Boolean.TRUE), cmp.compare(false, true));
-        assertEquals(Boolean.FALSE.compareTo(Boolean.FALSE), cmp.compare(false, false));
+        ValueAssertions.assertValueEquals(Boolean.TRUE.compareTo(Boolean.TRUE), cmp.compare(true, true));
+        ValueAssertions.assertValueEquals(Boolean.TRUE.compareTo(Boolean.FALSE), cmp.compare(true, false));
+        ValueAssertions.assertValueEquals(Boolean.FALSE.compareTo(Boolean.TRUE), cmp.compare(false, true));
+        ValueAssertions.assertValueEquals(Boolean.FALSE.compareTo(Boolean.FALSE), cmp.compare(false, false));
     };
 
     @org.junit.jupiter.api.Test
@@ -85,13 +84,13 @@ public class PrimitiveSumMinMaxTest {
         int[] numbers = { -1, 0, 1, 100, Integer.MAX_VALUE, Integer.MIN_VALUE };
         for (int i : numbers) {
             for (int j : numbers) {
-                assertEquals(i+j, (int) sum1.apply(i, j));
-                assertEquals(i+j, sum2.applyAsInt(i, j));
-                assertEquals(Math.max(i,j), (int) max1.apply(i, j));
-                assertEquals(Math.max(i,j), max2.applyAsInt(i, j));
-                assertEquals(Math.min(i,j), (int) min1.apply(i, j));
-                assertEquals(Math.min(i,j), min2.applyAsInt(i, j));
-                assertEquals(((Integer) i).compareTo(j), cmp.compare(i, j));
+                ValueAssertions.assertValueEquals(i+j, (int) sum1.apply(i, j));
+                ValueAssertions.assertValueEquals(i+j, sum2.applyAsInt(i, j));
+                ValueAssertions.assertValueEquals(Math.max(i,j), (int) max1.apply(i, j));
+                ValueAssertions.assertValueEquals(Math.max(i,j), max2.applyAsInt(i, j));
+                ValueAssertions.assertValueEquals(Math.min(i,j), (int) min1.apply(i, j));
+                ValueAssertions.assertValueEquals(Math.min(i,j), min2.applyAsInt(i, j));
+                ValueAssertions.assertValueEquals(((Integer) i).compareTo(j), cmp.compare(i, j));
             }
         }
     }
@@ -109,13 +108,13 @@ public class PrimitiveSumMinMaxTest {
         long[] numbers = { -1, 0, 1, 100, Long.MAX_VALUE, Long.MIN_VALUE };
         for (long i : numbers) {
             for (long j : numbers) {
-                assertEquals(i+j, (long) sum1.apply(i, j));
-                assertEquals(i+j, sum2.applyAsLong(i, j));
-                assertEquals(Math.max(i,j), (long) max1.apply(i, j));
-                assertEquals(Math.max(i,j), max2.applyAsLong(i, j));
-                assertEquals(Math.min(i,j), (long) min1.apply(i, j));
-                assertEquals(Math.min(i,j), min2.applyAsLong(i, j));
-                assertEquals(((Long) i).compareTo(j), cmp.compare(i, j));
+                ValueAssertions.assertValueEquals(i+j, (long) sum1.apply(i, j));
+                ValueAssertions.assertValueEquals(i+j, sum2.applyAsLong(i, j));
+                ValueAssertions.assertValueEquals(Math.max(i,j), (long) max1.apply(i, j));
+                ValueAssertions.assertValueEquals(Math.max(i,j), max2.applyAsLong(i, j));
+                ValueAssertions.assertValueEquals(Math.min(i,j), (long) min1.apply(i, j));
+                ValueAssertions.assertValueEquals(Math.min(i,j), min2.applyAsLong(i, j));
+                ValueAssertions.assertValueEquals(((Long) i).compareTo(j), cmp.compare(i, j));
             }
         }
     }
@@ -130,10 +129,10 @@ public class PrimitiveSumMinMaxTest {
         float[] numbers = { -1, 0, 1, 100, Float.MAX_VALUE, Float.MIN_VALUE };
         for (float i : numbers) {
             for (float j : numbers) {
-                assertEquals(i+j, (float) sum1.apply(i, j));
-                assertEquals(Math.max(i,j), (float) max1.apply(i, j));
-                assertEquals(Math.min(i,j), (float) min1.apply(i, j));
-                assertEquals(((Float) i).compareTo(j), cmp.compare(i, j));
+                ValueAssertions.assertValueEquals(i+j, (float) sum1.apply(i, j));
+                ValueAssertions.assertValueEquals(Math.max(i,j), (float) max1.apply(i, j));
+                ValueAssertions.assertValueEquals(Math.min(i,j), (float) min1.apply(i, j));
+                ValueAssertions.assertValueEquals(((Float) i).compareTo(j), cmp.compare(i, j));
             }
         }
     }
@@ -151,13 +150,13 @@ public class PrimitiveSumMinMaxTest {
         double[] numbers = { -1, 0, 1, 100, Double.MAX_VALUE, Double.MIN_VALUE };
         for (double i : numbers) {
             for (double j : numbers) {
-                assertEquals(i+j, (double) sum1.apply(i, j));
-                assertEquals(i+j, sum2.applyAsDouble(i, j));
-                assertEquals(Math.max(i,j), (double) max1.apply(i, j));
-                assertEquals(Math.max(i,j), max2.applyAsDouble(i, j));
-                assertEquals(Math.min(i,j), (double) min1.apply(i, j));
-                assertEquals(Math.min(i,j), min2.applyAsDouble(i, j));
-                assertEquals(((Double) i).compareTo(j), cmp.compare(i, j));
+                ValueAssertions.assertValueEquals(i+j, (double) sum1.apply(i, j));
+                ValueAssertions.assertValueEquals(i+j, sum2.applyAsDouble(i, j));
+                ValueAssertions.assertValueEquals(Math.max(i,j), (double) max1.apply(i, j));
+                ValueAssertions.assertValueEquals(Math.max(i,j), max2.applyAsDouble(i, j));
+                ValueAssertions.assertValueEquals(Math.min(i,j), (double) min1.apply(i, j));
+                ValueAssertions.assertValueEquals(Math.min(i,j), min2.applyAsDouble(i, j));
+                ValueAssertions.assertValueEquals(((Double) i).compareTo(j), cmp.compare(i, j));
             }
         }
     }

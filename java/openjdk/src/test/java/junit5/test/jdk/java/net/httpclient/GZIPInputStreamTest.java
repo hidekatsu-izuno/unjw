@@ -30,6 +30,7 @@
  * @run testng/othervm GZIPInputStreamTest
  */
 
+import openjdk.ValueAssertions;
 import com.sun.net.httpserver.HttpServer;
 import com.sun.net.httpserver.HttpsConfigurator;
 import com.sun.net.httpserver.HttpsServer;
@@ -68,7 +69,6 @@ import static java.lang.System.out;
 import static java.net.http.HttpClient.Version.HTTP_1_1;
 import static java.net.http.HttpClient.Version.HTTP_2;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class GZIPInputStreamTest implements HttpServerAdapters {
@@ -208,7 +208,7 @@ public class GZIPInputStreamTest implements HttpServerAdapters {
             if (!LOREM_IPSUM.equals(lorem)) {
                 out.println("Response doesn't match");
                 out.println("[" + LOREM_IPSUM + "] != [" + lorem + "]");
-                assertEquals(LOREM_IPSUM, lorem);
+                ValueAssertions.assertValueEquals(LOREM_IPSUM, lorem);
             } else {
                 out.println("Received expected response.");
             }
@@ -233,7 +233,7 @@ public class GZIPInputStreamTest implements HttpServerAdapters {
             if (!LOREM_IPSUM.equals(lorem)) {
                 out.println("Response doesn't match");
                 out.println("[" + LOREM_IPSUM + "] != [" + lorem + "]");
-                assertEquals(LOREM_IPSUM, lorem);
+                ValueAssertions.assertValueEquals(LOREM_IPSUM, lorem);
             } else {
                 out.println("Received expected response.");
             }
@@ -260,7 +260,7 @@ public class GZIPInputStreamTest implements HttpServerAdapters {
             if (!LOREM_IPSUM.equals(lorem)) {
                 out.println("Response doesn't match");
                 out.println("[" + LOREM_IPSUM + "] != [" + lorem + "]");
-                assertEquals(LOREM_IPSUM, lorem);
+                ValueAssertions.assertValueEquals(LOREM_IPSUM, lorem);
             } else {
                 out.println("Received expected response.");
             }
@@ -288,7 +288,7 @@ public class GZIPInputStreamTest implements HttpServerAdapters {
             if (!LOREM_IPSUM.equals(lorem)) {
                 out.println("Response doesn't match");
                 out.println("[" + LOREM_IPSUM + "] != [" + lorem + "]");
-                assertEquals(LOREM_IPSUM, lorem);
+                ValueAssertions.assertValueEquals(LOREM_IPSUM, lorem);
             } else {
                 out.println("Received expected response.");
             }
@@ -339,7 +339,7 @@ public class GZIPInputStreamTest implements HttpServerAdapters {
             if (!LOREM_IPSUM.equals(lorem)) {
                 out.println("Response doesn't match");
                 out.println("[" + LOREM_IPSUM + "] != [" + lorem + "]");
-                assertEquals(LOREM_IPSUM, lorem);
+                ValueAssertions.assertValueEquals(LOREM_IPSUM, lorem);
             } else {
                 out.println("Received expected response.");
             }
@@ -374,7 +374,7 @@ public class GZIPInputStreamTest implements HttpServerAdapters {
             if (!LOREM_IPSUM.equals(lorem)) {
                 out.println("Response doesn't match");
                 out.println("[" + LOREM_IPSUM + "] != [" + lorem + "]");
-                assertEquals(LOREM_IPSUM, lorem);
+                ValueAssertions.assertValueEquals(LOREM_IPSUM, lorem);
             } else {
                 out.println("Received expected response.");
             }
@@ -409,7 +409,7 @@ public class GZIPInputStreamTest implements HttpServerAdapters {
             if (!LOREM_IPSUM.equals(lorem)) {
                 out.println("Response doesn't match");
                 out.println("[" + LOREM_IPSUM + "] != [" + lorem + "]");
-                assertEquals(LOREM_IPSUM, lorem);
+                ValueAssertions.assertValueEquals(LOREM_IPSUM, lorem);
             } else {
                 out.println("Received expected response.");
             }
@@ -446,7 +446,7 @@ public class GZIPInputStreamTest implements HttpServerAdapters {
             if (!LOREM_IPSUM.equals(lorem)) {
                 out.println("Response doesn't match");
                 out.println("[" + LOREM_IPSUM + "] != [" + lorem + "]");
-                assertEquals(LOREM_IPSUM, lorem);
+                ValueAssertions.assertValueEquals(LOREM_IPSUM, lorem);
             } else {
                 out.println("Received expected response.");
             }
@@ -497,7 +497,7 @@ public class GZIPInputStreamTest implements HttpServerAdapters {
             if (!LOREM_IPSUM.equals(lorem)) {
                 out.println("Response doesn't match");
                 out.println("[" + LOREM_IPSUM + "] != [" + lorem + "]");
-                assertEquals(LOREM_IPSUM, lorem);
+                ValueAssertions.assertValueEquals(LOREM_IPSUM, lorem);
             } else {
                 out.println("Received expected response.");
             }

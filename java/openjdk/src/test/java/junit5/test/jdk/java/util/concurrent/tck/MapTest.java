@@ -32,6 +32,8 @@
  * http://creativecommons.org/publicdomain/zero/1.0/
  */
 
+import static org.junit.jupiter.api.Assertions.*;
+
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -42,7 +44,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiFunction;
 
-import junit.framework.Test;
 
 /**
  * Contains tests applicable to all Map implementations.
@@ -52,17 +53,10 @@ public abstract class MapTest extends JSR166TestCase {
     final MapImplementation impl;
 
     /** Tests are parameterized by a Map implementation. */
-    MapTest(MapImplementation impl, String methodName) {
-        super(methodName);
+    MapTest(MapImplementation impl) {
         this.impl = impl;
     }
 
-    public static Test testSuite(MapImplementation impl) {
-        return newTestSuite(
-            parameterizedTestSuite(MapTest.class,
-                                   MapImplementation.class,
-                                   impl));
-    }
 
     @org.junit.jupiter.api.Test
     public void testImplSanity() {

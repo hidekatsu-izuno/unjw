@@ -40,7 +40,6 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.function.Supplier;
 
-import org.junit.Assert;
 
 
 import jdk.vm.ci.code.CodeCacheProvider;
@@ -134,14 +133,14 @@ public class TestSpeculationLog extends MethodUniverse {
         SpeculationLog log = codeCache.createSpeculationLog();
         Dummy spec1 = new Dummy(true);
         Dummy spec2 = new Dummy(false);
-        Assert.assertTrue(log.maySpeculate(spec1));
-        Assert.assertTrue(log.maySpeculate(spec2));
+        org.junit.jupiter.api.Assertions.assertTrue(log.maySpeculate(spec1));
+        org.junit.jupiter.api.Assertions.assertTrue(log.maySpeculate(spec2));
         SpeculationLog.Speculation s1 = log.speculate(spec1);
         SpeculationLog.Speculation s2 = log.speculate(spec2);
-        Assert.assertTrue("Speculation should maintain identity", s1.equals(s2));
+        org.junit.jupiter.api.Assertions.assertTrue(s1.equals(s2), "Speculation should maintain identity");
         JavaConstant e1 = metaAccess.encodeSpeculation(s1);
         JavaConstant e2 = metaAccess.encodeSpeculation(s2);
-        Assert.assertTrue("speculation encoding should maintain identity", e1.equals(e2));
+        org.junit.jupiter.api.Assertions.assertTrue(e1.equals(e2), "speculation encoding should maintain identity");
     }
 
     @org.junit.jupiter.api.Test
@@ -157,7 +156,7 @@ public class TestSpeculationLog extends MethodUniverse {
         JavaConstant es1 = metaAccess.encodeSpeculation(s1);
         JavaConstant es2 = metaAccess.encodeSpeculation(s2);
         if (es1.equals(es2)) {
-            Assert.fail(
+            org.junit.jupiter.api.Assertions.fail(
                 String.format("EncodedSpeculationReasons with different groupName should produce unique encoded speculations:%n" +
                 "  Reason 1: %s%n" +
                 "  Reason 2: %s%n" +

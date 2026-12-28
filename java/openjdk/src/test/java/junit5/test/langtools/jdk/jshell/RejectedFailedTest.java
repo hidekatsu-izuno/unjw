@@ -28,6 +28,8 @@
  * @run testng RejectedFailedTest
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.List;
 
 import jdk.jshell.Snippet.SubKind;
@@ -40,31 +42,29 @@ import jdk.jshell.Snippet.Status;
 
 import jdk.jshell.SnippetEvent;
 import static java.util.stream.Collectors.toList;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertTrue;
 
 
 public class RejectedFailedTest extends KullaTesting {
 
     private String bad(String input, Kind kind, String prevId) {
         List<SnippetEvent> events = assertEvalFail(input);
-        assertEquals(events.size(), 1, "Expected one event, got: " + events.size());
+        ValueAssertions.assertValueEquals(events.size(), 1, "Expected one event, got: " + events.size());
         SnippetEvent e = events.get(0);
         List<Diag> diagnostics = getState().diagnostics(e.snippet()).collect(toList());
-        assertTrue(diagnostics.size() > 0, "Expected diagnostics, got none");
-        assertEquals(e.exception(), null, "Expected exception to be null.");
-        assertEquals(e.value(), null, "Expected value to be null.");
+        Assertions.assertTrue(diagnostics.size() > 0, "Expected diagnostics, got none");
+        ValueAssertions.assertValueEquals(e.exception(), null, "Expected exception to be null.");
+        ValueAssertions.assertValueEquals(e.value(), null, "Expected value to be null.");
 
         Snippet key = e.snippet();
-        assertTrue(key != null, "key must be non-null, but was null.");
-        assertEquals(key.kind(), kind, "Expected kind: " + kind + ", got: " + key.kind());
+        Assertions.assertTrue(key != null, "key must be non-null, but was null.");
+        ValueAssertions.assertValueEquals(key.kind(), kind, "Expected kind: " + kind + ", got: " + key.kind());
         SubKind expectedSubKind = kind == Kind.ERRONEOUS ? SubKind.UNKNOWN_SUBKIND : SubKind.METHOD_SUBKIND;
-        assertEquals(key.subKind(), expectedSubKind, "SubKind: ");
-        assertTrue(key.id().compareTo(prevId) > 0, "Current id: " + key.id() + ", previous: " + prevId);
-        assertEquals(getState().diagnostics(key).collect(toList()), diagnostics, "Expected retrieved diagnostics to match, but didn't.");
-        assertEquals(key.source(), input, "Expected retrieved source: " +
+        ValueAssertions.assertValueEquals(key.subKind(), expectedSubKind, "SubKind: ");
+        Assertions.assertTrue(key.id().compareTo(prevId) > 0, "Current id: " + key.id() + ", previous: " + prevId);
+        ValueAssertions.assertValueEquals(getState().diagnostics(key).collect(toList()), diagnostics, "Expected retrieved diagnostics to match, but didn't.");
+        ValueAssertions.assertValueEquals(key.source(), input, "Expected retrieved source: " +
                 key.source() + " to match input: " + input);
-        assertEquals(getState().status(key), Status.REJECTED, "Expected status of REJECTED, got: " + getState().status(key));
+        ValueAssertions.assertValueEquals(getState().status(key), Status.REJECTED, "Expected status of REJECTED, got: " + getState().status(key));
         return key.id();
     }
 

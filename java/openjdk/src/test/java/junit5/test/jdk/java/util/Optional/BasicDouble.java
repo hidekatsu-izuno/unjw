@@ -29,11 +29,12 @@
  * @run testng BasicDouble
  */
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.NoSuchElementException;
 import java.util.OptionalDouble;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import static org.testng.Assert.*;
 
 
 public class BasicDouble {
@@ -44,33 +45,33 @@ public class BasicDouble {
      * Checks a block of assertions over an empty OptionalDouble.
      */
     void checkEmpty(OptionalDouble empty) {
-        assertTrue(empty.equals(OptionalDouble.empty()));
-        assertTrue(OptionalDouble.empty().equals(empty));
-        assertFalse(empty.equals(OptionalDouble.of(UNEXPECTED)));
-        assertFalse(OptionalDouble.of(UNEXPECTED).equals(empty));
-        assertFalse(empty.equals("unexpected"));
+        Assertions.assertTrue(empty.equals(OptionalDouble.empty()));
+        Assertions.assertTrue(OptionalDouble.empty().equals(empty));
+        Assertions.assertFalse(empty.equals(OptionalDouble.of(UNEXPECTED)));
+        Assertions.assertFalse(OptionalDouble.of(UNEXPECTED).equals(empty));
+        Assertions.assertFalse(empty.equals("unexpected"));
 
-        assertFalse(empty.isPresent());
-        assertTrue(empty.isEmpty());
-        assertEquals(empty.hashCode(), 0);
-        assertEquals(empty.orElse(UNEXPECTED), UNEXPECTED);
-        assertEquals(empty.orElseGet(() -> UNEXPECTED), UNEXPECTED);
+        Assertions.assertFalse(empty.isPresent());
+        Assertions.assertTrue(empty.isEmpty());
+        ValueAssertions.assertValueEquals(empty.hashCode(), 0);
+        ValueAssertions.assertValueEquals(empty.orElse(UNEXPECTED), UNEXPECTED);
+        ValueAssertions.assertValueEquals(empty.orElseGet(() -> UNEXPECTED), UNEXPECTED);
 
-        assertThrows(NoSuchElementException.class, () -> empty.getAsDouble());
-        assertThrows(NoSuchElementException.class, () -> empty.orElseThrow());
-        assertThrows(ObscureException.class,       () -> empty.orElseThrow(ObscureException::new));
+        Assertions.assertThrows(NoSuchElementException.class, () -> empty.getAsDouble());
+        Assertions.assertThrows(NoSuchElementException.class, () -> empty.orElseThrow());
+        Assertions.assertThrows(ObscureException.class,       () -> empty.orElseThrow(ObscureException::new));
 
         var b = new AtomicBoolean();
         empty.ifPresent(s -> b.set(true));
-        assertFalse(b.get());
+        Assertions.assertFalse(b.get());
 
         var b1 = new AtomicBoolean(false);
         var b2 = new AtomicBoolean(false);
         empty.ifPresentOrElse(s -> b1.set(true), () -> b2.set(true));
-        assertFalse(b1.get());
-        assertTrue(b2.get());
+        Assertions.assertFalse(b1.get());
+        Assertions.assertTrue(b2.get());
 
-        assertEquals(empty.toString(), "OptionalDouble.empty");
+        ValueAssertions.assertValueEquals(empty.toString(), "OptionalDouble.empty");
     }
 
     /**
@@ -78,35 +79,35 @@ public class BasicDouble {
      * have a particular value present.
      */
     void checkPresent(OptionalDouble opt, double expected) {
-        assertFalse(opt.equals(OptionalDouble.empty()));
-        assertFalse(OptionalDouble.empty().equals(opt));
-        assertTrue(opt.equals(OptionalDouble.of(expected)));
-        assertTrue(OptionalDouble.of(expected).equals(opt));
-        assertFalse(opt.equals(OptionalDouble.of(UNEXPECTED)));
-        assertFalse(OptionalDouble.of(UNEXPECTED).equals(opt));
-        assertFalse(opt.equals("unexpected"));
+        Assertions.assertFalse(opt.equals(OptionalDouble.empty()));
+        Assertions.assertFalse(OptionalDouble.empty().equals(opt));
+        Assertions.assertTrue(opt.equals(OptionalDouble.of(expected)));
+        Assertions.assertTrue(OptionalDouble.of(expected).equals(opt));
+        Assertions.assertFalse(opt.equals(OptionalDouble.of(UNEXPECTED)));
+        Assertions.assertFalse(OptionalDouble.of(UNEXPECTED).equals(opt));
+        Assertions.assertFalse(opt.equals("unexpected"));
 
-        assertTrue(opt.isPresent());
-        assertFalse(opt.isEmpty());
-        assertEquals(opt.hashCode(), Double.hashCode(expected));
-        assertEquals(opt.orElse(UNEXPECTED), expected);
-        assertEquals(opt.orElseGet(() -> UNEXPECTED), expected);
+        Assertions.assertTrue(opt.isPresent());
+        Assertions.assertFalse(opt.isEmpty());
+        ValueAssertions.assertValueEquals(opt.hashCode(), Double.hashCode(expected));
+        ValueAssertions.assertValueEquals(opt.orElse(UNEXPECTED), expected);
+        ValueAssertions.assertValueEquals(opt.orElseGet(() -> UNEXPECTED), expected);
 
-        assertEquals(opt.getAsDouble(), expected);
-        assertEquals(opt.orElseThrow(), expected);
-        assertEquals(opt.orElseThrow(ObscureException::new), expected);
+        ValueAssertions.assertValueEquals(opt.getAsDouble(), expected);
+        ValueAssertions.assertValueEquals(opt.orElseThrow(), expected);
+        ValueAssertions.assertValueEquals(opt.orElseThrow(ObscureException::new), expected);
 
         var b = new AtomicBoolean(false);
         opt.ifPresent(s -> b.set(true));
-        assertTrue(b.get());
+        Assertions.assertTrue(b.get());
 
         var b1 = new AtomicBoolean(false);
         var b2 = new AtomicBoolean(false);
         opt.ifPresentOrElse(s -> b1.set(true), () -> b2.set(true));
-        assertTrue(b1.get());
-        assertFalse(b2.get());
+        Assertions.assertTrue(b1.get());
+        Assertions.assertFalse(b2.get());
 
-        assertEquals(opt.toString(), "OptionalDouble[" + expected + "]");
+        ValueAssertions.assertValueEquals(opt.toString(), "OptionalDouble[" + expected + "]");
     }
 
     @org.junit.jupiter.api.Test
@@ -121,11 +122,11 @@ public class BasicDouble {
 
     @org.junit.jupiter.api.Test
     public void testStreamEmpty() {
-        assertEquals(OptionalDouble.empty().stream().toArray(), new double[] { });
+        ValueAssertions.assertValueEquals(OptionalDouble.empty().stream().toArray(), new double[] { });
     }
 
     @org.junit.jupiter.api.Test
     public void testStreamPresent() {
-        assertEquals(OptionalDouble.of(DOUBLEVAL).stream().toArray(), new double[] { DOUBLEVAL });
+        ValueAssertions.assertValueEquals(OptionalDouble.of(DOUBLEVAL).stream().toArray(), new double[] { DOUBLEVAL });
     }
 }

@@ -25,7 +25,6 @@ import org.jtregext.GuiTestListener;
 import com.sun.swingset3.demos.tabbedpane.TabbedPaneDemo;
 import static com.sun.swingset3.demos.tabbedpane.TabbedPaneDemo.*;
 import static org.jemmy2ext.JemmyExt.getLabeledContainerOperator;
-import static org.testng.AssertJUnit.*;
 import javax.swing.UIManager;
 
 import org.netbeans.jemmy.ClassReference;

@@ -21,9 +21,10 @@
  * questions.
  */
 
-import org.testng.Assert;
 
 
+import org.junit.jupiter.api.Assertions;
+import openjdk.ValueAssertions;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -83,13 +84,13 @@ public class ExtendedSocketOptionsTest {
         // check that the sun.net.ext.ExtendedSocketOptions#getInstance() does indeed return
         // the registered instance
         final Object extSocketOptions = callSunNetExtSocketOptionsGetInstance();
-        Assert.assertNotNull(extSocketOptions, "sun.net.ext.ExtendedSocketOptions#getInstance()" +
+        Assertions.assertNotNull(extSocketOptions, "sun.net.ext.ExtendedSocketOptions#getInstance()" +
                 " unexpectedly returned null");
         // now verify that each call to getInstance(), either in the tasks or here, returned the exact
         // same instance of ExtendedSocketOptions
-        Assert.assertEquals(2, GetInstanceTask.extendedSocketOptionsInstances.size());
+        ValueAssertions.assertValueEquals(2, GetInstanceTask.extendedSocketOptionsInstances.size());
         for (final Object inst : GetInstanceTask.extendedSocketOptionsInstances) {
-            Assert.assertSame(inst, extSocketOptions, "sun.net.ext.ExtendedSocketOptions#getInstance()" +
+            Assertions.assertSame(inst, extSocketOptions, "sun.net.ext.ExtendedSocketOptions#getInstance()" +
                     " returned different instances");
         }
     }

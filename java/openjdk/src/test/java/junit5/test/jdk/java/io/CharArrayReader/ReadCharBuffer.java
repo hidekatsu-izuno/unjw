@@ -32,6 +32,7 @@
 
 
 
+import openjdk.ValueAssertions;
 import java.io.CharArrayReader;
 import java.io.IOException;
 import java.io.Reader;
@@ -39,7 +40,6 @@ import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.util.Arrays;
 
-import static org.testng.Assert.assertEquals;
 
 @org.junit.jupiter.api.TestInstance(org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS)
 public class ReadCharBuffer {
@@ -63,21 +63,21 @@ public class ReadCharBuffer {
         try (Reader reader = new CharArrayReader("ABCD".toCharArray())) {
             buffer.limit(3);
             buffer.position(1);
-            assertEquals(reader.read(buffer), 2);
-            assertEquals(buffer.position(), 3);
-            assertEquals(buffer.limit(), 3);
+            ValueAssertions.assertValueEquals(reader.read(buffer), 2);
+            ValueAssertions.assertValueEquals(buffer.position(), 3);
+            ValueAssertions.assertValueEquals(buffer.limit(), 3);
 
             buffer.limit(7);
             buffer.position(4);
-            assertEquals(reader.read(buffer), 2);
-            assertEquals(buffer.position(), 6);
-            assertEquals(buffer.limit(), 7);
+            ValueAssertions.assertValueEquals(reader.read(buffer), 2);
+            ValueAssertions.assertValueEquals(buffer.position(), 6);
+            ValueAssertions.assertValueEquals(buffer.limit(), 7);
 
-            assertEquals(reader.read(buffer), -1);
+            ValueAssertions.assertValueEquals(reader.read(buffer), -1);
         }
 
         buffer.clear();
-        assertEquals(buffer.toString(), "xABxCDx");
+        ValueAssertions.assertValueEquals(buffer.toString(), "xABxCDx");
     }
 
     private void fillBuffer(CharBuffer buffer) {
