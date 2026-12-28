@@ -1537,7 +1537,7 @@ async fn transfer(
                 response_head: parts.extensions.remove::<http_tls::ResponseHead>(),
                 peer,
             };
-            let transport = (next.is_none() && !tunnel_challenge).then(|| {
+            let transport = next.is_none().then(|| {
                 IncomingTransport::new(stream, connection)
                     .with_read_timeout(read_timeout)
                     .with_framing(framing)

@@ -52,8 +52,8 @@ fn wrap<R: Read + Seek>(
     Ok(())
 }
 
-// Clear the outgoing exception and its causes before serialization. Keep
-// suppressed exceptions intact. Guard against cycles in user cause chains.
+// Traverse causes and suppressed exceptions by identity. Both edges can
+// form cycles, and a deep exception graph must not consume the call stack.
 fn suppress_traces<R: Read + Seek>(
     class: u32,
     l: &mut Linker<R>,
@@ -61,6 +61,10 @@ fn suppress_traces<R: Read + Seek>(
 ) -> Result<()> {
     const SEEN: Builtin = Builtin::Collections(Collection::IdentityHashMap);
     let (map, init) = constructor(class, SEEN, EMPTY, l)?;
+    const QUEUE: Builtin = Builtin::Collections(Collection::ArrayDeque);
+    let (queue, init_queue) = constructor(class, QUEUE, EMPTY, l)?;
+    let add = virtual_call(QUEUE, "add", "(Ljava/lang/Object;)Z", l)?;
+    let suppressed = l.classes.load("[Ljava/lang/Throwable;")?;
     let array = l.enable_stack_traces()?.array;
     server::flag(server::SUPPRESS, l, c)?;
     c.extend([
@@ -71,11 +75,18 @@ fn suppress_traces<R: Read + Seek>(
         W::I32Const(0),
         W::ArrayNewDefault(array),
         W::LocalSet(STREAM),
+        W::StructNewDefault(queue),
+        W::LocalTee(TYPES),
+        W::Call(init_queue),
+        W::LocalGet(TYPES),
         W::LocalGet(VALUE),
-        W::LocalSet(TMP),
+        W::Call(add),
+        W::Drop,
         W::Block(BlockType::Empty),
         W::Loop(BlockType::Empty),
-        W::LocalGet(TMP),
+        W::LocalGet(TYPES),
+        W::Call(virtual_call(QUEUE, "poll", "()Ljava/lang/Object;", l)?),
+        W::LocalTee(TMP),
         W::RefIsNull,
         W::BrIf(1),
         W::LocalGet(BUF),
@@ -89,7 +100,7 @@ fn suppress_traces<R: Read + Seek>(
         )?),
         W::RefIsNull,
         W::I32Eqz,
-        W::BrIf(1),
+        W::BrIf(0),
         W::LocalGet(TMP),
         W::LocalGet(STREAM),
         W::Call(virtual_call(
@@ -105,7 +116,36 @@ fn suppress_traces<R: Read + Seek>(
             "()Ljava/lang/Throwable;",
             l,
         )?),
-        W::LocalSet(TMP),
+        W::LocalTee(ARGS),
+        W::RefIsNull,
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+        W::LocalGet(TYPES),
+        W::LocalGet(ARGS),
+        W::Call(add),
+        W::Drop,
+        W::End,
+        W::LocalGet(TMP),
+        W::Call(virtual_call(
+            Builtin::Throwable,
+            "getSuppressed",
+            "()[Ljava/lang/Throwable;",
+            l,
+        )?),
+        W::LocalSet(ARGS),
+    ]);
+    start_loop(suppressed, c);
+    c.extend([
+        W::LocalGet(TYPES),
+        W::LocalGet(ARGS),
+        cast(suppressed),
+        W::LocalGet(INDEX),
+        W::ArrayGet(suppressed),
+        W::Call(add),
+        W::Drop,
+    ]);
+    next(c);
+    c.extend([
         W::Br(0),
         W::End,
         W::End,

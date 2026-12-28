@@ -3,6 +3,13 @@
 use super::*;
 pub(super) const REQUEST_FILTER: &str = "jakarta/ws/rs/client/ClientRequestFilter";
 pub(super) const RESPONSE_FILTER: &str = "jakarta/ws/rs/client/ClientResponseFilter";
+pub(super) const RX_PROVIDER: &str = "jakarta/ws/rs/client/RxInvokerProvider";
+pub(super) const WRITE_CHAIN: u32 = 10;
+pub(super) const READ_CHAIN: u32 = 11;
+pub(super) const RX: u32 = 6;
+pub(super) const READERS: u32 = 9;
+pub(super) const WRITERS: u32 = 8;
+pub(super) const LAST: u32 = features::ENABLED;
 pub(super) const REQUESTS: u32 = 4;
 pub(super) const RESPONSES: u32 = 5;
 const CLASSES: u32 = 1;
@@ -272,7 +279,7 @@ fn order<R: Read + Seek>(contract: &str, slot: u32, l: &mut Linker<R>, c: &mut C
         v(INT, "intValue", "()I", l)?,
         LocalGet(TEMP),
         v(INT, "intValue", "()I", l)?,
-        if slot == REQUESTS { I32GtS } else { I32LtS },
+        if slot == RESPONSES { I32LtS } else { I32GtS },
         BrIf(1),
         LocalGet(INDEX),
         I32Const(1),
@@ -337,11 +344,57 @@ pub(super) fn bind<R: Read + Seek>(
     c.extend([StructNewDefault(map), LocalTee(RULES), Call(init)]);
     select(REQUEST_FILTER, l, c)?;
     select(RESPONSE_FILTER, l, c)?;
+    select(RX_PROVIDER, l, c)?;
+    select(features::FEATURE, l, c)?;
+    select(interceptors::WRITE, l, c)?;
+    select(interceptors::READ, l, c)?;
+    select(bodies::WRITER, l, c)?;
+    select(bodies::READER, l, c)?;
     c.extend([LocalGet(RULES), v(MAP, "isEmpty", "()Z", l)?, If(EMPTY)]);
     throw(Builtin::UnsupportedOperationException, l, c);
     c.push(End);
-    for slot in CLASSES..=RESPONSES {
+    for slot in CLASSES..=CONTRACTS {
         copy(slot, id, l, c)?;
+    }
+    // Preserve shared lists for unrelated contracts. Both filter chains
+    // need a common request context, even with only a response filter.
+    for (contracts, slots) in [
+        (
+            &[
+                REQUEST_FILTER,
+                RESPONSE_FILTER,
+                interceptors::READ,
+                interceptors::WRITE,
+            ][..],
+            REQUESTS..=RESPONSES,
+        ),
+        (&[interceptors::READ][..], READ_CHAIN..=READ_CHAIN),
+        (&[interceptors::WRITE][..], WRITE_CHAIN..=WRITE_CHAIN),
+        (&[bodies::WRITER][..], WRITERS..=WRITERS),
+        (&[bodies::READER][..], READERS..=READERS),
+        (&[RX_PROVIDER][..], RX..=RX),
+        (&[features::FEATURE][..], features::QUEUE..=features::QUEUE),
+    ] {
+        for (index, &contract) in contracts.iter().enumerate() {
+            c.extend([
+                LocalGet(RULES),
+                mirror(contract, l),
+                v(MAP, "containsKey", "(Ljava/lang/Object;)Z", l)?,
+            ]);
+            if index > 0 {
+                c.push(I32Or);
+            }
+        }
+        c.push(If(EMPTY));
+        for slot in slots.clone() {
+            copy(slot, id, l, c)?;
+        }
+        c.push(Else);
+        for slot in slots {
+            field(id, slot, 0, c);
+            c.push(LocalSet(FIRST_COPY + slot));
+        }
+        c.push(End);
     }
     c.extend([
         LocalGet(COMPONENT),
@@ -371,12 +424,18 @@ pub(super) fn bind<R: Read + Seek>(
     ]);
     order(REQUEST_FILTER, REQUESTS, l, c)?;
     order(RESPONSE_FILTER, RESPONSES, l, c)?;
-    for slot in CLASSES..=RESPONSES {
+    order(RX_PROVIDER, RX, l, c)?;
+    order(features::FEATURE, features::QUEUE, l, c)?;
+    order(bodies::WRITER, WRITERS, l, c)?;
+    order(bodies::READER, READERS, l, c)?;
+    order(interceptors::READ, READ_CHAIN, l, c)?;
+    order(interceptors::WRITE, WRITE_CHAIN, l, c)?;
+    for slot in CLASSES..=READ_CHAIN {
         put(id, slot, [LocalGet(FIRST_COPY + slot)], c);
     }
     let mut locals = vec![PAYLOAD; 3];
     locals.push(ValType::I32);
-    locals.extend([PAYLOAD; 6]);
+    locals.extend([PAYLOAD; READ_CHAIN as usize + 1]);
     Ok(locals)
 }
 

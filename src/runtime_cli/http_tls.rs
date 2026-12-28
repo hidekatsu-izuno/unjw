@@ -640,11 +640,13 @@ pub(super) async fn connect_tunnel(
     *request.headers_mut() = headers;
     let mut response = sender.send_request(request).await?;
     if !response.status().is_success() || exact_success && response.status() != StatusCode::OK {
-        // A failed CONNECT has no origin body or TLS session.
-        let (mut parts, _) = response.into_parts();
+        // A rejected CONNECT carries a proxy response, without a TLS
+        // session. Keep the HTTP/1 driver alive while its body is read.
+        let (mut parts, body) = response.into_parts();
         parts.extensions.insert(TunnelChallenge);
         parts.extensions.insert(ConnectionLabel::new());
-        return Ok(Tunnel::Rejected(Response::from_parts(parts, empty())));
+        let body = TimedBody::new(body.map_err(Error::from), None, worker).boxed_unsync();
+        return Ok(Tunnel::Rejected(Response::from_parts(parts, body)));
     }
     let stream = hyper::upgrade::on(&mut response).await?;
     worker.await?;

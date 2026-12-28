@@ -116,7 +116,7 @@ pub(super) fn close<R: Read + Seek>(
 
     code.push(W::Block(BlockType::Empty));
     exceptions::open_catch(code);
-    let mut locals = text::encode(class, 1, None, 2, linker, code)?;
+    let mut locals = text::encode(class, 1, None, 2, false, linker, code)?;
     if linker.classes.target_release() >= 17 {
         code.extend([
             W::LocalGet(0),

@@ -60,12 +60,9 @@ pub(in crate::wasm::bytecode::resource::object_input::graph) fn read<R: Read + S
     let check = check_array(ENTRY_ARRAY, rounded, linker)?;
     hashed::initialize(2, size, factor, capacity, backing, check, linker, &mut code)?;
     fields::loop_over(index, size, &mut code);
-    hashed::insert(
-        backing,
-        [W::LocalGet(0), W::Call(read_object)],
-        linker,
-        &mut code,
-    );
+    code.extend([W::LocalGet(backing), W::LocalGet(0), W::Call(read_object)]);
+    code.extend(hashed::present(linker));
+    pending::insert(stream, message + 1, linker, &mut code)?;
     fields::next(index, &mut code);
     code.extend([
         W::LocalGet(0),
@@ -86,7 +83,7 @@ pub(in crate::wasm::bytecode::resource::object_input::graph) fn read<R: Read + S
                 PAYLOAD,
                 ValType::I32,
                 PAYLOAD,
-            ],
+            ].into_iter().chain([PAYLOAD; 6]),
             code,
         ),
     ))

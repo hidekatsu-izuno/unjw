@@ -1,9 +1,9 @@
-//! Store-local JarURLConnection cache. Only successful, cacheable connections
-//! retain a strong Java reference. ZipFile.close releases that root.
+//! Connections and streams keep shared JarFiles alive. The URL index alone
+//! must not keep a mounted file open after its last user has gone away.
 use super::{GuestArray, Handle, Import, MODULE, Runtime, archive, units};
-use crate::runtime_cli::archive::object::StructKey;
+use crate::runtime_cli::archive::object::{RootedGcExt as _, StructKey};
 use std::{collections::HashMap, sync::Arc};
-use wasmtime::{Caller, Linker, OwnedRooted, Result, Rooted, StructRef};
+use wasmtime::{Caller, Linker, Result, Rooted, StructRef, WeakGcRef};
 
 #[derive(Hash, PartialEq, Eq)]
 pub(super) struct Key {
@@ -15,7 +15,8 @@ pub(super) struct Key {
 
 #[derive(Default)]
 pub(in crate::runtime_cli::archive) struct JarUrlCache {
-    files: HashMap<Arc<Key>, OwnedRooted<StructRef>>,
+    files: HashMap<Arc<Key>, WeakGcRef>,
+    next_sweep: usize,
 }
 
 impl JarUrlCache {
@@ -88,9 +89,9 @@ pub(super) fn link<T: 'static>(
         Import::BootJarCacheClear.name(),
         move |mut caller: Caller<'_, T>| {
             // Boot registers one jar: handler for both file: and nested:
-            // archives. Drop this store's cache roots without closing files
+            // archives. Drop this store's cache entries without closing files
             // held by callers. A later close checks key identity in evict().
-            runtime(caller.data_mut()).jar_url_cache.files.clear();
+            runtime(caller.data_mut()).jar_url_cache = JarUrlCache::default();
         },
     )?;
     linker.func_wrap(
@@ -111,7 +112,12 @@ pub(super) fn link<T: 'static>(
                 .files
                 .get(&key)
                 .cloned();
-            Ok(file.map(|root| root.to_rooted(&mut caller)))
+            if let Some(file) = file
+                && let Some(live) = file.upgrade(&mut caller)?
+            {
+                return live.rooted_struct(&mut caller);
+            }
+            Ok(None)
         },
     )?;
     linker.func_wrap(
@@ -128,16 +134,24 @@ pub(super) fn link<T: 'static>(
                 resource,
                 address: units(&mut caller, &url)?,
             });
-            let root = file.to_owned_rooted(&mut caller)?;
+            let weak = WeakGcRef::new(&mut caller, file.to_anyref())?;
             let archive = archive(&caller, &handle)?;
             wasmtime::ensure!(
                 archive.url_key.set(key.clone()).is_ok(),
                 "JAR already cached"
             );
-            let cache = &mut runtime(caller.data_mut()).jar_url_cache.files;
+            let cache = &mut runtime(caller.data_mut()).jar_url_cache;
+            if cache.files.len() >= cache.next_sweep {
+                cache.files.retain(|_, file| !file.is_cleared());
+                cache.next_sweep = 64.max(cache.files.len() * 2);
+            }
+            // Remove the key too: evict() compares the Arc identity.
+            if cache.files.get(&key).is_some_and(WeakGcRef::is_cleared) {
+                cache.files.remove(&key);
+            }
             // Another connection may have finished opening this URL first.
             // The first cached instance keeps its own close notification.
-            cache.entry(key).or_insert(root);
+            cache.files.entry(key).or_insert(weak);
             Ok(())
         },
     )?;

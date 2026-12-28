@@ -7,6 +7,7 @@ mod fatal;
 pub(in crate::wasm::bytecode) mod fields;
 mod filter;
 mod handles;
+mod pending;
 pub(in crate::wasm::bytecode) mod named_fields;
 mod platform;
 pub(in crate::wasm::bytecode) mod proxy;
@@ -460,6 +461,8 @@ fn read<R: Read + Seek>(stream: u32, wire: u32, linker: &mut Linker<R>) -> Resul
         linker,
         &mut code,
     )?;
+    let frames = linker.classes.load("[Ljava/lang/Object;")?;
+    pending::enter(stream, frames, value, store, &mut code);
     field(wire, wire_values::FLAGS, temporary, &mut code);
     code.extend([
         W::I32Const(serialization::SC_EXTERNALIZABLE),
@@ -498,6 +501,7 @@ fn read<R: Read + Seek>(stream: u32, wire: u32, linker: &mut Linker<R>) -> Resul
         }
     }
     code.push(W::End);
+    pending::finish(stream, frames, store, grown, linker, &mut code);
     code.extend([
         W::LocalGet(0),
         W::LocalGet(value),

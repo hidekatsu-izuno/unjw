@@ -330,7 +330,7 @@ fn missing_executable<R: Read + Seek>(kind: Kind, linker: &mut Linker<R>) -> Vec
         "Enclosing method not found"
     };
     exceptions::throw_new_with_message(
-        linker.exception(Builtin::InternalError),
+        linker.exception(Builtin::NoSuchMethodError),
         W::Call(concat::word(message, linker)),
         &mut code,
     );

@@ -275,6 +275,7 @@ pub(super) fn compile<R: Read + Seek>(
         }
     }
     let mut loop_headers = BTreeSet::new();
+    let mut back_edges = Vec::new();
     for (index, (offset, operation)) in instructions.iter().enumerate() {
         for target in operation.targets() {
             ensure!(
@@ -285,6 +286,7 @@ pub(super) fn compile<R: Read + Seek>(
             leaders.insert(target);
             if target <= *offset {
                 loop_headers.insert(target);
+                back_edges.push(target..=*offset);
             }
         }
         if operation.ends_block()
@@ -366,6 +368,7 @@ pub(super) fn compile<R: Read + Seek>(
     let diagnostics = link.classes.target_release() >= 17 && expanded.is_none();
     let mut incoming_operands = BTreeMap::<usize, null_detail::Operands>::new();
     let mut locals = Locals::new(signature);
+    locals.back_edges = back_edges;
     locals.code_points = instructions.iter().any(|(_, op)| matches!(op, Op::Call { method, .. }
         if method.class == "java/lang/String" && method.name == "codePointAt"));
     let mut code = Vec::new();
@@ -2752,7 +2755,7 @@ fn emit<'a, R: Read + Seek>(
                     }
                     if matches!(kind, CallKind::Virtual) && !*interface
                         && method.class == "java/lang/StringBuilder" && method.name == "append"
-                        && append::inline(method, function, last_argument, locals, link, code).is_some()
+                        && append::inline(offset, method, function, last_argument, locals, link, code).is_some()
                     {
                         frame.mark_nonnull();
                         return Ok(Flow::Next);
@@ -4216,6 +4219,7 @@ enum Location {
     GroupMatcher,
     IteratorStep,
     StringHash,
+    AppendLiteral(u32),
     ProgramCounter,
     Condition,
     CaughtException,
@@ -4227,6 +4231,7 @@ struct Locals {
     extra: Vec<ValType>,
     params: u32,
     append: Option<append::Scratch>,
+    back_edges: Vec<std::ops::RangeInclusive<usize>>,
     code_points: bool,
     string_scans: BTreeMap<usize, (u32, u32)>,
 }
@@ -4245,6 +4250,7 @@ impl Locals {
             extra: Vec::new(),
             params: signature.params.len() as u32,
             append: None,
+            back_edges: Vec::new(),
             code_points: false,
             string_scans: BTreeMap::new(),
         }

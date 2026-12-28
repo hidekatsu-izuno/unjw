@@ -18,7 +18,7 @@ pub(in crate::wasm::bytecode) fn baseline() -> bool {
     BASELINE.get()
 }
 
-pub(super) fn full_rest_lookup() -> bool {
+pub(in crate::wasm::bytecode) fn full_rest_lookup() -> bool {
     FULL_REST_LOOKUP.get()
 }
 
@@ -379,10 +379,12 @@ fn bean_info_code_sizes() -> anyhow::Result<()> {
 fn standalone_rest_code_sizes() -> anyhow::Result<()> {
     use crate::java::JavaVersion;
     FULL_REST_LOOKUP.set(true);
-    let full = measure_target(Some("app.jar"), JavaVersion::Java25);
+    let full = measure_artifact(Some("app.jar"), JavaVersion::Java25, Some("reflection.wasm"));
     FULL_REST_LOOKUP.set(false);
-    let scoped = measure_target(Some("app.jar"), JavaVersion::Java25)?;
-    println!("Standalone REST size change: {} bytes", scoped as i64 - full? as i64);
+    let full = full?;
+    let direct = measure_artifact(Some("app.jar"), JavaVersion::Java25, Some("direct.wasm"))?;
+    println!("Standalone REST size change: {} bytes", direct as i64 - full as i64);
+    assert!(direct < full, "prelinked REST dispatch must save space");
     Ok(())
 }
 
@@ -408,6 +410,10 @@ fn measure(jar: Option<&str>) -> anyhow::Result<usize> {
 }
 
 fn measure_target(jar: Option<&str>, target: crate::java::JavaVersion) -> anyhow::Result<usize> {
+    measure_artifact(jar, target, None)
+}
+
+fn measure_artifact(jar: Option<&str>, target: crate::java::JavaVersion, output: Option<&str>) -> anyhow::Result<usize> {
     use crate::java::binary_archive::BinaryArchive;
     use std::{fs::File, path::PathBuf};
     use wasmparser::{Parser, Payload};
@@ -424,6 +430,9 @@ fn measure_target(jar: Option<&str>, target: crate::java::JavaVersion) -> anyhow
     } else {
         super::compile_binary_web_archive(archive, target, false, None, true)?
     };
+    if let Some(name) = output {
+        std::fs::write(dir.join(name), &bytes)?;
+    }
     let mut totals = TOTALS.take().unwrap();
     let (tables, hits, spared) = PROXY_TABLES.get();
     println!("Proxy declarations: {tables} tables, {hits} hits, {spared} declarations reused");

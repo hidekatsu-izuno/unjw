@@ -61,8 +61,13 @@ pub(super) fn register<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Resul
         if kind.is_empty() {
             c.extend([
                 LocalGet(19),
-                v(PARAM, "getType", "()Ljava/lang/Class;", l)?,
-                v(CLASS, "getName", STR, l)?,
+                v(
+                    PARAM,
+                    "getParameterizedType",
+                    "()Ljava/lang/reflect/Type;",
+                    l,
+                )?,
+                v("java/lang/reflect/Type", "getTypeName", STR, l)?,
             ]);
         } else {
             let ty = format!("jakarta/ws/rs/{kind}");
@@ -101,7 +106,54 @@ pub(super) fn register<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Resul
     c.push(End);
     Ok(())
 }
-pub(super) fn arguments<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+pub(super) fn bind_or_throw<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    c.push(Block(E));
+    ex::open_catch(c);
+    arguments(id, l, c)?;
+    c.push(Br(2));
+    ex::close_catch(c);
+    c.push(LocalTee(10));
+    let number = l.classes.load_builtin(Builtin::NumberFormatException);
+    l.type_test(number, c);
+    c.extend([I32Eqz, If(E), LocalGet(10), Throw(ex::TAG), End]);
+
+    // Consult the parameter annotation only on failure. The successful
+    // conversion path uses the binding plan and needs no reflection.
+    let params = l.classes.load("[Ljava/lang/reflect/Parameter;")?;
+    c.extend([
+        LocalGet(3),
+        v(METHOD, "getParameters", "()[Ljava/lang/reflect/Parameter;", l)?,
+        cast(params),
+        LocalGet(8),
+        ArrayGet(params),
+        LocalSet(12),
+    ]);
+    annotation(12, PARAM, "jakarta/ws/rs/HeaderParam", l, c)?;
+    c.extend([RefIsNull, If(E)]);
+    for exception in ["NotFoundException", "BadRequestException"] {
+        let (class, init) = constructor(
+            id,
+            builtin(&format!("jakarta/ws/rs/{exception}")),
+            "(Ljava/lang/Throwable;)V",
+            l,
+        )?;
+        c.extend([
+            StructNewDefault(class),
+            LocalTee(12),
+            LocalGet(10),
+            Call(init),
+            LocalGet(12),
+            Throw(ex::TAG),
+        ]);
+        if exception == "NotFoundException" {
+            c.push(Else);
+        }
+    }
+    c.extend([End, End]);
+    Ok(())
+}
+
+fn arguments<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
     let objects = l.classes.load("[Ljava/lang/Object;")?;
     let chars = l.classes.load("[C")?;
     let bytes = l.classes.load("[B")?;
@@ -118,6 +170,10 @@ pub(super) fn arguments<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code
         ArrayLen,
         I32GeU,
         BrIf(1),
+        NULL,
+        LocalSet(12),
+        Block(E),
+        Loop(E),
         LocalGet(6),
         RefAsNonNull,
         LocalGet(8),
@@ -128,6 +184,46 @@ pub(super) fn arguments<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code
         Call(l.import(Import::RestArgument)),
         LocalSet(10),
         LocalSet(9),
+        LocalGet(9),
+        I32Const(8),
+        I32ShrU,
+        LocalSet(15),
+        LocalGet(9),
+        I32Const(255),
+        I32And,
+        LocalSet(9),
+        LocalGet(15),
+        If(E),
+        LocalGet(12),
+        RefIsNull,
+        If(E),
+    ]);
+    let collections = [
+        (1, "ArrayList", "List"),
+        (2, "LinkedHashSet", "Set"),
+        (3, "TreeSet", "SortedSet"),
+    ];
+    for (shape, implementation, _) in collections {
+        let (class, init) = constructor(
+            id,
+            builtin(&format!("java/util/{implementation}")),
+            "()V",
+            l,
+        )?;
+        c.extend([
+            LocalGet(15),
+            I32Const(shape),
+            I32Eq,
+            If(E),
+            StructNewDefault(class),
+            LocalTee(12),
+            Call(init),
+            End,
+        ]);
+    }
+    c.extend([
+        End,
+        End,
         LocalGet(10),
         RefIsNull,
         I32Eqz,
@@ -169,12 +265,43 @@ pub(super) fn arguments<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code
     }
     c.extend([
         End,
+        LocalGet(15),
+        If(E),
+        LocalGet(12),
+        LocalGet(10),
+        v("java/util/Collection", "add", "(Ljava/lang/Object;)Z", l)?,
+        Drop,
+        Br(2),
+        End,
+        End,
+        Br(1),
+        End,
+        End,
+    ]);
+    for (shape, _, interface) in collections {
+        c.extend([
+            LocalGet(15),
+            I32Const(shape),
+            I32Eq,
+            If(E),
+            LocalGet(12),
+            Call(static_call(
+                id,
+                builtin("java/util/Collections"),
+                &format!("unmodifiable{interface}"),
+                &format!("(Ljava/util/{interface};)Ljava/util/{interface};"),
+                l,
+            )?),
+            LocalSet(10),
+            End,
+        ]);
+    }
+    c.extend([
         LocalGet(7),
         cast(objects),
         LocalGet(8),
         LocalGet(10),
         ArraySet(objects),
-        End,
         LocalGet(8),
         I32Const(1),
         I32Add,
@@ -259,6 +386,9 @@ pub(super) fn response<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Resul
         v(RESPONSE, "getEntity", OBJ, l)?,
         LocalSet(5),
         End,
+    ]);
+    outbound::unwrap_entity(5, l, c)?;
+    c.extend([
         LocalGet(5),
         RefIsNull,
         If(E),
@@ -273,6 +403,13 @@ pub(super) fn response<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Resul
         If(E),
         LocalGet(11),
         RefIsNull,
+        If(BlockType::Result(ValType::I32)),
+        I32Const(1),
+        Else,
+        LocalGet(11),
+        v(RESPONSE, "getMediaType", "()Ljakarta/ws/rs/core/MediaType;", l)?,
+        RefIsNull,
+        End,
         If(E),
         lit("Content-Type", l),
         LocalSet(12),

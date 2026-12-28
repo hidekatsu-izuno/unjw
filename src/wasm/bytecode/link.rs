@@ -818,6 +818,7 @@ pub(super) struct Linker<R> {
     enum_lookup: Option<enums::Lookup>,
     nest_failure_states: HashMap<String, u32>,
     reflection: Registry,
+    pub(super) rest_dispatch: Option<Rc<super::rest::Dispatch>>,
     reflection_permissions: BTreeMap<u32, u32>,
     pub(super) annotation_instances: instances::Instances,
     proxies: proxy::Plan,
@@ -1064,6 +1065,7 @@ impl<R: Read + Seek> Linker<R> {
             enum_lookup: None,
             nest_failure_states: HashMap::new(),
             reflection: Registry::default(),
+            rest_dispatch: None,
             reflection_permissions: BTreeMap::new(),
             annotation_instances: instances::Instances::default(),
             proxies: proxy::Plan::default(),
@@ -7503,36 +7505,6 @@ impl<R: Read + Seek> Linker<R> {
     pub(super) fn invoke_bean_property(&mut self, from: u32, write: bool) -> Result<u32> {
         self.reflection.bean_arities |= if write { 2 } else { 1 };
         self.scoped_invoke(from)
-    }
-
-    pub(super) fn invoke_rest_resource(&mut self, from: u32) -> Result<u32> {
-        #[cfg(test)]
-        if size_profile::full_rest_lookup() {
-            return super::documents::virtual_call(
-                Builtin::by_name("java/lang/reflect/Method").unwrap(),
-                "invoke",
-                "(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;",
-                self,
-            );
-        }
-        self.reflection.rest_scanned.get_or_insert_default();
-        self.scoped_invoke(from)
-    }
-
-    pub(super) fn rest_resource_methods(&mut self) -> Result<u32> {
-        #[cfg(test)]
-        if size_profile::full_rest_lookup() {
-            return super::documents::virtual_call(
-                Builtin::Class, "getMethods", "()[Ljava/lang/reflect/Method;", self,
-            );
-        }
-        self.enable_reflection()?;
-        self.reflection.rest_scanned.get_or_insert_default();
-        Ok(self.request(Task::ScopedReflectLookup(MethodRef {
-            class: Builtin::Class.name().into(),
-            name: "getMethods".into(),
-            descriptor: "()[Ljava/lang/reflect/Method;".into(),
-        })))
     }
 
     pub(super) fn invoke_model_operation(&mut self, from: u32) -> Result<u32> {
@@ -20110,6 +20082,9 @@ fn compile_method<R: Read + Seek>(
                 }
                 if matches!(operation, Operation::PermittedSubclasses) {
                     linker.reflection.enable_permitted_subclasses();
+                }
+                if matches!(operation, Operation::RecordComponent(3)) {
+                    linker.exception(Builtin::NoSuchMethodError);
                 }
                 if matches!(operation, Operation::RecordComponents) {
                     let records = reflection::Records::new(linker)?;

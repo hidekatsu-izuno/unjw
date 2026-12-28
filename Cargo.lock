@@ -2581,6 +2581,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-openssl",
+ "tokio-util",
  "unicode-bidi",
  "unicode-general-category",
  "unjw-kernels",

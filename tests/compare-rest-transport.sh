@@ -59,11 +59,14 @@ def exercise(server, scheme):
     assert run(host) == "ok"
     server.shutdown()
     thread.join()
-    assert len(seen) == 4, seen
+    assert len(seen) == 12, seen
     assert seen[:2] == [("/books/5?a=b", "3", "text/plain")] * 2, seen
     assert seen[2] == ("/echo", "text/plain", "café".encode()), seen
     assert seen[3][0] == "/missing", seen
-    print("PASS REST", scheme, "requests, responses and client lifetime")
+    assert seen[4:8] == [seen[0]] * 4, seen
+    assert seen[8:11] == [seen[2],seen[0],seen[3]], seen
+    assert seen[11][:2] == ("/","9"), seen
+    print("PASS REST", scheme, "requests, responses, futures, callbacks, reactive providers and client lifetime")
 
 for scheme in ("http", "https"):
     with http.server.HTTPServer(("127.0.0.1", 0), Handler) as server:

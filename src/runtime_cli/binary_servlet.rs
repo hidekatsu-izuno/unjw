@@ -1854,6 +1854,8 @@ fn write_guest_chars(
         let count = (total - start).min(COPY_SIZE);
         // Consume the slice before flushing. A flush may call back into
         // Java or resume another operation that needs the Store.
+        #[cfg(all(target_os = "linux", feature = "trace-imports"))]
+        let write_start = caller.data().imports.enabled().then(thread_cpu);
         let accepted = array.with_i16_range_and_data(
             &mut *caller,
             offset + start as u32,
@@ -1865,6 +1867,10 @@ fn write_guest_chars(
                     .is_some_and(|exchange| exchange.write(units, mode))
             },
         )?;
+        #[cfg(all(target_os = "linux", feature = "trace-imports"))]
+        if let Some(start) = write_start {
+            caller.data_mut().imports.write_cpu += thread_cpu() - start;
+        }
         if !accepted || !flush_pending(caller, token)? {
             return Ok(false);
         }

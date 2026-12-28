@@ -2,7 +2,7 @@ use super::{
     BIT_SET, BlockType, Builtin, Helper, Layout, Linker, PAYLOAD, Read, Result, Seek, USED,
     ValType, W, WORDS, cast, check_range, concat, nonnull_argument, step, virtual_call, word_index,
 };
-use crate::wasm::bytecode::nio;
+use crate::wasm::bytecode::{exceptions, nio};
 
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) enum Input {
@@ -265,8 +265,18 @@ pub(super) fn from<R: Read + Seek>(
     if !words {
         code.extend([W::I32Const(7), W::I32Add, W::I32Const(3), W::I32ShrU]);
     }
+    // Trim padding first. Even the last bit of the last nonzero word
+    // must be addressable by a nonnegative Java int.
     code.extend([
         W::LocalTee(COUNT),
+        W::I32Const(i32::MAX / 64 + 1),
+        W::I32GtU,
+        W::If(BlockType::Empty),
+    ]);
+    code.extend(exceptions::throw_new(linker.exception(Builtin::IllegalArgumentException)));
+    code.extend([
+        W::End,
+        W::LocalGet(COUNT),
         W::ArrayNewDefault(layout.words),
         W::LocalSet(STORAGE),
     ]);

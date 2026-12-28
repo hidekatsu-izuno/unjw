@@ -1,7 +1,6 @@
 //! Restore HashSet's private backing map from its custom object stream slot.
 
 use super::*;
-use crate::wasm::bytecode::collections::map::wire as map;
 
 pub(in crate::wasm::bytecode) const WIRE_MAP: u32 = MAP_FIELD;
 const MAX_CAPACITY: f32 = (1u32 << 30) as f32;
@@ -76,18 +75,6 @@ pub(in crate::wasm::bytecode) fn initialize<R: Read + Seek>(
     Ok(())
 }
 
-pub(in crate::wasm::bytecode) fn insert<R: Read + Seek>(
-    backing: u32,
-    key: [W<'static>; 2],
-    linker: &mut Linker<R>,
-    code: &mut Vec<W<'static>>,
-) {
-    code.push(W::LocalGet(backing));
-    code.extend(key);
-    code.extend([
-        W::I32Const(1),
-        W::Call(linker.wrapper_factory(Primitive::Boolean)),
-        W::Call(map::insert_without_eviction(linker)),
-        W::Drop,
-    ]);
+pub(in crate::wasm::bytecode) fn present<R: Read + Seek>(linker: &mut Linker<R>) -> [W<'static>; 2] {
+    [W::I32Const(1), W::Call(linker.wrapper_factory(Primitive::Boolean))]
 }

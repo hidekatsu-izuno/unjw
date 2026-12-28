@@ -70,7 +70,9 @@ public class RmiValueProbe {
         public int checked(boolean broken) throws Problem {
             Box box = new Box();
             problem = new Problem(box, broken ? new Object() : box);
-            problem.addSuppressed(new IllegalStateException("suppressed"));
+            IllegalStateException suppressed = new IllegalStateException("suppressed");
+            problem.addSuppressed(suppressed);
+            suppressed.addSuppressed(problem);
             throw problem;
         }
         Box saved;
@@ -143,7 +145,11 @@ public class RmiValueProbe {
                 }
                 System.out.println(frames(ex.getCause(), "main"));
                 System.out.println(frames(ex.getCause(), "checked"));
-                System.out.println(frames(ex.getSuppressed()[0], "checked"));
+                Throwable nested = ex.getSuppressed()[0];
+                if (nested.getSuppressed()[0] != ex) throw new AssertionError("lost cycle");
+                // JDK-8144968: the reference JDK retains this server frame.
+                int expected = suppress && args.length == 1 ? 0 : 1;
+                if (frames(nested, "checked") != expected) throw new AssertionError("suppressed trace");
                 System.out.println(server.problem.getStackTrace().length == 0);
                 System.out.println(server.problem.getCause().getStackTrace().length == 0);
                 System.out.println(frames(server.problem, "main"));

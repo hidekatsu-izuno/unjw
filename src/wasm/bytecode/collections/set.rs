@@ -647,6 +647,7 @@ fn abstract_equals<R: Read + Seek>(
     code.extend([
         W::LocalGet(0),
         W::Call(size),
+        W::LocalTee(3),
         W::LocalGet(1),
         W::Call(size),
         W::I32Ne,
@@ -660,6 +661,23 @@ fn abstract_equals<R: Read + Seek>(
         W::LocalGet(0),
         W::LocalGet(1),
         W::Call(contains_all),
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+        W::I32Const(0),
+        W::Return,
+        W::End,
+        // Collection.size() saturates, so equal reported sizes need not
+        // mean equal cardinalities. Check the reverse inclusion only then.
+        W::LocalGet(3),
+        W::I32Const(i32::MAX),
+        W::I32Eq,
+        W::If(BlockType::Empty),
+        W::LocalGet(1),
+        W::LocalGet(0),
+        W::Call(contains_all),
+        W::Return,
+        W::End,
+        W::I32Const(1),
         W::Return,
     ]);
     exceptions::close_catch(code);
@@ -675,5 +693,5 @@ fn abstract_equals<R: Read + Seek>(
         ]);
     }
     code.extend([W::LocalGet(2), W::Throw(exceptions::TAG)]);
-    Ok(vec![PAYLOAD])
+    Ok(vec![PAYLOAD, ValType::I32])
 }

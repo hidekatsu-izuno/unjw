@@ -97,7 +97,7 @@ pub(super) fn emit<R: Read + Seek>(
     if name == "close" {
         c.extend([LocalGet(0), cast(id), I32Const(1), set(id, CLOSED)]);
         stream(id, l, c);
-        for slot in [BUFFER, ENTITY] {
+        for slot in [BUFFER, ENTITY, READERS] {
             c.extend([LocalGet(0), cast(id), NULL, set(id, slot)]);
         }
         c.extend([If(E), Block(E)]);
@@ -154,6 +154,13 @@ pub(super) fn emit<R: Read + Seek>(
     // modify the buffer used for a later conversion.
     replace(id, l, c)?;
     c.push(End);
+    if l.classes.may_supply_spi(client::provider::bodies::READER)
+        || l.classes
+            .may_supply_spi(client::provider::interceptors::READ)
+    {
+        custom(id, desc, l, c)?;
+        locals.extend([PAYLOAD; 5]);
+    }
     let input = l.classes.load_builtin(Builtin::InputStream);
     let bytes = l.classes.load("[B")?;
     let (string, init) = constructor(id, Builtin::String, "([BLjava/lang/String;)V", l)?;
@@ -207,4 +214,187 @@ pub(super) fn emit<R: Read + Seek>(
         LocalGet(OUTPUT),
     ]);
     Ok(locals)
+}
+
+// A client response retains only its snapshot of registered readers.
+// Each buffered read sees a fresh stream, including after a reader failed.
+fn custom<R: Read + Seek>(id: u32, desc: &str, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    use crate::wasm::bytecode::rest::client::provider::{
+        SETTINGS,
+        bodies::{ARGS, READER, SIG},
+        interceptors,
+    };
+    const TYPE: u32 = 9;
+    const ANNS: u32 = 10;
+    const MIME: u32 = 11;
+    const ITEM: u32 = 12;
+    const CONTEXT: u32 = 13;
+    let intercept = l.classes.may_supply_spi(interceptors::READ);
+    c.push(Block(E));
+    field(id, READERS, 0, c);
+    c.extend([LocalTee(ITEM), RefIsNull, BrIf(0), LocalGet(1)]);
+    if desc.contains("GenericType;") {
+        c.push(virt(
+            "jakarta/ws/rs/core/GenericType",
+            "getType",
+            "()Ljava/lang/reflect/Type;",
+            l,
+        )?);
+    }
+    c.push(LocalSet(TYPE));
+    if desc.contains("[Ljava/lang/annotation/Annotation;") {
+        c.extend([LocalGet(2), LocalSet(ANNS)]);
+    }
+    let array = l.classes.load("[Ljava/lang/annotation/Annotation;")?;
+    c.extend([
+        LocalGet(ANNS),
+        RefIsNull,
+        If(E),
+        I32Const(0),
+        ArrayNewDefault(array),
+        LocalSet(ANNS),
+        End,
+        LocalGet(0),
+        virt(RSP, "getMediaType", "()Ljakarta/ws/rs/core/MediaType;", l)?,
+        LocalTee(MIME),
+        RefIsNull,
+        If(E),
+        Call(word("application/octet-stream", l)),
+        Call(static_call(
+            id,
+            builtin(MEDIA),
+            "valueOf",
+            "(Ljava/lang/String;)Ljakarta/ws/rs/core/MediaType;",
+            l,
+        )?),
+        LocalSet(MIME),
+        End,
+    ]);
+    if intercept {
+        let ctx = l.builtin_instance(builtin(interceptors::IN));
+        c.push(LocalGet(ITEM));
+        l.type_test(ctx, c);
+        c.push(If(E));
+        field(ctx, interceptors::PROPERTIES, ITEM, c);
+        c.extend([
+            LocalGet(KIND),
+            LocalGet(TYPE),
+            LocalGet(ANNS),
+            LocalGet(MIME),
+            LocalGet(0),
+            virt(
+                RSP,
+                "getStringHeaders",
+                "()Ljakarta/ws/rs/core/MultivaluedMap;",
+                l,
+            )?,
+            LocalGet(INPUT),
+            NULL,
+        ]);
+        field(ctx, interceptors::PROVIDERS, ITEM, c);
+        field(ctx, interceptors::CHAIN, ITEM, c);
+        c.extend([
+            virt("java/util/List", "iterator", "()Ljava/util/Iterator;", l)?,
+            StructNew(ctx),
+            LocalSet(CONTEXT),
+            Else,
+        ]);
+    }
+    c.extend([
+        LocalGet(ITEM),
+        LocalGet(KIND),
+        LocalGet(TYPE),
+        LocalGet(ANNS),
+        LocalGet(MIME),
+        Call(static_call(id, builtin(SETTINGS), "findReader", SIG, l)?),
+        LocalTee(ITEM),
+        RefIsNull,
+        BrIf(u32::from(intercept)),
+    ]);
+    if intercept {
+        c.push(End);
+    }
+    c.extend([
+        LocalGet(0),
+        cast(id),
+        NULL,
+        set(id, ENTITY),
+        LocalGet(0),
+        cast(id),
+        I32Const(1),
+        set(id, CONSUMED),
+        Block(E),
+    ]);
+    errors::open_catch(c);
+    c.push(Block(E));
+    errors::open_catch(c);
+    if intercept {
+        c.extend([
+            LocalGet(CONTEXT),
+            RefIsNull,
+            I32Eqz,
+            If(P),
+            LocalGet(CONTEXT),
+            virt(interceptors::IN_API, "proceed", OBJ, l)?,
+        ]);
+        let ctx = l.classes.load_builtin(builtin(interceptors::IN));
+        field(ctx, interceptors::STREAM, CONTEXT, c);
+        c.extend([LocalSet(INPUT), Else]);
+    }
+    c.extend([
+        LocalGet(ITEM),
+        LocalGet(KIND),
+        LocalGet(TYPE),
+        LocalGet(ANNS),
+        LocalGet(MIME),
+        LocalGet(0),
+        virt(
+            RSP,
+            "getStringHeaders",
+            "()Ljakarta/ws/rs/core/MultivaluedMap;",
+            l,
+        )?,
+        LocalGet(INPUT),
+        virt(
+            READER,
+            "readFrom",
+            &format!("({ARGS}L{MM};Ljava/io/InputStream;)Ljava/lang/Object;"),
+            l,
+        )?,
+    ]);
+    if intercept {
+        c.push(End);
+    }
+    // A returned stream belongs to the caller until Response.close().
+    // Keep the actual wrapper, which can differ from the HTTP stream.
+    c.push(LocalTee(OUTPUT));
+    let input = l.classes.load_builtin(Builtin::InputStream);
+    l.type_test(input, c);
+    c.extend([
+        If(E),
+        LocalGet(0),
+        cast(id),
+        LocalGet(OUTPUT),
+        set(id, ENTITY),
+        LocalGet(0),
+        cast(id),
+        I32Const(0),
+        set(id, CONSUMED),
+        LocalGet(OUTPUT),
+        Return,
+        End,
+        Br(2),
+    ]);
+    part::finish_read(INPUT, TMP, 1, l, c)?;
+    io_end(l, c);
+    c.extend([
+        LocalGet(0),
+        cast(id),
+        LocalGet(OUTPUT),
+        set(id, ENTITY),
+        LocalGet(OUTPUT),
+        Return,
+        End,
+    ]);
+    Ok(())
 }

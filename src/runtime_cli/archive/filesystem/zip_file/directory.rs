@@ -1,11 +1,12 @@
 //! ZipArchive indexes by raw name, whereas ZipFile enumerates physical records.
 use super::{BufReader, Source, ZipArchive};
+use std::io::{Read, Seek, SeekFrom};
 use unjw::java::binary_archive::BootMemberOrder;
 use zip::{
     ZipReadOptions,
     read::{OwnedZipFileEntry, ZipFile, ZipFileEntry},
     result::{ZipError, ZipResult},
-    unstable::read::ZipIterable,
+    unstable::{format::blocks::ZipCentralEntryBlock, read::ZipIterable},
 };
 
 type Reader = BufReader<Source>;
@@ -57,20 +58,50 @@ impl Directory {
             Some(Box::new(PhysicalEntries {
                 records,
                 selected,
-                reader: BufReader::new(source),
+                reader: BufReader::new(source.clone()),
                 boot_nested,
                 recent: None,
             }))
         } else {
             None
         };
-        Ok(Self {
+        let directory = Self {
             archive,
             duplicates,
             view: None,
             edits: None,
             mount_options: 0,
-        })
+        };
+        directory.check_zip64_size(source)?;
+        Ok(directory)
+    }
+
+    // The decoder follows the entry count even when the ZIP64 END size
+    // disagrees. Locate the footer from the last physical record, including
+    // duplicate names, so the reported size cannot determine its own check.
+    fn check_zip64_size(&self, mut source: Source) -> ZipResult<()> {
+        let Some(last) = self.len().checked_sub(1) else {
+            return Ok(());
+        };
+        let start = self.by_index_data(last)?.central_header_start();
+        source.seek(SeekFrom::Start(start))?;
+        let entry = ZipCentralEntryBlock::parse(&mut source)?;
+        let variable = i64::from(entry.file_name_length)
+            + i64::from(entry.extra_field_length)
+            + i64::from(entry.file_comment_length);
+        let end = source.seek(SeekFrom::Current(variable))?;
+        let mut signature = [0; 4];
+        source.read_exact(&mut signature)?;
+        if &signature == b"PK\x06\x06" {
+            // ZIP64 END stores the central directory size at offset 40.
+            source.seek(SeekFrom::Current(36))?;
+            let mut size = [0; 8];
+            source.read_exact(&mut size)?;
+            if self.archive.central_directory_start().checked_add(u64::from_le_bytes(size)) != Some(end) {
+                return Err(ZipError::InvalidArchive("inconsistent ZIP64 directory size".into()));
+            }
+        }
+        Ok(())
     }
 
     pub(super) fn len(&self) -> usize {

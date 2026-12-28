@@ -1383,24 +1383,6 @@ impl ClassFile {
         Ok(members)
     }
 
-    /// Retain synthetic bridges too. Reflection may select them for an
-    /// inherited declaration with an erased return type.
-    pub(crate) fn annotated_method_names(
-        &self,
-        matches: impl Fn(&str) -> bool,
-    ) -> Result<Vec<String>> {
-        let mut names = Vec::new();
-        for method in &self.methods {
-            if method.access & PUBLIC != 0
-                && let Some(bytes) = &method.visible_annotations
-                && !annotations::read_attribute(&self.pool, bytes, &matches)?.is_empty()
-            {
-                names.push(method.name.clone());
-            }
-        }
-        Ok(names)
-    }
-
     pub(crate) fn runtime_member_annotations(
         &self,
         name: &str,

@@ -795,8 +795,14 @@ pub(super) fn link<T: 'static>(
                 match response {
                     Ok(response) => (
                         response.status,
-                        (response.retry == 0 && (response.status >= 400) == (error_stream != 0))
-                            .then(|| Arc::clone(&response.body)),
+                        // A streamed request cannot be replayed, but its
+                        // authentication error body is still readable.
+                        (if error_stream != 0 {
+                            response.status >= 400
+                        } else {
+                            response.retry == 0 && response.status < 400
+                        })
+                        .then(|| Arc::clone(&response.body)),
                     ),
                     Err(status) => (status, None),
                 }

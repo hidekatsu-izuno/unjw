@@ -155,10 +155,7 @@ fn key((ty, v): &(String, Value)) -> (String, String) {
     )
 }
 fn parse(s: &str) -> Result<Rdn, i32> {
-    if s.is_empty() {
-        return Ok(vec![]);
-    }
-    if split(s, ",;")?.len() != 1 {
+    if s.is_empty() || split(s, ",;")?.len() != 1 {
         return Err(1);
     }
     let mut vals = vec![];
@@ -237,10 +234,7 @@ impl Dn {
             0 if rdn => self.parts.push(parse(&s)?),
             0 => {
                 if !s.is_empty() {
-                    for (index, part) in split(&s, ",;")?.into_iter().rev().enumerate() {
-                        if index > 0 && part.is_empty() {
-                            return Err(1);
-                        }
+                    for part in split(&s, ",;")?.into_iter().rev() {
                         self.parts.push(parse(part)?);
                     }
                 }

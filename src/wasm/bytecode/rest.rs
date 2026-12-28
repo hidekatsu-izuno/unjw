@@ -4,6 +4,7 @@ mod client;
 mod cookie;
 mod core;
 mod configuration;
+mod contracts;
 mod delegate;
 mod exceptions;
 mod ext;
@@ -15,7 +16,7 @@ mod part;
 mod response;
 mod shutdown;
 mod server;
-pub(super) const HTTP_METHODS: &[&str] = &["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS", "PATCH"];
+pub(super) use server::direct::Dispatch;
 mod uri;
 
 pub(super) fn initialize_media_type<R: Read + Seek>(
@@ -152,7 +153,7 @@ impl Class {
             .or_else(|| generic::fields(owner))
             .unwrap_or_else(|| match owner {
                 multivalued::BASE | multivalued::FORM => &[PAYLOAD],
-                server::LIVE => &[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::Ref(wasm_encoder::RefType::EXTERNREF), ValType::I32],
+                server::LIVE => &[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::Ref(wasm_encoder::RefType::EXTERNREF), ValType::I32, PAYLOAD],
                 server::BOUND | shutdown::HOOK => &[PAYLOAD; 2],
                 configuration::VALUE | configuration::BUILDER => &[PAYLOAD],
                 part::VALUE | part::BUILDER => &[PAYLOAD; 5],

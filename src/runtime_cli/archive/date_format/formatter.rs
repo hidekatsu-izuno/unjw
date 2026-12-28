@@ -53,8 +53,18 @@ impl FormatterDate {
             b'R' => format!("{hour:02}:{min:02}"),
             b'T' => format!("{hour:02}:{min:02}:{sec:02}"),
             b'r' => {
-                let mut result = self.digits(&format!("{twelve:02}:{min:02}:{sec:02} "));
-                result.extend(period.to_uppercase().encode_utf16());
+                let clock = self.digits(&format!("{twelve:02}:{min:02}:{sec:02}"));
+                let mut result = Vec::new();
+                let period = period.to_uppercase();
+                if self.locale[0] == "hu" {
+                    result.extend(period.encode_utf16());
+                    result.push(32);
+                    result.extend(clock);
+                } else {
+                    result.extend(clock);
+                    result.push(32);
+                    result.extend(period.encode_utf16());
+                }
                 return Some(result);
             }
             _ => return None,

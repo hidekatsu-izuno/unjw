@@ -122,7 +122,7 @@ def slow_replies(rows):
     """Break down the slowest 1% from admission to buffered reply receipt."""
     # Columns 11 and 12 come from the same request as the dispatch trace.
     # finish can overlap receipt, so use dispatch-to-send instead of finish.
-    assert all(len(r) in (16, 18) and min(r[11:]) >= 0 for r in rows)
+    assert all(len(r) in (16, 18, 19) and min(r[11:]) >= 0 for r in rows)
     slow = sorted(rows, key=lambda r: r[0] + r[11] + r[12])[-max(1, len(rows) // 100):]
     def mean_us(values):
         return statistics.mean(values) / 1000
@@ -141,7 +141,7 @@ def slow_roundtrips(rows, client):
     # independent of the order in which handlers returned to the server.
     ordered = sorted(rows, key=lambda r: (r[13], r[14]))
     trips = []
-    for r, (port, start, end) in zip(ordered, sorted(client), strict=True):
+    for r, (port, start, end, first, delay) in zip(ordered, sorted(client), strict=True):
         assert port == r[13] and port > 0
         before = r[14] - start
         after = end - (r[14] + r[0] + r[11] + r[12])
@@ -161,41 +161,56 @@ def single_connection(rows, client, unjw):
     def entry(row):
         return row[14] + row[0] + row[1] if unjw else row[7]
 
-    traced = unjw and len(rows[0]) == 18
+    traced = unjw and len(rows[0]) in (18, 19)
     trips = []
-    for r, (_, start, end) in zip(sorted(rows, key=entry), sorted(client), strict=True):
+    for r, (_, start, end, first, delay) in zip(sorted(rows, key=entry), sorted(client), strict=True):
+        assert start <= first <= end
         enter = entry(r)
         assert start <= enter <= end, (start, enter, end)
         # A response may reach the client before the handler returns.
         leave = min(enter + r[2], end)
         trips.append((end - start, enter - start, leave - enter, end - leave,
-                      r[5], enter + r[2] > end, *r[16:]))
+                      r[5], enter + r[2] > end, first, end, delay, *r[16:]))
         if traced:
-            assert len(r) == 18 and 0 <= r[17] <= r[5], r
+            assert len(r) == len(rows[0]) and 0 <= r[17] <= r[5], r
+            if len(r) == 19:
+                assert 0 <= r[18] <= r[17], r
     trips.sort()
     keys = ("total_us", "before_guest_us", "guest_us", "after_guest_us", "guest_cpu_us")
     def summarize(group):
-        extra = {}
+        delays = [t[8] for t in group if t[8] >= 0]
+        extra = dict(stamped=len(delays),
+                     receive_delay_us=statistics.mean(delays) / 1000 if delays else None,
+                     read_rest_us=statistics.mean(t[7] - t[6] for t in group) / 1000)
         if traced:
-            extra = dict(import_calls=statistics.mean(t[6] for t in group),
-                         import_cpu_us=statistics.mean(t[7] for t in group) / 1000,
-                         other_cpu_us=statistics.mean(t[4] - t[7] for t in group) / 1000)
+            extra.update(import_calls=statistics.mean(t[9] for t in group),
+                         import_cpu_us=statistics.mean(t[10] for t in group) / 1000,
+                         other_cpu_us=statistics.mean(t[4] - t[10] for t in group) / 1000)
+            if len(rows[0]) == 19:
+                extra["write_cpu_us"] = statistics.mean(t[11] for t in group) / 1000
         return dict(count=len(group), overlap=sum(t[5] for t in group), **extra,
                     **{key: statistics.mean(t[i] for t in group) / 1000
                        for i, key in enumerate(keys)})
-    return dict(all=summarize(trips), slow=summarize(trips[-max(1, len(trips) // 100):]))
+    # Equal-sized groups around p99 and in the upper tail (20 of 2,000).
+    n = max(1, len(trips) // 100)
+    middle = len(trips) - n
+    return dict(all=summarize(trips), slow=summarize(trips[-n:]),
+                near_p99=summarize(trips[middle - n // 2:middle + n - n // 2]),
+                worst=summarize(trips[-1:]))
 
 
 def trace(log, proc, port, name, runs):
     # Both processes buffer samples and dump them on graceful shutdown.
     # Drain all prior responses before moving to a different path.
-    for clients in (4, 16, 1):
-        for path in PATHS:
+    # Rotate sizes between rounds so no size is always measured first.
+    for i, clients in enumerate((1, 1, 1) if args.json_sizes else (4, 16, 1)):
+        paths = PATHS[i:] + PATHS[:i] if args.json_sizes else PATHS
+        for path in paths:
             time.sleep(.15)
             row = bench.run_http_bench(port, path, clients, 2000 // clients,
                                        trace_client=clients == 1 or name == "unjw_trace")
             assert row["ok"] == 2000 and not row["err"]
-            runs.append(dict(path=path, c=clients))
+            runs.append(dict(path=path, c=clients, body_bytes=row["bytes"]))
             if clients == 1 or name == "unjw_trace":
                 assert row["reconn"] == 0 and len({x[0] for x in row["client"]}) == clients
                 runs[-1]["client"] = row["client"]
@@ -298,7 +313,7 @@ def run(command, unused_port):
     cp = f"{work / 'server'}:{bench.TOMCAT_JAR}:{bench.ANNOTATIONS_JAR}"
     expected = {}
     report = bench.RESULTS / args.result_name
-    results = json.loads(report.read_text()) if args.trace_only and report.exists() else {}
+    results = json.loads(report.read_text()) if args.trace_only and not args.json_sizes and report.exists() else {}
     allowed = sorted(os.sched_getaffinity(0))
     assert len(allowed) == 4, allowed
     for mode in (("trace",) if args.trace_only else ("normal", "three", "trace")):
@@ -350,8 +365,15 @@ def run(command, unused_port):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--trace-only", action="store_true")
-    parser.add_argument("--result-name", default="servlet_threads.json")
+    parser.add_argument("--json-sizes", action="store_true",
+                        help="trace one connection with three buffered JSON body sizes")
+    parser.add_argument("--result-name")
     args = parser.parse_args()
+    if args.json_sizes:
+        PATHS = tuple(f"/json?n={n}" for n in (1, 20, 100))
+        args.trace_only = True
+        args.result_name = args.result_name or "servlet_json_sizes.json"
+    args.result_name = args.result_name or "servlet_threads.json"
     if Path(args.result_name).name != args.result_name or not args.result_name.endswith(".json"):
         parser.error("expected a JSON filename in target/benchmarks")
     with tempfile.TemporaryDirectory() as directory:

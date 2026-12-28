@@ -90,7 +90,7 @@ impl Deployment {
         self.isolated.create.as_ref().unwrap()(true).map(Box::new)
     }
 
-    pub(in crate::runtime_cli) async fn execute_local<B>(&mut self, input: Box<Incoming<B>>)
+    pub(in crate::runtime_cli) async fn execute_local<B>(&mut self, input: Incoming<B>)
     where
         B: Body<Data = Bytes> + Send + 'static,
         B::Error: Into<Error>,
@@ -100,7 +100,7 @@ impl Deployment {
             transport,
             prepared,
             reply,
-        } = *input;
+        } = input;
         if transport
             .close
             .as_ref()

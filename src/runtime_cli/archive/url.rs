@@ -105,7 +105,10 @@ pub(super) fn link<T: 'static>(
         MODULE,
         Import::MountedJarResource.name(),
         |mut caller: Caller<'_, T>, base: GuestArray, name: GuestArray| {
-            let mut address = format!("jar:{}!/", string(&mut caller, &base)?);
+            // Escape only separators inside the file path. A member name
+            // can itself contain "!/" after the first archive separator.
+            let escaped = string(&mut caller, &base)?.replace("!/", "%21/");
+            let mut address = format!("jar:{escaped}!/");
             unjw::wasm::archive_runtime::web::encode_jar_entry(&mut address, &string(&mut caller, &name)?);
             char_array(&mut caller, &base, address.encode_utf16())
         },

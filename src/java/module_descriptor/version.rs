@@ -23,7 +23,7 @@ impl<'a> Version<'a> {
         }
         let mut rest = raw;
         let sequence = tokens(&mut rest, b".", b"-+");
-        let prerelease = if let Some((_, tail)) = rest.split_first() {
+        let prerelease = if let Some(tail) = rest.strip_prefix(&[u16::from(b'-')]) {
             if tail.is_empty() {
                 return Err("Empty pre-release");
             }

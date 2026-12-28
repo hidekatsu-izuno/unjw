@@ -434,6 +434,24 @@ fn valid_name<R: Read + Seek>(
             W::I32LtS,
         ]);
         reject(Builtin::IllegalArgumentException, l, c);
+        // JLS 3.8 restricts the type identifier, not the package components.
+        let ends_with = virtual_call(Builtin::String, "endsWith", "(Ljava/lang/String;)Z", l)?;
+        for (since, suffix) in [
+            (10, ".var"),
+            (14, ".yield"),
+            (16, ".record"),
+            (17, ".sealed"),
+            (17, ".permits"),
+        ] {
+            if l.classes.target_release() >= since {
+                c.extend([
+                    W::LocalGet(local),
+                    W::Call(concat::word(suffix, l)),
+                    W::Call(ends_with),
+                ]);
+                reject(Builtin::IllegalArgumentException, l, c);
+            }
+        }
     }
     Ok(())
 }

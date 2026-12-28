@@ -27,6 +27,6 @@ with http.server.HTTPServer(("127.0.0.1",0), Handler) as server:
     server.shutdown()
     thread.join()
     assert result.strip() == "ok", result
-    assert seen == [("/filtered","ab")], seen
-    print("PASS REST filter order, registration, configuration snapshots and abort")
+    assert seen == [("/filtered","ab")] * 2, seen
+    print("PASS REST features, filter order, registration, configuration snapshots and abort")
 PYTHON

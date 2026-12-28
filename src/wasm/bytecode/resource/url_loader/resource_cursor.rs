@@ -431,27 +431,43 @@ fn peek<R: Read + Seek>(
     let mounted = linker.import(Import::MountedJarResource);
     // Open the root first. Dependencies must be queued even when the
     // current archive does not contain the requested entry.
+    use crate::wasm::bytecode::zip_reader::Class as Zip;
+    let close = virtual_call(Builtin::ZipReader(Zip::File), "close", "()V", linker)?;
+    code.extend([W::RefNull(NULL_REF), W::LocalSet(FILE)]);
     exceptions::open_catch(code);
     code.extend([
         W::StructNewDefault(url_instance),
         W::LocalTee(ENTRIES),
-        W::Call(concat::word("jar:", linker)),
-        W::LocalGet(BASE_ADDRESS),
-        W::Call(concat::word(if runtime { "!/#runtime" } else { "!/" }, linker)),
-        W::Call(linker.concatenate_strings(3)),
+    ]);
+    code.extend(standard::text(BASE_ADDRESS, string, chars));
+    code.push(W::Call(concat::word("", linker)));
+    code.extend(standard::backing(string, chars));
+    code.extend([W::Call(mounted), cast(chars), W::StructNew(string)]);
+    if runtime {
+        code.extend([W::Call(concat::word("#runtime", linker)), W::Call(linker.concatenate_strings(2))]);
+    }
+    code.extend([
         W::Call(init),
         W::LocalGet(ENTRIES),
         W::Call(virtual_call(Builtin::Url, "openConnection", "()Ljava/net/URLConnection;", linker)?),
+        W::LocalTee(ENTRIES),
+        W::I32Const(0),
+        W::Call(virtual_call(Builtin::UrlConnection, "setUseCaches", "(Z)V", linker)?),
+        W::LocalGet(ENTRIES),
         W::Call(virtual_call(Builtin::JarUrlConnection, "getJarFile", "()Ljava/util/jar/JarFile;", linker)?),
         W::LocalSet(FILE),
     ]);
     mounted_dependencies(class, CANDIDATE, FILE, INDEX, linker, code)?;
-    use crate::wasm::bytecode::zip_reader::Class as Zip;
     code.extend([
         W::LocalGet(FILE),
         W::LocalGet(NAME_LOCAL),
         W::Call(virtual_call(Builtin::ZipReader(Zip::JarFile), "getJarEntry", "(Ljava/lang/String;)Ljava/util/jar/JarEntry;", linker)?),
-        W::LocalTee(ENTRIES),
+        W::LocalSet(ENTRIES),
+        W::LocalGet(FILE),
+        W::Call(close),
+        W::RefNull(NULL_REF),
+        W::LocalSet(FILE),
+        W::LocalGet(ENTRIES),
         W::RefIsNull,
         W::BrIf(3),
     ]);
@@ -471,7 +487,15 @@ fn peek<R: Read + Seek>(
     code.extend([W::LocalGet(CANDIDATE), W::Return]);
     exceptions::close_catch(code);
     code.extend([
-        W::LocalTee(CANDIDATE),
+        W::LocalSet(CANDIDATE),
+        W::LocalGet(FILE),
+        W::RefIsNull,
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+        W::LocalGet(FILE),
+        W::Call(close),
+        W::End,
+        W::LocalGet(CANDIDATE),
         W::RefTestNonNull(HeapType::Concrete(linker.exception(Builtin::IOException))),
         W::BrIf(1),
         W::LocalGet(CANDIDATE),

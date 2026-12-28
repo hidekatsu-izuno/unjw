@@ -819,7 +819,6 @@ pub(super) struct Registry {
     pub layout: Option<Layout>,
     pub invokes: BTreeSet<(u32, Call)>,
     pub unrestricted_invoke: bool,
-    pub(super) rest_scanned: Option<BTreeSet<u32>>,
     pub(super) invoked_names: BTreeSet<String>,
     pub(super) invoked_owners: BTreeSet<u32>,
     pub unrestricted_construct: bool,
@@ -1518,49 +1517,11 @@ impl Registry {
         self.permits.get_or_insert_with(sealed::Permits::default);
     }
 
-    // Keep all overloads and overrides of every candidate name, including
-    // unannotated overrides which hide an annotated superclass method. The
-    // live Application and annotation checks still decide what is exposed.
-    fn expand_rest_methods<R: Read + Seek>(&mut self, linker: &Linker<R>, owners: &BTreeSet<u32>) {
-        let Some(scanned) = &mut self.rest_scanned else { return };
-        let mut names = BTreeSet::new();
-        let mut open = linker.runtime_class_definition;
-        if !open {
-            for &owner in owners {
-                if !scanned.insert(owner) {
-                    continue;
-                }
-                let Some(file) = linker.classes.file(owner) else { continue };
-                let result = file.annotated_method_names(|descriptor| {
-                    descriptor.strip_prefix("Ljakarta/ws/rs/")
-                        .and_then(|s| s.strip_suffix(';'))
-                        .is_some_and(|verb| super::rest::HTTP_METHODS.contains(&verb))
-                });
-                match result {
-                    Ok(found) => names.extend(found),
-                    Err(_) => {
-                        open = true;
-                        break;
-                    }
-                }
-            }
-        }
-        if open {
-            self.rest_scanned = None;
-            self.unrestricted_invoke = true;
-            self.query(Kind::Method, None, None);
-        } else if !names.is_empty() {
-            self.invoked_names.extend(names.iter().cloned());
-            self.query(Kind::Method, None, Some(names));
-        }
-    }
-
     pub fn expand<R: Read + Seek>(&mut self, linker: &mut Linker<R>) -> Result<()> {
         if self.layout.is_none() {
             return Ok(());
         }
         let owners = linker.reflected_classes();
-        self.expand_rest_methods(linker, &owners);
         self.expand_bounded_queries(linker, &owners);
         for &owner in &owners {
             for (&kind, queries) in &self.queries {
@@ -1947,7 +1908,19 @@ impl Registry {
             }
             Operation::RecordComponent(field) => {
                 let component = classes.loaded(Builtin::RecordComponent.name()).unwrap();
-                code.extend(Layout::field(component, 0, field));
+                if field == 3 {
+                    // RecordComponent.getAccessor: a missing mandatory
+                    // accessor is a linkage error, not a nullable result.
+                    code.push(W::Block(BlockType::Result(PAYLOAD)));
+                    code.extend(Layout::field(component, 0, field));
+                    code.push(W::BrOnNonNull(0));
+                    code.extend(exceptions::throw_new(
+                        classes.loaded(Builtin::NoSuchMethodError.name()).unwrap(),
+                    ));
+                    code.push(W::End);
+                } else {
+                    code.extend(Layout::field(component, 0, field));
+                }
                 Vec::new()
             }
             Operation::SetAccessible | Operation::TrySetAccessible => {

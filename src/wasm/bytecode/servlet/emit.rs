@@ -692,11 +692,20 @@ impl Method {
             Op::GetWriter | Op::GetOutputStream => {
                 let writer = matches!(self.operation, Op::GetWriter);
                 code.extend(get(class, 0, 0));
+                // Selecting a writer cannot suspend on body backpressure.
+                // Use the synchronous output control import for both modes.
+                let action = if writer {
+                    abi::SERVLET_OUTPUT_WRITER
+                } else {
+                    abi::SERVLET_OUTPUT_STREAM
+                };
+                code.extend([
+                    W::I32Const(action),
+                    W::I64Const(0),
+                    W::Call(linker.import(Import::ServletResponseOutput)),
+                ]);
                 if writer {
                     code.extend([
-                        W::RefNull(ARRAY_HEAP),
-                        W::I32Const(-3),
-                        W::Call(linker.import(Import::ServletWrite)),
                         W::LocalTee(1),
                         W::I32Const(abi::SERVLET_WRITER_UNSUPPORTED_ENCODING),
                         W::I32Eq,
@@ -718,12 +727,6 @@ impl Method {
                     );
                     code.extend([W::End, W::LocalGet(1)]);
                     locals.extend([ValType::I32, PAYLOAD]);
-                } else {
-                    code.extend([
-                        W::I32Const(abi::SERVLET_OUTPUT_STREAM),
-                        W::I64Const(0),
-                        W::Call(linker.import(Import::ServletResponseOutput)),
-                    ]);
                 }
                 success(linker, &mut code);
                 code.extend(get(class, 1, 0));

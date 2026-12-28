@@ -85,9 +85,8 @@ pub(in crate::wasm::bytecode::resource::object_input::graph) fn read<R: Read + S
         W::Call(read_object),
         W::LocalGet(0),
         W::Call(read_object),
-        W::Call(table::insert_without_eviction(linker)),
-        W::Drop,
     ]);
+    pending::insert(stream, message + 1, linker, &mut code)?;
     fields::next(index, &mut code);
     code.extend([
         W::LocalGet(0),
@@ -107,7 +106,7 @@ pub(in crate::wasm::bytecode::resource::object_input::graph) fn read<R: Read + S
                 ValType::I32,
                 ValType::I32,
                 PAYLOAD,
-            ],
+            ].into_iter().chain([PAYLOAD; 6]),
             code,
         ),
     ))

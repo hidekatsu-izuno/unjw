@@ -216,6 +216,19 @@ pub(super) fn exact_hit<R: Read + Seek>(
     let empty = concat::word("", linker);
     let locale = linker.classes.load_builtin(LOCALE);
     code.push(W::Block(BlockType::Empty));
+    // no_NO_NY is a fallback of nn_NO, even when requested by its legacy
+    // name. A cached fallback must not outrank the Nynorsk candidates.
+    code.push(W::Block(BlockType::Empty));
+    for (slot, value) in [(3, "NY"), (2, "NO"), (0, "no")] {
+        code.extend(get(locale, slot, 1));
+        code.extend([
+            W::Call(concat::word(value, linker)),
+            W::Call(linker.string_equals()),
+            W::I32Eqz,
+            W::BrIf(0),
+        ]);
+    }
+    code.extend([W::Br(1), W::End]);
     // A script-only candidate can also be an intermediate node in a
     // regional lookup, with a different parent (sr_Latn -> sr_ME).
     // Recompute the candidate path in this case. Individual entries remain

@@ -204,7 +204,7 @@ impl Method {
                 code.extend([W::I32Const(0), W::I32LtS, W::Select]);
                 flags.select(Location::Class, major, &mut code);
                 code.push(W::End);
-                Vec::new()
+                vec![ValType::I32]
             }
             Self::GetModifiers => {
                 code.extend(field(class, 0, MODIFIERS));

@@ -99,10 +99,14 @@ pub(super) fn emit<R: Read + Seek>(
 
     c.push(W::Block(BlockType::Empty));
     exceptions::open_catch(c);
+    // execute(Connection) borrows the caller's transaction. Only a
+    // connection acquired by the row set may be configured or committed.
+    c.extend([W::LocalGet(1), W::RefIsNull, W::If(BlockType::Empty)]);
     let mut isolation = vec![W::LocalGet(DB)];
     field(class, rowbase::ISOLATION, 0, &mut isolation);
     isolation.push(call(CON, "setTransactionIsolation", "(I)V", l)?);
     ignore_sql(isolation, l, c);
+    c.push(W::End);
     c.extend([
         W::LocalGet(DB),
         W::LocalGet(COMMAND),
@@ -174,7 +178,9 @@ pub(super) fn emit<R: Read + Seek>(
         W::LocalSet(STATEMENT),
         call(STMT, "close", "()V", l)?,
     ]);
+    c.extend([W::LocalGet(1), W::RefIsNull, W::If(BlockType::Empty)]);
     ignore_sql([W::LocalGet(DB), call(CON, "commit", "()V", l)?], l, c);
+    c.push(W::End);
     c.push(W::Br(2));
     exceptions::close_catch(c);
     c.push(W::LocalSet(ERROR));

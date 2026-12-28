@@ -152,10 +152,12 @@ fn root(r: &Runtime, user: bool) -> String {
             return format!("{base}/.java/.userPrefs");
         }
     } else {
-        let base = p
-            .get("java.util.prefs.systemRoot")
-            .map_or("/etc/.java", String::as_str);
-        let dir = format!("{base}/.systemPrefs");
+        // path() creates missing roots inside the granted mounts. Only the
+        // default system location may fall back to java.home.
+        if let Some(base) = p.get("java.util.prefs.systemRoot") {
+            return format!("{base}/.systemPrefs");
+        }
+        let dir = "/etc/.java/.systemPrefs".to_owned();
         if location(r, &dir).is_ok_and(|d| d.attribute(attribute::IS_DIRECTORY) != 0) {
             return dir;
         }

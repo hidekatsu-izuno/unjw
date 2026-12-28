@@ -197,6 +197,7 @@ fn parse<R: Read + Seek>(
     exceptions::open_catch(c);
     c.extend([W::LocalGet(0), W::Call(parse), W::Return]);
     exceptions::close_catch(c);
+    let root = l.object_constant(Builtin::Collections(collections::Class::Locale), "ROOT");
     c.extend([
         W::LocalTee(1),
         W::RefTestNonNull(HeapType::Concrete(
@@ -208,7 +209,14 @@ fn parse<R: Read + Seek>(
         W::Throw(exceptions::TAG),
         W::End,
         W::LocalGet(0),
-        W::Call(virtual_call(Builtin::String, "toUpperCase", STR, l)?),
+        W::Call(l.initialize(root.owner)),
+        W::GlobalGet(root.index),
+        W::Call(virtual_call(
+            Builtin::String,
+            "toUpperCase",
+            "(Ljava/util/Locale;)Ljava/lang/String;",
+            l,
+        )?),
         W::LocalSet(1),
     ]);
     let prefix = virtual_call(Builtin::String, "startsWith", "(Ljava/lang/String;)Z", l)?;

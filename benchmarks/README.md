@@ -51,12 +51,21 @@ tools/low-load bash benchmarks/measure-servlet-optimized.sh 2 --threads
 - `tools/low-load python3 -B benchmarks/measure_servlet_threads.py` は Linux、4 論理 CPU、JDK 25 用。サーバーの CPU を 4 と 3 に変え、各 9,600 件を 3 回測る。結果は `target/benchmarks/servlet_threads.json`。各試行の `groups` は役割別に、各スレッドの `/proc/.../schedstat` の CPU 実行時間と実行待ち時間を計測区間で割った組を格納する。Tomcat はウォームアップ後の jcmd、unjw は `UNJW_TRACE_SERVLET_THREADS` の起動時ログとスレッド名で分類する。別の区間計測は Tomcat の一時クラスと unjw の `UNJW_TRACE_SERVLET_PHASES` を使い、各 2,000 件の中央値、p99、平均を µs 単位で保存する。`phases` の `setup_cpu`、`guest_cpu`、`finish_cpu` は Servlet 呼び出し前・中・後に実行スレッドが使った CPU 時間。`executor_cpu` は unjw の同じ 3 区間の平均 CPU 時間を接続担当（`local`）と所有者（`owner`）別に示す。両者の記録上限は各プロセス 65,536 件。既存の結果に対し `--trace-only` で区間計測だけを更新できる。unjw の `reply` はバッファ済み応答のチャネル送信の経過時間・スレッド CPU 時間、送信開始から受け取りまで、送信終了後の待ち（最小 0）の順。各項目は中央値・p99・平均。接続担当で処理した件数を `local`、要求組み立て開始までの時間を担当別に `local_queue` と `owner_queue` に記録する。全応答がバッファに収まる WAR を対象とし、送信が戻る前に受け取った件数を `overlap` に記録する。
 - `unjw_trace` の `slow_replies` は、受付枠の取得後からバッファ済み応答の受け取りまでが長かった上位 1%（2,000 件中 20 件）を集計する。各要求に割り当てた同一の記録から、実行開始待ち（`queue_us`）、要求の組み立て開始から応答チャネル送信開始まで（`execution_us`）、送信開始から接続担当の受け取りまで（`delivery_us`）の平均と、合計時間の平均（`total_us`）を求める。`owner` は所有者が実行した件数、`claimed` は接続担当が所有者のキューから引き取った件数。ソケット送信は含まない。クライアントの p99 とは計測区間も集計方法も異なる。
 - 1 接続では両サーバーの `single.all` と `single.slow` に全件と往復時間が長い 1% の平均を記録する。要求順で照合し、呼び出し開始がクライアントの往復区間内にあることを確認する。呼び出し終了が本文受信より遅い場合は `overlap` に数え、経過時間だけを本文受信までに切り詰める。
-- `trace-imports` 機能付きの CLI では、1 接続の `single` に Wasmtime のホスト呼び出し回数 `import_calls`、その中の CPU 時間 `import_cpu_us`、残りの CPU 時間 `other_cpu_us` が加わる。ホスト関数から Wasm に再入した区間はホスト関数の時間から除く。同期処理で全応答がバッファに収まる場合に限って使う。時刻取得を伴うため、通常の性能比較とは分けて実行する。
+- `single.near_p99` は 2,000 件を往復時間の昇順に並べた 1,971〜1,990 番目の平均、`single.worst` は最も遅い 1 件。Linux では診断時だけ `SO_TIMESTAMPNS` を有効にし、最初の `recvmsg` が返したカーネルの受信時刻から呼び出し直後までを `receive_delay_us` に記録する。TCP の読み出しに複数パケットが含まれる場合、時刻は最後のパケットに対応する。時刻が取得できない場合や時計の変化で差が要求区間外になった場合はこの平均から除き、有効件数を `stamped` に示す。`read_rest_us` は最初の読み出しから本文受信完了まで。これらは往復時間の内訳の補助指標であり、Servlet 終了前に送信が始まる場合もある。
+- `trace-imports` 機能付きの CLI では、1 接続の `single` に Wasmtime のホスト呼び出し回数 `import_calls`、その中の CPU 時間 `import_cpu_us`、残りの CPU 時間 `other_cpu_us` が加わる。`write_cpu_us` はホスト関数の CPU 時間のうち、文字配列の範囲取得から文字コード変換・応答バッファへの書き込みまでを測る。書き込み後の送信待ちは含めない。ホスト関数から Wasm に再入した区間はホスト関数の時間から除く。同期処理で全応答がバッファに収まる場合に限って使う。時刻取得を伴うため、通常の性能比較とは分けて実行する。
 
   ```sh
   tools/low-load bash -ec 'trap "cargo build --offline --locked --bin unjw" EXIT
     cargo rustc --features trace-imports --offline --locked --bin unjw -- -C opt-level=2
     python3 -B benchmarks/measure_servlet_threads.py --trace-only --result-name servlet_imports.json'
+  ```
+
+- `--json-sizes` は 1 接続で同じ Servlet の `/json?n=1`、`/json?n=20`、`/json?n=100` を各 2,000 回ずつ測る。3 周して各サイズが先頭になる順に入れ替える。応答本文を Tomcat と照合し、`body_bytes` にバイト数を保存する。上のコマンドの Python 行を以下に置き換えると、起動を 3 回繰り返して区間別の CPU 時間を採取できる。
+
+  ```sh
+  for i in 1 2 3; do
+    python3 -B benchmarks/measure_servlet_threads.py --json-sizes --result-name "servlet_json_sizes_${i}.json"
+  done
   ```
 
 - `slow_roundtrips` は同じ試験でクライアントの往復時間が長かった上位 1% を選ぶ。`before_us` はクライアントの計測開始から受付枠取得後まで、`after_us` は応答の受け取りからクライアントの本文読み取り完了まで。他の 3 区間は `slow_replies` と同じ定義で、`total_us` は 5 区間の合計。Linux の同一ホスト上で `CLOCK_MONOTONIC` を共有し、接続元ポートごとに要求順で照合する。パイプラインを使わず、再接続がなく、すべてのサーバー計測区間が対応するクライアントの往復区間に収まることを検査する。クライアントの時刻出力は区間計測時だけ有効になり、負荷生成スレッドがすべて終了してから出力する。

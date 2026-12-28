@@ -1,8 +1,12 @@
-//! Built-in synchronous client. All targets and invocations share the
+//! Built-in REST client. All targets and invocations share the
 //! original client's lifetime. Only mutable configuration is copied.
 use super::*;
 use crate::wasm::bytecode::documents::{cast, field, nonnull_with};
+mod asynchronous;
+pub(in crate::wasm::bytecode::rest) mod bodies;
+mod features;
 mod filters;
+pub(in crate::wasm::bytecode::rest) mod interceptors;
 mod registry;
 mod request;
 mod stores;
@@ -14,7 +18,8 @@ const TARGET: &str = "jakarta/ws/rs/client/WebTarget";
 const WEB: &str = "jakarta/ws/rs/client/WebTarget$Unjw";
 const CONFIGURABLE: &str = "jakarta/ws/rs/core/Configurable";
 const CONFIG: &str = "jakarta/ws/rs/core/Configuration";
-const SETTINGS: &str = "jakarta/ws/rs/core/Configuration$UnjwClient";
+pub(in crate::wasm::bytecode::rest) const SETTINGS: &str =
+    "jakarta/ws/rs/core/Configuration$UnjwClient";
 const REQUEST: &str = "jakarta/ws/rs/client/Invocation$Builder";
 const PENDING: &str = "jakarta/ws/rs/client/Invocation$UnjwBuilder";
 const INVOCATION: &str = "jakarta/ws/rs/client/Invocation";
@@ -28,13 +33,23 @@ const INVALID: Builtin = Builtin::IllegalArgumentException;
 const STATE: Builtin = Builtin::IllegalStateException;
 type Code = Vec<W<'static>>;
 pub(in crate::wasm::bytecode::rest) fn register(api: &mut Vec<Interface>) {
+    asynchronous::register(api);
     for (owner, base, extra) in [
+        (asynchronous::ASYNC, "jakarta/ws/rs/client/AsyncInvoker", ""),
+        (asynchronous::REACTIVE, asynchronous::STAGE, ""),
+        (features::CONTEXT, features::API, CONFIGURABLE),
         (FACTORY, BUILDER, CONFIGURABLE),
         (LIVE, CLIENT, CONFIGURABLE),
         (WEB, TARGET, CONFIGURABLE),
         (SETTINGS, CONFIG, ""),
         (PENDING, REQUEST, "jakarta/ws/rs/client/SyncInvoker"),
         (CALL, INVOCATION, ""),
+        (interceptors::IN, interceptors::IN_API, interceptors::COMMON),
+        (
+            interceptors::OUT,
+            interceptors::OUT_API,
+            interceptors::COMMON,
+        ),
         (filters::IN, filters::REQ_API, ""),
         (filters::OUT, filters::RES_API, ""),
     ] {
@@ -52,6 +67,22 @@ pub(in crate::wasm::bytecode::rest) fn register(api: &mut Vec<Interface>) {
             })
             .collect();
         if owner == SETTINGS {
+            for name in ["findReader", "findWriter"] {
+                methods.push(Entry {
+                    access: 9,
+                    name,
+                    descriptor: bodies::SIG,
+                    exceptions: vec![],
+                    signature: None,
+                });
+            }
+            methods.push(Entry {
+                access: 9,
+                name: "activate",
+                descriptor: features::SIG,
+                exceptions: vec![],
+                signature: None,
+            });
             methods.push(Entry {
                 access: 9,
                 name: "bind",
@@ -71,6 +102,8 @@ pub(in crate::wasm::bytecode::rest) fn register(api: &mut Vec<Interface>) {
 }
 pub(in crate::wasm::bytecode::rest) fn layout(owner: &str) -> Option<&'static [ValType]> {
     match owner {
+        features::CONTEXT | asynchronous::ASYNC | asynchronous::REACTIVE => Some(&[PAYLOAD]),
+        asynchronous::TASK => Some(&[PAYLOAD; 3]),
         FACTORY => Some(&[
             PAYLOAD,
             PAYLOAD,
@@ -78,6 +111,7 @@ pub(in crate::wasm::bytecode::rest) fn layout(owner: &str) -> Option<&'static [V
             ValType::I32,
             ValType::I32,
             ValType::I32,
+            PAYLOAD,
             PAYLOAD,
             PAYLOAD,
         ]),
@@ -89,9 +123,11 @@ pub(in crate::wasm::bytecode::rest) fn layout(owner: &str) -> Option<&'static [V
             ValType::I32,
             ValType::I32,
             PAYLOAD,
+            PAYLOAD,
         ]),
-        SETTINGS => Some(&[PAYLOAD; 6]),
-        filters::IN => Some(&[PAYLOAD; 7]),
+        SETTINGS => Some(&[PAYLOAD; registry::LAST as usize + 1]),
+        interceptors::IN | interceptors::OUT => Some(&[PAYLOAD; 10]),
+        filters::IN => Some(&[PAYLOAD; 9]),
         filters::OUT => Some(&[PAYLOAD]),
         WEB => Some(&[PAYLOAD; 3]),
         PENDING => Some(&[PAYLOAD; 3]),
@@ -131,17 +167,16 @@ pub(super) fn create<R: Read + Seek>(
         LocalTee(temp),
         Call(init),
         LocalGet(temp),
-        NULL,
-        NULL,
-        NULL,
-        NULL,
-        NULL,
+    ]);
+    c.extend(std::iter::repeat_n(NULL, registry::LAST as usize));
+    c.extend([
         new(SETTINGS, l),
         NULL,
         NULL,
         I32Const(0),
         I32Const(0),
         I32Const(0),
+        NULL,
         NULL,
         NULL,
         new(FACTORY, l),
@@ -164,7 +199,7 @@ fn config<R: Read + Seek>(id: u32, temp: u32, l: &mut Linker<R>, c: &mut Code) -
         LocalGet(temp + 1),
     ]);
     let conf = l.classes.load_builtin(builtin(SETTINGS));
-    for slot in 1..=registry::RESPONSES {
+    for slot in 1..=registry::LAST {
         c.push(LocalGet(temp));
         l.type_test(conf, c);
         c.push(If(REF));
@@ -208,7 +243,6 @@ fn settings<R: Read + Seek>(name: &str, id: u32, l: &mut Linker<R>, c: &mut Code
                 }
             }
         }
-        "isEnabled" => c.push(I32Const(0)),
         _ => throw(Builtin::UnsupportedOperationException, l, c),
     }
     Ok(())
@@ -221,10 +255,30 @@ pub(in crate::wasm::bytecode::rest) fn emit<R: Read + Seek>(
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<Vec<ValType>> {
+    if matches!(owner, interceptors::IN | interceptors::OUT) {
+        return interceptors::emit(owner == interceptors::IN, name, id, l, c);
+    }
+    if owner == asynchronous::TASK {
+        return asynchronous::execute(id, l, c);
+    }
+    if matches!(owner, asynchronous::ASYNC | asynchronous::REACTIVE) {
+        field(id, 0, 0, c);
+        request::dispatch(name, desc, true, l, c)?;
+        return Ok(vec![]);
+    }
     if matches!(owner, filters::IN | filters::OUT) {
         return filters::emit(owner, name, desc, id, l, c);
     }
     if owner == SETTINGS {
+        if name == "isEnabled" {
+            return features::enabled(desc, id, l, c);
+        }
+        if matches!(name, "findReader" | "findWriter") {
+            return bodies::select(name == "findReader", id, l, c);
+        }
+        if name == "activate" {
+            return features::activate(id, l, c);
+        }
         if name == "bind" {
             return registry::bind(id, l, c);
         }
@@ -242,7 +296,7 @@ pub(in crate::wasm::bytecode::rest) fn emit<R: Read + Seek>(
     }
     if owner == LIVE && name == "close" {
         put(id, 5, [I32Const(1)], c);
-        transport::close(id,l,c)?;
+        transport::close(id, l, c)?;
         return Ok(vec![]);
     }
     if owner == LIVE {
@@ -306,6 +360,11 @@ pub(in crate::wasm::bytecode::rest) fn emit<R: Read + Seek>(
             c.push(LocalGet(0));
             count = 5;
         }
+        "executorService" => {
+            crate::wasm::bytecode::documents::nonnull(1, l, c);
+            put(id, 8, [LocalGet(1)], c);
+            c.push(LocalGet(0));
+        }
         "keyStore" | "trustStore" => return stores::configure(id, name == "keyStore", l, c),
         "sslContext" | "hostnameVerifier" => {
             crate::wasm::bytecode::documents::nonnull(1, l, c);
@@ -353,10 +412,15 @@ pub(in crate::wasm::bytecode::rest) fn emit<R: Read + Seek>(
             count = 2;
             field(id, 0, 0, c);
             config(id, 1, l, c)?;
+            c.push(LocalTee(1));
+            features::prepare(id, l, c)?;
+            c.push(LocalGet(1));
             for slot in 1..5 {
                 field(id, slot, 0, c);
             }
-            c.extend([I32Const(0), NULL, new(LIVE, l)]);
+            c.extend([I32Const(0), NULL]);
+            field(id, 8, 0, c);
+            c.push(new(LIVE, l));
         }
         "getHostnameVerifier" => field(id, 2, 0, c),
         "getSslContext" => {
@@ -380,6 +444,8 @@ pub(in crate::wasm::bytecode::rest) fn emit<R: Read + Seek>(
         }
         "target" | "invocation" => {
             nonnull_with(1, INVALID, l, c);
+            field(id, 0, 0, c);
+            features::prepare(id, l, c)?;
             field(id, 0, 0, c);
             config(id, 2, l, c)?;
             c.extend([LocalGet(0), LocalGet(1)]);
@@ -426,6 +492,8 @@ pub(in crate::wasm::bytecode::rest) fn emit<R: Read + Seek>(
             }
         }
         "request" => {
+            field(id, 0, 0, c);
+            features::prepare(id, l, c)?;
             c.extend([
                 LocalGet(0),
                 Call(static_call(

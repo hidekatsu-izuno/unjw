@@ -131,6 +131,19 @@ impl Rules {
             .unwrap_or(0) as i32
     }
 
+    // Parsing an explicit daylight name may require a zone's last
+    // historical saving even if its current rules no longer use DST.
+    pub(super) fn named_daylight_savings(&self) -> Option<i64> {
+        let savings = self.savings();
+        if savings != 0 {
+            return Some(i64::from(savings));
+        }
+        self.zone.preceding(Timestamp::now())
+            .filter(|transition| transition.dst().is_dst())
+            .map(|transition| self.offset_info(transition.timestamp()).1)
+            .find(|&offset| offset != 0)
+    }
+
     fn observes(&self) -> bool {
         let now = Timestamp::now().as_millisecond();
         let effective = calendar::timestamp(now.wrapping_sub(i64::from(self.adjustment)));

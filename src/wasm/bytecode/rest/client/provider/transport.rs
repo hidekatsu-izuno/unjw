@@ -231,13 +231,46 @@ fn header<R: Read + Seek>(replace: bool, l: &mut Linker<R>, c: &mut Code) -> Res
     }
     Ok(())
 }
-fn entity<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
-    c.push(LocalGet(filters::BODY));
+// The caller leaves the value on the stack and in data.
+pub(super) fn encode<R: Read + Seek>(
+    data: u32,
+    mime: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    let string = l.classes.load_builtin(Builtin::String);
+    l.type_test(string, c);
     c.extend([
-        LocalTee(ENTRY),
-        RefIsNull,
-        I32Eqz,
         If(EMPTY),
+        LocalGet(data),
+        LocalGet(mime),
+        RefIsNull,
+        If(REF),
+        literal("UTF-8", l),
+        Else,
+    ]);
+    part::charset(mime, l, c)?;
+    c.extend([
+        End,
+        v("java/lang/String", "getBytes", "(Ljava/lang/String;)[B", l)?,
+        LocalSet(data),
+        Else,
+        LocalGet(data),
+    ]);
+    let bytes = l.classes.load("[B")?;
+    l.type_test(bytes, c);
+    c.extend([I32Eqz, If(EMPTY)]);
+    throw(builtin("jakarta/ws/rs/ProcessingException"), l, c);
+    c.extend([End, End]);
+    Ok(())
+}
+fn entity<R: Read + Seek>(id: u32, custom: bool, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    c.push(LocalGet(filters::BODY));
+    c.extend([LocalTee(ENTRY), RefIsNull, I32Eqz, If(EMPTY)]);
+    if custom {
+        c.extend([LocalGet(bodies::BYTES), RefIsNull, If(EMPTY)]);
+    }
+    c.extend([
         LocalGet(ENTRY),
         v(
             ENTITY,
@@ -261,30 +294,23 @@ fn entity<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()
         v(ENTITY, "getEntity", OBJ, l)?,
         LocalTee(TMP),
     ]);
-    let string = l.classes.load_builtin(Builtin::String);
-    l.type_test(string, c);
-    c.extend([
-        If(EMPTY),
-        LocalGet(TMP),
-        LocalGet(KEY),
-        RefIsNull,
-        If(REF),
-        literal("UTF-8", l),
-        Else,
-    ]);
-    part::charset(KEY, l, c)?;
-    c.extend([
-        End,
-        v("java/lang/String", "getBytes", "(Ljava/lang/String;)[B", l)?,
-        LocalSet(TMP),
-        Else,
-        LocalGet(TMP),
-    ]);
-    let bytes = l.classes.load("[B")?;
-    l.type_test(bytes, c);
-    c.extend([I32Eqz, If(EMPTY)]);
-    throw(builtin("jakarta/ws/rs/ProcessingException"), l, c);
-    c.extend([End, End]);
+    encode(TMP, KEY, l, c)?;
+    if l.classes.may_supply_spi(registry::REQUEST_FILTER) {
+        c.extend([
+            LocalGet(filters::STREAM),
+            RefIsNull,
+            I32Eqz,
+            If(EMPTY),
+            LocalGet(filters::STREAM),
+            LocalGet(TMP),
+            v("java/io/OutputStream", "write", "([B)V", l)?,
+        ]);
+        filters::finish(TMP, l, c)?;
+        c.push(End);
+    }
+    if custom {
+        c.extend([Else, LocalGet(bodies::BYTES), LocalSet(TMP), End]);
+    }
     if l.classes.target_release() >= 11 {
         c.extend([LocalGet(TMP),Call(static_call(id,builtin(PUBLISHERS),"ofByteArray","([B)Ljava/net/http/HttpRequest$BodyPublisher;",l)?), LocalSet(TMP), Else,
             Call(static_call(id,builtin(PUBLISHERS),"noBody","()Ljava/net/http/HttpRequest$BodyPublisher;",l)?),LocalSet(TMP),End,
@@ -348,6 +374,7 @@ pub(super) fn emit<R: Read + Seek>(
     c.push(End);
     let modern = l.classes.target_release() >= 11;
     options(id, l, c)?;
+    let extra = bodies::prepare(id, l, c)?;
     c.push(LocalGet(filters::HEADERS));
     c.push(v(
         RESPONSE,
@@ -356,7 +383,7 @@ pub(super) fn emit<R: Read + Seek>(
         l,
     )?);
     headers(true, l, c)?;
-    entity(id, l, c)?;
+    entity(id, !extra.is_empty(), l, c)?;
     c.extend([
         LocalGet(CONN),
         if modern {
@@ -413,6 +440,7 @@ pub(super) fn emit<R: Read + Seek>(
         End,
     ]);
     filters::after(l, c)?;
+    bodies::attach(l, c)?;
     c.push(Return);
     exceptions::close_catch(c);
     c.push(LocalSet(TMP));
@@ -432,7 +460,9 @@ pub(super) fn emit<R: Read + Seek>(
     l.type_test(io, c);
     if modern {
         c.push(LocalGet(TMP));
-        let interrupted = l.classes.load_builtin(builtin("java/lang/InterruptedException"));
+        let interrupted = l
+            .classes
+            .load_builtin(builtin("java/lang/InterruptedException"));
         l.type_test(interrupted, c);
         c.push(I32Or);
     }
@@ -452,5 +482,6 @@ pub(super) fn emit<R: Read + Seek>(
     let mut locals = vec![PAYLOAD; 8];
     locals.push(ValType::I32);
     locals.extend([PAYLOAD; 13]);
+    locals.extend(extra);
     Ok(locals)
 }

@@ -364,6 +364,7 @@ impl Exchange {
 
     fn output(&mut self, action: i32, value: i64) -> i32 {
         match action {
+            abi::SERVLET_OUTPUT_WRITER => return self.select_writer(),
             abi::SERVLET_OUTPUT_STREAM => {
                 if self.output == Mode::Writer {
                     return 0;

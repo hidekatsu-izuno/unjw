@@ -3,6 +3,15 @@
 use super::*;
 use crate::runtime_cli::compute;
 use std::sync::{Condvar, Mutex as SyncMutex};
+use tokio_util::sync::ReusableBoxFuture;
+
+thread_local! {
+    // Only completed futures return to this slot. A suspended or transferred
+    // future retains its allocation and the exclusive loan until it finishes.
+    static COMPLETED: std::cell::Cell<Option<ReusableBoxFuture<'static, ()>>> =
+        const { std::cell::Cell::new(None) };
+}
+
 // The owner can lend its own lane in addition to the helper lanes.
 const MAX_LOCAL: usize = unjw::wasm::archive_runtime::MAX_SERVLET_JOBS + 1;
 
@@ -115,7 +124,7 @@ impl Pool {
             binary_servlet::timing::claimed(&mut input.request);
             // Leave the runtime hook before entering guest code. A panic
             // must be confined to this task, just like a connection task.
-            tokio::spawn(loan.run(input));
+            tokio::spawn(loan.run(*input));
             return true;
         }
         false
@@ -246,7 +255,7 @@ fn retry_target(owner: &QueuedRequest, next: &QueuedRequest) -> bool {
 impl Loan {
     pub(super) fn start(
         self,
-        input: Box<binary_servlet::Incoming<RequestBodyKind>>,
+        input: binary_servlet::Incoming<RequestBodyKind>,
         driver: &tokio::runtime::Handle,
     ) {
         // The incoming loan already owns its socket, Store and CPU permit.
@@ -256,19 +265,28 @@ impl Loan {
         let pool = pending.then(|| self.pool.clone());
         // A streaming write may need Hyper to drain the body. Continue the
         // same pinned future with a task waker if it cannot finish inline.
-        let mut task = Box::pin(self.run(input));
+        let future = self.run(input);
+        let mut task = match COMPLETED.take() {
+            Some(mut slot) => {
+                slot.set(future);
+                slot
+            }
+            None => ReusableBoxFuture::new(future),
+        };
         if let Some(pool) = pool {
             task = match pool.targets.transfer(task) {
                 Ok(()) => return,
                 Err(task) => task,
             };
         }
-        if task.as_mut().poll(&mut TaskContext::from_waker(std::task::Waker::noop())).is_pending() {
+        if task.poll(&mut TaskContext::from_waker(std::task::Waker::noop())).is_pending() {
             tokio::spawn(task);
+        } else {
+            COMPLETED.set(Some(task));
         }
     }
 
-    async fn run(mut self, input: Box<binary_servlet::Incoming<RequestBodyKind>>) {
+    async fn run(mut self, input: binary_servlet::Incoming<RequestBodyKind>) {
         let mut worker = self.worker.take().unwrap();
         worker.execute_local(input).await;
         self.worker = Some(worker);

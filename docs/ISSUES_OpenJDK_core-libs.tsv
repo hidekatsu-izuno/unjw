@@ -24,7 +24,7 @@ JDK-8351404	P3	java.nio	該当経路なし	Windows Server 上の sun.nio.ch の�
 JDK-8346623	P3	java.lang.foreign	対応不要	両環境でサイズ 4、整列 8 のハンドルを作成可能。整列を満たす添字では正当なアクセスが可能。生成時の一律拒否は Java 25 のアクセス時検査の契約を変えるため見送る。	Missing alignment check in MemoryLayout::arrayElementVarHandle
 JDK-8344329	P3	java.rmi	対象外	JDK 内部の実装整理。公開 API の再現不具合なし。	Remove package checking from MarshalInputStream
 JDK-8336656	P3	java.nio	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	(fs) UserDefinedFileAttributeView attribute name semantics under-specified
-JDK-8328894	P3	java.net	修正候補	http_tls.rs が CONNECT の 407 応答を TunnelChallenge とし、archive/http.rs の finish_body が NoBody を返す。文字列・バイト配列とも本文が null になる。静的確認のみ。	HttpResponse.body() returns null with https target and failed proxy authentication
+JDK-8328894	P3	java.net	修正候補	両環境で確認。ローカルプロキシが同じ 407 と本文 err を返す場合に BodyHandlers.ofString() で HTTP なら err、HTTPS の CONNECT なら null。http_tls.rs の TunnelChallenge は http.rs の finish_body でハンドラーを使わず NoBody となる。	HttpResponse.body() returns null with https target and failed proxy authentication
 JDK-8326588	P3	jdk.nashorn	対象外	Nashorn 固有。unjw は同 JavaScript エンジンを搭載しない。	Setting of nashorn.args has changed (and does not work)
 JDK-8322893	P3	java.net	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	InetAddress:ofLiteral(String) Specification clarification
 JDK-8322546	P3	java.lang	対象外	OpenJDK 固有のネイティブ処理または HotSpot 内部の問題。当該コードは unjw にない。	StackOverflowError when executing Runtime.exec() by JNI after glog initialized
@@ -49,12 +49,12 @@ JDK-8258246	P3	java.net	該当経路なし	sun.net の内部処理または com.
 JDK-8252171	P3	java.sql	対象外	性能・処理量の改善。報告に機能上の誤りなし。	Performance is slower with Java 11 than with Java 8 involving database operations
 JDK-8250226	P3	java.lang:reflect	対象外	外側のクラスが存在しない場合の例外仕様の明記を求める報告。	Unspecified exception thrown by Class::getDeclaringClass and Class::getEnclosingClass if the outer class is not present
 JDK-8249069	P3	javax.naming	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	Investigate documenting properties supported by the default JNDI/LDAP provider implementation
-JDK-8246714	P3	java.net	修正候補	url_loader/archive_streams.rs が取得した JarFile を所有し close で閉じる。zip_file/url_cache.rs は同じインスタンスを別の接続にも渡すため取得済みの利用者に影響し得る。静的確認のみ。	URLClassLoader/JAR protocol handler poisons the global JarFile cache under concurrent load
+JDK-8246714	P3	java.net	修正済み	両環境で確認。同じ JAR を 2 つのローダーで開き両方で 1 バイト読んだ後、一方を閉じると他方の次の読取りが ZipException になった。ローダーのストリームごとに専用の JAR を開き、別のローダーの読取りを継続できるようにした。CoreLibraryArchiveProbe（Java 25）で確認。	URLClassLoader/JAR protocol handler poisons the global JarFile cache under concurrent load
 JDK-8246402	P3	java.lang:reflect	対象外	性能・処理量の改善。報告に機能上の誤りなし。	JDK 9 Class.newInstance performance degradation
 JDK-8246281	P3	java.lang.invoke	対象外	OpenJ9 の StringConcatFactory からの Lookup に関する JEP 371 以降の内部検査方針の照会。公開 API の具体的な誤動作は示されていない。	Re-examine Lookup::checkUnprivilegedlookupClass
 JDK-8246206	P3	java.lang	対象外	性能・処理量の改善。報告に機能上の誤りなし。	Thread.getStackTrace has performance linear in the number of threads
 JDK-8243376	P3	java.net	該当経路なし	socket_permission.rs はホスト文字列・ワイルドカードで判定。DNS 先頭 IP の保存や逆引きに依存しない。	java.net.SocketPermission.implies(Permission p) spec is mismatching with implementation
-JDK-8239054	P3	java.net	修正候補	キャッシュ有効時はストリームを閉じても JarFile が Backing::File を保持する。マウント先の OpenedFile は wasmtime-wasi 52.0.1 の open_at で maybe_dir(true) を使い、Windows の oflags.rs は FILE_SHARE_DELETE を外すため削除を妨げ得る。静的確認のみ。	JarFile created by URLJarFile is not closed properly
+JDK-8239054	P3	java.net	修正済み	両環境で確認。別々の 10 ファイルを JAR URL で読み、ストリームを閉じて GC を要求した後も、キャッシュ有効時は 10 個、無効時は 0 個が開いていた。URL キャッシュを弱参照に変更。利用中の共有は維持し、参照を手放して GC 後の Linux の残存ファイル数は 0 個。Windows の削除可否は未検証。CoreLibraryArchiveProbe（Java 25）で確認。	JarFile created by URLJarFile is not closed properly
 JDK-8238288	P3	java.net	該当経路なし	OpenJDK 内部の HTTP 接続管理、セレクタ、状態遷移やキャッシュを使用しない。独自のホスト通信処理に委譲する。	data race in HttpURLConnection
 JDK-8237875	P3	java.nio	対象外	相対パス META-INF から DirectoryStream を開いたときに相対パスが返るのはディレクトリに対する resolve の仕様どおり。	(zipfs) DirectoryStream entries changed behavior between JDK 11.0.5 and JDK 11.0.6
 JDK-8235171	P3	jdk.nashorn	対象外	Nashorn 固有。unjw は同 JavaScript エンジンを搭載しない。	Adding lots of properties to objects causes properties to be readable
@@ -68,7 +68,7 @@ JDK-8209861	P3	java.net	対象外	仕様・説明文の修正。実装変更を�
 JDK-8209157	P3	java.lang	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	Warning in Objects.hash​(Object... values) is too strong
 JDK-8203701	P3	java.net	対象外	設定手段の追加要望。既存動作の不具合ではない。	Add a means to limit the size of the HTTP/2 connection pool
 JDK-8202825	P3	java.rmi	該当経路なし	外部 rmiregistry が java.sql を解決できない問題。ゲスト内レジストリは別 JVM のクラスローダーで起動しない。	Using RMI Registry to bind a Remote object and then get "java.rmi.ServerError"
-JDK-8201131	P3	java.io:serialization	修正候補	Java 9 以降は object_input/graph.rs が ReadValues 完了後に STORE する。HashSet は復元途中の親を先に挿入するため hashCode が未設定の Long を参照し得る。JDK-6208166 関連。静的確認のみ。	Deserialization fails for cyclic object graphs, superclassing, and HashSet
+JDK-8201131	P3	java.io:serialization	修正候補	両環境で確認。Long 型の ID と親参照を基底クラス、子の HashSet を派生クラスに置き、子から復元すると NullPointerException。Java 9 以降は object_input/graph.rs が ReadValues 完了後に STORE する。HashSet は復元途中の親を先に挿入するため hashCode が未設定の Long を参照し得る。JDK-6208166 関連。	Deserialization fails for cyclic object graphs, superclassing, and HashSet
 JDK-8200447	P3	java.util:i18n	該当経路なし	独自の SecurityManager 設定が前提。unjw の System.getSecurityManager は null 固定。	NPE in ResourceBundle with custom SecurityManager
 JDK-8199920	P3	java.util.jar	対象外	性能・処理量の改善。報告に機能上の誤りなし。	140x slow-down using -Xcheck:jni and java.util.zip.DeflaterOutputStream
 JDK-8196744	P3	java.rmi	対象外	設定手段の追加要望。既存動作の不具合ではない。	It should be possible to specify the port associated with RMI stubs
@@ -131,8 +131,8 @@ JDK-6952075	P3	java.net	該当経路なし	socket_permission.rs はホスト文�
 JDK-6882586	P3	java.net	対象外	性能・処理量の改善。報告に機能上の誤りなし。	Save URI conversions in HttpURLConnection implementation
 JDK-6882582	P3	java.util.regex	該当経路なし	量指定子の反復ごとに Java の再帰フレームが増える問題。unjw の regex/engine.rs は明示的な状態と反復ループで処理。	StackOverflowError in java.util.regex.Pattern
 JDK-6834660	P3	java.net	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	Need more clarification about DatagramSocket.setBroadcast/getBroadcast methods
-JDK-6831518	P3	java.net	修正候補	archive/crypto/socket.rs の connect は TimedOut 以外の OS エラーを一律に CONNECT にする。bytecode/crypto/socket.rs では経路到達不能も ConnectException になる。静的確認のみ。	socket.connect() throws ConnectException instead of NoRouteToHostException
-JDK-6807451	P3	java.net	修正候補	報告のループは毎回異なる一時 ZIP を作る。zip_file/url_cache.rs は URL ごとに OwnedRooted を上限なしで蓄積し、ストリームだけを閉じても JarFile の evict が走らない。Windows 固有の計測値は未検証。静的確認のみ。	JarURLConnection with setUseCaches(true) causes "Private Byte" memory leak.
+JDK-6831518	P3	java.net	対応不要	JDK 25 の Socket は旧 PlainSocketImpl から NioSocketImpl に移行。Unix の libnio/ch/Net.c は EHOSTUNREACH を NoRouteToHostException、ENETUNREACH を既定の SocketException にする。unjw は両方 ConnectException になり得るが、報告の ConnectException は現行の両環境に共通しない。	socket.connect() throws ConnectException instead of NoRouteToHostException
+JDK-6807451	P3	java.net	修正済み	両環境で確認。別々の 10 ファイルを JAR URL で読み、ストリームを閉じて GC を要求した後も、キャッシュ有効時は 10 個、無効時は 0 個が開いていた。URL キャッシュを弱参照に変更。利用中の共有は維持し、参照を手放して GC 後の Linux の残存ファイル数は 0 個。Windows の削除可否は未検証。CoreLibraryArchiveProbe（Java 25）で確認。	JarURLConnection with setUseCaches(true) causes "Private Byte" memory leak.
 JDK-6778476	P3	java.nio	該当経路なし	報告の WindowsSelectorImpl$SubSelector.poll0 による OP_CONNECT 監視は使わない。	(se) Selector.select() may hang while key SelectionKey is interested in OP_CONNECT
 JDK-6771287	P3	java.lang	該当経路なし	独自 SecurityManager の設定が発生条件。unjw の System.getSecurityManager() は常に null。	JVM sometimes exits before all non-daemon threads quit
 JDK-6653383	P3	java.net	該当経路なし	報告の Negotiate と Digest の選択競合は Basic を扱う http/url_connection/auth.rs にはない。	JRE must does not choose strongest authentication available (RFC 2617)
@@ -163,12 +163,12 @@ JDK-8400050	P4	java.lang	対象外	計算結果・戻り値の不具合を伴わ
 JDK-8399674	P4	vector	対象外	jdk.incubator.vector またはその JIT 最適化。unjw の標準ライブラリの対象外。	[VectorAPI] Byte vector with 256 lanes cannot be initialized with 2048-bit SVE
 JDK-8399629	P4	java.lang	該当経路なし	unjw は協調スケジューラを使い、HotSpot のキャリア割当や OS スレッドの実行制御に依存しない。	Thread::getState returns WAITING for unmounted virtual thread waiting for class initialization
 JDK-8399309	P4	java.lang	対象外	特定 OS のコマンド解釈、コンソール環境または起動スクリプトに依存する報告。	Process.getInputStream() no longer returns properly encoded non-ASCII characters
-JDK-8398752	P4	java.nio	修正候補	zip/mount.rs の close は ZipFile を閉じるが、zip/channel.rs の読取チャネルの isOpen は自身の STREAM だけを見る。マウント終了時にその参照を消す処理がない。静的確認のみ。	(zipfs) Review ZipFileSystem::close processing
+JDK-8398752	P4	java.nio	修正済み	両環境で確認。正常な JAR と ZIP64 の両方で、ファイルシステムを閉じても読取チャネルの isOpen() が true だった。読取チャネルも ZIP ファイルの閉鎖を検査する。ZIP64 で閉鎖後に isOpen() が false、size() が ClosedChannelException になることを確認した。CoreLibraryZipFsProbe（Java 25）で確認。	(zipfs) Review ZipFileSystem::close processing
 JDK-8398686	P4	java.time	対象外	例外・用語・引数名等の API 文書の改善。実装上の誤動作の報告ではない。	Missing `@throws DateTimeException` for ZonedDateTime#ofInstant
 JDK-8398685	P4	java.lang.invoke	対応不要	添付の継承 abstract メソッドは special.rs で解決時に AbstractMethodError を原因とする IllegalAccessException になる。JBS でも早期検査を意図した挙動とする見解があり、呼出し時まで遅らせる根拠がない。	MethodHandles.Lookup.findSpecial fails for an inherited abstract method with "no such method", instead of returning a handle that throws AbstractMethodError when invoked.
 JDK-8398543	P4	java.net	該当経路なし	h2 0.4.21 の recv_push_promise は server.rs の convert_poll_message を通り、http 1.6.0 が空の authority を拒否すると該当ストリームの PROTOCOL_ERROR に変換する。OpenJDK の内部エラー経路がない。	HttpClient mishandles PUSH_PROMISE frames with empty authority
 JDK-8398487	P4	java.net	該当経路なし	h2 0.4.21 の WindowUpdate::load は増分 0 を拒否し、framed_read.rs は PROTOCOL_ERROR で GOAWAY を送る。報告の FLOW_CONTROL_ERROR は返さない。ストリーム単独のリセットとの違いは別。	HTTP/2 client uses FLOW_CONTROL_ERROR instead of PROTOCOL_ERROR for zero-increment stream-level WINDOW_UPDATE
-JDK-8398447	P4	java.lang.invoke	要精査	member.rs は Object のメソッドでも要求されたインタフェースを保持する。varargs.rs の型変換時には Class.cast があるが、呼出し型一致時に非実装のレシーバが直接呼出しに到達できるかを確認する。	MethodHandles can omit interface receiver checks
+JDK-8398447	P4	java.lang.invoke	修正候補	両環境で確認。Marker インタフェース経由で取得した toString を explicitCastArguments で Object 引数に変えると、非実装の String を受理し plain を返した。explicit.rs の変換と varargs.rs の型検査省略の組合せを確認する。	MethodHandles can omit interface receiver checks
 JDK-8397895	P4	java.io	対象外	特定 OS、共有ドライブ、特殊なマウントや旧実行環境に依存する事例。通常のゲストファイル操作の対象から除外。	File.listFiles() and File.exist() / File.isDirectory() / File.isFile() do not work correctly for paths with German Umlauts (e.g. äüö) for file paths on SMB shares
 JDK-8397695	P4	java.net	該当経路なし	archive/http/websocket.rs は hyper の with_upgrades と upgrade::on が返した Upgraded を保持する。報告の Http1AsyncReceiver のキュー切替処理を使わない。	WebSocket upgrade loses incoming buffers
 JDK-8397680	P4	java.net	該当経路なし	HTTP/2 の受信は h2 0.4.21 の frame/window_update.rs で最上位の予約ビットをマスクしてから増分を判定する。	Http2 WINDOW_UPDATE frame parser mishandles the reserved bit
@@ -184,7 +184,7 @@ JDK-8396035	P4	java.net	該当経路なし	OpenJDK 内部の HTTP 接続管理�
 JDK-8395601	P4	java.lang:reflect	対象外	JBS の対象版が repo-babylon。コードモデル生成・解析は Java 25 までの対象標準 API に含まれない。	ArithmeticException is a valid outcome from ArithmeticAndConvOpImpls::evaluate
 JDK-8394792	P4	java.util:collections	対象外	計算量・リサイズ頻度の改善要望。機能上の誤結果は示されていない。	removeAll/retainAll on reversed() views of ArrayList and ArrayDeque are quadratic
 JDK-8394747	P4	java.lang	該当経路なし	報告対象の Math.log10 は archive/language.rs でホストの log10 を呼ぶ。fdlibm::log10 に進むのは StrictMath のみ。報告に誤差を生じる具体的な入力はない。	Math.log10 exceeds 1 ULP accuracy threshold for certain inputs
-JDK-8394638	P4	java.nio	修正候補	system/providers.rs の recover が Java 11 以降は URI 指定でも有効。該当プロバイダの UnsupportedOperationException を捕捉して探索を続行する。静的確認のみ。	(fs) FileSystems.newFileSystem(URI) skips providers that throw UOE
+JDK-8394638	P4	java.nio	修正済み	両環境で確認。同じ破損データで FileSystems.newFileSystem(URI, Map) は拡張子が .zip なら ZipException、.custom なら原因のない ProviderNotFoundException を送出した。URI のスキームに一致したプロバイダーの例外を伝播する。独自プロバイダーの UnsupportedOperationException も確認した。パスによる探索は維持した。CoreLibraryZipFsProbe（Java 25）で確認。	(fs) FileSystems.newFileSystem(URI) skips providers that throw UOE
 JDK-8394560	P4	-	対象外	CRaC、提案仕様、プレビュー機能または Java 25 の対象範囲外。	Check that Java references only contain erased types
 JDK-8394538	P4	java.util	該当経路なし	collections/map/immutable/view.rs は SingletonMap のキャッシュを一度だけ読みローカル変数で返す。Package の注釈も annotation/declarations.rs でリンク時に解決し、非同期初期化したフィールドを二度読まない。	Collections.SingletonMap views and Package.getPackageInfo() read a racily initialized field twice
 JDK-8394462	P4	java.util	対象外	計算結果・戻り値の不具合を伴わない実行速度、割り当て量または起動時間の改善。	HashSet.add() should use map.putIfAbsent() for better performance
@@ -197,7 +197,7 @@ JDK-8392573	P4	java.lang:reflect	対象外	JBS の対象版が repo-babylon。�
 JDK-8391882	P4	java.util.regex	再現せず	文字クラスの積で OpenJDK 25 は b が true、Ā が false。unjw は両方 false。	Character class intersection differs between Latin-1 and non-Latin-1 characters
 JDK-8391817	P4	java.lang.invoke	対象外	JDK 28 プレビューまたは Valhalla の null 制限付き値型と配列レイアウトが前提。	VarHandle CAS throws NPE for null-expected value on null-restricted field
 JDK-8391732	P4	java.util.regex	再現せず	COMMENTS モードの文字クラスに空白を加えても unjw は両方コンパイルして同じ結果。OpenJDK 25 は空白ありで構文エラー。	Pattern inconsistency with comments mode
-JDK-8391649	P4	javax.naming	修正候補	静的確認。jndildap.rs の parse("") が空ベクトルを許し、LdapName の末尾区切りも逆走査の index 0 で通る。操作 16・17 が後から範囲外になる。空の DN 自体は有効なので区別が必要。	LdapName and Rdn constructor accepts an empty RDN component
+JDK-8391649	P4	javax.naming	修正済み	両環境で空の RDN を受理。Rdn と LdapName の生成・追加時に拒否し、空の DN と空の属性値は許可。CoreLibraryNamesProbe で Java 8・11・17・21・25 を確認。	LdapName and Rdn constructor accepts an empty RDN component
 JDK-8391433	P4	java.io	対応不要	IO.println(Object) と PrintStream.println(char[]) で選択されるオーバーロードが異なる。	IO.println(char[]) and System.out.println(char[]) do not display the same result in the console for the same input argument of type char[]
 JDK-8391074	P4	java.lang	該当経路なし	OpenJDK のネイティブ処理または内部クラスの実装に固有。unjw では当該処理を使わない。	(process) Investigate if we should use exit() instead of _exit()
 JDK-8390781	P4	-	対象外	実行環境・スレッド・参照・プロセスの仕様や版表記を明確化する報告。	Specify external monitor objects as objects of identity classes
@@ -207,32 +207,32 @@ JDK-8388826	P4	-	対象外	CRaC、提案仕様、プレビュー機能または 
 JDK-8388597	P4	java.io:serialization	対象外	値クラス用の OpenJDK 試験生成器 SerializedObjectCombo が対象。	SerializedObjectCombo doesn't generate value classes
 JDK-8388039	P4	java.lang.invoke	対象外	JDK 28 プレビューまたは Valhalla の null 制限付き値型と配列レイアウトが前提。	VarHandle exceptions for arrays should be layout-independent
 JDK-8387687	P4	java.net	該当経路なし	OpenJDK 内部の HTTP 接続管理、セレクタ、状態遷移やキャッシュを使用しない。独自のホスト通信処理に委譲する。	 KeepAliveCache.put() starts timer thread while holding cacheLock, causing convoy under concurrent HTTP load
-JDK-8387305	P4	java.lang:reflect	修正候補	reflection/metadata.rs はメソッドのフラグと所有クラスの版を maskToAccessFlags に渡す。版 45 の ACC_STRICT は java/access_flags.rs で許可されず、language/access_flags.rs の未対応ビット検査で IllegalArgumentException になり得る。静的確認のみ。	accessFlags() method on various java.lang.reflect constructs throws unspecified IllegalArgumentException
+JDK-8387305	P4	java.lang:reflect	修正候補	両環境で確認。クラスファイル版 45.3 で ACC_STRICT を持つメソッドの accessFlags() が IllegalArgumentException。reflection/metadata.rs はメソッドのフラグと所有クラスの版を maskToAccessFlags に渡す。版 45 の ACC_STRICT は java/access_flags.rs で許可されず、language/access_flags.rs の未対応ビット検査で IllegalArgumentException になり得る。	accessFlags() method on various java.lang.reflect constructs throws unspecified IllegalArgumentException
 JDK-8387022	P4	java.io	対象外	非ゼロ長の read に対する 0 返却の防御処理を見直す提案。	Re-examine FileInputStream.readNBytes implementation
 JDK-8387008	P4	java.nio	該当経路なし	OpenJDK の EPollPort、EPollArrayWrapper、SocketDispatcher のネイティブ待機を使用しない。	EPollPort thread cannot process any event anymore
 JDK-8387006	P4	java.nio	該当経路なし	zip/mount.rs の access は UnixPath 以外を拒否する。入れ子の ZipPath からマウントして外側に一時ファイルを作成する処理に到達しない。入れ子の対応は機能追加。	(zipfs) ZipFileSystem can't read from nested zip files using FileChannel when accessMode is readOnly
-JDK-8385960	P4	java.util.jar	修正候補	ZipFile と ZipFS が使う Directory::new は zip 9.10.1 に委譲。極端な CENOFF や件数は弾くが、read_central_header は CEN 長を初期容量の計算に使い、正常に件数分を読めると長さの一致を検査せず返す。長さだけを壊した場合が候補。静的確認のみ。	Enhance ZipFile/ZipFS ZIP64 END validation
+JDK-8385960	P4	java.util.jar	修正済み	両環境で確認。ZIP64 の中央ディレクトリ長だけを 0 にしても開けた。その後のエントリ取得は OpenJDK で失敗し、unjw では成功した。最後の物理レコードの直後にある ZIP64 END の宣言長を中央ディレクトリの実長と照合する。長さ 0 の破損例は開く時点で拒否し、正常な対照は読み取れた。CoreLibraryZipFsProbe（Java 25）で確認。	Enhance ZipFile/ZipFS ZIP64 END validation
 JDK-8385671	P4	java.net	該当経路なし	OpenJDK 内部の HTTP 接続管理、セレクタ、状態遷移やキャッシュを使用しない。独自のホスト通信処理に委譲する。	Data race on HttpsClient.session
 JDK-8385635	P4	java.nio	該当経路なし	Windows 固有のパス、端末、レジストリ、または FreeBSD の拡張属性処理。ゲストは Unix 形式の WASI パスを使用する。	(fs) WindowsFileSystemProvider.linkAttributes should be re-examined
 JDK-8385580	P4	java.io	対象外	仕様や文書の見直し、試験、性能改善または機能追加の要望。	java.io.File method exists() is not clear about whether a file exists
 JDK-8385487	P4	java.io	対象外	入出力・ファイル・チャネル・アーカイブでの引数、戻り値、資源の寿命や仕様説明の明確化。	Unspecified behaviour of DataInputStream constructor and methods with null source stream
 JDK-8385377	P4	java.util:collections	対象外	コレクションの契約・文例・用語の明確化。実装変更を必要とする具体的な誤動作なし。	Collections "optional operation" wording inherited by classes that implement the operation
 JDK-8384957	P4	java.lang.classfile	該当経路なし	generate/body/switches.rs は空リストで下限 MAX、上限 MIN を渡し、下限 > 上限を配列確保前に拒否する。	ClassFile builder infinite loop with empty tableswitch
-JDK-8384280	P4	java.text	修正候補	date_format.rs の preferred_zone は夏時間名でも legacy_time_zone.rs の将来の savings が 0 なら補正を指定しない。TZDB 2026f の Vancouver で 2010 年冬の Pacific Daylight Time が標準時で解釈され得る。静的確認のみ。	Change in SimpleDateFormat after 2026b
+JDK-8384280	P4	java.text	修正候補	両環境で確認。JBS 追記の Asia/Tokyo で 1948-12-21T10:00 Japan Daylight Time が標準時名と同じ 01:00Z になった。明示された夏時間では 00:00Z。date_format.rs の preferred_zone は現在の savings が 0 だと補正を指定しない。	Change in SimpleDateFormat after 2026b
 JDK-8384220	P4	java.util:i18n	該当経路なし	zone_names.rs の display が参照する zone-names.bin の対象版 25、Ten と Ten-US の Pacific/Honolulu の夏時間短縮名は双方 HDT。報告の HST は標準時列のみ。	Historic short DST names from TZDB
 JDK-8383540	P4	java.net	該当経路なし	http.rs の対応バージョンは HTTP/1.1 と HTTP/2。Http3StreamResponseSubscriber は未搭載。	Http3StreamResponseSubscriber, Http3PushStreamResponseSubscriber, and Http2StreamResponseSubscriber should be static inner classes
 JDK-8383187	P4	java.net	該当経路なし	inet_address.rs の local_host は getByName の例外をそのまま伝播する。報告の filterNonSocketInfo と再連結でメッセージを作り直す処理がない。	InetAddress.getLocalHost() may produce malformed UnknownHostException message
 JDK-8381627	P4	java.lang:reflect	対象外	定数の非推奨化・仕様記述・性能・例外メッセージ改善。Method と Constructor の同一ハッシュだけでは equals 契約違反にならない。	Deprecate magic constants in Member for removal
 JDK-8381567	P4	java.lang	該当経路なし	ProcessHandle は直接の子だけを管理し OS の全プロセス表を走査しない。	ProcessHandle.descendants fails with ArrayIndexOutOfBoundException for process 0
 JDK-8381474	P4	java.net	対象外	OpenJDK の通信試験・補助ライブラリ・診断コードに関する報告。アプリケーションの誤動作の裏付けなし。	Verify whether SupportedOptionsCheck can assert the same on all platforms
-JDK-8381377	P4	java.lang:reflect	修正候補	reflection/enclosing.rs は囲む実行可能メンバーの欠落に InternalError を使い、reflection/records.rs はアクセサ欠落時に null を格納する。報告の両経路があり NoSuchMethodError への変更要否を確認する。静的確認のみ。	Reflection APIs should throw NoSuchMethodError for missing classfile methods
+JDK-8381377	P4	java.lang:reflect	修正候補	両環境で確認。外側メソッド名を変更した場合の getEnclosingMethod が InternalError、レコードのアクセサ名を変更した場合の getAccessor が null。reflection/enclosing.rs は囲む実行可能メンバーの欠落に InternalError を使い、reflection/records.rs はアクセサ欠落時に null を格納する。報告の両経路があり NoSuchMethodError への変更要否を確認する。	Reflection APIs should throw NoSuchMethodError for missing classfile methods
 JDK-8379850	P4	javax.naming	該当経路なし	COMPATIBILITY.md の JNDI / LDAP のとおり組み込みの LDAP 通信プロバイダーなし。接続プール、再接続、独自ソケットファクトリーの管理は外部プロバイダー側。	LDAP Client: Possible race condition leads to hang after close/reopen
 JDK-8379832	P4	java.lang.classfile	再現せず	別プールの Float NaN は unjw で等価、同一プールの Double NaN は再利用し、正負のゼロは区別。OpenJDK 25 は逆。	Fix Float/Double NaN constant pool entry equality and deduplication
 JDK-8379786	P4	java.lang	該当経路なし	standard.rs は UTF-16 の文字列を streams::string_encode に渡す。LATIN1 専用の encodedLengthUTF8 で int 加算する処理がない。	Fix integer overflow in String.encodedLengthUTF8 LATIN1 path
 JDK-8378432	P4	java.net	該当経路なし	com.sun.net.httpserver または jwebserver が対象。unjw の Servlet 実装に当該 OpenJDK サーバーはない。	Check for illegal non CR LF control characters in HTTP server headers
 JDK-8377856	P4	java.util:collections	対象外	コレクションの契約・文例・用語の明確化。実装変更を必要とする具体的な誤動作なし。	Add Map method specification overrides to SequencedMap
 JDK-8377052	P4	-	対象外	CRaC、提案仕様、プレビュー機能または Java 25 の対象範囲外。	Broken links in JEP 508
-JDK-8377049	P4	java.nio	修正候補	zip/mount.rs が破損時に .zip と .jar 以外の拡張子では原因を付けず UnsupportedOperationException を投げ直す。JDK-7183387 と同じ分岐。静的確認のみ。	(zipfs) ZipException in ZipFileSystemProvider.newFileSystem() is swallowed
+JDK-8377049	P4	java.nio	修正済み	両環境で確認。ZIP プロバイダーを直接呼ぶと、破損した .zip は ZipException、同じ内容の .custom は原因なしの UnsupportedOperationException になった。jar: 指定時は拡張子によらず ZipException を維持する。プロバイダー直接呼出しと FileSystems 経由の両方を検証した。CoreLibraryZipFsProbe（Java 25）で確認。	(zipfs) ZipException in ZipFileSystemProvider.newFileSystem() is swallowed
 JDK-8377017	P4	java.lang:reflect	該当経路なし	HotSpot の呼び出し回数に応じた GeneratedMethodAccessor への切替や jdk.internal.reflect.Reflection の動的フィルター登録に依存。ゲストで同じ機構不使用。	IllegalAccessError in GeneratedMethodAccessor during reflection inflation with custom ClassLoader
 JDK-8376864	P4	java.util.concurrent	対象外	例外の記載、継承文書、実装注記の区分を修正する報告。	UnsupportedOperationException needs to be documented for the LinkedTransferQueue.drainTo function
 JDK-8376087	P4	java.lang.invoke	対象外	MethodHandle・VarHandle・ラムダの命名または仕様の明確化。	MethodHandles apidoc issues
@@ -249,7 +249,7 @@ JDK-8372191	P4	java.net	対象外	OpenJDK の通信試験・補助ライブラ�
 JDK-8372148	P4	-	対象外	計算結果・戻り値の不具合を伴わない実行速度、割り当て量または起動時間の改善。	Collections.singletonList is significantly slower than equivalents on ARM64
 JDK-8371652	P4	java.lang	該当経路なし	java/floating.rs は十進文字列を Rust の f64 に変換する。手元の Rust 1.100.1 の dec2flt は桁数による指数補正を i64 で加算し、上限を超えれば無限大を返す。例の正指数と桁数の和が int を超えても反転しない。	Double.parseDouble with large strings fails
 JDK-8371576	P4	java.net	該当経路なし	http_tls/legacy.rs は local_address::connect に委譲し、network::endpoints が返したアドレス一覧を TcpStream::connect に渡す。先頭だけに限定しない。	HttpURLConnection Fails to Connect When First DNS-Resolved Address Is Unreachable
-JDK-8371249	P4	java.util.logging	修正候補	runtime_cli/archive/process.rs の DESTROY は Unix で TERM 送信直後に stdout と stderr の close で未読データを消去。子の終了処理で出るログも読めなくなる。静的確認のみ。	System.err / System.out closed prematurely
+JDK-8371249	P4	java.util.logging	対応不要	報告の Java 終了フックは halt を呼ぶ。JBS の評価でも終了時にフックと出力ストリームを閉じる順序の保証はなく、フックのログを必ず配送する変更は行わない。TERM 処理中に子の出力が読めない現象は別途 JDK-8216990 と JDK-5101298 に記録。	System.err / System.out closed prematurely
 JDK-8371181	P4	java.net	対応不要	binary_archive/class_path.rs は起動時のパスを正規化し、Manifest の依存先は相対 URL の基準を保つ。ファイルの読込みは canonicalize したキーで共有する。URL まで統合するとリンク先と異なるディレクトリの依存解決が変わる。	Inconsistency when resolving symlinked classpath depending on their origin
 JDK-8370661	P4	java.util:i18n	対象外	新規 API、内部整理・キャッシュ、jar ツールまたは仕様説明の修正。ランタイムの結果に対する具体的な修正根拠なし。	Locale API to enforce "valid" level of conformance for BCP47 tags
 JDK-8370573	P4	java.net	該当経路なし	url_loader/class_file.rs の find は接続の setUseCaches(false) を設定し、クラスの読込み成功時と例外時の両方で入力ストリームを閉じる。	URLClassLoader.findClass does not properly close Resource, leading to potential leak
@@ -278,13 +278,13 @@ JDK-8356842	P4	java.lang	対象外	CRaC、提案仕様、プレビュー機能�
 JDK-8355938	P4	java.util.concurrent	対象外	競合時の性能・初期化順の改善、リサイズ回数・反復処理の最適化に関する提案。	Preload LockSupport.class in classes that use LockSupport
 JDK-8355036	P4	java.lang	該当経路なし	unjw は協調スケジューラを使い、HotSpot のキャリア割当や OS スレッドの実行制御に依存しない。	Java 24: All Virtual Threads Hang
 JDK-8353923	P4	java.nio	対象外	計算結果・戻り値の不具合を伴わない実行速度、割り当て量または起動時間の改善。	(fs) Further improve performance of URI -> Path conversion (win)
-JDK-8353799	P4	java.lang:reflect	修正候補	reflection/generic/plan.rs の parameter_types は MethodParameters がある場合、MANDATED を除いた数と署名の引数数を比較する。レコードの正準コンストラクタでも除外され、個数不一致で Failure::Format となり得る。静的確認のみ。	ACC_MANDATED erases generics from Constructor.getParameters()
+JDK-8353799	P4	java.lang:reflect	対象外	本文は JDK-8320575 の Java 17 へのバックポート依頼。関連修正は JDK 23 に統合済みで Java 25 で未修正という条件を満たさない。unjw の generic/plan.rs が MANDATED を除外する件は別の互換性調査に残す。	ACC_MANDATED erases generics from Constructor.getParameters()
 JDK-8353167	P4	java.nio	対象外	仕様や文書の見直し、試験、性能改善または機能追加の要望。	(zipfs) Review the name and semantics of zipinfo-time ZipFileSystem property
 JDK-8353154	P4	java.util.concurrent	該当経路なし	追加添付 Test.java は衝突する 2 キーを述語中に一度削除・再挿入する。collections/map/table.rs は旧ノードを外し、新しいノードを作って連結する。traverser.rs が保持する旧ノードとの循環は作られない。	ConcurrentHashMap.entrySet().removeIf() would run into infinite loop
 JDK-8352794	P4	java.lang.classfile	該当経路なし	添付 PoolEntryEqHashBug.java の別プール間の比較に対し memberentry/pool_entries.rs は参照先の名前・記述子・ハンドル・引数の値からハッシュを構成。動的定数のブートストラップ解決済み同士でもプール内位置を使わない。	PoolEntry and BootstrapMethodEntry hashCode inconsistent with equals
 JDK-8352747	P4	vector	対象外	jdk.incubator.vector またはその JIT 最適化。unjw の標準ライブラリの対象外。	Analyse Vector API access to segments in shared arenas
 JDK-8352622	P4	java.lang.invoke	該当経路なし	language/class_value.rs は ClassValue 自身が WeakHashMap を所有。Class 側のキャッシュから不要な ClassValue や値を保持する経路がない。	ClassValueMap cache retains associated value when ClassValue is garbage collected
-JDK-8352583	P4	java.lang:class_loading	修正候補	静的確認。resource/defined.rs は配列ありなら直接参照、direct なら duplicate、読み取り専用ヒープのみ元の get で位置が進む。定義成功時の position を三形態で比較し、契約を確認する。	ClassLoader.defineClass(String, ByteBuffer, ProtectionDomain) does not advance buffer position
+JDK-8352583	P4	java.lang:class_loading	修正済み	両環境で確認。defineClass 成功後、配列付きと直接バッファーは全バイトが残り、読み取り専用ヒープバッファーだけ残量 0 になった。全種類のバッファーで残りを読み取ってからクラスを定義する。開始位置を 2 にした場合も位置が上限に達した。CoreLibraryIoProbe（Java 25）で確認。	ClassLoader.defineClass(String, ByteBuffer, ProtectionDomain) does not advance buffer position
 JDK-8352501	P4	java.lang.foreign	該当経路なし	32 ビット PowerPC の ABI または libffi フォールバックに依存。unjw はこのネイティブ経路を使用しない。	int8_t and int16_t return values of a method returns garbage on powerpc 32bit BE
 JDK-8351103	P4	java.lang:reflect	対象外	定数の非推奨化・仕様記述・性能・例外メッセージ改善。Method と Constructor の同一ハッシュだけでは equals 契約違反にならない。	JVMS class signature specification disagrees with implementation
 JDK-8351057	P4	java.net	対象外	新規 API・サポート範囲拡大、内部整理、ログまたは仕様説明の改善要望。	SubscriberWrapper.errorCommon should avoid logging a full stack trace if the HTTP/2 connection is closing
@@ -323,7 +323,7 @@ JDK-8336302	P4	java.net	対象外	報告の変更案は URI のホスト名に�
 JDK-8335746	P4	javax.naming	該当経路なし	OpenJDK の LDAP 認証モジュールまたは LDAP 向け SASL・SPNEGO の処理が前提。unjw に当該クライアント実装なし。	AD connection issue with digest-md5, ssl when channel binding and signing enable
 JDK-8335600	P4	java.nio	対応不要	添付 ExceptionBugTest.java は相手側が accept 直後に閉じ、遅延ありでは書込み開始の合図から 500 ms 後に割り込む。送信時点で自身のチャネルが開いていれば相手切断による IOException は妥当。socket.rs は自チャネル閉鎖と区別する。	"java.io.IOException: Broken pipe" thrown where ClosedChannelException expected
 JDK-8335132	P4	java.nio	該当経路なし	Windows 固有のパス、端末、レジストリ、または FreeBSD の拡張属性処理。ゲストは Unix 形式の WASI パスを使用する。	(fs) FileStore does not support DFS file share paths (win)
-JDK-8334574	P4	java.nio	要精査	添付 SocketChannelSend.java は両端で読書き専用の仮想スレッドを分ける。socket.rs は WOULD_BLOCK なら Tick と短時間の ThreadPark 後に再試行。送信停滞時の進行と datagram.rs の受信タイムアウト後の再試行を別々に確認する。	Socket operations never complete when run on a virtual thread
+JDK-8334574	P4	java.nio	該当経路なし	添付の仮想スレッドが使う SocketChannel は socket.rs で WOULD_BLOCK のたびに Tick と 100 µs の ThreadPark 後に再試行する。datagram.rs も受信待ちで Tick 後に再試行し、JDK の読書き通知の片方を失って無期限停止する仕組みを使わない。	Socket operations never complete when run on a virtual thread
 JDK-8334343	P4	java.net	該当経路なし	OpenJDK 内部の HTTP 接続管理、セレクタ、状態遷移やキャッシュを使用しない。独自のホスト通信処理に委譲する。	Data race on jdk.internal.net.http.Http1Exchange#state
 JDK-8334048	P4	java.util.jar	該当経路なし	旧 Pack200、ブートクラスパス、ネイティブ ZIP 読み込みや JVM のメモリマップ経路に依存。ゲストの ZIP 処理は別実装。	-Xbootclasspath can not read some ZIP64 zip files
 JDK-8331654	P4	java.io	対象外	入出力・ファイル・チャネル・アーカイブでの引数、戻り値、資源の寿命や仕様説明の明確化。	Revisit java.io.Console specification
@@ -348,7 +348,7 @@ JDK-8317329	P4	java.lang	対象外	計算結果・戻り値の不具合を伴わ
 JDK-8317130	P4	java.util	該当経路なし	runtime_data/date-format.zip の es-ES の 1 月略称は 11 用に ene.、25 用に ene。報告の大文字小文字を無視した 24ENE1982 で末尾のピリオドを要するデータは 25 にはない。	Failed to parse a date using  Locale("es", "ES")
 JDK-8316882	P4	java.nio	該当経路なし	zip/channel.rs は各エントリのストリームを個別に管理する。割り込みで閉じられる共用の Java FileChannel は使用しない。	(zipfs) ZipFileSystem closed by interrupt is unexpected
 JDK-8316332	P4	java.sql	該当経路なし	rowset/connection/writer.rs の bind は NULL を INTEGER 固定にせずメタデータの getColumnType で setNull する。	cachedrowset.updateNull("DateColumn") always gets error
-JDK-8315993	P4	java.net	修正候補	url_loader/resource_cursor.rs はマウント済み JAR の検索で getJarFile を呼ぶが archive_streams.rs の終了時に閉じる一覧には加えない。静的確認のみ。Windows 上の削除可否は未確認。	URLClassLoader.close() doesn't close cached JAR file when using getResource[s]
+JDK-8315993	P4	java.net	修正済み	両環境で確認。findResources と getResources の URL から読み、ストリームとローダーを閉じても、再接続で同じ開いた JarFile を取得できた。検索専用の JAR は検索後に閉じる。取得 URL の利用者が保持する JAR は共有し、利用者がなくなり GC 後に Linux で両経路とも 10 個中 0 個が残った。CoreLibraryArchiveProbe（Java 25）で確認。	URLClassLoader.close() doesn't close cached JAR file when using getResource[s]
 JDK-8314986	P4	java.lang.module	対象外	性能改善またはコード重複の解消。機能変更なし。	Module readability resolution is slow with large numbers of automatic modules
 JDK-8314931	P4	java.nio	該当経路なし	Windows 固有のパス、端末、レジストリ、または FreeBSD の拡張属性処理。ゲストは Unix 形式の WASI パスを使用する。	UserDefinedFileAttributeView::list() does not work on FreeBSD
 JDK-8314272	P4	java.util	対象外	診断メッセージ、翻訳、文書、試験範囲またはネイティブコード監査の改善。	Improve java.util.prefs.BackingStoreException: Couldn't get file lock.
@@ -359,7 +359,7 @@ JDK-8313434	P4	java.text	対象外	ロケール・書式・暦・照合の仕様
 JDK-8312424	P4	java.util	対象外	計算結果・戻り値の不具合を伴わない実行速度、割り当て量または起動時間の改善。	80% throughput decrease in Arrays.hashCode(Object[]) after JDK-8312164
 JDK-8312215	P4	java.net	該当経路なし	OpenJDK 内部の HTTP 接続管理、セレクタ、状態遷移やキャッシュを使用しない。独自のホスト通信処理に委譲する。	"Unable to establish loopback connection" when creating a HttpClient instance
 JDK-8311987	P4	java.util:i18n	対象外	JDK 8 の java.locale.providers=CLDR に切り替えた場合限定の解析失敗。unjw の対象版 25 では date_format.rs が版別の同梱表を使用する。	Date Parsing failing for pattern MM/dd/yyyy a h:mm z when Locale is set to CLDR in JDK 8
-JDK-8311905	P4	java.util	修正候補	bit_set/conversion.rs で末尾ゼロ除去後のワード数が 2^25 を超えても配列を生成する。全4入力経路で静的確認のみ。	BitSet.valueOf(...) allows bitsets to be created that behave incorrectly.
+JDK-8311905	P4	java.util	修正済み	両環境で 2^25+1 ワードの配列から負の length を取得。末尾ゼロを除いた実効長で検査し、上限を超える入力を拒否。BitSetCapacityProbe で Java 25 の 4 経路と上限内の最終ワードを確認。	BitSet.valueOf(...) allows bitsets to be created that behave incorrectly.
 JDK-8311303	P4	java.lang	該当経路なし	報告は HotSpot の -XX:+ShowHiddenFrames による InjectedInvoker の露出が条件。unjw の StackWalker はゲストフレームを使用する。	StackWalker.getCallerClass() can return false results if running with -XX:+ShowHiddenFrames
 JDK-8311069	P4	java.util	対象外	コレクション・配列・Scanner・Preferences の API 文書や利用条件を補う要望。	Clarify Arrays' equals and mismatch that take a reference type and comparator
 JDK-8310990	P4	java.rmi	対象外	RMI の仕様・文書、rmic、OpenJDK 試験環境の修正に関する報告。アプリケーションの実行動作に変更なし。	Missing @since tags in java.rmi
@@ -403,7 +403,7 @@ JDK-8297283	P4	java.util	対象外	診断メッセージ、翻訳、文書、試
 JDK-8296355	P4	java.net	該当経路なし	com.sun.net.httpserver または jwebserver が対象。unjw の Servlet 実装に当該 OpenJDK サーバーはない。	Lightweight HTTP Server Blends Requests Leading to Failures to Parse Headers
 JDK-8295797	P4	java.io	対象外	仕様や文書の見直し、試験、性能改善または機能追加の要望。	Reevaluate the need for synchronization in java.io classes
 JDK-8295702	P4	-	該当経路なし	OpenJDK のネイティブ処理または内部クラスの実装に固有。unjw では当該処理を使わない。	Signal.handle can't correctly restore all signal handlers on Posix systems
-JDK-8295392	P4	java.net	修正候補	archive/url.rs で jar URL を最初の !/ で分割するため、末尾が ! のディレクトリで誤分割し得る。同一原因で静的確認のみ。	jars in directories which end with '!' fail to load resource bundles
+JDK-8295392	P4	java.net	修正済み	両環境で確認。probe.jar の資源を dir!/probe.jar から読むと getResourceAsStream が null になった。マウント先から JAR URL を生成する際にパス中の !/ を %21/ とし、通常の項目とリソースバンドルを読み出せるようにした。CoreLibraryArchiveProbe（Java 25）で確認。	jars in directories which end with '!' fail to load resource bundles
 JDK-8294990	P4	java.net	対象外	ハンドラ不一致時の SecurityException を IllegalArgumentException に変える仕様変更の提案。	SecurityException thrown by URLStreamHandler::setURL in case of handler mismatch could be changed into IllegalArgumentException
 JDK-8294951	P4	java.net	対象外	OpenJDK 内部のリファクタリング・キャッシュ整理に関する報告。	Refactor IPAddressUtil
 JDK-8294568	P4	java.net	該当経路なし	com.sun.net.httpserver または jwebserver が対象。unjw の Servlet 実装に当該 OpenJDK サーバーはない。	jwebserver should reject requests for absolute URLs
@@ -412,7 +412,7 @@ JDK-8294213	P4	java.io:serialization	対象外	クラスロード・直列化 AP
 JDK-8292915	P4	java.nio	対象外	入出力・ファイル・チャネル・アーカイブでの引数、戻り値、資源の寿命や仕様説明の明確化。	(fs) FileSystems.newFileSystem(Path, Map) does not specify how providers should behave when file does not exist
 JDK-8292787	P4	java.net	該当経路なし	OpenJDK の libnet JNI ローカル参照または旧 Windows XP・Vista 専用ネットワーク実装に依存。unjw は Rust 側で列挙する。	net_util.c local refs not deleted/released then leaked on failures
 JDK-8291922	P4	java.lang.invoke	対象外	報告は 14 以降では起きないとされる publicLookup の変更の旧版へのバックポート依頼。対象版 25 での失敗条件は提示されていない。	publicLookup fails to find public static method in same class
-JDK-8291867	P4	java.lang	修正候補	references/cleaner.rs の InitAction は track 内で referent と cleaner の ReachabilityFence を呼んだ後に ACTION を設定する。登録後の初期化順が報告と一致。静的確認のみ。	Cleaner has reachabilityFence in wrong place
+JDK-8291867	P4	java.lang	該当経路なし	references/cleaner.rs の track は ACTION 代入前にフェンスを置くが、ホスト側の ReachabilityFence は空で、復帰後の put は局所変数の読出しと StructSet だけ。協調実行の Cleaner スレッドに切り替わって未初期化の ACTION を実行する箇所がない。処理中の回収は別件 JDK-8286742。	Cleaner has reachabilityFence in wrong place
 JDK-8291712	P4	java.util.jar	該当経路なし	zip/mount.rs の close はマウント時の KEY を使い、書き戻し前に所有プロバイダの Map から除去する。	ZipFileSystemProvider do not correctly clear its internal map on close
 JDK-8289819	P4	-	対象外	CRaC、提案仕様、プレビュー機能または Java 25 の対象範囲外。	[CRaC] Avoid two consecutive GCs before checkpointing
 JDK-8289428	P4	java.util.logging	対象外	MemoryHandler は未整形の LogRecord を転送する設計。出力用 Formatter は転送先の Handler が適用する。	MemoryHandler not using configured Formatter from properties
@@ -421,7 +421,7 @@ JDK-8287909	P4	java.lang.foreign	対象外	性能・メモリ消費の改善要�
 JDK-8287369	P4	java.util.regex	対象外	性能改善または不要な文字列生成の抑制。誤った照合結果なし。	slow regular expression evaluation with complex character classes
 JDK-8287168	P4	java.nio	該当経路なし	Linux は inotify を利用し専用の監視スレッドを作らない。他のホストの watch/polling.rs は Service の Drop で CLOSE を通知する。	(fs) WatchService leaves thread running if not closed
 JDK-8287038	P4	java.net	対象外	OpenJDK の通信試験・補助ライブラリ・診断コードに関する報告。アプリケーションの誤動作の裏付けなし。	SimpleHttpServer failures with BindExcpetion
-JDK-8286742	P4	java.lang	修正候補	references/cleaner.rs の run は clean の後に対象を使用せず、remove もリストから外して WeakClear 後に performCleanup を呼ぶ。処理終了まで Cleanable を強参照する保証がなく、GC が先に回収し得る。静的確認のみ。	Ensure Cleaner.Cleanable instance is not reclaimed until cleaning is complete
+JDK-8286742	P4	java.lang	再現せず	Cleaner の処理中に GC を 2 回要求し、Cleanable の弱参照を調べた。OpenJDK 25 では通常時と CleanerImpl.run・PhantomCleanable.clean のコンパイル指定時の両方で参照が残った。unjw のみ回収された。タイミング依存のため他の条件での発生は否定しない。	Ensure Cleaner.Cleanable instance is not reclaimed until cleaning is complete
 JDK-8286676	P4	java.net	該当経路なし	inet_address/resolver.rs は独自リゾルバの空配列を UnknownHostException に変換する。組込みの archive/http/inet_address.rs も件数 0 なら結果なしを返す。	InetAddress::getByName() missing checks on array
 JDK-8286288	P4	java.lang:reflect	対象外	定数の非推奨化・仕様記述・性能・例外メッセージ改善。Method と Constructor の同一ハッシュだけでは equals 契約違反にならない。	java.lang.reflect.Method and Constructor hashCode implementation ignores significant properties
 JDK-8286155	P4	java.lang	該当経路なし	unjw は協調スケジューラを使い、HotSpot のキャリア割当や OS スレッドの実行制御に依存しない。	Surprising to have a platform Thread in a group named "VirtualThreads"
@@ -447,11 +447,11 @@ JDK-8274692	P4	java.net	該当経路なし	getAllByName の通常の名前解決
 JDK-8273475	P4	java.net	対応不要	archive/url.rs の parse_authority は userInfo の逆斜線を保持する。Java 25 URL の検証範囲は実装依存であり、URI の厳格な検査を URL に一律適用する根拠がない。	URLStreamHandler class does nor enforce RFC 2396 rules on the userInfo part
 JDK-8273368	P4	java.util.concurrent	対象外	CancellationException に付けるスタックトレースの改善要望。キャンセル結果の誤りなし。	Misleading stack trace in CancellationException
 JDK-8272795	P4	java.util.regex	対象外	引用終了記号を省略したパターンを拒否する仕様変更。既存の末尾までの引用を壊す。	Trailing \\E may be omitted from a literal-text span in regex
-JDK-8272483	P4	java.nio	修正候補	channel/transfer.rs の caught は TOTAL が正なら IOException を受けて転送量を即座に返す。ClosedByInterruptException の判定よりも早く、途中の割り込みが失われる。静的確認のみ。	FileChannel.transferFrom() does not throw ClosedByInterruptException
+JDK-8272483	P4	java.nio	修正済み	両環境で確認。転送元が 1 バイト返した後に ClosedByInterruptException を送出すると、FileChannel.transferFrom は 1 を返した。部分転送後も割り込み例外を伝える。通常の入出力例外では転送量を返す。転送元から例外を投げる方法で検証した。CoreLibraryIoProbe（Java 25）で確認。	FileChannel.transferFrom() does not throw ClosedByInterruptException
 JDK-8272476	P4	java.nio	対象外	Windows でシステム全体の IPv6 は有効だが特定のネットワークインターフェースだけ IPv6 を無効化した事例。	(dc) DatagramChannel.setOption(IP_MULTICAST_IF) fails if IPv6 disabled on interface (win)
 JDK-8272437	P4	java.lang.module	該当経路なし	jdk.internal.module.ModulePath の mlib 作業ディレクトリや ZipFile.Source.Key の共有キャッシュを使わない。	ModulePath leaves behind mlib temp dirs for non default file systems
 JDK-8272436	P4	java.lang	該当経路なし	archive/process.rs の try_wait の失敗は IO となり、process/streams.rs の check_status が IllegalStateException に変換する。exitValue が IOException を漏らす処理はない。	java.lang.Process.exitValue() can throw IOException
-JDK-8272289	P4	java.time	要精査	1911-03-10 の Europe/Paris の表示は両環境とも 00:09:21 CET。歴史的略称 PMT の要求とロケールの表示名を区別する必要がある。	Incorrect historical timezone for Europe/Paris
+JDK-8272289	P4	java.time	対応不要	報告時刻の Europe/Paris は両環境で 00:09:21 CET。pattern.rs の z は地域 ID、ロケール、夏時間の別から表示名を選ぶ。歴史的な秒単位の時差は反映されており、表示名を OS の略称 PMT と一致させる保証はない。	Incorrect historical timezone for Europe/Paris
 JDK-8270549	P4	java.lang	該当経路なし	OpenJDK のネイティブ処理または内部クラスの実装に固有。unjw では当該処理を使わない。	Java_java_lang_ProcessEnvironment_environ is not thread safe
 JDK-8270244	P4	java.net	該当経路なし	OpenJDK の JNI 実装、ネイティブディスパッチャーやインキュベーター版 FFM の呼び出しに依存。unjw は当該コードを使わない。	Java_java_net_PlainSocketImpl_socketConnect assumes JVM_NanoTime does not clobber errno
 JDK-8268668	P4	java.util.jar	対応不要	zip_reader/inflating.rs は終端または展開完了を判定。InflaterInputStream.available の仕様どおり終端前の 1 は非ブロックで読めるバイト数の保証には使えない。	InflaterInputStream.available() violates contract of parent classes
@@ -483,12 +483,12 @@ JDK-8254653	P4	java.io	対象外	仕様や文書の見直し、試験、性能�
 JDK-8253612	P4	-	対象外	文書、内部コード整理、旧ツールまたは仕様変更の提案。	Replace <code>...</code> with  {@code ...} for core-libs
 JDK-8253451	P4	java.util	対象外	計算結果・戻り値の不具合を伴わない実行速度、割り当て量または起動時間の改善。	Performance regression in java.util.Scanner after 8236201
 JDK-8252976	P4	-	該当経路なし	SecurityManager の accessDeclaredMembers 拒否による例外。ゲストでは SecurityManager は無効。	JDK-8185582 causes SecurityException when accessDeclaredMembers is not given
-JDK-8252445	P4	java.net	修正候補	inet_address.rs の local_host が getByName の先頭結果を採用する。network/lookup.rs の apply_policy はアドレス種別と重複だけを検査するため、現在の端末にないアドレスも返し得る。静的確認のみ。	Local host address needs to filter unavailable addresses
+JDK-8252445	P4	java.net	対応不要	InetAddress.getLocalHost の仕様は OS のホスト名を取得して名前解決するところまで。DNS の結果を使用中の NIC に絞る保証はなく、選択方針の追加は見送る。数値ホスト名の解決を省略する JDK-8191991 は別途調査。	Local host address needs to filter unavailable addresses
 JDK-8252351	P4	java.util:collections	対象外	コレクションの契約・文例・用語の明確化。実装変更を必要とする具体的な誤動作なし。	Map.copyOf behavior is unspecified if given a map with duplicate keys
 JDK-8252216	P4	java.net	対応不要	URI の再構築の同一性保証は引用必須でない文字を符号化した入力を除く。userInfo のコロンは生で許されるので %3A が復号後に uri/construct.rs でコロンになるのは保証外。	URI copy copy constructor violates identity (userinfo with %3A)
 JDK-8251333	P4	java.util:collections	対応不要	Stream.concat が結合時に入力の spliterator のサイズを参照できるため、その後の入力集合変更の反映は保証されない。	Wrapped HashSet stream ignores adding elements to set.
 JDK-8250958	P4	java.util	該当経路なし	runtime_cli/archive/filesystem/preferences.rs はファイル保存。WindowsRegCreateKeyEx1 失敗時の WindowsPreferences のロガー再帰を通らない。	java.util.prefs: recursion error in the error report
-JDK-8250677	P4	java.lang.module	修正候補	両環境の Java 25 で 1+1 と 1-1、1+foo と 1-foo の compareTo が 0。src/java/module_descriptor/version.rs が最初の + もプレリリース区切りとして消費する。ハッシュも要確認。	ModuleDescriptor.Version parsing treats pre-release identically to build
+JDK-8250677	P4	java.lang.module	修正済み	両環境で 1+1 と 1-1 が同順位。Version::parse が + をビルド区切りとして扱うよう修正。ModuleVersionHashProbe で Java 11・17・21・25 の順序とハッシュを確認。	ModuleDescriptor.Version parsing treats pre-release identically to build
 JDK-8249187	P4	java.nio	対象外	Windows の長いパス用デバイス接頭辞を Files.copy で付ける処理に依存する。	java.nio.file.Files.copy does not handle long file path
 JDK-8248909	P4	javax.naming	対象外	SASL 機構の拡張、LDAP 試験用サーバーの置換または仕様の明確化。	InitialContext - and subclasses may throw undocumented runtime exceptions.
 JDK-8247441	P4	java.nio	該当経路なし	報告は内側の ZipFS で作成した Path の URI 往復が前提。zip/mount.rs は元のパスを UnixPath に限定するため内側のマウントを作れない。	(zipfs) Nested ZipFileSystems cause issues with URI parsing
@@ -515,7 +515,7 @@ JDK-8233313	P4	java.rmi	該当経路なし	COMPATIBILITY.md の RMI のとおり
 JDK-8233198	P4	java.nio	該当経路なし	socket/datagram.rs の receive は成功時に送信元を返し、未受信のタイムアウトは別の例外経路で扱う。受信長 0 だけでは非同期クローズと判定しない。	(dc) Async close of DatagramChannel incorrectly handles packets with zero bytes
 JDK-8232817	P4	java.net	該当経路なし	http/datagram_socket.rs は受信長に CAPACITY を使い受信後は LENGTH だけを更新する。	DatagramPacket.setLength restricts usable portion of the packet
 JDK-8230527	P4	java.lang	該当経路なし	協調実行、ThreadLocal、ClassValue の組込み処理には報告された優先度変換、閾値計算、bumpVersion がない。	ThreadLocal setThreshold can overflow int range
-JDK-8230365	P4	java.util.regex	修正候補	java/regex/parse.rs の制御文字エスケープは次の符号位置を無条件に 64 と XOR し、非制御文字にも一致し得る。静的確認のみ。許容構文を要確認。	Pattern for a control-char matches non-control characters
+JDK-8230365	P4	java.util.regex	対応不要	java/regex/parse.rs は制御文字エスケープを 64 との XOR で処理する。許容文字を狭める仕様案 JDK-8230675 は草案で、JBS でも既存パターンの挙動変更に懸念がある。一律拒否や大文字への変換は見送る。	Pattern for a control-char matches non-control characters
 JDK-8230298	P4	java.lang.module	対象外	仕様または文書の明確化。実行結果の不具合を示す報告なし。	ModuleFinder spec should specify how the set of packages in the module is determined
 JDK-8229041	P4	java.util	対象外	診断メッセージ、翻訳、文書、試験範囲またはネイティブコード監査の改善。	Improve diagnosability of native property setup code (pending JNI exceptions)
 JDK-8227702	P4	java.io:serialization	対象外	クラスロード・直列化 API の例外や契約の記述を明確化する報告。	ObjectStreamConstants.SUBCLASS_IMPLEMENTATION_PERMISSION should discuss more methods
@@ -523,7 +523,7 @@ JDK-8227150	P4	java.util.jar	該当経路なし	inflating.rs は end と CLOSED 
 JDK-8227020	P4	java.net	該当経路なし	組み込み URL ローダーには META-INF/INDEX.LIST の参照先を開いて保持するキャッシュがない。	Unclosed input streams in URL Class Loader for JARs with META-INF/INDEX.LIST
 JDK-8225647	P4	java.net	該当経路なし	http_tls.rs と http/cleartext.rs は共有する h2 の送信側が ready になるのを待つ。OpenJDK のストリーム数上限で即座に too many concurrent streams を送出する分岐は使わない。	HttpClient throws java.io.IOException: too many concurrent streams
 JDK-8225507	P4	java.nio	該当経路なし	zip_file/edit.rs の commit は一時ファイルへの書込み失敗で置換を中止し FS_IO を返す。zip/mount.rs の close が IOException に変換する。	(zipfs): No space left on device not thrown with ZipFileSystem
-JDK-8225158	P4	java.net	修正候補	findResources は resource_cursor.rs で開いたマウント先の JarFile をローダーに登録しない。利用側が結果のストリームを閉じてもキャッシュが残る。JDK-8315993 関連。静的確認のみ。	URLClassloader.close() doesnt close JAR if resources loaded with findResources()
+JDK-8225158	P4	java.net	修正済み	両環境で確認。findResources と getResources の URL から読み、ストリームとローダーを閉じても、再接続で同じ開いた JarFile を取得できた。検索専用の JAR は検索後に閉じる。取得 URL の利用者が保持する JAR は共有し、利用者がなくなり GC 後に Linux で両経路とも 10 個中 0 個が残った。CoreLibraryArchiveProbe（Java 25）で確認。	URLClassloader.close() doesnt close JAR if resources loaded with findResources()
 JDK-8225021	P4	java.util.regex	対象外	サポート追加、構文や仕様の変更、文書の改善を求める報告。	Treat ambiguous embedded flags as parse syntax errors
 JDK-8224605	P4	java.net	該当経路なし	proxy.rs の connect は local_address.rs から network::endpoints の候補一覧を使う。IPv6 リテラルはそのまま、localhost の IPv4 が接続拒否なら TcpStream::connect は次の候補も試す。IPv4 のみで処理を終える経路はない。	When using a proxy bound to the IPv6 loopback HttpURLConnection may try to connect to the IPv4 loopback
 JDK-8223939	P4	java.util:collections	対象外	コレクションの契約・文例・用語の明確化。実装変更を必要とする具体的な誤動作なし。	ListIterator#remove() API doc should explain effect on indices
@@ -532,20 +532,20 @@ JDK-8222941	P4	java.lang	該当経路なし	協調実行、ThreadLocal、ClassVa
 JDK-8222195	P4	java.nio	対象外	特定 OS、共有ドライブ、特殊なマウントや旧実行環境に依存する事例。通常のゲストファイル操作の対象から除外。	Files.isWritable() returns false for a UNC Path even when the file can be created and written to
 JDK-8221998	P4	javax.lang.model	対象外	コンパイラが提供する言語モデルまたはその API 仕様。unjw は javac のモデルを構築しない。	Spec and/or impl of AnnotationMirror should be updated
 JDK-8221893	P4	java.lang	該当経路なし	threads/shutdown.rs は登録時に終了済みスレッドを許すが、起動時に NEW 以外を飛ばして次に進む。他のフックまで中断する報告の経路がない。	ApplicationShutdownHook: Thread.isAlive() is not equivalent to not being startable
-JDK-8221657	P4	java.lang	修正候補	threads.rs の Daemon は生存中だけ例外とし、終了後も DAEMON を書き換える。静的確認のみ。終了済みの場合の扱いは仕様の確認が必要。	java.lang.Thread::setDaemon modifies the state of terminated threads
+JDK-8221657	P4	java.lang	対応不要	Java 25 の Thread.setDaemon は終了後の動作を明示的に未規定としている。threads.rs が終了後も DAEMON を書き換える挙動に対して新たな例外や無視の規則は導入しない。	java.lang.Thread::setDaemon modifies the state of terminated threads
 JDK-8221454	P4	java.util.concurrent	対象外	競合時の性能・初期化順の改善、リサイズ回数・反復処理の最適化に関する提案。	treeifyBin method will resize table size to 3 times bigger
-JDK-8221374	P4	java.lang.module	要精査	両環境で uses("p.var") を受理。builder.rs の valid_name は SourceVersion.isName とドットを検査。JBS コメントは制限付き識別子の拒否を提案しているが、旧バイナリの型名にも適用するかを確認する。	ModuleDescriptor.Builder should reject class names that are restricted identifiers
+JDK-8221374	P4	java.lang.module	修正済み	両環境で uses("p.var") を受理。型名末尾の制限識別子を Java 版別に拒否し、パッケージ名では許可。ModuleVersionHashProbe で Java 11・17・21・25 の uses、mainClass、provides を確認。	ModuleDescriptor.Builder should reject class names that are restricted identifiers
 JDK-8221339	P4	java.lang	該当経路なし	ホストのネイティブライブラリ読込み、HotSpot のクラス再定義や -Xmx 設定に依存。	REDO - System.loadLibrary cannot find library when path contains quoted entry
 JDK-8220742	P4	java.util.jar	対象外	JAR Class-Path のパーセント符号化の仕様明記が主題。java/binary_archive/class_path.rs では decode_escapes を適用する。	%-encoding in JAR file Class-Path attribute
 JDK-8219812	P4	java.lang.module	該当経路なし	language/layer/install.rs は各モジュール名で Function.apply を一度呼び LOADER に保存する。同じ結果をモジュール生成とパッケージ登録に使い、二度の呼出しで異なるローダーを採用しない。	ModuleLayer.defineModules should defend against functions that don't provide a consistent mapping of name to class loader
 JDK-8219409	P4	java.lang	対象外	文字列の比較規則・容量・引数名や Character の説明の改善。	Clarify capacity of StringBuffer/StringBuilder near Integer.MAX_VALUE
 JDK-8219069	P4	java.util.concurrent	対象外	競合時の性能・初期化順の改善、リサイズ回数・反復処理の最適化に関する提案。	ConcurrrentHashMap set views' removeAll() performance heuristic should be removed
 JDK-8217991	P4	java.net	対応不要	archive/http.rs は応答ヘッダー受信前の切断で再送可能な GET を一度再試行する。報告された GET は冪等であり再試行は意図した動作。	HttpClient sends the same request twice in some cases
-JDK-8216990	P4	java.lang	修正候補	archive/process.rs の DESTROY は終了確認なしで stdin を破棄し stdout と stderr を閉じる。SIGTERM 処理中の子が通信できない。静的確認のみ。既存動作の文書化で足りるか要確認。	(process) Process.destroy closes streams unconditionally
+JDK-8216990	P4	java.lang	修正済み	両環境で確認。子に destroy() を呼んで終了を待つと、標準出力と標準エラーがともに読めなかった。子の終了値は OpenJDK で 141、unjw で 42 だった。終了要求で出力パイプを閉じず、終了処理が書いたデータを保持する。Linux で TERM 処理後に再度終了を要求し、両ストリームを EOF まで確認した。CoreLibraryProcessProbe（Java 25）で確認。	(process) Process.destroy closes streams unconditionally
 JDK-8216520	P4	java.lang.invoke	対象外	MethodHandle・VarHandle・ラムダの命名または仕様の明確化。	Unspecified check of signature-polymorphic method's return type
 JDK-8216511	P4	java.lang.invoke	対象外	MethodHandle・VarHandle・ラムダの命名または仕様の明確化。	MethodHandle: Update description of signature-polymorphic descriptor
 JDK-8216416	P4	java.net	対象外	新規 API・サポート範囲拡大、内部整理、ログまたは仕様説明の改善要望。	SocketImpl flaws
-JDK-8216331	P4	java.io:serialization	修正候補	object_input/graph.rs はクラス記述子を保存した直後に resolve_name を呼ぶ。未知クラスは array_values.rs で即座に例外となり後続データが未消費で残る。2回目の読込みは未実行。静的確認のみ。	StreamCorruptedException when deserializaing 2nd instance of unknown class
+JDK-8216331	P4	java.io:serialization	対応不要	JBS の追記では Vector の elementData がない直列化データを拒否したものとされる。ObjectInputStream.readObject は例外後のストリーム状態を保証せず、同じストリームで次のオブジェクトを必ず読めるようにする根拠がない。	StreamCorruptedException when deserializaing 2nd instance of unknown class
 JDK-8215983	P4	java.util:collections	対象外	コレクションの契約・文例・用語の明確化。実装変更を必要とする具体的な誤動作なし。	List spec mentions nonexistent method that removes multiple elements at an arbitrary point
 JDK-8214516	P4	java.net	対象外	ネットワーク API の既定値・引数・例外・接続寿命・参照規格の文書修正。実装変更の根拠となる誤動作は示されていない。	 Specify that SOCKS is not supported by java.net.HttpClient
 JDK-8214423	P4	java.net	対応不要	URI.getQuery はデコード済みの値を返す。エスケープされた区切りを区別するために getRawQuery が提供されている。	URI.getQuery(): decoding all percent-encoded octets can prevent the returned string from being correctly interpreted
@@ -568,9 +568,9 @@ JDK-8206958	P4	java.util	対応不要	concurrent/timer.rs は PriorityQueue を�
 JDK-8206945	P4	java.util:collections	対象外	既定容量範囲内での遅延割当を先行割当に変える最適化要望。	ArrayList.ensureCapacity should expand the default capacity empty array
 JDK-8206888	P4	java.nio	対象外	特定 OS、共有ドライブ、特殊なマウントや旧実行環境に依存する事例。通常のゲストファイル操作の対象から除外。	When appending a byte to a file, 2GB of data are written
 JDK-8206092	P4	java.net	対応不要	Java 25 HttpCookie.domainMatches の規則ではホストからドメインを除いた部分にドットがあれば拒否する。cookie_value.rs の現行判定と一致し、.a.com を c.b.a.com に拡張しない。	HttpCookie.domainMatches() does not match to sub-sub-domain
-JDK-8205976	P4	java.net	修正候補	同じ URL の getResourceAsStream で2個のローダーが同じ JarFile を所有し得る。archive_streams.rs は他のローダーの参照を検査せず閉じる。JDK-8246714 関連。静的確認のみ。	Closing a URLClassLoader instance affect another URLClassLoader instance when getResourceAsStream() is being used
+JDK-8205976	P4	java.net	修正済み	両環境で確認。同じ JAR を 2 つのローダーで開き両方で 1 バイト読んだ後、一方を閉じると他方の次の読取りが ZipException になった。ローダーのストリームごとに専用の JAR を開き、別のローダーの読取りを継続できるようにした。CoreLibraryArchiveProbe（Java 25）で確認。	Closing a URLClassLoader instance affect another URLClassLoader instance when getResourceAsStream() is being used
 JDK-8204530	P4	java.net	対応不要	URLEncoder は HTML フォーム用の符号化であり、RFC 3986 の汎用 URI 符号化とは一致しない。	Operation of URLEncoder not congruent with RFC 3986 - URI Generic Syntax
-JDK-8203458	P4	java.util.regex	要精査	archive/regex/ascii.rs の高速化は最小反復 0 を対象外とする。報告の選択式は通常エンジンに入り、長文の探索完了時間と再試行回数の確認が残る。	java.util.regex.Matcher#find hung for ever while matching a regex in big string
+JDK-8203458	P4	java.util.regex	再現せず	報告の HUNG.* .* PHONE|PRICE.* で HUNG に「 ABC」を 100,849 回と「 AB」を続けた 403,403 文字を find(0)。乱数の代わりに空白を等間隔に配置。OpenJDK 25 は 14 秒で打切り、unjw は false で完了。	java.util.regex.Matcher#find hung for ever while matching a regex in big string
 JDK-8202785	P4	java.net	該当経路なし	OpenJDK の libnet JNI ローカル参照または旧 Windows XP・Vista 専用ネットワーク実装に依存。unjw は Rust 側で列挙する。	Incorrect check for initialised list in createNetworkInterfaceXP may cause incomplete data to be returned
 JDK-8202720	P4	-	対象外	実行環境・スレッド・参照・プロセスの仕様や版表記を明確化する報告。	(process) Clarify file handler behaviour
 JDK-8202687	P4	java.lang:class_loading	対象外	クラスロード・直列化 API の例外や契約の記述を明確化する報告。	Class::getResource and getResourceAsStream are unspecified when name is empty string
@@ -582,16 +582,16 @@ JDK-8195831	P4	javax.naming	該当経路なし	OpenJDK の LDAP 認証モジュ�
 JDK-8194952	P4	java.util.stream	対象外	例外・用語・引数名等の API 文書の改善。実装上の誤動作の報告ではない。	BaseStream.iterator() should specify ordering characteristics
 JDK-8194930	P4	java.lang:class_loading	該当経路なし	binary_archive/modules.rs は依存モジュールの JAR も通常の Unit として取り込み、read_entry が署名を検証する。link.rs の protection_domain は出所の Unit とエントリから署名者を取得し、モジュールパスを除外しない。	Signers ignored if signed JAR deployed on module path
 JDK-8194628	P4	java.time	修正済み	両環境の STRICT で桁数違反を受理。OpenJdkStrictRfcProbe は Java 8・11・17・21・25 で成功。	java.time.DateTimeFormatter - mismatch between documented and actual parsing behaviour
-JDK-8193496	P4	java.util:i18n	修正候補	archive/locale.rs では no_NO_NY より nn_NO が優先されるが、resource_bundle/load/loader.rs の exact_hit は要求名のキャッシュを先に返せる。両方のバンドルがあると再検索時に優先順を飛ばし得る。静的確認のみ。	ResourceBundle caching bug for Nynorsk
+JDK-8193496	P4	java.util:i18n	修正済み	両環境で確認。no_NO_NY の同じ資源を 2 回検索すると、初回は nn_NO、次回は no_NO_NY の異なる値を返した。旧形式のロケールでは完全一致のキャッシュを先取りせず、再検索でも nn_NO を優先する。CoreLibraryArchiveProbe（Java 25）で確認。	ResourceBundle caching bug for Nynorsk
 JDK-8192817	P4	javax.naming	該当経路なし	com.sun.jndi.dns によるリゾルバー設定読取や DNS 問い合わせが前提。ゲストに同プロバイダーなし。	DNSContext may replace several query types with ANY
-JDK-8191991	P4	java.net	修正候補	local_host が数値ホスト名を getByName に渡し、archive/http/inet_address.rs の ipv4 は 123 を単一成分の 0.0.0.123 として処理する。ホスト名の解決に進まない。静的確認のみ。	java.net.Socket cannot connect to java.net.InetAddress.getLocalHost() if hostname is a number
+JDK-8191991	P4	java.net	対応不要	JBS の追試で数値名 1234 を 0.0.4.210 に解決するのは OS の getaddrinfo に由来する。OpenJDK 25 の getLocalHost は getAllByName0 に名前を渡す。unjw の単一成分 IPv4 解釈を変更しても OS が同じ結果を返す場合があり、数字だけの名前を優先する独自規則は導入しない。	java.net.Socket cannot connect to java.net.InetAddress.getLocalHost() if hostname is a number
 JDK-8190545	P4	java.util:collections	対象外	コレクションの契約・文例・用語の明確化。実装変更を必要とする具体的な誤動作なし。	(coll spec) SortedSet/Map should clarify use of comparison methods instead of equals()
 JDK-8189250	P4	java.util	対象外	UnknownFormatFlagsException が到達不能との API 整理提案。実際に受理すべき入力が失敗する報告ではない。	Exception java.util.UnknownFormatFlagsException is never thrown
 JDK-8188099	P4	java.lang	該当経路なし	structured/output.rs は UTF-16 入力を実際に符号化したバイト列からゲスト配列を作る。旧 StringCoding の最大長見積りを int で計算する処理がない。	(str) NegativeArraySizeException in String.getBytes()
 JDK-8187776	P4	java.lang	対象外	特定 OS のコマンド解釈、コンソール環境または起動スクリプトに依存する報告。	Java tripping over environment variable name: "=C:"
 JDK-8186491	P4	java.nio	該当経路なし	Windows の Selector・FileChannel のネイティブ割り込み、ロックやイベント待機が前提。ゲストは当該プロバイダー不使用。	Selector.select() has being livelocked when interrupted (win)
 JDK-8185492	P4	java.io	対象外	特定 OS、共有ドライブ、特殊なマウントや旧実行環境に依存する事例。通常のゲストファイル操作の対象から除外。	file.list   file[*].length returns wrong length
-JDK-8185485	P4	java.util:i18n	修正候補	CLDR 47・48 の ug の午前略称は چ.ب だが、25 用 date-format.zip の ug と ug-CN は長い表記のみで time-names の上書きもなく、pattern.rs の Field::AmPm はその値を使う。ko の 오전 は CLDR 48 と一致。静的確認のみ。	Java can't return exact dayPeriod value on some locales.
+JDK-8185485	P4	java.util:i18n	修正候補	両環境で確認。ug の SimpleDateFormat("a") は CLDR 47・48 の午前略称 چ.ب ではなく長い表記 چۈشتىن بۇرۇن。SHORT の既定パターンは HH:mm で午前午後を表示しない。ko の 오전 は CLDR 48 と一致。	Java can't return exact dayPeriod value on some locales.
 JDK-8185484	P4	java.util:i18n	該当経路なし	date-format.zip の 25 用 sw-CD は独立形 1 月が略称 Jan、広い形式 Januari、es-US の午前は a.m.。いずれも報告された旧フォールバック値とは異なる。	Java fallback of DateFormat looks incorrect on some locales
 JDK-8185153	P4	java.net	該当経路なし	resource/url/jar.rs は索引済みまたはローカルの JAR のみを開く。リモート JAR の取得時に接続・読込みタイムアウトを委譲する経路がない。	sun.net.www.protocol.jar.JarURLConnection ignores timeouts
 JDK-8184284	P4	java.net	対象外	新規 API・サポート範囲拡大、内部整理、ログまたは仕様説明の改善要望。	Composability of HttpResponse BodyProcessors
@@ -606,7 +606,7 @@ JDK-8179213	P4	java.util	対象外	キャッシュ・最適化、試験や文書
 JDK-8179001	P4	java.util.jar	該当経路なし	OpenJDK のネイティブ Deflater・Inflater の解放と JVM の GC の連携に依存。ゲストは zip_reader/codec.rs の ID を通じてリソースを管理。	High system load when calling Deflater#end concurrently
 JDK-8178523	P4	java.lang	対象外	型情報保持、設定手段、許容タイムアウトの仕様変更を求める報告。	Generic type variable information for lambdas is not preserved at runtime.
 JDK-8178354	P4	java.nio	対象外	仕様や文書の見直し、試験、性能改善または機能追加の要望。	java/nio/channels/spi/SelectorProvider/inheritedChannel/run_tests.sh failed with timeout
-JDK-8178144	P4	java.util	要精査	regex/scanner.rs は入力が開いている間、行末未検出なら SCANNER_NEED_INPUT を返す。collections/scanner.rs は File の不正バイトで読取りを終了する。元 TSV の添付がないため、長い正常行の境界と不正バイト時の ioException を分けて検証する。	(scanner) java.util.Scanner.nextLine() fails to read the entire line after reading certain amounts of line.
+JDK-8178144	P4	java.util	再現せず	元 TSV は未添付。代替の UTF-8 TSV の 7,025 行目に 8,191 文字と é日😀 を置き、両環境で 7,029 行の長さと当該行の末尾を確認。不正バイトを入れた場合は File だけ途中終了し ioException に MalformedInputException が残る。	(scanner) java.util.Scanner.nextLine() fails to read the entire line after reading certain amounts of line.
 JDK-8177915	P4	java.lang	対象外	実行環境・スレッド・参照・プロセスの仕様や版表記を明確化する報告。	Clarify Reference.reachabilityFence use
 JDK-8177643	P4	java.lang:class_loading	対象外	添付 Test.java は JDK 8 のシステムローダーを URLClassLoader として addURL を反射呼出しする。Java 25 のシステムローダーではこの前提が成立しない。	Error in Java Classloader when having umlauts in path
 JDK-8177446	P4	java.time	対象外	yyyy の桁数を超える正の年には符号が必要。12-02-201234 を yyyy で 2012 として切り取る指定ではない。	DateTimeFormatter parsing error for dd-MM-yyyy format
@@ -616,8 +616,8 @@ JDK-8175206	P4	java.net	該当経路なし	http/authentication.rs は Basic 認�
 JDK-8174864	P4	java.lang.invoke	対象外	SerializedLambda の保存形式に追加のマーカーインターフェースとブリッジ情報を持たせる要望。既存の復元処理は捕捉元クラスの $deserializeLambda$ を利用する。	SerializedLambda does not preserve markers & bridges
 JDK-8174814	P4	java.io:serialization	該当経路なし	resource/serialization.rs の記述子キャッシュへの GlobalSet は初期化成功後に限られ、以前の OutOfMemoryError を記録しない。	ObjectStreamClass is "re-throw" the previous OutOfMemoryError even my system recovered.
 JDK-8173754	P4	java.util.jar	対応不要	Attributes は Map を実装。manifest/attributes.rs の equals はマップの相互比較を保ち、キーは String ではなく Attributes.Name。文字列用 API は getValue。	Check for instanceof Attributes is not done in the code
-JDK-8172817	P4	java.lang.invoke	修正候補	language/lambda_metafactory.rs が呼出元の Lookup で revealDirect を呼ぶ。公開クラス経由で取得した継承 static メソッドが info.rs の宣言クラスでの再検査で拒否され得る。JDK-8172815 と同じ判定を通る。静的確認のみ。	LambdaMetafactory should use the referenced class of static implMethods
-JDK-8172815	P4	java.lang.invoke	修正候補	language/method_handle/info.rs の revealDirect はメンバーの getDeclaringClass を reference_access の入力にする。公開サブクラスから非公開の親の static メソッドを取得した場合に元の参照型が失われ得る。静的確認のみ。	MethodHandles.Lookup.revealDirect performs access checking against wrong class
+JDK-8172817	P4	java.lang.invoke	修正候補	両環境で確認。JDK-8172815 と同じ直接ハンドルを Runnable に変換すると LambdaConversionException。language/lambda_metafactory.rs が呼出元の Lookup で revealDirect を呼ぶ。公開クラス経由で取得した継承 static メソッドが info.rs の宣言クラスでの再検査で拒否され得る。JDK-8172815 と同じ判定を通る。	LambdaMetafactory should use the referenced class of static implMethods
+JDK-8172815	P4	java.lang.invoke	修正候補	両環境で確認。非公開の親が宣言した public static メソッドを公開の子に対して findStatic し、invokeExact は成功したが revealDirect は IllegalArgumentException。language/method_handle/info.rs の revealDirect はメンバーの getDeclaringClass を reference_access の入力にする。公開サブクラスから非公開の親の static メソッドを取得した場合に元の参照型が失われ得る。	MethodHandles.Lookup.revealDirect performs access checking against wrong class
 JDK-8172750	P4	java.nio	該当経路なし	OpenJDK の EPollPort、EPollArrayWrapper、SocketDispatcher のネイティブ待機を使用しない。	(ch) All EventHandlerTasks in EPollPort / KQueuePort waiting on queue
 JDK-8172156	P4	java.util	対象外	キャッシュ・最適化、試験や文書の整理、API の追加・仕様変更の要望。	(array) Tune thresholds for vectorized mismatch in Arrays.equals()
 JDK-8171295	P4	java.io:serialization	対象外	Number::doubleValue の Long と Integer 用の復元先を選ぶのは javac が捕捉元に生成した $deserializeLambda$。serialization/lambda.rs は instantiatedMethodType を保持して委譲する。生成済みの分岐の書き換えは標準ライブラリ修正の範囲外。	Problem with deserialization several identical method references.
@@ -645,7 +645,7 @@ JDK-8161361	P4	javax.naming	該当経路なし	OpenJDK の LDAP 認証モジュ�
 JDK-8161253	P4	java.util.logging	該当経路なし	logging/jul には OpenJDK の readPrimordialConfiguration や LogManager$Cleaner の処理がない。	LogManager$Cleaner() can prevent logging in other shutdown hooks
 JDK-8161209	P4	java.lang.invoke	該当経路なし	OpenJDK の malloc 定数、CDS、LambdaFormEditor.Transform のキャッシュに依存。unjw のゲストに当該機構なし。	LambdaFormEditor.Transform cache does not clean up stale entries
 JDK-8160808	P4	java.util:i18n	対応不要	%d は指定または既定のロケールで数字を地域化する。アラビア語環境で ASCII の 1 以外になること自体は不具合ではない。	java.lang.String.format(String format, Object... args) doesn't return expected string when use format string %d in ar_SA locale
-JDK-8160037	P4	java.util.concurrent	修正候補	thread_pool/lifecycle.rs の shutdownNow は drainTo した未開始タスクをキャンセルしない。executor_bulk.rs の時間制限なしの invokeAll はその Future.get() を待ち続け得る。静的確認のみ。	ExecutorService::shutdownNow may block invokeAll indefinitely
+JDK-8160037	P4	java.util.concurrent	対応不要	JBS の評価では仕様どおり。shutdownNow は未開始タスクを呼出元へ返し、自動キャンセルを保証しない。呼出元で返された Future をキャンセルすれば invokeAll の待機を解除できる。	ExecutorService::shutdownNow may block invokeAll indefinitely
 JDK-8159946	P4	java.sql	対象外	1582 年の暦の切り替え前の Timestamp.valueOf と Instant.parse はユリウス暦と先発グレゴリオ暦を使用。報告は同一瞬間の往復ではなく異なる暦の文字列を比較。	java.sql.Timestamp from/to java.time.Instant conversion consistently off for datetimes in the far past
 JDK-8159070	P4	java.util.logging	対象外	仕様説明またはテスト範囲の改善。報告に動作不良の具体例なし。	Null pointer handling in java.util.logging.Logger is under tested and may not always conform to specification
 JDK-8158229	P4	javax.naming	該当経路なし	OpenJDK の LDAP 認証モジュールまたは LDAP 向け SASL・SPNEGO の処理が前提。unjw に当該クライアント実装なし。	automatic discovery of LDAP servers still fails with Digest-MD5 authentication
@@ -657,20 +657,20 @@ JDK-8152291	P4	java.util.stream	対象外	例外・用語・引数名等の API 
 JDK-8152267	P4	java.lang	該当経路なし	unjw は協調スケジューラを使い、HotSpot のキャリア割当や OS スレッドの実行制御に依存しない。	CPU-bound thread causes non-progress of main() thread, even with plenty of resources available
 JDK-8152085	P4	java.nio	該当経路なし	Windows の Selector・FileChannel のネイティブ割り込み、ロックやイベント待機が前提。ゲストは当該プロバイダー不使用。	(ch) RandomAccessFile.getChannel().lock() is uninterruptible (win)
 JDK-8151212	P4	java.rmi	該当経路なし	通常の外部レジストリ呼び出しは rmi.rs の timeout 内で交換。OpenJDK TCPChannel の無期限の接続再利用処理なし。	Flush in RMI TCPChannel createConnection can hang indefinitely
-JDK-8150808	P4	java.util:collections	修正候補	collections/tree_set.rs の add_all は同じ比較子の SortedSet の size を先に取得し、node.rs の build はその回数 next を呼ぶ。ConcurrentSkipListSet が縮小すると要素が不足する。静的確認のみ。	TreeSet fails to construct when passed a (safely) concurrently-modified collection
+JDK-8150808	P4	java.util:collections	修正済み	両環境で確認。ConcurrentSkipListSet の派生クラスでイテレーター取得直前に集合を空にすると、TreeSet の構築が NoSuchElementException で失敗した。ConcurrentSkipListSet は走査で得た要素を順に挿入する。イテレーター取得時に縮小・拡大の両方を模擬した。CoreLibraryTextProbe（Java 25）で確認。	TreeSet fails to construct when passed a (safely) concurrently-modified collection
 JDK-8150615	P4	java.net	該当経路なし	url_loader/resource_cursor.rs はマニフェストの依存先を探索するが、報告の前提である META-INF/INDEX.LIST による探索の打切りは行わない。	URLClassLoader.getResources only returns one match from multiple JAR files mentioned in an JAR index
 JDK-8149610	P4	java.lang	該当経路なし	references.rs の register_reference は OWNER_QUEUE を先に格納してからキューの登録情報と参照先をホストに渡す。参照先を先に公開して未設定のキューを参照する順序にならない。	(ref) Reference construction vs referent lifetime races
 JDK-8148331	P4	java.net	該当経路なし	http/proxy.rs はプロトコル別のプロパティを使用する。報告の java.net.useSystemProxies による Windows のシステム設定検索を実装していない。	Case dependency of ProxySelector when using system proxies
 JDK-8147580	P4	java.net	該当経路なし	archive/url.rs で # の前後を分けてから authority を取り出すためホストにフラグメントが混入しない。	java.net.URL parses fragment identifiers incorrectly when no path is present
-JDK-8147071	P4	java.net	修正候補	network/interfaces.rs の Unix 列挙で AF_INET または AF_INET6 のアドレスがない項目を登録前に除外する。アドレス未設定のケースのみ静的確認。IPv6 リンクローカルは別途確認。	java.net.NetworkInterface.getNetworkInterfaces ignores unconfigured interfaces.
-JDK-8145304	P4	java.util.concurrent	修正候補	thread_pool/delegated.rs は 21 以降で Cleaner にプール停止を登録するが、Forward は委譲先を取り出した後にラッパーの到達性を保証しない。一時オブジェクトの submit 中に早期終了し得る。静的確認のみ。	Executors.newSingleThreadExecutor().submit(runnable) throws RejectedExecutionException
-JDK-8144968	P4	java.rmi	修正候補	rmi/transfer.rs の suppress_traces は getCause のみを辿り、抑制例外にサーバー側フレームが残る。RmiValueProbe.java にも getSuppressed の観測箇所がある。静的確認のみ。	sun.rmi.server.suppressStackTraces doesn't suppress stack traces for suppressed exceptions
+JDK-8147071	P4	java.net	修正候補	Linux の OpenJDK 25 は NetworkInterface.c で SIOCGIFCONF と /proc/net/if_inet6、unjw は network/interfaces.rs で getifaddrs の AF_INET と AF_INET6 を使用。IP 未設定の機器は両方で列挙対象にならない。IPv6 リンクローカルだけの機器は別条件。手元の環境には IP 未設定の機器がなく静的確認のみ。	java.net.NetworkInterface.getNetworkInterfaces ignores unconfigured interfaces.
+JDK-8145304	P4	java.util.concurrent	対応不要	JBS 追試で OpenJDK 25 は元の投入拒否を再現せず。25.0.2 の newSingleThreadExecutor が返す AutoShutdownDelegatedExecutorService は submit の finally で reachabilityFence(this) を実行し、委譲中の早期回収を防止する。unjw の delegated.rs には同じ保護が見当たらないが、両環境で残る不具合の対象からは除外。	Executors.newSingleThreadExecutor().submit(runnable) throws RejectedExecutionException
+JDK-8144968	P4	java.rmi	修正候補	両環境で確認。sun.rmi.server.suppressStackTraces=true で RmiValueProbe の原因例外の checked フレームは 0 個、抑制例外は 1 個。rmi/transfer.rs の suppress_traces は原因しか辿らない。抑制例外を含む循環にも注意。	sun.rmi.server.suppressStackTraces doesn't suppress stack traces for suppressed exceptions
 JDK-8144710	P4	-	対象外	文書、内部コード整理、旧ツールまたは仕様変更の提案。	some new tidy warnings from java/util, java/lang
 JDK-8143987	P4	java.io:serialization	対応不要	直列化フックは Object 戻り値を持つクラス側の宣言を探索する。serialization/hooks.rs もこの条件を検査。インターフェース既定メソッド・共変戻り値への拡張は対象外。	Serialization methods such as readResolve() not found if defined as default
 JDK-8141450	P4	java.time	対象外	性能・メモリ消費の改善要望。結果の誤りなし。	Inline validation of LocalDate and LocalTime
 JDK-8139573	P4	java.util:i18n	該当経路なし	ResourceBundle の検索に OpenJDK 内部の NONEXISTENT_BUNDLE を使わない。	ResourceBundle.getBundle() can return NONEXISTENT_BUNDLE
-JDK-8137404	P4	java.nio	修正候補	path/attributes.rs は POSIX の通常の権限をマスクにして SET_MODE に渡す。filesystem/attributes.rs は既存の特殊ビットを合成せず上書きする。静的確認のみ。特殊ビットの保持要件を要確認。	java.nio.file.Files class removes setuid/setgid/sticky bits
-JDK-8137005	P4	java.util.logging	要精査	jul/formatter.rs の format_message は MessageFormat 呼び出しの Exception を捕捉し元のメッセージを返す。引数の toString 失敗を呼出側へ伝播すべきか、ログ出力への影響を含め判断する。	java.util.logging.Formatter#formatMessage() swallows Exceptions
+JDK-8137404	P4	java.nio	対応不要	OpenJDK 25 の PosixFileAttributeView の仕様は通常の 9 ビット以外を未定義としている。setPermissions で setuid・setgid・sticky を自動で維持する変更は権限に影響するため採用しない。	java.nio.file.Files class removes setuid/setgid/sticky bits
+JDK-8137005	P4	java.util.logging	対応不要	jul/formatter.rs は MessageFormat の Exception 時に元のメッセージを返し、Error は再送出する。JBS でも互換性上例外伝播を避け、ErrorManager を渡す案には API 変更が必要としている。ログ処理を中断する変更は見送る。	java.util.logging.Formatter#formatMessage() swallows Exceptions
 JDK-8136750	P4	java.lang.invoke	対象外	MethodHandle・VarHandle・ラムダの命名または仕様の明確化。	Visibility of variables captured by the LambdaMetafactory is unspecified
 JDK-8136673	P4	java.util	対象外	キャッシュ・最適化、試験や文書の整理、API の追加・仕様変更の要望。	(scanner) update modCount checking in Matcher and Scanner streams implementations
 JDK-8132693	P4	java.nio	該当経路なし	報告の停止箇所は NativeThreadSet.signalAndWait のシグナル送信と終了待ち。filesystem/path/channel.rs は所有者または WASI 記述子を閉じ、ネイティブスレッド集合の解放を待つ処理がない。	(fc) FileChannel close may block waiting for I/O operation that never completes
@@ -684,7 +684,7 @@ JDK-8079629	P4	java.time	対象外	例外・用語・引数名等の API 文書�
 JDK-8079624	P4	java.lang	該当経路なし	unjw は協調スケジューラを使い、HotSpot のキャリア割当や OS スレッドの実行制御に依存しない。	"for" operator with large computing capacity block another threads
 JDK-8076037	P4	java.time	対象外	新しい形式・型・API のサポートを求めるもの。	DateTimeFormatter.RFC_1123_DATE_TIME should support formatting Instant
 JDK-8075905	P4	java.time	対象外	新しい形式・型・API のサポートを求めるもの。	deprecate DateTimeFormatter.RFC_1123_DATE_TIME and introduce RFC_5322_DATE_TIME
-JDK-8074941	P4	java.nio	要精査	添付 TelnetServer.java は sendUrgentData の後に通常データを送る。datagrams/tcp/archive.rs の NIO 用 readiness は READ と WRITE のみで PRIORITY を要求しない。緊急データ後の通常読み込みが再通知されるか確認する。	(se) Selector.select does not read all bytes on Socket when DataMark is encountered
+JDK-8074941	P4	java.nio	該当経路なし	添付は macOS の DataMark 後の再通知失敗。tcp/archive.rs の READ は selector.rs から tcp.rs の subscribe で毎回受信済みバイトを確認し、空なら入力ストリームを購読し直す。JDK の Selector の緊急データ処理を通らない。macOS 実機は未検証。	(se) Selector.select does not read all bytes on Socket when DataMark is encountered
 JDK-8074820	P4	java.net	対象外	新規 API・サポート範囲拡大、内部整理、ログまたは仕様説明の改善要望。	Resolve disabled warnings for libnet
 JDK-8074108	P4	java.util	該当経路なし	OpenJDK のネイティブ Deflater・Inflater の解放と JVM の GC の連携に依存。ゲストは zip_reader/codec.rs の ID を通じてリソースを管理。	Garbage collector not aware of large allocations on jvm heap Deflator/Inflator
 JDK-8073940	P4	java.util.stream	対象外	例外・用語・引数名等の API 文書の改善。実装上の誤動作の報告ではない。	IntStream/LongStream/DoubleStream: sum() specifications must be expanded
@@ -695,7 +695,7 @@ JDK-8072064	P4	java.net	該当経路なし	sun.net の内部処理または com.
 JDK-8071541	P4	java.net	対象外	新規 API・サポート範囲拡大、内部整理、ログまたは仕様説明の改善要望。	sun.net.idn is dependent on files under sun.text.normalizer beyond the scope of the assumption.
 JDK-8069327	P4	java.nio	対象外	仕様や文書の見直し、試験、性能改善または機能追加の要望。	(fs) HTTP download (via Files.copy) uses more CPU compared to wget
 JDK-8068568	P4	java.net	該当経路なし	Windows 固有のパス、端末、レジストリ、または FreeBSD の拡張属性処理。ゲストは Unix 形式の WASI パスを使用する。	Socket Exception from bind to localhost if JVM installed on a share.
-JDK-8068370	P4	java.lang	要精査	process.rs の command.spawn は一度で、手元の Rust 標準ライブラリにも ETXTBSY 専用の再試行は見当たらない。別スレッドの fork が書込み用記述子を一時継承する条件が unjw の協調実行でも成立するかが残る。	(process) Executing recently modified file results in ETXTBSY
+JDK-8068370	P4	java.lang	該当経路なし	報告は並行して起動した別プロセスの fork が未閉鎖の書込み用記述子を継承する競合。通常の単一ゲストでは process.rs の launch から command.spawn が同期的に完了するまで別の Java スレッドは進まない。外部プロセスの競合は別。	(process) Executing recently modified file results in ETXTBSY
 JDK-8068253	P4	java.lang.invoke	対象外	新しいアクセスモード・文字列での型表現・参照クラス取得機能を求める API 追加。	MethodHandleInfo does not provide the referenced class
 JDK-8066972	P4	java.nio	該当経路なし	zip_file/directory.rs の ZipArchive::new は zip 9.10.1 の既定値 ArchiveOffset::Detect を使い、先頭の追加データを考慮して中央ディレクトリ位置を補正する。	The ZIP filesystem does not support arbitrary ZIP file prefixes
 JDK-8066267	P4	java.net	対象外	null 引数での URLPermission コンストラクタの例外を仕様に明記する要望。引数の受理を求めるものではない。	Unspecified NPE of the j.n.URLPermission constructors
@@ -704,14 +704,14 @@ JDK-8065540	P4	java.util.jar	対応不要	entry/times.rs は setExtra と読み�
 JDK-8062898	P4	java.lang	対応不要	標準出力と標準エラーの独立した出力先をまたぐ表示順は保証されない。	stderr and stdout do not respect the order in which they were called
 JDK-8062582	P4	java.lang:reflect	対象外	定数の非推奨化・仕様記述・性能・例外メッセージ改善。Method と Constructor の同一ハッシュだけでは equals 契約違反にならない。	Classfile format contains insufficent information for implementing parts of the reflection API
 JDK-8062173	P4	java.util:i18n	該当経路なし	archive/calendar.rs の resolve_wall は 2038 年も地域規則を参照し、Gap では変更前オフセットを用いる。EST5EDT の春の 02:30 は移行後の 03:30 に正規化される。	Can set GregorianCalendar to time that doesn't exist for 2038+ in EST5EDT
-JDK-8061734	P4	java.net	修正候補	resource_cursor.rs で getJarFile 後に getJarEntry が null なら次の探索へ進む。クラスが見つからない場合もマウント先のキャッシュが残り得る。静的確認のみ。	URLClassLoader does not release jar under specific conditions
+JDK-8061734	P4	java.net	再現せず	jar:file: URL の URLClassLoader で存在しないクラスを検索した後に閉じると、Linux の両環境で対象 10 ファイルの開いた記述子は 0 個。差替え後の資源も新しい内容だった。Windows のロックは未確認。	URLClassLoader does not release jar under specific conditions
 JDK-8058622	P4	java.util.regex	該当経路なし	量指定子の反復ごとに Java の再帰フレームが増える問題。unjw の regex/engine.rs は明示的な状態と反復ループで処理。	StackOverflowError in java.util.regex
 JDK-8058279	P4	java.net	該当経路なし	報告は java.net.useSystemProxies の自動選択と CONNECT の再試行が前提。unjw はシステムプロキシの自動選択を行わない。	sun.net.www.http.HttpClient.parseHTTPHeader should throw SSLHandshakeException
 JDK-8058220	P4	java.lang:reflect	対応不要	reflection/generic/plan/annotated.rs は Target::Receiver を getAnnotatedReceiverType で公開し、Parameter の型は Target::Parameter で処理する。外側インスタンス用の暗黙引数へレシーバ注釈を重複させない。	(reflect) no type annotations on a Parameter representing the annotated receiver
 JDK-8057898	P4	java.lang:reflect	該当経路なし	AnnotatedReceiverProbe がメソッド・内部クラスの受信側の型引数注釈を取得する。annotated.rs は Target::Receiver に型パスを適用する。	Annotations on receiver type's type arguments are lost
 JDK-8055219	P4	javax.lang.model	対象外	コンパイラが提供する言語モデルまたはその API 仕様。unjw は javac のモデルを構築しない。	Handling of non-standard inputs in javax.lang.model.util.Types
 JDK-8054644	P4	java.util	対象外	ロケール・書式・暦・照合の仕様説明または例外記載の改善。具体的な誤計算の報告ではない。	(fmt) "no localization" assertions in j.u.Formatter specification are unclear
-JDK-8052118	P4	java.net	修正候補	url_input.rs はストリーミング送信時の 401 を RETRY_ORIGIN にする。url_connection.rs の本文取得は retry == 0 を条件にしており getErrorStream でも本文を取得できない。静的確認のみ。	HttpURLConnection#getInputStream() disconnects when receiving 401
+JDK-8052118	P4	java.net	修正候補	両環境で確認。1 バイトの POST に対する 401 の本文 err は通常送信では取得できたが、固定長ストリーミング送信では HttpRetryException の後 getErrorStream() が null。url_input.rs はストリーミング送信時の 401 を RETRY_ORIGIN にする。url_connection.rs の本文取得は retry == 0 を条件にしており getErrorStream でも本文を取得できない。	HttpURLConnection#getInputStream() disconnects when receiving 401
 JDK-8051862	P4	java.lang	対象外	特定 OS のコマンド解釈、コンソール環境または起動スクリプトに依存する報告。	(process) ProcessBuilder does not handle comma as delimiter in command
 JDK-8051713	P4	java.net	対象外	接続再利用、性能、同期方法、仕様や文書の見直し。	URL constructor/equals/hashCode/sameFile/openConnection synchronization issues
 JDK-8051633	P4	java.rmi	該当経路なし	添付相当のコードはサーバー側で rebind 後にラムダを export し、別 JVM から lookup する。archive/rmi/server.rs は外部待受けを行わず、同一ランタイムのスタブ経由なら registry.rs の lookup が登録済みの値を unicast::substitute で置換する。	Method call on Rmi-bound Lambda executes in local JVM
@@ -745,12 +745,12 @@ JDK-8027360	P4	java.util	該当経路なし	Windows レジストリのエスケ�
 JDK-8025984	P4	java.nio	該当経路なし	HotSpot の直接メモリ上限設定やネイティブの unmap 用 Cleaner を使用しない。	(fc) Cleaner terminates VM if unmap fails (confusing error)
 JDK-8025883	P4	java.io	対応不要	print_stream/text.rs は符号化後に write(byte[],int,int) を呼ぶ。bytes.rs は配列書込みで autoFlush を行うので報告の追加 flush は配列書込みに由来する。	PrintStream "autoFlush" parameter violates its API contract
 JDK-8025251	P4	java.util.logging	該当経路なし	logging/jul には OpenJDK の readPrimordialConfiguration や LogManager$Cleaner の処理がない。	LogManager cleaner should use handler classloader during close
-JDK-8024931	P4	java.io:serialization	修正候補	object_input/graph.rs は SerializedLambda のハンドル登録後、ReadValues 内で捕捉先を復元し、その後で Resolve を実行する。循環参照が fields/apply.rs の型検査に先に届くと未置換のプロキシが関数型に代入できない。静的確認のみ。	Deserialization fails with cyclic object graph and serial proxy
+JDK-8024931	P4	java.io:serialization	対応不要	JBS の設計説明どおり、readResolve の完了前に循環参照から見えるのは置換前のプロキシ。復元済みの参照まで遡って差し替える保証はない。HashSet の復元時の問題とは分けて除外。	Deserialization fails with cyclic object graph and serial proxy
 JDK-8024284	P4	java.util.logging	対象外	OpenJDK 内部のコメント整理・ロガーの移行・初期化処理の統合。公開機能の不具合ではない。	Cleanup obsolete comments in logging.properties resource bundles
 JDK-8024267	P4	java.time	対象外	タイムゾーンデータの方針または OpenJDK 内部の変換特例の変更提案。具体的な誤結果の指定なし。	Stop using LMT for time-zones
 JDK-8022854	P4	java.lang	該当経路なし	archive/language.rs は再設定時に環境から設定を作り直し、起動時と同じ java/properties.rs の PROFILE_KEYS を用いる。sun.misc.Version.init の実装専用キーを追加しない。	System.setProperties(null) does not remove implementation properties
 JDK-8022805	P4	java.util.stream	対象外	性能・メモリ消費の改善要望。結果の誤りなし。	Stream.concat with an empty stream should be a no-op
-JDK-8022792	P4	java.net	修正候補	JDK-8239054 と同じキャッシュ済み JAR の保持が影響する。delete_on_exit.rs はマウント先への DELETE 前にキャッシュを解放せず、Windows で削除共有のないハンドルが残ると失敗を見過ごす。静的確認のみ。	Files tagged with deleteOnExit are not deleted when accessed with jar protocol
+JDK-8022792	P4	java.net	再現せず	Linux の両環境で JAR URL から読みキャッシュが保持された 10 ファイルを含む 40 ファイルが deleteOnExit で終了時に全て削除された。報告の Windows では未確認。	Files tagged with deleteOnExit are not deleted when accessed with jar protocol
 JDK-8022621	P4	javax.naming	該当経路なし	OpenJDK の LDAP 認証モジュールまたは LDAP 向け SASL・SPNEGO の処理が前提。unjw に当該クライアント実装なし。	LdapLoginModule ignores CommunicationException, returns  " Cannot find user [...] "
 JDK-8020751	P4	java.net	該当経路なし	com.sun.net.httpserver または jwebserver が対象。unjw の Servlet 実装に当該 OpenJDK サーバーはない。	httpserver memory leak after IOException on OutputStream
 JDK-8020290	P4	java.io:serialization	該当経路なし	添付 ResolveExceptionTest.java の Container3 が参照する Dummy が未解決なら graph/allocation.rs は ClassNotFoundException を送出する。gf.get が例外を隠して null を返す処理はない。未参照フィールドの扱いは別問題。	ObjectInputStream.GetFields swallows ClassNotFoundException
@@ -761,15 +761,15 @@ JDK-8015414	P4	java.util.jar	該当経路なし	旧 Pack200、ブートクラス
 JDK-8014835	P4	-	対象外	文書、内部コード整理、旧ツールまたは仕様変更の提案。	Shell scripts with questionable use of java or javac
 JDK-8014727	P4	java.io:serialization	該当経路なし	object_input/graph.rs は TC_OBJECT の記述子が null なら明示的に InvalidClassException を送出し、null を参照しない。	ObjectInputStream.readObject() throws undocumented NullPointerException
 JDK-8014468	P4	java.time	対象外	タイムゾーンデータの方針または OpenJDK 内部の変換特例の変更提案。具体的な誤結果の指定なし。	Need solution for the special handing in sun.util.calendar.ZoneInfoFile for tz Amman, Gaza and Hebron
-JDK-8013815	P4	java.io	修正候補	Java 25 の print(char) は write(int) と同様の書込みを規定するが、print_stream/text.rs は符号化後に配列版 write を呼び、bytes.rs が改行以外でも自動フラッシュする。JDK-5039442 と同じ経路。静的確認のみ。	PrintStream.print(char) has different autoflush behavior from PrintStream.write(int)
+JDK-8013815	P4	java.io	修正済み	両環境で確認。自動フラッシュを有効にした PrintStream で print('A') が 1 回フラッシュし、続く write(65) では回数が増えなかった。print(char) の符号化結果を 1 バイトずつ write(int) に渡す。通常文字と多バイト文字ではフラッシュせず、改行と明示的な配列書込みでは各 1 回フラッシュする。CoreLibraryTextProbe（Java 25）で確認。	PrintStream.print(char) has different autoflush behavior from PrintStream.write(int)
 JDK-8011258	P4	java.io	該当経路なし	documents.rs の StringReaderClose は reader_lock で input_reader::synchronize を適用する。報告の close における同期漏れがない。	StringReader not thread safe
 JDK-8009631	P4	java.sql	該当経路なし	sql/manager.rs の println は writer をローカル変数に保存し、同一参照の null 確認・出力・flush を行う。	NullPointerException in java.sql.DriverManager.println()
 JDK-8005547	P4	java.text	該当経路なし	break_iterator.rs は 21 以降で Grapheme を使用。grapheme-25.bin で例の U+0E19、U+0E49、U+0E33、a の分類は 0,4,8,0、隣接境界は 0,0,1。タイ語部分の途中で分割しない。	Incorrect Thai line breaking with BreakIterator.getCharacterInstance()
 JDK-8000436	P4	java.util.logging	対象外	LogRecord のバンドル名とバンドル本体は別の属性。名前からの自動読み込みは新しい動作。	LogRecord.setResourceBundleName() does not initialize the resource bundle field.
 JDK-7194869	P4	java.net	対象外	ネットワーク API の既定値・引数・例外・接続寿命・参照規格の文書修正。実装変更の根拠となる誤動作は示されていない。	java.net.URLConnection javadocs don't indicate what the default timeout is
 JDK-7189284	P4	java.lang:reflect	該当経路なし	proxy.rs の matching_methods は対象版 25 で公開インスタンスメソッドだけを扱う。Wasm でスタブを生成し、JBS コメントで原因とされた JVM の単一 <clinit> のコード長制限を受けない。	Proxy generation fails for interfaces with many static variables
-JDK-7183387	P4	java.nio	修正候補	zip/mount.rs の拡張子判定により独自拡張子の ZIP で元の ZipException が失われる。JDK-8377049 と同じ分岐。プロバイダ探索への影響を要確認。静的確認のみ。	(zipfs) Exception thrown by ZipFileSystemProvider when not a zip/JAR file does not contain detail
-JDK-7178900	P4	java.util:collections	修正候補	object_input/graph/platform/hash_maps.rs はキーと値を読むたびに insert_without_eviction でハッシュを確定する。循環参照で復元途中のキーを取得すると map/table.rs が未初期化状態の hashCode を保存し、復元後の検索でキーを失い得る。静的確認のみ。	Hashmaps deserializing with incorrect hashcodes because obj not yet deserialized
+JDK-7183387	P4	java.nio	修正済み	両環境で確認。ZIP プロバイダーを直接呼ぶと、破損した .zip は ZipException、同じ内容の .custom は原因なしの UnsupportedOperationException になった。jar: 指定時は拡張子によらず ZipException を維持する。プロバイダー直接呼出しと FileSystems 経由の両方を検証した。CoreLibraryZipFsProbe（Java 25）で確認。	(zipfs) Exception thrown by ZipFileSystemProvider when not a zip/JAR file does not contain detail
+JDK-7178900	P4	java.util:collections	修正候補	両環境で確認。キー自身が所有する HashMap を復元すると size は 1、同じキーの get は null。hash_maps.rs の insert_without_eviction が name の復元前に hashCode を計算する。	Hashmaps deserializing with incorrect hashcodes because obj not yet deserialized
 JDK-7172206	P4	java.io:serialization	該当経路なし	OpenJDK の readObject0 の finally で setBlockDataMode を呼ぶ際に例外を上書きする問題。unjw はこの Java 実装を使用しない。	ObjectInputStream can swallow exceptions
 JDK-7169268	P4	java.net	該当経路なし	SecurityManager による URL またはクラスロード時の権限検査が前提。ゲストは同機構を持たない。	security check inside URLClassLoader.loadClass() passes unexpectedly
 JDK-7160692	P4	java.util.jar	該当経路なし	旧 Pack200、ブートクラスパス、ネイティブ ZIP 読み込みや JVM のメモリマップ経路に依存。ゲストの ZIP 処理は別実装。	ZIP_Open_Generic should check for NULL
@@ -784,8 +784,8 @@ JDK-7072631	P4	java.net	対応不要	127.0.1.1 にだけ完全修飾名を登録
 JDK-7069190	P4	java.lang	対象外	型情報保持、設定手段、許容タイムアウトの仕様変更を求める報告。	user.home property should be configurable via the HOME variable
 JDK-7067623	P4	java.lang:reflect	対応不要	proxy.rs は実際のインターフェース宣言の名前と JVM 記述子を使用する。型引数で特殊化した宣言のない Sub に javac の具象実装相当の追加オーバーロードを生成する必要はない。	(proxy) java.lang.reflect.Proxy does not take into account generic signature attributes
 JDK-7065235	P4	java.util	対象外	報告本文には対象 API と入力がなく、参照先 JDK-7063702 も公開 JBS では取得できなかった。ロケール依存変換全般の変更をこの報告からは特定できない。	To interpret case-insensitive string locale independently
-JDK-7065230	P4	java.rmi	修正候補	報告本文に API 名はないが、rmi/log.rs の LogStream.parseLevel が引数なしの toUpperCase を使う。トルコ語で silent や bri の i が İ になり固定の英字と一致しない。静的確認のみ。	To interpret case-insensitive string locale independently
-JDK-7063932	P4	java.util.regex	要精査	regex/engine.rs は空一致の停滞を検出するが、繰返し中の捕捉を含む式は ascii.rs の対象外。報告の入れ子の反復で探索量が過大になるかを確認する。	java.util.regex.Matcher: Pattern can result in endless loop.
+JDK-7065230	P4	java.rmi	修正済み	両環境でトルコ語の既定ロケール時に silent と brief が −1。LogStream.parseLevel に Locale.ROOT を使用。CoreLibraryNamesProbe で Java 8・11・17・21・25 を確認。	To interpret case-insensitive string locale independently
+JDK-7063932	P4	java.util.regex	再現せず	報告の 219 文字の末尾 # の URL と入れ子の正規表現で matches を実行。OpenJDK 25 は 14 秒で打切り、unjw は false で完了。短縮入力でも同じ不一致結果。	java.util.regex.Matcher: Pattern can result in endless loop.
 JDK-7059532	P4	java.net	該当経路なし	cookies_legacy.rs は Java 21 以降はヘッダー値を反転せず cookie_manager.rs は列挙順に処理する。同じ応答で削除後に再設定した値が順序逆転で消えるのは旧設定。	CookieManager - some cookies are not stored in CookieJar
 JDK-7054403	P4	java.nio	対象外	仕様や文書の見直し、試験、性能改善または機能追加の要望。	(aio spec) IllegalStateException should be thrown if I/O operation attempted after timeout
 JDK-7054233	P4	java.util.logging	対象外	OpenJDK 内部のコメント整理・ロガーの移行・初期化処理の統合。公開機能の不具合ではない。	convert remaining uses of j.u.logging in jdk repo to PlatformLogger
@@ -828,7 +828,7 @@ JDK-6922151	P4	java.net	対象外	OpenJDK 内部のリファクタリング・�
 JDK-6912873	P4	java.net	該当経路なし	http/authentication.rs は Basic 認証を処理する。NTLM・SPNEGO・Digest の個別実装やキャッシュが前提の現象は該当しない。	Digest Authentication (RFC 2617) not working - missing abs_path (without query)
 JDK-6883354	P4	java.io	該当経路なし	archive/filesystem.rs の mkdirs は不足した親から再試行し、途中の abc/.. や def/.. が Exist なら stat_at でディレクトリを確認して続行する。末尾の既存ディレクトリとは区別する。	File.mkdirs() method doesn't behave well when given /../
 JDK-6878454	P4	java.util.logging	対象外	サポート追加、構文や仕様の変更、文書の改善を求める報告。	LogManager class loading inconsistent with Java EE best practices
-JDK-6877836	P4	java.util	修正候補	collections/scanner.rs の Search::Line は空行で END == BEGIN のときマッチャーを呼ばず null を返す。空行に一致する ^\s*$ も検索できない。skip は lookingAt を使い、改行も消費する \s と行末アンカーの扱いが別。静的確認のみ。	(scanner) Scanner#findInLine() / #skip() should be able to find/skip empty line
+JDK-6877836	P4	java.util	修正済み	両環境で確認。空行の先頭で Scanner.findInLine("^\\s*$") が null を返した。findInLine では行内の検索範囲をアンカーに使い、空行も検索する。改行を消費せず入力末尾は null に保つ。skip の正規表現の意味は変更していない。CoreLibraryTextProbe（Java 25）で確認。	(scanner) Scanner#findInLine() / #skip() should be able to find/skip empty line
 JDK-6871306	P4	java.io	該当経路なし	報告は Solaris のネイティブ I/O で割り込み状態が消える事例。print_stream/bytes.rs の flush はゲスト Thread の割り込みフラグを読み出して消去しない。	PrintStream.flush can consume thread interrupted status (sol)
 JDK-6863527	P4	java.net	対象外	新規 API・サポート範囲拡大、内部整理、ログまたは仕様説明の改善要望。	Description of PortUnreachableException should link to verbage in connect method
 JDK-6862162	P4	java.nio.charsets	該当経路なし	HotSpot 起動中のデフォルト文字コード初期化・キャッシュに依存。unjw のゲストには同じ VM 起動経路がない。	Wrong charset cached during VM start-up
@@ -842,7 +842,7 @@ JDK-6795536	P4	java.nio.charsets	該当経路なし	HotSpot 起動中のデフ�
 JDK-6795309	P4	java.util.jar	該当経路なし	旧 Pack200、ブートクラスパス、ネイティブ ZIP 読み込みや JVM のメモリマップ経路に依存。ゲストの ZIP 処理は別実装。	JVM crashes after ^C when .jar file updated while application is running
 JDK-6791811	P4	java.rmi	対応不要	archive/rmi/dgc.rs は所有者の解放通知を受けて更新を停止し clean を送る。ゲストの参照が回収される前に到達不能と仮定してリースを失効させる変更は不要。	Client does not call clean() for a dead remote object until GC occurs
 JDK-6790402	P4	java.nio.charsets	対象外	性能改善またはコード重複の解消。機能変更なし。	Speed-up FastCharsetProvider
-JDK-6786955	P4	java.nio.charsets	修正候補	third_party/encoding_rs/data/double-byte.tsv の x-PCK に EEF9 と FA54 が U+3052、FA5B が U+306E という報告と同じ明示マッピングがある。静的確認のみ。PCK 固有の期待値を要確認。	Sun's PCK converter returns unexpected result
+JDK-6786955	P4	java.nio.charsets	修正済み	両環境で確認。x-PCK で EEF9 FA54 FA5B が「げげの」に変換された。PCK の別名を JIS X 0208 の 2 区 44 点と 72 点に対応させ、¬¬∵ に復号する。正規の符号化と Windows-31J の復号は維持した。CoreLibraryPckProbe（Java 25）で確認。	Sun's PCK converter returns unexpected result
 JDK-6768626	P4	java.net	対応不要	ホスト名を解決できない場合の UnknownHostException は想定動作。報告のループバックへの自動フォールバックはホスト名解決の意味を変更する。	InetAddress.getLocalHost() on isolated machines = UnknowHostException
 JDK-6761481	P4	java.nio.charsets	対応不要	報告のテストは同じバイト列を異なる文字集合で復号し配列の一致を要求する。Charset.contains が表すのは符号化可能な文字の包含であり、同一バイト列への対応は不要。25 用表で ISO-8859-15 は ISO-8859-1 を包含しない。	Charset#contains() should be examined
 JDK-6760975	P4	javax.sql	該当経路なし	rowset/connection/writer.rs は INSERT 前に主キーの一部分で重複判定せず DB に全体の一意性判定を委ねる。RowSetCompositeKeyProbe.java と ISSUES_OpenJDK の既存調査も参照。	CachedRowSet failure on inserts
@@ -866,7 +866,7 @@ JDK-6640604	P4	java.util	対応不要	報告本文の inputfile.txt は START �
 JDK-6625629	P4	java.net	対象外	新規 API・サポート範囲拡大、内部整理、ログまたは仕様説明の改善要望。	Relations between 2-arg URL constructor and 4-arg constructor is non-obvious
 JDK-6614300	P4	java.io	対象外	入出力・ファイル・チャネル・アーカイブでの引数、戻り値、資源の寿命や仕様説明の明確化。	(spec) OutputStream.write methods have inconsistent specs for closed stream
 JDK-6610726	P4	java.text	対応不要	message_format/number.rs は丸め前の負の入力に対して負の接頭辞を適用。-0.004 の小数 2 桁表示で符号を残す設計であり、丸め後の符号の一律除去は行わない。	[Fmt-Nu] NumberFormat currency formatter results into -0.00
-JDK-6609703	P4	java.util	修正候補	date_format/formatter.rs は %tr の午前午後を常に時刻の後に置く。CLDR の hu の hms は前置で、unjw の hu-HU にも de. と du. がある。通貨は Java 25 の decimal-formats.tsv で既に金額の後に Ft を置く。静的確認のみ。	(fmt) Errors in Hungarian locale-specific formatting
+JDK-6609703	P4	java.util	修正候補	両環境で確認。hu-HU で LocalTime.of(16,55,59) の %tr は 04:55:59 DU. だった。date_format/formatter.rs は %tr の午前午後を常に時刻の後に置く。CLDR の hu の hms は前置で、unjw の hu-HU にも de. と du. がある。通貨は Java 25 の decimal-formats.tsv で既に金額の後に Ft を置く。	(fmt) Errors in Hungarian locale-specific formatting
 JDK-6609685	P4	java.text	対応不要	NumberFormat インスタンスの同期なしでの複数スレッド共有は契約外。	[Fmt-Nu] A multithread-safe issue: the method of "NumberFormat.parse(String source)".
 JDK-6609425	P4	java.util:i18n	対応不要	archive/calendar.rs は暦年と week_year を別々に計算。最初の週に 7 日必要な場合、2002 年 1 月 6 日の YEAR は 2002 のままで、週基準の年 2001 は getWeekYear で得る。	(cal) Calendar Weekly view select Jan 1 and changes year...
 JDK-6609295	P4	java.util:i18n	対象外	計算結果・戻り値の不具合を伴わない実行速度、割り当て量または起動時間の改善。	TimeZone.getTimeZone("GMT+0000") is 650 times slower
@@ -876,13 +876,13 @@ JDK-6603190	P4	java.text	該当経路なし	archive/collator/cursor.rs で NEXT 
 JDK-6587244	P4	javax.naming	該当経路なし	COMPATIBILITY.md の JNDI / LDAP のとおり組み込みの LDAP 通信プロバイダーなし。接続プール、再接続、独自ソケットファクトリーの管理は外部プロバイダー側。	LDAP connection pooling with custom socket factories not calling compare method
 JDK-6579726	P4	java.net	該当経路なし	datagrams/multicast/linux.rs は対応する Linux カーネルで multicast_all_v4 と multicast_all_v6 を無効化し、同一ポートの別グループ宛を受信しない。未対応カーネルは対象外。	Bind of Multicastsocket with Wildcard could cause incorrect behavior
 JDK-6578042	P4	java.lang	対応不要	system_properties.rs は remove 後に戻り値を String に checked_cast する。Properties の非文字列値は推奨されない使い方で、戻り値を別型に変更しない。	System.clearProperty() throws ClassCastException if property value isn't a String
-JDK-6576056	P4	java.util:collections	修正候補	set.rs の abstract_equals は size の一致後に片方向の containsAll だけを呼ぶ。要素を遅延生成する独自集合なら異なる件数がともに Integer.MAX_VALUE になり得る。map/views.rs の map_equals も entrySet の比較に委譲する。静的確認のみ。	(coll) AbstractSet/AbstractMap equals() method is asymmetric with large sets/maps
+JDK-6576056	P4	java.util:collections	修正済み	両環境で 2^31−1 と 2^31 要素の遅延生成する集合の equals が非対称。size が上限の場合は双方向の包含を検査。CoreLibrarySetProbe で Java 8・11・17・21・25 の集合とマップを確認。	(coll) AbstractSet/AbstractMap equals() method is asymmetric with large sets/maps
 JDK-6575877	P4	java.lang	該当経路なし	threads.rs は alive 判定から INTERRUPTED の設定まで中断しない。scheduler.rs の終了時クリアは TERMINATED 設定後かつ Java 11 以下に限られ、Java 25 では行わない。	(thread) Interrupt signal issued when thread is alive is lost
 JDK-6575403	P4	java.text	対象外	新規 API、内部整理・キャッシュ、jar ツールまたは仕様説明の修正。ランタイムの結果に対する具体的な修正根拠なし。	[Fmt-Da] Doc: Explanation for DateFormat.setLenient() is a bit confusing.
 JDK-6573092	P4	java.util	対応不要	java.util.Random の初期値と系列は互換性のため固定された計算手順。近接した種に対して最初の値の独立性は保証されていない。	(rand) The first number returned by Random is almost independent of the seed
 JDK-6572804	P4	java.util.jar	対応不要	zlib-rs の set_dictionary は呼ぶたびに Adler 値を累積。圧縮時に同じ辞書を二度追加し展開時に一回分だけ指定する例ではチェックサムが一致しない。	SetDictionary() method throws IllegalArgumentException when invoked twice with Deflater/Inflater
 JDK-6570714	P4	java.io	該当経路なし	報告は mkdirs の UnixFileSystem.canonicalize0 における長さ制限。filesystem.rs の mkdirs は create_directory_at で不足する親を順に作り canonicalize0 を呼ばない。	File.mkdirs() fails on longest legal path name
-JDK-6567121	P4	javax.sql	修正候補	rowset/connection/writer.rs は UPDATE と DELETE の WHERE に全列を列挙し、非 null の CLOB も = ? で比較する。conflict.rs の CLOB 除外は競合後の検索のみ。静的確認のみ。	acceptChanges method of the CachedRowSetImpl class handles Oracle CLOBs improperly
+JDK-6567121	P4	javax.sql	対応不要	報告のキー列未指定の SELECT では OpenJDK 25.0.2 の CachedRowSetWriter.buildKeyDesc が既に CLOB を候補から除外する。unjw の writer.rs で UPDATE・DELETE に全列を使う点は別途検討できるが、両環境に残る報告の対象からは除外。	acceptChanges method of the CachedRowSetImpl class handles Oracle CLOBs improperly
 JDK-6565079	P4	java.io	該当経路なし	Windows 固有のパス、端末、レジストリ、または FreeBSD の拡張属性処理。ゲストは Unix 形式の WASI パスを使用する。	File.mkdir{s}?() always returns true for a file name nul.txt (win)
 JDK-6559034	P4	java.nio.charsets	対象外	仕様や文書の見直し、試験、性能改善または機能追加の要望。	Inconsistencies in charset names
 JDK-6552811	P4	java.io	対応不要	Java 25 の checkError は未閉鎖時だけ flush する。print_stream/bytes.rs は close 後に OUT を null とし check_error が flush を省略する。明示的な閉鎖後の flush は別の操作。	PrintStream class implementation is inconsistent with its specification
@@ -910,12 +910,12 @@ JDK-6467096	P4	java.util	該当経路なし	unjw の Preferences リスナーは
 JDK-6464834	P4	java.io:serialization	該当経路なし	object_output/graph.rs は Map と NEXT_HANDLE で参照を管理する。OpenJDK の HandleTable が配列長を倍増して 1 を足す処理は使用しない。	ObjectOutputStream's internal array management limits maximum size
 JDK-6462869	P4	java.io	対象外	仕様や文書の見直し、試験、性能改善または機能追加の要望。	DataInputStream.read{Int,Short} should consider using readFully
 JDK-6462165	P4	java.lang	対象外	文書、内部コード整理、旧ツールまたは仕様変更の提案。	(process) Preach Process file handle hygiene
-JDK-6459435	P4	java.util.jar	修正候補	報告は同じ ZIP 内の小さなエントリを連続送信する。deflate.rs が次のエントリを unread で戻した後も再充填は BUFFER_SIZE を要求し、pushback.rs の read_range は残量があれば元のパイプも読む。次の送信が応答待ちだと停止し得る。静的確認のみ。	ZipInputStream locks when you are working with sockets
+JDK-6459435	P4	java.util.jar	修正済み	両環境で確認。小さな 2 項目分の圧縮データを渡した後、2 項目目の読取りで追加の入力を要求した。展開時に押し戻したデータがあればその範囲だけを補充し、次の送信を待たず両項目を読み切る。CoreLibraryArchiveProbe（Java 25）で確認。	ZipInputStream locks when you are working with sockets
 JDK-6457745	P4	java.io	該当経路なし	報告の PrintWriter と FileOutputStream の組合せでは writers/print.rs が下位の close を呼ぶ。buffered.rs と encoder.rs の close_target は flush の成否にかかわらず下位の close を試し OUT を解放する。	PrintWriter.close() on a large file leaks FD
-JDK-6455463	P4	java.net	修正候補	crypto/socket/options.rs は listener の既定で Windows にも set_reuseaddr(true) を設定する。Winsock では同じ利用者によるポートの再使用が可能で、socket.rs の bind と listen の成功だけでは排他を保証できない。静的確認のみ。	should not be able to rebind on an already used port
+JDK-6455463	P4	java.net	対応不要	JDK 25 の Windows 版 Net.c は isExclusiveBindAvailable が 1、Net.java は既定で排他バインドを選択し、NioSocketImpl は SO_REUSEADDR をエミュレートする。NET_WinBind は既定で SO_EXCLUSIVEADDRUSE を設定する。unjw の listener が set_reuseaddr(true) を使う点は別件。Windows での実行は未確認。	should not be able to rebind on an already used port
 JDK-6454497	P4	java.io	対象外	入出力・ファイル・チャネル・アーカイブでの引数、戻り値、資源の寿命や仕様説明の明確化。	(spec) Write.write(int) subclasses unclear regarding supplementary character support
 JDK-6454426	P4	java.net	該当経路なし	archive/url.rs の loader_root は Java 9 以降、既定ハンドラの jar:...!/ を明示的にアーカイブ自身として扱う。	URLClassLoader: URLs that ends with "jar!/" is not assumed to refer to a jar file
-JDK-6448699	P4	java.util.logging	要精査	jul/configuration.rs の instance は独自 Handler をシステムクラスローダーで検索。コンテキストローダー限定のクラスを設定で利用可能とする必要性を確認する。	LogManager does not load log handler correctly
+JDK-6448699	P4	java.util.logging	修正済み	両環境で確認。コンテキストローダーで読めるハンドラーを app.handlers に設定しても、ロガーのハンドラーは 0 個だった。システムローダーでハンドラーのクラスが見つからなかった場合のみコンテキストローダーでも検索する。設定に存在しないクラスが混じっても残りを登録する。CoreLibraryHandlerProbe（Java 25）で確認。	LogManager does not load log handler correctly
 JDK-6447659	P4	java.io:serialization	対象外	クラスロード・直列化 API の例外や契約の記述を明確化する報告。	spec should not suggest that custom writeObject method may skip invoking defaultWriteObject
 JDK-6445991	P4	java.net	該当経路なし	sun.net の内部処理または com.sun.net.httpserver 固有の報告。対象クラスの処理を使用しない。	HTTPParameters provided parameters are not used
 JDK-6443578	P4	java.util.jar	対応不要	JAR 固有の継続行規則に従い jar_manifest.rs の fold はバイト幅で折り返す。RFC 822 の空白位置に限定する変更は不要。	Continuation lines in JAR manifests do not follow RFC-822
@@ -933,7 +933,7 @@ JDK-6378244	P4	java.rmi	該当経路なし	rmi/dgc.rs の call は参照トー�
 JDK-6373620	P4	java.net	該当経路なし	connection/auth.rs が呼ぶのはアプリの Authenticator で、unjw に資格情報の対話入力を表示する処理はない。allowUserInteraction が偽でも非対話の認証まで止める理由はない。	HttpURLConnection ignores allowUserInteraction property
 JDK-6371682	P4	java.util.jar	該当経路なし	OpenJDK のネイティブ Deflater・Inflater の解放と JVM の GC の連携に依存。ゲストは zip_reader/codec.rs の ID を通じてリソースを管理。	Using Inflater with reset with multiple threads throws OutOfMemoryError
 JDK-6368018	P4	java.io	対象外	特定 OS、共有ドライブ、特殊なマウントや旧実行環境に依存する事例。通常のゲストファイル操作の対象から除外。	File.can{Execute,Read}(),set{Read,Execut}able() return incorrect result for the file on mapped drive
-JDK-6362318	P4	java.lang	修正候補	command.rs から呼ぶ既定の未捕捉例外表示は stack_trace/print.rs で出力前に文字列を連結する。その失敗を受ける threads.rs の dispatch_uncaught も連結を要し、再度のメモリ枯渇で診断を出せない可能性がある。静的確認のみ。	(thread) uncaught exception handler can be silenced by OutOfMemoryError
+JDK-6362318	P4	java.lang	再現せず	OpenJDK 25.0.2 のヒープを 24 MiB に制限し、配列確保を 64 KiB から 1 バイトまで縮小して繰り返した。終了値は 1 で、未捕捉例外処理中の OutOfMemoryError の診断が標準エラーに残った。元の完全な無出力を確認できず、unjw のメモリ枯渇試験は行わなかった。	(thread) uncaught exception handler can be silenced by OutOfMemoryError
 JDK-6359929	P4	java.rmi	該当経路なし	transfer.rs はローカルの引数 flush を書込例外処理に含める。外部呼出しも legacy.rs で応答の読込前に送信し、archive/rmi.rs の送信失敗は IO、復号失敗は DECODE に分ける。送信失敗が UnmarshalException になる経路なし。	marshalling exception can be wrapped in UnmarshalException instead of MarshalException
 JDK-6350692	P4	java.util	対応不要	Properties は文字列のキーと値を前提とし、Map として非文字列を入れた場合の getProperty と setProperty の契約は異なる。	(prop) .getProperty() and .setProperty() behaviour inconsistent.
 JDK-6350456	P4	java.net	対象外	ネットワーク API の既定値・引数・例外・接続寿命・参照規格の文書修正。実装変更の根拠となる誤動作は示されていない。	(doc) java.net.DatagramSocket: special meaning of port value 0
@@ -958,26 +958,26 @@ JDK-6252102	P4	java.io:serialization	対応不要	JBS コメントで議論さ�
 JDK-6246549	P4	java.io	対応不要	Java 25 の File.getCanonicalPath は存在しないパスも扱い、作成前後で結果が変わり得る。filesystem/real_path.rs の canonical は既存の親を解決して残りを連結する。リンク先の存在保証はない。	File.getCanonicalPath() does not detect broken symlinks
 JDK-6240058	P4	java.util.jar	対象外	入出力・ファイル・チャネル・アーカイブでの引数、戻り値、資源の寿命や仕様説明の明確化。	Update ZipInputStream javadocs to describe more about getNextEntry() method
 JDK-6239036	P4	java.lang:class_loading	対象外	不正クラスの診断改善、OptionalDataException の内部整理に関する提案。	(cl) classLoader must be able to provide better diagnostics when encountering a malformed JAR
-JDK-6235096	P4	java.util	修正候補	filesystem/preferences.rs は java.util.prefs.systemRoot 配下に .systemPrefs が未作成だと java.home に切り替える。明示した書込み可能な保存先が初回だけ無視され得る。静的確認のみ。	(prefs) Preferences.systemRoot is no longer created when it doesn't exist
+JDK-6235096	P4	java.util	修正済み	両環境で確認。書込み可能な空のシステム設定ディレクトリを指定したが、設定は java.home/.systemPrefs に保存された。明示された java.util.prefs.systemRoot 配下に初回から保存する。既定の保存先の選択は維持した。CoreLibraryPreferencesProbe（Java 25）で確認。	(prefs) Preferences.systemRoot is no longer created when it doesn't exist
 JDK-6223531	P4	java.io:serialization	対象外	クラスロード・直列化 API の例外や契約の記述を明確化する報告。	Specification for SerializablePermission is incomplete
 JDK-6220006	P4	java.net	該当経路なし	url/connection.rs は HttpUrlConnectionBody の結果が null なら即座に null を返す。非 null のときに限り IncomingStream を生成するので、報告の無条件ラップは起きない。	Fix for 5105410 introduced behaviour change
 JDK-6214419	P4	java.io	対象外	Windows 2000 の単一フォルダー内のファイル数上限に依存する。	FileOutputStream(File) throws FileNotFoundException on directory with more than 65535 files (win)
-JDK-6214322	P4	javax.sql	修正候補	cursor.rs は 22 行目の後に空の挿入行を置く。writer.rs は生成キーを要求せず commit 後にそのまま setOriginalRow する。DB で採番されても 23 行目の更新条件がキー IS NULL となり、更新件数 0 を競合と判定し得る。静的確認のみ。	In some casesCachedRowSetImpl.acceptChanges wrongly throw SyncProviderExceptions
+JDK-6214322	P4	javax.sql	該当経路なし	JBS の追試で原因は name 列の NOT NULL 違反で、元の SQLException が隠れ行番号を競合件数のように表示する問題。unjw の writer.rs は元の ERROR を SyncProviderException の原因欄（THROWABLE_CAUSE = 0）に保持し、行番号を件数として表示しない。自動採番の扱いは別件。	In some casesCachedRowSetImpl.acceptChanges wrongly throw SyncProviderExceptions
 JDK-6214173	P4	java.io	対象外	特定 OS、共有ドライブ、特殊なマウントや旧実行環境に依存する事例。通常のゲストファイル操作の対象から除外。	File.getCanonicalFile() doesn't fail for invalid UNC paths containg ".."
 JDK-6213245	P4	java.net	該当経路なし	sun.net の内部処理または com.sun.net.httpserver 固有の報告。対象クラスの処理を使用しない。	HttpURLConnection does not properly call endAuthRequest() in all cases.
 JDK-6209658	P4	java.nio	該当経路なし	Windows の Selector・FileChannel のネイティブ割り込み、ロックやイベント待機が前提。ゲストは当該プロバイダー不使用。	(fc) FileChannel.lock() does not wakeup when file asynchronously closed (win)
-JDK-6208166	P4	java.io:serialization	修正候補	object_input/graph/platform/hash_sets.rs が循環参照先を直ちに挿入する。所有者の文字列フィールドが未設定のまま利用側の hashCode が呼ばれ得る。JDK-8201131 関連。静的確認のみ。	Deserialization fails with cyclic object graph using HashSet
+JDK-6208166	P4	java.io:serialization	修正候補	両環境で確認。自身を含む HashSet を持つオブジェクトを復元すると、文字列を参照する hashCode を持つ例で NullPointerException。object_input/graph/platform/hash_sets.rs が循環参照先を直ちに挿入する。所有者の文字列フィールドが未設定のまま利用側の hashCode が呼ばれ得る。JDK-8201131 関連。	Deserialization fails with cyclic object graph using HashSet
 JDK-6202442	P4	java.text	対象外	新規 API、内部整理・キャッシュ、jar ツールまたは仕様説明の修正。ランタイムの結果に対する具体的な修正根拠なし。	[AC] Undefined behaviour of AttributedCharacterIterator methods getRunLimit, getRunStart
 JDK-6202130	P4	java.util.jar	該当経路なし	archive_runtime/jar_manifest.rs の fold は版属性を含む名前と値を decode_utf16 と encode_utf8 で変換してから出力。多バイト文字を下位バイトに切り詰めない。	java.util.jar.Attributes.writeMain() can't handle multi-byte chars
 JDK-6201170	P4	java.nio.charsets	対象外	仕様または文書の明確化。実行結果の不具合を示す報告なし。	(cs spec) Clarify definition of charset "historical name"
-JDK-6200646	P4	javax.sql	修正候補	rowset/connection.rs の execute は引数で渡された接続でも setTransactionIsolation と commit を呼び、分離レベルを元に戻さない。管理された接続で呼出元の設定や未確定処理に影響し得る。静的確認のみ。	JDBC RowSets : Use of setAutoCommit & setTransactionIsolation
+JDK-6200646	P4	javax.sql	修正済み	両環境で確認。呼出元が渡した接続に対し、CachedRowSet.execute が UPDATE の準備前に setTransactionIsolation(2) を呼び、文を閉じた後に commit() した。分離レベル設定と自動的なコミットを自身で開いた接続に限定した。自動コミット無効の模擬接続で UPDATE の実行と文だけの解放を確認した。CoreLibraryRowSetProbe（Java 25）で確認。	JDBC RowSets : Use of setAutoCommit & setTransactionIsolation
 JDK-6191665	P4	javax.annotation.processing	対象外	javac のアノテーション処理。unjw のアーカイブ変換はプロセッサを実行しない。	JSR 269 could throw IllegalStateException for use of declarations from prior rounds
 JDK-6189465	P4	java.util.jar	対象外	新規 API、内部整理・キャッシュ、jar ツールまたは仕様説明の修正。ランタイムの結果に対する具体的な修正根拠なし。	More error detail when encountering problems reading Zip files.
 JDK-6184334	P4	java.nio.charsets	対象外	性能改善またはコード重複の解消。機能変更なし。	Massive duplication of code in contains(Charset) methods in UTF-* Charsets
 JDK-6178997	P4	java.util:i18n	対象外	ロケール・書式・暦・照合の仕様説明または例外記載の改善。具体的な誤計算の報告ではない。	(cal) Doc: it's not explicitly documented java.util.Calendar serialization are thread-unsafe
 JDK-5109452	P4	javax.naming	該当経路なし	OpenJDK 内部の LDAP 列挙・スキーマ・URL・紹介制御処理が必要。unjw の LDAP 名・属性 API には該当処理なし。	Cease sending ManageDsaIT control when application wishes to ignore referrals
 JDK-5105554	P4	java.util.jar	対象外	破損 ZIP・JAR のエラーメッセージ改善。破損を見落とす不具合ではない。	RFE: More specific error message when a jar or zip is corrupt
-JDK-5101298	P4	java.lang	修正候補	archive/process.rs の destroy は Pipe::close で未読データを消し、その後の read は IO を返す。JDK-8216990 と同じ経路。静的確認のみ。	(process) "IOException: Stream closed" if more data sent after Process.destroy
+JDK-5101298	P4	java.lang	修正済み	両環境で確認。子に destroy() を呼んで終了を待つと、標準出力と標準エラーがともに読めなかった。子の終了値は OpenJDK で 141、unjw で 42 だった。終了要求で出力パイプを閉じず、終了処理が書いたデータを保持する。Linux で TERM 処理後に再度終了を要求し、両ストリームを EOF まで確認した。CoreLibraryProcessProbe（Java 25）で確認。	(process) "IOException: Stream closed" if more data sent after Process.destroy
 JDK-5097859	P4	java.util	該当経路なし	Windows 固有のパス、端末、レジストリ、または FreeBSD の拡張属性処理。ゲストは Unix 形式の WASI パスを使用する。	(prefs) WindowsPreferences warning messages when no admin privileges (w2k)
 JDK-5097226	P4	java.lang	対象外	診断メッセージ、翻訳、文書、試験範囲またはネイティブコード監査の改善。	Audit use of OS strings in native code for decoding errors
 JDK-5082983	P4	javax.sql	該当経路なし	報告の SQL Server 2000 ドライバは手動コミット中の接続複製に失敗する。connection.rs は読込み後に結果セットと文を閉じ、writer.rs は UPDATE/DELETE の文を閉じた後にだけ競合の再照会を行う。旧ドライバ単体の挙動は未検証。	Cachedrowset synchronization problems with sqlserver
@@ -989,9 +989,9 @@ JDK-5060040	P4	java.net	該当経路なし	AppletClassLoader の URL 生成処�
 JDK-5056878	P4	java.util	対象外	キャッシュ・最適化、試験や文書の整理、API の追加・仕様変更の要望。	(fmt) no spec for illegal format specifier; fixed text not allowed
 JDK-5055420	P4	java.lang:reflect	対象外	定数の非推奨化・仕様記述・性能・例外メッセージ改善。Method と Constructor の同一ハッシュだけでは equals 契約違反にならない。	(reflect spec) Class.newInstance() @throws InstantiationException requires clarification
 JDK-5055099	P4	java.lang	該当経路なし	references.rs は参照先を毎回ホストの WeakGet で取得する。通常フィールドの読込みをループ外に移動する HotSpot の最適化に依存しない。	(ref) Memory model issues for weak references
-JDK-5049959	P4	java.util	修正候補	structured/property_xml/preferences.rs の attribute は U+0003 を数値参照として書き出すが、read_map で使う fastxml 0.13.0 の check_attr_value は XML で禁止された文字参照を拒否する。静的確認のみ。	(prefs) Preferences get unusable by storing string values with ctrl chars
+JDK-5049959	P4	java.util	修正済み	両環境で確認。設定値に U+0003 を含めると、別プロセスで同時に保存した正常値も読めなかった。制御文字を含む内部マップを XML 1.1 で保存し、旧形式の数値参照も復元する。別プロセスで通常値、制御文字、文字参照に似た文字列を再読込みした。CoreLibraryPreferencesProbe（Java 25）で確認。	(prefs) Preferences get unusable by storing string values with ctrl chars
 JDK-5047688	P4	java.nio	該当経路なし	HotSpot の直接メモリ上限設定やネイティブの unmap 用 Cleaner を使用しない。	(bf) Ridiculous direct-memory limits not handled correctly
-JDK-5039442	P4	java.io	修正候補	print_stream/bytes.rs の単一バイト版は改行だけで自動フラッシュするが、text.rs の print(char) が使う配列版は通常の ASCII 文字でもフラッシュする。JDK-8013815 と同じ経路。静的確認のみ。	PrintStream.print(char) flushes more than write(char) contrary to spec
+JDK-5039442	P4	java.io	修正済み	両環境で確認。自動フラッシュを有効にした PrintStream で print('A') が 1 回フラッシュし、続く write(65) では回数が増えなかった。print(char) の符号化結果を 1 バイトずつ write(int) に渡す。通常文字と多バイト文字ではフラッシュせず、改行と明示的な配列書込みでは各 1 回フラッシュする。CoreLibraryTextProbe（Java 25）で確認。	PrintStream.print(char) flushes more than write(char) contrary to spec
 JDK-5029353	P4	java.io	対象外	Windows 2000 のドライブごとのルート隠し属性に関する事例。ゲストの Unix パスにドライブ文字はない。	File.isHidden() produces unexpected results for return values of File.rootFiles()
 JDK-5025339	P4	java.util	該当経路なし	報告は旧 Resin 再起動後に FileSystemPreferences.syncWorld が NPE を起こすもの。filesystem/preferences.rs の同期はホスト側の処理であり、prefs.xml の解析失敗は ErrorCode::Io として処理する。旧 JDK の同期タスクを起動しない。	(prefs) BackingStoreException caused by NPE when calling Preferences.get
 JDK-5017026	P4	java.net	該当経路なし	報告は findResource(null) と findResources(null) が HTTP の場合だけ IllegalArgumentException となるもの。resource_cursor.rs が探索ルートを選ぶ前に nonnull(NAME_LOCAL) で検査する。	URLClassLoader throws unexpected IllegalArgumentException
@@ -1003,8 +1003,8 @@ JDK-4992386	P4	java.lang	対象外	実行環境・スレッド・参照・プロ
 JDK-4986236	P4	java.sql	対象外	JDBC の仕様・API 文書・版表記の明確化。個別の実行時不具合の報告なし。	PreparedStatement.setTimestamp(..., Calendar) doc needs clarification
 JDK-4973988	P4	java.text	対象外	TIFF または JTable を使用するデスクトップ側の事例。基本ライブラリ単独での再現は未確認。	[Fmt-Nu] Incorrect displaying Float or Double value in JTable
 JDK-4965344	P4	java.util	対象外	サポート追加、構文や仕様の変更、文書の改善を求める報告。	(fmt) Minor updates to existing spec/implementation of format feature
-JDK-4964454	P4	java.util.logging	修正候補	jul/handler/extended.rs で書き込み例外を reportError へ渡す際、InterruptedIOException で解除された割り込みフラグを復元する分岐がない。静的確認のみ。	StreamHandler swallows thread interrupts
-JDK-4957674	P4	java.io:serialization	修正候補	object_input/graph/platform/hash_maps.rs は readObject の直後に insert_without_eviction する。循環参照先の STORE でハッシュ値が変化した場合の再配置がない。静的確認のみ。	Hash entries placed into wrong buckets during deserialization
+JDK-4964454	P4	java.util.logging	修正済み	両環境で確認。出力先が割り込み状態を解除して InterruptedIOException を投げると、StreamHandler.flush() 後に割り込みが消えていた。エラー通知に加えて割り込み状態を復元する。SocketTimeoutException では割り込み状態を変更しない。CoreLibraryIoProbe（Java 25）で確認。	StreamHandler swallows thread interrupts
+JDK-4957674	P4	java.io:serialization	修正候補	両環境で確認。復元前後でキーの hashCode が 0 から 1 に変わり、復元後に size が 1 でも get が null。JDK-7178900 と同じ試験。object_input/graph/platform/hash_maps.rs は readObject の直後に insert_without_eviction する。循環参照先の STORE でハッシュ値が変化した場合の再配置がない。	Hash entries placed into wrong buckets during deserialization
 JDK-4953947	P4	java.rmi	対象外	RMI の仕様・文書、rmic、OpenJDK 試験環境の修正に関する報告。アプリケーションの実行動作に変更なし。	(spec) RMIFailureHandler spec is incorrect
 JDK-4949827	P4	java.text	対象外	新規 API、内部整理・キャッシュ、jar ツールまたは仕様説明の修正。ランタイムの結果に対する具体的な修正根拠なし。	[Fmt] Format.formatObject(String, ParsePosition) leading whitespace ambiguity
 JDK-4943291	P4	java.text	対象外	サポート追加、構文や仕様の変更、文書の改善を求める報告。	[Col] Doc: CollationElementIterator.setOffset() throws undocumented exception
@@ -1059,11 +1059,11 @@ JDK-4671804	P4	java.rmi	対象外	RMI の仕様・文書、rmic、OpenJDK 試験
 JDK-4644094	P4	java.rmi	対象外	RMI の仕様・文書、rmic、OpenJDK 試験環境の修正に関する報告。アプリケーションの実行動作に変更なし。	(spec) Naming: unspecified behavior for empty names
 JDK-4641504	P4	java.rmi	対応不要	archive/uri.rs の rmi_name は URI として解析しパスを復号。名前の空白は %20 として表現でき、未エスケープ空白を許す旧構文への変更は不要。	REGRESSION: Space disallowed in URL passed to Naming.lookup()
 JDK-4633870	P4	java.sql	対象外	JDBC の仕様・API 文書・版表記の明確化。個別の実行時不具合の報告なし。	Timezone related details has to be explicitely mentioned in Jdbc spec.
-JDK-4629315	P4	java.util.logging	要精査	handler/destinations.rs の追記は既存の XML 終端を残して開き、extended.rs は出力ごとにヘッダーを生成。複数文書の扱いと既存ログを安全に追記できる条件を確認する。	Appending of XML Logfiles doesn't merge new records
+JDK-4629315	P4	java.util.logging	修正候補	両環境で確認。同じファイルに FileHandler の追記モードで 2 回ログを書き、各回閉じると XML 宣言が位置 0 と 319 にあった。FileHandler の追記先が既存の XML ログでも destinations.rs が終端を残し、extended.rs が再びヘッダーと終端を書く。複数の XML 文書となり単一文書として読めない。標準 XMLFormatter の完結したログに限って対応可否を判断する。	Appending of XML Logfiles doesn't merge new records
 JDK-4625532	P4	java.io	対象外	特定 OS、共有ドライブ、特殊なマウントや旧実行環境に依存する事例。通常のゲストファイル操作の対象から除外。	ready() in BufferedReader results inconsistent between signed and unsigned jar
 JDK-4619777	P4	java.nio.charsets	対象外	仕様や文書の見直し、試験、性能改善または機能追加の要望。	(cs) Charset providers are not looked up via the context class loader
 JDK-4614552	P4	java.lang	対象外	特定 OS のコマンド解釈、コンソール環境または起動スクリプトに依存する報告。	(process) Command prompt does not kill java process (w2k, wnt)
-JDK-4523159	P4	java.net	修正候補	archive/url.rs で jar URL を最初の !/ で分割するため、末尾が ! のディレクトリで誤分割し得る。同一原因で静的確認のみ。	getResourceAsStream on jars in path with "!"
+JDK-4523159	P4	java.net	修正済み	両環境で確認。probe.jar の資源を dir!/probe.jar から読むと getResourceAsStream が null になった。マウント先から JAR URL を生成する際にパス中の !/ を %21/ とし、通常の項目とリソースバンドルを読み出せるようにした。CoreLibraryArchiveProbe（Java 25）で確認。	getResourceAsStream on jars in path with "!"
 JDK-4517644	P4	java.lang:reflect	対象外	定数の非推奨化・仕様記述・性能・例外メッセージ改善。Method と Constructor の同一ハッシュだけでは equals 契約違反にならない。	Core reflection setter type conversion spec bugs
 JDK-4509834	P4	java.io	該当経路なし	print_stream/bytes.rs は CLOSING で再入を防ぎ、閉じる対象は OUT のみ。サブクラス自身の close を再呼出ししない。	PrintStream.close repeatedly invoked
 JDK-4506427	P4	java.util:collections	対象外	コレクションの契約・文例・用語の明確化。実装変更を必要とする具体的な誤動作なし。	(coll spec) List.subList doc IndexOutOfBoundsException vs. IllegalArgumentException
@@ -1096,7 +1096,7 @@ JDK-4312282	P4	java.text	対象外	新規 API、内部整理・キャッシュ�
 JDK-4296917	P4	java.lang	該当経路なし	OpenJDK のネイティブ処理または内部クラスの実装に固有。unjw では当該処理を使わない。	portability : VM assumes jlong is a scalar type
 JDK-4291372	P4	java.io	該当経路なし	documents/pipe.rs の receive は CONNECTED が偽なら書込み前に例外となる。writer.rs の connect は接続済みなら拒否し、INPUT 初期化後に CONNECTED を立てるため、報告の受信中の再接続で位置がリセットされない。	PipedOutputStream.connect(PipedInputStream) contains race condition
 JDK-4290712	P4	java.lang	対象外	ホストの実 UID と実効 UID のどちらを user.name に使用するかの方針変更。	JVM property user.name should reflect effective user instead of real user
-JDK-4283544	P4	java.lang:reflect	要精査	link.rs の reflect_access は公開サブクラス経由でも member.owner の可視性で拒否する。報告と同じ拒否条件だが、Field や Method が取得元の型を保持しない契約でアクセスを許可できるか確認する。	Field and Method cannot check accessibility against referenced class
+JDK-4283544	P4	java.lang:reflect	対応不要	reflect_access は Field や Method が保持する宣言クラスを検査する。公開サブクラス経由でも取得したメンバーに参照元の型は残らず、静的メンバーでは受信者もない。宣言クラスの検査を外してアクセスを広げる変更は見送る。	Field and Method cannot check accessibility against referenced class
 JDK-4270867	P4	java.text	対象外	text/message.rs の choice は選択したパターンと現在のロケールから新しい MessageFormat を生成。外側の任意の formats 配列まで内側へ継承する仕様の追加要望。	[Fmt-Me] MessageFormat recursion problem
 JDK-4227284	P4	java.text	対象外	サポート追加、構文や仕様の変更、文書の改善を求める報告。	[Fmt-Da] [Doc] Inconsistent results when parsing Strings with SimpleDateFormat
 JDK-4212324	P4	java.net	対象外	Solaris 2.5 と 2.6 の個別アドレスへのバインド時のブロードキャスト配信に依存する。	Packets sent to broadcast address not received on servers bound to specific addr
@@ -1127,7 +1127,7 @@ JDK-8187488	P5	java.lang	対象外	文書、内部コード整理、旧ツール
 JDK-8181754	P5	java.util:collections	対象外	コレクションの契約・文例・用語の明確化。実装変更を必要とする具体的な誤動作なし。	Collections.emptyNavigableSet/Map do not specify the comparator
 JDK-8158748	P5	java.nio	対象外	計算結果・戻り値の不具合を伴わない実行速度、割り当て量または起動時間の改善。	Speedup creation of nio.zipfs.ZipPath + performance regression from JDK-8061777
 JDK-8150505	P5	java.util:i18n	該当経路なし	runtime_cli/timezone.rs の platform_id は最初のリンクから名前を取得できなければ fs::read でリンク先まで辿って TZif を既知のゾーンデータと照合する。	Timezone incorrectly identified if /etc/locatime link leads to another link.
-JDK-8146872	P5	java.sql	修正候補	sql/manager/drivers.rs の enumerate は snapshot 後に visible で Class.forName(..., true, loader) を実行する。別ローダーの初期化で登録されたドライバは次回まで列挙されない。静的確認のみ。	java.sql.DriverManager can return invalid result with multiple classloader usage
+JDK-8146872	P5	java.sql	再現せず	同じ JDBC ドライバー JAR を別々の URLClassLoader で読み、ローダー内のクラスから getDrivers を呼んだ。OpenJDK は最初のローダーで 1 個、次のローダーで 0 個から 1 個に変化した。unjw は 0、0、0 個で報告の変化を再現せず。最初から列挙されない差異は別途確認が必要。	java.sql.DriverManager can return invalid result with multiple classloader usage
 JDK-8143020	P5	java.util:collections	対象外	コレクションの契約・文例・用語の明確化。実装変更を必要とする具体的な誤動作なし。	no-arg ArrayList constructor specification has confusing wording about capacity
 JDK-8081639	P5	java.nio	対象外	仕様や文書の見直し、試験、性能改善または機能追加の要望。	(ch spec) Channels.newInputStream result may not work as expected with non-blocking channels
 JDK-8079883	P5	-	対象外	文書、内部コード整理、旧ツールまたは仕様変更の提案。	Dubious key computation in ConstantPool.sortKey
@@ -1141,7 +1141,7 @@ JDK-6908009	P5	java.lang	対象外	実行環境・スレッド・参照・プロ
 JDK-6904207	P5	java.rmi	対象外	プリミティブ型の復元に関する性能改善。機能上の誤動作なし。	Unmarshalling primitive classes is extremely costly
 JDK-6594730	P5	java.util	対象外	キャッシュ・最適化、試験や文書の整理、API の追加・仕様変更の要望。	UUID.getVersion() is only meaningful for Leach-Salz variant
 JDK-6463351	P5	java.io	該当経路なし	旧 SecurityManager によるコンソール権限検査を行わない。	Reading from Console requires permissions
-JDK-6368019	P5	java.util	要精査	報告の回避策 FileInputStream は collections/scanner.rs で置換復号、File は CharsetDecoder の読取り例外を FAILURE に格納する。辞書の添付がないため JDK-8178144 と同じ境界試験で有効な文字の途中停止を切り分ける。	(scanner) java.util.Scanner stops reading input when built from java.io.File
+JDK-6368019	P5	java.util	再現せず	元辞書の代わりに 7,029 行の UTF-8 ファイルを使用。両環境で File と FileInputStream は正常な全行を読めた。不正バイト 0xFF の場合だけ前者は例外を記録して終了し後者は置換して継続。JDK-8178144 と共通の試験。	(scanner) java.util.Scanner stops reading input when built from java.io.File
 JDK-6201175	P5	java.text	対象外	新規 API、内部整理・キャッシュ、jar ツールまたは仕様説明の修正。ランタイムの結果に対する具体的な修正根拠なし。	[AC] Undefined properties for AttributedCharacterIterator.Attribute (and subcasses) fields
 JDK-6200820	P5	java.text	対象外	ロケール・書式・暦・照合の仕様説明または例外記載の改善。具体的な誤計算の報告ではない。	[AC] Unclear assertion in AttributedCharacterIterator.Attribute
 JDK-5054828	P5	java.rmi	該当経路なし	OpenJDK の TCPEndpoint、RuntimeUtil のスケジューラ、アクティベーション、Web Start またはサーバー側 DGC が前提。該当実装なし。	miscellaneous bugs in processing of "strong" clean calls

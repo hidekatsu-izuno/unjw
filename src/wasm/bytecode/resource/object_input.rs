@@ -32,6 +32,7 @@ pub(in crate::wasm::bytecode) const FIELDS: &[ValType] = &[
     ValType::I64,
     ValType::I32,
     PAYLOAD,
+    PAYLOAD, // incomplete object frames (graph::pending)
 ];
 pub(super) const FILTER: u32 = 7;
 const FILTER_SET: u32 = 8;

@@ -519,22 +519,26 @@ pub(super) fn access<R: Read + Seek>(
         c.push(W::LocalGet(RESULT));
         l.type_test(invalid, c);
         c.push(W::If(BlockType::Empty));
-        for suffix in [".zip", ".jar"] {
-            c.extend([
-                W::LocalGet(SOURCE_PATH),
-                W::Call(virtual_call(PATH, "toString", STRING, l)?),
-                W::Call(concat::word(suffix, l)),
-                W::Call(virtual_call(
-                    Builtin::String,
-                    "endsWith",
-                    "(Ljava/lang/String;)Z",
-                    l,
-                )?),
-            ]);
+        // Only Path lookup needs a signal to try other providers.
+        // A jar: URI explicitly requests this provider even for a custom suffix.
+        if !uri {
+            for suffix in [".zip", ".jar"] {
+                c.extend([
+                    W::LocalGet(SOURCE_PATH),
+                    W::Call(virtual_call(PATH, "toString", STRING, l)?),
+                    W::Call(concat::word(suffix, l)),
+                    W::Call(virtual_call(
+                        Builtin::String,
+                        "endsWith",
+                        "(Ljava/lang/String;)Z",
+                        l,
+                    )?),
+                ]);
+            }
+            c.extend([W::I32Or, W::I32Eqz, W::If(BlockType::Empty)]);
+            throw(Builtin::UnsupportedOperationException, l, c);
+            c.push(W::End);
         }
-        c.extend([W::I32Or, W::I32Eqz, W::If(BlockType::Empty)]);
-        throw(Builtin::UnsupportedOperationException, l, c);
-        c.push(W::End);
         if l.classes.target_release() == 8 {
             exceptions::throw_new_with_message(
                 l.exception(Builtin::ZipReader(zip_reader::Class::ZipError)),

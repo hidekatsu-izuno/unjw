@@ -8,7 +8,7 @@ use crate::wasm::bytecode::{
     instant::static_call,
 };
 use W::{Call, LocalGet as Get, LocalSet as Set, LocalTee as Tee};
-use wasm_encoder::BlockType;
+use wasm_encoder::{BlockType, HeapType, RefType};
 const E: BlockType = BlockType::Empty;
 const MANAGER: Builtin = Builtin::Logging(Class::LogManager);
 const HANDLER: Builtin = Builtin::Logging(Class::Handler);
@@ -123,6 +123,12 @@ fn instance<R: Read + Seek>(
             .iter()
             .any(|kind| l.classes.may_supply_spi(kind.name()))
     {
+        // Retry only a missing handler class. Initialization and
+        // constructor errors must not cause a second instantiation.
+        if expected == HANDLER {
+            c.extend([W::Block(BlockType::Result(PAYLOAD)), W::Block(BlockType::Result(PAYLOAD))]);
+            exceptions::open_catch(c);
+        }
         c.extend([
             Get(slot),
             W::I32Const(1),
@@ -134,6 +140,29 @@ fn instance<R: Read + Seek>(
                 l,
             )?),
             Call(l.for_name_lookup()),
+        ]);
+        if expected == HANDLER {
+            c.push(W::Br(3));
+            exceptions::close_catch(c);
+            let missing = l.exception(Builtin::ClassNotFoundException);
+            c.extend([
+                W::BrOnCast {
+                    relative_depth: 0,
+                    from_ref_type: RefType::EQREF,
+                    to_ref_type: RefType { nullable: false, heap_type: HeapType::Concrete(missing) },
+                },
+                W::Throw(exceptions::TAG),
+                W::End,
+                W::Drop,
+                Get(slot),
+                W::I32Const(1),
+                Call(l.current_thread()),
+                Call(virtual_call(Builtin::Thread, "getContextClassLoader", "()Ljava/lang/ClassLoader;", l)?),
+                Call(l.for_name_lookup()),
+                W::End,
+            ]);
+        }
+        c.extend([
             Call(virtual_call(
                 Builtin::Class,
                 "newInstance",

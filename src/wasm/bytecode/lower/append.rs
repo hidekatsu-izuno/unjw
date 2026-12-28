@@ -19,6 +19,7 @@ pub(super) struct Scratch {
 }
 
 pub(super) fn inline<R: Read + Seek>(
+    offset: usize,
     method: &MethodRef,
     function: u32,
     hint: Option<Hint>,
@@ -88,13 +89,34 @@ pub(super) fn inline<R: Read + Seek>(
     // An immediately preceding literal load already produced the exact
     // reference. Keep the identity guard for values arriving via locals.
     let direct = matches!((&literal, code.last()), (Some((id, _)), Some(W::Call(f))) if id == f);
-    let argument = if string_arg { arg } else { number };
+    // The literal accessor may intern on first use. Keep that call at ldc,
+    // even on a null receiver. Later iterations need the reference only
+    // for the fallback (growth or a different receiver layout).
+    let argument = if direct
+        && let Some((id, _)) = &literal
+        && locals.back_edges.iter().any(|range| range.contains(&offset))
+    {
+        let slot = locals.index(Location::AppendLiteral(*id), Value::Ref(link.runtime_string()));
+        *code.last_mut().unwrap() = W::LocalGet(slot);
+        code.extend([
+            W::RefIsNull,
+            W::If(BlockType::Empty),
+            W::Call(*id),
+            W::LocalSet(slot),
+            W::End,
+        ]);
+        trace_optimization("loop-append-literal");
+        slot
+    } else {
+        let argument = if string_arg { arg } else { number };
+        code.push(W::LocalSet(argument));
+        argument
+    };
     let get = |field_index| W::StructGet {
         struct_type_index: class,
         field_index,
     };
     code.extend([
-        W::LocalSet(argument),
         W::LocalSet(receiver),
         W::Block(BlockType::Result(super::super::exceptions::PAYLOAD)),
         W::Block(BlockType::Empty),

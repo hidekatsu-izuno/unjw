@@ -5,7 +5,7 @@
 **CLI の標準計測では、11 種中 10 種で unjw の定常中央値が OpenJDK 25 を下回った。** 唯一遅かった `sha256` は 8.273 ms で、OpenJDK より 0.651 ms（約 8.5%）長い。p95 では `sha256` と `matmul` の 2 種で OpenJDK が速かった。
 
 - **CLI の起動**　短い `Hello` の実行は OpenJDK が速い。11 種をまとめて実行した `CliBench` では、AOT キャッシュを使った unjw の方が総時間とピーク RSS ともに小さかった。
-- **Servlet**　AOT キャッシュありの unjw は初回応答が 135.71 ms、Tomcat は 697.28 ms だった。4 接続の標準試験で、静的配信の処理能力は unjw が Tomcat の 3.04 倍だった。[要求数をそろえた動的配信試験](#dynamic)では、4 接続で Tomcat の処理能力が unjw の 1.3〜2.0 倍だった。[Rust の CLI 本体を最適化した場合](#servlet-cli-opt)、16 接続の unjw は Tomcat に対して ping で 160%、JSON で 110%、篩で 115% だった。[整数集計の補足試験](#servlet-slots)の 16 接続では、一次式の総和で unjw が Tomcat の 8.78 倍、XOR を含む総和で unjw が Tomcat の 1.34 倍だった。
+- **Servlet**　AOT キャッシュありの unjw は初回応答が 135.71 ms、Tomcat は 697.28 ms だった。4 接続の標準試験で、静的配信の処理能力は unjw が Tomcat の 3.04 倍だった。[要求数をそろえた動的配信試験](#dynamic)では、4 接続で Tomcat の処理能力が unjw の 1.3〜2.0 倍だった。[Rust の CLI 本体を最適化した場合](#servlet-cli-opt)、16 接続の unjw は Tomcat に対して ping で 148%、JSON で 129%、篩で 120% だった。[整数集計の補足試験](#servlet-slots)の 16 接続では、一次式の総和で unjw が Tomcat の 8.78 倍、XOR を含む総和で unjw が Tomcat の 1.34 倍だった。
 
 [CLI](#general-cli)・[起動時間](#startup)・[Servlet](#servlet)・[自動並列化](#parallel)の計測日は 2026-12-27。動的配信の同数試験と CLI 本体の最適化試験は 2026-12-28 に測定した。OpenJDK 25 と unjw の開発ビルドを比較し、Servlet の参照環境には OpenJDK 25.0.2 と Tomcat 11.0.27 を使った。いずれも `tools/low-load` で 4 論理 CPU に制限した。特記のない unjw の測定には AOT キャッシュを使用した。[CLI 本体の最適化試験](#servlet-cli-opt)を除き、通常の開発ビルドを使った。release 版の性能は別途計測が必要である。
 
@@ -165,19 +165,19 @@ unjw の事前準備には JAR から Wasm への変換に 2,206.31 ms、AOT コ
 
 | 経路 | 接続数 | Tomcat | unjw 自動 | unjw 所有者のみ | 比率 | CPU（µs/件） | p99（µs） |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| ping | 1 | 6,002 | 6,846 | 4,641 | 114% | 142.7 / 81.2 | 339.3 / 364.4 |
-| JSON | 1 | 5,432 | 5,702 | 4,251 | 105% | 156.2 / 95.8 | 348.9 / 405.1 |
-| 篩 | 1 | 4,473 | 5,095 | 3,906 | 114% | 189.6 / 112.5 | 427.2 / 439.1 |
-| ping | 4 | 31,226 | 60,246 | 17,173 | 193% | 51.0 / 31.2 | 420.2 / 261.1 |
-| JSON | 4 | 38,833 | 57,638 | 16,175 | 148% | 41.7 / 34.4 | 373.9 / 268.6 |
-| 篩 | 4 | 30,973 | 35,622 | 13,743 | 115% | 70.8 / 64.6 | 418.2 / 365.6 |
-| ping | 16 | 55,372 | 88,804 | 51,834 | 160% | 33.3 / 22.9 | 1,399.0 / 991.5 |
-| JSON | 16 | 62,617 | 68,991 | 43,873 | 110% | 34.4 / 31.2 | 1,349.8 / 1,185.4 |
-| 篩 | 16 | 36,621 | 42,243 | 31,683 | 115% | 70.8 / 56.2 | 3,725.1 / 2,114.8 |
+| ping | 1 | 6,764 | 7,478 | 4,951 | 111% | 144.8 / 81.2 | 272.1 / 294.6 |
+| JSON | 1 | 6,197 | 6,286 | 4,019 | 101% | 156.2 / 95.8 | 292.2 / 318.8 |
+| 篩 | 1 | 5,159 | 5,808 | 4,178 | 113% | 189.6 / 109.4 | 342.1 / 322.6 |
+| ping | 4 | 35,784 | 69,422 | 19,355 | 194% | 51.0 / 31.2 | 377.5 / 240.3 |
+| JSON | 4 | 41,681 | 65,957 | 18,847 | 158% | 45.8 / 38.5 | 355.0 / 246.3 |
+| 篩 | 4 | 36,216 | 43,043 | 15,886 | 119% | 71.9 / 62.5 | 339.3 / 294.6 |
+| ping | 16 | 65,646 | 96,863 | 59,154 | 148% | 32.3 / 24.0 | 1,162.9 / 830.2 |
+| JSON | 16 | 64,519 | 83,101 | 49,915 | 129% | 38.5 / 27.1 | 1,317.0 / 989.8 |
+| 篩 | 16 | 43,198 | 51,650 | 37,420 | 120% | 68.8 / 52.1 | 2,704.4 / 1,327.6 |
 
-16 接続で、接続担当も実行する構成の処理能力は所有者のみに比べ ping が 1.71 倍、JSON が 1.57 倍、篩が 1.33 倍だった。4 接続の篩の処理能力を起動ごとに比較すると Tomcat の 106%、106%、117%、152% だった。1 接続では p99 が Tomcat より ping で 25.1 µs、JSON で 56.2 µs、篩で 11.9 µs 長かった。
+16 接続の自動実行は所有者のみと比べ、処理能力が ping で 1.64 倍、JSON で 1.66 倍、篩で 1.38 倍だった。4・16 接続の全経路で、起動ごとの p99 の中央値は 4 回とも Tomcat より短かった。1 接続では JSON が 4 回、ping が 3 回 Tomcat より長く、全 12 試行の中央値でそれぞれ 26.6 µs、約 23 µs の差があった。1 接続の JSON は処理能力も起動ごとに Tomcat の 105%、124%、97%、98% とばらつき、安定した優位差は確認できなかった。
 
-この試験では、文字列の取得時にホストへ配列の型を伝える長さゼロの配列を Wasm インスタンスごとに再利用した。Java に渡す戻り値は個別に確保する。以下のスレッド・区間計測とウォームアップ条件別の試験は、この変更を含まない別ビルドで実施した。
+この試験と 1 接続の区間計測では、接続担当がその場で完了した処理のメモリと、ループ内で `StringBuilder.append` に直接渡す短い文字列定数の参照をそれぞれ再利用する。`getWriter()` は出力先を同期的に選択し、本文送信時の非同期処理と分けた。個々の変更の効果はこの試験では分離していない。以下のスレッド別試験、ホスト関数の診断、ウォームアップ条件別試験はこの変更を含まない別ビルドで実施した。
 
 #### 最適化時の実行待ちと同時処理数
 
@@ -219,14 +219,31 @@ CLI 本体の最適化レベル 2 で、両サーバーの各処理を 2,000 件
 
 | 処理 | サーバー | 全件の平均往復 | 遅い 1% の平均往復 | 呼び出し前 | 呼び出し中 | 呼び出し後 | 呼び出し中の CPU |
 |---|---|---:|---:|---:|---:|---:|---:|
-| ping | Tomcat | 197.4 | 520.0 | 347.1 | 5.6 | 167.3 | 3.9 |
-| ping | unjw | 175.4 | 625.1 | 394.4 | 61.6 | 169.2 | 56.1 |
-| JSON | Tomcat | 201.3 | 533.3 | 341.4 | 18.6 | 173.3 | 15.5 |
-| JSON | unjw | 187.8 | 634.0 | 367.2 | 109.4 | 157.4 | 99.7 |
-| 篩 | Tomcat | 241.2 | 676.7 | 326.5 | 212.9 | 137.3 | 133.2 |
-| 篩 | unjw | 216.0 | 609.0 | 302.9 | 136.8 | 169.2 | 124.8 |
+| ping | Tomcat | 169.2 | 425.5 | 278.5 | 5.4 | 141.6 | 4.3 |
+| ping | unjw | 154.5 | 411.4 | 207.4 | 60.8 | 143.3 | 64.2 |
+| JSON | Tomcat | 176.5 | 455.8 | 331.5 | 17.2 | 107.1 | 16.2 |
+| JSON | unjw | 167.5 | 434.2 | 207.3 | 93.4 | 133.5 | 97.7 |
+| 篩 | Tomcat | 216.8 | 684.2 | 266.2 | 311.9 | 106.1 | 133.6 |
+| 篩 | unjw | 182.6 | 470.0 | 215.8 | 121.3 | 132.9 | 127.0 |
 
-unjw では ping の 6,000 件すべて、JSON の 5,998 件を接続担当が直接実行した。遅い 1% の呼び出し中の CPU 時間は Tomcat より ping で 52.2 µs、JSON で 84.2 µs 長い。所有者への引き渡し待ちだけではこの差を説明できない。呼び出し前には通信と要求の準備も含まれる。区間計測の負荷があり、Wasm とホスト関数の寄与は未分離。結果は `target/benchmarks/servlet_single_{1,2,3}.json` に保存した。
+unjw では各 6,000 件のうち ping は 5,999 件、JSON は全件、篩は 5,997 件を接続担当が実行した。1 接続の JSON の差は所有者のキュー待ちでは説明できない。CPU 時間と経過時間は別の時計で取得し、短い区間では CPU 時間の測定値が経過時間を上回る場合がある。
+
+#### 1 接続の p99 付近とクライアントの受信待ち
+
+上の診断試験では Linux の `SO_TIMESTAMPNS` を有効にした。各回 2,000 件を往復時間の短い順に並べ、1,971〜1,990 番目を選んだ。表は 3 回分の計 60 件の平均（µs）で、通常試験の p99 そのものとは異なる。各サーバー 18,000 件すべてで受信時刻が得られた。
+
+| 処理 | サーバー | 往復 | 呼び出し前 | 呼び出し中 | 呼び出し後 | カーネル受信から読み出し | 読み出し後 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| ping | Tomcat | 313.8 | 202.9 | 4.8 | 106.1 | 78.1 | 3.1 |
+| ping | unjw | 327.7 | 151.5 | 50.0 | 126.2 | 81.6 | 2.0 |
+| JSON | Tomcat | 355.5 | 239.7 | 13.8 | 102.0 | 71.4 | 3.3 |
+| JSON | unjw | 333.6 | 158.3 | 67.1 | 108.1 | 66.1 | 3.9 |
+| 篩 | Tomcat | 391.1 | 196.7 | 98.8 | 95.5 | 64.9 | 3.4 |
+| 篩 | unjw | 356.9 | 153.6 | 92.1 | 111.2 | 71.7 | 3.7 |
+
+右端の 2 列はクライアント側の補助計測で、往復時間に加算しない。最初の `recvmsg` で読み出した最後のパケットの受信時刻から読み出し直後までを測り、続いて本文の読み取り完了までを測った。受信から読み出しまでにはクライアントの実行待ちやカーネル内の処理が含まれる。
+
+JSON の p99 付近では、unjw は Tomcat より呼び出し前が 81.4 µs 短く、呼び出し中は 53.3 µs、呼び出し後は 6.1 µs 長かった。計測を有効にすると往復の優劣が通常試験と逆転した。通常試験の p99 の差をこの内訳に直接帰属させることはできない。結果は `target/benchmarks/servlet_writer_trace_{1,2,3}.json` に保存した。
 
 #### Wasm とホスト関数の境界
 
@@ -242,6 +259,21 @@ unjw では ping の 6,000 件すべて、JSON の 5,998 件を接続担当が�
 | 篩 | 遅い 1% | 20.0 | 79.6 | 84.2 |
 
 ping と JSON は遅い要求でホスト関数の内外ともに CPU 時間が増えた。平均呼び出し回数はほぼ同じで、追加のホスト呼び出しが主因という説明は支持されない。結果は `target/benchmarks/servlet_imports_{1,2,3}.json` に保存した。
+
+#### JSON の本文サイズと書き込み時間
+
+[本文サイズ別の診断試験](../benchmarks/README.md)では、1 接続で JSON の要素数を変え、両サーバーで本文が一致することを確認した。各サイズを 2,000 件ずつ順序を変えて 3 周し、サーバーを起動し直して計 3 回測った。各サイズで全件は 18,000 件、p99 付近は上と同じ選び方で 180 件。表は Servlet 呼び出し中の平均スレッド CPU 時間（µs）で、右端の 3 列が unjw の内訳。
+
+| JSON 件数 | 本文 B | 条件 | Tomcat | unjw | 文字配列の書き込み | その他のホスト関数 | Wasm と境界処理等 |
+|---:|---:|---|---:|---:|---:|---:|---:|
+| 1 | 77 | 全件 | 3.56 | 25.99 | 1.27 | 11.21 | 13.51 |
+| 1 | 77 | p99 付近 | 9.24 | 72.19 | 3.47 | 29.98 | 38.73 |
+| 20 | 1,168 | 全件 | 5.57 | 30.67 | 1.76 | 11.62 | 17.29 |
+| 20 | 1,168 | p99 付近 | 12.32 | 81.28 | 3.94 | 33.56 | 43.78 |
+| 100 | 5,872 | 全件 | 11.25 | 40.69 | 3.08 | 11.87 | 25.75 |
+| 100 | 5,872 | p99 付近 | 21.44 | 112.21 | 6.86 | 40.02 | 65.34 |
+
+文字配列の書き込みにはゲスト配列の取得、文字コード変換、応答バッファへの書き込みを含めた。20 件の p99 付近でこの区間は unjw の呼び出し中の CPU 時間の 4.8% だった。77 バイトでもその他のホスト関数と Wasm 側の時間が大きい。診断用ビルドは `getWriter()` を非同期で呼ぶ構成で、unjw の各ホスト呼び出しに計測負荷がかかる。通常試験の差をこの表から直接見積もることはできない。結果は `target/benchmarks/servlet_json_sizes_{1,2,3}.json` に保存した。
 
 #### ウォームアップと要求数の影響
 
@@ -459,7 +491,7 @@ Java スレッドと Servlet は同じ CPU 予算とワーカープールを使�
 
 | 優先度 | 未解決の課題 | 次に確認すること | 判定基準 |
 | --- | --- | --- | --- |
-| 1 | CLI 本体の最適化時に 1 接続の p99 が Tomcat より 12〜56 µs 長い。4 接続の篩は起動ごとの処理能力にばらつきがある | 低負荷時の CPU 使用状況の取得にかかる時間と要求の実行待ちを照合し、4 接続での起動ごとの CPU 実行待ちも調べる | 1 接続の p99 を短縮し、4・16 接続時の処理能力と p99 を保つ |
+| 1 | CLI 本体の最適化時に 1 接続の p99 が Tomcat より JSON で 26.6 µs、ping で約 23 µs 長い | 要求ごとに繰り返す Wasm とホスト間の引数変換を減らし、計測フックを無効にした対照試験で検証する | 1 接続の p99 を短縮し、4・16 接続時の処理能力と p99 を保つ |
 | 2 | 4 接続の混在時と 16 接続の負荷後に ping p99 が Tomcat を上回る | 試行順を入れ替え、ワーカーの待ち行列と応答引き渡し後の送信待ちを同じ要求で追跡する | 1・4・16 接続で試行間のばらつきを超える悪化がない |
 | 3 | 静的配信の 1 接続時の p99 が Tomcat より長い | 同じ接続で要求間隔と本文サイズを変え、ソケットの待機解除と送信にかかる時間を分ける | 4・16 接続の処理能力を保ち、1 接続の p99 が反復試験で短くなる |
 | 4 | `sha256` の定常中央値が約 8.5% 長い | 複数のダイジェストで更新回数と総バイト数を独立に変え、呼び出し費用と演算時間を切り分ける | プロバイダ設定と更新順序を保ち、複数の入力で中央値が改善する |
@@ -485,10 +517,11 @@ tools/low-load python3 -B benchmarks/run_servlet_bench.py
 tools/low-load python3 -B benchmarks/run_servlet_bench.py --dynamic --result-name servlet_event.json
 tools/low-load python3 -B benchmarks/run_servlet_bench.py --dynamic --owner-control --direct-control --result-name servlet_solo_control.json
 tools/low-load bash benchmarks/measure-servlet-optimized.sh 2
-cp target/benchmarks/servlet_dynamic_cli_opt2.json target/benchmarks/servlet_dynamic_templates_4_opt2.json
+cp target/benchmarks/servlet_dynamic_cli_opt2.json target/benchmarks/servlet_dynamic_writer_4_opt2.json
 for i in 1 2 3; do
     tools/low-load bash benchmarks/measure-servlet-optimized.sh 2 --threads
-    cp target/benchmarks/servlet_dynamic_cli_opt2.json "target/benchmarks/servlet_dynamic_templates_${i}_opt2.json"
+    cp target/benchmarks/servlet_dynamic_cli_opt2.json "target/benchmarks/servlet_dynamic_writer_${i}_opt2.json"
+    cp target/benchmarks/servlet_threads_cli_opt2.json "target/benchmarks/servlet_writer_trace_${i}.json"
     cp target/benchmarks/servlet_threads_cli_opt2.json "target/benchmarks/servlet_threads_delay_${i}_opt2.json"
 done
 tools/low-load bash benchmarks/measure-servlet-optimized.sh 2 --matrix
@@ -500,4 +533,4 @@ tools/low-load python3 -B benchmarks/measure_servlet_slots.py
 tools/low-load python3 -B benchmarks/measure-auto-parallel.py
 ```
 
-CLI、単独試験、Servlet の結果は `target/benchmarks/` 以下にそれぞれ `cli_results.json`、`repeat_<処理名>.json`、`servlet_results.json` に保存される。動的配信の同数試験は `servlet_event.json`、所有者と通常入口の対照試験は `servlet_solo_control.json`、CLI 本体の最適化試験は `servlet_dynamic_templates_{1,2,3,4}_opt2.json`、ウォームアップと要求数の条件別試験は `servlet_matrix_delay_opt2.json` と `servlet_matrix_delay_repeat_opt2.json`、スレッドと区間の比較は通常時が `servlet_threads.json`、最適化時が `servlet_threads_delay_{1,2,3}_opt2.json`（2・3 は区間計測のみ使用）、整数集計の中断枠比較は `servlet_slots.json` に保存され、自動並列化の補足試験は標準出力に記録される。
+CLI、単独試験、Servlet の結果は `target/benchmarks/` 以下にそれぞれ `cli_results.json`、`repeat_<処理名>.json`、`servlet_results.json` に保存される。動的配信の同数試験は `servlet_event.json`、所有者と通常入口の対照試験は `servlet_solo_control.json`、CLI 本体の最適化試験は `servlet_dynamic_writer_{1,2,3,4}_opt2.json`、ウォームアップと要求数の条件別試験は `servlet_matrix_delay_opt2.json` と `servlet_matrix_delay_repeat_opt2.json`、スレッドと区間の比較は通常時が `servlet_threads.json`、最適化時が `servlet_threads_delay_{1,2,3}_opt2.json`（2・3 は区間計測のみ使用）、整数集計の中断枠比較は `servlet_slots.json` に保存され、自動並列化の補足試験は標準出力に記録される。

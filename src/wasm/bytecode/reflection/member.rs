@@ -45,7 +45,7 @@ pub(in crate::wasm::bytecode) struct Flags {
     initialize: u32,
     locations: [u32; 4],
     select: u32,
-    format: Option<u32>,
+    format: Option<(u32, u32)>,
     pub(in crate::wasm::bytecode) major: u16,
 }
 
@@ -82,7 +82,7 @@ impl Flags {
             initialize,
             locations,
             select,
-            format,
+            format: format.map(|f| (f, linker.import(crate::wasm::archive_runtime::Import::AccessFlagQuery))),
             major: release + 44,
         })
     }
@@ -93,13 +93,35 @@ impl Flags {
         major: impl IntoIterator<Item = W<'static>>,
         code: &mut Vec<W<'static>>,
     ) {
+        if let Some((_, query)) = self.format {
+            // Reflection must ignore flags reserved by the declaring
+            // format. The public maskToAccessFlags API still rejects them.
+            // The packed modifier scratch slot can now hold the major.
+            code.extend(major);
+            code.extend([
+                W::LocalSet(1),
+                W::I32Const(crate::java::access_flags::Query::LocationMask as i32),
+                W::I32Const(i32::from(self.major) - 44),
+                W::I32Const(match location {
+                    Location::Class => 0,
+                    Location::Field => 1,
+                    Location::Method => 2,
+                    Location::InnerClass => 3,
+                }),
+                W::LocalGet(1),
+                W::I32Const(44),
+                W::I32Sub,
+                W::I32Const(0),
+                W::Call(query),
+                W::I32And,
+            ]);
+        }
         code.extend([
             W::Call(self.initialize),
             W::GlobalGet(self.locations[location as usize]),
         ]);
-        if let Some(format) = self.format {
-            code.extend(major);
-            code.push(W::Call(format));
+        if let Some((format, _)) = self.format {
+            code.extend([W::LocalGet(1), W::Call(format)]);
         }
         code.push(W::Call(self.select));
     }

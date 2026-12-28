@@ -5,14 +5,20 @@ pub(super) const IN: &str = "jakarta/ws/rs/client/ClientRequestContext$Unjw";
 pub(super) const OUT: &str = "jakarta/ws/rs/client/ClientResponseContext$Unjw";
 pub(super) const REQ_API: &str = "jakarta/ws/rs/client/ClientRequestContext";
 pub(super) const RES_API: &str = "jakarta/ws/rs/client/ClientResponseContext";
-const FROM: &str = "(Ljakarta/ws/rs/core/Response;)Ljakarta/ws/rs/core/Response$ResponseBuilder;";
-const BUILD: &str = "()Ljakarta/ws/rs/core/Response;";
+pub(super) const FROM: &str =
+    "(Ljakarta/ws/rs/core/Response;)Ljakarta/ws/rs/core/Response$ResponseBuilder;";
+pub(super) const BUILD: &str = "()Ljakarta/ws/rs/core/Response;";
 
 const ITER: &str = "java/util/Iterator";
 const OBJ: &str = "()Ljava/lang/Object;";
-const REQ: u32 = 10;
+pub(super) const REQ: u32 = 10;
+// Reuse property-copy scratch locals once the request context exists.
+pub(super) const SINK: u32 = 20;
+pub(super) const STREAM: u32 = 21;
+const BUFFER_FIELD: u32 = 7;
+const STREAM_FIELD: u32 = 8;
 const RES: u32 = 11;
-const CFG: u32 = 12;
+pub(super) const CFG: u32 = 12;
 const CHAIN: u32 = 13;
 const IT: u32 = 14;
 pub(super) const ADDRESS: u32 = 15;
@@ -73,7 +79,16 @@ pub(super) fn before<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -
     ]);
     field(id, 4, 0, c);
     property_copy(id, 20, l, c)?;
-    c.extend([StructNew(input), LocalSet(REQ)]);
+    c.extend([
+        NULL,
+        NULL,
+        StructNew(input),
+        LocalSet(REQ),
+        NULL,
+        LocalSet(SINK),
+        NULL,
+        LocalSet(STREAM),
+    ]);
     start(l, c)?;
     c.push(v(
         registry::REQUEST_FILTER,
@@ -83,7 +98,14 @@ pub(super) fn before<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -
     )?);
     field(input, 5, REQ, c);
     c.extend([LocalTee(RESULT), RefIsNull, BrIf(0), End, End]);
-    for (slot, local) in [(1, HEADERS), (2, METHOD), (3, BODY), (4, ADDRESS)] {
+    for (slot, local) in [
+        (1, HEADERS),
+        (2, METHOD),
+        (3, BODY),
+        (4, ADDRESS),
+        (BUFFER_FIELD, SINK),
+        (STREAM_FIELD, STREAM),
+    ] {
         field(input, slot, REQ, c);
         c.push(LocalSet(local));
     }
@@ -167,6 +189,11 @@ pub(super) fn property<R: Read + Seek>(
     c.push(End);
     match name {
         "getPropertyNames" => c.extend([LocalGet(tmp), v(MAP, "keySet", "()Ljava/util/Set;", l)?]),
+        "hasProperty" => c.extend([
+            LocalGet(tmp),
+            LocalGet(1),
+            v(MAP, "containsKey", "(Ljava/lang/Object;)Z", l)?,
+        ]),
         "getProperty" => c.extend([LocalGet(tmp), LocalGet(1), v(MAP, "get", GET, l)?]),
         _ => {
             if change {
@@ -210,7 +237,7 @@ pub(super) fn emit<R: Read + Seek>(
     let req = owner == IN;
     let header = if req { 1 } else { 0 };
     match name {
-        "getProperty" | "getPropertyNames" | "removeProperty" | "setProperty" => {
+        "getProperty" | "hasProperty" | "getPropertyNames" | "removeProperty" | "setProperty" => {
             return property(id, 6, name, l, c);
         }
         "getClient" | "getConfiguration" => {
@@ -257,10 +284,26 @@ pub(super) fn emit<R: Read + Seek>(
                     "getMediaType" => c.push(v(ENTITY, name, desc, l)?),
                     "getEntityAnnotations" => c.push(v(ENTITY, "getAnnotations", desc, l)?),
                     _ => {
-                        c.push(v(ENTITY, "getEntity", OBJ, l)?);
+                        let generic = "jakarta/ws/rs/core/GenericEntity";
+                        let ty = l.classes.load_builtin(builtin(generic));
+                        c.extend([v(ENTITY, "getEntity", OBJ, l)?, LocalTee(1)]);
+                        l.type_test(ty, c);
+                        let method = match name {
+                            "getEntityType" => "getType",
+                            "getEntityClass" => "getRawType",
+                            _ => "getEntity",
+                        };
+                        c.extend([
+                            If(REF),
+                            LocalGet(1),
+                            v(generic, method, desc, l)?,
+                            Else,
+                            LocalGet(1),
+                        ]);
                         if name != "getEntity" {
                             c.push(v("java/lang/Object", "getClass", "()Ljava/lang/Class;", l)?);
                         }
+                        c.push(End);
                     }
                 }
                 c.push(End);
@@ -291,6 +334,27 @@ pub(super) fn emit<R: Read + Seek>(
                     field_index: 3,
                 },
             ]);
+        }
+        "getEntityStream" | "setEntityStream" if req => {
+            let (ty, init) = constructor(id, builtin("java/io/ByteArrayOutputStream"), "()V", l)?;
+            field(id, BUFFER_FIELD, 0, c);
+            c.extend([
+                RefIsNull,
+                If(EMPTY),
+                StructNewDefault(ty),
+                LocalTee(2),
+                Call(init),
+            ]);
+            put(id, BUFFER_FIELD, [LocalGet(2)], c);
+            put(id, STREAM_FIELD, [LocalGet(2)], c);
+            c.push(End);
+            if name == "getEntityStream" {
+                field(id, STREAM_FIELD, 0, c);
+                return Ok(vec![PAYLOAD; 2]);
+            }
+            nonnull_with(1, INVALID, l, c);
+            put(id, STREAM_FIELD, [LocalGet(1)], c);
+            return Ok(vec![PAYLOAD]);
         }
         "setStatus" | "setStatusInfo" | "setEntityStream" if !req => {
             c.extend([LocalGet(0), cast(id)]);
@@ -332,4 +396,15 @@ pub(super) fn emit<R: Read + Seek>(
         _ => throw(Builtin::UnsupportedOperationException, l, c),
     }
     Ok(vec![])
+}
+
+pub(super) fn finish<R: Read + Seek>(dest: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    c.extend([
+        LocalGet(STREAM),
+        v("java/io/OutputStream", "close", "()V", l)?,
+        LocalGet(SINK),
+        v("java/io/ByteArrayOutputStream", "toByteArray", "()[B", l)?,
+        LocalSet(dest),
+    ]);
+    Ok(())
 }

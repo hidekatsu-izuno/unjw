@@ -972,7 +972,7 @@ fn publish_binary(
         }
         if let Some(loan) = loan {
             drop(permit);
-            let input = Box::new(binary_servlet::Incoming { request, transport, prepared, reply: send });
+            let input = binary_servlet::Incoming { request, transport, prepared, reply: send };
             loan.start(input, &driver);
             return receive;
         }

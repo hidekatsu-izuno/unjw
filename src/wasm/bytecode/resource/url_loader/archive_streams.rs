@@ -1,4 +1,4 @@
-//! Shared cached JAR handles owned by URLClassLoader stream requests.
+//! Private JAR handles owned by URLClassLoader stream requests.
 
 use super::*;
 use crate::wasm::bytecode::{exceptions::TAG, zip_reader};
@@ -76,6 +76,15 @@ pub(super) fn get<R: Read + Seek>(
             linker,
         )?),
         W::LocalTee(CONNECTION),
+        W::RefTestNonNull(HeapType::Concrete(
+            linker.classes.load_builtin(JAR_CONNECTION),
+        )),
+        W::If(BlockType::Empty),
+        W::LocalGet(CONNECTION),
+        W::I32Const(0),
+        W::Call(virtual_call(Builtin::UrlConnection, "setUseCaches", "(Z)V", linker)?),
+        W::End,
+        W::LocalGet(CONNECTION),
         W::Call(virtual_call(
             Builtin::UrlConnection,
             "getInputStream",

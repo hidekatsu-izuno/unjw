@@ -75,16 +75,19 @@ for module, cap in [("legacy.wasm", 1), ("eager.wasm", 1), ("local.wasm", 1), ("
                 reference = observed
             assert observed == reference, (module, observed, reference)
 
+            def check_on(conn, n):
+                conn.request("GET", f"/local?id={n}", headers={"X-Request": f"v{n}"})
+                remote = conn.sock.getsockname()[1]
+                local = conn.sock.getpeername()[1]
+                response = conn.getresponse()
+                expected = f"v{n}|/local|id={n}|{remote}|{local}|http|false|HTTP/1.1\n"
+                expected += ''.join(f"{i+n},item-{(i*133*n)%32767}\n" for i in range(100))
+                assert (response.status, response.read().decode()) == (200, expected), n
+
             def check(n):
                 conn = http.client.HTTPConnection("127.0.0.1", int(match[1]), timeout=30)
                 try:
-                    conn.request("GET", f"/local?id={n}", headers={"X-Request": f"v{n}"})
-                    remote = conn.sock.getsockname()[1]
-                    local = conn.sock.getpeername()[1]
-                    response = conn.getresponse()
-                    expected = f"v{n}|/local|id={n}|{remote}|{local}|http|false|HTTP/1.1\n"
-                    expected += ''.join(f"{i+n},item-{(i*133*n)%32767}\n" for i in range(100))
-                    assert (response.status, response.read().decode()) == (200, expected), n
+                    check_on(conn, n)
                 finally:
                     conn.close()
 
@@ -94,6 +97,11 @@ for module, cap in [("legacy.wasm", 1), ("eager.wasm", 1), ("local.wasm", 1), ("
             # the same connection processes a subsequent request.
             conn = http.client.HTTPConnection("127.0.0.1", int(match[1]), timeout=15)
             try:
+                # Alternate buffered and streaming writes on one socket.
+                # A completed task can be recycled, a suspended writer cannot.
+                check_on(conn, 7)
+                sock = conn.sock
+                check_on(conn, 13)
                 for headers in ({}, {"Cookie": "a=b"}, {"Authorization": "Basic YTpi"}, {}):
                     offset = path.stat().st_size
                     conn.request("GET", "/local?id=0", headers=headers)
@@ -102,6 +110,9 @@ for module, cap in [("legacy.wasm", 1), ("eager.wasm", 1), ("local.wasm", 1), ("
                     assert response.read() == b"0123456789abcdef" * 8192 + b"end\n"
                     if headers:
                         assert " local=1" not in path.read_bytes()[offset:].decode(errors="replace")
+                    check_on(conn, 29)
+                    check_on(conn, 31)
+                    assert conn.sock is sock and sock is not None
             finally:
                 conn.close()
         except Exception:

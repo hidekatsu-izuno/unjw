@@ -48,6 +48,53 @@ public class RestFilterProbe {
     public static class Late implements ClientRequestFilter {
         public void filter(ClientRequestContext req) { throw new AssertionError("late filter"); }
     }
+    public static class Nested implements Feature {
+        public boolean configure(FeatureContext context) {
+            check(context.getConfiguration().isEnabled(Parent.class), "nested order");
+            context.register(First.class);
+            return true;
+        }
+    }
+    public static class Parent implements Feature {
+        int count;
+        public boolean configure(FeatureContext context) {
+            count++;
+            context.property("configured", "yes").register(Nested.class).register(Parent.class);
+            return true;
+        }
+    }
+    public static class Off implements Feature {
+        public boolean configure(FeatureContext context) { return false; }
+    }
+    public static class Broken implements Feature {
+        public boolean configure(FeatureContext context) {
+            context.property("partial", "no");
+            throw new IllegalStateException("failed");
+        }
+    }
+    static void features(String address) throws Exception {
+        var parent = new Parent();
+        var builder = ClientBuilder.newBuilder().register(parent).register(Off.class);
+        check(!builder.getConfiguration().isEnabled(Parent.class), "builder registration");
+        try (Client client = builder.build()) {
+            var config = client.getConfiguration();
+            check(config.isEnabled(parent) && config.isEnabled(Parent.class), "feature");
+            check(config.isEnabled(Nested.class) && config.isRegistered(First.class), "nested");
+            check(config.isRegistered(Off.class) && !config.isEnabled(Off.class), "disabled");
+            check("yes".equals(config.getProperty("configured")), "feature property");
+            check(builder.getConfiguration().getProperty("configured") == null, "builder isolation");
+            var target = client.target(address).path("abort");
+            check(target.getConfiguration().isEnabled(parent), "inheritance");
+            target.request();
+            check(parent.count == 1, "reconfiguration");
+            target.register(Broken.class);
+            try { target.request(); throw new AssertionError("broken feature"); }
+            catch (IllegalStateException expected) {}
+            check(!target.getConfiguration().hasProperty("partial"), "partial publication");
+            check(!config.isRegistered(Broken.class), "target isolation");
+        }
+    }
+
     static final class External implements Configuration {
         final Configuration source;
         External(Configuration source) { this.source = source; }
@@ -63,7 +110,8 @@ public class RestFilterProbe {
         public java.util.Set<Object> getInstances() { return source.getInstances(); }
         public Map<Class<?>,Integer> getContracts(Class<?> cl) { return source.getContracts(cl); }
     }
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
+        features(args[0]);
         var second = new Second();
         var builder = ClientBuilder.newBuilder().register(second, Map.of(
             ClientRequestFilter.class, 100, ClientResponseFilter.class, 200));
@@ -100,6 +148,11 @@ public class RestFilterProbe {
             try (var response = http.invoke()) {
                 check("abBA".equals(calls), "order");
                 check(response.getStatus() == 202 && "filtered".equals(response.readEntity(String.class)), "body");
+            }
+            calls = "";
+            try (var response = http.submit().get()) {
+                check("abBA".equals(calls), "async filter order");
+                check(response.getStatus() == 202 && "filtered".equals(response.readEntity(String.class)), "async body");
             }
         }
         System.out.println("ok");

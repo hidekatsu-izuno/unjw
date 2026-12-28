@@ -61,12 +61,13 @@ pub(super) fn print<R: Read + Seek>(
         text_writer::PRINT
     };
     let mut locals = vec![PAYLOAD];
-    locals.extend(encode(class, input + 1, Some(input), mode, linker, code)?);
+    let single = !line && matches!(value, Value::Text(concat::Argument::Primitive(Primitive::Char)));
+    locals.extend(encode(class, input + 1, Some(input), mode, single, linker, code)?);
     get(class, AUTO, code);
     code.push(W::If(BlockType::Empty));
     if line {
         bytes::flush_target(class, linker, code)?;
-    } else {
+    } else if !single {
         // An encoded byte array already triggers auto-flush. The text API
         // also flushes when its input contained a newline character.
         let index = input + locals.len() as u32;
@@ -202,6 +203,7 @@ pub(super) fn encode<R: Read + Seek>(
     local: u32,
     input: Option<u32>,
     mode: i32,
+    single: bool,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
@@ -231,7 +233,7 @@ pub(super) fn encode<R: Read + Seek>(
         W::LocalSet(local),
     ]);
     let (index, chunk) = (local + 1, local + 2);
-    let write = call(Builtin::PrintStream, "write", RANGE, linker)?;
+
     code.extend([
         W::Block(BlockType::Empty),
         W::Loop(BlockType::Empty),
@@ -246,13 +248,51 @@ pub(super) fn encode<R: Read + Seek>(
         W::LocalGet(index),
         W::ArrayGet(batch),
         W::LocalSet(chunk),
-        W::LocalGet(0),
-        W::LocalGet(chunk),
-        W::I32Const(0),
-        W::LocalGet(chunk),
-        cast(bytes),
-        W::ArrayLen,
-        W::Call(write),
+    ]);
+    let mut locals = vec![PAYLOAD, I32, PAYLOAD];
+    if single {
+        // print(char) dispatches each encoded byte to write(int), which
+        // owns the newline flush. An array write would flush every char.
+        let offset = local + 3;
+        locals.push(I32);
+        code.extend([
+            W::I32Const(0),
+            W::LocalSet(offset),
+            W::Block(BlockType::Empty),
+            W::Loop(BlockType::Empty),
+            W::LocalGet(offset),
+            W::LocalGet(chunk),
+            cast(bytes),
+            W::ArrayLen,
+            W::I32GeU,
+            W::BrIf(1),
+            W::LocalGet(0),
+            W::LocalGet(chunk),
+            cast(bytes),
+            W::LocalGet(offset),
+            W::ArrayGetU(bytes),
+            W::Call(call(Builtin::PrintStream, "write", "(I)V", linker)?),
+            W::LocalGet(offset),
+            W::I32Const(1),
+            W::I32Add,
+            W::LocalSet(offset),
+            W::Br(0),
+            W::End,
+            W::End,
+        ]);
+    } else {
+        let write = call(Builtin::PrintStream, "write", RANGE, linker)?;
+        code.extend([
+            W::LocalGet(0),
+            W::LocalGet(chunk),
+            W::I32Const(0),
+            W::LocalGet(chunk),
+            cast(bytes),
+            W::ArrayLen,
+            W::Call(write),
+        ]);
+    }
+    code.extend([
         W::LocalGet(index),
         W::I32Const(1),
         W::I32Add,
@@ -261,5 +301,5 @@ pub(super) fn encode<R: Read + Seek>(
         W::End,
         W::End,
     ]);
-    Ok(vec![PAYLOAD, I32, PAYLOAD])
+    Ok(locals)
 }

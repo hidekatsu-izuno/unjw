@@ -84,8 +84,7 @@ pub(super) fn preferred_zone(
                 continue;
             }
             let dst = if style >= 2 {
-                let savings = legacy_time_zone::lookup(zone).savings();
-                (savings != 0).then_some(i64::from(savings))
+                legacy_time_zone::lookup(zone).named_daylight_savings()
             } else {
                 // If both labels are identical the calendar determines DST.
                 let same = label(style + 2).is_some_and(|other| name.eq_ignore_ascii_case(&other));
@@ -573,7 +572,10 @@ impl Program {
                             + 1,
                     ),
                 ),
-                b'a' => (14, Item::Text(label(4,(hour / 12) as usize,symbols.am_pm[(hour / 12) as usize]))),
+                b'a' => {
+                    let index = (hour / 12) as usize;
+                    (14, Item::Text(label(4, index, symbols.abbreviated_am_pm()[index])))
+                },
                 b'h' => (15, Item::Number(if hour12 == 0 { 12 } else { hour12 })),
                 b'K' => (16, Item::Number(hour12)),
                 b'z' => {
@@ -744,6 +746,15 @@ pub(super) struct Symbols {
 }
 
 impl Symbols {
+    fn abbreviated_am_pm(&self) -> &[&str] {
+        // CLDR 47 distinguishes Uyghur abbreviated and wide day periods.
+        if self.release >= 25 && self.tag.split('-').next() == Some("ug") {
+            &["چ.ب", "چ.ك"]
+        } else {
+            &self.am_pm
+        }
+    }
+
     pub(super) fn time_names(
         &'static self,
     ) -> unjw::wasm::archive_runtime::zoned_date_time::pattern::Names<'static> {

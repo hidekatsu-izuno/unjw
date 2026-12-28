@@ -118,6 +118,21 @@ pub(super) fn emit<R: Read + Seek>(
     }
     field(ty, STREAM, 0, c);
     c.push(W::RefIsNull);
+    if kind == ZipChannel && op != "close" {
+        // Closing the mount clears the shared ZipFile handle. Explicit
+        // channel close must still release the stream and adapter.
+        field(ty, ZIP_FILE, 0, c);
+        let zip = l.builtin_instance(ZIP);
+        c.extend([
+            cast(zip),
+            W::StructGet {
+                struct_type_index: zip,
+                field_index: zip_reader::ZIP_HANDLE,
+            },
+            W::RefIsNull,
+            W::I32Or,
+        ]);
+    }
     if op == "isOpen" {
         c.push(W::I32Eqz);
         return Ok(vec![]);

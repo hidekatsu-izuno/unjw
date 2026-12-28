@@ -149,17 +149,7 @@ pub(in crate::wasm::bytecode) fn emit<R: Read + Seek>(
         call(RES, "setContentType", "(Ljava/lang/String;)V", l)?,
         End,
     ]);
-    let generic = "jakarta/ws/rs/core/GenericEntity";
-    let ty = l.classes.load_builtin(builtin(generic));
-    c.push(LocalGet(BODY));
-    l.type_test(ty, c);
-    c.extend([
-        If(E),
-        LocalGet(BODY),
-        call(generic, "getEntity", OBJ, l)?,
-        LocalSet(BODY),
-        End,
-    ]);
+    unwrap_entity(BODY, l, c)?;
     let output = call(
         RES,
         "getOutputStream",
@@ -218,4 +208,23 @@ pub(in crate::wasm::bytecode) fn emit<R: Read + Seek>(
     let mut locals = vec![PAYLOAD; 6];
     locals.push(ValType::I32);
     Ok(locals)
+}
+
+pub(super) fn unwrap_entity<R: Read + Seek>(
+    body: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let generic = "jakarta/ws/rs/core/GenericEntity";
+    let ty = l.classes.load_builtin(builtin(generic));
+    c.push(LocalGet(body));
+    l.type_test(ty, c);
+    c.extend([
+        If(E),
+        LocalGet(body),
+        call(generic, "getEntity", OBJ, l)?,
+        LocalSet(body),
+        End,
+    ]);
+    Ok(())
 }

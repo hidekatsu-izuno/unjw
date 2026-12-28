@@ -20,7 +20,8 @@ const S: &str = "jakarta/ws/rs/core/Response$Status";
 const F: &str = "jakarta/ws/rs/core/Response$Status$Family";
 const ST: &str = "jakarta/ws/rs/core/Response$StatusType";
 const INFO: &str = "jakarta/ws/rs/core/Response$UnjwStatus";
-const RESPONSE: &str = "jakarta/ws/rs/core/Response$UnjwResponse";
+pub(super) const READERS: u32 = 6;
+pub(super) const RESPONSE: &str = "jakarta/ws/rs/core/Response$UnjwResponse";
 const BUILDER: &str = "jakarta/ws/rs/core/Response$UnjwBuilder";
 const MM: &str = "jakarta/ws/rs/core/MultivaluedMap";
 const MAP: &str = "jakarta/ws/rs/core/MultivaluedHashMap";
@@ -102,6 +103,7 @@ pub(super) fn fields(owner: &str) -> Option<&'static [ValType]> {
             ValType::I32,
             PAYLOAD,
             ValType::I32,
+            PAYLOAD,
         ]),
         BUILDER => Some(&[PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32]),
         INFO => Some(&[ValType::I32, PAYLOAD]),
@@ -560,6 +562,7 @@ fn builder<R: Read + Seek>(
                     I32Const(0),
                     NULL,
                     I32Const(0),
+                    NULL,
                     StructNew(l.builtin_instance(builtin(RESPONSE))),
                 ]);
                 // After build(), the same builder behaves like a new Response.ok().

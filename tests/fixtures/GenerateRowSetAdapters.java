@@ -12,11 +12,14 @@ public class GenerateRowSetAdapters {
 
     public static void main(String[] args) {
         boolean jdbc = args.length > 0 && args[0].equals("--jdbc");
-        String probe = jdbc ? "RowSetJdbcProbe" : "RowSetWriterProbe";
+        boolean borrowed = args.length > 0 && args[0].equals("--borrowed");
+        if (borrowed) USED.addAll(Arrays.asList("setTransactionIsolation", "setMaxRows",
+                "setMaxFieldSize", "setEscapeProcessing", "setQueryTimeout", "locatorsUpdateCopy"));
+        String probe = borrowed ? "CoreLibraryRowSetProbe" : jdbc ? "RowSetJdbcProbe" : "RowSetWriterProbe";
         System.out.println("import java.sql.*;");
         System.out.println("class Drivers { static Object create(Class<?> type, " + probe + " p) {");
         Class<?>[] interfaces = {Connection.class, DatabaseMetaData.class, PreparedStatement.class};
-        if (!jdbc && args.length > 0) {
+        if (!borrowed && !jdbc && args.length > 0) {
             String loader = "RowSetWriterProbe.class.getClassLoader()";
             // Keep the dynamic fallback in both variants. Only the literal
             // variant exposes the three exact interface arrays to the linker.

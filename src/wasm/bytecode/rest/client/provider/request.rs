@@ -32,6 +32,9 @@ pub(super) fn emit<R: Read + Seek>(
         return filters::property(id, if owner == CALL { 4 } else { 2 }, name, l, c);
     }
     if owner == CALL {
+        if name == "submit" {
+            return asynchronous::submit(desc, id, l, c);
+        }
         if name != "invoke" {
             throw(Builtin::UnsupportedOperationException, l, c);
             return Ok(vec![]);
@@ -183,31 +186,55 @@ pub(super) fn emit<R: Read + Seek>(
         }
         "method" | "get" | "delete" | "head" | "options" | "trace" | "put" | "post" => {
             c.push(LocalGet(0));
-            if name == "method" {
-                c.push(LocalGet(1));
-            } else {
-                c.push(literal(&name.to_ascii_uppercase(), l));
-            }
-            let build = if desc.contains("/Entity;") {
-                c.push(LocalGet(if name == "method" { 2 } else { 1 }));
-                "(Ljava/lang/String;Ljakarta/ws/rs/client/Entity;)Ljakarta/ws/rs/client/Invocation;"
-            } else {
-                "(Ljava/lang/String;)Ljakarta/ws/rs/client/Invocation;"
-            };
-            c.push(v(REQUEST, "build", build, l)?);
-            if typed {
-                c.push(LocalGet(args));
-            }
-            let sig = if desc.contains("GenericType;") {
-                "(Ljakarta/ws/rs/core/GenericType;)Ljava/lang/Object;"
-            } else if typed {
-                "(Ljava/lang/Class;)Ljava/lang/Object;"
-            } else {
-                "()Ljakarta/ws/rs/core/Response;"
-            };
-            c.push(v(INVOCATION, "invoke", sig, l)?);
+            dispatch(name, desc, false, l, c)?;
         }
+        "async" | "rx" => return asynchronous::invoker(name, desc, id, l, c),
         _ => throw(Builtin::UnsupportedOperationException, l, c),
     }
     Ok(vec![])
+}
+
+// The builder is already on the stack. Snapshot it before scheduling.
+pub(super) fn dispatch<R: Read + Seek>(
+    name: &str,
+    desc: &str,
+    deferred: bool,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    if name == "method" {
+        c.push(LocalGet(1));
+    } else {
+        c.push(literal(&name.to_ascii_uppercase(), l));
+    }
+    let build = if desc.contains("/Entity;") {
+        c.push(LocalGet(if name == "method" { 2 } else { 1 }));
+        "(Ljava/lang/String;Ljakarta/ws/rs/client/Entity;)Ljakarta/ws/rs/client/Invocation;"
+    } else {
+        "(Ljava/lang/String;)Ljakarta/ws/rs/client/Invocation;"
+    };
+    c.push(v(REQUEST, "build", build, l)?);
+    let ty = if desc.contains("GenericType;") {
+        "Ljakarta/ws/rs/core/GenericType;"
+    } else if desc.contains("Ljava/lang/Class;") {
+        "Ljava/lang/Class;"
+    } else if desc.contains("/InvocationCallback;") {
+        "Ljakarta/ws/rs/client/InvocationCallback;"
+    } else {
+        ""
+    };
+    if !ty.is_empty() {
+        c.push(LocalGet(
+            desc.split(')').next().unwrap().matches(';').count() as u32,
+        ));
+    }
+    let (op, result) = if deferred {
+        ("submit", "Ljava/util/concurrent/Future;")
+    } else if ty.is_empty() {
+        ("invoke", "Ljakarta/ws/rs/core/Response;")
+    } else {
+        ("invoke", "Ljava/lang/Object;")
+    };
+    c.push(v(INVOCATION, op, &format!("({ty}){result}"), l)?);
+    Ok(())
 }

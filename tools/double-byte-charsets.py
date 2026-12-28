@@ -77,6 +77,13 @@ while header := java.readline():
             plane = decoded
         assert all(v == 0xffff for v in pairs[:256])
         forward = singles + pairs[256:]
+        if name == "x-PCK":
+            # JDK-6786955: Solaris PCK aliases for JIS X 0208 row 2,
+            # cells 44 and 72. Retain the canonical encoder mappings.
+            corrected = list(forward)
+            corrected[0xeef9] = corrected[0xfa54] = forward[0x81ca]
+            corrected[0xfa5b] = forward[0x81e6]
+            forward = tuple(corrected)
         if not jis and name != "GB18030":
             # A mapped high-byte pair must never start with a valid single.
             for lead in range(128, 256):

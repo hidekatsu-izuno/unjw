@@ -148,7 +148,7 @@ unjw wasm --java-version 17 app.war -o web.wasm
 unjw run --listen 127.0.0.1:8080 --context-path /demo web.wasm
 ```
 
-For a Java SE application that calls `SeBootstrap.start(...)`, use `unjw run app.jar`. The application selects the listener through `SeBootstrap.Configuration` (HTTP 8080 or HTTPS 8443 by default). Register resources explicitly through `Application.getClasses()` or `getSingletons()`. Standalone routes support literal paths, path templates, query and header parameters, and String or byte[] bodies. The default request body limit is 2 MiB. Set `.property("unjw.rest.maxRequestBytes", 4194304)` on the configuration builder for a 4 MiB limit. See [dispatch and security limitations](docs/COMPATIBILITY.md#rest-resource-dispatch).
+For a Java SE application that calls `SeBootstrap.start(...)`, use `unjw run app.jar`. The application selects the listener through `SeBootstrap.Configuration` (HTTP 8080 or HTTPS 8443 by default). Register resources explicitly through `Application.getClasses()` or `getSingletons()`. For small applications with statically resolvable resources, the compiler prelinks calls while preserving registration at startup. Standalone routes support literal paths, path templates, query and header parameters, and String or byte[] bodies. Path, query and header parameters can also use `List<T>`, `Set<T>` or `SortedSet<T>`. The default request body limit is 2 MiB. Set `.property("unjw.rest.maxRequestBytes", 4194304)` on the configuration builder for a 4 MiB limit. See [dispatch and security limitations](docs/COMPATIBILITY.md#rest-resource-dispatch).
 
 For WAR deployments, enable HTTPS with PEM certificate and key files, or load users/roles from a JSON realm file:
 

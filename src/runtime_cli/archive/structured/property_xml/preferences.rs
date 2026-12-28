@@ -28,12 +28,77 @@ pub(super) fn parse(input: impl Read, status: &mut i32) -> io::Result<Vec<Entry>
 
 pub(in crate::runtime_cli::archive) fn read_map(mut input: &[u8]) -> io::Result<Vec<Entry>> {
     let prefix = prologue(&mut input, 25, Some("map"))?;
-    parse_document(Cursor::new(prefix).chain(input), &mut 0, true)
+    if !input.windows(2).any(|w| w == b"&#") {
+        return parse_document(Cursor::new(prefix).chain(input), &mut 0, true);
+    }
+
+    // The XML parser validates character references against XML 1.0.
+    // Protect XML 1.1 controls in local maps, including old files written
+    // with a 1.0 declaration. Double literal ampersands to avoid collisions.
+    let body = std::str::from_utf8(input).map_err(|_| invalid("Invalid map encoding"))?;
+    let mut parts = body.split('&');
+    let mut protected = String::from(parts.next().unwrap());
+    for part in parts {
+        let reference = part.split_once(';').and_then(|(entity, rest)| {
+            let value = if entity == "amp" {
+                38
+            } else if let Some(hex) = entity.strip_prefix("#x") {
+                u16::from_str_radix(hex, 16).ok()?
+            } else {
+                entity.strip_prefix('#')?.parse::<u16>().ok()?
+            };
+            Some((value, rest))
+        });
+        match reference {
+            Some((38, rest)) => {
+                protected.push_str("&amp;&amp;");
+                protected.push_str(rest);
+            }
+            Some((n, rest)) if restricted(n) => {
+                protected.push_str("&amp;");
+                protected.push(char::from(64 + n as u8));
+                protected.push_str(rest);
+            }
+            _ => {
+                protected.push('&');
+                protected.push_str(part);
+            }
+        }
+    }
+    let mut entries = parse_document(Cursor::new(prefix).chain(protected.as_bytes()), &mut 0, true)?;
+    for (key, value) in &mut entries {
+        for text in [key, value] {
+            let mut chars = text.iter().copied();
+            let mut decoded = Vec::with_capacity(text.len());
+            while let Some(c) = chars.next() {
+                decoded.push(if c == 38 {
+                    match chars.next() {
+                        Some(38) => 38,
+                        Some(n @ 65..=95) => n - 64,
+                        _ => return Err(invalid("Invalid map escape")),
+                    }
+                } else {
+                    c
+                });
+            }
+            *text = decoded;
+        }
+    }
+    Ok(entries)
+}
+
+fn restricted(n: u16) -> bool {
+    matches!(n, 1..=8 | 11..=12 | 14..=31)
 }
 
 pub(in crate::runtime_cli::archive) fn write_map(entries: &[Entry]) -> Vec<u8> {
+    let version = if entries.iter().any(|(k, v)| k.iter().chain(v).any(|&n| restricted(n))) {
+        "1.1"
+    } else {
+        "1.0"
+    };
     let mut out = format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"no\"?>\n<!DOCTYPE map SYSTEM \"{SYSTEM_ID}\">\n<map MAP_XML_VERSION=\"1.0\">\n"
+        "<?xml version=\"{version}\" encoding=\"UTF-8\" standalone=\"no\"?>\n<!DOCTYPE map SYSTEM \"{SYSTEM_ID}\">\n<map MAP_XML_VERSION=\"1.0\">\n"
     );
     for (key, value) in entries {
         out.push_str("  <entry key=\"");

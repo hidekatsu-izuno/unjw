@@ -12,6 +12,14 @@ pub(super) struct Imports {
     entered: Option<Duration>,
     cpu: Duration,
     calls: u64,
+    pub(super) write_cpu: Duration,
+}
+
+#[cfg(feature = "trace-imports")]
+impl Imports {
+    pub(super) fn enabled(&self) -> bool {
+        self.entered.is_some()
+    }
 }
 
 #[cfg(feature = "trace-imports")]
@@ -31,6 +39,7 @@ pub(super) fn install(store: &mut wasmtime::Store<super::Host>) {
                 if t.depth == 0 {
                     t.cpu = Duration::ZERO;
                     t.calls = 0;
+                    t.write_cpu = Duration::ZERO;
                 }
                 t.depth += 1;
             }
@@ -51,7 +60,7 @@ pub(super) fn install(store: &mut wasmtime::Store<super::Host>) {
 }
 
 struct Row {
-    imports: Option<(u64, Duration)>,
+    imports: Option<(u64, Duration, Duration)>,
     executor: i32,
     times: [u64; 7],
     local: bool,
@@ -169,7 +178,7 @@ impl Sample {
         if samples.len() < samples.capacity() {
             samples.push(Row {
                 #[cfg(feature = "trace-imports")]
-                imports: Some((_host.imports.calls, _host.imports.cpu)),
+                imports: Some((_host.imports.calls, _host.imports.cpu, _host.imports.write_cpu)),
                 #[cfg(not(feature = "trace-imports"))]
                 imports: None,
                 executor: rustix::thread::gettid().as_raw_nonzero().get(),
@@ -212,7 +221,9 @@ pub(crate) fn report() {
                 Some((sent.duration_since(start).as_nanos() as i128,
                       row.received.get()?.as_nanos() as i128))
             }).unwrap_or((-1, -1));
-            let extra = imports.map_or_else(String::new, |(n, d)| format!(" {n} {}", d.as_nanos()));
+            let extra = imports.map_or_else(String::new, |(n, d, write)| {
+                format!(" {n} {} {}", d.as_nanos(), write.as_nanos())
+            });
             let _ = writeln!(
                 log,
                 "unjw phases {q} {a} {b} {c} {d} {e} {f} {} {driver} {} {} {handoff} {receive} {} {} {executor}{extra}",

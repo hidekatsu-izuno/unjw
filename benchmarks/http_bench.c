@@ -14,7 +14,7 @@
 #include <unistd.h>
 
 typedef struct {
-    uint64_t start, end;
+    uint64_t start, end, first, delay;
     uint16_t port;
 } ClientTime;
 
@@ -76,7 +76,38 @@ typedef struct {
     char buf[65536];
     size_t pos;
     size_t len;
+    ClientTime *timing;
 } Reader;
+
+// Linux timestamps incoming packets in CLOCK_REALTIME. Use only a
+// difference on that clock, keeping the cross-process trace monotonic.
+static ssize_t first_read(Reader *r) {
+#ifdef __linux__
+    union { struct cmsghdr align; char buf[CMSG_SPACE(sizeof(struct timespec))]; } control;
+    struct iovec vec = { r->buf + r->len, sizeof(r->buf) - r->len };
+    struct msghdr msg = { .msg_iov = &vec, .msg_iovlen = 1,
+                          .msg_control = control.buf, .msg_controllen = sizeof(control.buf) };
+    ssize_t n = recvmsg(r->fd, &msg, 0);
+    if (n <= 0) return n;
+    struct timespec now;
+    clock_gettime(CLOCK_REALTIME, &now);
+    r->timing->first = now_ns();
+    for (struct cmsghdr *c = CMSG_FIRSTHDR(&msg); c; c = CMSG_NXTHDR(&msg, c)) {
+        if (c->cmsg_level != SOL_SOCKET || c->cmsg_type != SCM_TIMESTAMPNS ||
+            c->cmsg_len < CMSG_LEN(sizeof(struct timespec))) continue;
+        struct timespec stamp;
+        memcpy(&stamp, CMSG_DATA(c), sizeof(stamp));
+        int64_t delta = (now.tv_sec - stamp.tv_sec) * 1000000000LL + now.tv_nsec - stamp.tv_nsec;
+        if (delta >= 0 && (uint64_t)delta <= r->timing->first - r->timing->start)
+            r->timing->delay = (uint64_t)delta;
+    }
+    return n;
+#else
+    ssize_t n = recv(r->fd, r->buf + r->len, sizeof(r->buf) - r->len, 0);
+    if (n > 0) r->timing->first = now_ns();
+    return n;
+#endif
+}
 
 static int reader_fill(Reader *r) {
     if (r->pos > 0 && r->pos < r->len) {
@@ -89,7 +120,8 @@ static int reader_fill(Reader *r) {
     }
     if (r->len == sizeof(r->buf)) return -1;
     for (;;) {
-        ssize_t n = recv(r->fd, r->buf + r->len, sizeof(r->buf) - r->len, 0);
+        ssize_t n = r->timing && !r->timing->first ? first_read(r)
+            : recv(r->fd, r->buf + r->len, sizeof(r->buf) - r->len, 0);
         if (n < 0 && errno == EINTR) continue;
         if (n <= 0) return -1;
         r->len += (size_t)n;
@@ -214,6 +246,14 @@ static void *worker_main(void *arg) {
                 continue;
             }
         }
+        r.timing = w->trace ? &w->trace[w->completed] : NULL;
+        if (r.timing) {
+            *r.timing = (ClientTime){.start = t0, .delay = UINT64_MAX};
+#ifdef __linux__
+            int one = 1;
+            if (!port) setsockopt(r.fd, SOL_SOCKET, SO_TIMESTAMPNS, &one, sizeof(one));
+#endif
+        }
         int ok = 0;
         int status = 0;
         size_t blen = 0;
@@ -252,7 +292,8 @@ static void *worker_main(void *arg) {
                     }
                     port = ntohs(local.sin_port);
                 }
-                w->trace[w->completed] = (ClientTime){t0, t1, port};
+                r.timing->port = port;
+                r.timing->end = t1;
             }
             w->latencies_us[w->completed++] = (double)(t1 - t0) / 1000.0;
             w->body_bytes = blen;
@@ -347,8 +388,9 @@ int main(int argc, char **argv) {
         for (int j = 0; j < args[i].completed; j++) {
             if (args[i].trace) {
                 const ClientTime *t = &args[i].trace[j];
-                printf("CLIENT %u %llu %llu\n", (unsigned)t->port,
-                       (unsigned long long)t->start, (unsigned long long)t->end);
+                printf("CLIENT %u %llu %llu %llu %lld\n", (unsigned)t->port,
+                       (unsigned long long)t->start, (unsigned long long)t->end,
+                       (unsigned long long)t->first, t->delay == UINT64_MAX ? -1LL : (long long)t->delay);
             }
             all[pos++] = args[i].latencies_us[j];
             sum_us += args[i].latencies_us[j];

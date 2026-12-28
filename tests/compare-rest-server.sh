@@ -5,22 +5,43 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 repo=${MAVEN_REPO_LOCAL:-$HOME/.m2/repository}
 api=${UNJW_REST_API:-$repo/jakarta/ws/rs/jakarta.ws.rs-api/4.0.0/jakarta.ws.rs-api-4.0.0.jar}
-javac --release 17 -cp "$api" -d "$work/classes" tests/fixtures/RestServerProbe.java
+annotations=$repo/jakarta/annotation/jakarta.annotation-api/3.0.0/jakarta.annotation-api-3.0.0.jar
+javac --release 17 -cp "$api:$annotations" -d "$work/classes" tests/fixtures/RestServerProbe.java
 bash tests/rmi-test-keys.sh "$work"
 openssl pkcs12 -in "$work/classes/server.p12" -passin pass:unjw-fixture -nokeys -out "$work/server.pem"
 jar cfe "$work/app.jar" RestServerProbe -C "$work/classes" .
 if [[ ${1:-} == --profile ]]; then
     UNJW_MEASURE_DIR="$work" cargo test --offline --locked --lib \
         size_profile::standalone_rest_code_sizes -- --ignored --nocapture
-    exit
+    images=(reflection direct)
+else
+    target/debug/unjw wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+    images=(app)
+    if [[ ${1:-} == --fallback ]]; then
+        # Force normal public-method resolution for an interface hierarchy.
+        cat > "$work/DefaultRoute.java" <<'JAVA'
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+public interface DefaultRoute {
+    @GET @Path("interface") default String inheritedRoute() { return "default-method"; }
+}
+JAVA
+        sed 's/class Resource extends Parent {/class Resource extends Parent implements DefaultRoute {/' \
+            tests/fixtures/RestServerProbe.java > "$work/RestServerProbe.java"
+        javac --release 17 -cp "$api:$annotations" -d "$work/classes" "$work/DefaultRoute.java" "$work/RestServerProbe.java"
+        jar cfe "$work/fallback.jar" RestServerProbe -C "$work/classes" .
+        target/debug/unjw wasm --java-version 25 "$work/fallback.jar" -o "$work/fallback.wasm"
+        test "$(wc -c < "$work/app.wasm")" -lt "$(wc -c < "$work/fallback.wasm")"
+        images+=(fallback)
+    fi
 fi
-target/debug/unjw wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
-wc -c < "$work/app.wasm"
-python3 -u - "$work" <<'PYTHON'
+for image in "${images[@]}"; do
+wc -c "$work/$image.wasm"
+python3 -u - "$work" "$image" <<'PYTHON'
 import http.client, select, socket, ssl, subprocess, sys, time
 work = sys.argv[1]
 def command(mode, grant):
-    return ["target/debug/unjw","run","--allow-dir","","--allow-incoming",grant,work+"/app.wasm","--",mode]
+    return ["target/debug/unjw","run","--allow-dir","","--allow-incoming",grant,work+"/"+sys.argv[2]+".wasm","--",mode]
 for mode in ["http","tls"]:
     start=time.monotonic()
     p = subprocess.Popen(command(mode, "127.0.0.1"), stdout=subprocess.PIPE, text=True)
@@ -31,18 +52,49 @@ for mode in ["http","tls"]:
         print(mode,"ready in",round(time.monotonic()-start,1),"seconds")
         port = int(ready.split()[1])
         context = ssl.create_default_context(cafile=work+"/server.pem")
-        def request(path, data=None, chunked=False):
+        def request(path, data=None, chunked=False, method=None):
             c = (http.client.HTTPSConnection("127.0.0.1",port,timeout=25,context=context)
                  if mode=="tls" else http.client.HTTPConnection("127.0.0.1",port,timeout=25))
-            c.request("GET" if data is None else "POST","/api/"+path,body=data,
+            c.request(method or ("GET" if data is None else "POST"),"/api/"+path,body=data,
                 headers={"X-Tag":"probe"}, encode_chunked=chunked)
             response = c.getresponse()
             result = response.status, response.read(), response.headers
             c.close()
             return result
+        expected=(200,b"default-method") if sys.argv[2]=="fallback" else (404,b"")
+        assert request("class/interface")[:2]==expected
+        for path,methods in [("class/ping",{"GET","HEAD","OPTIONS"}),
+                             ("class/item/41",{"GET","HEAD","OPTIONS"}),
+                             ("class/message",{"POST","OPTIONS"})]:
+            for method,expected in [("OPTIONS",200),("DELETE",405)]:
+                status,body,headers=request(path,method=method)
+                allowed={m.strip() for h in headers.get_all("Allow",[]) for m in h.split(",")}
+                assert (status,body,allowed)==(expected,b"",methods), (path,method,status,body,headers)
+        assert request("hidden",method="OPTIONS")[:2]==(404,b"")
+        assert request("class/ping",method="HEAD")[:2]==(200,b"")
+        assert request("class/item/41",method="HEAD")[:2]==(200,b"")
+        status,body,headers=request("class/explicit",method="HEAD")
+        assert (status,body,headers.get("X-Tag"))==(202,b"","explicit")
+        assert request("class/explicit",method="OPTIONS")[:2]==(200,b"options")
+        print("PASS",mode,"implicit and explicit HEAD/OPTIONS and 405 Allow")
         status,body,headers=request("class/message","café".encode())
         assert (status,body)==(201,"café".encode()), (status,body)
         assert headers.get_all("X-Tag")==["one","two"], headers
+        for path,expected in [("general",(410,b"")),("specific",(422,b"specific")),
+                              ("specific",(204,b"")),("specific",(500,b""))]:
+            actual=request("class/"+path)[:2]
+            assert actual==expected, (path,actual,expected)
+        print("PASS",mode,"registered exception mappers, priority, null and mapper failure")
+        status,body,headers=request("class/problem")
+        assert (status,body,headers.get("X-Problem"))==(409,b"retry","conflict"), (status,body,headers)
+        for path,expected in [("class/broken",500),("class/header",400),
+                              ("class/numeric/nan",404),("class/many?n=1&n=bad",404)]:
+            status,body,_=request(path)
+            assert (status,body)==(expected,b""), (path,status,body)
+        assert request("class/numeric/42")[:2]==(200,b"42")
+        print("PASS",mode,"exception response and conversion errors")
+        status,body,headers=request("class/generic")
+        assert (status,body,headers.get_content_type())==(200,bytes([0,255,42]),"application/octet-stream")
         status,body,headers=request("class/empty")
         assert (status,body,headers.get("X-Tag"))==(202,b"","empty"), (status,body,headers)
         raw=bytes([0,128,255,1,2,3,4,5])
@@ -54,6 +106,8 @@ for mode in ["http","tls"]:
         assert request("class/received")[:2]==(200,b"1")
         print("PASS", mode, "response status, repeated headers, text, binary and body limits")
         for path,status,body in [("class/ping",200,"pong"),("hidden",404,""),
+                ("class/many",200,"[]/0/[]/[fallback]"),
+                ("class/many?q=z&q=a&q=z&n=12&n=2&n=12",200,"[z, a, z]/2/[2, 12]/[fallback]"),
                 ("class/inherited",200,"parent"),("class/shadowed",404,""),
                 ("class/item/special",200,"exact"),("class/item/%E6%97%A5+a",200,"item:日+a"),
                 ("class/item/41?q=a+b%2Bc",200,"42/a b+c/probe"),
@@ -73,3 +127,4 @@ for mode in ["http","tls"]:
 assert subprocess.check_output(command("deny",""),text=True,timeout=480).strip()=="denied"
 print("PASS standalone incoming denied")
 PYTHON
+done

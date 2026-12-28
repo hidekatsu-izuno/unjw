@@ -101,11 +101,29 @@ pub(super) fn read<R: Read + Seek>(
     field(class, BUFFER_LEN, 0, code);
     code.extend([W::LocalGet(LEFT), W::I32Eq, W::If(BlockType::Empty)]);
     let source_read = virtual_call(SOURCE, "read", RANGE, linker)?;
+    // The previous entry may already have read the complete next entry.
+    // A larger request would make PushbackInputStream wait on the source
+    // after copying the buffered bytes, even on a live request/reply pipe.
+    let pushback = linker.classes.load_builtin(Builtin::PushbackInputStream);
+    code.push(W::I32Const(BUFFER_SIZE));
+    field(class, IN, 0, code);
+    code.extend([
+        cast(pushback),
+        W::StructGet {
+            struct_type_index: pushback,
+            field_index: crate::wasm::bytecode::resource::data_input::pushback::POSITION,
+        },
+        W::I32Sub,
+        W::LocalSet(LENGTH),
+    ]);
     field(class, IN, 0, code);
     field(class, BUFFER, 0, code);
     code.extend([
         W::I32Const(0),
+        W::LocalGet(LENGTH),
         W::I32Const(BUFFER_SIZE),
+        W::LocalGet(LENGTH),
+        W::Select,
         W::Call(source_read),
         W::LocalTee(LENGTH),
         W::I32Const(0),

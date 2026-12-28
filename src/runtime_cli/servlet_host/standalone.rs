@@ -75,12 +75,26 @@ impl Endpoint {
 }
 
 type Driver = Pin<Box<dyn Future<Output = ()> + Send>>;
+pub(in crate::runtime_cli) enum BoundValue {
+    Scalar(Option<String>),
+    Multiple(std::vec::IntoIter<String>),
+}
+
+impl BoundValue {
+    pub(in crate::runtime_cli) fn take(&mut self) -> Option<String> {
+        match self {
+            Self::Scalar(single) => single.take(),
+            Self::Multiple(values) => values.next(),
+        }
+    }
+}
+
 pub(in crate::runtime_cli) struct Exchange {
     pub(in crate::runtime_cli) method: Method,
     pub(in crate::runtime_cli) uri: Uri,
     pub(in crate::runtime_cli) headers: HeaderMap,
     pub(in crate::runtime_cli) body: Vec<u8>,
-    pub(in crate::runtime_cli) arguments: Vec<(i32, Option<String>)>,
+    pub(in crate::runtime_cli) arguments: Vec<(i32, BoundValue)>,
     pub(in crate::runtime_cli) response_headers: HeaderMap,
     driver: Driver,
     reply: oneshot::Sender<Reply>,

@@ -2,6 +2,7 @@
 use super::*;
 use crate::wasm::bytecode::{
     concat::word,
+    crypto::Class as Crypto,
     documents::{cast, virtual_call_from},
     link::NULL_REF,
     writers,
@@ -376,6 +377,17 @@ fn report<R: Read + Seek>(
         W::If(E),
         Get(4),
         W::Throw(TAG),
+        W::End,
+        Get(4),
+        W::RefTestNonNull(HeapType::Concrete(l.exception(Builtin::Crypto(Crypto::InterruptedIo)))),
+        // Socket timeouts share the exception hierarchy but do not interrupt the thread.
+        Get(4),
+        W::RefTestNonNull(HeapType::Concrete(l.exception(Builtin::Crypto(Crypto::SocketTimeout)))),
+        W::I32Eqz,
+        W::I32And,
+        W::If(E),
+        Call(l.current_thread()),
+        Call(virtual_call_from(class, Builtin::Thread, "interrupt", "()V", l)?),
         W::End,
         Get(0),
         W::RefNull(NULL_REF),

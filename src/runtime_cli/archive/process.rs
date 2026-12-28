@@ -235,9 +235,11 @@ pub(super) fn link<T: 'static>(
                     if action == abi::ABORT_STAGE {
                         child.stdout.take();
                         let _ = child.wait();
+                        process.stdout.close();
+                        process.stderr.close();
                     }
-                    process.stdout.close();
-                    process.stderr.close();
+                    // destroy requests termination; readers still own the
+                    // output pipes, including data from a TERM handler.
                 }
                 _ => return Err(wasmtime::Error::msg("invalid subprocess action")),
             }

@@ -331,7 +331,13 @@ impl Transfer {
         code: &mut Vec<W<'static>>,
     ) -> Result<()> {
         let io = linker.classes.load_builtin(Builtin::IOException);
+        // An interrupt closes the channel even if an earlier chunk
+        // succeeded. Only ordinary I/O failures allow a partial result.
+        let interrupted = linker.exception(builtin(Kind::ClosedByInterrupt));
+        type_test(FAILURE, interrupted, code);
+        code.push(W::I32Eqz);
         type_test(FAILURE, io, code);
+        code.push(W::I32And);
         code.extend([
             W::LocalGet(TOTAL),
             W::I64Const(0),
@@ -350,7 +356,6 @@ impl Transfer {
             .load_builtin(Builtin::IoException(io::Class::ClosedChannel));
         type_test(FAILURE, closed, code);
         code.push(W::If(BlockType::Empty));
-        let interrupted = linker.exception(builtin(Kind::ClosedByInterrupt));
         let asynchronous = linker.exception(builtin(Kind::AsyncClose));
         let thread = linker.classes.load_builtin(Builtin::Thread);
         let current = linker.current_thread();

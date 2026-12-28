@@ -29,9 +29,20 @@ cat >> "$work/Literals.java" <<'JAVA'
                              : "abcdefghij-1234567890-abcdefghij-148";
         return value.hashCode();
     }
+    static int appendLoop() {
+        StringBuilder b = new StringBuilder(1);
+        for (int i = 0; i < 40; i++) {
+            b.append("abc").append("日本🚀").append("abc");
+            if (i == 0) {
+                String a = new String(new char[]{'a','b','c'});
+                if (a.intern() == a) return -11;
+            }
+        }
+        return b.length() * 31 + b.toString().hashCode();
+    }
     public static int run() {
         String[] seen = new String[149];
-        int total = choose(false);
+        int total = choose(false) ^ appendLoop();
         String early = new String(new char[]{'p','o','o','l'}).intern();
         if (early != get(4)) return -1;
         for (int i = 0; i < seen.length; i++) {
@@ -51,6 +62,7 @@ JAVA
 javac --release 17 -encoding UTF-8 -d "$work" "$work/Literals.java"
 jar cfe "$work/app.jar" Literals -C "$work" Literals.class
 java -jar "$work/app.jar" > "$work/ref"
-"$cli" compile --java-version 25 --entry 'Literals.run()I' "$work/app.jar" -o "$work/app.wasm"
+UNJW_TRACE_OPTIMIZATIONS=1 "$cli" compile --java-version 25 --entry 'Literals.run()I' "$work/app.jar" -o "$work/app.wasm" 2>"$work/trace" || { cat "$work/trace" >&2; exit 1; }
+grep -q "unjw optimize loop-append-literal" "$work/trace"
 "$cli" run --invoke Literals.run "$work/app.wasm" > "$work/out"
 diff -u "$work/ref" "$work/out"

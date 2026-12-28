@@ -6,7 +6,7 @@ trap 'rm -rf "$work"' EXIT
 javac --release 8 -Xlint:-options -d "$work/classes" tests/fixtures/RmiValueProbe.java
 jar cfe "$work/app.jar" RmiValueProbe -C "$work/classes" .
 for suppress in false true; do
-    timeout 30s java -Djava.rmi.server.hostname=127.0.0.1 -jar "$work/app.jar" "$suppress" > "$work/ref-$suppress"
+    timeout 30s java -Djava.rmi.server.hostname=127.0.0.1 -jar "$work/app.jar" "$suppress" reference > "$work/ref-$suppress"
 done
 if (( $# == 0 )); then set -- 25; fi
 for release in "$@"; do

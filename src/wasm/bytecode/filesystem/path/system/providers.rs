@@ -221,8 +221,9 @@ impl ProviderLookup {
         linker: &mut Linker<R>,
         code: &mut Vec<W<'static>>,
     ) -> Result<()> {
-        let recover = self.env.is_some()
-            && (self.normalized.is_none() || linker.classes.target_release() >= 11);
+        // Path lookup probes multiple providers. A URI scheme already
+        // identifies the provider, so propagate its failure to the caller.
+        let recover = self.env.is_some() && self.normalized.is_none();
         let iterator = Builtin::Collections(collections::Class::Iterator);
         code.extend([
             W::Block(BlockType::Empty),

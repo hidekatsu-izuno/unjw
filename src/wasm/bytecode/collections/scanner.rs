@@ -562,8 +562,8 @@ fn search<R: Read + Seek>(
     field(class, POSITION, 0, code);
     code.push(W::LocalSet(BEGIN));
     if matches!(mode, Search::Line) {
-        // Probe the line boundary without consuming its separator. Even an
-        // empty expression must not match on an empty remaining line.
+        // An empty line has END == BEGIN. Only EOF has a negative end.
+        // Keep the separator available to the nextLine() call.
         field(class, INPUT, 0, code);
         code.extend([
             W::RefAsNonNull,
@@ -591,8 +591,8 @@ fn search<R: Read + Seek>(
         observe_end(class, END, linker, code)?;
         code.extend([
             W::LocalGet(END),
-            W::LocalGet(BEGIN),
-            W::I32LeS,
+            W::I32Const(0),
+            W::I32LtS,
             W::If(BlockType::Empty),
             W::RefNull(NULL_REF),
             W::Return,
@@ -629,7 +629,7 @@ fn search<R: Read + Seek>(
         }
     }
     code.push(W::LocalGet(1));
-    region_matcher(class, BEGIN, END, linker, code)?;
+    region_matcher(class, BEGIN, END, matches!(mode, Search::Line), linker, code)?;
     let method = if skip { "lookingAt" } else { "find" };
     let find = virtual_call(MATCHER, method, "()Z", linker)?;
     code.extend([W::LocalTee(MATCH), W::Call(find)]);
@@ -902,7 +902,7 @@ fn scan<R: Read + Seek>(
     }
     if patterned {
         code.push(W::LocalGet(1));
-        region_matcher(class, begin, end, linker, code)?;
+        region_matcher(class, begin, end, false, linker, code)?;
         code.extend([
             W::LocalTee(matcher),
             W::Call(virtual_call(MATCHER, "matches", "()Z", linker)?),
@@ -1015,11 +1015,12 @@ fn reject<R: Read + Seek>(
 }
 
 // Scanner matches within a region of the original input. Lookarounds can
-// inspect surrounding delimiters, and anchors refer to the complete source.
+// inspect surrounding delimiters, and findInLine anchors to the line being searched.
 fn region_matcher<R: Read + Seek>(
     class: u32,
     begin: u32,
     end: u32,
+    line: bool,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<()> {
@@ -1047,7 +1048,7 @@ fn region_matcher<R: Read + Seek>(
             CONTROL,
             linker,
         )?),
-        W::I32Const(0),
+        W::I32Const(i32::from(line)),
         W::Call(virtual_call(
             MATCHER,
             "useAnchoringBounds",
@@ -1117,7 +1118,7 @@ fn match_result<R: Read + Seek>(
         W::End,
         W::Call(static_call(class, PATTERN, "compile", COMPILE, linker)?),
     ]);
-    region_matcher(class, 2, 3, linker, code)?;
+    region_matcher(class, 2, 3, false, linker, code)?;
     code.extend([
         W::LocalTee(1),
         W::Call(virtual_call(MATCHER, "matches", "()Z", linker)?),

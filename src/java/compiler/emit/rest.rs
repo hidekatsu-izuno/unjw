@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 mod collection;
 pub(crate) use collection::Collection;
 mod entity;
+pub(crate) mod mapper;
 mod parameter;
 mod validation;
 pub(crate) use parameter::Converter;

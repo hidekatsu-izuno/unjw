@@ -1,5 +1,7 @@
 //! Standalone REST listener. Binding and TLS stay in the guest network stack.
 mod bindings;
+pub(in crate::wasm::bytecode) mod direct;
+mod mappers;
 use super::*;
 use crate::wasm::{
     archive_runtime::Import,
@@ -24,6 +26,7 @@ const METHOD: &str = "java/lang/reflect/Method";
 const STRING: &str = "java/lang/String";
 const OBJ: &str = "()Ljava/lang/Object;";
 const MAP: &str = "java/util/HashMap";
+const VERBS: &[&str] = &["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS", "PATCH"];
 const PATH: &str = "jakarta/ws/rs/Path";
 const E: BlockType = BlockType::Empty;
 const NULL: W<'static> = RefNull(NULL_REF);
@@ -298,6 +301,7 @@ pub(super) fn start<R: Read + Seek>(
         LocalGet(8),
         LocalGet(17),
         LocalGet(22),
+        LocalGet(25),
         StructNew(l.builtin_instance(builtin(LIVE))),
         LocalSet(4),
         StructNewDefault(thread),
@@ -339,6 +343,7 @@ pub(super) fn start<R: Read + Seek>(
         ValType::I32,
         PAYLOAD,
     ]);
+    locals.extend([PAYLOAD; 2]);
     Ok(locals)
 }
 
@@ -364,7 +369,9 @@ fn annotation<R: Read + Seek>(
 }
 fn routes<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
     let (map, init) = constructor(id, builtin(MAP), "()V", l)?;
-    for slot in [7, 8] {
+    let mappers = l.classes.may_supply_spi(crate::java::compiler::emit::rest::mapper::MAPPER);
+    let slots: &[u32] = if mappers { &[7, 8, 24, 25] } else { &[7, 8] };
+    for &slot in slots {
         c.extend([StructNewDefault(map), LocalTee(slot), Call(init)]);
     }
     let methods = l.classes.load("[Ljava/lang/reflect/Method;")?;
@@ -399,6 +406,9 @@ fn routes<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()
             c.push(v("java/lang/Object", "getClass", "()Ljava/lang/Class;", l)?);
         }
         c.push(LocalSet(11));
+        if mappers {
+            mappers::collect(single, l, c)?;
+        }
         annotation(11, CLASS, PATH, l, c)?;
         c.extend([
             LocalTee(12),
@@ -414,8 +424,9 @@ fn routes<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()
             v(PATH, "value", STR, l)?,
             concat.clone(),
             LocalSet(12),
-            LocalGet(11),
-            Call(l.rest_resource_methods()?),
+        ]);
+        direct::methods(methods, l, c)?;
+        c.extend([
             LocalSet(13),
             I32Const(0),
             LocalSet(16),
@@ -439,7 +450,7 @@ fn routes<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()
             NULL,
             LocalSet(15),
         ]);
-        for method in HTTP_METHODS {
+        for method in VERBS {
             annotation(14, METHOD, &format!("jakarta/ws/rs/{method}"), l, c)?;
             c.extend([
                 RefIsNull,
@@ -504,6 +515,9 @@ fn routes<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()
             c.push(End);
         }
         c.extend([Br(0), End, End, Br(0), End, End]);
+    }
+    if mappers {
+        mappers::select(l, c)?;
     }
     Ok(())
 }
@@ -581,11 +595,30 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         If(E),
         Return,
         End,
+    ]);
+    // Map only failures before response serialization. A failed response
+    // writer must not re-enter exception mapping.
+    ex::open_catch(c);
+    c.push(Block(E));
+    ex::open_catch(c);
+    let (missing, init) = constructor(id, builtin("jakarta/ws/rs/NotFoundException"), "()V", l)?;
+    c.extend([
         LocalGet(2),
         RefIsNull,
         If(E),
+        StructNewDefault(missing),
+        LocalTee(5),
+        Call(init),
+        LocalGet(5),
+        Throw(ex::TAG),
+        End,
+        LocalGet(2),
+        cast(chars),
+        ArrayLen,
+        I32Eqz,
+        If(E),
     ]);
-    reply(404, bytes, l, c);
+    reply(200, bytes, l, c);
     c.extend([
         End,
         LocalGet(2),
@@ -593,13 +626,32 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         StructNew(l.runtime_string()),
         LocalSet(2),
     ]);
-    ex::open_catch(c);
     let get = v(MAP, "get", "(Ljava/lang/Object;)Ljava/lang/Object;", l)?;
+    let (denied, init) = constructor(
+        id,
+        builtin("jakarta/ws/rs/NotAllowedException"),
+        "(Ljava/lang/Throwable;[Ljava/lang/String;)V",
+        l,
+    )?;
     field(id, 2, 0, c);
-    c.extend([LocalGet(2), get.clone(), LocalTee(3), RefIsNull, If(E)]);
-    reply(404, bytes, l, c);
-    c.push(End);
-    bindings::arguments(id, l, c)?;
+    c.extend([
+        LocalGet(2),
+        get.clone(),
+        LocalTee(3),
+        RefIsNull,
+        If(E),
+        StructNewDefault(denied),
+        LocalTee(5),
+        NULL,
+        LocalGet(2),
+        lit(",", l),
+        v(STRING, "split", "(Ljava/lang/String;)[Ljava/lang/String;", l)?,
+        Call(init),
+        LocalGet(5),
+        Throw(ex::TAG),
+        End,
+    ]);
+    bindings::bind_or_throw(id, l, c)?;
     field(id, 3, 0, c);
     c.extend([LocalGet(2), get, LocalTee(4)]);
     let class = l.classes.load_builtin(builtin(CLASS));
@@ -610,11 +662,41 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         v(CLASS, "newInstance", OBJ, l)?,
         LocalSet(4),
         End,
-        LocalGet(3),
-        LocalGet(4),
-        LocalGet(7),
-        Call(l.invoke_rest_resource(id)?),
-        LocalTee(5),
+    ]);
+    direct::invoke(l, c)?;
+    c.extend([
+        LocalSet(5),
+        Br(2),
+    ]);
+    ex::close_catch(c);
+    // Method.invoke adds one wrapper. Never unwrap a second exception
+    // supplied by the application itself.
+    c.push(LocalTee(5));
+    let wrapper = l.classes.load_builtin(Builtin::InvocationTargetException);
+    l.type_test(wrapper, c);
+    c.extend([
+        If(E),
+        LocalGet(5),
+        v("java/lang/Throwable", "getCause", "()Ljava/lang/Throwable;", l)?,
+        LocalSet(5),
+        End,
+    ]);
+    mappers::dispatch(id, l, c)?;
+    c.push(LocalGet(5));
+    let web = "jakarta/ws/rs/WebApplicationException";
+    let web_class = l.classes.load_builtin(builtin(web));
+    l.type_test(web_class, c);
+    c.extend([
+        I32Eqz,
+        If(E),
+        LocalGet(5),
+        Throw(ex::TAG),
+        End,
+        LocalGet(5),
+        v(web, "getResponse", "()Ljakarta/ws/rs/core/Response;", l)?,
+        LocalSet(5),
+        End,
+        LocalGet(5),
         RefIsNull,
         If(E),
     ]);
@@ -638,6 +720,7 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         PAYLOAD,
         PAYLOAD,
         PAYLOAD,
+        ValType::I32,
     ])
 }
 fn reply<R: Read + Seek>(status: i32, bytes: u32, l: &mut Linker<R>, c: &mut Code) {

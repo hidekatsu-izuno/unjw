@@ -229,7 +229,7 @@ impl Parser<'_> {
                 Field::Weekday,
                 self.text(start, &[&symbols.weekdays, &symbols.short_weekdays], 1)?,
             ),
-            b'a' => (Field::AmPm, self.text(start, &[&symbols.am_pm], 0)?),
+            b'a' => (Field::AmPm, self.text(start, &[symbols.abbreviated_am_pm(), &symbols.am_pm], 0)?),
             b'z' | b'Z' | b'X' => return self.zone(letter, count, start, symbols),
             _ => {
                 let number_start = self.at;

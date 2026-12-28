@@ -337,7 +337,12 @@ fn add_all<R: Read + Seek>(
     code.extend([W::RefIsNull, W::I32And, W::LocalGet(1)]);
     let sorted = linker.classes.load_builtin(Builtin::Collections(SortedSet));
     linker.type_test(sorted, code);
-    code.extend([W::I32And, W::If(BlockType::Empty)]);
+    // A weakly consistent iterator can yield more or fewer elements than
+    // size() reported. Insert those elements through the ordinary loop.
+    code.extend([W::I32And, W::LocalGet(1)]);
+    let concurrent = linker.classes.load_builtin(Builtin::Collections(ConcurrentSkipListSet));
+    linker.type_test(concurrent, code);
+    code.extend([W::I32Eqz, W::I32And, W::If(BlockType::Empty)]);
     code.extend(get(layout.state, VERSION, STATE_LOCAL));
     code.push(W::LocalSet(EXPECTED));
     code.extend([

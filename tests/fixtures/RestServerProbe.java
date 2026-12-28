@@ -1,3 +1,5 @@
+import jakarta.annotation.Priority;
+import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PathParam;
@@ -25,6 +27,32 @@ public class RestServerProbe extends Application {
         @GET @Path("inherited") public String inherited() { return "parent"; }
         @GET @Path("shadowed") public String shadowed() { return "parent"; }
     }
+    public static class Problem extends RuntimeException {}
+    public static class Specific extends Problem {}
+    public static class Child extends Specific {}
+    public static abstract class Base<T extends Problem> implements ExceptionMapper<T> {}
+    public static class GeneralMapper extends Base<Problem> {
+        public Response toResponse(Problem e) { return Response.status(410).build(); }
+    }
+    @Priority(100)
+    public static class SpecificMapper extends Base<Specific> {
+        private int calls;
+        public SpecificMapper(int n) { calls = n; }
+        public Response toResponse(Specific e) {
+            switch (++calls) {
+                case 1: return Response.status(422).entity("specific").build();
+                case 2: return null;
+                default: throw new Problem();
+            }
+        }
+    }
+    public static class LowerPriority extends Base<Specific> {
+        public Response toResponse(Specific e) { return Response.status(403).build(); }
+    }
+    @Priority(1)
+    public static class NotRegistered extends Base<Child> {
+        public Response toResponse(Child e) { return Response.status(403).build(); }
+    }
     @Path("class")
     public static class Resource extends Parent {
         @Override public String shadowed() { return "hidden"; }
@@ -38,6 +66,43 @@ public class RestServerProbe extends Application {
                 @PathParam("id") int id, @QueryParam("q") @DefaultValue("default") String q,
                 @HeaderParam("X-Tag") String tag) {
             return (id + 1) + "/" + q + "/" + tag;
+        }
+        @GET @Path("many")
+        public String many(@QueryParam("q") java.util.List<String> values,
+                @QueryParam("n") Set<Integer> distinct,
+                @QueryParam("n") java.util.SortedSet<Integer> ordered,
+                @QueryParam("default") @DefaultValue("fallback") java.util.List<String> defaults) {
+            try {
+                values.add("bad");
+                throw new AssertionError("mutable query list");
+            } catch (UnsupportedOperationException expected) {}
+            return values + "/" + distinct.size() + "/" + ordered + "/" + defaults;
+        }
+        @GET @Path("explicit") public String ordinary() { return "ignored"; }
+        @jakarta.ws.rs.HEAD @Path("explicit") public Response head() {
+            return Response.status(202).header("X-Tag", "explicit").build();
+        }
+        @jakarta.ws.rs.OPTIONS @Path("explicit") public Response options() {
+            return Response.ok("options").build();
+        }
+        @GET @Path("general") public String general() { throw new Problem(); }
+        @GET @Path("specific") public String specific() { throw new Child(); }
+        @GET @Path("problem") public String problem() {
+            throw new jakarta.ws.rs.WebApplicationException(Response.status(409)
+                .header("X-Problem", "conflict").entity("retry").build());
+        }
+        @GET @Path("broken") public String broken() {
+            throw new NumberFormatException("resource failure");
+        }
+        @GET @Path("header") public String header(@HeaderParam("X-Tag") int tag) {
+            return Integer.toString(tag);
+        }
+        @GET @Path("numeric/{n}") public String numeric(@PathParam("n") int n) {
+            return Integer.toString(n);
+        }
+        @GET @Path("generic") public Response generic() {
+            var data = new jakarta.ws.rs.core.GenericEntity<byte[]>(new byte[]{0,-1,42}, byte[].class);
+            return Response.ok(data).build();
         }
         @GET @Path("empty") public Response empty() {
             return Response.status(202).header("X-Tag","empty").build();
@@ -61,8 +126,8 @@ public class RestServerProbe extends Application {
     public static class Hidden {
         @GET public String hidden() { return "unexpected"; }
     }
-    public Set<Class<?>> getClasses() { return Set.of(Resource.class); }
-    public Set<Object> getSingletons() { return Set.of(new Counter()); }
+    public Set<Class<?>> getClasses() { return Set.of(Resource.class, GeneralMapper.class, LowerPriority.class); }
+    public Set<Object> getSingletons() { return Set.of(new Counter(), new SpecificMapper(0)); }
 
     public static void main(String[] args) throws Exception {
         if (new Hidden().hidden().isEmpty()) throw new AssertionError();
