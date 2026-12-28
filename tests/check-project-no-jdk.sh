@@ -90,7 +90,8 @@ echo '<project><groupId>demo</groupId><artifactId>tool</artifactId><version>1</v
 cat >unjw.config.json <<'JSON'
 {"project":{"name":"sample","mainClass":"demo.App"},
  "compile":["--release","17","-Avalue=43"],
- "devDependencies":{"demo:tool":{"version":"1","processors":["demo.Generator"]}},
+ "processors":["demo.Generator"],
+  "buildDependencies":{"demo:tool":{"version":"1"}},
  "build":{"repositories":["repo"]}}
 JSON
 sed -i 's/return 42;/return Generated.answer();/' src/main/java/demo/App.java

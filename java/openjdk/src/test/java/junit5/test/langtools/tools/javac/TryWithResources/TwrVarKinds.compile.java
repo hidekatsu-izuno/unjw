@@ -1,0 +1,12 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/TryWithResources/TwrVarKinds.java
+class Compile9877996d7802Test extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/TryWithResources");
+        fixture("TwrVarKinds.out",
+                "TwrVarKinds.java:28:14: compiler.err.try.with.resources.expr.effectively.final.var: r3\nTwrVarKinds.java:33:16: compiler.err.try.with.resources.expr.effectively.final.var: r4\n2 errors\n");
+        fixture("TwrVarKinds.java",
+                "\n\n\n\n\n\n\npublic class TwrVarKinds implements AutoCloseable {\n\n    final static TwrVarKinds r1 = new TwrVarKinds();\n    final TwrVarKinds r2 = new TwrVarKinds();\n    static TwrVarKinds r3 = new TwrVarKinds();\n    TwrVarKinds r4 = new TwrVarKinds();\n\n    public static void meth() {\n\n        TwrVarKinds r5 = new TwrVarKinds();\n\n        /* static final field - ok */\n        try (r1) {\n        }\n\n        /* non-static final field - ok */\n        try (r1.r2) {\n        }\n\n        /* static non-final field - wrong */\n        try (r3) {\n            fail(\"Static non-final field is not allowed\");\n        }\n\n        /* non-static non-final field - wrong */\n        try (r1.r4) {\n            fail(\"Non-static non-final field is not allowed\");\n        }\n\n        /* local variable - covered by TwrForVariable1 test */\n\n        /* array components - covered by TwrForVariable2 test */\n\n        /* method parameter - ok */\n        method(r5);\n\n        /* constructor parameter - ok */\n        TwrVarKinds r6 = new TwrVarKinds(r5);\n\n        /* lambda parameter - covered by TwrAndLambda */\n\n        /* exception parameter - ok */\n        try {\n            throw new ResourceException();\n        } catch (ResourceException e) {\n            try (e) {\n            }\n        }\n    }\n\n    public TwrVarKinds() {\n    }\n\n    public TwrVarKinds(TwrVarKinds r) {\n        try (r) {\n        }\n    }\n\n    static void method(TwrVarKinds r) {\n        /* parameter */\n        try (r) {\n        }\n    }\n\n    static void fail(String reason) {\n        throw new RuntimeException(reason);\n    }\n\n    public void close() {}\n\n    static class ResourceException extends Exception implements AutoCloseable {\n        public void close() {}\n    }\n}\n");
+        checkCompile(true, "TwrVarKinds.out", "-XDrawDiagnostics", "TwrVarKinds.java");
+    }
+}

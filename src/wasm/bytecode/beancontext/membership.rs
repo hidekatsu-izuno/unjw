@@ -351,12 +351,52 @@ fn change<R: Read + Seek>(
         ]);
         nonnull(partner, l, c);
     }
-    c.extend([
-        W::LocalGet(partner),
-        W::LocalSet(target),
-        W::End,
-        W::LocalGet(target),
-    ]);
+    c.extend([W::LocalGet(partner), W::LocalSet(target), W::End]);
+    // The child can request a parent service during setBeanContext. Register
+    // both halves before the callback, but defer membership notifications.
+    let previous = tmp + 4;
+    if add {
+        for (obj, other, record) in [(1, partner, tmp), (partner, 1, changed)] {
+            if obj == partner {
+                c.extend([
+                    W::LocalGet(partner),
+                    W::RefIsNull,
+                    W::I32Eqz,
+                    W::If(BlockType::Empty),
+                ]);
+            }
+            c.extend([
+                W::LocalGet(0),
+                W::LocalGet(obj),
+                W::LocalGet(other),
+                call(bean(Support), "createBCSChild", CREATE_CHILD, l)?,
+                W::LocalSet(record),
+            ]);
+            if obj == partner {
+                c.push(W::End);
+            }
+        }
+        field(class, CHILDREN, 0, c);
+        c.extend([
+            W::LocalGet(1),
+            W::LocalGet(tmp),
+            call(MAP, "put", PUT, l)?,
+            W::Drop,
+            W::LocalGet(partner),
+            W::RefIsNull,
+            W::I32Eqz,
+            W::If(BlockType::Empty),
+        ]);
+        field(class, CHILDREN, 0, c);
+        c.extend([
+            W::LocalGet(partner),
+            W::LocalGet(changed),
+            call(MAP, "put", PUT, l)?,
+            W::LocalSet(previous),
+            W::End,
+        ]);
+    }
+    c.push(W::LocalGet(target));
     l.type_test(child, c);
     c.push(W::If(BlockType::Empty));
     if !add {
@@ -376,7 +416,37 @@ fn change<R: Read + Seek>(
     c.extend([call(bean(Child), "setBeanContext", AFFILIATE, l)?, W::Br(2)]);
     exceptions::close_catch(c);
     c.push(W::LocalSet(tmp));
-    if !add {
+    if add {
+        field(class, CHILDREN, 0, c);
+        c.extend([
+            W::LocalGet(1),
+            call(MAP, "remove", GET, l)?,
+            W::Drop,
+            W::LocalGet(partner),
+            W::RefIsNull,
+            W::I32Eqz,
+            W::If(BlockType::Empty),
+            W::LocalGet(previous),
+            W::RefIsNull,
+            W::If(BlockType::Empty),
+        ]);
+        field(class, CHILDREN, 0, c);
+        c.extend([
+            W::LocalGet(partner),
+            call(MAP, "remove", GET, l)?,
+            W::Drop,
+            W::Else,
+        ]);
+        field(class, CHILDREN, 0, c);
+        c.extend([
+            W::LocalGet(partner),
+            W::LocalGet(previous),
+            call(MAP, "put", PUT, l)?,
+            W::Drop,
+            W::End,
+            W::End,
+        ]);
+    } else {
         watch(target, true, l, c)?;
     }
     c.push(W::LocalGet(tmp));
@@ -399,7 +469,7 @@ fn change<R: Read + Seek>(
         W::LocalTee(changed),
         W::Call(init),
     ]);
-    for (obj, other) in [(1, partner), (partner, 1)] {
+    for obj in [1, partner] {
         if obj == partner {
             c.extend([
                 W::LocalGet(partner),
@@ -410,19 +480,10 @@ fn change<R: Read + Seek>(
         }
         field(class, CHILDREN, 0, c);
         c.push(W::LocalGet(obj));
-        if add {
-            c.extend([
-                W::LocalGet(0),
-                W::LocalGet(obj),
-                W::LocalGet(other),
-                call(bean(Support), "createBCSChild", CREATE_CHILD, l)?,
-                W::LocalTee(tmp),
-                call(MAP, "put", PUT, l)?,
-                W::Drop,
-            ])
-        } else {
-            c.extend([call(MAP, "remove", GET, l)?, W::LocalSet(tmp)])
-        }
+        c.extend([
+            call(MAP, if add { "get" } else { "remove" }, GET, l)?,
+            W::LocalSet(tmp),
+        ]);
         c.extend([
             W::LocalGet(0),
             W::LocalGet(obj),
@@ -464,7 +525,7 @@ fn change<R: Read + Seek>(
         )?,
         W::I32Const(1),
     ]);
-    Ok(vec![PAYLOAD; 4])
+    Ok(vec![PAYLOAD; 4 + usize::from(add)])
 }
 
 // A child may transfer to another context directly. Listen to its bound and

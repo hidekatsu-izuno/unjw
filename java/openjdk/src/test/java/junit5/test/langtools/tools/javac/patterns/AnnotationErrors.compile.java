@@ -1,0 +1,12 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/patterns/AnnotationErrors.java
+class Compile995ca8d43034Test extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/patterns");
+        fixture("AnnotationErrors.out",
+                "AnnotationErrors.java:14:35: compiler.err.record.patterns.annotations.not.allowed\nAnnotationErrors.java:15:35: compiler.err.record.patterns.annotations.not.allowed\nAnnotationErrors.java:16:35: compiler.err.record.patterns.annotations.not.allowed\nAnnotationErrors.java:17:37: compiler.err.record.patterns.annotations.not.allowed\nAnnotationErrors.java:18:37: compiler.err.record.patterns.annotations.not.allowed\nAnnotationErrors.java:20:18: compiler.err.record.patterns.annotations.not.allowed\nAnnotationErrors.java:21:18: compiler.err.record.patterns.annotations.not.allowed\nAnnotationErrors.java:22:18: compiler.err.record.patterns.annotations.not.allowed\nAnnotationErrors.java:26:20: compiler.err.record.patterns.annotations.not.allowed\nAnnotationErrors.java:27:20: compiler.err.record.patterns.annotations.not.allowed\n10 errors\n");
+        fixture("AnnotationErrors.java",
+                "\n\n\n\n\n\n\nimport java.lang.annotation.ElementType;\nimport java.lang.annotation.Target;\n\npublic class AnnotationErrors {\n\n    private void test(Object o, G<String> g) {\n        boolean b1 = o instanceof @DA R(var s);\n        boolean b2 = o instanceof @DTA R(var s);\n        boolean b3 = o instanceof @TA R(var s);\n        boolean b5 = g instanceof G<@DTA String>(var s);\n        boolean b6 = g instanceof G<@TA String>(var s);\n        switch (o) {\n            case @DA R(var s) when b1 -> {}\n            case @DTA R(var s) when b1 -> {}\n            case @TA R(var s) when b1 -> {}\n            default -> {}\n        }\n        switch (g) {\n            case G<@DTA String>(var s) when b1 -> {}\n            case G<@TA String>(var s) when b1 -> {}\n            default -> {}\n        }\n    }\n\n    record R(String s) {}\n    record G<T>(T t) {}\n\n    @Target(ElementType.LOCAL_VARIABLE)\n    @interface DA {}\n    @Target({ElementType.TYPE_USE, ElementType.LOCAL_VARIABLE})\n    @interface DTA {}\n    @Target(ElementType.TYPE_USE)\n    @interface TA {}\n}\n\n");
+        checkCompile(true, "AnnotationErrors.out", "-XDrawDiagnostics", "-XDshould-stop.at=FLOW", "AnnotationErrors.java");
+    }
+}

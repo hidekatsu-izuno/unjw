@@ -5,6 +5,20 @@ import javax.imageio.ImageIO;
 
 // Use raw samples so that a conversion through sRGB loses information.
 public class ImagePngComponentsProbe {
+    static boolean normalizeReference;
+
+    // JDK-6508158: use the color model's sRGB conversion as the reference
+    // for whole images. Explicit band selection still tests raw samples.
+    static BufferedImage wholeImage(BufferedImage view) {
+        if (!normalizeReference || view.getColorModel().getColorSpace()
+                != ColorSpace.getInstance(ColorSpace.CS_LINEAR_RGB)) return view;
+        int width = view.getWidth(), height = view.getHeight();
+        BufferedImage rgb = new BufferedImage(width, height, view.getColorModel().hasAlpha()
+                ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
+        rgb.setRGB(0, 0, width, height, view.getRGB(0, 0, width, height, null, 0, width), 0, width);
+        return rgb;
+    }
+
     static void check(String name, BufferedImage source) throws Exception {
         WritableRaster raster = source.getRaster();
         int count = raster.getNumBands();
@@ -31,19 +45,20 @@ public class ImagePngComponentsProbe {
             java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
             System.out.println(ImageIO.write(view, "png", out) + "/" + out.size());
         } else {
-            ImagePngAssociatedProbe.write(view, null, -1);
+            ImagePngAssociatedProbe.write(wholeImage(view), null, -1);
         }
         for (int mode : new int[]{0, 1}) {
             for (int[] bands : new int[][]{null, {2, 1, 0}, {1}, {count - 1, 0}}) {
                 System.out.print(name + "/" + count + " ");
-                ImagePngAssociatedProbe.write(view, bands, mode);
+                ImagePngAssociatedProbe.write(bands == null ? wholeImage(view) : view, bands, mode);
             }
         }
     }
 
     public static void main(String[] args) throws Exception {
         ImageIO.setUseCache(false);
-        ImagePngAssociatedProbe.checkFiles = args.length > 0;
+        ImagePngAssociatedProbe.checkFiles = args.length > 0 && args[0].equals("check");
+        normalizeReference = args.length > 0 && args[0].equals("srgb-reference");
         for (int space : new int[]{ColorSpace.CS_sRGB, ColorSpace.CS_LINEAR_RGB, ColorSpace.CS_CIEXYZ}) {
             ColorConvertOp op = new ColorConvertOp(ColorSpace.getInstance(space), null);
             for (int type : new int[]{BufferedImage.TYPE_INT_RGB, BufferedImage.TYPE_INT_ARGB}) {

@@ -24,6 +24,7 @@ struct Route {
 struct Variant {
     key: String,
     arguments: Vec<Argument>,
+    form: bool,
     media: Option<Media>,
 }
 // Encoded once at registration using the same format as WAR resources.
@@ -54,7 +55,7 @@ enum Source {
     Matrix(String, bool),
     Cookie(String),
     Header(String),
-    Form(String),
+    Form(String, Option<i32>),
     Entity,
     Context,
 }
@@ -123,13 +124,31 @@ impl Routes {
                 Some((1, k)) => Some(Source::Path(*parsed.variables.get(k)?)),
                 Some((2, k)) => Some(Source::Query(k.clone(), encoded)),
                 Some((3, k)) => Some(Source::Header(k.clone())),
-                Some((5, k)) => Some(Source::Form(k.clone())),
+                Some((5, k)) => Some(Source::Form(
+                    k.clone(),
+                    match ty.strip_prefix("@Converted ").unwrap_or(ty) {
+                        "java.lang.String" => Some(10),
+                        "java.io.InputStream" => Some(11),
+                        "jakarta.ws.rs.core.EntityPart" | "javax.ws.rs.core.EntityPart" => Some(12),
+                        _ => None,
+                    },
+                )),
                 Some((6, k)) => Some(Source::Matrix(k.clone(), encoded)),
                 Some((7, k)) => Some(Source::Cookie(k.clone())),
                 _ => None,
             };
             if sources.next().is_some() {
                 return None;
+            }
+            if matches!(source, Some(Source::Form(..))) {
+                if entity {
+                    return None;
+                }
+                form = true;
+            }
+            if ty == "@Bean" && source.is_none() {
+                arguments.push(Argument { kind: 19, source: Source::Context, default: None });
+                continue;
             }
             if let Some(original) = ty.strip_prefix("@Converted ") {
                 let shape = match original.split_once('<').map(|(owner, _)| owner) {
@@ -142,8 +161,10 @@ impl Routes {
                 // Defaults remain with the selected converter in the guest.
                 arguments.push(Argument {
                     kind: (shape << 8) | 18,
+                    default: matches!(source, Source::Form(_, Some(10)))
+                        .then(|| group[4].clone())
+                        .flatten(),
                     source,
-                    default: None,
                 });
                 continue;
             }
@@ -167,20 +188,10 @@ impl Routes {
                 });
                 continue;
             }
-            if let Some(Some(name)) = group.get(5) {
-                if entity || group[1..4].iter().any(Option::is_some) {
-                    return None;
-                }
-                let kind = match ty {
-                    "java.lang.String" => 10,
-                    "java.io.InputStream" => 11,
-                    "jakarta.ws.rs.core.EntityPart" | "javax.ws.rs.core.EntityPart" => 12,
-                    _ => return None,
-                };
-                form = true;
+            if let Some(Source::Form(_, Some(kind))) = &source {
                 arguments.push(Argument {
-                    kind,
-                    source: Source::Form(name.clone()),
+                    kind: *kind,
+                    source: source?,
                     default: group[4].clone(),
                 });
                 continue;
@@ -270,6 +281,7 @@ impl Routes {
         let variant = Variant {
             key: key.to_owned(),
             arguments,
+            form,
             media,
         };
         let exact = parsed.variables.is_empty();
@@ -323,7 +335,8 @@ impl Routes {
         Some(())
     }
     fn resolve(&self, exchange: &mut Exchange) -> Option<String> {
-        let path = canonical(exchange.uri.path())?;
+        let uri = exchange.uri.clone();
+        let path = canonical(uri.path())?;
         let path = path.trim_end_matches('/');
         let exact = self.exact.get(path);
         let candidates = exact.map(Vec::as_slice).unwrap_or(&self.templates);
@@ -399,8 +412,11 @@ impl Route {
     ) -> String {
         let variant = match self.select(exchange) {
             Ok((variant, media)) => {
-                exchange.selected_media = Ok(media);
-                exchange.arguments = variant.bind(exchange, segments, units, groups);
+                exchange.selected_media = variant.form_values(exchange).map(|values| {
+                    exchange.arguments =
+                        variant.bind(exchange, segments, units, groups, values.as_ref());
+                    media
+                });
                 variant
             }
             Err(status) => {
@@ -456,13 +472,49 @@ impl Route {
         )
     }
 }
+type Fields = indexmap::IndexMap<String, Vec<String>>;
 impl Variant {
+    fn form_values(&self, exchange: &Exchange) -> std::result::Result<Option<Fields>, i32> {
+        use crate::runtime_cli::archive::{TextEncoding, http::charset_parameter};
+        if !self.form {
+            return Ok(None);
+        }
+        let media = exchange
+            .headers
+            .get(hyper::header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default();
+        let ty = media.split(';').next().unwrap_or_default().trim();
+        if ty.eq_ignore_ascii_case("application/x-www-form-urlencoded") {
+            if self.arguments.iter().any(|arg| matches!(arg.kind, 11 | 12)) {
+                return Err(415);
+            }
+            let charset = charset_parameter(media)
+                .and_then(TextEncoding::open)
+                .unwrap_or(TextEncoding::Utf8);
+            return parameters::urlencoded_form(&exchange.body, charset)
+                .map(Some)
+                .ok_or(400);
+        }
+        // Multipart fields use the shared guest part list, including the
+        // per-part charset. REST 4.0 specifies String, InputStream or EntityPart.
+        if ty.eq_ignore_ascii_case("multipart/form-data")
+            && !self
+                .arguments
+                .iter()
+                .any(|arg| matches!(arg.source, Source::Form(_, None)))
+        {
+            return Ok(None);
+        }
+        Err(415)
+    }
     fn bind(
         &self,
         exchange: &Exchange,
         segments: &[&str],
         units: &[u16],
         groups: &[i32],
+        fields: Option<&Fields>,
     ) -> Vec<(i32, BoundValue)> {
         self.arguments
             .iter()
@@ -504,27 +556,27 @@ impl Variant {
                             .unwrap_or_default()
                             .to_owned(),
                     ),
-                    Source::Form(key) => {
+                    Source::Form(key, multipart_kind) => {
+                        if let Some(fields) = fields {
+                            let mut values = fields.get(key).into_iter().flatten();
+                            // Converted defaults belong to the guest binding plan.
+                            if arg.kind == 18 {
+                                return (arg.kind, BoundValue::Scalar(values.next().cloned()));
+                            }
+                            let (_, value) = arg.bind(values.cloned());
+                            return (if arg.kind == 10 { 0 } else { arg.kind }, value);
+                        }
                         let media = exchange
                             .headers
                             .get(hyper::header::CONTENT_TYPE)
                             .and_then(|v| v.to_str().ok())
                             .unwrap_or_default();
-                        if arg.kind == 10
-                            && media
-                                .split(';')
-                                .next()
-                                .unwrap_or_default()
-                                .trim()
-                                .eq_ignore_ascii_case("application/x-www-form-urlencoded")
-                        {
-                            let text = String::from_utf8_lossy(&exchange.body);
-                            let value = parameters::query_pairs(&text, key).find_map(decode_query);
-                            return (0, BoundValue::Scalar(value.or_else(|| arg.default.clone())));
-                        }
                         let mut fields = vec![media.to_owned(), key.clone()];
                         fields.extend(arg.default.clone());
-                        return (arg.kind, BoundValue::Multiple(fields.into_iter()));
+                        return (
+                            multipart_kind.expect("validated multipart argument"),
+                            BoundValue::Multiple(fields.into_iter()),
+                        );
                     }
                     Source::Entity if arg.kind == 0 => {
                         use crate::runtime_cli::archive::{TextEncoding, http::charset_parameter};

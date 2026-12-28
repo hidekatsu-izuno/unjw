@@ -53,6 +53,25 @@ public class Check extends AbstractProcessor {
             System.out.println("VISIT "+member.accept(elements,"e:")+" "+types.visit(member.asType(),"t:"));
         }
         if (round==1) {
+            TypeElement helper=el.getTypeElement("helper.Support");
+            try {
+                var input=processingEnv.getFiler().getResource(javax.tools.StandardLocation.SOURCE_PATH,"helper","version.txt");
+                System.out.println("VISIT input "+helper.getQualifiedName()+" "+env.getRootElements().contains(helper)
+                    +" "+env.getElementsAnnotatedWith(Deprecated.class).contains(helper)
+                    +" "+input.getCharContent(false).toString().trim());
+            } catch (IOException e) { throw new RuntimeException(e); }
+            var tools=processingEnv.getTypeUtils();
+            for (Element e : el.getTypeElement("app.Recursive").getEnclosedElements()) {
+                if (e.getKind()!=ElementKind.FIELD) continue;
+                var site=(DeclaredType)tools.capture(e.asType());
+                var first=(TypeVariable)site.getTypeArguments().get(0);
+                var second=(TypeVariable)site.getTypeArguments().get(1);
+                var one=(DeclaredType)first.getUpperBound();
+                var two=(DeclaredType)second.getUpperBound();
+                System.out.println("VISIT capture "+tools.isSameType(first,second)+" "+
+                    tools.isSameType(second,one.getTypeArguments().get(0))+" "+
+                    tools.isSameType(first,two.getTypeArguments().get(0))+" "+tools.erasure(first));
+            }
             ValuesProbe values=new ValuesProbe();
             for (AnnotationMirror a : app.getAnnotationMirrors()) {
                 for (var entry : a.getElementValues().entrySet())
@@ -69,6 +88,9 @@ JAVA
 cat >src/main/java/app/Main.java <<'JAVA'
 package app;
 enum Flag { ONE, TWO }
+class Recursive<A extends Comparable<B>, B extends Comparable<A>> {
+    Recursive<?,?> site;
+}
 @interface Nested {}
 @interface Note {
     int number();
@@ -79,24 +101,37 @@ enum Flag { ONE, TWO }
 }
 @Note(number=2+3, words={"ab","cd"}, type=String.class, flag=Flag.TWO, nested=@Nested)
 public class Main {
+    helper.Support support;
     Later missing;
+    app.Later qualified;
     Later[] array;
     String name;
     int i;
     void use(Later arg) {}
 }
 JAVA
+mkdir -p supplied/helper
+echo 'package helper; @Deprecated public class Support {}' >supplied/helper/Support.java
+echo 'package helper; public class Unused {}' >supplied/helper/Unused.java
+echo 'source resource' >supplied/helper/version.txt
 base=repo/probe/tools/1/tools-1
 javac -proc:none --release 17 -d tools Check.java
 jar cf "$base.jar" -C tools .
 echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
-javac --release 17 -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/app/Main.java >expected
-cat >unjw.config.json <<'JSON'
-{"project":{"name":"app"},"compile":["--release","17"],
- "devDependencies":{"probe:tools":{"version":"1","processors":["probe.Check"]}},
+jar cf supplied.jar -C supplied .
+for source in supplied supplied.jar; do
+javac --release 17 --source-path "$source" -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/app/Main.java >expected
+cat >unjw.config.json <<JSON
+{"project":{"name":"app"},"compile":["--release","17","--source-path","$source"],
+ "processors":["probe.Check"],
+  "buildDependencies":{"probe:tools":{"version":"1"}},
  "build":{"repositories":["repo"]}}
 JSON
 PATH="$work/empty" JAVA_HOME="$work/empty" "$cli" jar --offline >actual || { cat actual; exit 1; }
 grep '^VISIT ' actual >log
 diff -u expected log
+jar tf build/app.jar >entries
+grep -qx 'helper/Support.class' entries
+if grep -qx 'helper/Unused.class' entries; then exit 1; fi
+done
 echo 'PASS element, type and annotation value visitors and generated type recovery'

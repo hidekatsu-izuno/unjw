@@ -26,6 +26,15 @@ class Check {
             if (im.getWidth() != (i == 1 ? 40 : 30) || im.getHeight() != (i == 1 ? 30 : 40)
                     || im.getRGB(6, 7) != 0xffff0000 || im.getRGB(0, 0) != 0xffffffff)
                 throw new AssertionError("page " + i);
+            int left = i == 1 ? 2 : 5, top = i == 1 ? 3 : 2;
+            int right = i == 1 ? 36 : 27, bottom = i == 1 ? 25 : 36;
+            for (int y = 0; y < im.getHeight(); y++) {
+                for (int x = 0; x < im.getWidth(); x++) {
+                    boolean margin = x < left || x >= right || y < top || y >= bottom;
+                    if ((im.getRGB(x, y) == 0xffffffff) != margin)
+                        throw new AssertionError("page " + i + " at " + x + "," + y);
+                }
+            }
         }
         String attributes = new String(java.nio.file.Files.readAllBytes(new File(args[0], "2.ipp").toPath()),
                 java.nio.charset.StandardCharsets.ISO_8859_1);

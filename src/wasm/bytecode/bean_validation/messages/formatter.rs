@@ -2,7 +2,7 @@
 //! value and the factory locale need to be read at validation time.
 use super::interpolation::arithmetic;
 use super::*;
-use crate::java::classfile::{AnnotationValue as A, RuntimeAnnotation};
+use crate::java::classfile::RuntimeAnnotation;
 use crate::wasm::bytecode::{bean_validation::index::CURRENT, exceptions};
 
 #[derive(PartialEq)]
@@ -18,7 +18,7 @@ enum Arg {
     Number(arithmetic::NumberExpr),
     Property(property::Property),
     Text(String),
-    Int(i32),
+    Attribute(Attribute),
     Long(i64),
     Boolean(bool),
 }
@@ -74,17 +74,10 @@ impl Format {
                         )?));
                         continue;
                     };
-                    match annotation.elements.get(key) {
-                        Some(A::Integer(n)) => Arg::Int(*n),
-                        Some(A::Long(n)) => Arg::Long(*n),
-                        Some(A::Boolean(v)) => Arg::Boolean(*v),
-                        Some(A::String(_)) => Arg::Text(value.clone()),
-                        // Defaults of standard constraints are absent in the classfile.
-                        None if matches!(key, "min" | "max" | "integer" | "fraction") => {
-                            Arg::Int(value.parse().ok()?)
-                        }
-                        None if key == "inclusive" => Arg::Boolean(value.parse().ok()?),
-                        _ => return None,
+                    if let Some(attribute) = Attribute::read(annotation, key, value) {
+                        Arg::Attribute(attribute)
+                    } else {
+                        Arg::Text(value.clone())
                     }
                 }
             };
@@ -137,7 +130,7 @@ impl Format {
                     c.push(W::Call(concat::word(text, l)));
                     continue;
                 }
-                Arg::Int(n) => (W::I32Const(*n), Primitive::Int),
+                Arg::Attribute(value) => value.constant(),
                 Arg::Long(n) => (W::I64Const(*n), Primitive::Long),
                 Arg::Boolean(v) => (W::I32Const(i32::from(*v)), Primitive::Boolean),
             };

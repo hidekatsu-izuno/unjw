@@ -254,6 +254,11 @@ fn render<T: Read + Seek>(class: u32, l: &mut Linker<T>, c: &mut Code) -> Result
     const GRAPHICS: u32 = 8;
     const BUFFER: u32 = 9;
     const RESULT: u32 = 10;
+    const PAPER: u32 = 11;
+    const LEFT: u32 = 12;
+    const TOP: u32 = 13;
+    const RIGHT: u32 = 14;
+    const BOTTOM: u32 = 15;
     const BITMAP: Builtin = Builtin::Desktop(D::BufferedImage);
     const G: Builtin = Builtin::Desktop(D::Graphics);
     const OUTPUT: Builtin = Builtin::Document(documents::Class::ByteArrayOutput);
@@ -330,6 +335,7 @@ fn render<T: Read + Seek>(class: u32, l: &mut Linker<T>, c: &mut Code) -> Result
         W::Call(init),
         W::LocalGet(IMAGE),
         call(BITMAP, "createGraphics", "()Ljava/awt/Graphics2D;", l)?,
+        W::LocalTee(PAPER),
         W::LocalSet(GRAPHICS),
     ]);
     // Reuse the image's actual graphics state and expose PrinterGraphics.
@@ -354,16 +360,17 @@ fn render<T: Read + Seek>(class: u32, l: &mut Linker<T>, c: &mut Code) -> Result
         call(G, "setColor", "(Ljava/awt/Color;)V", l)?,
     ]);
     c.push(W::LocalGet(GRAPHICS));
-    for name in [
-        "getImageableX",
-        "getImageableY",
-        "getImageableWidth",
-        "getImageableHeight",
+    for (name, slot) in [
+        ("getImageableX", LEFT),
+        ("getImageableY", TOP),
+        ("getImageableWidth", RIGHT),
+        ("getImageableHeight", BOTTOM),
     ] {
         c.extend([
             W::LocalGet(PAGE_INFO),
             call(PAGE, name, "()D", l)?,
             W::I32TruncSatF64S,
+            W::LocalTee(slot),
         ]);
     }
     c.push(call(G, "setClip", "(IIII)V", l)?);
@@ -382,6 +389,40 @@ fn render<T: Read + Seek>(class: u32, l: &mut Linker<T>, c: &mut Code) -> Result
     throw(B(PrinterAbortException), l, c);
     c.push(W::End);
     c.extend([W::LocalGet(RESULT), W::BrIf(1)]);
+    // Printable may replace its user clip or change the transform. Enforce
+    // the original device margins on the raster before submitting the page.
+    let fill = call(G, "fillRect", "(IIII)V", l)?;
+    for (start, end, size, vertical) in [(LEFT, RIGHT, WIDTH, true), (TOP, BOTTOM, HEIGHT, false)] {
+        c.extend([
+            W::LocalGet(start),
+            W::LocalGet(end),
+            W::I32Add,
+            W::LocalSet(end),
+        ]);
+        for trailing in [false, true] {
+            let pos = if trailing {
+                W::LocalGet(end)
+            } else {
+                W::I32Const(0)
+            };
+            c.push(W::LocalGet(PAPER));
+            if vertical {
+                c.extend([pos, W::I32Const(0)]);
+            } else {
+                c.extend([W::I32Const(0), pos, W::LocalGet(WIDTH)]);
+            }
+            if trailing {
+                c.extend([W::LocalGet(size), W::LocalGet(end), W::I32Sub]);
+            } else {
+                c.push(W::LocalGet(start));
+            }
+            if vertical {
+                c.push(W::LocalGet(HEIGHT));
+            }
+            c.push(fill.clone());
+        }
+    }
+    c.extend([W::LocalGet(PAPER), call(G, "dispose", "()V", l)?]);
     let (output, init) = collections::constructor(class, OUTPUT, "()V", l)?;
     let write = static_call(
         class,
@@ -434,5 +475,5 @@ fn render<T: Read + Seek>(class: u32, l: &mut Linker<T>, c: &mut Code) -> Result
     set(class, ACTIVE, W::I32Const(0), c);
     c.extend([W::Throw(exceptions::TAG), W::End]);
     set(class, ACTIVE, W::I32Const(0), c);
-    Ok(vec![I, I, R, R, I, I, R, R, R, I])
+    Ok(vec![I, I, R, R, I, I, R, R, R, I, R, I, I, I, I])
 }

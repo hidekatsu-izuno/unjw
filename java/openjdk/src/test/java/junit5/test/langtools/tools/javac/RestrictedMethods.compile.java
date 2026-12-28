@@ -1,0 +1,14 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/RestrictedMethods.java
+class Compile5b8e4fbf17c8Test extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac");
+        fixture("RestrictedMethods.out",
+                "RestrictedMethods.java:15:44: compiler.warn.restricted.method: java.lang.foreign.MemorySegment, reinterpret(long)\nRestrictedMethods.java:19:49: compiler.warn.restricted.method: java.lang.foreign.MemorySegment, reinterpret(long)\nRestrictedMethods.java:25:27: compiler.warn.restricted.method: java.lang.foreign.MemorySegment, reinterpret(long)\nRestrictedMethods.java:34:16: compiler.warn.restricted.method: java.lang.foreign.MemorySegment, reinterpret(long)\n- compiler.err.warnings.and.werror\n1 error\n4 warnings\n");
+        fixture("RestrictedMethods.java",
+                "\n\n\n\n\n\n\n\n\nimport java.lang.foreign.MemorySegment;\nimport java.util.function.Function;\n\nclass RestrictedMethods {\n\n    MemorySegment warn = MemorySegment.NULL.reinterpret(10); // warning here\n    @SuppressWarnings(\"restricted\")\n    MemorySegment suppressed = MemorySegment.NULL.reinterpret(10); // no warning here\n\n    Function<Integer, MemorySegment> warn_ref = MemorySegment.NULL::reinterpret; // warning here\n\n    @SuppressWarnings(\"restricted\")\n    Function<Integer, MemorySegment> suppressed_ref = MemorySegment.NULL::reinterpret; // no warning here\n\n    void testWarn() {\n        MemorySegment.NULL.reinterpret(10); // warning here\n    }\n\n    @SuppressWarnings(\"restricted\")\n    void testSuppressed() {\n        MemorySegment.NULL.reinterpret(10); // no warning here\n    }\n\n    Function<Integer, MemorySegment> testWarnRef() {\n        return MemorySegment.NULL::reinterpret; // warning here\n    }\n\n    @SuppressWarnings(\"restricted\")\n    Function<Integer, MemorySegment> testSuppressedRef() {\n        return MemorySegment.NULL::reinterpret; // no warning here\n    }\n\n    @SuppressWarnings(\"restricted\")\n    static class Nested {\n        MemorySegment suppressedNested = MemorySegment.NULL.reinterpret(10); // no warning here\n\n        Function<Integer, MemorySegment> suppressedNested_ref = MemorySegment.NULL::reinterpret; // no warning here\n\n        void testSuppressedNested() {\n            MemorySegment.NULL.reinterpret(10); // no warning here\n        }\n\n        Function<Integer, MemorySegment> testSuppressedNestedRef() {\n            return MemorySegment.NULL::reinterpret; // no warning here\n        }\n    }\n}\n");
+        checkCompile(true, "RestrictedMethods.out", "-Xlint:restricted", "-Werror", "-XDrawDiagnostics", "RestrictedMethods.java");
+        checkCompile(true, "RestrictedMethods.out", "--release", "${jdk.version}", "-Xlint:restricted", "-Werror", "-XDrawDiagnostics", "RestrictedMethods.java");
+        checkCompile(false, null, "-Werror", "RestrictedMethods.java");
+    }
+}

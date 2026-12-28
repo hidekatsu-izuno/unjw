@@ -82,7 +82,7 @@ fn text(path: &Path) -> Result<String> {
 }
 
 fn compile(args: &[String]) -> Result<()> {
-    crate::runtime_cli::project::compile_sources(args)
+    crate::runtime_cli::project::compile_sources(args, false)
 }
 
 pub(super) fn resolve_release(options: &[OsString]) -> Result<(String, bool)> {
@@ -227,7 +227,7 @@ pub(super) fn compile_java(
         for file in inputs {
             args.push(text(&file)?);
         }
-        compile(&args)?;
+        crate::runtime_cli::project::compile_sources(&args, processor_path.is_some())?;
         if let (Some(cache), Some(key)) = (cache, key.as_deref()) {
             classes = incremental::save(cache, work, &classes, key)?;
         }
@@ -344,10 +344,10 @@ fn execute(
     sources(&root.join("src/main/java"), &mut files)?;
     files.sort();
     ensure!(!files.is_empty(), "no Java sources in src/main/java");
-    let (application, tools, processors) =
-        super::build_dependencies(cfg.dependencies, cfg.dev_dependencies)?;
+    let (application, tools) =
+        super::build_dependencies(cfg.dependencies, cfg.build_dependencies);
     let mut lock = resolver::ProjectLock::read(&root, locked)?;
-    let processor_path = if tools.0.is_empty() {
+    let processor_path = if cfg.processors.is_empty() {
         None
     } else {
         let libs = lock.resolve(
@@ -384,7 +384,7 @@ fn execute(
         &deps.compile,
         &cfg.compile,
         processor_path.as_deref(),
-        &processors,
+        &cfg.processors,
         release,
         preview,
         (!compile_only).then_some(cache.as_path()),

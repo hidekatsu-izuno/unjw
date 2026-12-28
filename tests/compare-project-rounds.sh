@@ -29,6 +29,7 @@ import javax.lang.model.util.*;
 @SupportedAnnotationTypes("sample.Mark")
 @SupportedSourceVersion(SourceVersion.RELEASE_17)
 public class Inspect extends AbstractProcessor {
+    public Inspect() { System.out.println("ROUND construct Inspect"); }
     private int round;
     public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment env) {
         Elements elements = processingEnv.getElementUtils();
@@ -86,6 +87,7 @@ import javax.lang.model.element.*;
 @SupportedAnnotationTypes("sample.*")
 @SupportedSourceVersion(SourceVersion.RELEASE_17)
 public class Later extends AbstractProcessor {
+    public Later() { System.out.println("ROUND construct Later"); }
     public boolean process(Set<? extends TypeElement> a, RoundEnvironment r) {
         if (!r.processingOver()) {
             if (a.size()!=1 || !a.iterator().next().getQualifiedName().contentEquals("sample.Extra"))
@@ -116,7 +118,8 @@ echo '<project><groupId>sample</groupId><artifactId>tools</artifactId><version>1
 javac --release 17 -cp "$base.jar" -processor sample.Inspect,sample.Later -d reference src/main/java/app/Main.java >expected
 cat >unjw.config.json <<'JSON'
 {"project":{"name":"app"},"compile":["--release","17"],
- "devDependencies":{"sample:tools":{"version":"1","scope":"provided","processors":["sample.Inspect","sample.Later"]}},
+ "processors":["sample.Inspect","sample.Later"],
+  "buildDependencies":{"sample:tools":{"version":"1","scope":"provided"}},
  "build":{"repositories":["repo"]}}
 JSON
 PATH="$work/empty" JAVA_HOME="$work/empty" "$cli" jar --offline >actual

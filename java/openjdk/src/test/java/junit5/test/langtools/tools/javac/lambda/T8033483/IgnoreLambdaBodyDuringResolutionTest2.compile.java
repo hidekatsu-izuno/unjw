@@ -1,0 +1,12 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/lambda/T8033483/IgnoreLambdaBodyDuringResolutionTest2.java
+class Compiled0fb022a950bTest extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/lambda/T8033483");
+        fixture("IgnoreLambdaBodyDuringResolutionTest2.out",
+                "IgnoreLambdaBodyDuringResolutionTest2.java:19:13: compiler.err.ref.ambiguous: m, kindname.method, m(java.lang.Class<D1>), IgnoreLambdaBodyDuringResolutionTest2.D, kindname.method, m(IgnoreLambdaBodyDuringResolutionTest2.SAM<D2>), IgnoreLambdaBodyDuringResolutionTest2.D\nIgnoreLambdaBodyDuringResolutionTest2.java:19:18: compiler.err.prob.found.req: (compiler.misc.infer.no.conforming.assignment.exists: I,T, (compiler.misc.not.a.functional.intf: java.lang.Object))\nIgnoreLambdaBodyDuringResolutionTest2.java:19:14: compiler.err.cant.apply.symbol: kindname.method, m, java.lang.Class<D1>, <any>, kindname.class, IgnoreLambdaBodyDuringResolutionTest2.D<D1,D2>, (compiler.misc.no.conforming.assignment.exists: (compiler.misc.infer.no.conforming.assignment.exists: I,T, (compiler.misc.not.a.functional.intf: java.lang.Class)))\nIgnoreLambdaBodyDuringResolutionTest2.java:28:13: compiler.err.ref.ambiguous: m, kindname.method, <F1>m(java.lang.Class<F1>), IgnoreLambdaBodyDuringResolutionTest2.F, kindname.method, <F2>m(IgnoreLambdaBodyDuringResolutionTest2.SAM<F2>), IgnoreLambdaBodyDuringResolutionTest2.F\nIgnoreLambdaBodyDuringResolutionTest2.java:28:14: compiler.err.prob.found.req: (compiler.misc.infer.no.conforming.assignment.exists: I,T, (compiler.misc.not.a.functional.intf: java.lang.Class))\n5 errors\n");
+        fixture("IgnoreLambdaBodyDuringResolutionTest2.java",
+                "\n\n\n\n\n\n\nclass IgnoreLambdaBodyDuringResolutionTest2 {\n    interface SAM<S> {\n        boolean test(S t);\n    }\n\n    <I, T extends I> I bar(final T l) {\n        return null;\n    }\n\n    class D<D1, D2> {\n        void foo() {\n            m(bar(e -> false));\n        }\n\n        void m(Class<D1> arg) {}\n        void m(SAM<D2> arg) {}\n    }\n\n    class F {\n        void foo() {\n            m(bar((String e) -> false));\n        }\n\n        <F1> void m(Class<F1> arg) {}\n        <F2> void m(SAM<F2> arg) {}\n    }\n}\n");
+        checkCompile(true, "IgnoreLambdaBodyDuringResolutionTest2.out", "-XDrawDiagnostics", "IgnoreLambdaBodyDuringResolutionTest2.java");
+    }
+}

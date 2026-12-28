@@ -12,7 +12,8 @@ probes=(LocalTimePrintfProbe CoreLibraryBugsProbe PropertiesXmlWhitespaceProbe
         ModuleVersionHashProbe CoreLibraryNamesProbe CoreLibrarySetProbe MemoryUsageNullProbe CatalogNullSystemProbe
         RegionalOrderProbe StylesheetPrefixProbe StylesheetSpaceProbe
         XmlDeclarationProbe SaxSubsetProbe MonitorReentryProbe ProviderAliasProbe
-        SignedObjectFilterProbe KeyStoreChainProbe PngGrayKeyProbe BmpPaletteSizeProbe
+        SignedObjectFilterProbe KeyStoreChainProbe UnsignedConvolutionProbe ImageColorWriteProbe PngGrayKeyProbe PngAlphaMetadataProbe BmpPaletteSizeProbe JpegCompressionModeProbe GraphicsThinStrokeProbe ForcedBreakProbe CubicRepeatedProbe HangulLayoutProbe BeanInfoVariantProbe AccessibleRoleNameProbe
+        AiffChunkProbe BeanContextParentProbe AccessibleBundleProbe CardRemovalProbe
         CoreLibraryArchiveProbe CoreLibraryPreferencesProbe CoreLibraryIoProbe CoreLibraryTextProbe
         CoreLibraryZipFsProbe CoreLibraryPckProbe CoreLibraryCycleProbe CoreLibraryDateProbe CoreLibraryHandlerProbe CoreLibraryRowSetProbe)
 if [[ $(uname) == Linux ]]; then probes+=(CoreLibraryProcessProbe); fi
@@ -20,7 +21,7 @@ if [[ ${UNJW_TEST_LARGE_BITSET:-0} == 1 ]]; then probes+=(BitSetCapacityProbe); 
 for probe in "${probes[@]}"; do
     release=8
     case "$probe" in
-        ModuleVersionHashProbe|CoreLibraryZipFsProbe|CatalogNullSystemProbe|SignedObjectFilterProbe|PngGrayKeyProbe)
+        ModuleVersionHashProbe|CoreLibraryZipFsProbe|CatalogNullSystemProbe|SignedObjectFilterProbe|PngGrayKeyProbe|HangulLayoutProbe)
             release=11 ;;
     esac
     sources=("tests/fixtures/$probe.java")
@@ -85,6 +86,11 @@ for name, size in [("control.zip", end - start), ("length.zip", 0)]:
     locator = struct.pack("<4sIQI", b"PK\x06\x07", 0, end, 1)
     (root / name).write_bytes(data[:end] + footer + locator + data[end:end+8] + b"\xff"*12 + b"\0\0")
 PYZIP
+    fi
+    if [[ $probe == AccessibleBundleProbe ]]; then
+        mkdir -p "$work/$probe/labels"
+        printf 'custom=English\n' >"$work/$probe/labels/states_en_GB.properties"
+        printf 'custom=Francais\n' >"$work/$probe/labels/states_fr.properties"
     fi
     jar cfe "$work/$probe.jar" "$probe" -C "$work/$probe" .
     for version in "$@"; do

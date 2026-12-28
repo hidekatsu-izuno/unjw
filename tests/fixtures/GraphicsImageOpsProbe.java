@@ -69,8 +69,20 @@ public class GraphicsImageOpsProbe implements RenderableImage {
         sample(dst);
         AffineTransform expected = AffineTransform.getScaleInstance(2, 3);
         if (!expected.equals(scale)) throw new AssertionError();
-        expected.concatenate(saved);
-        if (!expected.equals(renderable.transform)) throw new AssertionError();
+        // JDK-8399252. The image transform must run before the graphics transform.
+        boolean reference = args.length == 1 && "reference".equals(args[0]);
+        if (reference) expected = new AffineTransform(2, 0, 0, 3, 4, 3);
+        else expected = new AffineTransform(2, 0, 0, 3, 2, 1);
+        if (!expected.equals(renderable.transform)) throw new AssertionError(renderable.transform);
+        if (!reference) {
+            g.scale(0, 2);
+            AffineTransform singular = g.getTransform();
+            expected = new AffineTransform(0, 0, 0, 6, 2, 1);
+            g.drawRenderableImage(renderable, scale);
+            if (!expected.equals(renderable.transform) || !singular.equals(g.getTransform()))
+                throw new AssertionError("singular transform");
+            g.setTransform(saved);
+        }
         g.drawRenderedImage(null, null);
         g.drawRenderableImage(null, null);
         g.drawImage(null, (BufferedImageOp)null, 0, 0);

@@ -79,6 +79,108 @@ fn emit_eval_child<R: Read + Seek>(
     Ok(())
 }
 
+// Jakarta Validation exposes formatter.format only. Inspect both AST nodes
+// before evaluating any argument. Nested terms use the same restricted
+// evaluator, including the format pattern itself.
+fn message_format<R: Read + Seek>(
+    class: u32,
+    node: u32,
+    recurse: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let empty = BlockType::Empty;
+    c.extend([
+        W::LocalGet(2),
+        W::I32Const(NODE_METHOD_CALL),
+        W::I32Eq,
+        W::If(empty),
+    ]);
+    for (field, kind, name) in [(1, NODE_IDENT, "formatter"), (2, NODE_LITERAL, "format")] {
+        node_field(node, field, 0, c);
+        c.push(W::LocalSet(3));
+        node_field(node, 0, 3, c);
+        c.extend([W::I32Const(kind), W::I32Ne, W::If(empty)]);
+        throw(Builtin::Servlet(ElException), l, c);
+        c.extend([W::End, W::Call(word(name, l))]);
+        node_field(node, 1, 3, c);
+        c.extend([W::Call(l.string_equals()), W::I32Eqz, W::If(empty)]);
+        throw(Builtin::Servlet(ElException), l, c);
+        c.push(W::End);
+    }
+    // 2 = vararg count, 3 = AST list, 4 = result array, 5 = index, 6 = pattern.
+    let array = l.classes.load("[Ljava/lang/Object;")?;
+    let get_arg = virtual_call(LIST, "get", "(I)Ljava/lang/Object;", l)?;
+    node_field(node, 3, 0, c);
+    c.extend([
+        W::LocalTee(3),
+        W::Call(virtual_call(LIST, "size", "()I", l)?),
+        W::I32Const(1),
+        W::I32Sub,
+        W::LocalTee(2),
+        W::I32Const(0),
+        W::I32LtS,
+        W::If(empty),
+    ]);
+    throw(Builtin::Servlet(ElException), l, c);
+    c.extend([
+        W::End,
+        W::LocalGet(3),
+        W::I32Const(0),
+        W::Call(get_arg),
+        W::LocalGet(1),
+        W::Call(recurse),
+        W::LocalTee(6),
+    ]);
+    let string = l.classes.load_builtin(STR);
+    l.type_test(string, c);
+    c.extend([W::I32Eqz, W::If(empty)]);
+    throw(Builtin::Servlet(ElException), l, c);
+    c.extend([
+        W::End,
+        W::LocalGet(2),
+        W::ArrayNewDefault(array),
+        W::LocalSet(4),
+        W::Block(empty),
+        W::Loop(empty),
+        W::LocalGet(5),
+        W::LocalGet(2),
+        W::I32GeU,
+        W::BrIf(1),
+        W::LocalGet(4),
+        cast(array),
+        W::LocalGet(5),
+        W::LocalGet(3),
+        W::LocalGet(5),
+        W::I32Const(1),
+        W::I32Add,
+        W::LocalTee(5),
+        W::Call(get_arg),
+        W::LocalGet(1),
+        W::Call(recurse),
+        W::ArraySet(array),
+        W::Br(0),
+        W::End,
+        W::End,
+    ]);
+    let standard = l.classes.load_builtin(Builtin::Servlet(ElStandardContext));
+    c.extend(get(standard, 1, 1));
+    c.extend([
+        W::LocalGet(6),
+        W::LocalGet(4),
+        W::Call(static_call(
+            class,
+            STR,
+            "format",
+            "(Ljava/util/Locale;Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/String;",
+            l,
+        )?),
+        W::Return,
+        W::End,
+    ]);
+    Ok(())
+}
+
 fn emit_set_resolved<R: Read + Seek>(
     ctx_local: u32,
     val: i32,
@@ -338,6 +440,7 @@ impl Action {
                     c.extend([W::LocalGet(1), W::Call(recurse)]);
                 };
                 if message {
+                    message_format(class, node_ty, recurse, l, c)?;
                     c.extend([
                         W::LocalGet(2),
                         W::I32Const(NODE_IDENT),
@@ -776,7 +879,7 @@ impl Action {
 
                 if message {
                     throw(Builtin::Servlet(ElException), l, c);
-                    return Ok(vec![ValType::I32, PAYLOAD, PAYLOAD, ValType::I32]);
+                    return Ok(vec![ValType::I32, PAYLOAD, PAYLOAD, ValType::I32, PAYLOAD]);
                 }
 
                 // NODE_ASSIGN

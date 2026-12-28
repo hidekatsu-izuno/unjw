@@ -627,6 +627,8 @@ fn scan_classes<R: Read + Seek>(
         }
         candidates.push(name);
     }
+    custom.extractors.bind_subtypes(&hierarchy.children, l);
+    custom.extractors.index_defaults(&hierarchy.children, l)?;
     candidates.sort_unstable();
     Ok((custom, sequences, candidates, hierarchy))
 }
@@ -751,10 +753,7 @@ fn validate_member<R: Read + Seek>(
     } else {
         None
     };
-    let explicit = |target: &container::TargetRules, slot| {
-        let (name, arg) = custom.extractors.target(slot);
-        matches!(target.steps.as_slice(), [(class, index)] if class == name && Some(*index) == arg)
-    };
+    let explicit = |target: &container::TargetRules, argument| matches!(target.steps.as_slice(), [(_, index)] if Some(*index) == argument);
     for target in std::iter::once(None).chain(member.targets.iter().map(Some)) {
         let (ty, annotations) = target.map_or((&member.ty, &member.constraints), |t| {
             (&t.ty, &t.constraints)
@@ -802,43 +801,53 @@ fn validate_member<R: Read + Seek>(
                 traversal::guard(member, cascading, l, c)?;
             }
             read(owner, member, l, c)?;
-            let (mut layers, mut resumes) = if let Some(target) = extractor {
+            let (mut layers, resumes) = if let Some(target) = extractor {
                 let optional = cascading && wrappers.iter().any(|&slot| explicit(target, slot));
-                container::enter(target, optional, custom, depth, l, c)?
+                container::enter(target, cascading, optional, custom, depth, l, c)?
             } else {
                 Default::default()
             };
             if cascading {
                 cascade::descend(custom, key, annotations, &layers, l, c)?;
                 if target.is_none() {
-                    for &slot in &wrappers {
+                    for &argument in &wrappers {
                         // Explicit @Valid on the same argument handles this edge.
                         if member.targets.iter().any(|t| {
-                            explicit(t, slot) && t.constraints.iter().any(|a| a.descriptor == VALID)
+                            explicit(t, argument)
+                                && t.constraints.iter().any(|a| a.descriptor == VALID)
                         }) {
                             continue;
                         }
-                        let (layer, resume) =
-                            container::enter_custom(slot, Some(Vec::new()), &[], custom, l, c)?;
+                        let name = &member.ty[1..member.ty.len() - 1];
+                        let Some(choice) = custom.extractors.choices(name, argument, true) else {
+                            continue;
+                        };
+                        let (layer, resume) = container::enter_custom(
+                            choice,
+                            name,
+                            Some(Vec::new()),
+                            &[],
+                            custom,
+                            l,
+                            c,
+                        )?;
                         *depth = (*depth).max(1);
                         cascade::descend(custom, key, annotations, &[layer], l, c)?;
                         custom.extractors.finish(resume, c);
                     }
                 }
             } else {
-                let ty = container::unwrap_value(
+                container::emit_constraint(
                     ty,
                     target.map_or(&member.arguments, |t| &t.arguments),
                     a,
                     &mut layers,
                     key,
-                    &mut resumes,
                     custom,
                     depth,
                     l,
                     c,
                 )?;
-                custom.emit(a, ty, Some(key), &layers, l, c)?;
             }
             container::leave(layers, resumes, custom, c);
             c.push(W::End);

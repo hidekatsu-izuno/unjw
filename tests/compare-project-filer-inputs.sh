@@ -30,6 +30,9 @@ public class Check extends AbstractProcessor {
     }
     public boolean process(Set<? extends TypeElement> annotations,RoundEnvironment env) {
         if (env.processingOver()) return true;
+        resource(StandardLocation.PATCH_MODULE_PATH,"library/lib.api","patch.txt");
+        resource(StandardLocation.PATCH_MODULE_PATH,"library/lib.api","data.txt");
+        resource(StandardLocation.MODULE_PATH,"library/lib.api","patch.txt");
         resource(StandardLocation.MODULE_PATH,"library/lib.api","data.txt");
         resource(StandardLocation.MODULE_PATH,"library/lib.api","Service.class");
         resource(StandardLocation.MODULE_PATH,"library/","module-info.class");
@@ -62,11 +65,17 @@ echo 'versioned' >tools/META-INF/versions/11/probe/data.txt
 echo 'Multi-Release: true' >manifest
 jar cfm "$base.jar" manifest -C tools .
 echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
+mkdir -p patch/lib/api
+echo "patched" >patch/lib/api/patch.txt
+jar cf patch.jar -C patch .
 for path in libs library; do
-    javac --release 25 -cp "$base.jar" --module-path "$path" -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/module-info.java src/main/java/app/App.java >expected
+    overlay=patch
+    if [[ $path == library ]]; then overlay=patch.jar; fi
+    javac --release 25 -cp "$base.jar" --module-path "$path" --patch-module library=$overlay -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/module-info.java src/main/java/app/App.java >expected
     cat >unjw.config.json <<JSON
-{"project":{"name":"app"},"compile":["--release","25","--module-path","$path"],
- "devDependencies":{"probe:tools":{"version":"1","scope":"provided","processors":["probe.Check"]}},
+{"project":{"name":"app"},"compile":["--release","25","--module-path","$path","--patch-module","library=$overlay"],
+ "processors":["probe.Check"],
+  "buildDependencies":{"probe:tools":{"version":"1","scope":"provided"}},
  "build":{"repositories":["repo"]}}
 JSON
     PATH="$work/empty" JAVA_HOME="$work/empty" "$cli" jar --offline >actual || { cat actual; exit 1; }

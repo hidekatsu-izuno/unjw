@@ -1,0 +1,10 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/annotations/clinit/AnnoWithClinit1.java
+class Compile4cd5c9193e4eTest extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/annotations/clinit");
+        fixture("AnnoWithClinit1.java",
+                "/*\n * Copyright (c) 2013, Oracle and/or its affiliates. All rights reserved.\n * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.\n *\n * This code is free software; you can redistribute it and/or modify it\n * under the terms of the GNU General Public License version 2 only, as\n * published by the Free Software Foundation.\n *\n * This code is distributed in the hope that it will be useful, but WITHOUT\n * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or\n * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License\n * version 2 for more details (a copy is included in the LICENSE file that\n * accompanied this code).\n *\n * You should have received a copy of the GNU General Public License version\n * 2 along with this work; if not, write to the Free Software Foundation,\n * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.\n *\n * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA\n * or visit www.oracle.com if you need additional information or have any\n * questions.\n */\n\n\n\n\n\n\n\n\npublic @interface AnnoWithClinit1 {\n    Foo f = new Foo();\n\n    @AnnoWithClinit1\n    static class C {} // this is in the same CU so there wont be a\n                      // <clinit> when the this anno instance is checked\n\n    class Foo {}\n}\n\n\n@AnnoWithClinit1\nclass BarAnnoClinit1 {}\n\n@interface AAnnoClinit1 {\n    Runnable r2 = new Runnable() { public void run() { }};\n    String str1();\n    String str2withdefault() default \"bar\";\n}\n\n@AAnnoClinit1(str1=\"value\")\nclass TestAnnoClinit1 { }\n");
+        checkCompile(false, null, "AnnoWithClinit1.java");
+    }
+}

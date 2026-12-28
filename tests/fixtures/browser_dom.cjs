@@ -40,6 +40,8 @@ async function controls(page) {
   await expect("Level 50");
   await role("slider", "Volume").press("End");
   await expect("Level 90");
+  await role("button", "Remove").click({ modifiers: ["Shift"] });
+  await expect("Shift click");
   await role("button", "Remove").click();
   await expect("Remaining 7");
   assert.equal(await area.count(), 0);
@@ -854,6 +856,11 @@ async function focus(page) {
   await press("Tab", "First");
   await press("Shift+Tab", "Move");
   await press("Shift+Tab", "Last");
+  // JDK-6201156. At the window root, use the policy's default control.
+  await field("Last").fill("up");
+  await press("Enter", "First");
+  await press("Tab", "Last");
+  await field("Last").fill("Last");
   await press("Enter", "Move");
   // Activating Move again clears the policy and restores DOM order.
   await press("Enter", "Last");
@@ -863,6 +870,13 @@ async function focus(page) {
     await press("Enter", "Done");
     await press("Enter", command === "override" ? "First" : "Last");
   }
+  const box = await field("Skip").boundingBox();
+  await page.mouse.move(box.x + 10, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x - 10, box.y + box.height / 2);
+  await page.getByText("Dragged outside", { exact: true }).waitFor();
+  await page.mouse.up();
+  assert(!(await active("Skip")));
 }
 
 async function events(page) {

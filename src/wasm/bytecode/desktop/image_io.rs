@@ -875,6 +875,53 @@ fn write<R: Read + Seek>(
     let chars = linker.classes.load("[C")?;
     let name = standard::text(1, linker.runtime_string(), chars);
     code.push(W::Block(BlockType::Empty));
+    // Untagged RGB encodings must not store Photo YCC or linear RGB
+    // components as sRGB. Use getRGB for the whole image unless the caller
+    // explicitly selected raster bands (JDK-6508138, JDK-6508158).
+    let converted = text + u32::from(options);
+    let model = Builtin::Desktop(ColorModel);
+    let get_model = virtual_call(IMAGE, "getColorModel", "()Ljava/awt/image/ColorModel;", linker)?;
+    code.extend([W::LocalGet(0), W::Call(image_type), W::I32Eqz]);
+    if options {
+        code.extend([W::LocalGet(status), W::I32Eqz, W::I32And]);
+    }
+    code.push(W::If(BlockType::Empty));
+    named(&["png", "PNG", "bmp", "BMP", "jpg", "JPG", "jpeg", "JPEG"], linker, code);
+    code.extend([
+        W::If(BlockType::Empty),
+        W::LocalGet(0),
+        W::Call(get_model),
+        W::Call(virtual_call(model, "getColorSpace", "()Ljava/awt/color/ColorSpace;", linker)?),
+        cast(linker.classes.load_builtin(color_space::SPACE)),
+        W::StructGet {
+            struct_type_index: linker.classes.load_builtin(color_space::SPACE),
+            field_index: 0,
+        },
+        W::LocalTee(converted),
+        W::I32Const(color_space::PHOTO_YCC),
+        W::I32Eq,
+        W::LocalGet(converted),
+        W::I32Const(color_space::LINEAR_RGB),
+        W::I32Eq,
+        W::I32Or,
+        W::If(BlockType::Result(ValType::I32)),
+        W::LocalGet(0),
+        W::Call(get_model),
+        W::Call(virtual_call(model, "hasAlpha", "()Z", linker)?),
+        W::I32Const(1),
+        W::I32Add, // TYPE_INT_RGB or TYPE_INT_ARGB
+        W::Else,
+        W::I32Const(0),
+        W::End,
+        W::LocalSet(converted),
+        W::End,
+        W::End,
+        W::LocalGet(converted),
+        W::If(BlockType::Empty),
+        W::I32Const(0),
+        W::LocalSet(status),
+        W::Else,
+    ]);
     field(image, 2, 0, code);
     code.extend([W::I32Const(10), W::I32GeU]);
     if options {
@@ -1004,7 +1051,7 @@ fn write<R: Read + Seek>(
         );
         code.push(W::End);
     }
-    code.extend([W::Br(3), W::End, W::End, W::End]);
+    code.extend([W::Br(4), W::End, W::End, W::End]);
     use crate::wasm::archive_runtime::image_storage::{GRAY_INDEXED, GRAY4};
     // Read JPEG and TIFF raster samples directly. getRGB would apply a
     // transfer curve to gray, lose 16-bit precision and unpremultiply colors.
@@ -1109,6 +1156,7 @@ fn write<R: Read + Seek>(
         W::End,
         W::End,
     ]);
+    code.push(W::End); // raw sample selection
     code.extend([
         W::LocalGet(status),
         W::If(BlockType::Empty),
@@ -1191,8 +1239,11 @@ fn write<R: Read + Seek>(
     field(image, 2, 0, code);
     code.extend([
         W::Else,
+        W::LocalGet(converted),
         W::LocalGet(0),
         W::Call(image_type),
+        W::LocalGet(converted),
+        W::Select,
         W::End,
         W::I32Const(i32::from(linker.classes.target_release())),
     ]);
@@ -1358,6 +1409,7 @@ fn write<R: Read + Seek>(
     if options {
         locals.push(ValType::Ref(RefType::EXTERNREF));
     }
+    locals.push(ValType::I32);
     Ok(locals)
 }
 

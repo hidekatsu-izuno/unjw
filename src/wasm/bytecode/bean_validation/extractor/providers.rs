@@ -15,6 +15,7 @@ pub(in crate::wasm::bytecode::bean_validation) struct Provider {
     pub(super) argument: Option<u8>,
     pub(super) extracted: String,
     pub(super) unwrap: bool,
+    pub(super) automatic: Vec<String>,
     pub(in crate::wasm::bytecode::bean_validation) implementation: String,
     pub(in crate::wasm::bytecode::bean_validation) alternates: Vec<String>,
 }
@@ -68,12 +69,13 @@ pub(super) fn declaration(file: &ClassFile) -> Result<Option<Provider>> {
         argument,
         extracted,
         unwrap,
+        automatic: Vec::new(),
         implementation: file.name.clone(),
         alternates: Vec::new(),
     }))
 }
 
-fn unwrap_by_default(file: &ClassFile) -> Result<bool> {
+pub(super) fn unwrap_by_default(file: &ClassFile) -> Result<bool> {
     Ok(!file
         .runtime_annotations(|d| d == "Ljakarta/validation/valueextraction/UnwrapByDefault;")?
         .is_empty())

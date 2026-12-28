@@ -70,8 +70,6 @@ pub(super) struct Dependency {
     pub classifier: Option<String>,
     #[serde(default)]
     pub exclusions: Vec<String>,
-    #[serde(default)]
-    pub processors: Vec<String>,
 }
 
 // MapAccess preserves declaration order, including duplicate keys which a
@@ -80,6 +78,26 @@ pub(super) struct Dependency {
 pub(super) struct Dependencies(pub Vec<(String, Dependency)>);
 
 impl super::Config {
+    // Class names determine invocation order independently of the Maven
+    // declaration order, which remains the tie breaker for version conflicts.
+    pub(super) fn validate_processors(&self) -> Result<(), String> {
+        if !self.processors.is_empty() && self.build_dependencies.0.is_empty() {
+            return Err("processors requires buildDependencies".into());
+        }
+        for (key, dep) in &self.build_dependencies.0 {
+            if dep.scope == Scope::Test {
+                return Err(format!("test dependency {key} belongs in devDependencies"));
+            }
+        }
+        let mut names = HashSet::new();
+        for name in &self.processors {
+            if !class_name(name) || !names.insert(name) {
+                return Err(format!("invalid or duplicate annotation processor {name}"));
+            }
+        }
+        Ok(())
+    }
+
     // Apply project-wide exclusions before separating the application, test
     // and processor graphs. The resolver propagates root exclusions to children.
     pub(super) fn apply_exclusions(&mut self) {
@@ -87,6 +105,7 @@ impl super::Config {
             &mut self.dependencies,
             &mut self.peer_dependencies,
             &mut self.dev_dependencies,
+            &mut self.build_dependencies,
             &mut self.management,
         ];
         for section in &sections {
@@ -106,6 +125,7 @@ impl super::Config {
             &mut self.dependencies,
             &mut self.peer_dependencies,
             &mut self.dev_dependencies,
+            &mut self.build_dependencies,
         ] {
             for (_, dep) in &mut section.0 {
                 dep.exclusions.extend(self.excluded.iter().cloned());
@@ -126,10 +146,10 @@ impl Dependencies {
                     "{key} appears in both dependencies and peerDependencies"
                 ));
             }
-            if !matches!(dep.scope, Scope::Compile | Scope::Provided) || !dep.processors.is_empty()
+            if !matches!(dep.scope, Scope::Compile | Scope::Provided)
             {
                 return Err(format!(
-                    "peerDependencies requires provided scope and no processors for {key}"
+                    "peerDependencies requires provided scope for {key}"
                 ));
             }
             dep.scope = Scope::Provided;
@@ -205,7 +225,6 @@ impl<'de> Deserialize<'de> for Dependencies {
                     for dep in specs {
                         let kind = dep.kind.as_deref().unwrap_or("jar");
                         if (!dep.version.is_empty() && dep.version.trim().is_empty())
-                            || !dep.processors.iter().all(|name| class_name(name))
                             || !component(kind)
                             || dep.classifier.as_deref().is_some_and(|v| !component(v))
                             || !dep.exclusions.iter().all(|v| exclusion(v))
@@ -227,48 +246,23 @@ impl<'de> Deserialize<'de> for Dependencies {
 
 fn build_dependencies(
     mut application: Dependencies,
-    dev: Dependencies,
-) -> anyhow::Result<(Dependencies, Dependencies, Vec<String>)> {
-    anyhow::ensure!(
-        application.0.iter().all(|(_, d)| d.processors.is_empty()),
-        "declare annotation processors in devDependencies"
-    );
-    let mut processors = Vec::new();
-    let mut tools = Dependencies::default();
-    for (key, mut dep) in dev.0 {
-        // Combined annotation/processor libraries may need both paths. The
-        // provided scope is never added to the runtime manifest.
+    mut tools: Dependencies,
+) -> (Dependencies, Dependencies) {
+    for (key, dep) in &mut tools.0 {
+        // A processor may also supply the annotations used by project sources.
         if dep.scope == Scope::Provided {
             application.0.push((key.clone(), dep.clone()));
         }
-        if !dep.processors.is_empty() {
-            processors.append(&mut dep.processors);
-            dep.scope = Scope::Runtime;
-            tools.0.push((key, dep));
-        }
+        dep.scope = Scope::Runtime;
     }
-    Ok((application, tools, processors))
+    (application, tools)
 }
 
 fn test_dependencies(
     mut dependencies: Dependencies,
     mut dev: Dependencies,
+    tools: &Dependencies,
 ) -> (Dependencies, bool) {
-    // Annotation processors never participate in Java execution. Keep
-    // combined annotation/processor libraries as provided so test compilation
-    // can see their annotations without bundling them at runtime.
-    let mut provided_tools = Vec::new();
-    dev.0.retain(|(key, d)| {
-        if !d.processors.is_empty() {
-            if d.scope == Scope::Provided {
-                let mut compile_only = d.clone();
-                compile_only.processors.clear();
-                provided_tools.push((key.clone(), compile_only));
-            }
-            return false;
-        }
-        d.scope != Scope::Provided
-    });
     let mut has_dev = !dev.0.is_empty();
     for (_, dep) in &mut dependencies.0 {
         if matches!(dep.scope, Scope::Test | Scope::Provided) {
@@ -277,12 +271,14 @@ fn test_dependencies(
         }
     }
     for (_, dep) in &mut dev.0 {
-        if dep.scope != Scope::Runtime {
+        if !matches!(dep.scope, Scope::Runtime | Scope::Provided) {
             dep.scope = Scope::Compile;
         }
     }
     dependencies.0.extend(dev.0);
-    dependencies.0.extend(provided_tools);
+    // Keep combined processors compile-only even when test dependencies
+    // require a separate resolution of the application class path.
+    dependencies.0.extend(tools.0.iter().filter(|(_, dep)| dep.scope == Scope::Provided).cloned());
     (dependencies, has_dev)
 }
 

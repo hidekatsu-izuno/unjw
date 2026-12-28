@@ -2,11 +2,11 @@
 use super::super::filesystem::compiler_modified;
 use super::*;
 use file_manager::join;
+use std::collections::HashSet;
 use unjw::java::compiler::{
     syntax::{self, Directive, UnitDeclaration},
     tokenize,
 };
-use std::collections::HashSet;
 
 pub(super) struct Batch {
     pub classes: Vec<ClassOutput>,
@@ -27,13 +27,23 @@ impl std::fmt::Display for Diagnostic {
     }
 }
 
-struct Candidate {
+#[derive(Clone)]
+pub(super) struct Candidate {
     module: String,
-    path: String,
+    pub(super) path: String,
+    member: Option<file_manager::SourceMember>,
 }
 
 impl Candidate {
-    fn read(&self, runtime: &Runtime, release: i32, encoding: Encoding) -> anyhow::Result<Vec<u16>> {
+    pub(super) fn read(
+        &self,
+        runtime: &Runtime,
+        release: i32,
+        encoding: Encoding,
+    ) -> anyhow::Result<Vec<u16>> {
+        if let Some(member) = &self.member {
+            return decode_source(&member.read()?, encoding, &self.path);
+        }
         let bytes = read_bytes(
             runtime,
             &self.path.encode_utf16().collect::<Vec<_>>(),
@@ -68,6 +78,71 @@ fn dependencies(text: &[u16], version: JavaVersion) -> Vec<String> {
             )
         })
         .collect()
+}
+
+pub(super) fn source_candidates(
+    runtime: &Runtime,
+    arguments: &Arguments<'_>,
+    release: i32,
+) -> anyhow::Result<Vec<(String, Candidate)>> {
+    let mut result = Vec::new();
+    let explicit: HashSet<_> = arguments
+        .sources
+        .iter()
+        .map(|p| file_manager::absolute(runtime, p))
+        .collect();
+    let mut seen = HashSet::new();
+    for root in arguments.source_roots() {
+        match compiler_file_type(runtime, root, release) {
+            Ok(DescriptorType::Directory) => {}
+            Ok(DescriptorType::RegularFile) => {
+                for (entry, member) in
+                    file_manager::source_members(runtime, root, release, arguments.target)?
+                {
+                    if matches!(file_name(&entry), "module-info.java" | "package-info.java") {
+                        continue;
+                    }
+                    let name = entry.trim_end_matches(".java").replace('/', ".");
+                    if seen.insert(name.clone()) {
+                        result.push((
+                            name,
+                            Candidate {
+                                module: String::new(),
+                                path: format!("{root}!/{entry}"),
+                                member: Some(member),
+                            },
+                        ));
+                    }
+                }
+                continue;
+            }
+            _ => continue,
+        }
+        for path in file_manager::source_files(runtime, root, release)? {
+            if explicit.contains(&file_manager::absolute(runtime, &path))
+                || matches!(file_name(&path), "module-info.java" | "package-info.java")
+            {
+                continue;
+            }
+            let relative = path
+                .strip_prefix(root.trim_end_matches('/'))
+                .unwrap_or(&path)
+                .trim_start_matches('/')
+                .trim_end_matches(".java")
+                .replace('/', ".");
+            if seen.insert(relative.clone()) {
+                result.push((
+                    relative,
+                    Candidate {
+                        module: String::new(),
+                        path,
+                        member: None,
+                    },
+                ));
+            }
+        }
+    }
+    Ok(result)
 }
 
 pub(super) fn compile(
@@ -126,6 +201,7 @@ pub(super) fn compile(
                     found = true;
                     let candidate = Candidate {
                         path,
+                        member: None,
                         module: name.clone(),
                     };
                     let text = candidate.read(runtime, release, arguments.encoding)?;
@@ -138,11 +214,18 @@ pub(super) fn compile(
                     class_path.index_source(&name, relative.replace('/', "."), candidates.len());
                     candidates.push(Candidate {
                         path,
+                        member: None,
                         module: name.clone(),
                     });
                 }
             }
         }
+    }
+    // An ordinary source path supplies dependencies on demand. Files
+    // discovered here are never explicit annotation-processing roots.
+    for (name, candidate) in source_candidates(runtime, arguments, release)? {
+        class_path.index_source("", name, candidates.len());
+        candidates.push(candidate);
     }
     let mut previous = arguments.selected_modules.clone();
     previous.extend(prior.iter().map(String::as_str));
@@ -179,7 +262,7 @@ pub(super) fn compile(
         let requests = class_path.take_source_requests();
         if requests.is_empty() {
             // Compute offsets while the implicit UTF-16 source is still available.
-            let classes = result.map_err(|error| {
+            let mut classes = result.map_err(|error| {
                 let location = diagnostic_location(&error, &files);
                 let Some((file, _)) = (location.0 as usize)
                     .checked_sub(inputs.len())
@@ -187,8 +270,16 @@ pub(super) fn compile(
                 else {
                     return error;
                 };
-                error.context(Diagnostic { path: file.path.clone(), location })
+                error.context(Diagnostic {
+                    path: file.path.clone(),
+                    location,
+                })
             })?;
+            // Resolve implicit dependencies normally even when the user
+            // only wants output files for the original compilation units.
+            if arguments.implicit_classes == Some(false) {
+                classes.retain(|class| class.source_index < inputs.len());
+            }
             return Ok(Batch {
                 classes,
                 paths: implicit.into_iter().map(|(file, _)| file.path).collect(),
@@ -199,14 +290,10 @@ pub(super) fn compile(
         for index in requests {
             let candidate = &candidates[index];
             let text = candidate.read(runtime, release, arguments.encoding)?;
-            modules.push(candidate.module.clone());
-            implicit.push((
-                Candidate {
-                    module: candidate.module.clone(),
-                    path: candidate.path.clone(),
-                },
-                text,
-            ));
+            if !candidate.module.is_empty() {
+                modules.push(candidate.module.clone());
+            }
+            implicit.push((candidate.clone(), text));
         }
     }
 }

@@ -65,17 +65,39 @@ pub(super) fn emit<R: Read + Seek>(
                     W::I32Eqz,
                     W::If(BlockType::Empty),
                 ]);
-                // A subclass can supply its own bundle packaged in the application.
+                // A custom bundle belongs to the subclass, which may have
+                // a different loader from the platform AccessibleBundle.
                 let resource = contract("java/util/ResourceBundle");
                 super::super::exceptions::open_catch(c);
                 c.extend([
+                    W::LocalGet(0),
+                    W::Call(l.object_class_function()),
+                    call(
+                        Builtin::Class,
+                        "getClassLoader",
+                        "()Ljava/lang/ClassLoader;",
+                        l,
+                    )?,
+                    W::LocalTee(4),
+                    W::RefIsNull,
+                    W::If(BlockType::Empty),
+                    W::Call(static_call(
+                        class,
+                        Builtin::ClassLoader,
+                        "getSystemClassLoader",
+                        "()Ljava/lang/ClassLoader;",
+                        l,
+                    )?),
+                    W::LocalSet(4),
+                    W::End,
                     W::LocalGet(1),
                     W::LocalGet(2),
+                    W::LocalGet(4),
                     W::Call(static_call(
                         class,
                         resource,
                         "getBundle",
-                        "(Ljava/lang/String;Ljava/util/Locale;)Ljava/util/ResourceBundle;",
+                        "(Ljava/lang/String;Ljava/util/Locale;Ljava/lang/ClassLoader;)Ljava/util/ResourceBundle;",
                         l,
                     )?),
                 ]);

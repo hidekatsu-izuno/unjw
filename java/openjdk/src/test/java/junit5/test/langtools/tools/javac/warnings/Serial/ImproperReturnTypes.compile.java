@@ -1,0 +1,12 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/warnings/Serial/ImproperReturnTypes.java
+class Compiledbb246474556Test extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/warnings/Serial");
+        fixture("ImproperReturnTypes.out",
+                "ImproperReturnTypes.java:24:17: compiler.warn.serial.method.unexpected.return.type: writeObject, int, void\nImproperReturnTypes.java:29:17: compiler.warn.serial.method.unexpected.return.type: writeReplace, int, java.lang.Object\nImproperReturnTypes.java:33:17: compiler.warn.serial.method.unexpected.return.type: readObject, int, void\nImproperReturnTypes.java:39:17: compiler.warn.serial.method.unexpected.return.type: readObjectNoData, int, void\nImproperReturnTypes.java:43:17: compiler.warn.serial.method.unexpected.return.type: readResolve, int, java.lang.Object\n5 warnings\n");
+        fixture("ImproperReturnTypes.java",
+                "\n\n\n\n\n\nimport java.io.*;\n\nclass ImproperReturnTypes implements Serializable {\n    private static final long serialVersionUID = 42;\n\n    /*\n     * Serialization-related methods return either void or Object:\n     *\n     * private             void   writeObject(ObjectOutputStream stream) throws IOException\n     * ANY-ACCESS-MODIFIER Object writeReplace() throws ObjectStreamException\n     *\n     * private             void   readObject(ObjectInputStream stream)\n     *                            throws IOException, ClassNotFoundException\n     * private             void   readObjectNoData() throws ObjectStreamException\n     * ANY-ACCESS-MODIFIER Object readResolve() throws ObjectStreamException\n     */\n\n    private int writeObject(ObjectOutputStream stream) throws IOException {\n        stream.defaultWriteObject();\n        return 0;\n    }\n\n    private int writeReplace() throws ObjectStreamException {\n        return 1;\n    }\n\n    private int readObject(ObjectInputStream stream)\n        throws IOException, ClassNotFoundException {\n        stream.defaultReadObject();\n        return 2;\n    }\n\n    private int readObjectNoData() throws ObjectStreamException {\n        return 3;\n    }\n\n    private int readResolve() throws ObjectStreamException {\n        return 4;\n    }\n}\n");
+        checkCompile(false, "ImproperReturnTypes.out", "-XDrawDiagnostics", "-Xlint:serial", "ImproperReturnTypes.java");
+    }
+}

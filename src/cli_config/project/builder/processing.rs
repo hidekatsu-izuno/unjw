@@ -31,15 +31,17 @@ pub(super) fn run(
     let tools = env::split_paths(path).collect::<Vec<_>>();
     let links = super::stage_runtime_libs(&tools, &work.join("tools"), "tools")?;
     let mut init = String::new();
-    for name in processors {
+    for (index, name) in processors.iter().enumerate() {
         ensure!(
             super::super::class_name(name),
             "invalid processor class {name}"
         );
-        init.push_str(&format!("new {name}(),\n"));
+        init.push_str(&format!("if (index=={index}) return new {name}();\n"));
     }
     let source = work.join("ProcessorHost.java");
-    let code = include_str!("../ProcessorHost.java").replace("/* processors */", &init);
+    let code = include_str!("../ProcessorHost.java")
+        .replace("/* processors */", &init)
+        .replace("/* count */", &processors.len().to_string());
     fs::write(&source, code)?;
     let model_source = work.join("ProcessorModel.java");
     fs::write(&model_source, include_str!("../ProcessorModel.java"))?;
@@ -99,7 +101,7 @@ pub(super) fn run(
     args.extend(
         options
             .iter()
-            .filter(|a| a.starts_with("-A"))
+            .filter(|a| a.starts_with("-A") || matches!(a.as_str(), "-nowarn" | "-Werror"))
             .map(OsString::from),
     );
     // Each run installs a process-wide network policy. Keep the build tools

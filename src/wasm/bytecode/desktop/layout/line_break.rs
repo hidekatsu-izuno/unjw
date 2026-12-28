@@ -146,12 +146,28 @@ pub(super) fn next<R: Read + Seek>(
         LocalGet(start),
         I32LeS,
         If(EMPTY),
-        LocalGet(start),
-        I32Const(1),
-        I32Add,
-        LocalSet(end),
-        End,
+        // A forced break must consume a character, even when its advance
+        // exceeds the line width. Keep the caller's line iterator untouched.
+        Call(static_call(
+            class,
+            BI,
+            "getCharacterInstance",
+            "()Ljava/text/BreakIterator;",
+            l,
+        )?),
+        LocalTee(scratch),
     ]);
+    read_layout(class, tl, 2, c);
+    c.extend([
+        Call(virtual_call(BI, "setText", "(Ljava/lang/String;)V", l)?),
+        LocalGet(scratch),
+        LocalGet(start),
+    ]);
+    // The snapshot is zero-based, the source iterator need not be.
+    field(class, 1, 0, c);
+    c.extend([I32Sub, Call(virtual_call(BI, "following", "(I)I", l)?)]);
+    field(class, 1, 0, c);
+    c.extend([I32Add, LocalSet(end), End]);
     if full {
         c.push(End);
     }

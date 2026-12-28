@@ -281,7 +281,9 @@ impl Site<'_> {
         }
         if single {
             c.extend([W::Br(1), W::End]);
-            if let Some((template, message)) = message(a, &self.registry.messages, self.ty) {
+            if let Some((template, message)) =
+                message(a, &self.registry.messages, self.ty, l.classes.target_release())
+            {
                 self.report(a, &template, &message, l, c)?;
             } else {
                 throw(B(DefinitionException), l, c);

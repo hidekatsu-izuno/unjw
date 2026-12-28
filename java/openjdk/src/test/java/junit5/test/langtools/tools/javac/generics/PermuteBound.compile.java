@@ -1,0 +1,10 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/generics/PermuteBound.java
+class Compileb57e7ffe2a09Test extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/generics");
+        fixture("PermuteBound.java",
+                "/*\n * Copyright (c) 2002, 2010, Oracle and/or its affiliates. All rights reserved.\n * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.\n *\n * This code is free software; you can redistribute it and/or modify it\n * under the terms of the GNU General Public License version 2 only, as\n * published by the Free Software Foundation.\n *\n * This code is distributed in the hope that it will be useful, but WITHOUT\n * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or\n * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License\n * version 2 for more details (a copy is included in the LICENSE file that\n * accompanied this code).\n *\n * You should have received a copy of the GNU General Public License version\n * 2 along with this work; if not, write to the Free Software Foundation,\n * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.\n *\n * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA\n * or visit www.oracle.com if you need additional information or have any\n * questions.\n */\n\n\n\n\n\n\n\n\n\n\npackage PermuteBound;\n\nclass C<X, Y> {}\n\nclass D<X, Y> extends C<X, Y>\n{\n    void f(C<X, Y> c)\n    {\n        D<X, Y> d = (D<X, Y>) c;// OK because D extends C\n    }\n\n    void g(C<Y, X> c)// parameters X and Y are now permuted\n    {\n        D<Y, X> d = (D<Y, X>) c;// should also be OK but is not !?\n        //                    ^\n        // inconvertible types\n        // found :    C<Y,X>\n        // required : D<Y,X>\n    }\n    /*\n    void gWorkAround(C<Y, X> c)// but generates unchecked warning\n    {\n        D<Y, X> d = (D) ((C) c);\n    }\n    */\n}\n");
+        checkCompile(false, null, "PermuteBound.java");
+    }
+}

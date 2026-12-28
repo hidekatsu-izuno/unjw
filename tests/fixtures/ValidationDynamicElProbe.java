@@ -22,6 +22,7 @@ public class ValidationDynamicElProbe {
             Object value = context.getValidatedValue();
             String expr = value == null ? "${empty validatedValue ? 'none' : 'x'}"
                 : value instanceof Child ? "${validatedValue.code + 1}|${validatedValue.forbidden()}"
+                    + "|${formatter.format('%s',validatedValue.forbidden())}"
                     + "|${validatedValue['code']}|${1 + validatedValue.forbidden()}|${validatedValue.unknown}"
                 : value instanceof String ? "${validatedValue + min}|${max - min}|${min * 2 + 1}|${min < max}"
                 : "${validatedValue > 1 ? 'yes' : 'no'}|${validatedValue + value}";

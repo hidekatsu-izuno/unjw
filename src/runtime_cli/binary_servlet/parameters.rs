@@ -218,6 +218,17 @@ impl Parsed {
     }
 }
 
+// Standalone REST has already bounded the request body. Share the Servlet
+// form parser, including its field count, charset and escape checks.
+pub(in crate::runtime_cli) fn urlencoded_form(
+    bytes: &[u8],
+    charset: TextEncoding,
+) -> Option<IndexMap<String, Vec<String>>> {
+    let mut parsed = Parsed::default();
+    parsed.read(bytes, charset).ok()?;
+    Some(parsed.values)
+}
+
 fn decode_component(bytes: &[u8], charset: TextEncoding) -> Option<String> {
     if !bytes.iter().any(|&byte| matches!(byte, b'+' | b'%')) {
         return charset.decode_strict(bytes).map(Cow::into_owned);

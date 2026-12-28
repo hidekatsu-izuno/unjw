@@ -1,0 +1,146 @@
+/*
+ * Copyright (c) 2015, 2020, Oracle and/or its affiliates. All rights reserved.
+ * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+ *
+ * This code is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License version 2 only, as
+ * published by the Free Software Foundation.
+ *
+ * This code is distributed in the hope that it will be useful, but WITHOUT
+ * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+ * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+ * version 2 for more details (a copy is included in the LICENSE file that
+ * accompanied this code).
+ *
+ * You should have received a copy of the GNU General Public License version
+ * 2 along with this work; if not, write to the Free Software Foundation,
+ * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
+ *
+ * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
+ * or visit www.oracle.com if you need additional information or have any
+ * questions.
+ */
+
+import java.security.InvalidKeyException;
+import java.security.NoSuchAlgorithmException;
+import java.security.SignatureException;
+
+/*
+ * @test
+ * @bug 8050374 8146293 8172366
+ * @key randomness
+ * @summary This test validates signature verification
+ *          Signature.verify(byte[], int, int). The test uses RandomFactory to
+ *          get random set of clear text data to sign. After the signature
+ *          generation, the test tries to verify signature with the above API
+ *          and passing in different signature offset (0, 33, 66, 99).
+ * @library /test/lib
+ * @build jdk.test.lib.RandomFactory
+ * @compile ../../../java/security/Signature/Offsets.java
+ * @run main SignatureOffsets SunRsaSign MD2withRSA
+ * @run main SignatureOffsets SunRsaSign MD5withRSA
+ * @run main SignatureOffsets SunRsaSign SHA1withRSA
+ * @run main SignatureOffsets SunRsaSign SHA224withRSA
+ * @run main SignatureOffsets SunRsaSign SHA256withRSA
+ * @run main SignatureOffsets SunRsaSign SHA384withRSA
+ * @run main SignatureOffsets SunRsaSign SHA512withRSA
+ * @run main SignatureOffsets SunRsaSign SHA512/224withRSA
+ * @run main SignatureOffsets SunRsaSign SHA512/256withRSA
+ * @run main SignatureOffsets SunRsaSign SHA3-224withRSA
+ * @run main SignatureOffsets SunRsaSign SHA3-256withRSA
+ * @run main SignatureOffsets SunRsaSign SHA3-384withRSA
+ * @run main SignatureOffsets SunRsaSign SHA3-512withRSA
+ */
+public class SignatureOffsets {
+
+    @org.junit.jupiter.api.DisplayName("main SignatureOffsets SunRsaSign MD2withRSA")
+    @org.junit.jupiter.api.Test
+    void regression1() throws Throwable {
+        String[] args = {"SunRsaSign", "MD2withRSA"};
+        Offsets.main(args);
+    }
+
+    @org.junit.jupiter.api.DisplayName("main SignatureOffsets SunRsaSign MD5withRSA")
+    @org.junit.jupiter.api.Test
+    void regression2() throws Throwable {
+        String[] args = {"SunRsaSign", "MD5withRSA"};
+        Offsets.main(args);
+    }
+
+    @org.junit.jupiter.api.DisplayName("main SignatureOffsets SunRsaSign SHA1withRSA")
+    @org.junit.jupiter.api.Test
+    void regression3() throws Throwable {
+        String[] args = {"SunRsaSign", "SHA1withRSA"};
+        Offsets.main(args);
+    }
+
+    @org.junit.jupiter.api.DisplayName("main SignatureOffsets SunRsaSign SHA224withRSA")
+    @org.junit.jupiter.api.Test
+    void regression4() throws Throwable {
+        String[] args = {"SunRsaSign", "SHA224withRSA"};
+        Offsets.main(args);
+    }
+
+    @org.junit.jupiter.api.DisplayName("main SignatureOffsets SunRsaSign SHA256withRSA")
+    @org.junit.jupiter.api.Test
+    void regression5() throws Throwable {
+        String[] args = {"SunRsaSign", "SHA256withRSA"};
+        Offsets.main(args);
+    }
+
+    @org.junit.jupiter.api.DisplayName("main SignatureOffsets SunRsaSign SHA384withRSA")
+    @org.junit.jupiter.api.Test
+    void regression6() throws Throwable {
+        String[] args = {"SunRsaSign", "SHA384withRSA"};
+        Offsets.main(args);
+    }
+
+    @org.junit.jupiter.api.DisplayName("main SignatureOffsets SunRsaSign SHA512withRSA")
+    @org.junit.jupiter.api.Test
+    void regression7() throws Throwable {
+        String[] args = {"SunRsaSign", "SHA512withRSA"};
+        Offsets.main(args);
+    }
+
+    @org.junit.jupiter.api.DisplayName("main SignatureOffsets SunRsaSign SHA512/224withRSA")
+    @org.junit.jupiter.api.Test
+    void regression8() throws Throwable {
+        String[] args = {"SunRsaSign", "SHA512/224withRSA"};
+        Offsets.main(args);
+    }
+
+    @org.junit.jupiter.api.DisplayName("main SignatureOffsets SunRsaSign SHA512/256withRSA")
+    @org.junit.jupiter.api.Test
+    void regression9() throws Throwable {
+        String[] args = {"SunRsaSign", "SHA512/256withRSA"};
+        Offsets.main(args);
+    }
+
+    @org.junit.jupiter.api.DisplayName("main SignatureOffsets SunRsaSign SHA3-224withRSA")
+    @org.junit.jupiter.api.Test
+    void regression10() throws Throwable {
+        String[] args = {"SunRsaSign", "SHA3-224withRSA"};
+        Offsets.main(args);
+    }
+
+    @org.junit.jupiter.api.DisplayName("main SignatureOffsets SunRsaSign SHA3-256withRSA")
+    @org.junit.jupiter.api.Test
+    void regression11() throws Throwable {
+        String[] args = {"SunRsaSign", "SHA3-256withRSA"};
+        Offsets.main(args);
+    }
+
+    @org.junit.jupiter.api.DisplayName("main SignatureOffsets SunRsaSign SHA3-384withRSA")
+    @org.junit.jupiter.api.Test
+    void regression12() throws Throwable {
+        String[] args = {"SunRsaSign", "SHA3-384withRSA"};
+        Offsets.main(args);
+    }
+
+    @org.junit.jupiter.api.DisplayName("main SignatureOffsets SunRsaSign SHA3-512withRSA")
+    @org.junit.jupiter.api.Test
+    void regression13() throws Throwable {
+        String[] args = {"SunRsaSign", "SHA3-512withRSA"};
+        Offsets.main(args);
+    }
+}

@@ -72,8 +72,9 @@ public class ConvolveOpProbe {
             }
         }
         BufferedImage gray = new BufferedImage(5,5,BufferedImage.TYPE_USHORT_GRAY);
-        gray.getRaster().setPixels(1,1,3,3,new int[]{1,7,31,32767,32768,40001,50000,65534,65535});
-        for (float factor : new float[]{0.5f, -1f, 2f}) {
+        // High unsigned samples and negative coefficients are checked by UnsignedConvolutionProbe.
+        gray.getRaster().setPixels(1,1,3,3,new int[]{0,0,0,1,7,31,256,8192,16383});
+        for (float factor : new float[]{0.5f, 2f}) {
             ConvolveOp scale = new ConvolveOp(new Kernel(3,3,new float[]{0,0,0,0,factor,0,0,0,0}));
             print(scale.filter(gray,null).getRaster());
             print(scale.filter(gray.getRaster(),null));

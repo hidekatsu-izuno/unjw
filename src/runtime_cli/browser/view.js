@@ -390,8 +390,15 @@ function create(kind, id) {
     dialog: "dialog", area: "textarea", choice: "select", list: "select", scrollbar: "input"};
   const node = document.createElement(tags[kind] || "div");
   node.id = "awt-" + id;
-  if (kind === "button" || kind === "menuitem") node.onclick = () => {
-    if (kind === "menuitem") closeMenus(node);
+  function action(e) {
+    // ActionEvent uses the original SHIFT, CTRL, META and ALT masks.
+    const mods = (e.shiftKey ? 1 : 0) | (e.ctrlKey ? 2 : 0)
+      | (e.metaKey ? 4 : 0) | (e.altKey ? 8 : 0);
+    send(id, 1, mods ? String.fromCharCode(mods) : "");
+  }
+  if (kind === "button") node.onclick = action;
+  if (kind === "menuitem") node.onclick = () => {
+    closeMenus(node);
     send(id, 1);
   };
   if (kind === "menu") {
@@ -487,9 +494,9 @@ function create(kind, id) {
       }
     };
     if (kind === "list") {
-      node.ondblclick = () => send(id, 1);
+      node.ondblclick = action;
       node.onkeydown = e => {
-        if (e.key === "Enter" && !e.isComposing && !(node.inputMask & ENTER_ACTION)) send(id, 1);
+        if (e.key === "Enter" && !e.isComposing && !(node.inputMask & ENTER_ACTION)) action(e);
       };
     }
   }
@@ -618,6 +625,11 @@ function bindInput(node, id, mask) {
     on("mouseleave", e => mouse(e, 505));
   }
   if (mask & 2) {
+    // A non-focusable control is blurred on press, but it still owns
+    // mouse drags until release, including moves outside its bounds.
+    if (mask & 32) on("pointerdown", e => {
+      if (e.pointerType === "mouse" && e.isTrusted) control.setPointerCapture(e.pointerId);
+    });
     const signal = node.events.signal;
     let last;
     on("mousemove", e => {

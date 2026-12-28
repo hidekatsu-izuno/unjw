@@ -1,5 +1,6 @@
 //! Resolve scalar conversions and recursive REST parameter beans at WAR compilation.
 use super::*;
+use crate::wasm::archive_runtime::rest::injectable;
 use crate::java::{
     classfile::{
         FINAL,
@@ -9,6 +10,7 @@ use crate::java::{
 };
 
 pub(super) struct Parameters<'a, F> {
+    pub parameter_providers: bool,
     pub release: u16,
     pub opentelemetry: bool,
     pub converters: &'a mut BTreeMap<String, Converter>,
@@ -45,22 +47,6 @@ pub(super) fn formals(method: &Method) -> Vec<Type> {
         .unwrap_or_default()
 }
 
-fn injectable(annotations: &[RuntimeAnnotation]) -> bool {
-    annotations.iter().any(|a| {
-        matches!(
-            a.descriptor.as_str(),
-            "Ljakarta/ws/rs/QueryParam;"
-                | "Ljakarta/ws/rs/HeaderParam;"
-                | "Ljakarta/ws/rs/FormParam;"
-                | "Ljakarta/ws/rs/PathParam;"
-                | "Ljakarta/ws/rs/CookieParam;"
-                | "Ljakarta/ws/rs/MatrixParam;"
-                | "Ljakarta/ws/rs/BeanParam;"
-                | "Ljakarta/ws/rs/core/Context;"
-        )
-    })
-}
-
 impl<F: FnMut(&str) -> Result<ClassFile>> Parameters<'_, F> {
     pub(super) fn bind(
         &mut self,
@@ -68,7 +54,6 @@ impl<F: FnMut(&str) -> Result<ClassFile>> Parameters<'_, F> {
         generic: Option<&Type>,
         param: &[RuntimeAnnotation],
         active: &mut BTreeSet<String>,
-        provider: bool,
     ) -> Result<Binding> {
         let path = self.path;
         validate(param)?;
@@ -181,7 +166,7 @@ impl<F: FnMut(&str) -> Result<ClassFile>> Parameters<'_, F> {
             if let Some(found) = found {
                 self.converters.insert(ty.to_owned(), found.clone());
                 Some(found)
-            } else if provider {
+            } else if self.parameter_providers {
                 Some(Converter::Required(owner.to_owned()))
             } else {
                 bail!("unsupported REST parameter type {ty} on {path}");
@@ -237,33 +222,11 @@ impl<F: FnMut(&str) -> Result<ClassFile>> Parameters<'_, F> {
             bean.access & (PUBLIC | ABSTRACT | INTERFACE) == PUBLIC,
             "invalid REST bean class {owner}"
         );
-        // Choose the longest public constructor whose parameters all have
-        // injection sources. Retain classfile order for equal arity.
-        let mut selected = None;
-        let mut arity = 0;
-        for ctor in &bean.methods {
-            if ctor.name != "<init>" || ctor.access & (PUBLIC | SYNTHETIC) != PUBLIC {
-                continue;
-            }
-            let (types, _) = crate::wasm::dynamic_class::method_signature(&ctor.descriptor)
-                .context("invalid REST constructor descriptor")?;
-            if selected.is_some() && types.len() <= arity {
-                continue;
-            }
-            let attrs = bean
-                .runtime_parameter_annotations(&ctor.name, &ctor.descriptor)?
-                .unwrap_or_default();
-            if attrs.len() == types.len() && attrs.iter().all(|a| injectable(a)) {
-                arity = types.len();
-                selected = Some((ctor, types, attrs));
-            }
-        }
-        let (ctor, types, attrs) = selected
-            .with_context(|| format!("no injectable public REST constructor for {owner}"))?;
+        let (ctor, types, attrs) = crate::wasm::archive_runtime::rest::constructor(bean)?;
         let mut arguments = Vec::new();
         let generic = formals(ctor);
         for (i, (ty, param)) in types.into_iter().zip(attrs).enumerate() {
-            arguments.push(self.bind(ty, generic.get(i), &param, active, false)?);
+            arguments.push(self.bind(ty, generic.get(i), &param, active)?);
         }
         let mut members = Vec::new();
         for class in parents
@@ -297,7 +260,6 @@ impl<F: FnMut(&str) -> Result<ClassFile>> Parameters<'_, F> {
                             .as_ref(),
                         &attrs,
                         active,
-                        false,
                     )?,
                 });
             }
@@ -324,7 +286,7 @@ impl<F: FnMut(&str) -> Result<ClassFile>> Parameters<'_, F> {
                     owner: class.name.clone(),
                     name: m.name.clone(),
                     descriptor: m.descriptor.clone(),
-                    binding: self.bind(args[0], formals(m).first(), &attrs, active, false)?,
+                    binding: self.bind(args[0], formals(m).first(), &attrs, active)?,
                 });
             }
         }

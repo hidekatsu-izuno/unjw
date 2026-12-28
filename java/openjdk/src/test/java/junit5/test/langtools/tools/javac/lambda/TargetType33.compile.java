@@ -1,0 +1,12 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/lambda/TargetType33.java
+class Compilebb78a78e19aeTest extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/lambda");
+        fixture("TargetType33.out",
+                "TargetType33.java:21:31: compiler.err.prob.found.req: (compiler.misc.incompatible.type.in.conditional: (compiler.misc.invalid.mref: kindname.method, (compiler.misc.cant.apply.symbol: kindname.method, intRes, java.lang.Object, compiler.misc.no.args, kindname.class, TargetType33, (compiler.misc.arg.length.mismatch))))\nTargetType33.java:21:46: compiler.err.prob.found.req: (compiler.misc.incompatible.type.in.conditional: (compiler.misc.invalid.mref: kindname.method, (compiler.misc.cant.apply.symbol: kindname.method, intRes, java.lang.Object, compiler.misc.no.args, kindname.class, TargetType33, (compiler.misc.arg.length.mismatch))))\nTargetType33.java:22:9: compiler.err.cant.apply.symbol: kindname.method, m, TargetType33.A<java.lang.Integer>, @16, kindname.class, TargetType33, (compiler.misc.no.conforming.assignment.exists: (compiler.misc.incompatible.type.in.conditional: (compiler.misc.invalid.mref: kindname.method, (compiler.misc.cant.apply.symbol: kindname.method, intRes, java.lang.Object, compiler.misc.no.args, kindname.class, TargetType33, (compiler.misc.arg.length.mismatch)))))\nTargetType33.java:23:9: compiler.err.cant.apply.symbol: kindname.method, m2, TargetType33.A<Z>, @17, kindname.class, TargetType33, (compiler.misc.infer.no.conforming.assignment.exists: Z, (compiler.misc.incompatible.type.in.conditional: (compiler.misc.invalid.mref: kindname.method, (compiler.misc.cant.apply.symbol: kindname.method, intRes, java.lang.Object, compiler.misc.no.args, kindname.class, TargetType33, (compiler.misc.arg.length.mismatch)))))\n4 errors\n");
+        fixture("TargetType33.java",
+                "\n\n\n\n\n\n\n\nclass TargetType33 {\n\n    interface A<X> {\n        X m();\n    }\n\n    void m(A<Integer> a) { }\n    <Z> void m2(A<Z> a) { }\n\n    int intRes(Object o) { return 42; }\n\n    void testMethodRef(boolean flag) {\n        A<Integer> c = flag ? this::intRes : this::intRes;\n        m(flag ? this::intRes : this::intRes);\n        m2(flag ? this::intRes : this::intRes);\n    }\n}\n");
+        checkCompile(true, "TargetType33.out", "-XDrawDiagnostics", "TargetType33.java");
+    }
+}

@@ -19,9 +19,10 @@ cat >app/unjw.config.json <<'JSON'
     "demo:common":"2"
   },
   "peerDependencies":{"demo:host":"1"},
-  "devDependencies":{
-    "demo:checks":"1",
-    "demo:tool":{"version":"1","processors":["demo.Tool"]}
+  "processors":["demo.Tool"],
+  "devDependencies":{"demo:checks":"1"},
+  "buildDependencies":{
+    "demo:tool":{"version":"1"}
   }
 }
 JSON

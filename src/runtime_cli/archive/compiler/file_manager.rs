@@ -679,6 +679,35 @@ fn archive_view(
     Ok(jar)
 }
 
+/// A source JAR stays open while the compiler resolves references.
+/// The index contains names only until a source is requested.
+#[derive(Clone)]
+pub(super) struct SourceMember {
+    jar: JarView,
+    index: usize,
+}
+
+impl SourceMember {
+    pub(super) fn read(&self) -> anyhow::Result<Vec<u8>> {
+        self.jar.lock_unpoisoned().read_entry(0, self.index)
+    }
+}
+
+pub(super) fn source_members(
+    runtime: &Runtime,
+    path: &str,
+    release: i32,
+    target: JavaVersion,
+) -> anyhow::Result<Vec<(String, SourceMember)>> {
+    let query = Query::List { package: String::new(), kinds: 1, recurse: true };
+    let jar = archive_view(runtime, path, release, i32::from(target.release()), &mut HashMap::new())?;
+    let archive = jar.lock_unpoisoned();
+    Ok(archive.units()[0].entries.iter().enumerate()
+        .filter(|(_, entry)| query.matches(&entry.name, release))
+        .map(|(index, entry)| (entry.name.clone(), SourceMember { jar: jar.clone(), index }))
+        .collect())
+}
+
 pub(super) fn source_files(runtime: &Runtime, root: &str, release: i32) -> anyhow::Result<Vec<String>> {
     let mut files = Vec::new();
     directory(runtime, root, &Query::List {

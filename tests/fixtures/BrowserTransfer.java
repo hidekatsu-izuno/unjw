@@ -35,23 +35,26 @@ public class BrowserTransfer {
             } catch (Exception ex) { throw new AssertionError(ex); }
         });
         checkClipboard();
-        DragSource.getDefaultDragSource().createDefaultDragGestureRecognizer(source, DnDConstants.ACTION_COPY,
+        DragSource.getDefaultDragSource().createDefaultDragGestureRecognizer(source, DnDConstants.ACTION_COPY_OR_MOVE,
             gesture -> {
                 if (gesture.getComponent() != source || gesture.getTriggerEvent() == null) throw new AssertionError();
                 gesture.startDrag(DragSource.DefaultCopyDrop, new StringSelection(field.getText()), new DragSourceAdapter() {
                     public void dragDropEnd(DragSourceDropEvent e) {
+                        // JDK-8054325: the target accepts COPY even when the gesture requests MOVE.
+                        if (e.getDropAction() != (e.getDropSuccess() ? DnDConstants.ACTION_COPY : DnDConstants.ACTION_NONE))
+                            throw new AssertionError("drop action " + e.getDropAction());
                         status.setText(e.getDropSuccess() ? "Local " + received : "Cancelled");
                     }
                 });
             });
-        DropTarget drop = new DropTarget(target, DnDConstants.ACTION_COPY, new DropTargetAdapter() {
+        DropTarget drop = new DropTarget(target, DnDConstants.ACTION_COPY_OR_MOVE, new DropTargetAdapter() {
             public void dragEnter(DropTargetDragEvent e) {
                 if (e.isDataFlavorSupported(DataFlavor.stringFlavor)) e.acceptDrag(DnDConstants.ACTION_COPY);
                 else e.rejectDrag();
             }
             public void drop(DropTargetDropEvent e) {
                 if (e.getDropTargetContext().getComponent() != target ||
-                        e.getDropAction() != DnDConstants.ACTION_COPY || e.getLocation().x < 0)
+                        (e.getDropAction() & DnDConstants.ACTION_COPY_OR_MOVE) == 0 || e.getLocation().x < 0)
                     throw new AssertionError();
                 try {
                     e.acceptDrop(DnDConstants.ACTION_COPY);

@@ -285,13 +285,45 @@ pub(super) fn emit<R: Read + Seek>(
             }
         }
         Op::WithCaps => {
-            // Component delegates to the virtual two-argument overload.
+            // Keep virtual dispatch for custom components. A detached component
+            // can return null, but an actual surface must meet the request.
             c.extend([
                 LocalGet(0),
                 LocalGet(1),
                 LocalGet(2),
                 Call(virtual_call(COMP, "createVolatileImage", VOLATILE, l)?),
+                LocalTee(4),
+                RefIsNull,
+                LocalGet(3),
+                RefIsNull,
+                I32Or,
+                If(EMPTY),
+                LocalGet(4),
+                Return,
+                End,
             ]);
+            for capability in ["isAccelerated", "isTrueVolatile"] {
+                c.extend([
+                    LocalGet(3),
+                    Call(virtual_call(CAPS, capability, "()Z", l)?),
+                    If(EMPTY),
+                    LocalGet(4),
+                    Call(virtual_call(VI, "getCapabilities", CAP, l)?),
+                    Call(virtual_call(CAPS, capability, "()Z", l)?),
+                    I32Eqz,
+                    If(EMPTY),
+                    LocalGet(4),
+                    Call(virtual_call(Builtin::Desktop(Image), "flush", "()V", l)?),
+                ]);
+                exceptions::throw_new_with_message(
+                    l.exception(Builtin::Desktop(AwtException)),
+                    literal("Requested image capabilities are unavailable", l),
+                    c,
+                );
+                c.extend([End, End]);
+            }
+            c.push(LocalGet(4));
+            return Ok(vec![PAYLOAD]);
         }
         Op::Offscreen(volatile) => {
             let (name, desc, factory, result) = if volatile {
@@ -454,6 +486,7 @@ pub(super) fn emit<R: Read + Seek>(
         }
         Op::Maximum | Op::Center => {
             c.extend([
+                Call(static_call(class, ENVIRONMENT, "checkHeadless", "()V", l)?),
                 LocalGet(0),
                 Call(virtual_call(
                     ENVIRONMENT,

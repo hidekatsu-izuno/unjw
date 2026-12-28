@@ -41,6 +41,14 @@ public class ValidationCascadeExtractorProbe {
     static class Both {
         @Valid Box<@Valid Child> field = new Box<>(new Child());
     }
+    static class SubBox<T> extends Box<T> {
+        SubBox(T value) { super(value); }
+    }
+    static class Inherited {
+        @Valid SubBox<Child> legacy = new SubBox<>(new Child());
+        SubBox<@Valid Child> typed = new SubBox<>(new Child());
+        @Valid SubBox<@Valid Child> both = new SubBox<>(new Child());
+    }
     static void show(Validator v, Object form) {
         Reader.calls=0;
         var paths = new ArrayList<String>();
@@ -79,6 +87,7 @@ public class ValidationCascadeExtractorProbe {
                 show(v, new Legacy());
                 show(v, new Both());
                 show(v, new Typed());
+                show(v, new Inherited());
                 executable(v);
             }
         }

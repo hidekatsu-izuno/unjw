@@ -1,0 +1,12 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/generics/7151802/T7151802.java
+class Compiledfef39d0ca26Test extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/generics/7151802");
+        fixture("T7151802.out",
+                "T7151802.java:14:31: compiler.warn.unchecked.meth.invocation.applied: kindname.method, get1, Z, T7151802.Foo, kindname.class, T7151802\nT7151802.java:22:30: compiler.warn.unchecked.meth.invocation.applied: kindname.method, get3, T7151802.Foo<Z>, T7151802.Foo, kindname.class, T7151802\nT7151802.java:22:31: compiler.warn.prob.found.req: (compiler.misc.unchecked.assign), T7151802.Foo, T7151802.Foo<Z>\nT7151802.java:30:36: compiler.warn.unchecked.meth.invocation.applied: kindname.method, get5, compiler.misc.no.args, compiler.misc.no.args, kindname.class, T7151802\nT7151802.java:38:31: compiler.warn.unchecked.meth.invocation.applied: kindname.method, get7, T7151802.Foo<java.lang.String>, T7151802.Foo, kindname.class, T7151802\nT7151802.java:38:32: compiler.warn.prob.found.req: (compiler.misc.unchecked.assign), T7151802.Foo, T7151802.Foo<java.lang.String>\n- compiler.err.warnings.and.werror\n1 error\n6 warnings\n");
+        fixture("T7151802.java",
+                "\n\n\n\n\n\nclass T7151802 {\n    static class Foo<X> { }\n\n    static class SubFoo<X> extends Foo<X> { }\n\n    //generic - bound - arg - non-slilent\n    <Z extends Foo<String>> void get1(Z fz) { }\n    void test1(Foo foo) { get1(foo); }\n\n    //generic - bound - arg - silent\n    <Z extends Foo<?>> void get2(Z fz) { }\n    void test2(Foo foo) { get2(foo); }\n\n    //generic - nobound - arg - non-slilent\n    <Z> void get3(Foo<Z> fz) { }\n    void test(Foo foo) { get3(foo); }\n\n    //generic - nobound - arg - slilent\n    <Z> void get4(Foo<?> fz) { }\n    void test4(Foo foo) { get4(foo); }\n\n    //generic - bound - ret - non-slilent\n    <Z extends Foo<String>> Z get5() { return null; }\n    void test5() { SubFoo sf = get5(); }\n\n    //generic - bound - ret - slilent\n    static <Z extends Foo<?>> Z get6() { return null; }\n    void test6() { SubFoo sf = get6(); }\n\n    //nogeneric - nobound - arg - non-slilent\n    void get7(Foo<String> fz) { }\n    void test7(Foo foo) { get7(foo); }\n\n    //nogeneric - nobound - arg - slilent\n    static void get8(Foo<?> fz) { }\n    void test8(Foo foo) { get8(foo); }\n}\n");
+        checkCompile(true, "T7151802.out", "-Werror", "-Xlint:unchecked", "-XDrawDiagnostics", "T7151802.java");
+    }
+}

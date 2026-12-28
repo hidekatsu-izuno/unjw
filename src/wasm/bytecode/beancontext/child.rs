@@ -103,12 +103,9 @@ pub(super) fn emit<R: Read + Seek>(
             ]);
             set(class, CONTEXT, W::LocalGet(1), c);
             set(class, 4, W::I32Const(0), c);
+            // A beanContext listener can immediately request inherited services.
+            // Make the new context usable before publishing the change.
             c.extend([
-                W::LocalGet(0),
-                literal("beanContext", l),
-                W::LocalGet(2),
-                W::LocalGet(1),
-                call(bean(k), "firePropertyChange", CHANGE, l)?,
                 W::LocalGet(1),
                 W::RefIsNull,
                 W::I32Eqz,
@@ -116,6 +113,11 @@ pub(super) fn emit<R: Read + Seek>(
                 W::LocalGet(0),
                 call(bean(k), "initializeBeanContextResources", "()V", l)?,
                 W::End,
+                W::LocalGet(0),
+                literal("beanContext", l),
+                W::LocalGet(2),
+                W::LocalGet(1),
+                call(bean(k), "firePropertyChange", CHANGE, l)?,
             ]);
             return Ok(vec![PAYLOAD, PAYLOAD]);
         }

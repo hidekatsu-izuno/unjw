@@ -441,8 +441,66 @@ pub(super) fn legacy<R: Read + Seek>(ty: &str, l: &mut Linker<R>) -> Result<Opti
     Ok(Kind::resolve(name, 1, l)?.map(|k| (name.into(), if k == Value { 1 } else { 0 })))
 }
 
+// Reuse the standard loop when an application extractor can override it.
+// Deliver its values to the same callback so nested constraints are emitted
+// once, even if several consecutive layers can each be overridden.
+pub(super) fn forward_standard<R: Read + Seek>(
+    kind: Kind,
+    depth: usize,
+    receiver: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    let class = l.classes.load_builtin(match kind {
+        Optional => OPT,
+        List => J(C::List),
+        Key | Value => J(C::Map),
+        Iterable => J(C::Iterable),
+        Array | Custom(..) => unreachable!(),
+    });
+    let layer = Layer::open(kind, depth, class, l, c)?;
+    c.push(W::LocalGet(receiver));
+    let (method, desc) = match kind {
+        Optional => {
+            c.push(W::RefNull(NULL_REF));
+            ("value", "(Ljava/lang/String;Ljava/lang/Object;)V")
+        }
+        List => {
+            c.extend([
+                W::Call(concat::word("<list element>", l)),
+                W::LocalGet(layer.index),
+            ]);
+            ("indexedValue", "(Ljava/lang/String;ILjava/lang/Object;)V")
+        }
+        Iterable => {
+            c.push(W::Call(concat::word("<iterable element>", l)));
+            ("iterableValue", "(Ljava/lang/String;Ljava/lang/Object;)V")
+        }
+        Key | Value => {
+            let label = if kind == Key {
+                "<map key>"
+            } else {
+                "<map value>"
+            };
+            c.extend([W::Call(concat::word(label, l)), W::LocalGet(layer.key)]);
+            (
+                "keyedValue",
+                "(Ljava/lang/String;Ljava/lang/Object;Ljava/lang/Object;)V",
+            )
+        }
+        Array | Custom(..) => unreachable!(),
+    };
+    c.extend([
+        W::LocalGet(CURRENT),
+        W::Call(virtual_call(extractor::interface(), method, desc, l)?),
+    ]);
+    layer.close(c);
+    Ok(())
+}
+
 pub(super) fn enter_custom<R: Read + Seek>(
-    provider: usize,
+    choice: extractor::Choice,
+    name: &str,
     fallback: Option<Code>,
     layers: &[Layer],
     custom: &custom::Registry,
@@ -451,11 +509,17 @@ pub(super) fn enter_custom<R: Read + Seek>(
 ) -> Result<(Layer, extractor::Resume)> {
     let source = FIRST + 4 * layers.len() as u32;
     let receiver = l.builtin_instance(B(extractor::receiver(custom.executable)));
-    let (name, arg) = custom.extractors.target(provider);
-    let resume =
-        custom
-            .extractors
-            .start(provider, fallback, custom.executable, layers, source, l, c)?;
+    let arg = choice.argument;
+    let resume = custom.extractors.start(
+        name,
+        &choice,
+        fallback,
+        custom.executable,
+        layers,
+        source,
+        l,
+        c,
+    )?;
     let layer = Layer {
         kind: Custom(arg, receiver),
         source,
@@ -468,6 +532,7 @@ pub(super) fn enter_custom<R: Read + Seek>(
 
 pub(super) fn enter<R: Read + Seek>(
     rules: &TargetRules,
+    cascading: bool,
     optional_first: bool,
     custom: &custom::Registry,
     depth: &mut usize,
@@ -477,9 +542,15 @@ pub(super) fn enter<R: Read + Seek>(
     let mut layers = Vec::new();
     let mut resumes = Vec::new();
     for (name, arg) in &rules.steps {
-        if let Some(provider) = custom.extractors.find(name, *arg) {
+        if let Some(mut provider) = custom.extractors.choices(name, Some(*arg), cascading) {
+            provider.standard = Kind::resolve(name, *arg, l)?.filter(|kind| *kind != Array);
+            if provider.standard.is_some() {
+                // Reserve the next layer for the built-in iterator. The callback
+                // uses a separate frame and can reuse that layer for nested values.
+                *depth = (*depth).max(layers.len() + 2);
+            }
             let fallback = (optional_first && layers.is_empty()).then(Vec::new);
-            let (layer, resume) = enter_custom(provider, fallback, &layers, custom, l, c)?;
+            let (layer, resume) = enter_custom(provider, name, fallback, &layers, custom, l, c)?;
             resumes.push(resume);
             layers.push(layer);
             continue;
@@ -746,21 +817,17 @@ pub(super) fn path<R: Read + Seek>(
     Ok(())
 }
 
-// The three primitive Optional extractors are implicitly unwrapped. Empty
-// optionals contribute a null value, distinct from an absent container.
-pub(super) fn unwrap_value<'a, R: Read + Seek>(
+pub(super) fn emit_constraint<'a, R: Read + Seek>(
     ty: &'a str,
     arguments: &'a [String],
     a: &index::Rule,
     layers: &mut Vec<Layer>,
     key: PathName,
-    resumes: &mut Vec<extractor::Resume>,
     custom: &'a custom::Registry,
     depth: &mut usize,
     l: &mut Linker<R>,
     c: &mut Code,
-) -> Result<&'a str> {
-    use super::super::streams::Class as S;
+) -> Result<()> {
     use crate::java::classfile::AnnotationValue as A;
     let has = |marker: &str| match a.elements.get("payload") {
         Some(A::Array(values)) => values
@@ -773,34 +840,60 @@ pub(super) fn unwrap_value<'a, R: Read + Seek>(
         if unwrap {
             throw(B(DeclarationException), l, c);
         }
-        return Ok(ty);
+        return custom.emit(a, ty, Some(key), layers, l, c);
     }
-    match custom.extractors.unwrapping(ty, unwrap) {
-        Ok(Some((provider, extracted))) => {
-            let fallback = if !unwrap && provider >= custom.extractors.services {
-                let mut body = Vec::new();
-                custom.emit(a, ty, Some(key), layers, l, &mut body)?;
-                Some(body)
-            } else {
-                None
-            };
-            let (layer, resume) = enter_custom(provider, fallback, layers, custom, l, c)?;
-            resumes.push(resume);
-            layers.push(layer);
-            *depth = (*depth).max(layers.len());
-            return Ok(custom
+    let selected = ty
+        .strip_prefix('L')
+        .and_then(|name| name.strip_suffix(';'))
+        .and_then(|name| {
+            custom
                 .extractors
-                .target(provider)
-                .1
-                .and_then(|index| arguments.get(index as usize))
-                .map_or(extracted, String::as_str));
+                .unwrapping(name, unwrap)
+                .map(|choice| (name, choice))
+        });
+    if let Some((name, choice)) = &selected {
+        c.push(W::Block(EMPTY));
+        if custom.extractors.emit_unwrapped(
+            choice,
+            name,
+            unwrap,
+            arguments,
+            a,
+            key,
+            layers,
+            custom,
+            depth,
+            FIRST + 4 * layers.len() as u32 + 3,
+            l,
+            c,
+        )? {
+            c.push(W::End);
+            return Ok(());
         }
-        Err(()) => {
-            throw(B(DeclarationException), l, c);
-            return Ok(ty);
-        }
-        Ok(None) => {}
     }
+    let before = layers.len();
+    let value = unwrap_standard(ty, arguments, unwrap, layers, depth, l, c)?;
+    custom.emit(a, value, Some(key), layers, l, c)?;
+    if layers.len() > before {
+        layers.pop().unwrap().close(c);
+    }
+    if selected.is_some() {
+        c.push(W::End);
+    }
+    Ok(())
+}
+
+// Empty primitive optionals contribute null, distinct from an absent container.
+fn unwrap_standard<'a, R: Read + Seek>(
+    ty: &'a str,
+    arguments: &'a [String],
+    unwrap: bool,
+    layers: &mut Vec<Layer>,
+    depth: &mut usize,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<&'a str> {
+    use super::super::streams::Class as S;
     let (kind, get, desc, p, result) = match ty {
         "Ljava/util/OptionalInt;" => (S::OptionalInt, "getAsInt", "()I", Primitive::Int, "I"),
         "Ljava/util/OptionalLong;" => (S::OptionalLong, "getAsLong", "()J", Primitive::Long, "J"),

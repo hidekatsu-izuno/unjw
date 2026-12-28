@@ -1,0 +1,10 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/generics/odersky/BadTest2.java
+class Compile71a44ac820d5Test extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/generics/odersky");
+        fixture("BadTest2.java",
+                "/*\n * Copyright (c) 2002, 2003, Oracle and/or its affiliates. All rights reserved.\n * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.\n *\n * This code is free software; you can redistribute it and/or modify it\n * under the terms of the GNU General Public License version 2 only, as\n * published by the Free Software Foundation.\n *\n * This code is distributed in the hope that it will be useful, but WITHOUT\n * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or\n * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License\n * version 2 for more details (a copy is included in the LICENSE file that\n * accompanied this code).\n *\n * You should have received a copy of the GNU General Public License version\n * 2 along with this work; if not, write to the Free Software Foundation,\n * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.\n *\n * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA\n * or visit www.oracle.com if you need additional information or have any\n * questions.\n */\n\n\n\n\n\n\n\n\n\n\n// this used to be a negative regression test, but when we\n// added variance it started passing, undoubtedly due to\n// bug fixes.  The code looks OK.\nclass BadTest2 {\n\n    interface I {}\n    interface J {}\n    static class C implements I, J {}\n    static class D implements I, J {}\n\n    static class Main {\n\n        static C c = new C();\n        static D d = new D();\n\n        static <A> boolean equals(A x, A y) { return x.equals(y); }\n\n        public static void main(String[] args) {\n            equals(c, d); // infer A=I&J\n        }\n    }\n\n}\n");
+        checkCompile(false, null, "BadTest2.java");
+    }
+}

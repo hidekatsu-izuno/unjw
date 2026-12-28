@@ -421,6 +421,11 @@ impl Op {
                 field(class, 4, 0, c);
                 c.extend([LocalGet(1), I32And, I32Eqz]);
                 invalid(l, c);
+                if drop {
+                    // Keep the gesture's requested action for getDropAction().
+                    // The source must receive the action accepted by the target.
+                    put(class, 0, 8, LocalGet(1), c);
+                }
                 put(class, 0, 7, I32Const(1), c);
             }
             Self::Reject => put(class, 0, 7, I32Const(-1), c),

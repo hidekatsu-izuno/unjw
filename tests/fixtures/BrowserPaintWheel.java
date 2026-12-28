@@ -34,6 +34,22 @@ public class BrowserPaintWheel {
         if (canvas.getColorModel() == null) throw new AssertionError("color model");
         Image copy = canvas.createImage(2, 3);
         VolatileImage buffer = canvas.createVolatileImage(4, 5);
+        // JDK-8137047: the component overload must honor required capabilities.
+        try {
+            VolatileImage software = canvas.createVolatileImage(4, 5, new ImageCapabilities(false));
+            if ((software == null) != GraphicsEnvironment.isHeadless())
+                throw new AssertionError("software image");
+            if (software != null) software.flush();
+        } catch (AWTException unexpected) {
+            throw new AssertionError(unexpected);
+        }
+        try {
+            VolatileImage accelerated = canvas.createVolatileImage(4, 5, new ImageCapabilities(true));
+            if (accelerated != null || !GraphicsEnvironment.isHeadless())
+                throw new AssertionError("unsupported acceleration");
+        } catch (AWTException expected) {
+            if (GraphicsEnvironment.isHeadless()) throw new AssertionError(expected);
+        }
         if (GraphicsEnvironment.isHeadless()) {
             if (copy != null || buffer != null) throw new AssertionError("headless surface");
         } else {

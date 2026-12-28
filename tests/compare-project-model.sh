@@ -197,7 +197,8 @@ echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1<
 javac -J-Duser.language=en --release "$release" -cp "$base.jar" -processor probe.Check -d reference src/main/java/demo/App.java >expected 2>reference-diagnostics || { cat reference-diagnostics; exit 1; }
 cat >unjw.config.json <<JSON
 {"project":{"name":"app"},"compile":["--release","$release"],
- "devDependencies":{"probe:tools":{"version":"1","scope":"provided","processors":["probe.Check"]}},
+ "processors":["probe.Check"],
+  "buildDependencies":{"probe:tools":{"version":"1","scope":"provided"}},
  "build":{"repositories":["repo"]}}
 JSON
 PATH="$work/empty" JAVA_HOME="$work/empty" "$cli" jar --offline >actual 2>diagnostics || { cat actual diagnostics; exit 1; }

@@ -603,7 +603,8 @@ impl Method {
             Mode(setter) => {
                 if setter {
                     is_gif(c, b);
-                    b.extend([W::LocalGet(1), W::I32Eqz, W::I32And]);
+                    is_jpeg(c, b);
+                    b.extend([W::I32Or, W::LocalGet(1), W::I32Eqz, W::I32And]);
                     check(UNSUPPORTED, "MODE_DISABLED is not supported.", l, b);
                     validate_mode(l, b);
                     set(c, 12, W::LocalGet(1), b);

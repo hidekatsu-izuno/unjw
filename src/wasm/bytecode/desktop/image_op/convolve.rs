@@ -16,7 +16,8 @@ const VALUE: u32 = 26;
 const MAX: u32 = 27;
 const EDGE: u32 = 28;
 const SUM: u32 = 29;
-const ORIGINAL_DST: u32 = 30;
+const SIGNED_SHORT: u32 = 30;
+const ORIGINAL_DST: u32 = 31;
 
 pub(super) fn init(class: u32, full: bool, c: &mut Vec<W<'static>>) {
     for (field_index, local) in [(0, 1), (1, 3), (2, 2)] {
@@ -157,6 +158,15 @@ pub(super) fn filter<R: Read + Seek>(
         expand(l, c)?;
     }
     prepare(OP, image, l, c)?;
+    // A 16-bit band may hold unsigned samples. Only TYPE_SHORT needs
+    // sign extension and saturation to the signed range (JDK-4943139).
+    c.extend([
+        LocalGet(SRC),
+        Call(virtual_call(RASTER, "getTransferType", "()I", l)?),
+        I32Const(2),
+        I32Eq,
+        LocalSet(SIGNED_SHORT),
+    ]);
     if !image {
         // The JDK raster entry point cannot handle the reversed byte bands
         // used by TYPE_3BYTE_BGR and TYPE_4BYTE_ABGR(_PRE).
@@ -309,9 +319,7 @@ pub(super) fn filter<R: Read + Seek>(
         LocalTee(VALUE),
         I32Extend16S,
         LocalGet(VALUE),
-        LocalGet(MAX),
-        I32Const(65535),
-        I32Eq,
+        LocalGet(SIGNED_SHORT),
         Select,
         F64ConvertI32S,
         LocalGet(LUT),
@@ -333,12 +341,8 @@ pub(super) fn filter<R: Read + Seek>(
     ]);
     end(I, c);
     end(J, c);
-    // OpenJDK's native convolution treats 16-bit gray samples as
-    // signed shorts. Preserve their bit patterns on the way back to Java.
     c.extend([
-        LocalGet(MAX),
-        I32Const(65535),
-        I32Eq,
+        LocalGet(SIGNED_SHORT),
         If(BlockType::Result(INT)),
         LocalGet(SUM),
         F64Floor,
@@ -392,6 +396,7 @@ pub(super) fn filter<R: Read + Seek>(
     let mut locals = vec![PAYLOAD; 6];
     locals.resize((SUM - 3) as usize, INT);
     locals.push(ValType::F64);
+    locals.push(INT);
     if image {
         locals.push(PAYLOAD);
     }

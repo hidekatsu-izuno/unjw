@@ -164,11 +164,21 @@ fn inspect(d: &[u8]) -> Option<Info> {
             return None;
         }
         let total = long(4)? + 8;
+        if !wave && total > d.len() {
+            return None;
+        }
         let mut pos = 12;
         loop {
+            // AIFF permits a COMM-only file if it contains no sample frames.
+            if !wave && pos == total && frames == Some(0) {
+                break (3, pos, 0, total);
+            }
             let tag = d.get(pos..pos + 4)?;
             let size = long(pos + 4)?;
             let start = pos + 8;
+            if !wave && start + size > total {
+                return None;
+            }
             if wave && tag == b"fmt " && size >= 16 {
                 channels = short(start + 2)?;
                 rate = i32::try_from(long(start + 4)?).ok()?;
@@ -210,6 +220,9 @@ fn inspect(d: &[u8]) -> Option<Info> {
         return None;
     }
     let frame_size = (channels * ((bits + 7) / 8)) as usize;
+    if kind == 3 && frames?.checked_mul(frame_size)? > length {
+        return None;
+    }
     Some((
         kind,
         code,
@@ -283,7 +296,8 @@ fn encode(
         }
         3 if encoding <= 2 => {
             out.extend(b"FORM");
-            out.extend((len + 46).to_be_bytes());
+            // FORM includes the SSND pad byte, but SSND's own size excludes it.
+            out.extend((len + 46 + (len & 1)).to_be_bytes());
             out.extend(b"AIFFCOMM");
             out.extend(18u32.to_be_bytes());
             out.extend((channels as u16).to_be_bytes());
@@ -309,6 +323,9 @@ fn encode(
         if sign_flip {
             out[pos + if kind == 1 { width - 1 } else { 0 }] ^= 128;
         }
+    }
+    if kind == 3 && len & 1 != 0 {
+        out.push(0);
     }
     Some(out)
 }

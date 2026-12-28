@@ -33,6 +33,10 @@ public class BrowserControls {
 
         public void actionPerformed(ActionEvent e) {
             if (!"remove-editor".equals(e.getActionCommand())) throw new AssertionError();
+            if ((e.getModifiers() & ActionEvent.SHIFT_MASK) != 0) {
+                result.setText("Shift click");
+                return;
+            }
             Container parent = remove.getParent();
             parent.remove(notes);
             result.setText("Remaining " + parent.getComponentCount());

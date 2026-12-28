@@ -540,6 +540,27 @@ pub(super) fn window_defaults<R: Read + Seek>(
 ) -> Result<()> {
     put(class, 0, FOCUSABLE, I32Const(1), c);
     put(class, 0, AUTO_REQUEST, I32Const(1), c);
+    // The manager's default applies to newly created top-level windows.
+    // Existing windows keep their policy when the manager changes it.
+    let manager = Builtin::Desktop(KeyboardFocusManager);
+    c.extend([
+        LocalGet(0),
+        cast(class),
+        Call(static_call(
+            class,
+            manager,
+            "getCurrentKeyboardFocusManager",
+            "()Ljava/awt/KeyboardFocusManager;",
+            l,
+        )?),
+        Call(virtual_call(
+            manager,
+            "getDefaultFocusTraversalPolicy",
+            "()Ljava/awt/FocusTraversalPolicy;",
+            l,
+        )?),
+        store(class, focus::POLICY),
+    ]);
     let cache = l.object_constant(WIN, "locationByPlatformProp").index;
     c.extend([
         GlobalGet(cache),

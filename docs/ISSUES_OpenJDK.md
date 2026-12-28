@@ -6,10 +6,28 @@ unjw の開発中に見つけた現象を、OpenJDK 単体で再現した結果�
 
 ## OpenJDK で未解決の報告を基にした追加修正
 
-2026-12-26～28 の調査時に JDK Bug System で `issuetype = Bug AND resolution is EMPTY` に該当した報告から、OpenJDK 25 と修正前の unjw の Java 25 設定で実行結果を確認した。以下は両方で期待値と異なった 235 項目。報告が重複するものや、報告と同じ処理で入力を変えて再現したものを含む。標準ライブラリ全体の調査完了を示す一覧ではない。
+2026-12-26～28 の調査時に JDK Bug System で `issuetype = Bug AND resolution is EMPTY` に該当した報告から、OpenJDK 25 と unjw の Java 25 設定で挙動を確認した。JDK-8137047、JDK-4972154、JDK-8220803、JDK-6546715、JDK-6201156 については、unjw の修正前の判定に旧ソース、修正後の確認に実行結果を用いた。以下は両方で期待値と異なった 253 項目。報告が重複するものや、報告と同じ処理で入力を変えて再現したものを含む。標準ライブラリ全体の調査完了を示す一覧ではない。
 
 | 報告 | 再現条件と修正前の現象 | unjw の修正後の動作 |
 | --- | --- | --- |
+| [JDK-6489350](https://bugs.openjdk.org/browse/JDK-6489350) | CardLayout の最後のカードを削除すると次のカードとして同じ部品を再表示する。OpenJDK 25 と旧 unjw で表示回数が 2 回になった。 | ほかのカードがある場合だけ次を表示する。[最後のカードの削除](../tests/fixtures/CardRemovalProbe.java)を Java 8・11・17・21・25 で確認。 |
+| [JDK-6201156](https://bugs.openjdk.org/browse/JDK-6201156) | 最上位の upFocusCycle() が既定のボタンではなく Frame にフォーカスを移す。OpenJDK 25 の Xvfb 試験と旧 unjw の分岐で確認。 | 最上位では Window の移動方針が返す既定の部品を使う。[ブラウザ試験](../tests/fixtures/BrowserFocus.java)で独自の移動順の先頭に戻ることを確認した。 |
+| [JDK-6546715](https://bugs.openjdk.org/browse/JDK-6546715) | 利用側が setClip で用紙全体を指定すると、印刷可能領域の外にも描けた。 | JBS の評価に従って印刷可能領域を上限とし、元の余白を IPP 送信前に白に戻す。compare-awt-print.sh で縦・横向きの全画素を確認。 |
+| [JDK-8267596](https://bugs.openjdk.org/browse/JDK-8267596) | 半透明で右上がりの45度線を50画素分引くと、不透明時の50画素に対して99画素が着色された。 | 45度線は半透明でも整数座標の経路で描き、両端を含む50画素のみ着色。GraphicsThinStrokeProbe で傾きの両方向とアルファ値を確認。 |
+| [JDK-8220803](https://bugs.openjdk.org/browse/JDK-8220803) | Font.textRequiresLayout が古いハングルの末尾 U+11FF を範囲外とした。 | U+1100～U+11FF を両端を含めて扱う。HangulLayoutProbe で前後の範囲外も確認。 |
+| [JDK-8221279](https://bugs.openjdk.org/browse/JDK-8221279) | 幅0.1の行に補助文字を収めようとすると nextOffset、nextLayout とも UTF-16 の1単位だけを消費した。 | 1文字も収まらない場合は文字境界まで進める。ForcedBreakProbe で補助文字、結合文字、開始位置のずれ、単語単位指定を確認。 |
+| [JDK-8221536](https://bugs.openjdk.org/browse/JDK-8221536) | 3x³+7x²+5x+1 の重根 −1 を別々の近似値として返し、実根が3個になった。 | 共通の2のべき乗で29ビット以内の整数に変換可能な係数は判別式を厳密に評価し、重根を1回だけ返す。CubicRepeatedProbe で符号・倍率・配列の共用・近接する別解も確認。 |
+| [JDK-4972154](https://bugs.openjdk.org/browse/JDK-4972154) | JPEGImageWriteParam が MODE_DISABLED を受理してしまう。OpenJDK 25 はモード 3 から 0 に変化し、旧 unjw の検査も GIF だけが対象だった。 | [ImageWriteParam の規定](https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/javax/imageio/ImageWriteParam.html#setCompressionMode(int)) に合わせて状態変更前に UnsupportedOperationException を送出する。JpegCompressionModeProbe で初期状態・明示設定のモードと品質の保持、BMP とプログレッシブ設定への非干渉を Java 8・11・17・21・25 設定で確認した。 |
+| [JDK-8137047](https://bugs.openjdk.org/browse/JDK-8137047) | Component.createVolatileImage が指定された描画能力を無視する。OpenJDK 25 の Xvfb で加速要求に非加速画像を返し、旧 unjw も引数を使わず 2 引数版に委譲していた。 | [API 契約](https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/java/awt/Component.html#createVolatileImage(int,int,java.awt.ImageCapabilities)) に従い、作成可能な画像が要求を満たさなければ AWTException とした。BrowserPaintWheel でブラウザーの非加速画像作成と加速要求の拒否、ヘッドレスの null を確認した。 |
+| [JDK-8235526](https://bugs.openjdk.org/browse/JDK-8235526) | GraphicsEnvironment のサブクラスでヘッドレス時に getCenterPoint と getMaximumWindowBounds が getDefaultScreenDevice を呼び出した。OpenJDK 25 と unjw で確認。 | 両メソッドの先頭でヘッドレス判定を行う。[VolatileImageProbe](../tests/fixtures/VolatileImageProbe.java) でデバイス取得より前に HeadlessException となることを Java 25 設定で確認。 |
+| [JDK-8366745](https://bugs.openjdk.org/browse/JDK-8366745) | 未表示の Canvas.createBufferStrategy(2) がヘッドレス時に ClassCastException となる挙動を OpenJDK 25 と unjw の旧試験で確認。 | 複数バッファに必要な表示先がない場合は IllegalStateException とする。[VolatileImageProbe](../tests/fixtures/VolatileImageProbe.java) で 2 種のオーバーロードと単一バッファを確認。 |
+| [JDK-8203812](https://bugs.openjdk.org/browse/JDK-8203812) | アプリ内の翻訳は ResourceBundle.getBundle で取得できるのに AccessibleState のサブクラス経由ではキーが返った。OpenJDK 25 と unjw で再現。 | 独自のリソースはサブクラスのローダーを明示して検索する。[AccessibleBundleProbe](../tests/fixtures/AccessibleBundleProbe.java) で地域別・言語別の翻訳と未知のキーへのフォールバックを Java 8・11・17・21・25 設定で確認。 |
+| [JDK-4635589](https://bugs.openjdk.org/browse/JDK-4635589) | 親に追加した際の beanContext 変更通知中だけ getService が null になり、通知後は成功した。OpenJDK 25 と unjw で再現。 | サービスの初期化と子の登録を通知より先に行い、登録拒否時には代理も取り消す。[BeanContextParentProbe](../tests/fixtures/BeanContextParentProbe.java) で追加・解除・拒否を Java 8・11・17・21・25 設定で、既存の BeanContext 4 試験を 25 設定で確認。 |
+| [JDK-8399252](https://bugs.openjdk.org/browse/JDK-8399252) | drawRenderableImage で描画側の平行移動 (2,1) まで画像の倍率 (2,3) で拡大され、OpenJDK 25 と unjw で (4,3) になった。 | 画像変換の後に描画側の座標変換を適用するようにした。[GraphicsImageOpsProbe](../tests/fixtures/GraphicsImageOpsProbe.java) で特異行列を含めて平行移動 (2,1) が保たれることを Java 25 設定で確認。 |
+| [JDK-8149649](https://bugs.openjdk.org/browse/JDK-8149649) | 1 バイトの AIFF が奇数長のまま出力され、0 フレームで SSND を省いた入力も拒否された。OpenJDK 25 と修正前の unjw で確認。 | [AIFF 1.3](https://mmsp.ece.mcgill.ca/Documents/AudioFormats/AIFF/Docs/AIFF-1.3.pdf) に合わせてパディングを FORM 長のみに含め、COMM とデータの範囲を検査した。[回帰試験](../tests/fixtures/AiffChunkProbe.java)で奇数・偶数長、オフセット、空と切り詰めを Java 8・11・17・21・25 設定で確認。 |
+| [JDK-8064678](https://bugs.openjdk.org/browse/JDK-8064678) | Introspector.getBeanInfo に同じ stopClass を指定しても毎回異なる BeanInfo を返した。 | [仕様](https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/java/beans/Introspector.html)に合わせて対象クラス・stopClass・フラグごとにキャッシュする。[回帰試験](../tests/fixtures/BeanInfoVariantProbe.java)で 9 通りの分離と個別・全体の消去を確認した。 |
+| [JDK-6788456](https://bugs.openjdk.org/browse/JDK-6788456) | 4 ビットのパレット PNG で BitsPerSample に 4 が 3 個並んだ。 | 画素が保持するインデックス 1 個のビット深度を返す。透過パレットと他の色形式も試験した。 |
+| [JDK-8229398](https://bugs.openjdk.org/browse/JDK-8229398) | PNG の標準メタデータの Alpha が nonpremultipled になった。 | 規定の nonpremultiplied を返す。RGBA・グレー＋アルファ・透過パレットと、透過なしの RGB を試験した。 |
 | [JDK-8389631](https://bugs.openjdk.org/browse/JDK-8389631) | `MemorySegment` の 8 バイト要素で添字 ±2⁶¹ が先頭要素を指す。 | `getAtIndex` と `setAtIndex` は `IndexOutOfBoundsException` を送出し、先頭の値を変更しない。 |
 | [JDK-8389627](https://bugs.openjdk.org/browse/JDK-8389627) | `MemorySegment.copy` の件数をバイト数に変換した結果が 0 や 8 にあふれ、コピーが成功する。 | 乗算前に上限を判定し、コピー先を変更せずに `IndexOutOfBoundsException` を送出する。 |
 | [JDK-8389633](https://bugs.openjdk.org/browse/JDK-8389633) | `SegmentAllocator.allocateFrom` に 8 バイト要素を 2⁶¹ 個指定すると、空の領域を返す。 | 領域確保前に `IllegalArgumentException` を送出する。 |
@@ -363,25 +381,36 @@ AND component in (core-libs, client-libs, security-libs, xml, other-libs, core-s
 
 2026-12-28 にこの 1,157 件の判定を終え、修正候補をすべて処理した。内訳は修正済み 56 件、再現せず 22 件、対応不要 100 件、該当経路なし 372 件、対象外 607 件。修正済みの 56 件は上の修正表に含む。件名による除外、報告本文や実装の確認、両環境での実行確認のいずれを行ったかは調査記録に記載した。
 
+[JDK-8204520](https://bugs.openjdk.org/browse/JDK-8204520) と [JDK-8265834](https://bugs.openjdk.org/browse/JDK-8265834) は、JBS のコメントに従い Java 9 以降のクリップ境界を維持した。調査中に確認した unjw 固有の縮小描画の不具合は別に修正した。以前はクリップを外しても線と矩形が消えた。[描画試験](../tests/fixtures/GraphicsThinStrokeProbe.java)で、縮小後の端点と矩形の四辺、Java 8 とそれ以降で異なる境界を確認した。この2件は OpenJDK と共通の修正数には含めていない。
+
+ブラウザの AWT では、以下も修正した。OpenJDK 25 と unjw の両方で再現した件数には含めていない。
+
+- [JDK-6206277](https://bugs.openjdk.org/browse/JDK-6206277) と [JDK-6289864](https://bugs.openjdk.org/browse/JDK-6289864) は OpenJDK 25.0.2 の Xvfb 上で再現しなかった。[既定のフォーカス移動方針](https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/java/awt/KeyboardFocusManager.html#setDefaultFocusTraversalPolicy(java.awt.FocusTraversalPolicy))を Frame、Window、Dialog の生成時に保存するよう unjw を修正した。異なる種類のウィンドウに続けて Frame を生成すると型変換で停止する問題も修正し、[生成前後の方針と移動先](../tests/fixtures/BrowserFocus.java)を確認した。
+- [JDK-8054325](https://bugs.openjdk.org/browse/JDK-8054325) の macOS 上の Swing 操作は未検証。ブラウザの AWT では、ドロップ先が選んだ操作を保持せず、要求された移動を送信元にそのまま返していた。[BrowserTransfer](../tests/fixtures/BrowserTransfer.java) で移動要求をコピーとして受け付けた場合と、取り消した場合の通知を検査した。WebSocket と Chromium の両方で転送を確認した。
+- [JDK-5101912](https://bugs.openjdk.org/browse/JDK-5101912) の Windows 固有の挙動は未検証。ブラウザではフォーカスを受け取らない部品もドラッグ中はポインターを捕捉し、領域外の移動を受け取れるようにした。
+- [JDK-6183805](https://bugs.openjdk.org/browse/JDK-6183805) と [JDK-8043771](https://bugs.openjdk.org/browse/JDK-8043771) の Windows・Motif と Linux の差は未検証。unjw ではボタンのクリック時に修飾キーが失われていた。ボタンとリストの操作を ActionEvent のマスクに変換し、[Chromium 試験](../tests/fixtures/browser_dom.cjs)で Shift クリック、直後の通常クリック、リストの Shift+Enter と領域外のドラッグを確認した。
+
 [AWT・Swing・2D などの調査記録](ISSUES_OpenJDK_client-libs.tsv)には、2026-12-28 に JBS から取得した client-libs の未解決 Bug 4,284 件から、既存の記録と重複する 55 件を除いた 4,229 件を収録した。「未確認」は件名・分類・ラベルによる仮分類で、対象外とは判定していない。試験等、環境依存、画面操作、API、その他の順に振り分けた。API は画面を開かず確認できそうな報告を指す。
 
 | 分野 | 収録 | 試験等 | 環境依存 | 画面操作 | API | その他 | 個別判定済み |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| - | 103 | 25 | 23 | 13 | 0 | 36 | 6 |
-| 2d | 1025 | 73 | 149 | 44 | 125 | 557 | 77 |
-| demo | 31 | 15 | 0 | 0 | 0 | 0 | 16 |
-| java.awt | 1531 | 311 | 329 | 324 | 13 | 471 | 83 |
-| java.awt:i18n | 30 | 0 | 4 | 5 | 0 | 5 | 16 |
-| java.beans | 72 | 2 | 0 | 1 | 47 | 0 | 22 |
-| javax.accessibility | 88 | 4 | 2 | 6 | 1 | 19 | 56 |
-| javax.imageio | 126 | 1 | 2 | 0 | 97 | 0 | 26 |
-| javax.sound | 100 | 3 | 9 | 0 | 0 | 57 | 31 |
-| javax.swing | 1123 | 78 | 197 | 151 | 14 | 644 | 39 |
-| 合計 | 4229 | 512 | 715 | 544 | 297 | 1789 | 372 |
+| - | 103 | 3 | 1 | 0 | 0 | 0 | 99 |
+| 2d | 1025 | 17 | 14 | 9 | 73 | 293 | 619 |
+| demo | 31 | 0 | 0 | 0 | 0 | 0 | 31 |
+| java.awt | 1531 | 119 | 73 | 143 | 6 | 200 | 990 |
+| java.awt:i18n | 30 | 0 | 0 | 0 | 0 | 0 | 30 |
+| java.beans | 72 | 0 | 0 | 0 | 5 | 0 | 67 |
+| javax.accessibility | 88 | 0 | 0 | 0 | 0 | 0 | 88 |
+| javax.imageio | 126 | 0 | 1 | 0 | 29 | 0 | 96 |
+| javax.sound | 100 | 0 | 0 | 0 | 0 | 0 | 100 |
+| javax.swing | 1123 | 42 | 45 | 113 | 8 | 444 | 471 |
+| 合計 | 4229 | 181 | 134 | 265 | 121 | 937 | 2591 |
 
-個別判定 372 件の内訳は修正済み 8 件、再現せず 15 件、対応不要 11 件、該当経路なし 176 件、対象外 162 件。未確認の 3,857 件には依存クラスがなく実行できなかった報告も含む。判定には再現試験のほか、報告本文と実装、[BeanProperty の仕様](https://docs.oracle.com/en/java/javase/26/docs/api/java.desktop/java/beans/BeanProperty.html)などの照合を用いた。
+個別判定 2591 件の内訳は修正済み 108 件、再現せず 109 件、対応不要 70 件、該当経路なし 1597 件、対象外 707 件。未確認の 1,638 件には依存クラスがなく実行できなかった報告も含む。判定には再現試験のほか、報告本文と実装、[BeanProperty の仕様](https://docs.oracle.com/en/java/javase/26/docs/api/java.desktop/java/beans/BeanProperty.html)などの照合を用いた。
 
-修正した 8 件のうち、[PNG](../tests/fixtures/PngGrayKeyProbe.java) と [BMP](../tests/fixtures/BmpPaletteSizeProbe.java) は unjw で検証した。残る 6 件は同梱 Swing の修正で、[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の java.desktop に同梱 JAR を適用して実行した。
+[JDK-7021690](https://bugs.openjdk.org/browse/JDK-7021690) では、OpenJDK 25 の AccessibleRole.toDisplayString が日本語で 7 件のキーをそのまま返し、英語でも editbar などが単語に分かれなかった。unjw の変更前の挙動は辞書とフォールバック処理をソースで確認した。変更後は [8 種類の役割名](../tests/fixtures/AccessibleRoleNameProbe.java)を英語・日本語で確認し、Java 8・11・17・21・25 の各設定で成功した。
+
+PNG の[透過色](../tests/fixtures/PngGrayKeyProbe.java)・[標準メタデータ](../tests/fixtures/PngAlphaMetadataProbe.java)と [BMP の色数](../tests/fixtures/BmpPaletteSizeProbe.java)は unjw で検証した。同梱 Swing の[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の java.desktop に同梱 JAR を適用して実行した。
 
 [セキュリティ・XML・管理 API などの調査記録](ISSUES_OpenJDK_other-libs.tsv)には、2026-12-28 に security-libs、xml、core-svc、globalization、other-libs を再検索した 639 件から、既に調査記録に番号があった 22 件を除いた 617 件を収録した。概算の約 347 件よりも広く、デバッガー・ツール、試験や文書の報告も除外理由を追えるように残した。「要精査」の確認事項は次に調べる内容で、再現を確認した件数には数えない。
 
@@ -457,10 +486,87 @@ tools/low-load bash tests/check-core-library-bugs.sh
 
 ## 同梱の Swing ライブラリで修正した不具合
 
-OpenJDK 25.0.2 を基にした `unjw-swing.jar` で次の 23 件を再現した。[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の `java.desktop` にビルドした JAR を適用し、ヘッドレスで実行した。リストの英字変換は試験時のみ `--add-opens java.desktop/javax.swing.text.html=ALL-UNNAMED` を指定して直接検証した。修正後は 23 件すべてが成功した。
+OpenJDK 25.0.2 を基にした `unjw-swing.jar` で次の 100 件を再現した。[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の `java.desktop` にビルドした JAR を適用し、ヘッドレスで実行した。通知処理、HTML、キャレットの点滅、ディレクトリ更新の検証では、試験時のみ `--add-opens` で `javax.swing`、`javax.swing.text.html`、`javax.swing.text`、`javax.swing.plaf.basic` を開いた。[ダイアログ試験](../tests/fixtures/OptionalSwingDialogs.java)は Xvfb で別途実行した。修正後は 100 件すべてが成功した。
 
 | 報告 | 再現条件と修正前の現象 | 修正後の動作 |
 | --- | --- | --- |
+| [JDK-8156776](https://bugs.openjdk.org/browse/JDK-8156776) | リスト・表・ツリーの標準レンダラーは icon の変更通知を抑止するが、setIcon の BeanProperty は通知ありと示していた。 | 3 種のレンダラーで setIcon の bound を false と明示。OpenJDK 25 と変更前の同梱版で不一致を再現し、変更後は JLabel と BasicComboBoxRenderer を含む 5 種で注釈と実際の通知回数が一致することを確認した。 |
+| [JDK-8167270](https://bugs.openjdk.org/browse/JDK-8167270) | DefaultStyledDocument が初期段落と葉を直接作り、サブクラスの要素生成メソッドを呼ばない。 | 初期要素も createBranchElement と createLeafElement を通して生成し、例外時も書き込みロックを解放する。 |
+| [JDK-8001423](https://bugs.openjdk.org/browse/JDK-8001423) | SmallAttributeSet の比較で直接定義した属性と親由来の属性が混同され、比較の対称性とハッシュ値の整合性が崩れる。 | 直接定義したキーと値を照合し、SimpleAttributeSet と同じ規則でハッシュを計算する。 |
+| [JDK-6324007](https://bugs.openjdk.org/browse/JDK-6324007) | HTML とは別のディレクトリに置いた CSS から相対指定した背景画像が表示されない。 | background の短縮記法でも展開後に CSS ファイルの位置から参照先を決める。 |
+| [JDK-6212300](https://bugs.openjdk.org/browse/JDK-6212300) | 外部 CSS の background-image の相対 URL が HTML ファイルの位置を基準に解釈された。 | スタイルシート読み込み時の URL で背景画像を解決する。 |
+| [JDK-6621837](https://bugs.openjdk.org/browse/JDK-6621837) | SPAN.BLUE が span.blue に変換され、クラス BLUE に一致しない。 | タグ名だけを小文字化し、クラス名と ID の大文字と小文字を区別する。 |
+| [JDK-6483866](https://bugs.openjdk.org/browse/JDK-6483866) | HTML 要素に id と class を同時に指定すると、連結したスタイルシートで class の規則が外れる。 | 要素と祖先の検索キーに両方を含め、後から規則を追加した場合も各属性を照合する。 |
+| [JDK-6461998](https://bugs.openjdk.org/browse/JDK-6461998) | HTMLWriter が属性値中の二重引用符やアンパサンドなどをそのまま出力し、option の値は空白で切れる。 | 通常の属性と option の値を二重引用符で囲み、特殊文字を文字参照に変換する。 |
+| [JDK-7124398](https://bugs.openjdk.org/browse/JDK-7124398) | 編集可能な JComboBox にタイトル枠を付けると内容に必要な高さと枠の高さが合わなくなる。外枠変更後も旧最小寸法を使用していた。 | 枠の変更時に最小寸法のキャッシュを無効にし、枠の追加・解除とも内容領域の高さを維持する。 |
+| [JDK-6456850](https://bugs.openjdk.org/browse/JDK-6456850) | HTML 表示の上余白で viewToModel2D が位置 1 を返す一方で Bias が null になる。 | 非表示の HEAD から本文先頭へ移る場合に Forward を明示する。 |
+| [JDK-6262706](https://bugs.openjdk.org/browse/JDK-6262706) | サイズ変更禁止の JInternalFrame でも Ctrl+F8 のサイズ変更アクションが有効。 | 開始時と矢印操作時に isResizable を確認し、変更禁止のフレームを操作対象から除外する。 |
+| [JDK-4765336](https://bugs.openjdk.org/browse/JDK-4765336) | 最後の選択フレームを削除しても JDesktopPane.getSelectedFrame がそのフレームを返す。 | 削除後に所属を確認して選択を解除し、別フレームの削除とアイコン化では選択を保つ。 |
+| [JDK-6815439](https://bugs.openjdk.org/browse/JDK-6815439) | 内容のないタブを削除すると後続の HTML タイトルと表示用 View の対応がずれる。 | 子の削除イベントが発生しない場合も削除したタブの位置を UI に伝え、タイトルの表示とニーモニックを更新する。 |
+| [JDK-6251014](https://bugs.openjdk.org/browse/JDK-6251014) | 編集可能な JComboBox の独自エディターが null を返すとフォーカス移動時に選択が残る。 | 一時的な移動を除き、変更された null を編集結果として反映する。 |
+| [JDK-6886901](https://bugs.openjdk.org/browse/JDK-6886901) | JComboBox のモデル交換で選択が変わっても ItemListener に通知されない。 | モデルの変更後に旧選択の解除、新選択の順に通知し、同値の項目には通知しない。 |
+| [JDK-6890942](https://bugs.openjdk.org/browse/JDK-6890942) | JComboBox.setEnabled は状態変更時に二重に、同値の再設定でも一度通知した。 | JComponent の変更通知を使い、実際に状態が変わったときだけ一度通知する。 |
+| [JDK-6411225](https://bugs.openjdk.org/browse/JDK-6411225) | 右から左の JTextArea を囲むスクロール領域の高さを変えると横バーの端が縦バーと重なる。 | 縦バーが現れたり消えたりする高さを往復しても横バーをビューポートの枠に合わせる。 |
+| [JDK-8139214](https://bugs.openjdk.org/browse/JDK-8139214) | 右から左に配置した JScrollPane で、横バーの表示後に縦バーが必要になると横バーが左にずれる。 | 縦バーの要否が決まった後のビューポート境界から横バーの位置と幅を計算する。 |
+| [JDK-6921680](https://bugs.openjdk.org/browse/JDK-6921680) | HTML の水平線で size=1 と size=2 の推奨高さがどちらも余白込みで8画素になった。 | 明示された1画素を維持し、未指定・不正値では従来の2画素を使用。htmlControls で高さの差を確認。 |
+| [JDK-8295248](https://bugs.openjdk.org/browse/JDK-8295248) | HTML の複数選択で4番目を選びリセットすると、初期選択がないのに2番目が選択された。 | 選択の解除に clearSelection を使い、初期選択だけ復元。htmlControls で初期選択なしと複数指定を確認。 |
+| [JDK-7050995](https://bugs.openjdk.org/browse/JDK-7050995) | StyleSheet.getRule が名前属性のない親要素で NullPointerException。 | 無名の親を照合対象から外し、対象タグがなければ該当規則なしとする。unnamedAncestor で段落の文字色の適用も確認。 |
+| [JDK-6450197](https://bugs.openjdk.org/browse/JDK-6450197) | JLabel、JButton、JTableHeader を直列化すると元の部品の ToolTipManager 登録が1から0に減った。 | 保存前に登録されていた部品のリスナーを復元。tooltipSerialization で再保存時の重複防止と手動で解除した状態の保持を確認。 |
+| [JDK-6600657](https://bugs.openjdk.org/browse/JDK-6600657) | JTable のセル間の余白を押すと、エディターの外側でも編集が始まった。 | 表からのマウス押下ではエディターの配置範囲を照合。tableMargins で余白とセル内部の操作を確認。 |
+| [JDK-6595854](https://bugs.openjdk.org/browse/JDK-6595854) | JTableHeader の列幅変更境界をクリックすると並べ替えも実行された。 | サイズ変更可能な境界でのみソートを抑制。tableMargins でサイズ変更無効時のソートも確認。 |
+| [JDK-6488342](https://bugs.openjdk.org/browse/JDK-6488342) | 同じデータと行選択を共有する2つの JTable で先頭行を削除すると、選択位置が3から1へ二重に移動した。 | AbstractTableModel を共有するソートなしの表では選択モデルごとに1回だけ補正。sharedSelection で挿入・削除、独立した選択、共有解除を確認。 |
+| [JDK-6481977](https://bugs.openjdk.org/browse/JDK-6481977) | 行を追加してコンボボックスを再利用すると、候補にない値のセルに直前の選択が残った。 | 選択専用エディターで値を受理できなかった場合は選択を解除。tableCombo で前行と同じ候補の再選択と自由入力の保持を確認。 |
+| [JDK-4109871](https://bugs.openjdk.org/browse/JDK-4109871) | JTable のコンボボックスで Alt＋↓ を押すとリストが開かず編集が終了した。 | 閉じているリストは開き、開いた後の確定動作は維持。tableCombo でキー割り当て、編集継続と確定を確認。 |
+| [JDK-6244702](https://bugs.openjdk.org/browse/JDK-6244702) | HTML 表のセルを交換した直後、再配置前の座標照会で null の領域を参照する。 | TableView の行が未配置セルを飛ばすようにし、無効なヒットを返さないことを確認した。 |
+| [JDK-5108757](https://bugs.openjdk.org/browse/JDK-5108757) | 配置前の HTML 段落の可視性や最小幅を調べると論理ビューが未生成で例外になる。 | 未接続の段落は非表示で最小幅 0 として扱い、配置前でも照会可能にした。 |
+| [JDK-8302778](https://bugs.openjdk.org/browse/JDK-8302778) | SwingWorker の一括通知で先頭の処理が例外を投げると後続の通知が失われる。 | 後続を順に処理してから最初の実行時例外を再送出し、追加の例外も抑制例外として保持する。通知順と例外の両方を確認した。 |
+| [JDK-6945392](https://bugs.openjdk.org/browse/JDK-6945392) | JLabel の HTML フォームを送信すると JEditorPane への変換に失敗する。 | 送信先のエディターと HTML キットがある場合のみ送信を処理し、閉じタグのないフォームを含むラベルで確認した。 |
+| [JDK-6574372](https://bugs.openjdk.org/browse/JDK-6574372) | 書体名の引用符により BasicHTML が生成した CSS で Unclosed の例外が出る。 | 書体名を引用し、バックスラッシュと二重引用符をエスケープした。単一引用符を含む名前で JLabel を描画した。 |
+| [JDK-6633264](https://bugs.openjdk.org/browse/JDK-6633264) | クリップ未設定の Graphics へ HTML ビューを描画すると BoxView で NullPointerException が発生する。 | クリップ未指定を描画制限なしとして扱い、BufferedImage に文字が描画されることを確認した。 |
+| [JDK-4934656](https://bugs.openjdk.org/browse/JDK-4934656) | Motif の内部フレームで最小化と最大化のツールチップが欠落する。 | UIManager の翻訳済み文言を使い、状態変更時は復元表示に更新する。両ボタンの通常時の文言を確認した。 |
+| [JDK-4488436](https://bugs.openjdk.org/browse/JDK-4488436) | Motif の内部フレームが右から左の表示に切り替えてもタイトルバーの配置が変わらない。 | 向きに合わせて各ボタンとタイトルを左右反転し、システムメニューの起点も揃えた。左右の配置と幅を比較した。 |
+| [JDK-6321570](https://bugs.openjdk.org/browse/JDK-6321570) | 日付の範囲を 1 日に制限したスピナーで先頭の年を動かせず、初回の増分操作を無視する。 | 先頭に選択範囲がなく、先頭フィールドを両方向とも動かせない場合にはモデルの刻みを維持する。分が進み、年の明示選択では範囲を越えないことを確認した。 |
+| [JDK-6479103](https://bugs.openjdk.org/browse/JDK-6479103) | 外観更新が JTextArea のキャレット追従設定を初期値に戻す。 | UI が交換する標準キャレットの追従設定を引き継ぎ、ALWAYS_UPDATE、NEVER_UPDATE とアプリ独自のキャレットの維持を確認した。 |
+| [JDK-4735839](https://bugs.openjdk.org/browse/JDK-4735839) | Word の RTF で highlight の背景色が消える。右揃え単独の消失は再現しなかった。 | 読み書きで背景色に highlight を使用し、色番号 0 と plain で解除する。黄色と背景なしの切替、右揃えを往復確認した。 |
+| [JDK-6342337](https://bugs.openjdk.org/browse/JDK-6342337) | JSpinner がエディターに追加した無効なボタンを有効にしてしまう。 | 標準入力欄の有効状態を連動させつつ、独自の子部品には伝播させない。取り付け直後と再有効化後に確認した。 |
+| [JDK-6427290](https://bugs.openjdk.org/browse/JDK-6427290) | DocumentFilter を設定した JTextField で改行が残る。 | PlainDocument の改行置換をフィルター経由の置換と挿入にも適用し、複数行の JTextArea では改行を保持した。 |
+| [JDK-8011005](https://bugs.openjdk.org/browse/JDK-8011005) | 無効化と読み取り専用への切替後に再び入力可能にしてもキャレットが非表示のままになる。 | 有効化と編集可否変更の両方でフォーカス中のキャレットを更新し、再有効化後の表示を確認した。 |
+| [JDK-8299048](https://bugs.openjdk.org/browse/JDK-8299048) | フォーカスを保持したまま読み取り専用を解除するとキャレットの点滅が再開しない。 | 編集可否の変更時にもフォーカス取得時と同じ点滅状態を適用し、250 ms のタイマーが再始動することを確認した。 |
+| [JDK-6221596](https://bugs.openjdk.org/browse/JDK-6221596) | RTF の保存・再読込ごとに空段落が増える。 | 実データを含まない末尾要素を出力から除き、空文書と末尾改行が一つ・二つの文書を繰り返し往復して確認した。 |
+| [JDK-6812858](https://bugs.openjdk.org/browse/JDK-6812858) | RTFEditorKit.read が指定位置を無視して文末に挿入する。 | 指定位置から実際の挿入長だけ進め、ストリームと Reader の両方で途中挿入、太字、範囲外の拒否を確認した。 |
+| [JDK-6429713](https://bugs.openjdk.org/browse/JDK-6429713) | RTF の段落設定を初期化しても前段落の左インデントが残る。 | 段落属性の初期化先を修正し、左インデントが 28.4 から 0 に戻ることを確認した。 |
+| [JDK-4479990](https://bugs.openjdk.org/browse/JDK-4479990) | RTF のタブ位置が表示用の段落属性に反映されない。 | 読み込んだタブ位置を StyleConstants の TabSet に設定し、二つの位置と揃え・リーダーを確認した。 |
+| [JDK-4304521](https://bugs.openjdk.org/browse/JDK-4304521) | 標準の TabSet を指定しても RTF 出力にタブ位置が書かれない。 | 標準属性からタブ位置、右揃え、点リーダーを出力し、従来のタブ配列にも対応した。 |
+| [JDK-8060136](https://bugs.openjdk.org/browse/JDK-8060136) | 整数スピナーを初期化後に Short へ変更するとステップ操作が失敗する。 | 明示指定がないときに現在のモデルの数値型を使い、Short の増分と直接入力を確認した。 |
+| [JDK-5067114](https://bugs.openjdk.org/browse/JDK-5067114) | 年を表示しない JSpinner.DateEditor で日を進めると年が 1970 に戻る。 | 表示が未編集で範囲内なら元の日時を保持し、日だけ進めても年と時刻が残ることを確認した。 |
+| [JDK-6593610](https://bugs.openjdk.org/browse/JDK-6593610) | 日付スピナーの kk を選んで進めると日が変わる。 | 1～24 時表記を Calendar.HOUR_OF_DAY に対応させ、時の増分と再選択を確認した。 |
+| [JDK-6472844](https://bugs.openjdk.org/browse/JDK-6472844) | 選択・展開した兄弟を一括削除すると先に削除した TreePath が展開履歴に再登録される。 | 対象の子と子孫の選択を一括解除し、削除した両方の展開履歴が消え、残した兄弟の選択が維持されることを確認した。 |
+| [JDK-8401004](https://bugs.openjdk.org/browse/JDK-8401004) | 大規模ツリーのスクロール調整中に UI を交換すると旧タイマーが破棄済みのツリーにアクセスする。 | BasicTreeUI のコンポーネントリスナーを外す時点でタイマーを停止し、UI 交換後に動作しないことを確認した。 |
+| [JDK-8305918](https://bugs.openjdk.org/browse/JDK-8305918) | 明示的な null 値を含む SimpleAttributeSet の比較が NullPointerException になる。 | 値の一致とキーの有無を区別し、比較、包含判定、同値属性の削除を確認した。 |
+| [JDK-6582564](https://bugs.openjdk.org/browse/JDK-6582564) | 同一モデルと TableRowSorter を使う 2 つの JTable で、並べ替え後の行挿入が二重に処理され配列境界を超えた。 | DefaultRowSorter の処理済み行数を照合し、同じ件数変更を再送しないようにした。末尾・途中への追加と連続削除で両表の行数と値を確認。 |
+| [JDK-8282424](https://bugs.openjdk.org/browse/JDK-8282424) | HTML の番号付きリストでは、本文のアンチエイリアスを有効にしても番号に反映されなかった。 | 幅の計測と文字描画にホストコンポーネントを渡した。番号だけを描き、半透明画素が無効時にゼロ、有効時に正となることを確認。 |
+| [JDK-8282423](https://bugs.openjdk.org/browse/JDK-8282423) | HTML の箇条書き記号は本文のアンチエイリアスを無効にしても半透明の輪郭が残った。 | テキストの設定に従い、記号専用の描画コンテキストで描いた。設定の有無による輪郭の違いと呼び出し側の設定保持を確認。 |
+| [JDK-6852579](https://bugs.openjdk.org/browse/JDK-6852579) | Nimbus の HTML 表示でスタイルシート設定後にフォントを null にすると BasicEditorPaneUI.updateCSS が例外を投げた。 | フォント解除時に基準サイズとフォント属性を解除し、再設定後の表示サイズとリンクの保持を確認。 |
+| [JDK-6459965](https://bugs.openjdk.org/browse/JDK-6459965) | セクションに AsyncBoxView を使うと、子の setParent 中の通知が状態の登録より先に届き NullPointerException になった。 | 未登録の子は直後にキューへ入る初回レイアウトに任せた。AsyncBoxView を直接使うエディターで確認。 |
+| [JDK-6740328](https://bugs.openjdk.org/browse/JDK-6740328) | ZoneView が大きさを見積もる一時ビューから通知が届くと、登録されていない子の状態を参照して NullPointerException が発生した。 | AsyncBoxView で登録済みの同じ子からの通知だけを処理する。ZoneView を使うエディターで複数行の読み込みとサイズ取得を確認。 |
+| [JDK-8371478](https://bugs.openjdk.org/browse/JDK-8371478) | 親なしの JOptionPane を閉じた直後、閉じる通知が処理される前に JFileChooser を開くと、両方を閉じても共有の親フレームが displayable のまま残った。 | 共有フレームを使うファイル選択ダイアログでも終了リスナーを登録した。Xvfb 上で OpenJDK 25・修正前の同梱版では true、修正後は false と確認。 |
+| [JDK-4515027](https://bugs.openjdk.org/browse/JDK-4515027) | 文字列の入力プロンプトを持つ JOptionPane のダイアログ説明と入力欄のアクセシブルな名前が null だった。 | 文字列のメッセージをダイアログの説明に用い、生成されたラベルと入力部品を関連付けた。Xvfb 上で説明とラベルの参照先を確認。 |
+| [JDK-6730932](https://bugs.openjdk.org/browse/JDK-6730932) | ファイル選択画面で chooser に付いた説明が JDialog 自体にはなく、支援技術から参照できなかった。 | ダイアログのアクセシブルな説明にもタイトルを設定し、Xvfb 上で確認。 |
+| [JDK-8047701](https://bugs.openjdk.org/browse/JDK-8047701) | 独自フィルターを追加して「すべてのファイル」を選択した後に updateUI を行うと、先頭位置と選択が失われた。 | 既存の位置で新しい UI のフィルターに置き換え、選択中なら選択も引き継ぐ。独自フィルターの選択も検証。 |
+| [JDK-8398001](https://bugs.openjdk.org/browse/JDK-8398001) | BasicDirectoryModel で一覧全体を削除すると、100 件で 5,050 回、1,000 件で 500,500 回の equals がイベント処理スレッドで発生した。 | 既知の連続区間を subList で削除。比較回数はどちらも 0 回になり、部分削除でも前後の項目が残ることを確認。 |
+| [JDK-8015747](https://bugs.openjdk.org/browse/JDK-8015747) | HTMLDocument.insertBeforeEnd で head に追加した meta 要素が出力されなかった。 | 断片解析時に暗黙の head を生成できる場合は最初の meta を受け入れる。title、本文と追加した属性を保持し、head 内に出力することを確認。 |
+| [JDK-6622061](https://bugs.openjdk.org/browse/JDK-6622061) | 空セルを二つ含む表を HTML に書き戻すと末尾のセルや空段落が失われ、反復時に表も消えた。 | 全文出力時は文書終端だけを含むブロックも走査し、終端文字自体は書かずにインデントを合わせた。空段落の有無別に 3 回の読み書きを確認。 |
+| [JDK-4907759](https://bugs.openjdk.org/browse/JDK-4907759) | RTF の ANSI 16 進エスケープでユーロやダッシュなどが別の文字になるか欠落した。 | 既定の ANSI と ansicpg1252 に [Windows-1252 の対応表](https://www.unicode.org/Public/MAPPINGS/VENDORS/MICSFT/WINDOWS/CP1252.TXT)を使用。読み取りと書き戻し後の文字列を確認した。 |
+| [JDK-6505521](https://bugs.openjdk.org/browse/JDK-6505521) | 読み取り専用の HTML ペインを直列化・復元しマウスを移動すると、LinkController の作業配列が null で例外が発生した。 | リンクのマウス処理で必要な位置情報用配列を遅延初期化する。 |
+| [JDK-6490806](https://bugs.openjdk.org/browse/JDK-6490806) | HTML の ImageView と HRuleView の modelToView に範囲外の位置を渡すと null が返った。 | 範囲外では位置を含む BadLocationException を送出し、開始・終了位置は引き続き座標に変換する。 |
+| [JDK-6250409](https://bugs.openjdk.org/browse/JDK-6250409) | 変更したテキストをアクセシビリティのイベントから取得できなかった。 | JTextComponent で挿入・削除の範囲と文字列を送る。文書差し替えと、パスワード欄ではマスクした文字列だけを通知することを試験した。 |
+| [JDK-7085385](https://bugs.openjdk.org/browse/JDK-7085385) | JTextField と JTextArea で削除・置換時に文字列が通知されず、位置だけ通知された。 | [変更通知の仕様](https://docs.oracle.com/en/java/javase/25/docs/api/java.desktop/javax/accessibility/AccessibleContext.html#ACCESSIBLE_TEXT_PROPERTY)に従い AccessibleTextSequence で新旧の文字列を通知する。フィルターによる削除のみの置換も確認。 |
+| [JDK-6386286](https://bugs.openjdk.org/browse/JDK-6386286) | JSplitPane の左右のラベルのみがアクセシブルな子になり、仕切りの位置を取得できなかった。 | BasicSplitPaneDivider を SEPARATOR として公開し、親と表示範囲を照合した。 |
+| [JDK-6313140](https://bugs.openjdk.org/browse/JDK-6313140) | 空の JTree でルートを表示すると、取得できる子がないのに 1 件と返した。モデル未設定では選択数の取得も失敗した。 | ルートやモデルがない場合は子・選択を空として扱う。報告の null ノードに関連する公開 API の例で確認した。 |
+| [JDK-4951355](https://bugs.openjdk.org/browse/JDK-4951355) | JFileChooser のフォルダー作成で既定名の連番が 99 に達すると、空き名があっても IOException が発生した。 | 空き名まで探索する。書式が同じ名前を繰り返す場合は停止する。Linux で 102 個のフォルダー作成を確認した。 |
+| [JDK-6439213](https://bugs.openjdk.org/browse/JDK-6439213) | HTML のボタンやラベルの文字領域外でも文字位置が返る。 | 文字の矩形に含まれる点だけを有効とし、領域外は -1 を返す。 |
+| [JDK-6439216](https://bugs.openjdk.org/browse/JDK-6439216) | HTML の文字の幅が 0 と報告される。 | 文字の両端から矩形を求める。範囲外は AbstractButton では空矩形、JLabel では null を返す。 |
+| [JDK-6442024](https://bugs.openjdk.org/browse/JDK-6442024) | HTML の JEditorPane の支援機能を使うと直列化に失敗する。 | 支援機能用のツリーは直列化せず、復元後にエディターキットから取得する。 |
 | [JDK-8360070](https://bugs.openjdk.org/browse/JDK-8360070) | 文末で直前の文字を問い合わせると null が返る。 | 文字単位の直前検索では文末を許可し、空文書や範囲外は null とする。パスワードのマスクは維持する。 |
 | [JDK-6427772](https://bugs.openjdk.org/browse/JDK-6427772) | 支援機能経由で参照した項目を削除しても親メニューへの参照が残る。 | ポップアップの現在の親からメニューを求め、削除・付け替えに追従する。 |
 | [JDK-8229817](https://bugs.openjdk.org/browse/JDK-8229817) | JLabel.setLabelFor の対象からラベルへの逆方向の関係が欠ける。 | LABELED_BY を公開し、再設定時には自動生成した古い関係を解除する。 |

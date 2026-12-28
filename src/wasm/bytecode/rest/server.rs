@@ -3,6 +3,7 @@ mod bindings;
 pub(super) mod converters;
 pub(in crate::wasm::bytecode) mod direct;
 pub(super) mod events;
+pub(in crate::wasm::bytecode) mod injection;
 mod mappers;
 pub(in crate::wasm::bytecode) mod readers;
 pub(super) mod writers;
@@ -352,7 +353,9 @@ pub(super) fn start<R: Read + Seek>(
         PAYLOAD,
     ]);
     locals.extend([PAYLOAD; 10]);
-    if converters {
+    if !injection::routes(l)?.is_empty() {
+        locals.extend([PAYLOAD; 13]);
+    } else if converters {
         locals.extend([PAYLOAD; 9]);
     }
     Ok(locals)
@@ -582,9 +585,10 @@ fn routes<R: Read + Seek>(
                 concat.clone(),
                 LocalSet(15),
             ]);
-            bindings::register(id, converters, l, c)?;
+            let inject = !injection::routes(l)?.is_empty();
+            bindings::register(id, converters, single, inject, l, c)?;
             c.extend([LocalGet(30), LocalSet(15)]);
-            for (table, value) in [(7, 14), (8, 10)] {
+            for (table, value) in [(7, if inject { 43 } else { 14 }), (8, 10)] {
                 c.extend([
                     LocalGet(table),
                     LocalGet(15),
@@ -790,10 +794,25 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         Throw(ex::TAG),
         End,
     ]);
+    let inject = !injection::routes(l)?.is_empty();
+    if inject {
+        injection::unpack(l, c)?;
+    }
     bindings::negotiate(l, c)?;
     bindings::bind_or_throw(id, l, c)?;
     field(id, 3, 0, c);
-    c.extend([LocalGet(2), get, LocalTee(4)]);
+    c.extend([LocalGet(2), get]);
+    let depth = if inject {
+        // Construction can replace the class token with an instance.
+        // Test the current receiver before using the no-argument path.
+        c.push(LocalSet(4));
+        let depth = injection::instantiate(l, c)?;
+        c.push(LocalGet(4));
+        depth
+    } else {
+        c.push(LocalTee(4));
+        0
+    };
     let class = l.classes.load_builtin(builtin(CLASS));
     l.type_test(class, c);
     c.extend([
@@ -881,6 +900,10 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
     ];
     locals.extend([PAYLOAD; 7]);
     locals.extend([ValType::I32, PAYLOAD]);
+    if inject {
+        locals.extend([PAYLOAD, ValType::I32]);
+        locals.extend(vec![PAYLOAD; depth as usize]);
+    }
     Ok(locals)
 }
 fn reply<R: Read + Seek>(status: i32, bytes: u32, l: &mut Linker<R>, c: &mut Code) {

@@ -138,7 +138,7 @@ public class FontMeasureProbe {
             System.out.println(f.canDisplayUpTo(text.toCharArray(),0,text.length()));
             System.out.println(f.canDisplayUpTo(new StringCharacterIterator(text),0,text.length()));
         }
-        char[] sample = {0x0300, 0x0700, 0x11fe, 0x11ff, 0x200d, 0x200e, 0x202a, 0xd800};
+        char[] sample = {0x0300, 0x0700, 0x11fe, 0x1200, 0x200d, 0x200e, 0x202a, 0xd800};
         for (int i = 0; i < sample.length; i++)
             System.out.println(Font.textRequiresLayout(sample, i, i+1));
         System.out.println(Font.textRequiresLayout(sample, 2, 1));

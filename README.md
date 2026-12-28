@@ -98,11 +98,11 @@ unjw run build/hello.wasm
 | `unjw aot [--aot-cache-dir PATH] [app.wasm]` | Precompile a Wasm module into the local AOT cache (Linux) |
 | `unjw native [options] [app.wasm] [-o FILE]` | Link a Wasm module and stripped Rust runtime into a single native executable |
 | `unjw init [--package-name NAME] [--type jar\|war]` | Scaffold `unjw.config.json` and standard `src/` layout |
-| `unjw install [--offline] [--locked] [--dev\|--peer] [coord]` | Fetch dependencies or add `groupId:artifactId[:version]` |
-| `unjw uninstall [--offline] [--dev\|--peer] groupId:artifactId` | Remove a direct dependency and update the lockfile |
+| `unjw install [--offline] [--locked] [--dev\|--build\|--peer] [coord]` | Fetch dependencies or add `groupId:artifactId[:version]` |
+| `unjw uninstall [--offline] [--dev\|--build\|--peer] groupId:artifactId` | Remove a direct dependency and update the lockfile |
 | `unjw tree [--config FILE] [--offline] [--locked]` | Inspect the resolved Maven dependency tree |
-| `unjw outdated [--latest] [--offline] [--dev\|--peer] [coord]` | Check for newer dependency versions |
-| `unjw update [--latest] [--offline] [--dev\|--peer] [coord]` | Upgrade dependencies in `unjw.config.json` and refresh the lockfile |
+| `unjw outdated [--latest] [--offline] [--dev\|--build\|--peer] [coord]` | Check for newer dependency versions |
+| `unjw update [--latest] [--offline] [--dev\|--build\|--peer] [coord]` | Upgrade dependencies in `unjw.config.json` and refresh the lockfile |
 | `unjw compile [javac options] [source.java ...]` | Compile Java sources with the built-in compiler |
 | `unjw jar [--with-javadoc] [--with-sources]` | Package the project JAR (optionally with sources and Javadoc JARs) |
 | `unjw build [--target compile\|jar\|wasm\|aot\|native]...` | Run project build stages up to the selected target(s) |
@@ -270,7 +270,7 @@ unjw update                                            # Update versions and the
 ```
 
 - `unjw.lock` pins resolved versions, ranges, and snapshots. Application dependencies stay at the top level. Optional `tests` and `processors` sections keep separate classpaths in the same file. Commit `unjw.lock` and run with `--locked --offline` in CI.
-- Declare build-time annotation processors in `devDependencies` with `"processors": ["example.Processor"]`. The built-in runner matches annotation names, module-qualified names, package wildcards and `*`. Processors can inspect source declarations and dependency members, read annotation defaults and classpath resources, resolve inherited generic signatures and process generated sources in subsequent rounds. [JSR 269 compatibility](docs/PLAN.md#ビルド専用のアノテーションプロセッサー) is still in progress. The [module test](tests/compare-project-modules.sh) checks lookup and output for two modules with identical package and type names. The [model test](tests/compare-project-model.sh) checks class-retained annotations and generic signatures against javac.
+- Add build tools to `buildDependencies` with `unjw install --build example:codegen:1.0`. List processor classes in the top-level `"processors": ["example.Processor"]` array in invocation order. The processor path includes only build dependencies and their transitive dependencies. Test libraries in `devDependencies` stay separate. The built-in runner matches annotation names, module-qualified names, package wildcards and `*`. Processors can inspect source declarations and dependency members, read annotation defaults and classpath resources, resolve inherited generic signatures and process generated sources in subsequent rounds. [JSR 269 compatibility](docs/PLAN.md#ビルド専用のアノテーションプロセッサー) is still in progress. Run the [JSR 269 differential suite](tests/compare-project-jsr269.sh) with JDK 25 as the reference compiler. The [module test](tests/compare-project-modules.sh) checks lookup and output for two modules with identical package and type names. The [model test](tests/compare-project-model.sh) checks class-retained annotations and generic signatures against javac.
 - Set `build.repositories` to customize Maven repositories (defaults to Maven Central).
 
 #### Build stages and tests

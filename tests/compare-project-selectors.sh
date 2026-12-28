@@ -29,7 +29,9 @@ python3 - <<'PY'
 import json
 p='unjw.config.json'
 d=json.load(open(p))
-d['devDependencies']={'demo:tool':{'version':'latest','processors':['demo.Tool']},'demo:test':{},'demo:blocked':'latest'}
+d['processors']=['demo.Tool']
+d['buildDependencies']={'demo:tool':'latest'}
+d['devDependencies']={'demo:test':{},'demo:blocked':'latest'}
 d['dependencyManagement']={'demo:test':'latest'}
 json.dump(d,open(p,'w'))
 PY

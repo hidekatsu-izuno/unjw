@@ -1,0 +1,12 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/lvti/BadLocalVarInferenceTest.java
+class Compile0d799ffcd55dTest extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/lvti");
+        fixture("BadLocalVarInferenceTest.out",
+                "BadLocalVarInferenceTest.java:19:13: compiler.err.cant.infer.local.var.type: x, (compiler.misc.local.missing.init)\nBadLocalVarInferenceTest.java:20:13: compiler.err.cant.infer.local.var.type: f, (compiler.misc.local.lambda.missing.target)\nBadLocalVarInferenceTest.java:21:13: compiler.err.cant.infer.local.var.type: m, (compiler.misc.local.mref.missing.target)\nBadLocalVarInferenceTest.java:22:13: compiler.err.cant.infer.local.var.type: g, (compiler.misc.local.cant.infer.null)\nBadLocalVarInferenceTest.java:23:13: compiler.err.cant.infer.local.var.type: d, (compiler.misc.local.self.ref)\nBadLocalVarInferenceTest.java:24:13: compiler.err.cant.infer.local.var.type: k, (compiler.misc.local.array.missing.target)\nBadLocalVarInferenceTest.java:25:29: compiler.err.does.not.override.abstract: compiler.misc.anonymous.class: BadLocalVarInferenceTest$1, m(java.lang.Object), BadLocalVarInferenceTest.Foo\nBadLocalVarInferenceTest.java:26:13: compiler.err.method.does.not.override.superclass\nBadLocalVarInferenceTest.java:29:27: compiler.err.cant.resolve.location.args: kindname.method, charAt, , int, (compiler.misc.location.1: kindname.variable, x, java.lang.Object)\nBadLocalVarInferenceTest.java:30:13: compiler.err.cant.infer.local.var.type: t, (compiler.misc.local.cant.infer.void)\n10 errors\n");
+        fixture("BadLocalVarInferenceTest.java",
+                "\n\n\n\n\n\n\nclass BadLocalVarInferenceTest {\n\n    interface Foo<X> {\n        void m(X x);\n    }\n\n    interface Supplier<X> {\n        void m(X x);\n    }\n\n    void test() {\n        var x;\n        var f = () -> { };\n        var m = this::l;\n        var g = null;\n        var d = d = 1;\n        var k = { 1 , 2 };\n        var l = new Foo<>() { //LHS was Foo<String>\n            @Override\n            void m(String s) { }\n        };\n        var s = f(x -> { x.charAt(0); }); //LHS was String\n        var t = m(); //void\n    }\n\n    <Z> Z f(Supplier<Z> sz) { return null; }\n\n    void m() { }\n}\n");
+        checkCompile(true, "BadLocalVarInferenceTest.out", "-XDrawDiagnostics", "BadLocalVarInferenceTest.java");
+    }
+}

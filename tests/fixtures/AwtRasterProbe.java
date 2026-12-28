@@ -11,6 +11,11 @@ public class AwtRasterProbe implements Printable {
             throw new PrinterException("wrong graphics");
         if (i > 0) return NO_SUCH_PAGE;
         calls++;
+        // JDK-6546715: replacing the application clip cannot enlarge the
+        // printable surface, even on a landscape page.
+        g.setClip(0, 0, (int) page.getWidth(), (int) page.getHeight());
+        g.setColor(Color.BLUE);
+        g.fillRect(0, 0, (int) page.getWidth(), (int) page.getHeight());
         g.setColor(Color.RED);
         g.fillRect(4, 5, 9, 10);
         return PAGE_EXISTS;
@@ -21,7 +26,7 @@ public class AwtRasterProbe implements Printable {
         if (job.getPrintService() == null) throw new AssertionError("no IPP printer");
         Paper paper = new Paper();
         paper.setSize(40, 30);
-        paper.setImageableArea(0, 0, 40, 30);
+        paper.setImageableArea(2, 3, 34, 22);
         PageFormat page = new PageFormat();
         page.setPaper(paper);
         job.setJobName("render");

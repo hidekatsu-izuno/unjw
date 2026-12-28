@@ -21,6 +21,9 @@ struct Config {
     management: project::Dependencies,
     #[serde(rename = "devDependencies")]
     dev_dependencies: project::Dependencies,
+    processors: Vec<String>,
+    #[serde(rename = "buildDependencies")]
+    build_dependencies: project::Dependencies,
     #[serde(rename = "peerDependencies")]
     peer_dependencies: project::Dependencies,
     test: Vec<String>,
@@ -40,6 +43,7 @@ impl Config {
         }
         let mut cfg: Self = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
         cfg.apply_exclusions();
+        cfg.validate_processors()?;
         cfg.dependencies
             .add_peers(std::mem::take(&mut cfg.peer_dependencies))?;
         // Recognize old archive options while leaving javac options untouched.

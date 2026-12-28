@@ -1,0 +1,109 @@
+package openjdk;
+
+import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import javax.tools.ToolProvider;
+import org.junit.jupiter.api.io.TempDir;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public abstract class CompilerCase {
+    @TempDir protected Path output;
+
+    private Path src;
+    private String[] exports = {};
+    private boolean external;
+
+    protected void useJavacProcess(String... exports) {
+        external = true;
+        this.exports = exports;
+    }
+
+    protected void cleanClass(String name) throws Exception {
+        Files.delete(output.resolve(name.replace('.', '/') + ".class"));
+    }
+
+    protected void prepare(String directory) throws Exception {
+        src = Files.createDirectories(output.resolve(directory));
+    }
+
+    protected void fixture(String name, String... content) throws Exception {
+        Path path = src.resolve(name).normalize();
+        if (!path.startsWith(output)) throw new IllegalArgumentException(name);
+        Files.createDirectories(path.getParent());
+        Files.writeString(path, String.join("", content));
+    }
+
+    protected void helper(String name) throws Exception {
+        var root = Path.of(System.getProperty("compiler.fixtures", "openjdk/src/test/resources/compiler"));
+        fixture(name, Files.readString(root.resolve(name)));
+    }
+
+    protected void checkCompile(boolean negative, String reference,
+                                String... arguments) throws Exception {
+        var options = new ArrayList<String>();
+        if (arguments.length > 0 && java.util.Arrays.stream(arguments).anyMatch(a -> a.startsWith("java/lang/"))) {
+            options.add("--patch-module");
+            options.add("java.base=" + src);
+        }
+        options.add("-d");
+        options.add(output.toString());
+        options.add("-classpath");
+        // Surefire also lists the absent main output of test-only modules.
+        // A missing classpath entry changes diagnostics under -Xlint:path.
+        var classpath = new java.util.StringJoiner(java.io.File.pathSeparator);
+        classpath.add(output.toString());
+        for (String entry : System.getProperty("java.class.path").split(java.io.File.pathSeparator)) {
+            if (Files.exists(Path.of(entry))) classpath.add(entry);
+        }
+        options.add(classpath.toString());
+        var args = java.util.Arrays.asList(arguments);
+        if (!args.contains("--module-source-path") && !args.contains("--source-path")
+                && !args.contains("-sourcepath")) {
+            options.add("-sourcepath");
+            options.add(src.toString());
+        }
+        for (var export : exports) {
+            options.add("-J--add-exports=" + export + "=ALL-UNNAMED");
+            if (!args.contains("--release")) {
+                options.add("--add-exports=" + export + "=ALL-UNNAMED");
+            }
+        }
+        for (String argument : arguments) {
+            String value = argument.replace("${jdk.version}", Integer.toString(Runtime.version().feature()))
+                                   .replace("${test.src}", src.toString())
+                                   .replace("${test.classes}", output.toString());
+            options.add(!external && value.endsWith(".java") && !value.startsWith("-")
+                ? src.resolve(value).toString() : value);
+        }
+        int status;
+        String actual;
+        if (external) {
+            var command = new ArrayList<String>();
+            command.add(Path.of(System.getProperty("java.home"), "bin", "javac").toString());
+            command.add("-J-Duser.language=en");
+            command.add("-J-Duser.country=US");
+            command.addAll(options);
+            var child = new ProcessBuilder(command).directory(src.toFile())
+                    .redirectErrorStream(true).start();
+            try (var stream = child.getInputStream()) {
+                actual = new String(stream.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                status = child.waitFor();
+            } finally {
+                child.destroyForcibly();
+            }
+        } else {
+            var diagnostics = new ByteArrayOutputStream();
+            status = ToolProvider.getSystemJavaCompiler().run(null, diagnostics, diagnostics,
+                    options.toArray(String[]::new));
+            actual = diagnostics.toString();
+        }
+        assertEquals(negative ? 1 : 0, status, actual);
+        if (reference != null) {
+            // Compare complete diagnostic lines, including whitespace and line numbers.
+            assertEquals(Files.readAllLines(src.resolve(reference)), actual.lines().toList());
+        }
+    }
+}

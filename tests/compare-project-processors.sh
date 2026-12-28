@@ -59,14 +59,23 @@ JAVA
 cat >unjw.config.json <<'JSON'
 {
   "project": {"name":"app","mainClass":"Main"},
-  "devDependencies": {
-    "demo:tool": {"version":"1","scope":"provided","processors":["demo.Tool"]},
-    "demo:not-needed-at-build-time":"1"
-  },
+  "processors":["demo.Tool"],
+  "buildDependencies":{"demo:tool":{"version":"1","scope":"provided"}},
+  "devDependencies":{"demo:not-needed-at-build-time":"1"},
   "compile":["--release","17"],
   "build":{"repositories":["repo"],"targets":["jar","wasm"]}
 }
 JSON
+# Validate selection before resolution. Misspellings must never silently
+# disable processing or broaden the path to unrelated test artifacts.
+cp unjw.config.json valid.json
+for change in 's/demo[.]Tool"/demo.Tool","demo.Tool"/' 's/demo[.]Tool"/bad-name"/' '/"buildDependencies"/d'; do
+    sed "$change" valid.json >unjw.config.json
+    if embedded build --offline >out 2>err; then exit 1; fi
+    grep -qi processor err
+    test ! -f unjw.lock
+done
+cp valid.json unjw.config.json
 embedded build --offline
 test "$(echo *.lock)" = unjw.lock
 grep -q '"processors":' unjw.lock
@@ -93,7 +102,7 @@ java -jar build/app.jar >expected
 grep -qx ok77 expected
 embedded run --allow-dir "" build/app.wasm >actual
 diff -u expected actual
-sed -i '/not-needed-at-build-time/d;s/\]},$/\]}/' unjw.config.json
+sed -i '/not-needed-at-build-time/d' unjw.config.json
 mkdir -p src/test/java
 cat >src/test/java/MainTest.java <<'JAVA'
 @demo.Tool.Marker

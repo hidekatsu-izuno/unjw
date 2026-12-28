@@ -88,15 +88,10 @@ impl Op {
                 I32GtS,
                 If(E),
                 Call(static_call(class, ENVIRONMENT, "isHeadless", "()Z", l)?),
-                If(E),
-            ]);
-            // OpenJDK's multi-buffer constructor requires SunGraphicsEnvironment.
-            throw(Builtin::ClassCastException, l, c);
-            c.extend([
-                End,
                 LocalGet(0),
                 Call(virtual_call(COMPONENT, "isDisplayable", "()Z", l)?),
                 I32Eqz,
+                I32Or,
             ]);
             reject(
                 Builtin::IllegalStateException,

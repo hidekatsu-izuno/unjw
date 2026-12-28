@@ -1,0 +1,2 @@
+# The javac suite uses target as a source directory.
+!/openjdk/src/test/java/**/target/

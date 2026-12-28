@@ -24,9 +24,48 @@ fn quadratic(c: f64, b: f64, a: f64) -> Roots {
     }
 }
 
+// For coefficients representable as small integers times a shared
+// power of two, test the discriminant exactly. Its degree is four, so
+// 29-bit magnitudes leave room for all terms and their sum in i128.
+fn repeated_root(coefficients: [f64; 4]) -> Option<Roots> {
+    let max = coefficients
+        .iter()
+        .copied()
+        .map(f64::abs)
+        .fold(0., f64::max);
+    let exponent = (max.to_bits() >> 52) as i32 - 1023;
+    let scale = 2f64.powi((28 - exponent).min(1023));
+    let scaled = coefficients.map(|x| x * scale);
+    if !scaled
+        .iter()
+        .all(|x| x.fract() == 0. && x.abs() < 536870912.)
+    {
+        return None;
+    }
+    let [c, b, a, d] = scaled.map(|x| x as i128);
+    if d == 0
+        || a * a * b * b - 4 * d * b * b * b - 4 * a * a * a * c - 27 * d * d * c * c
+            + 18 * d * a * b * c
+            != 0
+    {
+        return None;
+    }
+    let delta = a * a - 3 * d * b;
+    if delta == 0 {
+        return Some((-a as f64 / (3 * d) as f64, 0., 0., 1));
+    }
+    let numerator = 9 * d * c - a * b;
+    let repeated = numerator as f64 / (2 * delta) as f64;
+    let simple = (-a * delta - d * numerator) as f64 / (d * delta) as f64;
+    Some((simple, repeated, 0., 2))
+}
+
 pub(super) fn solve(c: f64, b: f64, a: f64, d: f64) -> Roots {
     if d == 0.0 {
         return quadratic(c, b, a);
+    }
+    if let Some(roots) = repeated_root([c, b, a, d]) {
+        return roots;
     }
     // Shift to y^3 + 3py + 2q = 0. Use the original coefficients
     // for Newton corrections to limit cancellation after shifting back.

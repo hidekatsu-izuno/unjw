@@ -517,7 +517,8 @@ impl Display {
             W::Call(virtual_call(list, "getSelectedItem", STRING, l)?),
             store(class, TEXT),
         ]);
-        notify(class, node, false, l, c)?;
+        let action_data = Some((buffer, length, chars));
+        notify_input(class, node, false, action_data, l, c)?;
         c.push(W::End);
         let button = l.classes.load_builtin(Builtin::Desktop(Button));
         c.extend([
@@ -529,7 +530,7 @@ impl Display {
             W::I32And,
             W::If(BlockType::Empty),
         ]);
-        notify(class, node, false, l, c)?;
+        notify_input(class, node, false, action_data, l, c)?;
         c.push(W::End);
         let window = l.classes.load_builtin(Builtin::Desktop(Window));
         c.extend([
@@ -856,6 +857,17 @@ pub(super) fn notify<R: Read + Seek>(
     l: &mut Linker<R>,
     c: &mut Vec<W<'static>>,
 ) -> Result<()> {
+    notify_input(class, node, item, None, l, c)
+}
+
+fn notify_input<R: Read + Seek>(
+    class: u32,
+    node: u32,
+    item: bool,
+    action_data: Option<(u32, u32, u32)>,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
     c.extend([W::LocalGet(node), W::LocalGet(node)]);
     if item {
         c.push(W::I32Const(701));
@@ -869,11 +881,20 @@ pub(super) fn notify<R: Read + Seek>(
     } else {
         c.push(W::I32Const(1001));
         command(class, node, c);
-        c.extend([
-            W::Call(static_call(class, Builtin::System, "currentTimeMillis", "()J", l)?),
-            W::I32Const(0),
-            W::StructNew(l.builtin_instance(Builtin::Desktop(ActionEvent))),
-        ]);
+        c.push(W::Call(static_call(class, Builtin::System, "currentTimeMillis", "()J", l)?));
+        if let Some((buffer, length, chars)) = action_data {
+            // Unmodified actions have no payload. Never reuse a previous mask.
+            c.extend([
+                W::LocalGet(length), W::I32Const(3), W::I32Eq,
+                W::If(BlockType::Result(ValType::I32)),
+                W::LocalGet(buffer), cast(chars), W::I32Const(2), W::ArrayGetU(chars),
+                W::I32Const(15), W::I32And,
+                W::Else, W::I32Const(0), W::End,
+            ]);
+        } else {
+            c.push(W::I32Const(0));
+        }
+        c.push(W::StructNew(l.builtin_instance(Builtin::Desktop(ActionEvent))));
     }
     let menu = l.classes.load_builtin(MENU);
     let receiver = if l.classes.is_subclass(class, menu) { MENU } else { COMPONENT };

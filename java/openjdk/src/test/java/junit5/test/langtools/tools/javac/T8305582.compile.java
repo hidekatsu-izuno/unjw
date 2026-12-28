@@ -1,0 +1,12 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/T8305582.java
+class Compilee241b3bbeff9Test extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac");
+        fixture("T8305582.out",
+                "T8305582.java:47:26: compiler.err.restricted.type.not.allowed.here: var\nT8305582.java:37:39: compiler.err.deconstruction.pattern.var.not.allowed\nT8305582.java:40:31: compiler.err.deconstruction.pattern.var.not.allowed\nT8305582.java:45:39: compiler.err.deconstruction.pattern.var.not.allowed\nT8305582.java:46:39: compiler.err.deconstruction.pattern.var.not.allowed\n5 errors");
+        fixture("T8305582.java",
+                "/*\n * Copyright (c) 2023, Oracle and/or its affiliates. All rights reserved.\n * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.\n *\n * This code is free software; you can redistribute it and/or modify it\n * under the terms of the GNU General Public License version 2 only, as\n * published by the Free Software Foundation.\n *\n * This code is distributed in the hope that it will be useful, but WITHOUT\n * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or\n * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License\n * version 2 for more details (a copy is included in the LICENSE file that\n * accompanied this code).\n *\n * You should have received a copy of the GNU General Public License version\n * 2 along with this work; if not, write to the Free Software Foundation,\n * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.\n *\n * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA\n * or visit www.oracle.com if you need additional information or have any\n * questions.\n */\n\n\n\n\n\n\n\n\npublic class T8305582 {\n    record Point(int x, int y) {}\n    enum Color {RED, GREEN, BLUE}\n    record ColoredPoint (Point p, Color c) {}\n\n    public static void foo(Object o) {\n        if (o instanceof ColoredPoint(var(var x, var y), var c)) { }\n\n        switch(o) {\n            case ColoredPoint(var (var x, var y), var c):\n                break;\n            default:\n        }\n\n        if (o instanceof ColoredPoint(var(int x, int y), var c)) { }\n        if (o instanceof ColoredPoint(var(int x, var y), var c)) { }\n        if (o instanceof var(Point x, Point y)) { }\n    }\n}\n");
+        checkCompile(true, "T8305582.out", "-XDrawDiagnostics", "-XDshould-stop.at=FLOW", "T8305582.java");
+    }
+}

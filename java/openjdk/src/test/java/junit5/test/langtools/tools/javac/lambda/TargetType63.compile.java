@@ -1,0 +1,12 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/lambda/TargetType63.java
+class Compile8ebfc3475a5fTest extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/lambda");
+        fixture("TargetType63.out",
+                "TargetType63.java:25:11: compiler.err.unreported.exception.need.to.catch.or.throw: java.lang.ClassNotFoundException\nTargetType63.java:26:11: compiler.err.unreported.exception.need.to.catch.or.throw: java.lang.ClassNotFoundException\nTargetType63.java:30:11: compiler.err.unreported.exception.need.to.catch.or.throw: java.lang.ClassNotFoundException\nTargetType63.java:31:11: compiler.err.unreported.exception.need.to.catch.or.throw: java.lang.ClassNotFoundException\nTargetType63.java:32:11: compiler.err.unreported.exception.need.to.catch.or.throw: java.lang.ClassNotFoundException\nTargetType63.java:33:11: compiler.err.unreported.exception.need.to.catch.or.throw: java.lang.ClassNotFoundException\nTargetType63.java:37:11: compiler.err.unreported.exception.need.to.catch.or.throw: java.lang.Exception\nTargetType63.java:38:11: compiler.err.unreported.exception.need.to.catch.or.throw: java.lang.Exception\n8 errors\n");
+        fixture("TargetType63.java",
+                "\n\n\n\n\nclass TargetType63 {\n\n    interface F<T extends Throwable> {\n        void m() throws T;\n    }\n\n    void g1() { }\n    void g2() throws ClassNotFoundException { }\n    void g3() throws Exception { }\n\n    <Z extends Throwable> void m1(F<Z> fz) throws Z { }\n    <Z extends ClassNotFoundException> void m2(F<Z> fz) throws Z { }\n\n    void test1() {\n        m1(()->{ }); //ok (Z = RuntimeException)\n        m1(this::g1); //ok (Z = RuntimeException)\n    }\n\n    void test2() {\n        m2(()->{ }); //fail (Z = ClassNotFoundException)\n        m2(this::g1); //fail (Z = ClassNotFoundException)\n    }\n\n    void test3() {\n        m1(()->{ throw new ClassNotFoundException(); }); //fail (Z = ClassNotFoundException)\n        m1(this::g2); //fail (Z = ClassNotFoundException)\n        m2(()->{ throw new ClassNotFoundException(); }); //fail (Z = ClassNotFoundException)\n        m2(this::g2); //fail (Z = ClassNotFoundException)\n    }\n\n    void test4() {\n        m1(()->{ throw new Exception(); }); //fail (Z = Exception)\n        m1(this::g3); //fail (Z = Exception)\n    }\n}\n");
+        checkCompile(true, "TargetType63.out", "-XDrawDiagnostics", "TargetType63.java");
+    }
+}

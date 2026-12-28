@@ -39,6 +39,112 @@ pub(super) struct Checks {
     init: Code,
     validator: Option<u16>,
     patterns: BTreeMap<String, u16>,
+    injection_plans: BTreeMap<(String, String, String, usize), u16>,
+}
+
+fn parameter_types(pool: &mut Pool, init: &mut Code, types: &[impl AsRef<str>]) -> Result<()> {
+    init.indexed(0x13, pool.integer(types.len() as i32)?, 0, 1)?;
+    init.indexed(0xbd, pool.class(CLASS)?, 1, 1)?;
+    for (index, ty) in types.iter().enumerate() {
+        init.op(&[0x59], 1, 2)?;
+        init.indexed(0x13, pool.integer(index as i32)?, 0, 1)?;
+        if let Some(wrapper) = parameter::wrapper(ty.as_ref()) {
+            init.indexed(
+                0xb2,
+                pool.member(9, wrapper, "TYPE", "Ljava/lang/Class;")?,
+                0,
+                1,
+            )?;
+        } else {
+            let ty = ty.as_ref();
+            let owner = ty
+                .strip_prefix('L')
+                .and_then(|s| s.strip_suffix(';'))
+                .unwrap_or(ty);
+            init.indexed(0x13, pool.class(owner)?, 0, 1)?;
+        }
+        init.op(&[0x53], 3, 0)?;
+    }
+    Ok(())
+}
+
+pub(super) struct InjectionConverters<'a> {
+    pub servlet: &'a str,
+    pub checks: &'a mut Checks,
+    pub enabled: bool,
+}
+
+impl InjectionConverters<'_> {
+    pub(super) fn resolve(
+        &mut self,
+        pool: &mut Pool,
+        owner: &str,
+        name: &str,
+        descriptor: &str,
+        index: usize,
+        binding: &Binding,
+    ) -> Result<Option<u16>> {
+        if !self.enabled
+            || matches!(
+                binding.input,
+                Input::Bean(_) | Input::Sse | Input::EventSink
+            )
+        {
+            return Ok(None);
+        }
+        // Multiple resource methods may inject the same member. Evaluate
+        // its default once and keep the provider's instance for that site.
+        let key = (
+            owner.to_owned(),
+            name.to_owned(),
+            descriptor.to_owned(),
+            index,
+        );
+        if let Some(&slot) = self.checks.injection_plans.get(&key) {
+            return Ok(Some(slot));
+        }
+        let init = &mut self.checks.init;
+        init.indexed(0x13, pool.class(owner)?, 0, 1)?;
+        if name != "<init>" {
+            literal(pool, init, name)?;
+        }
+        let (lookup, signature, count, prepare, member) = if descriptor.starts_with('(') {
+            let (types, _) = crate::java::compiler::resolve::method_signature(descriptor)
+                .ok_or_else(|| anyhow::anyhow!("invalid REST injection descriptor {descriptor}"))?;
+            parameter_types(pool, init, &types)?;
+            if name == "<init>" {
+                (
+                    "getConstructor",
+                    "([Ljava/lang/Class;)Ljava/lang/reflect/Constructor;",
+                    2,
+                    "prepareRestConstructor",
+                    "Constructor",
+                )
+            } else {
+                (
+                    "getDeclaredMethod",
+                    "(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;",
+                    3,
+                    "prepareRestSetter",
+                    "Method",
+                )
+            }
+        } else {
+            (
+                "getDeclaredField",
+                "(Ljava/lang/String;)Ljava/lang/reflect/Field;",
+                2,
+                "prepareRestField",
+                "Field",
+            )
+        };
+        init.indexed(0xb6, pool.member(10, CLASS, lookup, signature)?, count, 1)?;
+        let slot = self
+            .checks
+            .prepare(self.servlet, pool, prepare, member, index, binding)?;
+        self.checks.injection_plans.insert(key, slot);
+        Ok(Some(slot))
+    }
 }
 
 pub(super) struct Bound {
@@ -116,27 +222,7 @@ impl Checks {
         let init = &mut self.init;
         init.indexed(0x13, pool.class(&endpoint.resource.class)?, 0, 1)?;
         literal(pool, init, &endpoint.name)?;
-        init.indexed(0x13, pool.integer(v.types.len() as i32)?, 0, 1)?;
-        init.indexed(0xbd, pool.class(CLASS)?, 1, 1)?;
-        for (index, ty) in v.types.iter().enumerate() {
-            init.op(&[0x59], 1, 2)?;
-            init.indexed(0x13, pool.integer(index as i32)?, 0, 1)?;
-            if let Some(wrapper) = parameter::wrapper(ty) {
-                init.indexed(
-                    0xb2,
-                    pool.member(9, wrapper, "TYPE", "Ljava/lang/Class;")?,
-                    0,
-                    1,
-                )?;
-            } else {
-                let owner = ty
-                    .strip_prefix('L')
-                    .and_then(|s| s.strip_suffix(';'))
-                    .unwrap_or(ty);
-                init.indexed(0x13, pool.class(owner)?, 0, 1)?;
-            }
-            init.op(&[0x53], 3, 0)?;
-        }
+        parameter_types(pool, init, &v.types)?;
         init.indexed(
             0xb6,
             pool.member(
@@ -160,13 +246,32 @@ impl Checks {
         index: usize,
         binding: &Binding,
     ) -> Result<u16> {
+        self.init.indexed(0xb2, method, 0, 1)?;
+        self.prepare(
+            servlet,
+            pool,
+            "prepareRestConverter",
+            "Method",
+            index,
+            binding,
+        )
+    }
+
+    fn prepare(
+        &mut self,
+        servlet: &str,
+        pool: &mut Pool,
+        operation: &str,
+        member: &str,
+        index: usize,
+        binding: &Binding,
+    ) -> Result<u16> {
         let name = format!("parameter{}", self.fields.len());
         let descriptor = "[Ljava/lang/Object;";
         let slot = pool.member(9, servlet, &name, descriptor)?;
         self.fields
             .push(field(&name, descriptor, PRIVATE | STATIC | FINAL));
         let init = &mut self.init;
-        init.indexed(0xb2, method, 0, 1)?;
         init.indexed(0x13, pool.integer(index as i32)?, 0, 1)?;
         if let Some(default) = &binding.default {
             literal(pool, init, default)?;
@@ -180,8 +285,8 @@ impl Checks {
             pool.member(
                 10,
                 "unjw/internal/ArchiveServletRequest",
-                "prepareRestConverter",
-                "(Ljava/lang/reflect/Method;ILjava/lang/String;Z)[Ljava/lang/Object;",
+                operation,
+                &format!("(Ljava/lang/reflect/{member};ILjava/lang/String;Z)[Ljava/lang/Object;"),
             )?,
             4,
             1,

@@ -1,0 +1,12 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/lambda/MethodReference64.java
+class Compile238ab6a98025Test extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/lambda");
+        fixture("MethodReference64.out",
+                "MethodReference64.java:28:27: compiler.err.abstract.cant.be.instantiated: MethodReference64.Anno\nMethodReference64.java:29:27: compiler.err.enum.cant.be.instantiated\nMethodReference64.java:30:27: compiler.err.abstract.cant.be.instantiated: MethodReference64.I\nMethodReference64.java:31:30: compiler.err.type.found.req: ?, (compiler.misc.type.req.exact)\nMethodReference64.java:32:27: compiler.err.unexpected.type: kindname.class, kindname.value\nMethodReference64.java:34:48: compiler.err.generic.array.creation\nMethodReference64.java:38:11: compiler.err.abstract.cant.be.instantiated: MethodReference64.Anno\nMethodReference64.java:39:11: compiler.err.enum.cant.be.instantiated\nMethodReference64.java:40:11: compiler.err.abstract.cant.be.instantiated: MethodReference64.I\nMethodReference64.java:41:14: compiler.err.type.found.req: ?, (compiler.misc.type.req.exact)\nMethodReference64.java:42:11: compiler.err.unexpected.type: kindname.class, kindname.value\nMethodReference64.java:44:32: compiler.err.generic.array.creation\n12 errors\n");
+        fixture("MethodReference64.java",
+                "\n\n\n\n\n\nclass MethodReference64 {\n    interface ClassFactory {\n        Object m();\n    }\n\n    interface ArrayFactory {\n        Object m(int i);\n    }\n\n    @interface Anno { }\n\n    enum E { }\n\n    interface I { }\n\n    static class Foo<X> { }\n\n    void m(ClassFactory cf) { }\n    void m(ArrayFactory cf) { }\n\n    void testAssign() {\n        ClassFactory c1 = Anno::new; //error\n        ClassFactory c2 = E::new; //error\n        ClassFactory c3 = I::new; //error\n        ClassFactory c4 = Foo<?>::new; //error\n        ClassFactory c5 = 1::new; //error\n        ArrayFactory a1 = Foo<?>[]::new; //ok\n        ArrayFactory a2 = Foo<? extends String>[]::new; //error\n    }\n\n    void testMethod() {\n        m(Anno::new); //error\n        m(E::new); //error\n        m(I::new); //error\n        m(Foo<?>::new); //error\n        m(1::new); //error\n        m(Foo<?>[]::new); //ok - resolves to m(ArrayFactory)\n        m(Foo<? extends String>[]::new); //error\n    }\n}\n");
+        checkCompile(true, "MethodReference64.out", "-XDrawDiagnostics", "MethodReference64.java");
+    }
+}

@@ -34,7 +34,8 @@ cat >unjw.config.json <<'JSON'
     "org.demo:core":{"version":"1","scope":"runtime","exclusions":["org.demo:ignored"]}
   },
   "dependencyManagement":{"org.demo:bom":{"type":"pom","version":"1"}},
-  "devDependencies":{"org.demo:processor":{"version":"1","processors":["demo.Processor"]}},
+  "processors":["demo.Processor"],
+  "buildDependencies":{"org.demo:processor":{"version":"1"}},
   "build":{"repositories":["repo"]}
 }
 JSON
@@ -105,9 +106,13 @@ test -f repo/org/demo/extra/1/extra-1.jar
 "$cli" install --offline 'org.demo:lib:[1,2)'
 grep -q 'lib-1.10.jar' unjw.lock
 # Removing the final dependency of each optional graph drops its section.
-"$cli" uninstall --offline --dev org.demo:processor
+"$cli" uninstall --offline --build org.demo:processor
 "$cli" uninstall --offline org.demo:scoped
 if grep -Eq '"(processors|tests)":' unjw.lock; then exit 1; fi
 "$cli" install --offline --locked
 test "$(echo *.lock)" = unjw.lock
+"$cli" install --offline --build org.demo:processor:1
+grep -q '"buildDependencies"' unjw.config.json
+grep -q 'processor-1.jar' unjw.lock
+"$cli" uninstall --offline --build org.demo:processor
 echo 'PASS Maven install, update, uninstall, dependency scopes and rollback'

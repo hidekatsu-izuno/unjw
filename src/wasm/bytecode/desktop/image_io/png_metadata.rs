@@ -1000,6 +1000,12 @@ pub(super) fn tree<R: Read + Seek>(
                     for n in 1..=4 {
                         if n < 4 {
                             b.extend(condition(CHANNELS, n));
+                            if n == 1 {
+                                // An indexed pixel stores a single sample, even
+                                // when the palette expands to RGB or RGBA.
+                                b.extend(condition(COLOR, 3));
+                                b.push(W::I32Or);
+                            }
                             b.push(W::If(string_if));
                         }
                         b.push(W::LocalGet(DEPTH));
@@ -1022,7 +1028,7 @@ pub(super) fn tree<R: Read + Seek>(
                     W::LocalGet(INDEX_ALPHA),
                     W::I32Or,
                     W::If(string_if),
-                    literal("nonpremultipled", l),
+                    literal("nonpremultiplied", l),
                     W::Else,
                     literal("none", l),
                     W::End,

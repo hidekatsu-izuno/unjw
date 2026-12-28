@@ -182,6 +182,36 @@ pub(super) fn shape(
     if !(0..=4).contains(&op) {
         return None;
     }
+    // Rasterize the default thin pen in device space when reducing
+    // scale. A subpixel stroke can otherwise miss every sample.
+    if !antialias
+        && matches!(op, 1 | 2)
+        && let Some([sx, 0., 0., sy, tx, ty]) = transform
+        && sx > 0.
+        && sx <= 1.
+        && sy > 0.
+        && sy <= 1.
+        && (sx < 1. || sy < 1.)
+        && tx.is_finite()
+        && ty.is_finite()
+    {
+        let x0 = f64::from(x);
+        let y0 = f64::from(y);
+        let x1 = f64::from(w) + if op == 2 { x0 } else { 0. };
+        let y1 = f64::from(h) + if op == 2 { y0 } else { 0. };
+        let [left, right] = [x0, x1].map(|v| (v * sx + tx).floor() as i32);
+        let [top, bottom] = [y0, y1].map(|v| (v * sy + ty).floor() as i32);
+        return mask(width, height, None, false, |canvas, paint| {
+            if op == 1 {
+                line(canvas, paint, left, top, right, bottom);
+            } else if w >= 0 && h >= 0 {
+                line(canvas, paint, left, top, right, top);
+                line(canvas, paint, left, bottom, right, bottom);
+                line(canvas, paint, left, top, left, bottom);
+                line(canvas, paint, right, top, right, bottom);
+            }
+        });
+    }
     mask(width, height, transform, antialias, |canvas, paint| {
         if op == 1 {
             if transform.is_some() {

@@ -1,0 +1,12 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/annotations/typeAnnotations/failures/common/typeparams/MissingAnnotationValue.java
+class Compiled586e14bed49Test extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/annotations/typeAnnotations/failures/common/typeparams");
+        fixture("MissingAnnotationValue.out",
+                "MissingAnnotationValue.java:10:30: compiler.err.annotation.missing.default.value: A, field\n1 error\n");
+        fixture("MissingAnnotationValue.java",
+                "\n\n\n\n\n\n\nimport java.lang.annotation.*;\n\nclass MissingAnnotationValue<@A K> {\n}\n\n@Target(ElementType.TYPE_USE)\n@interface A { int field(); }\n");
+        checkCompile(true, "MissingAnnotationValue.out", "-XDrawDiagnostics", "MissingAnnotationValue.java");
+    }
+}

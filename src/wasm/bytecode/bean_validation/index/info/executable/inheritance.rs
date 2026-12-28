@@ -123,7 +123,8 @@ impl Executable {
 pub(in crate::wasm::bytecode::bean_validation) struct Hierarchy {
     pub(super) bridges: Vec<bridges::Bridge>,
     pub(super) parents: std::collections::HashMap<String, Vec<String>>,
-    children: std::collections::HashMap<String, Vec<String>>,
+    pub(in crate::wasm::bytecode::bean_validation) children:
+        std::collections::HashMap<String, Vec<String>>,
 }
 
 impl Hierarchy {

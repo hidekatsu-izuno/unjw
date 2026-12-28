@@ -67,6 +67,12 @@ public class RestParameterResource {
     public String many(@QueryParam("n") @DefaultValue("3") java.util.List<Integer> values) {
         return values.toString();
     }
+    @POST @Path("fields") @Consumes("application/x-www-form-urlencoded")
+    public String fields(@FormParam("tag") @DefaultValue("none") Label tag,
+                         @FormParam("n") @DefaultValue("4") java.util.List<Integer> values,
+                         @FormParam("s") String s, @FormParam("count") int count) {
+        return tag.value() + ":" + values + ":" + s + ":" + count;
+    }
     @GET @Path("primitive")
     public String primitive(@QueryParam("n") @Encoded int n) { return "n=" + n; }
     @GET @Path("plain/{key}")

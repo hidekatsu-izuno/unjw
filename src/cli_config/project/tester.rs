@@ -179,11 +179,11 @@ fn execute(
     ensure!(!test_files.is_empty(), "no Java sources in src/test/java");
 
     let (test_dep_spec, has_test_deps) =
-        super::test_dependencies(cfg.dependencies.clone(), cfg.dev_dependencies.clone());
-    let (application, tools, processors) =
-        super::build_dependencies(cfg.dependencies, cfg.dev_dependencies)?;
+        super::test_dependencies(cfg.dependencies.clone(), cfg.dev_dependencies, &cfg.build_dependencies);
+    let (application, tools) =
+        super::build_dependencies(cfg.dependencies, cfg.build_dependencies);
     let mut lock = resolver::ProjectLock::read(&root, locked)?;
-    let processor_path = if tools.0.is_empty() {
+    let processor_path = if cfg.processors.is_empty() {
         None
     } else {
         let libs = lock.resolve(
@@ -248,7 +248,7 @@ fn execute(
             &main_deps.compile,
             &cfg.compile,
             processor_path.as_deref(),
-            &processors,
+            &cfg.processors,
             &release,
             preview,
             Some(&cache),
@@ -302,7 +302,7 @@ fn execute(
         &test_compile_cp,
         &cfg.compile,
         processor_path.as_deref(),
-        &processors,
+        &cfg.processors,
         &release,
         preview,
         Some(&test_cache),

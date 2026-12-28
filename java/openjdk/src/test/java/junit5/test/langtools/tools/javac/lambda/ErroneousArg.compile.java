@@ -1,0 +1,12 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/lambda/ErroneousArg.java
+class Compiled29e2a765fbaTest extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/lambda");
+        fixture("ErroneousArg.out",
+                "ErroneousArg.java:29:11: compiler.err.cant.resolve.location.args: kindname.method, unknown, , , (compiler.misc.location: kindname.class, TestErroneousArg, null)\nErroneousArg.java:30:11: compiler.err.cant.apply.symbol: kindname.method, f, java.lang.String, int, kindname.class, ErroneousArg, (compiler.misc.no.conforming.assignment.exists: (compiler.misc.inconvertible.types: int, java.lang.String))\nErroneousArg.java:31:11: compiler.err.cant.apply.symbols: kindname.method, g, int,{(compiler.misc.inapplicable.method: kindname.method, ErroneousArg, g(java.lang.String), (compiler.misc.no.conforming.assignment.exists: (compiler.misc.inconvertible.types: int, java.lang.String))),(compiler.misc.inapplicable.method: kindname.method, ErroneousArg, g(java.lang.Double), (compiler.misc.no.conforming.assignment.exists: (compiler.misc.inconvertible.types: int, java.lang.Double)))}\nErroneousArg.java:32:11: compiler.err.ref.ambiguous: g, kindname.method, g(java.lang.String), ErroneousArg, kindname.method, g(java.lang.Double), ErroneousArg\nErroneousArg.java:33:11: compiler.err.non-static.cant.be.ref: kindname.method, h()\nErroneousArg.java:34:14: compiler.err.not.def.access.class.intf.cant.access: j(), ErroneousArg.Foo\n6 errors\n");
+        fixture("ErroneousArg.java",
+                "\n\n\n\n\n\n\nclass ErroneousArg {\n\n    private static class Foo {\n        static int j() { return 1; }\n    }\n\n    static Foo foo = new Foo();\n\n    static void m(String s) { }\n    static void m(Integer i) { }\n\n    static int f(String s) { return 1; }\n\n    static int g(String s) { return 1; }\n    static int g(Double s) { return 1; }\n\n    int h() { return 1; }\n}\n\nclass TestErroneousArg extends ErroneousArg {\n    static void test() {\n        m(unknown()); //method not found\n        m(f(1)); //inapplicable method\n        m(g(1)); //inapplicable methods\n        m(g(null)); //ambiguous\n        m(h()); //static error\n        m(foo.j()); //inaccessible method\n    }\n}\n");
+        checkCompile(true, "ErroneousArg.out", "-XDrawDiagnostics", "ErroneousArg.java");
+    }
+}

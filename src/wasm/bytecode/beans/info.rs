@@ -494,26 +494,67 @@ fn discover<R: Read + Seek>(
 ) -> Result<Vec<ValType>> {
     nonnull(0, linker, code);
     validate_stop(linker, code)?;
+    // Keep the outer key as the bean class, so flushFromCaches removes
+    // all variants. The inner map separates stop classes (including null)
+    // and each entry has one slot per documented introspection flag.
+    const BY_STOP: Builtin = Builtin::Collections(collections::Class::HashMap);
+    const VARIANTS: u32 = REMOVE_OWNER + 1;
+    let slots = linker.classes.load("[Ljava/lang/Object;")?;
+    let get_class = virtual_call(WEAK_MAP, "get", MAP_GET, linker)?;
+    let get_stop = virtual_call(BY_STOP, "get", MAP_GET, linker)?;
     code.extend([
-        W::LocalGet(STOP),
-        W::RefIsNull,
+        W::Block(BlockType::Empty),
         W::LocalGet(FLAGS),
         W::I32Const(USE_ALL_BEANINFO),
-        W::I32Eq,
-        W::I32And,
-        W::If(BlockType::Empty),
+        W::I32Sub,
+        W::I32Const(3),
+        W::I32GeU,
+        W::BrIf(0),
     ]);
     let group = current_group(linker, code)?;
     code.push(W::LocalSet(THREAD_GROUP));
     code.extend(get(group, BEAN_INFO_CACHE, THREAD_GROUP));
+    code.extend([W::LocalTee(CACHE), W::RefIsNull, W::If(BlockType::Empty)]);
+    construct(WEAK_MAP, CACHE, linker, code)?;
     code.extend([
-        W::LocalTee(CACHE),
-        W::RefIsNull,
-        W::I32Eqz,
-        W::If(BlockType::Empty),
+        W::LocalGet(THREAD_GROUP),
+        cast(group),
+        W::LocalGet(CACHE),
+        cache_field(group),
+        W::End,
         W::LocalGet(CACHE),
         W::LocalGet(0),
-        W::Call(virtual_call(WEAK_MAP, "get", MAP_GET, linker)?),
+        W::Call(get_class),
+        W::LocalTee(SCRATCH),
+        W::RefIsNull,
+        W::If(BlockType::Empty),
+    ]);
+    construct(BY_STOP, SCRATCH, linker, code)?;
+    code.extend([
+        W::LocalGet(CACHE),
+        W::LocalGet(0),
+        W::LocalGet(SCRATCH),
+        W::Call(virtual_call(WEAK_MAP, "put", MAP_PUT, linker)?),
+        W::Drop,
+        W::End,
+        W::LocalGet(SCRATCH),
+        W::LocalGet(STOP),
+        W::Call(get_stop),
+        W::LocalTee(VARIANTS),
+        W::RefIsNull,
+        W::If(BlockType::Empty),
+        W::LocalGet(SCRATCH),
+        W::LocalGet(STOP),
+        W::I32Const(4),
+        W::ArrayNewDefault(slots),
+        W::LocalTee(VARIANTS),
+        W::Call(virtual_call(BY_STOP, "put", MAP_PUT, linker)?),
+        W::Drop,
+        W::Else,
+        W::LocalGet(VARIANTS),
+        cast(slots),
+        W::LocalGet(FLAGS),
+        W::ArrayGet(slots),
         W::LocalTee(INFO),
         W::RefIsNull,
         W::I32Eqz,
@@ -657,32 +698,23 @@ fn discover<R: Read + Seek>(
     if providers {
         additional::merge(generic, linker, code)?;
     }
+    // Explicit BeanInfo discovery may have changed STOP while walking
+    // ancestors. Store in the original bucket, only after discovery succeeds.
     code.extend([
-        W::LocalGet(THREAD_GROUP),
+        W::LocalGet(VARIANTS),
         W::RefIsNull,
         W::I32Eqz,
         W::If(BlockType::Empty),
-    ]);
-    // Recursive parent discovery may have initialized the group cache.
-    code.extend(get(group, BEAN_INFO_CACHE, THREAD_GROUP));
-    code.extend([W::LocalTee(CACHE), W::RefIsNull, W::If(BlockType::Empty)]);
-    construct(WEAK_MAP, CACHE, linker, code)?;
-    code.extend([
-        W::LocalGet(THREAD_GROUP),
-        cast(group),
-        W::LocalGet(CACHE),
-        cache_field(group),
-        W::End,
-        W::LocalGet(CACHE),
-        W::LocalGet(0),
+        W::LocalGet(VARIANTS),
+        cast(slots),
+        W::LocalGet(FLAGS),
         W::LocalGet(INFO),
-        W::Call(virtual_call(WEAK_MAP, "put", MAP_PUT, linker)?),
-        W::Drop,
+        W::ArraySet(slots),
         W::End,
         W::LocalGet(INFO),
     ]);
     let mut locals = discovery_locals(GROUPS);
-    locals.extend([PAYLOAD; (REMOVE_OWNER - INTERFACE_INDEX) as usize]);
+    locals.extend([PAYLOAD; (VARIANTS - INTERFACE_INDEX) as usize]);
     Ok(locals)
 }
 

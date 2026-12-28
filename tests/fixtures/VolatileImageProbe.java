@@ -2,6 +2,28 @@ import java.awt.*;
 import java.awt.image.*;
 
 public class VolatileImageProbe {
+    static class TestEnvironment extends GraphicsEnvironment {
+        public GraphicsDevice[] getScreenDevices() { return new GraphicsDevice[0]; }
+        public GraphicsDevice getDefaultScreenDevice() { throw new AssertionError("device lookup"); }
+        public Graphics2D createGraphics(BufferedImage image) { return image.createGraphics(); }
+        public Font[] getAllFonts() { return new Font[0]; }
+        public String[] getAvailableFontFamilyNames() { return new String[0]; }
+        public String[] getAvailableFontFamilyNames(java.util.Locale locale) { return new String[0]; }
+    }
+
+    // JDK-8235526. A subclass need not check headless mode for us.
+    static void screenBounds() {
+        TestEnvironment env = new TestEnvironment();
+        try {
+            env.getCenterPoint();
+            throw new AssertionError("headless center");
+        } catch (HeadlessException expected) {}
+        try {
+            env.getMaximumWindowBounds();
+            throw new AssertionError("headless bounds");
+        } catch (HeadlessException expected) {}
+    }
+
     static class Custom extends VolatileImage {
         final BufferedImage backing = new BufferedImage(1,1,BufferedImage.TYPE_INT_RGB);
         public int getWidth(){return 1;}
@@ -92,7 +114,7 @@ public class VolatileImageProbe {
         v.flush();
         System.out.println(v.contentsLost()+" "+v.validate(gc)+" "+v.getSnapshot().getRGB(1,0));
     }
-    static void detachedCanvas() throws Exception {
+    static void detachedCanvas(boolean reference) throws Exception {
         Canvas canvas = new Canvas();
         System.out.println(canvas.getIgnoreRepaint() + " " + (canvas.getBufferStrategy() == null));
         canvas.setIgnoreRepaint(true);
@@ -112,11 +134,24 @@ public class VolatileImageProbe {
         BufferCapabilities caps = new BufferCapabilities(soft, soft, null);
         canvas.createBufferStrategy(1, caps);
         System.out.println(canvas.getBufferStrategy().getCapabilities() == caps);
-        try { canvas.createBufferStrategy(2); throw new AssertionError(); }
-        catch (ClassCastException e) { System.out.println("headless"); }
+        for (int count : new int[] {2, 3}) {
+            try {
+                if (count == 2) canvas.createBufferStrategy(count);
+                else canvas.createBufferStrategy(count, caps);
+                throw new AssertionError("detached multi-buffer canvas");
+            } catch (ClassCastException e) {
+                // JDK-8366745: OpenJDK 25 casts the headless environment.
+                if (!reference) throw e;
+            } catch (IllegalStateException expected) {
+                // A detached canvas has no display peer.
+            }
+        }
+        System.out.println("headless");
     }
     public static void main(String[] args) throws Exception {
-        detachedCanvas();
+        boolean reference = args.length > 0 && "reference".equals(args[0]);
+        if (!reference) screenBounds();
+        detachedCanvas(reference);
         BufferedImage base=new BufferedImage(3,2,BufferedImage.TYPE_INT_ARGB);
         Graphics2D g=base.createGraphics();
         GraphicsConfiguration gc=g.getDeviceConfiguration();

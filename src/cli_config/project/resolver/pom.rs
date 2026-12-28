@@ -186,7 +186,6 @@ impl Resolver {
                         .map(|s| model.expand(&s))
                         .transpose()?,
                     exclusions,
-                    processors: Vec::new(),
                 };
                 let identity = dep.identity(&key);
                 inherited.retain(|(k, d)| d.identity(k) != identity);

@@ -59,7 +59,7 @@ pub(super) fn round(runtime: &Runtime, args: &[String]) -> anyhow::Result<()> {
 pub(super) fn model(
     runtime: &Runtime,
     args: &[String],
-    inputs: Option<&mut ProcessorModel>,
+    mut inputs: Option<&mut ProcessorModel>,
 ) -> anyhow::Result<String> {
     let initial = inputs.is_some();
     let multi = !initial && args.iter().any(|s| s == "-XDunjw-multi");
@@ -70,8 +70,8 @@ pub(super) fn model(
         .collect::<Vec<_>>();
     let opts = Arguments::parse(JavaVersion::Java25, &args, true)
         .map_err(|e| anyhow::anyhow!(e.message))?;
-    let cp = load_class_path(runtime, 25, &opts, &[], &[], &[], inputs)?;
-    let (paths, mut source_modules, _) = modules::command_sources(
+    let cp = load_class_path(runtime, 25, &opts, &[], &[], &[], inputs.as_deref_mut())?;
+    let (paths, mut source_modules, roots) = modules::command_sources(
         runtime,
         25,
         &opts.module_sources,
@@ -79,6 +79,32 @@ pub(super) fn model(
         &opts.sources,
         opts.destination,
     )?;
+    let mut implicit_sources = Vec::new();
+    if let Some(model) = inputs {
+        for root in opts.source_roots() {
+            match compiler_file_type(runtime, root, 25) {
+                Ok(DescriptorType::Directory) => model.input("source/", root, &[]),
+                Ok(DescriptorType::RegularFile) => {
+                    let bytes = read_bytes(runtime, &root.encode_utf16().collect::<Vec<_>>(), 25)
+                        .map_err(|e| anyhow::anyhow!("reading {root}: {e:?}"))?;
+                    let jar = BinaryArchive::open_class_path(Cursor::new(bytes), opts.target)?;
+                    model.input("source/", root, &jar.units()[0].entries);
+                }
+                _ => {}
+            }
+        }
+        implicit_sources = implicit::source_candidates(runtime, &opts, 25)?;
+        for (module, dirs) in roots {
+            for dir in dirs {
+                if matches!(
+                    compiler_file_type(runtime, &dir, 25),
+                    Ok(DescriptorType::Directory)
+                ) {
+                    model.input(&format!("source/{module}"), &dir, &[]);
+                }
+            }
+        }
+    }
     if multi {
         for path in &paths {
             let (module, _) = path
@@ -95,13 +121,24 @@ pub(super) fn model(
         let text = decode_source(&bytes, opts.encoding, path)?;
         let tree = parse_compilation_unit(&tokenize(&text, opts.source))
             .map_err(|e| anyhow::anyhow!("parsing {path}: {e:?}"))?;
-        trees.push((file_name(path), tree, text));
+        trees.push((path, tree, text));
+    }
+    let explicit = trees.len();
+    for (_, candidate) in &implicit_sources {
+        // Unused malformed sources must not fail a build. If requested,
+        // implicit::compile will report the failure with the source path.
+        let Ok(text) = candidate.read(runtime, 25, opts.encoding) else {
+            continue;
+        };
+        if let Ok(tree) = parse_compilation_unit(&tokenize(&text, opts.source)) {
+            trees.push((&candidate.path, tree, text));
+        }
     }
     let sources = trees
         .iter()
         .enumerate()
         .map(|(i, (name, tree, _))| Source {
-            file_name: name,
+            file_name: file_name(name),
             module: source_modules.get(i).map(String::as_str),
             tree,
         })
@@ -115,7 +152,7 @@ pub(super) fn model(
             out.push_str("MULTI\n");
         }
     }
-    for (source, (_, tree, text)) in trees.iter().enumerate() {
+    for (source, (path, tree, text)) in trees.iter().enumerate() {
         if let Some(module) = declarations.sources()[source].module.as_deref() {
             writeln!(out, "M\t{module}").unwrap();
         }
@@ -123,9 +160,10 @@ pub(super) fn model(
         // grant the processor access to the original source directory.
         writeln!(
             out,
-            "S\t{}\t{}",
-            escape(&paths[source]),
-            escape(&String::from_utf16_lossy(text))
+            "S\t{}\t{}\t{}",
+            escape(path),
+            escape(&String::from_utf16_lossy(text)),
+            if source < explicit { "" } else { "IMPLICIT" }
         )
         .unwrap();
         let package_name = declarations.sources()[source]
@@ -140,7 +178,7 @@ pub(super) fn model(
             text,
             package: package_name,
             release: opts.source,
-            file: &paths[source],
+            file: path,
             breaks: text
                 .iter()
                 .enumerate()
@@ -198,7 +236,7 @@ pub(super) fn model(
             continue;
         };
         if let Some(p) = package
-            && (!p.annotations.is_empty() || file_name(&paths[source]) == "package-info.java")
+            && (!p.annotations.is_empty() || file_name(path) == "package-info.java")
         {
             let annotations = unit.annotations(None, p.annotations.iter());
             row(
@@ -418,7 +456,16 @@ impl Unit<'_, '_> {
                             self.resolver.binary_name(class).replace('$', ".")
                         }
                         Ok(_) => parts.join("."),
-                        Err(_) => self.resolve(owner, &parts),
+                        Err(_) => {
+                            let resolved = self.resolve(owner, &parts);
+                            // Keep the written simple name for ErrorType, but
+                            // retry the qualified lookup after generation.
+                            if parts.len() == 1 && resolved == qualify(self.package, parts[0]) {
+                                format!("~{resolved}")
+                            } else {
+                                resolved
+                            }
+                        }
                     }
                 };
                 // Reinsert type arguments on every qualified segment, including
@@ -506,11 +553,31 @@ impl Unit<'_, '_> {
     ) -> String {
         annotations
             .map(|a| {
-                let mut name = self.resolve(
-                    owner,
-                    &a.name.iter().map(|n| n.text.as_str()).collect::<Vec<_>>(),
-                );
+                let parts = a.name.iter().map(|n| n.text.as_str()).collect::<Vec<_>>();
+                let mut name = self.resolve(owner, &parts);
                 write!(name, "|@={}", self.location(a.span.start)).unwrap();
+                // The processor sees the spelling of the missing type. Retain
+                // the qualified candidate as well for the next round.
+                if self.resolver.resolve(self.source, owner, &parts).is_err() {
+                    // A qualified selection is diagnosed at the last dot.
+                    let symbol = match a.name.as_slice() {
+                        [.., left, right] => {
+                            let start = left.span.end;
+                            self.text[start..right.span.start]
+                                .iter()
+                                .rposition(|&c| c == b'.' as u16)
+                                .map_or(right.span.start, |i| start + i)
+                        }
+                        _ => a.name[0].span.start,
+                    };
+                    write!(
+                        name,
+                        "|@written={}|@symbol={}",
+                        escape(&parts.join(".")),
+                        self.location(symbol)
+                    )
+                    .unwrap();
+                }
                 if let Some(args) = &a.arguments {
                     let mut value = |key: &str, v: &AnnotationValue| {
                         let escaped = escape(&self.value(owner, v));

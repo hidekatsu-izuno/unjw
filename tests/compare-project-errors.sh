@@ -52,7 +52,8 @@ if javac --release 17 -Aflag -Akey=a=b -processorpath "$base.jar" -processor pro
 grep -q 'expected failure' diagnostics
 cat >unjw.config.json <<'JSON'
 {"project":{"name":"app"},"compile":["--release","17","-Aflag","-Akey=a=b"],
- "devDependencies":{"probe:tools":{"version":"1","processors":["probe.Check"]}},
+ "processors":["probe.Check"],
+  "buildDependencies":{"probe:tools":{"version":"1"}},
  "build":{"repositories":["repo"]}}
 JSON
 if PATH="$work/empty" JAVA_HOME="$work/empty" "$cli" jar --offline >actual 2>&1; then exit 1; fi

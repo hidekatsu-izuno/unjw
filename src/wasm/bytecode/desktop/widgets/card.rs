@@ -139,10 +139,20 @@ impl Op {
                 read(array, 2, PAGE, c);
                 c.extend([LocalGet(1), RefEq, If(E), LocalGet(1), Call(visible)]);
                 field(component, PARENT, 1, c);
-                c.extend([RefIsNull, I32Eqz, I32And, If(E), LocalGet(0)]);
+                c.extend([RefIsNull, I32Eqz, I32And, If(E)]);
+                // next() would hide and then show the sole remaining card.
+                field(component, PARENT, 1, c);
+                c.extend([
+                    Call(virtual_call(Builtin::Desktop(Container), "getComponentCount", "()I", l)?),
+                    I32Const(1),
+                    I32GtS,
+                    If(E),
+                    LocalGet(0),
+                ]);
                 field(component, PARENT, 1, c);
                 c.extend([
                     Call(virtual_call(OWNER, "next", "(Ljava/awt/Container;)V", l)?),
+                    End,
                     End,
                     LocalGet(3),
                     RefIsNull,

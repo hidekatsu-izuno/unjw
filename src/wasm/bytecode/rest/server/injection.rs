@@ -1,0 +1,519 @@
+//! Append injection sites to the ordinary resource parameters once, at
+//! registration. The request path only sees a flat argument array and
+//! prelinked constructor, setter and field adapters.
+use super::*;
+use crate::java::classfile::{
+    ClassFile, FINAL, MethodRef, PUBLIC, RuntimeAnnotation, STATIC, SYNTHETIC,
+};
+use crate::wasm::{
+    archive_runtime::rest::{constructor as choose, injectable},
+    bytecode::reflection,
+};
+use anyhow::{Context, ensure};
+use std::{collections::BTreeSet, rc::Rc};
+
+pub(super) const ELEMENT: &str = "java/lang/reflect/AnnotatedElement";
+const PARAM: &str = "java/lang/reflect/Parameter";
+const FIELD: &str = "java/lang/reflect/Field";
+const CTOR: &str = "java/lang/reflect/Constructor";
+const PARAMS: &str = "()[Ljava/lang/reflect/Parameter;";
+
+#[derive(Eq, PartialEq, Hash)]
+struct Object {
+    constructor: Option<u32>,
+    args: Vec<Value>,
+    members: Vec<(u32, bool, Value)>,
+}
+#[derive(Eq, PartialEq, Hash)]
+enum Value {
+    Slot(i32),
+    Bean(Object),
+}
+#[derive(Eq, PartialEq, Hash)]
+struct Layout {
+    count: i32,
+    sites: Vec<(u32, MethodRef, Option<i32>)>,
+    receiver: Option<Object>,
+    beans: Vec<(i32, Object)>,
+}
+pub(in crate::wasm::bytecode) struct Route {
+    resource: u32,
+    method: u32,
+    single: bool,
+    layout: Option<Layout>,
+}
+
+fn bean(attrs: &[RuntimeAnnotation]) -> bool {
+    attrs
+        .iter()
+        .any(|a| a.descriptor == "Ljakarta/ws/rs/BeanParam;")
+}
+fn owner(ty: &str) -> Result<&str> {
+    ty.strip_prefix('L')
+        .and_then(|s| s.strip_suffix(';'))
+        .context("invalid REST bean type")
+}
+impl Layout {
+    fn value<R: Read + Seek>(
+        &mut self,
+        class: u32,
+        member: &MethodRef,
+        index: Option<i32>,
+        ty: &str,
+        attrs: &[RuntimeAnnotation],
+        active: &mut BTreeSet<String>,
+        l: &mut Linker<R>,
+    ) -> Result<Value> {
+        if bean(attrs) {
+            return Ok(Value::Bean(self.object(owner(ty)?, active, false, l)?));
+        }
+        let slot = self.count + self.sites.len() as i32;
+        self.sites.push((class, member.clone(), index));
+        Ok(Value::Slot(slot))
+    }
+    fn object<R: Read + Seek>(
+        &mut self,
+        name: &str,
+        active: &mut BTreeSet<String>,
+        root: bool,
+        l: &mut Linker<R>,
+    ) -> Result<Object> {
+        ensure!(active.insert(name.to_owned()), "recursive REST bean {name}");
+        let file = l.classes.bean_file(name).context("missing REST bean")?;
+        ensure!(
+            file.access & (PUBLIC | ABSTRACT) == PUBLIC,
+            "invalid REST bean"
+        );
+        let (ctor, types, annotations) = choose(&file)?;
+        let class = l.classes.load(name)?;
+        let target = MethodRef {
+            class: name.into(),
+            name: "<init>".into(),
+            descriptor: ctor.descriptor.clone(),
+        };
+        let mut args = Vec::new();
+        for (index, (ty, attrs)) in types.iter().zip(&annotations).enumerate() {
+            args.push(self.value(class, &target, Some(index as i32), ty, attrs, active, l)?);
+        }
+        let mut hierarchy = vec![file];
+        while let Some(parent) = hierarchy.last().unwrap().super_class.as_deref() {
+            if parent == "java/lang/Object" {
+                break;
+            }
+            ensure!(
+                !hierarchy.iter().any(|c| c.name == parent),
+                "cyclic REST superclass"
+            );
+            let next = l
+                .classes
+                .bean_file(parent)
+                .context("missing REST superclass")?;
+            hierarchy.push(next);
+        }
+        let mut members = Vec::new();
+        for f in hierarchy.iter().rev() {
+            for (is_field, access, n, d) in f
+                .fields
+                .iter()
+                .map(|m| (true, m.access, &m.name, &m.descriptor))
+                .chain(
+                    f.methods
+                        .iter()
+                        .filter(|m| m.access & SYNTHETIC == 0)
+                        .map(|m| (false, m.access, &m.name, &m.descriptor)),
+                )
+            {
+                let attrs = f.runtime_member_annotations(n, d, is_field)?;
+                if !injectable(&attrs) {
+                    continue;
+                }
+                ensure!(
+                    f.access & PUBLIC != 0 && access & (PUBLIC | STATIC) == PUBLIC,
+                    "invalid REST injection member"
+                );
+                let ty = if is_field {
+                    ensure!(access & FINAL == 0, "final REST field");
+                    d.as_str()
+                } else {
+                    let (types, ret) = crate::wasm::dynamic_class::method_signature(d)
+                        .context("invalid setter descriptor")?;
+                    ensure!(
+                        n.starts_with("set") && types.len() == 1 && ret == "V",
+                        "invalid REST setter"
+                    );
+                    types[0]
+                };
+                let member = MethodRef {
+                    class: f.name.clone(),
+                    name: n.clone(),
+                    descriptor: d.clone(),
+                };
+                let declaring = l.classes.load(&f.name)?;
+                let value = self.value(declaring, &member, None, ty, &attrs, active, l)?;
+                let id = l.injection_member_id(declaring, &member, None)?;
+                let op = if is_field {
+                    reflection::Call::Set(None)
+                } else {
+                    reflection::Call::Invoke
+                };
+                members.push((l.reflect_adapter(id, op), is_field, value));
+            }
+        }
+        active.remove(name);
+        let constructor = if root && args.is_empty() && members.is_empty() {
+            None
+        } else {
+            let id = l.injection_member_id(class, &target, None)?;
+            Some(l.reflect_adapter(id, reflection::Call::Construct))
+        };
+        Ok(Object {
+            constructor,
+            args,
+            members,
+        })
+    }
+    fn new<R: Read + Seek>(
+        resource: &str,
+        file: &ClassFile,
+        m: &MethodRef,
+        single: bool,
+        l: &mut Linker<R>,
+    ) -> Result<Self> {
+        let (types, _) = crate::wasm::dynamic_class::method_signature(&m.descriptor)
+            .context("invalid resource method")?;
+        let mut layout = Self {
+            count: types.len() as i32,
+            sites: vec![],
+            receiver: None,
+            beans: vec![],
+        };
+        let mut active = BTreeSet::new();
+        if !single {
+            let object = layout.object(resource, &mut active, true, l)?;
+            if !object.args.is_empty() || !object.members.is_empty() {
+                layout.receiver = Some(object)
+            }
+        }
+        for (i, (ty, attrs)) in types
+            .iter()
+            .zip(
+                file.runtime_parameter_annotations(&m.name, &m.descriptor)?
+                    .unwrap_or_default(),
+            )
+            .enumerate()
+        {
+            if bean(&attrs) {
+                let object = layout.object(owner(ty)?, &mut active, false, l)?;
+                layout.beans.push((i as i32, object));
+            }
+        }
+        Ok(layout)
+    }
+}
+
+pub(super) fn routes<R: Read + Seek>(l: &mut Linker<R>) -> Result<Rc<Vec<Route>>> {
+    if let Some(routes) = &l.rest_injection {
+        return Ok(routes.clone());
+    }
+    let mut routes = vec![];
+    let plan = direct::plan(l);
+    let fallback;
+    let resources = match plan.as_ref() {
+        direct::Dispatch::Known(resources) => resources,
+        direct::Dispatch::Reflect => {
+            fallback =
+                direct::candidates(l, false).context("cannot inspect REST injection sites")?;
+            &fallback
+        }
+    };
+    for resource in resources {
+        for (declaring, m) in &resource.methods {
+            let file = l
+                .classes
+                .bean_file(&m.class)
+                .context("missing REST method")?;
+            for single in [false, true] {
+                // Invalid candidates fail only if explicitly registered.
+                let layout = Layout::new(&resource.name, &file, m, single, l).ok();
+                if layout
+                    .as_ref()
+                    .is_some_and(|p| p.receiver.is_none() && p.beans.is_empty())
+                {
+                    continue;
+                }
+                routes.push(Route {
+                    resource: resource.class,
+                    method: l.injection_member_id(*declaring, m, None)?,
+                    single,
+                    layout,
+                });
+            }
+        }
+    }
+    let routes = Rc::new(routes);
+    l.rest_injection = Some(routes.clone());
+    Ok(routes)
+}
+
+// The registered value is [resource Method, flattened sites, construction ID].
+// Keep the old Method-only representation for applications without injection.
+pub(super) fn register<R: Read + Seek>(
+    single: bool,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    let objects = l.classes.load("[Ljava/lang/Object;")?;
+    let params = l.classes.load("[Ljava/lang/reflect/Parameter;")?;
+    let method = l.classes.load_builtin(builtin(METHOD));
+    c.push(Block(BlockType::Result(PAYLOAD)));
+    for (i, route) in routes(l)?
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.single == single)
+    {
+        c.extend([LocalGet(11), Call(l.class_mirror(route.resource).1), RefEq]);
+        field(method, reflection::MEMBER_ID, 14, c);
+        c.extend([I32Const(route.method as i32), I32Eq, I32And, If(E)]);
+        if let Some(layout) = &route.layout {
+            for i in 0..layout.count {
+                c.extend([LocalGet(18), cast(params), I32Const(i), ArrayGet(params)]);
+            }
+            for (class, m, index) in &layout.sites {
+                l.injection_member(*class, m, c)?;
+                if let Some(index) = index {
+                    c.extend([
+                        v(CTOR, "getParameters", PARAMS, l)?,
+                        cast(params),
+                        I32Const(*index),
+                        ArrayGet(params),
+                    ]);
+                }
+            }
+            c.extend([
+                ArrayNewFixed {
+                    array_type_index: objects,
+                    array_size: layout.count as u32 + layout.sites.len() as u32,
+                },
+                LocalSet(18),
+                I32Const(i as i32 + 1),
+                RefI31,
+                Br(1),
+            ]);
+        } else {
+            throw(Builtin::IllegalArgumentException, l, c);
+        }
+        c.push(End);
+    }
+    c.extend([
+        LocalGet(18),
+        cast(params),
+        ArrayLen,
+        ArrayNewDefault(objects),
+        LocalTee(43),
+        cast(objects),
+        I32Const(0),
+        LocalGet(18),
+        cast(params),
+        I32Const(0),
+        LocalGet(18),
+        cast(params),
+        ArrayLen,
+        ArrayCopy {
+            array_type_index_src: params,
+            array_type_index_dst: objects,
+        },
+        LocalGet(43),
+        LocalSet(18),
+        I32Const(0),
+        RefI31,
+        End,
+        LocalSet(43),
+        LocalGet(14),
+        LocalGet(18),
+        LocalGet(43),
+        ArrayNewFixed {
+            array_type_index: objects,
+            array_size: 3,
+        },
+        LocalSet(43),
+    ]);
+    Ok(())
+}
+
+// Keep type and annotation sources separate for property setters.
+pub(super) fn types<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    let params = l.classes.load("[Ljava/lang/reflect/Parameter;")?;
+    c.push(LocalGet(19));
+    let field_id = l.classes.load_builtin(Builtin::Field);
+    l.type_test(field_id, c);
+    c.extend([
+        If(E),
+        LocalGet(19),
+        v(FIELD, "getType", "()Ljava/lang/Class;", l)?,
+        LocalSet(45),
+        LocalGet(19),
+        v(FIELD, "getGenericType", "()Ljava/lang/reflect/Type;", l)?,
+        LocalSet(46),
+        Else,
+        LocalGet(19),
+    ]);
+    let method = l.classes.load_builtin(builtin(METHOD));
+    l.type_test(method, c);
+    c.extend([
+        If(BlockType::Result(PAYLOAD)),
+        LocalGet(19),
+        v(METHOD, "getParameters", PARAMS, l)?,
+        cast(params),
+        I32Const(0),
+        ArrayGet(params),
+        Else,
+        LocalGet(19),
+        End,
+        LocalSet(44),
+    ]);
+    field(
+        l.builtin_instance(Builtin::ReflectParameter),
+        crate::wasm::bytecode::reflection::parameters::TYPE,
+        44,
+        c,
+    );
+    c.extend([
+        LocalSet(45),
+        LocalGet(44),
+        v(
+            PARAM,
+            "getParameterizedType",
+            "()Ljava/lang/reflect/Type;",
+            l,
+        )?,
+        LocalSet(46),
+        End,
+    ]);
+    Ok(())
+}
+
+pub(super) fn unpack<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    let objects = l.classes.load("[Ljava/lang/Object;")?;
+    for (i, slot) in [(2, 28), (1, 27), (0, 3)] {
+        c.extend([LocalGet(3), cast(objects), I32Const(i), ArrayGet(objects)]);
+        if i == 2 {
+            c.extend([RefCastNonNull(wasm_encoder::HeapType::I31), I31GetU]);
+        }
+        c.push(LocalSet(slot));
+    }
+    Ok(())
+}
+
+fn value(v: &Value, objects: u32, out: &mut Code, depth: u32) -> u32 {
+    match v {
+        Value::Slot(i) => {
+            out.extend([LocalGet(7), cast(objects), I32Const(*i), ArrayGet(objects)]);
+            depth
+        }
+        Value::Bean(bean) => {
+            let max = construct(bean, objects, out, depth);
+            out.push(LocalGet(depth));
+            max
+        }
+    }
+}
+fn construct(obj: &Object, objects: u32, c: &mut Code, slot: u32) -> u32 {
+    let mut max = slot + 1;
+    c.push(NULL);
+    for arg in &obj.args {
+        max = max.max(value(arg, objects, c, slot + 1));
+    }
+    c.extend([
+        ArrayNewFixed {
+            array_type_index: objects,
+            array_size: obj.args.len() as u32,
+        },
+        Call(obj.constructor.expect("injected constructor")),
+        LocalSet(slot),
+    ]);
+    for (adapter, is_field, input) in &obj.members {
+        c.push(LocalGet(slot));
+        max = max.max(value(input, objects, c, slot + 1));
+        if !is_field {
+            c.push(ArrayNewFixed {
+                array_type_index: objects,
+                array_size: 1,
+            });
+        }
+        c.push(Call(*adapter));
+        if !is_field {
+            c.push(Drop);
+        }
+    }
+    max
+}
+pub(super) fn instantiate<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<u32> {
+    let objects = l.classes.load("[Ljava/lang/Object;")?;
+    let mut max = 29;
+    // Many routes use the same receiver and bean layout. Emit each once,
+    // in first-use order, and dispatch by the registration ID in one jump.
+    let routes = routes(l)?;
+    let mut layouts = indexmap::IndexSet::new();
+    let mut labels = vec![None];
+    for route in routes.iter() {
+        labels.push(
+            route
+                .layout
+                .as_ref()
+                .map(|layout| layouts.insert_full(layout).0 as u32),
+        );
+    }
+    let count = layouts.len() as u32;
+    if count == 0 {
+        return Ok(0);
+    }
+    let labels: Vec<_> = labels
+        .into_iter()
+        .map(|label| label.unwrap_or(count))
+        .collect();
+    for _ in 0..=count {
+        c.push(Block(E));
+    }
+    c.extend([LocalGet(28), BrTable(labels.into(), count)]);
+    for (index, layout) in layouts.into_iter().enumerate() {
+        c.push(End);
+        if let Some(receiver) = &layout.receiver {
+            max = max.max(construct(receiver, objects, c, 29));
+            c.extend([LocalGet(29), LocalSet(4)]);
+        }
+        for (pos, bean) in &layout.beans {
+            max = max.max(construct(bean, objects, c, 29));
+            c.extend([
+                LocalGet(7),
+                cast(objects),
+                I32Const(*pos),
+                LocalGet(29),
+                ArraySet(objects),
+            ]);
+        }
+        if !layout.sites.is_empty() {
+            c.extend([
+                I32Const(layout.count),
+                ArrayNewDefault(objects),
+                LocalTee(29),
+                cast(objects),
+                I32Const(0),
+                LocalGet(7),
+                cast(objects),
+                I32Const(0),
+                I32Const(layout.count),
+                ArrayCopy {
+                    array_type_index_src: objects,
+                    array_type_index_dst: objects,
+                },
+                LocalGet(29),
+                LocalSet(7),
+            ]);
+        }
+        if index + 1 < count as usize {
+            c.push(Br(count - index as u32 - 1));
+        }
+    }
+    c.push(End);
+    Ok(max - 29)
+}

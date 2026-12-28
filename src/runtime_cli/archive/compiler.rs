@@ -48,7 +48,7 @@ pub(super) fn link<T: 'static>(
         Import::JavaCompilerOption.name(),
         |mut caller: Caller<'_, T>, option: GuestArray, release: i32| {
             let option = String::from_utf16_lossy(&units(&mut caller, &option)?);
-            let count = if matches!(option.as_str(), "-proc:none" | "-parameters") {
+            let count = if matches!(option.as_str(), "-proc:none" | "-parameters" | "-implicit:none" | "-implicit:class" | "-nowarn" | "-Werror" | "-Xlint:none") {
                 0
             } else if matches!(option.as_str(), "-source" | "-target") {
                 1
@@ -89,7 +89,7 @@ pub(super) fn link<T: 'static>(
                 })
                 .collect::<Result<std::result::Result<Vec<_>, _>>>()?;
             let result = match arguments {
-                Ok(arguments) => run(runtime(caller.data_mut()), release, &arguments),
+                Ok(arguments) => run(runtime(caller.data_mut()), release, &arguments, false),
                 Err(_) => Err(Failure::usage("invalid Unicode in compiler arguments")),
             };
             match result {
@@ -492,6 +492,10 @@ struct Arguments<'a> {
     options: emit::Options,
     destination: Option<&'a str>,
     class_path: Option<&'a str>,
+    source_path: Option<&'a str>,
+    implicit_classes: Option<bool>,
+    quiet: bool,
+    warnings_as_errors: bool,
     module_path: Option<&'a str>,
     module_roots: Vec<&'a str>,
     module_sources: Vec<&'a str>,
@@ -527,6 +531,10 @@ impl<'a> Arguments<'a> {
             },
             destination: None,
             class_path: None,
+            source_path: None,
+            implicit_classes: None,
+            quiet: false,
+            warnings_as_errors: false,
             module_path: None,
             module_roots: Vec::new(),
             module_sources: Vec::new(),
@@ -565,6 +573,9 @@ impl<'a> Arguments<'a> {
                         return Err(Failure::usage("missing module name"));
                     }
                     arguments.selected_modules = modules.split(',').collect();
+                }
+                "-sourcepath" | "--source-path" if command => {
+                    arguments.source_path = Some(value()?);
                 }
                 "--module-source-path" if command && release >= JavaVersion::Java11 => {
                     arguments.module_sources.push(value()?);
@@ -615,6 +626,11 @@ impl<'a> Arguments<'a> {
                     arguments.platform = arguments.target;
                 }
                 "-proc:none" => {}
+                "-implicit:none" => arguments.implicit_classes = Some(false),
+                "-implicit:class" => arguments.implicit_classes = Some(true),
+                "-nowarn" => arguments.quiet = true,
+                "-Xlint:none" => {}
+                "-Werror" => arguments.warnings_as_errors = true,
                 "-parameters" => arguments.options.parameter_names = true,
                 _ if command && arg.ends_with(".java") && !arg.starts_with('-') => {
                     arguments.sources.push(arg)
@@ -638,7 +654,14 @@ impl<'a> Arguments<'a> {
                 "module options require a modular Java release",
             ));
         }
+        if arguments.source_path.is_some() && !arguments.module_sources.is_empty() {
+            return Err(Failure::usage("cannot specify both --source-path and --module-source-path"));
+        }
         Ok(arguments)
+    }
+
+    fn source_roots(&self) -> impl Iterator<Item = &str> {
+        self.source_path.into_iter().flat_map(|s| s.split(':')).filter(|s| !s.is_empty())
     }
 }
 
@@ -657,8 +680,8 @@ fn tool_runtime() -> anyhow::Result<Runtime> {
 }
 
 #[cfg(feature = "compiler")]
-pub(crate) fn compile_sources(args: &[String]) -> anyhow::Result<()> {
-    run(&tool_runtime()?, JavaVersion::Java25, args)
+pub(crate) fn compile_sources(args: &[String], processed: bool) -> anyhow::Result<()> {
+    run(&tool_runtime()?, JavaVersion::Java25, args, processed)
         .map_err(|e| anyhow::anyhow!("{}", e.message))
 }
 
@@ -702,6 +725,7 @@ fn run(
     runtime: &Runtime,
     release: JavaVersion,
     args: &[String],
+    processed: bool,
 ) -> std::result::Result<(), Failure> {
     // Parse generated units in the same Wasm instance without loading or
     // running processors inside the compiler. The ordinary WASI grants apply.
@@ -725,7 +749,7 @@ fn run(
     if paths.is_empty() && !arguments.selected_modules.is_empty() {
         return Ok(());
     }
-    let paths: Vec<_> = paths.iter().map(String::as_str).collect();
+    let mut paths: Vec<_> = paths.iter().map(String::as_str).collect();
     let sources = paths
         .iter()
         .map(|&path| {
@@ -749,6 +773,11 @@ fn run(
         .collect();
     let batch = implicit::compile(runtime, &arguments, &mut class_path, &files, &source_modules,
         &roots, arguments.destination).map_err(|error| Failure::compilation(format!("{error:#}")))?;
+    // Only files actually requested during attribution count. Merely
+    // indexing a source path or entering a generated root does not count.
+    let warn_implicit = processed && !arguments.quiet
+        && arguments.implicit_classes.is_none() && !batch.paths.is_empty();
+    paths.extend(batch.paths.iter().map(String::as_str));
     write_outputs(
         runtime,
         release,
@@ -757,7 +786,15 @@ fn run(
         &batch.modules,
         batch.classes,
     )
-    .map_err(|error| Failure::compilation(format!("{error:#}")))
+    .map_err(|error| Failure::compilation(format!("{error:#}")))?;
+    if warn_implicit {
+        eprintln!("warning: Implicitly compiled files were not subject to annotation processing.");
+        eprintln!("  Use -implicit to specify a policy for implicit compilation.");
+        if arguments.warnings_as_errors {
+            return Err(Failure::compilation("error: warnings found and -Werror specified"));
+        }
+    }
+    Ok(())
 }
 
 struct Locations<'a> {
@@ -912,12 +949,20 @@ fn load_class_path(
             continue;
         }
         let files = match compiler_file_type(runtime, path, release) {
-            Ok(DescriptorType::Directory) => read_class_directory(runtime, path, release)
-                .map_err(|error| anyhow::anyhow!("cannot read {path}: {error:?}"))?,
+            Ok(DescriptorType::Directory) => {
+                if let Some(model) = &mut processing {
+                    model.input(&format!("patch/{name}"), path, &[]);
+                }
+                read_class_directory(runtime, path, release)
+                    .map_err(|error| anyhow::anyhow!("cannot read {path}: {error:?}"))?
+            }
             Ok(DescriptorType::RegularFile) => {
                 let bytes = read_bytes(runtime, &path.encode_utf16().collect::<Vec<_>>(), release)
                     .map_err(|error| anyhow::anyhow!("cannot read {path}: {error:?}"))?;
                 let mut archive = BinaryArchive::open_class_path(Cursor::new(bytes), arguments.target)?;
+                if let Some(model) = &mut processing {
+                    model.input(&format!("patch/{name}"), path, &archive.units()[0].entries);
+                }
                 let mut files = Vec::new();
                 for index in 0..archive.units()[0].entries.len() {
                     let entry = &archive.units()[0].entries[index].name;

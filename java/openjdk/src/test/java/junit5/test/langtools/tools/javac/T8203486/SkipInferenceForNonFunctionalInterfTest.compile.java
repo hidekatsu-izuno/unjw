@@ -1,0 +1,10 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/T8203486/SkipInferenceForNonFunctionalInterfTest.java
+class Compile66dbacc64c52Test extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/T8203486");
+        fixture("SkipInferenceForNonFunctionalInterfTest.java",
+                "/*\n * Copyright (c) 2018, Oracle and/or its affiliates. All rights reserved.\n * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.\n *\n * This code is free software; you can redistribute it and/or modify it\n * under the terms of the GNU General Public License version 2 only, as\n * published by the Free Software Foundation.\n *\n * This code is distributed in the hope that it will be useful, but WITHOUT\n * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or\n * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License\n * version 2 for more details (a copy is included in the LICENSE file that\n * accompanied this code).\n *\n * You should have received a copy of the GNU General Public License version\n * 2 along with this work; if not, write to the Free Software Foundation,\n * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.\n *\n * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA\n * or visit www.oracle.com if you need additional information or have any\n * questions.\n */\n\n\n\n\n\n\n\n\nclass SkipInferenceForNonFunctionalInterfTest {\n    class U1 {}\n    class U2 {}\n    class U3 {}\n\n    interface SAM<P1 extends U1, P2 extends U2, P3 extends U3> {\n        P3 m(P1 p1, P2 p2);\n    }\n\n    interface I<T> {}\n\n    class Tester {\n        Object method(SAM<U1, U2, U3> sam) {\n            return null;\n        }\n\n        Object run() {\n            return method((SAM<U1, U2, U3> & I<?>) (U1 u1, U2 u2) -> { return new U3(); });\n        }\n    }\n}\n");
+        checkCompile(false, null, "SkipInferenceForNonFunctionalInterfTest.java");
+    }
+}

@@ -24,7 +24,8 @@ pub(super) fn write(file: &Path, manifest: &str, args: &[String], roots: &[&Path
     }
     for root in roots {
         if root.is_dir() {
-            add(&mut jar, root, root, options)?;
+            let root = root.canonicalize()?;
+            add(&mut jar, &root, &root, options, &file.canonicalize()?)?;
         }
     }
     jar.finish()?;
@@ -36,14 +37,19 @@ fn add(
     root: &Path,
     dir: &Path,
     options: SimpleFileOptions,
+    destination: &Path,
 ) -> Result<()> {
     let mut entries = fs::read_dir(dir)?.collect::<std::io::Result<Vec<_>>>()?;
     entries.sort_by_key(|e| e.file_name());
     for entry in entries {
         let path = entry.path();
         let kind = entry.file_type()?;
+        // An explicit source path can contain the build directory.
+        if path == destination {
+            continue;
+        }
         if kind.is_dir() {
-            add(jar, root, &path, options)?;
+            add(jar, root, &path, options, destination)?;
         } else if kind.is_file() {
             let name = text(path.strip_prefix(root)?)?.replace(std::path::MAIN_SEPARATOR, "/");
             jar.start_file(&name, options)

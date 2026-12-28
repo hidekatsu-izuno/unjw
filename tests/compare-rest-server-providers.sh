@@ -8,12 +8,12 @@ api=${UNJW_REST_API:-$repo/jakarta/ws/rs/jakarta.ws.rs-api/4.0.0/jakarta.ws.rs-a
 probe=RestServerProvidersProbe
 params=tests/fixtures/RestParameterResource.java
 if [[ ${1:-} == --war ]]; then
-    javac --release 17 -cp "$api" -d "$work/app/WEB-INF/classes" tests/rest/Api.java "$params"
+    javac --release 17 -cp "$api" -d "$work/app/WEB-INF/classes" tests/rest/Api.java "$params" tests/fixtures/RestInjectionResource.java
     jar cf "$work/app.war" -C "$work/app" .
     target/debug/unjw wasm --java-version 25 "$work/app.war" -o "$work/app.wasm"
     app=$work/app.wasm
 else
-    javac --release 17 -cp "$api" -d "$work/classes" "tests/fixtures/$probe.java" "$params"
+    javac --release 17 -cp "$api" -d "$work/classes" "tests/fixtures/$probe.java" "$params" tests/fixtures/RestInjectionResource.java
     jar cfe "$work/app.jar" "$probe" -C "$work/classes" .
     app=$work/app.jar
 fi
@@ -36,7 +36,7 @@ try:
         raise AssertionError(os.pread(log.fileno(),log.tell(),0)[-2000:])
     def request(path, status, expected, writer=None, media=None, body=None, content="application/example", accept="*/*", cookie="guest"):
         c=http.client.HTTPConnection("127.0.0.1",port,timeout=15)
-        c.request("GET" if body is None else "POST","/api/messages"+path,body=body,
+        c.request("GET" if body is None else "POST",("/api" if path.startswith("/injection/") else "/api/messages")+path,body=body,
                   headers={"Accept":accept,"Content-Type":content,"X-Input":"received","Cookie":"other=2; tag="+cookie})
         r=c.getresponse()
         data=r.read()
@@ -60,9 +60,27 @@ try:
     request("/primitive?n=8",200,b"n=9")
     request("/many?n=2&n=3&n=2",200,b"[3, 4, 3]")
     request("/many",200,b"[4]")
+    form="application/x-www-form-urlencoded"
+    request("/fields?n=99&tag=ignored",200,b"converted-a+b:[2, 3, 2]:first value:7",
+            body=b"tag=a%2Bb&n=1&s=first+value&n=2&s=second&count=7&n=1",content=form)
+    request("/fields",200,b"converted-none:[5]:null:0",body=b"",content=form)
+    request("/fields",200,"converted-café:[5]:null:0".encode(),body=b"tag=caf%E9",content=form+";charset=ISO-8859-1")
+    request("/fields",400,b"",body=b"n=no",content=form)
+    request("/fields",400,b"",body=b"tag=bad",content=form)
+    request("/fields",400,b"",body=b"tag=%ZZ",content=form)
+    request("/fields",409,b"conflict",body=b"tag=conflict",content=form)
+    request("/fields",415,b"",body=b"tag=bad",content="text/plain")
     request("/plain/label?n=7",200,b"label:7")
+    request("/injection/a?n=1&n=2",200,b"converted-a:converted-other:converted-received:[2, 3]:converted-guest")
+    request("/injection/copy/c?tag=next&n=5",200,b"converted-c:converted-next:converted-received:[6]:converted-custom",cookie="custom")
+    request("/injection/nested/b?tag=ok",200,b"converted-b:converted-ok:converted-received:[]:converted-guest:converted-ok")
+    request("/injection/bad",404,b"")
+    request("/injection/ok?tag=bad",404,b"")
+    request("/injection/ok?n=bad",404,b"")
+    request("/injection/ok",400,b"",cookie="bad")
+    request("/injection/conflict",409,b"conflict")
     if war:
-        print("PASS WAR converters, defaults, precedence and fallback")
+        print("PASS WAR converters, constructor, inherited field, setter, nested bean and defaults")
         sys.exit(0)
     request("",200,b"singledirect","single1","application/example")
     request("/response",201,b"singleresponse","single2","application/example")
@@ -89,6 +107,9 @@ try:
     request("/stop",200,b"stopped")
     assert p.wait(timeout=15)==0
     print("PASS registered readers and writers, media selection, state, header changes and failure")
+except Exception:
+    print(os.pread(log.fileno(),log.tell(),0)[-4096:].decode(errors="replace"),file=sys.stderr)
+    raise
 finally:
     if p.poll() is None:
         p.kill()

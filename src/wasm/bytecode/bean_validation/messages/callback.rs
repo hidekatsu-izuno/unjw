@@ -140,23 +140,12 @@ pub(in crate::wasm::bytecode::bean_validation) fn delegate<R: Read + Seek>(
         for (pos, (a, types)) in registry.annotations().enumerate() {
             let id = if method { !(pos as i32) } else { pos as i32 };
             let params = if registry.contains(&a.descriptor) {
-                custom::parameters(a).collect::<Vec<_>>()
+                custom::parameters(a, l.classes.target_release()).collect::<Vec<_>>()
             } else {
                 rules::message_attributes(a)
             };
             for (key, value) in params {
-                use crate::java::classfile::AnnotationValue as A;
-                let kind = match a.elements.get(key) {
-                    Some(A::Integer(_)) => Some(Primitive::Int),
-                    Some(A::Boolean(_)) => Some(Primitive::Boolean),
-                    Some(A::Long(_)) => Some(Primitive::Long),
-                    None if !registry.contains(&a.descriptor) => match key {
-                        "min" | "max" => Some(Primitive::Int),
-                        "inclusive" => Some(Primitive::Boolean),
-                        _ => None,
-                    },
-                    _ => None,
-                };
+                let kind = Attribute::read(a, key, &value);
                 attributes
                     .entry((key.to_owned(), value, kind))
                     .or_insert_with(Vec::new)
@@ -165,7 +154,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn delegate<R: Read + Seek>(
             c.extend([W::LocalGet(4), W::I32Const(id), W::I32Eq, W::If(EMPTY)]);
             for (n, ty) in types.iter().enumerate() {
                 let plan = if registry.contains(&a.descriptor) {
-                    custom::message(a, &bundles, ty)
+                    custom::message(a, &bundles, ty, l.classes.target_release())
                 } else {
                     Some(rules::message(a, ty, &bundles))
                 };

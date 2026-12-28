@@ -1,6 +1,7 @@
 import jakarta.annotation.Priority;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.BeanParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
@@ -21,6 +22,13 @@ public class RestServerProbe extends Application {
     @Path("count")
     public static class Counter {
         int n;
+        public static class Input {
+            @QueryParam("value") @DefaultValue("4") public int value;
+        }
+        @GET @Path("argument")
+        public String argument(@BeanParam Input input) {
+            return n + ":" + (++input.value);
+        }
         @GET public String next() { return "counter-" + (++n); }
     }
     public static class Parent {

@@ -77,7 +77,9 @@ pub(in crate::wasm::bytecode::bean_validation::messages) fn number(
                 f64::from(f32::from_bits(*bits)).to_bits(),
             )),
             Some(A::Double(bits)) => Some(NumberExpr::Double(*bits)),
-            Some(A::Integer(n)) => Some(NumberExpr::Constant((*n).into())),
+            Some(A::Integer(n) | A::Narrow(b'B' | b'S', n)) => {
+                Some(NumberExpr::Constant((*n).into()))
+            }
             None if matches!(text, "min" | "max" | "integer" | "fraction") => {
                 Some(NumberExpr::Constant(value.parse().ok()?))
             }

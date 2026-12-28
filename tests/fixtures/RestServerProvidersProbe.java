@@ -42,7 +42,7 @@ public class RestServerProvidersProbe extends Application {
     public static class Other extends Writer {
         public Other() { super("other"); }
     }
-    public Set<Class<?>> getClasses() { return Set.of(Resource.class,Other.class,RestParameterResource.class); }
+    public Set<Class<?>> getClasses() { return Set.of(Resource.class,Other.class,RestParameterResource.class,RestInjectionResource.class); }
     public Set<Object> getSingletons() { return Set.of(new Writer("single"), new RestParameterResource.Converters()); }
 
     @Path("messages")

@@ -56,6 +56,9 @@ for java in "$@"; do
     runtime="$work/wasm-$version"
     mkdir -p "$ref" "$runtime"
     reference_args=()
+    if [[ $probe == ImagePngComponentsProbe ]]; then
+        reference_args+=(srgb-reference)
+    fi
     if [[ $probe == ImagePngTextProbe && $version == 21 ]]; then
         # OpenJDK 21.0.2 predates the 256 KiB limit used in all unjw releases.
         reference_args+=(limit-reference)

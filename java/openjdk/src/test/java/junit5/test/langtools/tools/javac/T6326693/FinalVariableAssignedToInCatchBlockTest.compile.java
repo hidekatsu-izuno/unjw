@@ -1,0 +1,12 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/T6326693/FinalVariableAssignedToInCatchBlockTest.java
+class Compilea9fe87c7e00aTest extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/T6326693");
+        fixture("FinalVariableAssignedToInCatchBlockTest.out",
+                "FinalVariableAssignedToInCatchBlockTest.java:29:13: compiler.err.var.might.already.be.assigned: i\nFinalVariableAssignedToInCatchBlockTest.java:69:9: compiler.err.var.might.already.be.assigned: i\n2 errors\n");
+        fixture("FinalVariableAssignedToInCatchBlockTest.java",
+                "\n\n\n\n\n\n\nimport java.io.IOException;\n\npublic class FinalVariableAssignedToInCatchBlockTest {\n    public void m1(int o)\n    {\n        final int i;\n        try {\n            if (o == 1) {\n                throw new IOException();\n            } else if (o == 2) {\n                throw new InterruptedException();\n            } else {\n                throw new Exception();\n            }\n        } catch (IOException e) {\n            i = 1;\n        } catch (InterruptedException ie) {\n            i = 2;\n        } catch (Exception e) {\n            i = 3;\n        } finally {\n            i = 4;\n        }\n    }\n\n    public void m2(int o)\n    {\n        final int i;\n        try {\n            if (o == 1) {\n                throw new IOException();\n            } else if (o == 2) {\n                throw new InterruptedException();\n            } else {\n                throw new Exception();\n            }\n        } catch (IOException e) {\n            i = 1;\n        } catch (InterruptedException ie) {\n            i = 2;\n        } catch (Exception e) {\n            i = 3;\n        }\n    }\n\n    public void m3(int o) throws Exception\n    {\n        final int i;\n        try {\n            if (o == 1) {\n                throw new IOException();\n            } else if (o == 2) {\n                throw new InterruptedException();\n            } else {\n                throw new Exception();\n            }\n        } catch (IOException e) {\n            i = 1;\n        } catch (InterruptedException ie) {\n            i = 2;\n        }\n        i = 3;\n    }\n}\n");
+        checkCompile(true, "FinalVariableAssignedToInCatchBlockTest.out", "-XDrawDiagnostics", "FinalVariableAssignedToInCatchBlockTest.java");
+    }
+}

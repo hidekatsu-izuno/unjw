@@ -364,7 +364,9 @@ impl Registry {
         ]);
         let (template, message) = if a.descriptor.starts_with(index::PREFIX) {
             rules::message(a, declared_type, &self.messages)
-        } else if let Some(pair) = message(a, &self.messages, declared_type) {
+        } else if let Some(pair) =
+            message(a, &self.messages, declared_type, l.classes.target_release())
+        {
             pair
         } else {
             throw(B(DefinitionException), l, c);
@@ -433,7 +435,7 @@ impl Registry {
             c,
             |l, c| {
                 self.messages.interpolate(TEMPLATE, l, c)?;
-                for (token, replacement) in parameters(a) {
+                for (token, replacement) in parameters(a, l.classes.target_release()) {
                     c.extend([
                         W::Call(concat::word(&format!("{{{token}}}"), l)),
                         W::Call(concat::word(&replacement, l)),
@@ -618,26 +620,39 @@ pub(super) fn message(
     a: &RuntimeAnnotation,
     bundle: &messages::Messages,
     ty: &str,
+    release: u16,
 ) -> Option<(String, messages::Text)> {
     let A::String(units) = a.elements.get("message")? else {
         return None;
     };
     let template = String::from_utf16_lossy(units);
-    let attributes: Vec<_> = parameters(a).collect();
+    let attributes: Vec<_> = parameters(a, release).collect();
     let message = bundle.resolve(&template, |message| {
         messages::Template::compile(&message, &attributes, ty, a)
     });
     Some((template, message))
 }
 
-pub(super) fn parameters(a: &RuntimeAnnotation) -> impl Iterator<Item = (&str, String)> + '_ {
-    a.elements.iter().filter_map(|(name, value)| {
+pub(super) fn parameters(
+    a: &RuntimeAnnotation,
+    release: u16,
+) -> impl Iterator<Item = (&str, String)> + '_ {
+    a.elements.iter().filter_map(move |(name, value)| {
         if name == "message" {
             return None;
         }
         let replacement = match value {
             A::String(s) => String::from_utf16_lossy(s),
-            A::Integer(n) => n.to_string(),
+            A::Narrow(b'C', n) => String::from_utf16_lossy(&[*n as u16]),
+            A::Narrow(_, n) | A::Integer(n) => n.to_string(),
+            A::Float(bits) => crate::wasm::archive_runtime::floating_text_for_release(
+                i64::from(*bits),
+                false,
+                release,
+            ),
+            A::Double(bits) => {
+                crate::wasm::archive_runtime::floating_text_for_release(*bits as i64, true, release)
+            }
             A::Long(n) => n.to_string(),
             A::Boolean(b) => b.to_string(),
             A::Enum { name, .. } => name.clone(),

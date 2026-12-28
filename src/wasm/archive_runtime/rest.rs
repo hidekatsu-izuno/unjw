@@ -3,6 +3,53 @@ use super::valid_url_pattern as valid_pattern;
 use anyhow::{Context, Result, ensure};
 use std::collections::BTreeMap;
 
+use crate::java::classfile::{ClassFile, Method, PUBLIC, RuntimeAnnotation, SYNTHETIC};
+
+pub(crate) fn injectable(annotations: &[RuntimeAnnotation]) -> bool {
+    annotations.iter().any(|a| {
+        matches!(
+            a.descriptor.as_str(),
+            "Ljakarta/ws/rs/QueryParam;"
+                | "Ljakarta/ws/rs/HeaderParam;"
+                | "Ljakarta/ws/rs/FormParam;"
+                | "Ljakarta/ws/rs/PathParam;"
+                | "Ljakarta/ws/rs/CookieParam;"
+                | "Ljakarta/ws/rs/MatrixParam;"
+                | "Ljakarta/ws/rs/BeanParam;"
+                | "Ljakarta/ws/rs/core/Context;"
+        )
+    })
+}
+
+pub(crate) fn constructor(
+    bean: &ClassFile,
+) -> Result<(&Method, Vec<&str>, Vec<Vec<RuntimeAnnotation>>)> {
+    let owner = &bean.name;
+    // Choose the longest public constructor whose parameters all have
+    // injection sources. Retain classfile order for equal arity.
+    let mut selected = None;
+    let mut arity = 0;
+    for ctor in &bean.methods {
+        if ctor.name != "<init>" || ctor.access & (PUBLIC | SYNTHETIC) != PUBLIC {
+            continue;
+        }
+        let (types, _) = crate::wasm::dynamic_class::method_signature(&ctor.descriptor)
+            .context("invalid REST constructor descriptor")?;
+        if selected.is_some() && types.len() <= arity {
+            continue;
+        }
+        let attrs = bean
+            .runtime_parameter_annotations(&ctor.name, &ctor.descriptor)?
+            .unwrap_or_default();
+        if attrs.len() == types.len() && attrs.iter().all(|a| injectable(a)) {
+            arity = types.len();
+            selected = Some((ctor, types, attrs));
+        }
+    }
+    let (ctor, types, attrs) =
+        selected.with_context(|| format!("no injectable public REST constructor for {owner}"))?;
+    Ok((ctor, types, attrs))
+}
 #[derive(Clone, Copy)]
 pub enum Capture {
     Segment(i32),

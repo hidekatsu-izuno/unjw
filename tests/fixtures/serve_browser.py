@@ -383,17 +383,20 @@ def styles(ws, frames):
 
 def transfer(ws, frames):
     drag = [row.split("\t") for row in frames if row.startswith("drag\t")]
-    source = next(int(row[1]) for row in drag if row[2] == "1")
-    target = next(int(row[1]) for row in drag if row[3] == "1")
+    source = next(int(row[1]) for row in drag if row[2] == "3")
+    target = next(int(row[1]) for row in drag if row[3] == "3")
 
-    def event(phase, external=None):
-        payload = "".join(map(chr, [phase, 12, 10, int(phase != 6), int(external is None)]))
+    def event(phase, external=None, action=1):
+        payload = "".join(map(chr, [phase, 12, 10, 0 if phase == 6 else action, int(external is None)]))
         ws.send(json.dumps([source if phase in (1, 6) else target, 16, payload + (external or "")]))
         return node(render(ws), "label")[-1]
 
     event(1)
     event(2)
     assert event(5) == "Local Drag me"
+    event(1, action=2)
+    event(2, action=2)
+    assert event(5, action=2) == "Local Drag me"
     event(1)
     assert event(6) == "Cancelled"
     assert event(5, "外部😀") == "External 外部😀"

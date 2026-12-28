@@ -181,8 +181,7 @@ impl Resolver {
             ensure!(
                 !dep.version.is_empty()
                     && dep.scope == Scope::Compile
-                    && dep.exclusions.is_empty()
-                    && dep.processors.is_empty(),
+                    && dep.exclusions.is_empty(),
                 "invalid dependencyManagement entry for {key}"
             );
             match dep.kind.as_deref().unwrap_or("jar") {

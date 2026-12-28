@@ -1,0 +1,12 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/generics/6969184/T6969184.java
+class Compilef3d304d0254fTest extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/generics/6969184");
+        fixture("T6969184.out",
+                "T6969184.java:13:30: compiler.err.cant.resolve.location: kindname.class, NonExistentClass, , , (compiler.misc.location: kindname.class, T6969184.C1<X>, null)\nT6969184.java:14:28: compiler.err.cant.resolve.location: kindname.class, NonExistentClass, , , (compiler.misc.location: kindname.class, T6969184.C1<X>, null)\nT6969184.java:18:31: compiler.err.cant.resolve.location: kindname.class, NonExistentBound, , , (compiler.misc.location: kindname.class, T6969184, null)\nT6969184.java:19:30: compiler.err.cant.resolve.location: kindname.class, NonExistentClass, , , (compiler.misc.location: kindname.class, T6969184.C2<X>, null)\nT6969184.java:20:28: compiler.err.cant.resolve.location: kindname.class, NonExistentClass, , , (compiler.misc.location: kindname.class, T6969184.C2<X>, null)\nT6969184.java:24:31: compiler.err.cant.resolve.location: kindname.class, NonExistentBound1, , , (compiler.misc.location: kindname.class, T6969184, null)\nT6969184.java:24:51: compiler.err.cant.resolve.location: kindname.class, NonExistentBound2, , , (compiler.misc.location: kindname.class, T6969184, null)\nT6969184.java:25:30: compiler.err.cant.resolve.location: kindname.class, NonExistentClass, , , (compiler.misc.location: kindname.class, T6969184.C3<X>, null)\nT6969184.java:26:28: compiler.err.cant.resolve.location: kindname.class, NonExistentClass, , , (compiler.misc.location: kindname.class, T6969184.C3<X>, null)\n9 errors\n");
+        fixture("T6969184.java",
+                "\n\n\n\n\n\n\n\n\n\nclass T6969184 {\n    static class C1<X> {\n        void m1(C1<? extends NonExistentClass> n) {}\n        void m2(C1<? super NonExistentClass> n) {}\n        void m3(C1<?> n) {}\n    }\n\n    static class C2<X extends NonExistentBound> {\n        void m1(C2<? extends NonExistentClass> n) {}\n        void m2(C2<? super NonExistentClass> n) {}\n        void m3(C2<?> n) {}\n    }\n\n    static class C3<X extends NonExistentBound1 & NonExistentBound2> {\n        void m1(C3<? extends NonExistentClass> n) {}\n        void m2(C3<? super NonExistentClass> n) {}\n        void m3(C3<?> n) {}\n    }\n}\n");
+        checkCompile(true, "T6969184.out", "-XDrawDiagnostics", "T6969184.java");
+    }
+}

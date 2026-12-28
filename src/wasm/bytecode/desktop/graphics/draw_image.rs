@@ -234,26 +234,27 @@ fn renderable<R: Read + Seek>(
         collections::constructor(class, Builtin::Renderable(Render::Context), MATRIX, l)?;
     // Ask the producer for device-space pixels, then cancel the graphics
     // transform when drawing those pixels. A singular transform has no inverse.
+    // RenderContext maps image -> user -> device, including when the
+    // graphics transform is singular. Never mutate the caller's transform.
     transform::copy(class, false, l, c);
     c.extend([
-        LocalTee(3),
+        LocalSet(3),
+        LocalGet(2),
+        Call(virtual_call(TX, "clone", "()Ljava/lang/Object;", l)?),
+        LocalTee(4),
+        LocalGet(3),
+        Call(virtual_call(TX, "preConcatenate", MATRIX, l)?),
+        LocalGet(3),
         Call(virtual_call(TX, "getDeterminant", "()D", l)?),
         F64Abs,
         F64Const(f64::MIN_POSITIVE.into()),
         F64Lt,
         If(BlockType::Empty),
-        LocalGet(3),
-        LocalSet(4),
     ]);
     affine::identity(l, c);
     c.extend([
         LocalSet(3),
         Else,
-        LocalGet(2),
-        Call(virtual_call(TX, "clone", "()Ljava/lang/Object;", l)?),
-        LocalTee(4),
-        LocalGet(3),
-        Call(virtual_call(TX, "concatenate", MATRIX, l)?),
         LocalGet(3),
         Call(virtual_call(TX, "createInverse", GET_MATRIX, l)?),
         LocalSet(3),

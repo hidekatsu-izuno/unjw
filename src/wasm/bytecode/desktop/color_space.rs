@@ -17,9 +17,9 @@ pub(in crate::wasm::bytecode) const SPACE: Builtin = Builtin::Desktop(ColorSpace
 pub(super) const LOOKUP: &str = "(I)Ljava/awt/color/ColorSpace;";
 pub(super) const SRGB: i32 = 1000;
 const XYZ: i32 = 1001;
-const PHOTO_YCC: i32 = 1002;
+pub(super) const PHOTO_YCC: i32 = 1002;
 pub(super) const GRAY: i32 = 1003;
-const LINEAR_RGB: i32 = 1004;
+pub(super) const LINEAR_RGB: i32 = 1004;
 // ID zero denotes an application-defined color space. Java type and
 // component count remain independent of the built-in profile identifier.
 const ID: u32 = 0;

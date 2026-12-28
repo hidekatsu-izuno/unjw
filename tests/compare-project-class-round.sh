@@ -56,7 +56,8 @@ echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1<
 javac --release 25 -classpath "$base.jar" -processor probe.Check -d reference src/main/java/app/Main.java >expected
 cat >unjw.config.json <<'JSON'
 {"project":{"name":"app"},"compile":["--release","25"],
- "devDependencies":{"probe:tools":{"version":"1","scope":"provided","processors":["probe.Check"]}},
+ "processors":["probe.Check"],
+  "buildDependencies":{"probe:tools":{"version":"1","scope":"provided"}},
  "build":{"repositories":["repo"]}}
 JSON
 PATH="$work/empty" JAVA_HOME="$work/empty" "$cli" jar --offline >actual || { cat actual; exit 1; }

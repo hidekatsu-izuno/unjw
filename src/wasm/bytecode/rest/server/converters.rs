@@ -12,11 +12,12 @@ pub(super) fn enabled<R: Read + Seek>(l: &mut Linker<R>) -> bool {
 }
 
 // The binding plan contains a type and then Path, Query, Header, Default
-// and optionally Form. Only replace the type after a provider accepts it.
+// and optionally Form, Matrix, Cookie and Encoded. Only replace the type after a provider accepts it.
 pub(super) fn prepare<R: Read + Seek>(
     id: u32,
     first: i32,
     width: i32,
+    inject: bool,
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
@@ -33,7 +34,7 @@ pub(super) fn prepare<R: Read + Seek>(
         ]
     };
     c.extend([Block(E), LocalGet(32), RefIsNull, BrIf(0)]);
-    for i in [1, 2, 3, 6, 7].into_iter().filter(|&i| i < width) {
+    for i in [1, 2, 3, 5, 6, 7].into_iter().filter(|&i| i < width) {
         c.extend(offset(i));
         c.extend([ArrayGet(objects), RefIsNull]);
         if i > 1 {
@@ -43,7 +44,20 @@ pub(super) fn prepare<R: Read + Seek>(
     c.push(BrIf(0));
     c.extend(offset(4));
     c.extend([ArrayGet(objects), LocalSet(42)]);
-    select(id, 32, 19, 42, 37, l, c)?;
+    select(
+        id,
+        32,
+        19,
+        42,
+        37,
+        if inject {
+            Site::Element
+        } else {
+            Site::Parameter
+        },
+        l,
+        c,
+    )?;
     c.extend(offset(0));
     c.push(lit("@Converted ", l));
     c.extend(offset(0));
@@ -68,6 +82,14 @@ pub(super) fn prepare<R: Read + Seek>(
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+enum Site {
+    Element,
+    Parameter,
+    Field,
+    Setter,
+}
+
 // Both transports enter with a block for "no matching converter".
 // On success the selected plan occupies scratch + 1.
 fn select<R: Read + Seek>(
@@ -76,29 +98,50 @@ fn select<R: Read + Seek>(
     parameter: u32,
     default: u32,
     scratch: u32,
+    site: Site,
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
     let objects = l.classes.load("[Ljava/lang/Object;")?;
     let [iter, converter, raw, generic, annotations] = std::array::from_fn(|i| scratch + i as u32);
-    field(
-        l.builtin_instance(Builtin::ReflectParameter),
-        crate::wasm::bytecode::reflection::parameters::TYPE,
-        parameter,
-        c,
-    );
+    const FIELD: &str = "java/lang/reflect/Field";
     const LOOKUP: &str = "(Ljava/lang/Class;Ljava/lang/reflect/Type;[Ljava/lang/annotation/Annotation;)Ljakarta/ws/rs/ext/ParamConverter;";
-    c.extend([
-        LocalSet(raw),
-        LocalGet(parameter),
-        v(
-            PARAM,
-            "getParameterizedType",
-            "()Ljava/lang/reflect/Type;",
-            l,
-        )?,
-        LocalSet(generic),
-    ]);
+    let (annotation_source, annotated_type) = if matches!(site, Site::Element) {
+        c.extend([LocalGet(45), LocalSet(raw), LocalGet(46), LocalSet(generic)]);
+        (parameter, injection::ELEMENT)
+    } else {
+        let (owner, getter, annotation_source, annotated_type) = match site {
+            Site::Element => unreachable!(),
+            Site::Field => {
+                c.extend([
+                    LocalGet(parameter),
+                    v(FIELD, "getType", "()Ljava/lang/Class;", l)?,
+                ]);
+                (FIELD, "getGenericType", parameter, FIELD)
+            }
+            Site::Parameter | Site::Setter => {
+                field(
+                    l.builtin_instance(Builtin::ReflectParameter),
+                    crate::wasm::bytecode::reflection::parameters::TYPE,
+                    parameter,
+                    c,
+                );
+                if matches!(site, Site::Setter) {
+                    // Setter annotations are on the method, not its argument.
+                    (PARAM, "getParameterizedType", 0, METHOD)
+                } else {
+                    (PARAM, "getParameterizedType", parameter, PARAM)
+                }
+            }
+        };
+        c.extend([
+            LocalSet(raw),
+            LocalGet(parameter),
+            v(owner, getter, "()Ljava/lang/reflect/Type;", l)?,
+            LocalSet(generic),
+        ]);
+        (annotation_source, annotated_type)
+    };
     // Repeated query/header values use a converter for the element.
     for (i, interface) in ["java/util/List", "java/util/Set", "java/util/SortedSet"]
         .iter()
@@ -145,9 +188,9 @@ fn select<R: Read + Seek>(
         LocalGet(generic),
         LocalSet(raw),
         End,
-        LocalGet(parameter),
+        LocalGet(annotation_source),
         v(
-            PARAM,
+            annotated_type,
             "getAnnotations",
             "()[Ljava/lang/annotation/Annotation;",
             l,
@@ -295,19 +338,32 @@ pub(in crate::wasm::bytecode) fn servlet_converter<R: Read + Seek>(
         )?),
         LocalSet(4),
         LocalGet(0),
-        v(
-            METHOD,
-            "getParameters",
-            "()[Ljava/lang/reflect/Parameter;",
-            l,
-        )?,
-        cast(params),
-        LocalGet(1),
-        ArrayGet(params),
-        LocalSet(5),
-        Block(E),
     ]);
-    select(id, 4, 5, 2, 6, l, c)?;
+    let site = match name {
+        "prepareRestField" => Site::Field,
+        "prepareRestSetter" => Site::Setter,
+        _ => Site::Parameter,
+    };
+    if !matches!(site, Site::Field) {
+        let owner = if name == "prepareRestConstructor" {
+            "java/lang/reflect/Constructor"
+        } else {
+            METHOD
+        };
+        c.extend([
+            v(
+                owner,
+                "getParameters",
+                "()[Ljava/lang/reflect/Parameter;",
+                l,
+            )?,
+            cast(params),
+            LocalGet(1),
+            ArrayGet(params),
+        ]);
+    }
+    c.extend([LocalSet(5), Block(E)]);
+    select(id, 4, 5, 2, 6, site, l, c)?;
     c.extend([LocalGet(7), Return, End, LocalGet(3), If(E)]);
     throw(Builtin::IllegalArgumentException, l, c);
     c.extend([End, NULL]);

@@ -18,7 +18,7 @@ else
     target/debug/unjw wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
     images=(app)
     if [[ ${1:-} == --fallback ]]; then
-        # Force normal public-method resolution for an interface hierarchy.
+        # Verify both prelinked interface defaults and reflective bridge selection.
         cat > "$work/DefaultRoute.java" <<'JAVA'
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
@@ -29,10 +29,17 @@ JAVA
         sed 's/class Resource extends Parent {/class Resource extends Parent implements DefaultRoute {/' \
             tests/fixtures/RestServerProbe.java > "$work/RestServerProbe.java"
         javac --release 17 -cp "$api:$annotations" -d "$work/classes" "$work/DefaultRoute.java" "$work/RestServerProbe.java"
+        jar cfe "$work/default.jar" RestServerProbe -C "$work/classes" .
+        target/debug/unjw wasm --java-version 25 "$work/default.jar" -o "$work/default.wasm"
+        # A class implementation suppresses the annotated interface default.
+        # A covariant return creates a public synthetic bridge in Resource.
+        sed -i '/^public interface DefaultRoute {/a\    @GET @Path("suppressed") default String ping() { return "hidden"; }\n    Object bridge();' "$work/DefaultRoute.java"
+        sed -i '/class Resource extends Parent implements DefaultRoute {/a\        public String bridge() { return "unused"; }' "$work/RestServerProbe.java"
+        javac --release 17 -cp "$api:$annotations" -d "$work/classes" "$work/DefaultRoute.java" "$work/RestServerProbe.java"
         jar cfe "$work/fallback.jar" RestServerProbe -C "$work/classes" .
         target/debug/unjw wasm --java-version 25 "$work/fallback.jar" -o "$work/fallback.wasm"
-        test "$(wc -c < "$work/app.wasm")" -lt "$(wc -c < "$work/fallback.wasm")"
-        images+=(fallback)
+        test "$(wc -c < "$work/default.wasm")" -lt "$(wc -c < "$work/fallback.wasm")"
+        images+=(default fallback)
     fi
 fi
 for image in "${images[@]}"; do
@@ -78,8 +85,9 @@ for mode in ["http","tls"]:
                 assert response.read()==b"abcdefgh"
                 response.close()
             print("PASS standalone concurrent HTTP receive")
-        expected=(200,b"default-method") if sys.argv[2]=="fallback" else (404,b"")
+        expected=(200,b"default-method") if sys.argv[2] in ("default","fallback") else (404,b"")
         assert request("class/interface")[:2]==expected
+        assert request("class/suppressed")[:2]==(404,b"")
         for path,methods in [("class/ping",{"GET","HEAD","OPTIONS"}),
                              ("class/item/41",{"GET","HEAD","OPTIONS"}),
                              ("class/message",{"POST","OPTIONS"})]:
@@ -129,7 +137,9 @@ for mode in ["http","tls"]:
                 ("class/item/special",200,"exact"),("class/item/%E6%97%A5+a",200,"item:日+a"),
                 ("class/item/41?q=a+b%2Bc",200,"42/a b+c/probe"),
                 ("class/item/17",200,"18/default/probe"),
-                ("count",200,"counter-1"),("count",200,"counter-2")]:
+                ("count",200,"counter-1"),("count/argument?value=8",200,"1:9"),
+                ("count/argument",200,"1:5"),("count/argument?value=no",404,""),
+                ("count",200,"counter-2")]:
             code,content,_ = request(path)
             result = code,content.decode()
             assert result==(status,body), (path,result)

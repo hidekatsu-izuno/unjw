@@ -1,0 +1,10 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/T8029179/CompileErrorForValidBooleanExpTest.java
+class Compilefcd981e3ab1bTest extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/T8029179");
+        fixture("CompileErrorForValidBooleanExpTest.java",
+                "/*\n * Copyright (c) 2013, Oracle and/or its affiliates. All rights reserved.\n * DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.\n *\n * This code is free software; you can redistribute it and/or modify it\n * under the terms of the GNU General Public License version 2 only, as\n * published by the Free Software Foundation.\n *\n * This code is distributed in the hope that it will be useful, but WITHOUT\n * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or\n * FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License\n * version 2 for more details (a copy is included in the LICENSE file that\n * accompanied this code).\n *\n * You should have received a copy of the GNU General Public License version\n * 2 along with this work; if not, write to the Free Software Foundation,\n * Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.\n *\n * Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA\n * or visit www.oracle.com if you need additional information or have any\n * questions.\n */\n\n\n\n\n\n\n\n\npublic class CompileErrorForValidBooleanExpTest {\n    static int a, b, c, d;\n\n    static void m() {\n        boolean cond1 = (a < b & c > d);\n        boolean cond2 = (f1() < f2() & c > d);\n        boolean cond3 = (f1() < b & f3() > d);\n        boolean cond4 = (f1() < b & f3() > 1);\n    }\n\n    static int f1() {\n        return 0;\n    }\n\n    static int f2() {\n        return 0;\n    }\n\n    static int f3() {\n        return 0;\n    }\n\n    static int f4() {\n        return 0;\n    }\n}\n");
+        checkCompile(false, null, "CompileErrorForValidBooleanExpTest.java");
+    }
+}

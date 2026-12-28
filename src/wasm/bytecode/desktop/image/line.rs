@@ -114,7 +114,17 @@ pub(super) fn emit<R: Read + Seek>(
     ]);
     straight(pixel, code);
     code.extend([W::Return, W::End]);
-    code.extend([W::LocalGet(stroke::TRANSLUCENT), W::If(BlockType::Empty)]);
+    // A 45-degree line has one exact pixel per step. Quarter-pixel
+    // coverage would add a second row for negative slopes (JDK-8267596).
+    code.extend([
+        W::LocalGet(stroke::TRANSLUCENT),
+        W::LocalGet(DX),
+        W::LocalGet(DY),
+        W::I64Ne,
+        W::I32And,
+        W::LocalTee(stroke::TRANSLUCENT),
+        W::If(BlockType::Empty),
+    ]);
     stroke::metric(code);
     code.push(W::End);
     draw(pixel, code);

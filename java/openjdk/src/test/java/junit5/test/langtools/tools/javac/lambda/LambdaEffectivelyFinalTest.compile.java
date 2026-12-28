@@ -1,0 +1,12 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/lambda/LambdaEffectivelyFinalTest.java
+class Compile6f6a088c5b00Test extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/lambda");
+        fixture("LambdaEffectivelyFinalTest.out",
+                "LambdaEffectivelyFinalTest.java:30:21: compiler.err.var.might.not.have.been.initialized: y\nLambdaEffectivelyFinalTest.java:44:21: compiler.err.cant.ref.non.effectively.final.var: y, (compiler.misc.lambda)\nLambdaEffectivelyFinalTest.java:48:19: compiler.err.cant.ref.non.effectively.final.var: x, (compiler.misc.lambda)\nLambdaEffectivelyFinalTest.java:53:19: compiler.err.cant.ref.non.effectively.final.var: x, (compiler.misc.lambda)\nLambdaEffectivelyFinalTest.java:58:19: compiler.err.cant.ref.non.effectively.final.var: y, (compiler.misc.lambda)\n5 errors\n");
+        fixture("LambdaEffectivelyFinalTest.java",
+                "\n\n\n\n\n\n\nclass LambdaEffectivelyFinalTest {\n\n    interface SAM {\n        int m();\n    }\n\n    void foo(LambdaEffectivelyFinalTest.SAM s) { }\n\n    void m1(int x) {\n        int y = 1;\n        foo(() -> x+y); // Legal: x and y are both effectively final.\n    }\n\n    void m2(int x) {\n        int y;\n        y = 1;\n        foo(() -> x+y); // Legal: x and y are both effectively final.\n    }\n\n    void m3(int x, boolean cond) {\n        int y;\n        if (cond) y = 1;\n        foo(() -> x+y); // Illegal: y is effectively final, but not definitely assigned.\n    }\n\n    void m4(int x, boolean cond) {\n        int y;\n        if (cond) y = 1;\n        else y = 2;\n        foo(() -> x+y); // Legal: x and y are both effectively final.\n    }\n\n    void m5(int x, boolean cond) {\n        int y;\n        if (cond) y = 1;\n        y = 2;\n        foo(() -> x+y); // Illegal: y is not effectively final.t EF\n    }\n\n    void m6(int x) {\n        foo(() -> x+1);\n        x++; // Illegal: x is not effectively final.\n    }\n\n    void m7(int x) {\n        foo(() -> x=1); // Illegal: x in the assignment does not denote a variable (see 6.5.6.1)\n    }\n\n    void m8() {\n        int y;\n        foo(() -> y=1); // Illegal: y in the assignment does not denote a variable (see 6.5.6.1)\n    }\n}\n");
+        checkCompile(true, "LambdaEffectivelyFinalTest.out", "-XDrawDiagnostics", "LambdaEffectivelyFinalTest.java");
+    }
+}

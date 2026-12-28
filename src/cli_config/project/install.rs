@@ -8,17 +8,17 @@ use serde_json::{Value, json};
 use std::{ffi::OsString, fs, io::Write, path::Path, process::ExitCode};
 
 const HELP: &str = "Usage: unjw install [--config FILE] [--offline] [--locked]
-       unjw install [--config FILE] [--offline] [--dev | --peer] groupId:artifactId[:version]
+       unjw install [--config FILE] [--offline] [--dev | --build | --peer] groupId:artifactId[:version]
        unjw tree [--config FILE] [--offline] [--locked]
-       unjw uninstall [--config FILE] [--offline] [--dev | --peer] groupId:artifactId
-       unjw update [--latest] [--config FILE] [--offline] [--dev | --peer] [groupId:artifactId]
-       unjw outdated [--latest] [--config FILE] [--offline] [--dev | --peer] [groupId:artifactId]
+       unjw uninstall [--config FILE] [--offline] [--dev | --build | --peer] groupId:artifactId
+       unjw update [--latest] [--config FILE] [--offline] [--dev | --build | --peer] [groupId:artifactId]
+       unjw outdated [--latest] [--config FILE] [--offline] [--dev | --build | --peer] [groupId:artifactId]
 Use tree to display resolved dependencies without changing project files.
 Use outdated to preview updates without changing project files.
 Update saves versions to the project config and refreshes unjw.lock.
 Use --latest to cross major versions and replace ranges with the latest release.
 Without a package, install resolves project dependencies without compiling.
-Use --dev for devDependencies or --peer for peerDependencies.
+Use --dev for devDependencies, --build for buildDependencies or --peer for peerDependencies.
 Use :latest to track releases or :exclude to exclude a module from all paths.
 Omit the version to use an existing declaration,
 dependencyManagement or the release from Maven repository metadata.";
@@ -46,14 +46,16 @@ pub(crate) fn install(
             locked = true;
         } else if arg == "--latest" && matches!(action, "update" | "outdated") {
             latest = true;
-        } else if arg == "--dev" || arg == "--peer" {
+        } else if arg == "--dev" || arg == "--build" || arg == "--peer" {
             let selected = if arg == "--dev" {
                 "devDependencies"
+            } else if arg == "--build" {
+                "buildDependencies"
             } else {
                 "peerDependencies"
             };
             if section.replace(selected).is_some() {
-                return Err("choose only one of --dev and --peer".into());
+                return Err("choose only one of --dev, --build and --peer".into());
             }
         } else if arg.to_string_lossy().starts_with('-') || package.is_some() {
             return Err(format!(
@@ -136,6 +138,9 @@ fn edit(
             deps.shift_remove(&key).is_some(),
             "{key} is not a direct dependency in {section}"
         );
+        if section == "buildDependencies" && deps.is_empty() {
+            document.shift_remove("processors");
+        }
     } else if let Some(current) = deps.get_mut(&key) {
         let Some(version) = version else {
             return Ok(None);
@@ -218,8 +223,8 @@ fn execute(
     }
 
     let (tests, has_dev) =
-        test_dependencies(cfg.dependencies.clone(), cfg.dev_dependencies.clone());
-    let (app, processors, _) = build_dependencies(cfg.dependencies, cfg.dev_dependencies)?;
+        test_dependencies(cfg.dependencies.clone(), cfg.dev_dependencies, &cfg.build_dependencies);
+    let (app, processors) = build_dependencies(cfg.dependencies, cfg.build_dependencies);
     let mut trees = Vec::new();
     let mut lock = resolver::ProjectLock::read(root, locked)?;
     let has_processors = !processors.0.is_empty();
@@ -313,6 +318,7 @@ fn update_versions(
     for section in [
         "dependencies",
         "devDependencies",
+        "buildDependencies",
         "peerDependencies",
         "dependencyManagement",
     ] {

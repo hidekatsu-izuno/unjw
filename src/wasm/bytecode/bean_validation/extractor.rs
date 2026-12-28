@@ -7,6 +7,10 @@ use super::*;
 use std::cell::RefCell;
 
 pub(super) mod context;
+mod projection;
+mod selection;
+mod unwrapping;
+pub(super) use selection::Choice;
 pub(super) mod providers;
 const RECEIVER: &str = "jakarta/validation/valueextraction/ValueExtractor$ValueReceiver";
 const METHOD: &str =
@@ -52,6 +56,8 @@ pub(super) const FIELDS: &[ValType] = &[
 pub(super) struct Extractors {
     pub(super) providers: Vec<providers::Provider>,
     pub(super) services: usize,
+    subtypes: std::collections::HashMap<String, Vec<(usize, Option<u8>)>>,
+    bindings: std::collections::HashMap<String, Vec<projection::Binding>>,
     callbacks: RefCell<Vec<Code>>,
 }
 
@@ -164,39 +170,40 @@ impl Extractors {
         ty: &str,
         l: &mut Linker<R>,
         c: &mut Code,
-    ) -> Result<Vec<usize>> {
+    ) -> Result<Vec<Option<u8>>> {
         let Some(name) = ty.strip_prefix('L').and_then(|ty| ty.strip_suffix(';')) else {
             return Ok(Vec::new());
         };
-        let candidates: Vec<_> = self
-            .providers
-            .iter()
-            .enumerate()
-            .filter(|(_, p)| p.container == name)
-            .map(|(slot, _)| slot)
-            .collect();
-        if candidates.len() > 1 {
-            let fixed = candidates
-                .iter()
-                .filter(|&&slot| slot < self.services)
-                .count();
-            c.push(W::I32Const(fixed as i32));
-            for &slot in &candidates {
-                if slot >= self.services {
-                    Self::missing(slot, l, c)?;
-                    c.extend([W::I32Eqz, W::I32Add]);
+        let mut arguments = Vec::new();
+        for b in self.bindings.get(name).into_iter().flatten() {
+            if !arguments.contains(&b.argument) {
+                arguments.push(b.argument);
+            }
+        }
+        // Multiple active type parameters make legacy @Valid ambiguous.
+        // Parent and child extractors for one parameter are alternatives.
+        if arguments.len() > 1 {
+            c.push(W::I32Const(0));
+            for &argument in &arguments {
+                c.push(W::I32Const(0));
+                for b in self.bindings[name]
+                    .iter()
+                    .filter(|b| b.argument == argument)
+                {
+                    if b.slot < self.services {
+                        c.extend([W::Drop, W::I32Const(1)]);
+                        break;
+                    }
+                    Self::missing(b.slot, l, c)?;
+                    c.extend([W::I32Eqz, W::I32Or]);
                 }
+                c.push(W::I32Add);
             }
             c.extend([W::I32Const(1), W::I32GtU, W::If(EMPTY)]);
             throw(B(DeclarationException), l, c);
             c.push(W::End);
         }
-        Ok(candidates)
-    }
-
-    pub(super) fn target(&self, slot: usize) -> (&str, Option<u8>) {
-        let p = &self.providers[slot];
-        (&p.container, p.argument)
+        Ok(arguments)
     }
 
     fn missing<R: Read + Seek>(provider: usize, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
@@ -228,35 +235,10 @@ impl Extractors {
         Ok(())
     }
 
-    pub(super) fn find(&self, name: &str, arg: u8) -> Option<usize> {
-        self.providers
-            .iter()
-            .position(|p| p.container == name && p.argument == Some(arg))
-    }
-
-    pub(super) fn unwrapping(
-        &self,
-        ty: &str,
-        explicit: bool,
-    ) -> std::result::Result<Option<(usize, &str)>, ()> {
-        let Some(name) = ty.strip_prefix('L').and_then(|ty| ty.strip_suffix(';')) else {
-            return Ok(None);
-        };
-        let mut found = None;
-        for (i, p) in self.providers.iter().enumerate() {
-            if p.container == name && (explicit || p.unwrap) {
-                if found.is_some() {
-                    return Err(());
-                }
-                found = Some((i, p.extracted.as_str()));
-            }
-        }
-        Ok(found)
-    }
-
     pub(super) fn start<R: Read + Seek>(
         &self,
-        provider: usize,
+        name: &str,
+        choice: &Choice,
         fallback: Option<Code>,
         exec: bool,
         layers: &[container::Layer],
@@ -267,8 +249,12 @@ impl Extractors {
         let receiver = l.builtin_instance(B(receiver(exec)));
         let state = l.builtin_instance(B(ExtractorState));
         let engine = l.builtin_instance(B(Engine));
-        if provider >= self.services {
-            Self::missing(provider, l, c)?;
+        let (provider, optional) = self.choose(name, choice, source + 3, false, l, c)?;
+        let standard = choice.standard.filter(|_| optional);
+        if standard.is_some() {
+            // The fallback iterator's index is unused until the branch is taken.
+            c.push(W::LocalSet(source + 7));
+        } else if optional {
             c.push(W::If(EMPTY));
             if let Some(body) = fallback {
                 c.extend(body);
@@ -302,15 +288,20 @@ impl Extractors {
             W::I32Const(0),
             W::StructNew(receiver),
             W::LocalSet(source),
-            W::Block(EMPTY),
         ]);
+        if let Some(kind) = standard {
+            c.extend([W::LocalGet(source + 7), W::If(EMPTY)]);
+            container::forward_standard(kind, layers.len() + 1, source, l, c)?;
+            c.push(W::Else);
+        }
+        c.push(W::Block(EMPTY));
         exceptions::open_catch(c);
         field(engine, 1, 0, c);
         let array = l.classes.load("[Ljava/lang/Object;")?;
         let service = Builtin::by_name(providers::SERVICE).unwrap();
         c.extend([
             cast(array),
-            W::I32Const(provider as i32),
+            provider,
             W::ArrayGet(array),
             W::LocalGet(CURRENT),
             W::LocalGet(source),
@@ -337,14 +328,14 @@ impl Extractors {
             W::RefNull(NULL_REF),
             true,
         ));
-        c.extend([
-            W::Throw(exceptions::TAG),
-            W::End,
-            W::LocalGet(sequence_default::FAILED),
-        ]);
+        c.extend([W::Throw(exceptions::TAG), W::End]);
+        if standard.is_some() {
+            c.push(W::End);
+        }
+        c.push(W::LocalGet(sequence_default::FAILED));
         field(receiver, FAILED, source, c);
         c.extend([W::I32Or, W::LocalSet(sequence_default::FAILED), W::End]);
-        if provider >= self.services {
+        if optional && standard.is_none() {
             c.push(W::End);
         }
         let outer = std::mem::take(c);
@@ -439,7 +430,9 @@ pub(super) fn location<R: Read + Seek>(
 ) -> Result<()> {
     // Only the printable path carries the type variable. Node.getName()
     // and the numeric type argument index retain their original values.
-    if let Some(argument) = argument
+    if argument == Some(0) && l.classes.builtin(container) == Some(J(C::Map)) {
+        c.extend([W::Call(concat::word("<K>", l)), W::Call(concat)]);
+    } else if let Some(argument) = argument
         && let Some(file) = l.classes.file(container)
         && let Some(sig) = file
             .signature

@@ -1,7 +1,7 @@
 //! Prelink only the public resource methods of closed SE applications.
 //! Actual registration and instance lifetime still belong to Application.
 use super::*;
-use crate::java::classfile::{BRIDGE, MethodRef, PUBLIC, STATIC, SYNTHETIC};
+use crate::java::classfile::{BRIDGE, INTERFACE, MethodRef, PUBLIC, STATIC, SYNTHETIC};
 use crate::wasm::bytecode::reflection;
 use std::{collections::BTreeSet, rc::Rc};
 
@@ -10,9 +10,10 @@ pub(in crate::wasm::bytecode) enum Dispatch {
     Known(Vec<Resource>),
 }
 pub(in crate::wasm::bytecode) struct Resource {
-    class: u32,
+    pub(super) class: u32,
+    pub(super) name: String,
     extended_parameters: bool,
-    methods: Vec<(u32, MethodRef)>,
+    pub(super) methods: Vec<(u32, MethodRef)>,
 }
 
 fn discover<R: Read + Seek>(l: &mut Linker<R>) -> Option<Vec<Resource>> {
@@ -23,9 +24,20 @@ fn discover<R: Read + Seek>(l: &mut Linker<R>) -> Option<Vec<Resource>> {
     if l.classes.may_define_hidden_member() {
         return None;
     }
+    candidates(l, true)
+}
+
+// Reflective dispatch still needs the injection sites of linked resources.
+// Only the methods actually returned by getMethods can use these plans.
+pub(super) fn candidates<R: Read + Seek>(l: &mut Linker<R>, strict: bool) -> Option<Vec<Resource>> {
     let mut routes = Vec::new();
     for name in l.classes.classpath_class_names() {
-        let file = l.classes.bean_file(&name)?;
+        let Some(file) = l.classes.bean_file(&name) else {
+            if strict {
+                return None;
+            }
+            continue;
+        };
         if file
             .runtime_annotations(|d| d == "Ljakarta/ws/rs/Path;")
             .ok()?
@@ -37,25 +49,44 @@ fn discover<R: Read + Seek>(l: &mut Linker<R>) -> Option<Vec<Resource>> {
         let mut methods = Vec::new();
         let mut extended_parameters = false;
         let mut seen = BTreeSet::new();
-        let mut next = Some(file);
-        while let Some(owner) = next {
-            // Interface defaults, bridge selection and inaccessible declarations
-            // need the normal Class.getMethods resolution rules.
-            if !owner.interfaces.is_empty() || owner.access & PUBLIC == 0 {
+        let mut defaults = BTreeSet::new();
+        let mut pending = vec![file];
+        let mut visited = BTreeSet::new();
+        while let Some(owner) = pending.pop() {
+            if !visited.insert(owner.name.clone()) {
+                continue;
+            }
+            // Visit the full class chain first. An inherited class method
+            // takes precedence over a default even if it has no annotation.
+            let interface = owner.access & INTERFACE != 0;
+            if strict && owner.access & PUBLIC == 0 {
                 return None;
             }
             for m in &owner.methods {
                 if m.access & PUBLIC == 0 || m.name.starts_with('<') {
                     continue;
                 }
-                if m.access & (BRIDGE | SYNTHETIC) != 0 {
+                if strict && m.access & (BRIDGE | SYNTHETIC) != 0 {
                     return None;
                 }
                 // An unannotated override hides its parent. Return types
                 // are not part of the Java overload key.
                 let params = m.descriptor.split_once(')')?.0;
-                if !seen.insert((m.name.clone(), params.to_owned())) {
-                    continue;
+                if strict {
+                    let key = (m.name.clone(), params.to_owned());
+                    if interface {
+                        if m.access & STATIC != 0 || seen.contains(&key) {
+                            continue;
+                        }
+                        // Leave competing declarations and re-abstraction to
+                        // Class.getMethods. A diamond with one declaration is
+                        // safe because its declaring interface is visited once.
+                        if !defaults.insert(key) {
+                            return None;
+                        }
+                    } else if !seen.insert(key) {
+                        continue;
+                    }
                 }
                 let annotations = owner
                     .runtime_member_annotations(&m.name, &m.descriptor, false)
@@ -68,7 +99,7 @@ fn discover<R: Read + Seek>(l: &mut Linker<R>) -> Option<Vec<Resource>> {
                 }) {
                     continue;
                 }
-                if m.access & (STATIC | ABSTRACT) != 0 {
+                if strict && m.access & (STATIC | ABSTRACT) != 0 {
                     return None;
                 }
                 if !extended_parameters {
@@ -94,12 +125,19 @@ fn discover<R: Read + Seek>(l: &mut Linker<R>) -> Option<Vec<Resource>> {
                 };
                 methods.push((l.classes.load(&owner.name).ok()?, target));
             }
-            next = match owner.super_class.as_deref() {
-                Some("java/lang/Object") | None => None,
-                Some(parent) => Some(l.classes.bean_file(parent)?),
-            };
+            for parent in owner.interfaces.iter().chain(&owner.super_class) {
+                if parent == "java/lang/Object" {
+                    continue;
+                }
+                if let Some(parent) = l.classes.bean_file(parent) {
+                    pending.push(parent);
+                } else if strict {
+                    return None;
+                }
+            }
         }
         routes.push(Resource {
+            name,
             class,
             methods,
             extended_parameters,
@@ -108,7 +146,7 @@ fn discover<R: Read + Seek>(l: &mut Linker<R>) -> Option<Vec<Resource>> {
     Some(routes)
 }
 
-fn plan<R: Read + Seek>(l: &mut Linker<R>) -> Rc<Dispatch> {
+pub(super) fn plan<R: Read + Seek>(l: &mut Linker<R>) -> Rc<Dispatch> {
     if let Some(plan) = &l.rest_dispatch {
         return plan.clone();
     }

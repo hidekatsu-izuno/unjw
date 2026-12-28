@@ -1,0 +1,15 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/Diagnostics/compressed/8067883/T8067883.java
+class Compile4743cfb80a3bTest extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/Diagnostics/compressed/8067883");
+        fixture("T8067883a.out",
+                "T8067883.java:15:17: compiler.err.prob.found.req: (compiler.misc.inconvertible.types: java.util.List<java.lang.Integer>, java.util.List<java.lang.String>)\nT8067883.java:16:9: compiler.err.cant.apply.symbol: kindname.method, m, java.util.List<Z>,java.util.List<java.lang.String>, int,java.util.List<java.lang.Integer>, kindname.class, T8067883, (compiler.misc.infer.no.conforming.assignment.exists: Z, (compiler.misc.inconvertible.types: int, java.util.List<Z>))\nT8067883.java:20:25: compiler.err.prob.found.req: (compiler.misc.inconvertible.types: java.util.List<java.lang.Integer>, java.util.List<java.lang.String>)\nT8067883.java:21:9: compiler.err.cant.apply.diamond.1: (compiler.misc.diamond: T8067883.Box), (compiler.misc.infer.no.conforming.assignment.exists: X, (compiler.misc.inconvertible.types: int, java.util.List<X>))\n- compiler.note.compressed.diags\n4 errors\n");
+        fixture("T8067883.java",
+                "\n\n\n\n\n\n\n\n\n\nimport java.util.List;\n\nclass T8067883 {\n    void testMethod(List<Integer> li) {\n        m(null, li);\n        m(1, li);\n    }\n\n    void testDiamond(List<Integer> li) {\n        new Box<>(null, li);\n        new Box<>(1, li);\n    }\n\n    <Z> void m(List<Z> z, List<String> ls) { }\n\n    static class Box<X> {\n        Box(List<X> z, List<String> ls) { }\n    }\n}\n");
+        fixture("T8067883b.out",
+                "T8067883.java:15:9: compiler.err.cant.apply.symbol: kindname.method, m, java.util.List<Z>,java.util.List<java.lang.String>, compiler.misc.type.null,java.util.List<java.lang.Integer>, kindname.class, T8067883, (compiler.misc.infer.no.conforming.assignment.exists: Z, (compiler.misc.inconvertible.types: java.util.List<java.lang.Integer>, java.util.List<java.lang.String>))\nT8067883.java:16:9: compiler.err.cant.apply.symbol: kindname.method, m, java.util.List<Z>,java.util.List<java.lang.String>, int,java.util.List<java.lang.Integer>, kindname.class, T8067883, (compiler.misc.infer.no.conforming.assignment.exists: Z, (compiler.misc.inconvertible.types: int, java.util.List<Z>))\nT8067883.java:20:9: compiler.err.cant.apply.diamond.1: (compiler.misc.diamond: T8067883.Box), (compiler.misc.infer.no.conforming.assignment.exists: X, (compiler.misc.inconvertible.types: java.util.List<java.lang.Integer>, java.util.List<java.lang.String>))\nT8067883.java:21:9: compiler.err.cant.apply.diamond.1: (compiler.misc.diamond: T8067883.Box), (compiler.misc.infer.no.conforming.assignment.exists: X, (compiler.misc.inconvertible.types: int, java.util.List<X>))\n4 errors\n");
+        checkCompile(true, "T8067883a.out", "-Xdiags:compact", "-XDrawDiagnostics", "T8067883.java");
+        checkCompile(true, "T8067883b.out", "-Xdiags:verbose", "-XDrawDiagnostics", "T8067883.java");
+    }
+}

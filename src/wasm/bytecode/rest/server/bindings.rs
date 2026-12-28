@@ -10,6 +10,8 @@ pub(super) const EXT: ValType = ValType::Ref(wasm_encoder::RefType::EXTERNREF);
 pub(super) fn register<R: Read + Seek>(
     id: u32,
     converters: bool,
+    single: bool,
+    inject: bool,
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
@@ -17,7 +19,7 @@ pub(super) fn register<R: Read + Seek>(
     let params = l.classes.load("[Ljava/lang/reflect/Parameter;")?;
     let readers = readers::enabled(l);
     let form = readers || l.classes.may_use_rest_multipart();
-    let extended = direct::extended_parameters(l);
+    let extended = inject || direct::extended_parameters(l);
     let width = if extended {
         9
     } else if form {
@@ -42,9 +44,14 @@ pub(super) fn register<R: Read + Seek>(
             "()[Ljava/lang/reflect/Parameter;",
             l,
         )?,
-        LocalTee(18),
-        cast(params),
+        LocalSet(18),
     ]);
+    if inject {
+        injection::register(single, l, c)?;
+    }
+    let params = if inject { objects } else { params };
+    let annotated = if inject { injection::ELEMENT } else { PARAM };
+    c.extend([LocalGet(18), cast(params)]);
     if converters {
         c.extend([
             ArrayLen,
@@ -100,6 +107,9 @@ pub(super) fn register<R: Read + Seek>(
         ArrayGet(params),
         LocalSet(19),
     ]);
+    if inject {
+        injection::types(l, c)?;
+    }
     for (index, kind) in [
         "",
         "PathParam",
@@ -124,7 +134,7 @@ pub(super) fn register<R: Read + Seek>(
             I32Add,
         ]);
         if *kind == "Encoded" {
-            annotation(19, PARAM, "jakarta/ws/rs/Encoded", l, c)?;
+            annotation(19, annotated, "jakarta/ws/rs/Encoded", l, c)?;
             c.extend([
                 RefIsNull,
                 If(BlockType::Result(PAYLOAD)),
@@ -135,7 +145,7 @@ pub(super) fn register<R: Read + Seek>(
             ]);
         } else if kind.is_empty() {
             if direct::uses_events(l) {
-                annotation(19, PARAM, "jakarta/ws/rs/core/Context", l, c)?;
+                annotation(19, annotated, "jakarta/ws/rs/core/Context", l, c)?;
                 c.extend([
                     RefIsNull,
                     I32Eqz,
@@ -146,16 +156,29 @@ pub(super) fn register<R: Read + Seek>(
                     End,
                 ]);
             }
-            c.extend([
-                LocalGet(19),
-                v(
-                    PARAM,
-                    "getParameterizedType",
-                    "()Ljava/lang/reflect/Type;",
-                    l,
-                )?,
-                v("java/lang/reflect/Type", "getTypeName", STR, l)?,
-            ]);
+            if inject {
+                annotation(19, annotated, "jakarta/ws/rs/BeanParam", l, c)?;
+                c.extend([
+                    RefIsNull,
+                    If(BlockType::Result(PAYLOAD)),
+                    LocalGet(46),
+                    v("java/lang/reflect/Type", "getTypeName", STR, l)?,
+                    Else,
+                    lit("@Bean", l),
+                    End,
+                ]);
+            } else {
+                c.extend([
+                    LocalGet(19),
+                    v(
+                        PARAM,
+                        "getParameterizedType",
+                        "()Ljava/lang/reflect/Type;",
+                        l,
+                    )?,
+                    v("java/lang/reflect/Type", "getTypeName", STR, l)?,
+                ]);
+            }
             if direct::uses_events(l) {
                 c.push(v(
                     STRING,
@@ -166,7 +189,7 @@ pub(super) fn register<R: Read + Seek>(
             }
         } else {
             let ty = format!("jakarta/ws/rs/{kind}");
-            annotation(19, PARAM, &ty, l, c)?;
+            annotation(19, annotated, &ty, l, c)?;
             c.extend([
                 LocalTee(23),
                 RefIsNull,
@@ -181,7 +204,7 @@ pub(super) fn register<R: Read + Seek>(
         c.push(ArraySet(objects));
     }
     if converters {
-        converters::prepare(id, first, width, l, c)?;
+        converters::prepare(id, first, width, inject, l, c)?;
     }
     c.extend([
         LocalGet(21),
@@ -307,24 +330,32 @@ pub(super) fn bind_or_throw<R: Read + Seek>(
 
     // Consult the parameter annotation only on failure. The successful
     // conversion path uses the binding plan and needs no reflection.
-    let params = l.classes.load("[Ljava/lang/reflect/Parameter;")?;
-    c.extend([
-        LocalGet(3),
-        v(
-            METHOD,
-            "getParameters",
-            "()[Ljava/lang/reflect/Parameter;",
-            l,
-        )?,
-        cast(params),
-        LocalGet(8),
-        ArrayGet(params),
-        LocalSet(12),
-    ]);
-    annotation(12, PARAM, "jakarta/ws/rs/HeaderParam", l, c)?;
+    let inject = !injection::routes(l)?.is_empty();
+    let annotated = if inject { injection::ELEMENT } else { PARAM };
+    let params = if inject {
+        c.push(LocalGet(27));
+        l.classes.load("[Ljava/lang/Object;")?
+    } else {
+        c.extend([
+            LocalGet(3),
+            v(
+                METHOD,
+                "getParameters",
+                "()[Ljava/lang/reflect/Parameter;",
+                l,
+            )?,
+        ]);
+        l.classes.load("[Ljava/lang/reflect/Parameter;")?
+    };
+    c.extend([cast(params), LocalGet(8), ArrayGet(params), LocalSet(12)]);
+    annotation(12, annotated, "jakarta/ws/rs/HeaderParam", l, c)?;
     c.push(RefIsNull);
-    if direct::extended_parameters(l) {
-        annotation(12, PARAM, "jakarta/ws/rs/CookieParam", l, c)?;
+    if inject || direct::extended_parameters(l) {
+        annotation(12, annotated, "jakarta/ws/rs/CookieParam", l, c)?;
+        c.extend([RefIsNull, I32And]);
+    }
+    if l.classes.may_use_rest_multipart() {
+        annotation(12, annotated, "jakarta/ws/rs/FormParam", l, c)?;
         c.extend([RefIsNull, I32And]);
     }
     c.push(If(E));
@@ -360,9 +391,12 @@ fn arguments<R: Read + Seek>(
     let objects = l.classes.load("[Ljava/lang/Object;")?;
     let chars = l.classes.load("[C")?;
     let bytes = l.classes.load("[B")?;
+    if !injection::routes(l)?.is_empty() {
+        c.extend([LocalGet(27), cast(objects), ArrayLen]);
+    } else {
+        c.extend([LocalGet(3), v(METHOD, "getParameterCount", "()I", l)?]);
+    }
     c.extend([
-        LocalGet(3),
-        v(METHOD, "getParameterCount", "()I", l)?,
         ArrayNewDefault(objects),
         LocalSet(7),
         Block(E),

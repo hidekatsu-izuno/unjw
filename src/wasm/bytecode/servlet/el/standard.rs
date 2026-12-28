@@ -148,6 +148,7 @@ pub(in crate::wasm::bytecode) fn message_context<R: Read + Seek>(
     caller: u32,
     context: u32,
     bindings: u32,
+    locale: u32,
     l: &mut Linker<R>,
     c: &mut Vec<W<'static>>,
 ) -> Result<()> {
@@ -159,6 +160,10 @@ pub(in crate::wasm::bytecode) fn message_context<R: Read + Seek>(
         W::Call(init),
         W::StructNewDefault(class),
         W::LocalTee(context),
+        cast(class),
+        W::LocalGet(locale),
+        set(class, 1), // ELContext.locale
+        W::LocalGet(context),
         cast(class),
         W::LocalGet(bindings),
         set(class, BEANS),

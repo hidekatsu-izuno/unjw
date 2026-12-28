@@ -17,7 +17,7 @@ mod response;
 mod shutdown;
 mod server;
 pub(in crate::wasm::bytecode) use server::{converters::servlet_converter, events::servlet_context, readers::servlet_reader};
-pub(super) use server::direct::Dispatch;
+pub(super) use server::{direct::Dispatch, injection::Route as InjectionRoute};
 mod uri;
 
 pub(super) fn initialize_media_type<R: Read + Seek>(

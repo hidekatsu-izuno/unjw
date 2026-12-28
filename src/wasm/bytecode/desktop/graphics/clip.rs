@@ -330,9 +330,10 @@ fn update<R: Read + Seek>(
     } else {
         value.push(W::RefNull(RefType::EXTERNREF.heap_type))
     }
+    let old = std::mem::take(&mut value);
     if object {
         let path = linker.classes.load_builtin(Builtin::Desktop(ClipShape));
-        let old = std::mem::take(&mut value);
+
         value.extend([
             W::LocalGet(1),
             W::RefTestNonNull(HeapType::Concrete(rect)),
@@ -348,9 +349,35 @@ fn update<R: Read + Seek>(
             W::StructNew(clip),
             W::Else,
         ]);
-
-        value.extend(old);
     }
+    // Java 8 encloses transformed rectangles, including integer ones.
+    // Retain the integer path when no raster transform is present.
+    let legacy = linker.classes.target_release() == 8;
+    if legacy {
+        get(class, RASTER_TRANSFORM, &mut value);
+        value.extend([W::RefIsNull, W::I32Eqz, W::If(BlockType::Result(PAYLOAD))]);
+        value.extend(old.iter().cloned());
+        for i in 0..4 {
+            if object {
+                rectangle::get(rect, 1, i, &mut value)
+            } else {
+                value.push(W::LocalGet(i + 1))
+            }
+            value.push(W::F64ConvertI32S);
+        }
+        value.extend([
+            W::I32Const(1),
+            W::Call(linker.import(Import::GraphicsRectanglePath)),
+        ]);
+        transform(class, &mut value);
+        value.extend([
+            W::I32Const(0),
+            W::Call(linker.import(Import::GraphicsClipPath)),
+            W::StructNew(clip),
+            W::Else,
+        ]);
+    }
+    value.extend(old);
     transform(class, &mut value);
     for i in 0..4 {
         if object {
@@ -363,6 +390,9 @@ fn update<R: Read + Seek>(
         W::Call(linker.import(Import::GraphicsClip)),
         W::StructNew(clip),
     ]);
+    if legacy {
+        value.push(W::End);
+    }
     if object {
         value.push(W::End)
     }

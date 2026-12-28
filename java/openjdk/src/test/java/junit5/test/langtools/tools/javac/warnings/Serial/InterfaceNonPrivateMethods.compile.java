@@ -1,0 +1,12 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/warnings/Serial/InterfaceNonPrivateMethods.java
+class Compiled4138a969c13Test extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/warnings/Serial");
+        fixture("InterfaceNonPrivateMethods.out",
+                "InterfaceNonPrivateMethods.java:13:21: compiler.warn.non.private.method.weaker.access\nInterfaceNonPrivateMethods.java:15:21: compiler.warn.non.private.method.weaker.access\nInterfaceNonPrivateMethods.java:16:21: compiler.warn.non.private.method.weaker.access\nInterfaceNonPrivateMethods.java:20:31: compiler.warn.default.ineffective\nInterfaceNonPrivateMethods.java:23:31: compiler.warn.default.ineffective\nInterfaceNonPrivateMethods.java:29:29: compiler.warn.non.private.method.weaker.access\nInterfaceNonPrivateMethods.java:33:29: compiler.warn.non.private.method.weaker.access\nInterfaceNonPrivateMethods.java:37:29: compiler.warn.non.private.method.weaker.access\n8 warnings\n");
+        fixture("InterfaceNonPrivateMethods.java",
+                "\n\n\n\n\n\nimport java.io.*;\n\n// Holder class\nclass InterfaceNonPrivateMethods {\n\n    interface NonPrivateMethods extends Serializable {\n        public void readObject(ObjectInputStream stream)\n            throws IOException, ClassNotFoundException;\n        public void readObjectNoData() throws ObjectStreamException;\n        public void writeObject(ObjectOutputStream stream) throws IOException;\n\n        // Ineffective default methods; serialization only looks up\n        // superclass chain\n        public default Object writeReplace() throws ObjectStreamException {\n            return null;\n        }\n        public default Object readResolve() throws ObjectStreamException {\n            return null;\n        }\n    }\n\n    interface NonPrivateMethodsDefaults extends Serializable {\n        default public void readObject(ObjectInputStream stream)\n            throws IOException, ClassNotFoundException {\n            return;\n        }\n        default public void readObjectNoData()\n            throws ObjectStreamException {\n            return;\n        }\n        default public void writeObject(ObjectOutputStream stream)\n            throws IOException {\n            return;\n        }\n    }\n}\n\n");
+        checkCompile(false, "InterfaceNonPrivateMethods.out", "-XDrawDiagnostics", "-Xlint:serial", "InterfaceNonPrivateMethods.java");
+    }
+}

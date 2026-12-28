@@ -527,11 +527,13 @@ fn construct(
     locals: &mut Vec<VerificationType>,
     next: &mut u16,
     plan: &Construction,
+    converters: &mut validation::InjectionConverters<'_>,
 ) -> Result<()> {
     let class = &plan.class;
     let mut args = Vec::with_capacity(plan.arguments.len());
-    for binding in &plan.arguments {
-        args.push(argument(pool, code, locals, next, None, binding, None)?);
+    for (index, binding) in plan.arguments.iter().enumerate() {
+        let converter = converters.resolve(pool, class, "<init>", &plan.descriptor, index, binding)?;
+        args.push(argument(pool, code, locals, next, None, binding, converter, converters)?);
     }
     code.indexed(0xbb, pool.class(class)?, 0, 1)?;
     code.op(&[0x59], 1, 2)?;
@@ -555,7 +557,8 @@ fn construct(
     for member in &plan.members {
         // Conversion may branch or return an HTTP error. Keep the
         // operand stack empty until the value is ready to inject.
-        let value = argument(pool, code, locals, next, None, &member.binding, None)?;
+        let converter = converters.resolve(pool, &member.owner, &member.name, &member.descriptor, 0, &member.binding)?;
+        let value = argument(pool, code, locals, next, None, &member.binding, converter, converters)?;
         code.local(0x19, slot, 0, 1)?;
         let width = value.load(code)?;
         let (opcode, tag) = if member.descriptor.starts_with('(') {
@@ -594,6 +597,7 @@ fn argument(
     body: Option<u16>,
     binding: &Binding,
     converter: Option<u16>,
+    converters: &mut validation::InjectionConverters<'_>,
 ) -> Result<parameter::Argument> {
     if let Some(kind) = binding.collection {
         return collection::bind(kind, pool, code, locals, next, binding, converter);
@@ -601,7 +605,7 @@ fn argument(
     let input = &binding.input;
     match input {
         Input::Bean(bean) => {
-            construct(pool, code, locals, next, bean)?;
+            construct(pool, code, locals, next, bean, converters)?;
             let slot = *next;
             *next += 1;
             code.local(0x3a, slot, 1, 0)?;
@@ -719,6 +723,7 @@ fn invoke(
     let mut next = locals.len() as u16;
     let mut arguments = Vec::with_capacity(endpoint.inputs.len());
     let mut event_sink = None;
+    let mut converters = validation::InjectionConverters { servlet, checks, enabled: endpoint.parameter_providers };
     for (index, binding) in endpoint.inputs.iter().enumerate() {
         if matches!(binding.input, Input::EventSink) {
             if let Some(slot) = event_sink {
@@ -731,14 +736,14 @@ fn invoke(
             && matches!(binding.input, Input::Path(_) | Input::Query(_) | Input::EncodedQuery(_)
                 | Input::Header(_) | Input::Cookie(_) | Input::Form(_) | Input::Matrix(_) | Input::EncodedMatrix(_))
         {
-            Some(checks.converter(servlet, pool, method.unwrap(), index, binding)?)
+            Some(converters.checks.converter(servlet, pool, method.unwrap(), index, binding)?)
         } else {
             None
         };
-        arguments.push(argument(pool, code, &mut locals, &mut next, body, binding, converter)?);
+        arguments.push(argument(pool, code, &mut locals, &mut next, body, binding, converter, &mut converters)?);
     }
     let class = &endpoint.resource.class;
-    construct(pool, code, &mut locals, &mut next, &endpoint.resource)?;
+    construct(pool, code, &mut locals, &mut next, &endpoint.resource, &mut converters)?;
     let validation = checks.bind(servlet, method, pool, code, &mut locals, &mut next, endpoint)?;
     let validation_start = code.position();
     if let Some(checks) = &validation {

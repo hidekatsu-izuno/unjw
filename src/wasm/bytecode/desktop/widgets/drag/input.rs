@@ -276,6 +276,9 @@ pub(in crate::wasm::bytecode::desktop::widgets) fn receive<R: Read + Seek>(
             c.extend([LocalGet(actions), LocalGet(data)]);
             c.extend(word(6));
             c.push(I32Const(0));
+            if id == 5 {
+                c.push(I32Const(0));
+            }
         }
         c.extend([
             StructNew(ty),
@@ -287,7 +290,7 @@ pub(in crate::wasm::bytecode::desktop::widgets) fn receive<R: Read + Seek>(
             c.push(If(E));
             field(ty, 7, event, c);
             c.extend([I32Const(2), I32Eq, LocalSet(success)]);
-            field(ty, 3, event, c);
+            field(ty, 8, event, c);
             c.push(LocalSet(actions));
             finish(d, peer, success, LocalGet(actions), l, c)?;
             c.push(End);

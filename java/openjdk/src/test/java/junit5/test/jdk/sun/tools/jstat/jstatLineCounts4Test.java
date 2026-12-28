@@ -1,0 +1,35 @@
+//
+// Copyright (c) 2004, 2020, Oracle and/or its affiliates. All rights reserved.
+// DO NOT ALTER OR REMOVE COPYRIGHT NOTICES OR THIS FILE HEADER.
+//
+// This code is free software; you can redistribute it and/or modify it
+// under the terms of the GNU General Public License version 2 only, as
+// published by the Free Software Foundation.
+//
+// This code is distributed in the hope that it will be useful, but WITHOUT
+// ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+// FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+// version 2 for more details (a copy is included in the LICENSE file that
+// accompanied this code).
+//
+// You should have received a copy of the GNU General Public License version
+// 2 along with this work; if not, write to the Free Software Foundation,
+// Inc., 51 Franklin St, Fifth Floor, Boston, MA 02110-1301 USA.
+//
+// Please contact Oracle, 500 Oracle Parkway, Redwood Shores, CA 94065 USA
+// or visit www.oracle.com if you need additional information or have any
+// questions.
+//
+//
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class jstatLineCounts4Test extends openjdk.JstatCase {
+    @org.junit.jupiter.api.Test
+    void output() throws Exception {
+        var lines = jstat("-gcutil", "-h", "10", "0", "250", "11");
+        assertEquals(2, lines.stream().filter(java.util.regex.Pattern.compile("^  S0     S1     E      O      M     CCS    YGC     YGCT     FGC    FGCT     CGC    CGCT       GCT   $").asPredicate()).count(), lines::toString);
+        assertEquals(11, lines.stream().filter(java.util.regex.Pattern.compile("^[ ]*(?:[0-9]+\\.[0-9]+|-)[ ]+(?:[0-9]+\\.[0-9]+|-)[ ]+[0-9]+\\.[0-9]+[ ]+[0-9]+\\.[0-9]+[ ]+(?:[0-9]+\\.[0-9]+|-)[ ]+(?:[0-9]+\\.[0-9]+|-)[ ]+[0-9]+[ ]+[0-9]+\\.[0-9]+[ ]+[0-9]+[ ]+[0-9]+\\.[0-9]+[ ]+(?:[0-9]+|-)[ ]+(?:[0-9]+\\.[0-9]+|-)[ ]+[0-9]+\\.[0-9]+[ ]*$").asPredicate()).count(), lines::toString);
+        assertEquals(1, lines.size() - 1 - lines.lastIndexOf(lines.get(0)));
+    }
+}

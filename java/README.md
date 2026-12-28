@@ -1,4 +1,93 @@
-# Optional Java libraries
+# Java modules
+
+Use JDK 25 and Maven from the checkout root.
+
+```sh
+tools/low-load mvn -f java/pom.xml clean verify
+tools/low-load mvn -f java/pom.xml -pl openjdk,jakartaeetcl test
+```
+
+The reactor builds `remote-rmi/target/unjw-remote-rmi.jar` and
+`swing/target/unjw-swing.jar`. The `openjdk` and `jakartaeetcl` modules
+bind test compilation and JUnit Jupiter execution to the Maven test lifecycle.
+Neither module produces a library JAR.
+
+The default build runs the groups listed in each module’s `testIncludes`.
+Many source directories define classes with the same name and need separate
+compilations. To add a group, specify a pattern relative to `src/test/java`.
+Use `clean` between selections to clear previously compiled tests.
+
+```sh
+tools/low-load mvn -f java/pom.xml -pl openjdk clean test \
+    '-Dextra.tests=junit5/test/langtools/tools/javac/**/*.compile.java'
+```
+
+## Licenses
+
+| Module | License and notices |
+| --- | --- |
+| remote-rmi | [LICENSE](remote-rmi/LICENSE) |
+| swing | [LICENSE](swing/LICENSE), [additional information](swing/ADDITIONAL_LICENSE_INFO) |
+| openjdk | [LICENSE](openjdk/LICENSE), [additional information](openjdk/ADDITIONAL_LICENSE_INFO), [assembly exception](openjdk/ASSEMBLY_EXCEPTION), [Apache 2.0](openjdk/LICENSE-APACHE-2.0) |
+| jakartaeetcl | [LICENSE](jakartaeetcl/LICENSE), [NOTICE](jakartaeetcl/NOTICE), [Apache 2.0](jakartaeetcl/LICENSE-APACHE-2.0) |
+
+Consult each file’s header for the applicable terms. The library JARs
+include their module’s license and additional notices under `META-INF`.
+
+## Java compatibility tests
+
+The JUnit 5 sources live in [jakartaeetcl/src/test/java/junit5](jakartaeetcl/src/test/java/junit5) and
+[openjdk/src/test/java/junit5](openjdk/src/test/java/junit5). The original copyright headers and license
+files accompany the source trees. These are development tests. They do not
+establish Jakarta EE certification.
+
+### Coverage and limits
+
+* [Jakarta EE Platform TCK 11.0.1](https://github.com/jakartaee/platform-tck/tree/jakartaeetck-11.0.1)
+  covers the Java tests under `tcks` and `tools` in that source release.
+  Existing Jupiter bodies are retained. The converted TestNG methods use
+  Jupiter annotations. Container deployments still require the appropriate
+  Arquillian extensions, server, resources and porting configuration. Separate
+  component TCKs published outside this repository are outside this inventory.
+* [OpenJDK 25 GA](https://github.com/openjdk/jdk/tree/jdk-25%2B36/test)
+  covers `test` and `make/langtools/test`. The inventory includes the 25,078 IDs discovered by jtreg 7.5.2+1 in jdk, langtools, hotspot/jtreg, jaxp,
+  docs, lib-test and failure_handler/test. Group variants may share one file.
+  Native gtest sources, make build tests and JMH benchmarks have no Java port here.
+
+The [Jakarta](jakartaeetcl/conversion.tsv) and [OpenJDK](openjdk/conversion.tsv) tables
+map source paths to output paths. Multiple outputs use a semicolon separator.
+The methods column estimates declarations or scenarios before parameter
+expansion. It cannot be summed to count successful tests.
+
+| Form | Meaning |
+| --- | --- |
+| jupiter | Existing Jupiter source |
+| main, shared | The Java entry point body becomes a Jupiter method. Shared bodies come from a separate source file. |
+| annotations, junit3, inherited | Converted annotations, naming conventions or tests inherited from another class |
+| compiler | JUnit checks compiler exit status and, when specified, diagnostics against the original fixture |
+| manual, jstat, vector | Handwritten or specialized translations |
+| shell-java | Java portion of a shell scenario. Shell setup and external assertions still need porting. |
+| linked, support | A descriptor referring to another output, or a helper without standalone tests |
+
+**The port is incomplete.** Check `needs-review` before selecting cases.
+The standalone JDK 25 compiler run passed 2,173 of 2,331 cases. The remaining
+158 rows carry `compiler-test-failed`. Some require further setup for annotation
+processors, additional inputs or matching diagnostics.
+A source mapping does not mean the test has been compiled or its behavior
+verified. VM options, OS restrictions, extra builds, test data, agents,
+module patches, HotSpot compiler settings, auxiliary processes and manual
+interactions require separate configuration. For example, a VM option in a
+display name does not set that option. Some tests still need TestNG or JUnit 4
+assertion libraries. Container injection and external data providers need
+additional adaptation. Some original tests call `System.exit`, change global
+state or need substantial resources. Run compatible groups in isolated JVMs.
+
+Compiler tests create their inputs in a JUnit temporary directory.
+Bytecode fixtures under `openjdk/src/test/resources/test/hotspot` require
+asmtools and the companion Java classes. The test modules contain selected
+support sources. Some groups still require additional libraries or resources.
+
+## Optional Java libraries
 
 These libraries are built separately from the Rust runtime. They use Java
 APIs and have no private Wasm imports. Build the selected libraries from the checkout
@@ -71,7 +160,7 @@ Do not expose it to an untrusted network.
 Choose one Swing JAR. Both contain the list, combo box, bounded range,
 selection, table and tree models and events.
 
-* `swing-models` builds the subset in [swing-models.list](swing-models.list)
+* `swing-models` builds the subset in [swing-models.list](swing/swing-models.list)
   for applications that only need those classes.
 * `swing` also includes Swing components and Basic, Metal, Nimbus, Synth,
   Motif and Multi look and feels. Build it with JDK 25. The compiler uses
@@ -116,7 +205,7 @@ run against the full Swing JAR.
 
 The model subset omits `java.io.Serial` annotations for Java 8. UIManager
 omits OS-specific look and feel registration and selection. Source files
-retain their original headers. See [LICENSE](../LICENSE) for GPLv2 with
+retain their original headers. See [LICENSE](swing/LICENSE) for GPLv2 with
 the Classpath Exception.
 
 ## Verification

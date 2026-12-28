@@ -112,6 +112,7 @@ pub(super) fn up<R: Read + Seek>(
     c: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
     let ancestor = virtual_call(COMPONENT, "getFocusCycleRootAncestor", ANCESTOR, l)?;
+    let win = l.classes.load_builtin(Builtin::Desktop(Window));
     c.extend([
         LocalGet(0),
         LocalSet(1),
@@ -121,6 +122,10 @@ pub(super) fn up<R: Read + Seek>(
         Call(ancestor),
         LocalTee(1),
         RefIsNull,
+        BrIf(1),
+        // A Window has no enclosing cycle. Use its default component below.
+        LocalGet(1),
+        RefTestNonNull(HeapType::Concrete(win)),
         BrIf(1),
     ]);
     for check in ["isShowing", "isFocusable", "isEnabled"] {
@@ -151,7 +156,6 @@ pub(super) fn up<R: Read + Seek>(
     ]);
     // At the top level return to the containing window's default control.
     let component = l.classes.load_builtin(COMPONENT);
-    let win = l.classes.load_builtin(Builtin::Desktop(Window));
     c.extend([
         LocalGet(0),
         LocalSet(1),

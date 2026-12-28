@@ -25,7 +25,7 @@ pub(super) const LOCALS: [ValType; 8] = [
     PAYLOAD,
     PAYLOAD,
 ];
-type Attributes = BTreeMap<(String, String, Option<Primitive>), Vec<i32>>;
+type Attributes = BTreeMap<(String, String, Option<Attribute>), Vec<i32>>;
 
 // Run before bundle substitution and evaluation. No property access or
 // conversion of the validated value may occur for unbalanced input.
@@ -334,12 +334,8 @@ fn expression<R: Read + Seek>(
         "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
         l,
     )?;
-    c.extend([
-        W::LocalGet(CTX),
-        W::RefIsNull,
-        W::If(EMPTY),
-    ]);
-    message_context(class, CTX, TMP, l, c)?;
+    c.extend([W::LocalGet(CTX), W::RefIsNull, W::If(EMPTY)]);
+    message_context(class, CTX, TMP, 3, l, c)?;
     for ((name, value, kind), ids) in attributes {
         for (i, id) in ids.into_iter().enumerate() {
             c.extend([W::LocalGet(ID), W::I32Const(id), W::I32Eq]);
@@ -352,23 +348,15 @@ fn expression<R: Read + Seek>(
             W::LocalGet(TMP),
             W::Call(concat::word(&name, l)),
         ]);
-        if let Some(kind) = kind {
-            let (constant, desc) = match kind {
-                Primitive::Boolean => (
-                    W::I32Const(i32::from(value.parse::<bool>()?)),
-                    "(Z)Ljava/lang/Boolean;",
-                ),
-                Primitive::Int => (W::I32Const(value.parse()?), "(I)Ljava/lang/Integer;"),
-                Primitive::Long => (W::I64Const(value.parse()?), "(J)Ljava/lang/Long;"),
-                _ => unreachable!(),
-            };
+        if let Some(attribute) = kind {
+            let (constant, ty) = attribute.constant();
             c.extend([
                 constant,
                 W::Call(static_call(
                     class,
-                    Builtin::Wrapper(kind),
+                    Builtin::Wrapper(ty),
                     "valueOf",
-                    desc,
+                    &ty.factory_descriptor(),
                     l,
                 )?),
             ]);

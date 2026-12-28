@@ -51,7 +51,31 @@ public class BrowserFocus extends ContainerAdapter implements FocusListener {
         done.requestFocus();
     }
 
+    // JDK-6206277 and JDK-6289864
+    private void policyDefaults() {
+        KeyboardFocusManager manager = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        FocusTraversalPolicy old = manager.getDefaultFocusTraversalPolicy();
+        Window window = new Window(frame);
+        Dialog dialog = new Dialog(frame);
+        FocusTraversalPolicy next = new ContainerOrderFocusTraversalPolicy();
+        manager.setDefaultFocusTraversalPolicy(next);
+        Frame later = new Frame();
+        try {
+            for (Window existing : new Window[]{frame, window, dialog}) {
+                if (!existing.isFocusTraversalPolicySet() || existing.getFocusTraversalPolicy() != old)
+                    throw new AssertionError("policy changed retroactively");
+            }
+            if (later.getFocusTraversalPolicy() != next) throw new AssertionError("new default");
+        } finally {
+            manager.setDefaultFocusTraversalPolicy(old);
+            later.dispose();
+            dialog.dispose();
+            window.dispose();
+        }
+    }
+
     private void open() {
+        policyDefaults();
         if (!frame.getFocusableWindowState() || !frame.isFocusableWindow() || !frame.isAutoRequestFocus())
             throw new AssertionError("window defaults");
         if (frame.getMostRecentFocusOwner() != frame) throw new AssertionError("empty frame");
@@ -67,6 +91,12 @@ public class BrowserFocus extends ContainerAdapter implements FocusListener {
         left.add(skip);
         left.add(last);
         skip.setFocusable(false);
+        // JDK-5101912
+        skip.addMouseMotionListener(new MouseMotionAdapter() {
+            public void mouseDragged(MouseEvent e) {
+                if (e.getX() < 0) status.setText("Dragged outside");
+            }
+        });
         first.addFocusListener(this);
         last.addFocusListener(this);
         left.addContainerListener(this);
@@ -82,11 +112,12 @@ public class BrowserFocus extends ContainerAdapter implements FocusListener {
             String command = last.getText();
             if (command.equals("hide") || command.equals("dispose")
                     || command.equals("disable") || command.equals("override")) palette(command);
+            else if (command.equals("up")) KeyboardFocusManager.getCurrentKeyboardFocusManager().upFocusCycle();
             else KeyboardFocusManager.getCurrentKeyboardFocusManager().focusNextComponent();
         });
         move.addActionListener(e -> {
             if (frame.getFocusOwner() != move) throw new AssertionError();
-            if (frame.isFocusTraversalPolicySet()) {
+            if (frame.getFocusTraversalPolicy() instanceof FieldOrder) {
                 frame.setFocusTraversalPolicy(null);
                 frame.transferFocusDownCycle();
                 return;

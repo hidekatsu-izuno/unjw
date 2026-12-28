@@ -1,0 +1,12 @@
+// OpenJDK 25 compiler fixture: test/langtools/tools/javac/lambda/MethodReference46.java
+class Compile042ea2b12545Test extends openjdk.CompilerCase {
+    @org.junit.jupiter.api.Test
+    void compile() throws Exception {
+        prepare("test/langtools/tools/javac/lambda");
+        fixture("MethodReference46.out",
+                "MethodReference46.java:40:11: compiler.err.cant.apply.symbol: kindname.method, g1, MethodReference46.SAM1, @12, kindname.class, MethodReference46, (compiler.misc.no.conforming.assignment.exists: (compiler.misc.invalid.mref: kindname.method, (compiler.misc.cant.apply.symbol: kindname.method, m, X, java.lang.String, kindname.class, MethodReference46, (compiler.misc.incompatible.bounds: X, (compiler.misc.upper.bounds: java.lang.Number), (compiler.misc.lower.bounds: java.lang.String)))))\nMethodReference46.java:42:11: compiler.err.cant.apply.symbol: kindname.method, g3, MethodReference46.SAM3, @12, kindname.class, MethodReference46, (compiler.misc.no.conforming.assignment.exists: (compiler.misc.invalid.mref: kindname.method, (compiler.misc.cant.apply.symbol: kindname.method, m, X, java.lang.Object, kindname.class, MethodReference46, (compiler.misc.incompatible.bounds: X, (compiler.misc.upper.bounds: java.lang.Number), (compiler.misc.lower.bounds: java.lang.Object)))))\nMethodReference46.java:43:9: compiler.err.ref.ambiguous: g4, kindname.method, g4(MethodReference46.SAM2), MethodReference46, kindname.method, g4(MethodReference46.SAM3), MethodReference46\n3 errors\n");
+        fixture("MethodReference46.java",
+                "\n\n\n\n\n\n\n\npublic class MethodReference46 {\n\n    interface SAM1 {\n       void m(String s);\n    }\n\n    interface SAM2 {\n       void m(Integer s);\n    }\n\n    interface SAM3 {\n       void m(Object o);\n    }\n\n    static class Foo<X extends Number> {\n        Foo(X x) { }\n    }\n\n    static <X extends Number> void m(X fx) { }\n\n    static void g1(SAM1 s) { }\n\n    static void g2(SAM2 s) { }\n\n    static void g3(SAM3 s) { }\n\n    static void g4(SAM1 s) { }\n    static void g4(SAM2 s) { }\n    static void g4(SAM3 s) { }\n\n    public static void meth() {\n        g1(MethodReference46::m);\n        g2(MethodReference46::m);\n        g3(MethodReference46::m);\n        g4(MethodReference46::m);\n    }\n}\n");
+        checkCompile(true, "MethodReference46.out", "-XDrawDiagnostics", "MethodReference46.java");
+    }
+}

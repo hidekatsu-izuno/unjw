@@ -450,6 +450,7 @@ impl Resources {
                     bindings.push(binding);
                 }
                 let mut params = parameters::Parameters {
+                    parameter_providers,
                     release,
                     opentelemetry: archive.opentelemetry,
                     converters: &mut converters,
@@ -537,7 +538,7 @@ impl Resources {
                         });
                         continue;
                     }
-                    inputs.push(params.bind(ty, generic.get(i), &param, &mut BTreeSet::new(), parameter_providers)?);
+                    inputs.push(params.bind(ty, generic.get(i), &param, &mut BTreeSet::new())?);
                 }
                 ensure!(
                     !named_parts || !has_entity,

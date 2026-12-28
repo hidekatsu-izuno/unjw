@@ -11,6 +11,42 @@ pub(super) const CUSTOM: &str = "(Ljava/lang/String;Ljava/lang/Object;I)Ljava/la
 pub(super) const BUNDLE: &str = "(Ljava/util/Locale;)I";
 mod candidates;
 mod formatter;
+
+// Keep the JVM type and raw bits for EL and formatter arguments. The
+// interpolated text alone loses negative zero, signed widths and char.
+#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
+struct Attribute(Primitive, i64);
+
+impl Attribute {
+    fn read(a: &crate::java::classfile::RuntimeAnnotation, key: &str, text: &str) -> Option<Self> {
+        use crate::java::classfile::AnnotationValue as A;
+        let (ty, bits) = match a.elements.get(key) {
+            Some(A::Narrow(tag, n)) => (Primitive::of(*tag)?, i64::from(*n)),
+            Some(A::Integer(n)) => (Primitive::Int, i64::from(*n)),
+            Some(A::Long(n)) => (Primitive::Long, *n),
+            Some(A::Float(bits)) => (Primitive::Float, i64::from(*bits)),
+            Some(A::Double(bits)) => (Primitive::Double, *bits as i64),
+            Some(A::Boolean(b)) => (Primitive::Boolean, i64::from(*b)),
+            None if a.descriptor.starts_with(index::PREFIX) => match key {
+                "min" | "max" | "integer" | "fraction" => (Primitive::Int, text.parse().ok()?),
+                "inclusive" => (Primitive::Boolean, i64::from(text.parse::<bool>().ok()?)),
+                _ => return None,
+            },
+            _ => return None,
+        };
+        Some(Self(ty, bits))
+    }
+
+    fn constant(self) -> (W<'static>, Primitive) {
+        let value = match self.0 {
+            Primitive::Float => W::F32Const(f32::from_bits(self.1 as u32).into()),
+            Primitive::Double => W::F64Const(f64::from_bits(self.1 as u64).into()),
+            Primitive::Long => W::I64Const(self.1),
+            _ => W::I32Const(self.1 as i32),
+        };
+        (value, self.0)
+    }
+}
 mod interpolation;
 mod property;
 pub(super) use interpolation::Template;
