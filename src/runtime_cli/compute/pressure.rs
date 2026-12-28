@@ -9,7 +9,7 @@ pub(super) struct Pressure {
     clean: u8,
 }
 
-struct Counters {
+pub(super) struct Counters {
     path: PathBuf,
     throttled: Option<u64>,
     memory: Option<u64>,
@@ -23,7 +23,7 @@ fn counter(text: &str, name: &str) -> Option<u64> {
     })
 }
 
-fn sample() -> Option<Vec<Counters>> {
+pub(super) fn sample() -> Option<Vec<Counters>> {
     let paths = unified_paths(
         &fs::read_to_string("/proc/self/cgroup").ok()?,
         &fs::read_to_string("/proc/self/mountinfo").ok()?,
@@ -54,11 +54,7 @@ fn sample() -> Option<Vec<Counters>> {
 }
 
 impl Pressure {
-    pub(super) fn refresh(&mut self, limit: usize, active: usize) -> usize {
-        self.update(limit, active, sample().unwrap_or_default())
-    }
-
-    fn update(&mut self, limit: usize, active: usize, current: Vec<Counters>) -> usize {
+    pub(super) fn update(&mut self, limit: usize, active: usize, current: Vec<Counters>) -> usize {
         let previous = std::mem::replace(&mut self.previous, current);
         if previous.is_empty()
             || !previous

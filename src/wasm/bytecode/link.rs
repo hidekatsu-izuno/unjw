@@ -7505,6 +7505,36 @@ impl<R: Read + Seek> Linker<R> {
         self.scoped_invoke(from)
     }
 
+    pub(super) fn invoke_rest_resource(&mut self, from: u32) -> Result<u32> {
+        #[cfg(test)]
+        if size_profile::full_rest_lookup() {
+            return super::documents::virtual_call(
+                Builtin::by_name("java/lang/reflect/Method").unwrap(),
+                "invoke",
+                "(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;",
+                self,
+            );
+        }
+        self.reflection.rest_scanned.get_or_insert_default();
+        self.scoped_invoke(from)
+    }
+
+    pub(super) fn rest_resource_methods(&mut self) -> Result<u32> {
+        #[cfg(test)]
+        if size_profile::full_rest_lookup() {
+            return super::documents::virtual_call(
+                Builtin::Class, "getMethods", "()[Ljava/lang/reflect/Method;", self,
+            );
+        }
+        self.enable_reflection()?;
+        self.reflection.rest_scanned.get_or_insert_default();
+        Ok(self.request(Task::ScopedReflectLookup(MethodRef {
+            class: Builtin::Class.name().into(),
+            name: "getMethods".into(),
+            descriptor: "()[Ljava/lang/reflect/Method;".into(),
+        })))
+    }
+
     pub(super) fn invoke_model_operation(&mut self, from: u32) -> Result<u32> {
         self.reflection.model_operations = true;
         self.scoped_invoke(from)

@@ -121,6 +121,10 @@ for module, cap in [("legacy.wasm", 1), ("eager.wasm", 1), ("local.wasm", 1), ("
     retries = trace.count("unjw isolated retry=1")
     assert retries <= local
     print(f"cap={cap} peak={peak} local={local} retries={retries} responses=256")
+    for source in ("caller", "owner"):
+        samples = [int(n) for n in re.findall(rf"unjw load source={source} elapsed_us=(\d+)", trace)]
+        if samples:
+            print(f"cap={cap} load={source} count={len(samples)} mean_us={sum(samples)/len(samples):.1f}")
     assert "error calling binary Servlet" not in trace
     assert "error stopping local Servlet" not in trace
     if cap == 1:

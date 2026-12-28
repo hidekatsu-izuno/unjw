@@ -36,6 +36,7 @@ pub(super) fn cpu_limit() -> usize {
 struct Executor {
     pool: Option<ThreadPool>,
     sampled: Option<Instant>,
+    prefetch_requested: bool,
     capacity: usize,
     sequence: i32,
     trials: std::collections::VecDeque<(Work, Trial)>,
@@ -130,19 +131,114 @@ impl Usage {
     }
 }
 
-impl Executor {
-    fn refresh(&mut self, now: Instant) {
-        if self
-            .sampled
-            .is_some_and(|t| now.duration_since(t) < Duration::from_millis(250))
-        {
+const SAMPLE_INTERVAL: Duration = Duration::from_millis(250);
+
+struct Load {
+    at: Instant,
+    hardware: usize,
+    #[cfg(target_os = "linux")]
+    usage: Option<Usage>,
+    #[cfg(target_os = "linux")]
+    pressure: Vec<pressure::Counters>,
+}
+
+impl Load {
+    fn read(at: Instant) -> Self {
+        Self {
+            at,
+            hardware: std::thread::available_parallelism().map_or(1, |n| n.get()),
+            #[cfg(target_os = "linux")]
+            usage: Usage::sample(),
+            #[cfg(target_os = "linux")]
+            pressure: pressure::sample().unwrap_or_default(),
+        }
+    }
+}
+
+// A scheduler with an existing owner thread can prefetch the next load
+// reading. One outstanding ticket bounds the queue even if the owner is
+// blocked. A cancelled ticket cannot suppress a synchronous refresh.
+static PREFETCH: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub(super) struct Refresh {
+    previous: Instant,
+    #[cfg(target_os = "linux")]
+    affinity: rustix::thread::CpuSet,
+}
+
+impl Drop for Refresh {
+    fn drop(&mut self) {
+        PREFETCH.store(false, Ordering::Release);
+    }
+}
+
+impl Refresh {
+    pub(super) fn run(self) {
+        let now = Instant::now();
+        if now.duration_since(self.previous) >= SAMPLE_INTERVAL {
             return;
         }
-        let mut capacity = std::thread::available_parallelism().map_or(1, |n| n.get());
+        let reading = Load::read(now);
         #[cfg(target_os = "linux")]
+        if reading.usage.is_none_or(|sample| sample.cpus != self.affinity) {
+            return;
+        }
+        if let Ok(mut executor) = EXECUTOR.try_lock()
+            && executor.sampled == Some(self.previous)
         {
+            executor.apply(reading);
+            if *TRACE {
+                eprintln!("unjw load source=owner elapsed_us={}", now.elapsed().as_micros());
+            }
+        }
+    }
+}
+
+impl Executor {
+    fn prefetch(&mut self, now: Instant) -> Option<Box<Refresh>> {
+        let previous = self.sampled?;
+        let age = now.duration_since(previous);
+        // Allow a tenth of an interval for queueing and filesystem I/O.
+        if age < SAMPLE_INTERVAL - SAMPLE_INTERVAL / 10
+            || age >= SAMPLE_INTERVAL
+            || self.prefetch_requested
+            || PREFETCH.load(Ordering::Acquire)
+        {
+            return None;
+        }
+        #[cfg(target_os = "linux")]
+        let affinity = rustix::thread::sched_getaffinity(None).ok()?;
+        PREFETCH
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Relaxed)
+            .ok()?;
+        // An owner that has lent its own lane may decline this ticket.
+        // Do not retry on every admission while the pool is saturated.
+        self.prefetch_requested = true;
+        Some(Box::new(Refresh {
+            previous,
+            #[cfg(target_os = "linux")]
+            affinity,
+        }))
+    }
+
+    fn refresh(&mut self, now: Instant) {
+        if self.sampled.is_some_and(|t| now.duration_since(t) < SAMPLE_INTERVAL) {
+            return;
+        }
+        self.apply(Load::read(now));
+        if *TRACE {
+            eprintln!("unjw load source=caller elapsed_us={}", now.elapsed().as_micros());
+        }
+    }
+
+    fn apply(&mut self, reading: Load) {
+        let now = reading.at;
+        let capacity = reading.hardware;
+        #[cfg(target_os = "linux")]
+        let capacity = {
             let hardware = capacity;
-            let sample = Usage::sample();
+            let mut capacity = hardware;
+            let sample = reading.usage;
             // Idle helpers are retained between calls. Count lanes actually
             // dispatched during the interval, not the size of the pool.
             let outstanding = 1 + DETACHED.load(Ordering::Acquire);
@@ -166,14 +262,16 @@ impl Executor {
             }
             self.previous = sample;
             let available = capacity;
-            capacity = available.min(self.pressure.refresh(hardware, active));
+            capacity = available.min(self.pressure.update(hardware, active, reading.pressure));
             if *TRACE {
                 eprintln!(
                     "unjw capacity available={available} peak_lanes={active} after_cgroup={capacity}"
                 );
             }
-        }
+            capacity
+        };
         self.sampled = Some(now);
+        self.prefetch_requested = false;
         if self.capacity != capacity {
             self.trials.clear();
         }
@@ -395,6 +493,14 @@ impl LaneBudget {
     pub(super) fn sample() -> Option<Self> {
         let mut executor = EXECUTOR.try_lock().ok()?;
         executor.refresh(Instant::now());
+        Some(Self(executor))
+    }
+
+    pub(super) fn sample_with_prefetch(ticket: &mut Option<Box<Refresh>>) -> Option<Self> {
+        let mut executor = EXECUTOR.try_lock().ok()?;
+        let now = Instant::now();
+        executor.refresh(now);
+        *ticket = executor.prefetch(now);
         Some(Self(executor))
     }
 
@@ -645,6 +751,26 @@ impl Executor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn load_prefetch_is_bounded_and_never_extends_the_deadline() {
+        let start = Instant::now();
+        let mut executor = Executor::default();
+        assert!(executor.prefetch(start).is_none());
+        executor.sampled = Some(start);
+        assert!(executor.prefetch(start + SAMPLE_INTERVAL / 2).is_none());
+        let near = start + SAMPLE_INTERVAL - Duration::from_millis(1);
+        let ticket = executor.prefetch(near).unwrap();
+        assert!(executor.prefetch(near).is_none());
+        drop(ticket);
+        assert!(executor.prefetch(near).is_none());
+        let deadline = start + SAMPLE_INTERVAL;
+        executor.refresh(deadline);
+        assert_eq!(executor.sampled, Some(deadline));
+        assert!(executor.prefetch(deadline + SAMPLE_INTERVAL).is_none());
+        assert!(executor.prefetch(near + SAMPLE_INTERVAL).is_some());
+    }
+
     #[test]
     fn idle_caller_lane_returns_on_first_completion() {
         let _guard = EXECUTOR.lock().unwrap();

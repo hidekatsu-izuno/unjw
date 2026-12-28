@@ -499,6 +499,7 @@ impl QueuedRequest {
 }
 
 enum WorkerCommand {
+    Refresh(Box<super::compute::Refresh>),
     Handle(QueuedRequest),
     Run(Box<dyn FnOnce(&mut binary_servlet::Deployment) + Send>),
     ExpireSessions,
@@ -593,7 +594,7 @@ impl WorkerInbox {
                         return Some(command);
                     }
                     WorkerCommand::Handle(_) => self.waiting.push_back(command),
-                    WorkerCommand::ExpireSessions | WorkerCommand::Stop(_) => {
+                    WorkerCommand::Refresh(_) | WorkerCommand::ExpireSessions | WorkerCommand::Stop(_) => {
                         self.waiting.push_back(command);
                         break;
                     }
@@ -710,6 +711,14 @@ impl BinaryRunner {
             } else {
                 inbox.recv()
             } {
+                // Sampling needs the owner CPU lane but never accesses
+                // deployment state, so no request or session barrier is needed.
+                if let WorkerCommand::Refresh(ticket) = command {
+                    if let Some(pool) = &local {
+                        pool.refresh(*ticket);
+                    }
+                    continue;
+                }
                 let independent = match &command {
                     WorkerCommand::Handle(job) => job.candidate.filter(|c| c.unbound).map(|c| c.socket),
                     _ => None,
@@ -772,6 +781,7 @@ impl BinaryRunner {
                             batch.clear();
                         }
                     }
+                    WorkerCommand::Refresh(_) => unreachable!(),
                     WorkerCommand::Run(task) => task(&mut deployment),
                     WorkerCommand::ExpireSessions => {
                         worker_expire.store(false, Ordering::Release);
@@ -955,7 +965,12 @@ fn publish_binary(
         && let Ok(driver) = tokio::runtime::Handle::try_current()
         && driver.runtime_flavor() == tokio::runtime::RuntimeFlavor::CurrentThread
     {
-        if let Some(loan) = pool.borrow(c.socket, &driver) {
+        let mut refresh = None;
+        let loan = pool.borrow(c.socket, &driver, &mut refresh);
+        if let Some(ticket) = refresh {
+            let _ = worker.tx.send(WorkerCommand::Refresh(ticket));
+        }
+        if let Some(loan) = loan {
             drop(permit);
             let input = Box::new(binary_servlet::Incoming { request, transport, prepared, reply: send });
             loan.start(input, &driver);

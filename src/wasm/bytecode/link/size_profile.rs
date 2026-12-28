@@ -8,6 +8,7 @@ type Totals = BTreeMap<&'static str, (usize, usize)>;
 thread_local! {
     static BATCHES: RefCell<BTreeMap<u32, &'static str>> = const { RefCell::new(BTreeMap::new()) };
     static BASELINE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static FULL_REST_LOOKUP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static FULL_BEAN_LOOKUP: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     static PROXY_TABLES: std::cell::Cell<(usize,usize,usize)> = const { std::cell::Cell::new((0,0,0)) };
     static TOTALS: RefCell<Option<Totals>> = const { RefCell::new(None) };
@@ -15,6 +16,10 @@ thread_local! {
 
 pub(in crate::wasm::bytecode) fn baseline() -> bool {
     BASELINE.get()
+}
+
+pub(super) fn full_rest_lookup() -> bool {
+    FULL_REST_LOOKUP.get()
 }
 
 pub(in crate::wasm::bytecode) fn full_bean_lookup() -> bool {
@@ -366,6 +371,18 @@ fn bean_info_code_sizes() -> anyhow::Result<()> {
             scoped as i64 - full as i64
         );
     }
+    Ok(())
+}
+
+#[test]
+#[ignore = "run tests/compare-rest-server.sh --profile via tools/low-load"]
+fn standalone_rest_code_sizes() -> anyhow::Result<()> {
+    use crate::java::JavaVersion;
+    FULL_REST_LOOKUP.set(true);
+    let full = measure_target(Some("app.jar"), JavaVersion::Java25);
+    FULL_REST_LOOKUP.set(false);
+    let scoped = measure_target(Some("app.jar"), JavaVersion::Java25)?;
+    println!("Standalone REST size change: {} bytes", scoped as i64 - full? as i64);
     Ok(())
 }
 

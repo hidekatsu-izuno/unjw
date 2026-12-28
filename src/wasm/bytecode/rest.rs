@@ -15,6 +15,7 @@ mod part;
 mod response;
 mod shutdown;
 mod server;
+pub(super) const HTTP_METHODS: &[&str] = &["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS", "PATCH"];
 mod uri;
 
 pub(super) fn initialize_media_type<R: Read + Seek>(

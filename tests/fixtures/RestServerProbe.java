@@ -21,8 +21,14 @@ public class RestServerProbe extends Application {
         int n;
         @GET public String next() { return "counter-" + (++n); }
     }
+    public static class Parent {
+        @GET @Path("inherited") public String inherited() { return "parent"; }
+        @GET @Path("shadowed") public String shadowed() { return "parent"; }
+    }
     @Path("class")
-    public static class Resource {
+    public static class Resource extends Parent {
+        @Override public String shadowed() { return "hidden"; }
+        public String ping(String other) { return "overload"; }
         @GET @Path("ping") public String ping() { return "pong"; }
         @GET @Path("item/{id}") public String item(@PathParam("id") String id) {
             return "item:" + id;

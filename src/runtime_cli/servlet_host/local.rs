@@ -130,8 +130,9 @@ impl Pool {
         self: &Arc<Self>,
         socket: i64,
         driver: &tokio::runtime::Handle,
+        refresh: &mut Option<Box<compute::Refresh>>,
     ) -> Option<Loan> {
-        let budget = compute::LaneBudget::sample()?;
+        let budget = compute::LaneBudget::sample_with_prefetch(refresh)?;
         let mut state = self.state.try_lock().ok()?;
         let lend = !state.owner && driver.metrics().num_alive_tasks() == 1;
         self.reserve(&mut state, budget, socket, lend)
@@ -198,6 +199,18 @@ impl Pool {
                 eprintln!("could not start local Servlet worker: {e:#}");
             }
         }
+    }
+
+    pub(super) fn refresh(&self, ticket: compute::Refresh) {
+        let _owner = {
+            let mut state = self.state.lock().unwrap();
+            if state.lanes.caller_lent() {
+                return;
+            }
+            state.owner = true;
+            Owner(self)
+        };
+        ticket.run();
     }
 
     pub(super) fn enter(&self, socket: Option<i64>) -> Owner<'_> {
@@ -356,10 +369,10 @@ mod tests {
         let first = pool.barrier();
         let second = pool.barrier();
         drop(first);
-        assert!(pool.borrow(1, &tokio::runtime::Handle::current()).is_none());
+        assert!(pool.borrow(1, &tokio::runtime::Handle::current(), &mut None).is_none());
         assert!(!pool.demand.load(Ordering::Acquire));
         drop(second);
-        assert!(pool.borrow(1, &tokio::runtime::Handle::current()).is_none());
+        assert!(pool.borrow(1, &tokio::runtime::Handle::current(), &mut None).is_none());
         assert!(pool.demand.load(Ordering::Acquire));
     }
 
@@ -367,11 +380,11 @@ mod tests {
     async fn same_socket_cannot_create_parallel_demand() {
         let pool = Arc::new(Pool::default());
         pool.state.lock().unwrap().active.push(3);
-        assert!(pool.borrow(3, &tokio::runtime::Handle::current()).is_none());
+        assert!(pool.borrow(3, &tokio::runtime::Handle::current(), &mut None).is_none());
         assert!(!pool.demand.load(Ordering::Acquire));
         pool.state.lock().unwrap().active.clear();
         let _owner = pool.enter(Some(4));
-        assert!(pool.borrow(4, &tokio::runtime::Handle::current()).is_none());
+        assert!(pool.borrow(4, &tokio::runtime::Handle::current(), &mut None).is_none());
         assert!(pool.demand.load(Ordering::Acquire));
     }
 }

@@ -415,7 +415,7 @@ fn routes<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()
             concat.clone(),
             LocalSet(12),
             LocalGet(11),
-            v(CLASS, "getMethods", "()[Ljava/lang/reflect/Method;", l)?,
+            Call(l.rest_resource_methods()?),
             LocalSet(13),
             I32Const(0),
             LocalSet(16),
@@ -439,7 +439,7 @@ fn routes<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()
             NULL,
             LocalSet(15),
         ]);
-        for method in ["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS", "PATCH"] {
+        for method in HTTP_METHODS {
             annotation(14, METHOD, &format!("jakarta/ws/rs/{method}"), l, c)?;
             c.extend([
                 RefIsNull,
@@ -613,12 +613,7 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         LocalGet(3),
         LocalGet(4),
         LocalGet(7),
-        v(
-            METHOD,
-            "invoke",
-            "(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;",
-            l,
-        )?,
+        Call(l.invoke_rest_resource(id)?),
         LocalTee(5),
         RefIsNull,
         If(E),

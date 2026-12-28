@@ -9,7 +9,13 @@ javac --release 17 -cp "$api" -d "$work/classes" tests/fixtures/RestServerProbe.
 bash tests/rmi-test-keys.sh "$work"
 openssl pkcs12 -in "$work/classes/server.p12" -passin pass:unjw-fixture -nokeys -out "$work/server.pem"
 jar cfe "$work/app.jar" RestServerProbe -C "$work/classes" .
+if [[ ${1:-} == --profile ]]; then
+    UNJW_MEASURE_DIR="$work" cargo test --offline --locked --lib \
+        size_profile::standalone_rest_code_sizes -- --ignored --nocapture
+    exit
+fi
 target/debug/unjw wasm --java-version 25 "$work/app.jar" -o "$work/app.wasm"
+wc -c < "$work/app.wasm"
 python3 -u - "$work" <<'PYTHON'
 import http.client, select, socket, ssl, subprocess, sys, time
 work = sys.argv[1]
@@ -48,6 +54,7 @@ for mode in ["http","tls"]:
         assert request("class/received")[:2]==(200,b"1")
         print("PASS", mode, "response status, repeated headers, text, binary and body limits")
         for path,status,body in [("class/ping",200,"pong"),("hidden",404,""),
+                ("class/inherited",200,"parent"),("class/shadowed",404,""),
                 ("class/item/special",200,"exact"),("class/item/%E6%97%A5+a",200,"item:日+a"),
                 ("class/item/41?q=a+b%2Bc",200,"42/a b+c/probe"),
                 ("class/item/17",200,"18/default/probe"),
