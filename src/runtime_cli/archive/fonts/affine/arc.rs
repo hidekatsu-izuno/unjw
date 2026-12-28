@@ -52,6 +52,12 @@ pub(super) fn evaluate(
     c: f64,
     d: f64,
 ) -> (f64, f64, f64, f64) {
+    // TANGENT passes a point through the two angle arguments.
+    if op == TANGENT {
+        return tangent((x, y), (w, h), (start, extent), a);
+    }
+    // Reduce before adding the extent so a large start cannot absorb it.
+    let start = start % 360.0;
     let cx = x + w / 2.0;
     let cy = y + h / 2.0;
     let flag = |value: bool| (if value { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0);
@@ -64,7 +70,6 @@ pub(super) fn evaluate(
             extent,
             [a, b, c, d],
         )),
-        TANGENT => tangent((x, y), (w, h), (start, extent), a),
         START | END => {
             let angle = if op == START { start } else { start + extent };
             let (sy, sx) = (-angle).to_radians().sin_cos();
@@ -280,7 +285,7 @@ pub(super) fn segment(
     if rx < 0.0 || ry < 0.0 || index > count + kind {
         return single(-1, 0.0, 0.0);
     }
-    let first = (-start).to_radians();
+    let first = (-start % 360.0).to_radians();
     if index == 0 {
         return single(0, cx + rx * first.cos(), cy + ry * first.sin());
     }

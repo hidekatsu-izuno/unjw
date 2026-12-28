@@ -515,8 +515,8 @@ public class HTMLDocument extends DefaultStyledDocument {
      */
     public void setParagraphAttributes(int offset, int length, AttributeSet s,
                                        boolean replace) {
+        writeLock();
         try {
-            writeLock();
             // Make sure we send out a change for the length of the paragraph.
             int end = Math.min(offset + length, getLength());
             Element e = getParagraphElement(offset);
@@ -840,8 +840,8 @@ public class HTMLDocument extends DefaultStyledDocument {
      */
     private void updateFrame(Element element, String url) {
 
+        writeLock();
         try {
-            writeLock();
             DefaultDocumentEvent changes = new DefaultDocumentEvent(element.getStartOffset(),
                                                                     1,
                                                                     DocumentEvent.EventType.CHANGE);

@@ -24,7 +24,6 @@ import java.util.Properties;
 
 import com.sun.ts.lib.harness.Fault;
 import com.sun.ts.lib.harness.SetupException;
-import com.sun.ts.lib.harness.Status;
 import com.sun.ts.tests.common.base.EETest;
 import com.sun.ts.lib.util.TSNamingContext;
 import com.sun.ts.lib.util.TestUtil;
@@ -60,11 +59,6 @@ public class Client extends EETest {
 
   private Properties props = null;
 
-  public static void main(String[] args) throws Exception {
-    Client theTests = new Client();
-    Status s = theTests.run(args, System.out, System.err);
-    s.exit();
-  }
 
   /*
    * @class.setup_props: org.omg.CORBA.ORBClass; java.naming.factory.initial;

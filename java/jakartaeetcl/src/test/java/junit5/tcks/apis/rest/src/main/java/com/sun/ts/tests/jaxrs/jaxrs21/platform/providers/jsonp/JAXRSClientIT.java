@@ -65,9 +65,6 @@ public class JAXRSClientIT extends JaxrsCommonClient {
 
     }
 
-    // public static void main(String[] args) {
-    // new JAXRSClient().run(args);
-    // }
 
     /*
      * @testName: serverJsonStringReturnTest

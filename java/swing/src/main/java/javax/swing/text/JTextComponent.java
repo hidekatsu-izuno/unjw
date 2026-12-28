@@ -433,10 +433,10 @@ public abstract class JTextComponent extends JComponent implements Scrollable, A
          * acquire a read lock on the old model to prevent notification of
          * mutations while we disconnecting the old model.
          */
+        if (old instanceof AbstractDocument) {
+            ((AbstractDocument)old).readLock();
+        }
         try {
-            if (old instanceof AbstractDocument) {
-                ((AbstractDocument)old).readLock();
-            }
             if (accessibleContext != null) {
                 model.removeDocumentListener(
                     ((AccessibleJTextComponent)accessibleContext));

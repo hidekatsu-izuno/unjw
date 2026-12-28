@@ -127,11 +127,11 @@ public class DefaultStyledDocument extends AbstractDocument implements StyledDoc
      * @param data the element data
      */
     protected void create(ElementSpec[] data) {
+        writeLock();
         try {
             if (getLength() != 0) {
                 remove(0, getLength());
             }
-            writeLock();
 
             // install the content
             Content c = getContent();
@@ -189,8 +189,8 @@ public class DefaultStyledDocument extends AbstractDocument implements StyledDoc
             return;
         }
 
+        writeLock();
         try {
-            writeLock();
 
             // install the content
             Content c = getContent();
@@ -265,8 +265,8 @@ public class DefaultStyledDocument extends AbstractDocument implements StyledDoc
      * @since  1.7
      */
     public void removeElement(Element elem) {
+        writeLock();
         try {
-            writeLock();
             removeElementImpl(elem);
         } finally {
             writeUnlock();
@@ -439,8 +439,8 @@ public class DefaultStyledDocument extends AbstractDocument implements StyledDoc
     public void setLogicalStyle(int pos, Style s) {
         Element paragraph = getParagraphElement(pos);
         if (paragraph instanceof AbstractElement abstractElement) {
+            writeLock();
             try {
-                writeLock();
                 StyleChangeUndoableEdit edit = new StyleChangeUndoableEdit(abstractElement, s);
                 abstractElement.setResolveParent(s);
                 int p0 = paragraph.getStartOffset();
@@ -512,8 +512,8 @@ public class DefaultStyledDocument extends AbstractDocument implements StyledDoc
         if (length <= 0) {
             return;
         }
+        writeLock();
         try {
-            writeLock();
             DefaultDocumentEvent changes =
                 new DefaultDocumentEvent(offset, length, DocumentEvent.EventType.CHANGE);
 
@@ -562,8 +562,8 @@ public class DefaultStyledDocument extends AbstractDocument implements StyledDoc
      */
     public void setParagraphAttributes(int offset, int length, AttributeSet s,
                                        boolean replace) {
+        writeLock();
         try {
-            writeLock();
             DefaultDocumentEvent changes =
                 new DefaultDocumentEvent(offset, length, DocumentEvent.EventType.CHANGE);
 
@@ -2762,8 +2762,8 @@ public class DefaultStyledDocument extends AbstractDocument implements StyledDoc
                 isPending = false;
             }
 
+            writeLock();
             try {
-                writeLock();
                 DefaultDocumentEvent dde = new DefaultDocumentEvent(0,
                                               getLength(),
                                               DocumentEvent.EventType.CHANGE);

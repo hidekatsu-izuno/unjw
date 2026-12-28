@@ -12,6 +12,7 @@ package probe;
 import java.util.*;
 import javax.annotation.processing.*;
 import javax.lang.model.element.*;
+import javax.lang.model.AnnotatedConstruct;
 import javax.lang.model.type.*;
 
 @SupportedAnnotationTypes("*")
@@ -41,8 +42,13 @@ public class Check extends AbstractProcessor {
         }
         return true;
     }
+    String annotations(AnnotatedConstruct target) {
+        StringBuilder text=new StringBuilder();
+        for (AnnotationMirror a : target.getAnnotationMirrors()) text.append(a).append(',');
+        return text.toString();
+    }
     void show(String record,Element e,TypeMirror type) {
-        System.out.println("API "+record+" "+e.getKind()+" "+e.getAnnotationMirrors()+" "+type.getAnnotationMirrors());
+        System.out.println("API "+record+" "+e.getKind()+" ["+annotations(e)+"] ["+annotations(type)+"]");
     }
 }
 JAVA
@@ -71,7 +77,7 @@ javac --release 17 -proc:none -d tools Check.java
 jar cf "$base.jar" -C tools .
 echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
 javac --release "$release" -cp "$base.jar" -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/demo/App.java >expected
-cat >unjw.config.json <<'JSON'
+cat >unjw.config.json <<JSON
 {"project":{"name":"app"},"compile":["--release","$release"],
  "processors":["probe.Check"],
   "buildDependencies":{"probe:tools":{"version":"1","scope":"provided"}},

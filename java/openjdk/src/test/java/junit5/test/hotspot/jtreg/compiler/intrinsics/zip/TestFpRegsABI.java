@@ -52,7 +52,7 @@ public class TestFpRegsABI {
         }
     }
 
-    private static class RegressionTest {
+    static class RegressionTest {
         Checksum checksum;
 
         RegressionTest(Checksum checksum) {

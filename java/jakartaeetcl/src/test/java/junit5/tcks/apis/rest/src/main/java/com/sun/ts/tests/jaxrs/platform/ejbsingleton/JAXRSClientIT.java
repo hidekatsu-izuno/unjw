@@ -73,9 +73,7 @@ public class JAXRSClientIT extends JAXRSCommonClient {
      * Entry point for different-VM execution. It should delegate to method run(String[], PrintWriter, PrintWriter), and
      * this method should not contain any test configuration.
      */
-    // public static void main(String[] args) {
-    // new JAXRSClient().run(args);
-    // }
+
 
     /* Run test */
     /*

@@ -620,6 +620,10 @@ public class SynthTableUI extends BasicTableUI
 
     private void paintDraggedArea(SynthContext context, Graphics g, int rMin, int rMax, TableColumn draggedColumn, int distance) {
         int draggedColumnIndex = viewIndexForColumn(draggedColumn);
+        // A popup or dialog can remove the column before mouse release.
+        if (draggedColumnIndex == -1) {
+            return;
+        }
 
         Rectangle minCell = table.getCellRect(rMin, draggedColumnIndex, true);
         Rectangle maxCell = table.getCellRect(rMax, draggedColumnIndex, true);

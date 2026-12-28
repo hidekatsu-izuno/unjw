@@ -43,8 +43,18 @@ public class ServletValidationMethodProbe extends HttpServlet {
         String ignoredMethod(@NotNull String input);
         String inherited(@NotNull(message="inherited") String input);
     }
+    public interface Defaults {
+        @NotNull(message="default-return")
+        default String inheritedBody(@NotNull(message="default-parameter") String input) {
+            trace += "D";
+            return "bad".equals(input) ? null : input;
+        }
+        @ValidateOnExecution(type=ExecutableType.NONE)
+        default String notChecked(@NotNull String value) { return "off"; }
+    }
+    public interface Indirect extends Defaults {}
     @Dependent
-    public static class Service implements Parent, Disabled {
+    public static class Service implements Parent, Disabled, Indirect {
         int calls;
         @Traced @NotNull(message="return")
         public String convert(@NotNull(message="parameter") String text) {
@@ -84,7 +94,11 @@ public class ServletValidationMethodProbe extends HttpServlet {
                 case 8: return service.convert(1);
                 case 9: return service.ignored(null);
                 case 10: return service.ignoredMethod(null);
-                default: service.skip(null); return "skip";
+                case 11: service.skip(null); return "skip";
+                case 12: return service.inheritedBody(null);
+                case 13: return ((Defaults)service).inheritedBody("bad");
+                case 14: return service.inheritedBody("ok");
+                default: return service.notChecked(null);
             }
         } catch (ConstraintViolationException ex) {
             var v=ex.getConstraintViolations().iterator().next();
@@ -95,7 +109,7 @@ public class ServletValidationMethodProbe extends HttpServlet {
     public String check() {
         trace="";
         String result="";
-        for(int n=0;n<12;n++) result+=invoke(n)+"/";
+        for(int n=0;n<16;n++) result+=invoke(n)+"/";
         return result+service.calls+"/"+trace;
     }
     @Override protected void doGet(HttpServletRequest request, HttpServletResponse response) throws IOException {

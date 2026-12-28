@@ -259,10 +259,10 @@ public class ComponentView extends View  {
             Runnable callSetComponentParent = new Runnable() {
                 public void run() {
                     Document doc = getDocument();
+                    if (doc instanceof AbstractDocument) {
+                        ((AbstractDocument)doc).readLock();
+                    }
                     try {
-                        if (doc instanceof AbstractDocument) {
-                            ((AbstractDocument)doc).readLock();
-                        }
                         setComponentParent();
                         Container host = getContainer();
                         if (host != null) {

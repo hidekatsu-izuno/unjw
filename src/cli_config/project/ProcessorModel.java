@@ -84,7 +84,7 @@ final class ProcessorModel implements Elements, Types {
         final String signature;
         final Node owner;
         String doc, location;
-        boolean markdown, mandated;
+        boolean markdown, mandated, componentMember;
         JavaFileObject source;
         final List<AnnotationMirror> typeUses=new ArrayList<>();
         final List<Element> members = new ArrayList<>();
@@ -794,6 +794,17 @@ final class ProcessorModel implements Elements, Types {
         }
         return d;
     }
+    static boolean hasTarget(String targets,String name) {
+        // PARAMETER and TYPE_PARAMETER are distinct ElementType constants.
+        int pos=targets.indexOf(name);
+        while (pos>=0) {
+            int end=pos+name.length();
+            if ((pos==0 || !Character.isJavaIdentifierPart(targets.charAt(pos-1)))
+                && (end==targets.length() || !Character.isJavaIdentifierPart(targets.charAt(end)))) return true;
+            pos=targets.indexOf(name,end);
+        }
+        return false;
+    }
     void separateTypeUses(Node node) {
         if (!(node instanceof Var || node instanceof Method || node instanceof Component)) return;
         String target=node.kind.name();
@@ -803,9 +814,10 @@ final class ProcessorModel implements Elements, Types {
                 if (!meta.getAnnotationType().toString().equals("java.lang.annotation.Target")) continue;
                 for (AnnotationValue v : meta.getElementValues().values()) {
                     String targets=v.toString();
-                    if (!targets.contains("TYPE_USE")) continue;
-                    node.typeUses.add(0,use);
-                    if (!targets.contains(target)) node.annotations.remove(i);
+                    boolean typeUse=hasTarget(targets,"TYPE_USE");
+                    if (typeUse && !node.typeUses.contains(use)) node.typeUses.add(0,use);
+                    if ((typeUse || node instanceof Component || node.componentMember) && !hasTarget(targets,target))
+                        node.annotations.remove(i);
                 }
             }
         }
@@ -1046,11 +1058,13 @@ final class ProcessorModel implements Elements, Types {
         }
         if (binary) return;
         for (Node node : memberAnnotations.keySet()) enterAnnotations(node,memberAnnotations.get(node));
+        List<Node> generatedMembers=new ArrayList<>();
         for (Node node : nodes) {
             if (!(node.source instanceof SourceFile)) continue;
-            if (node.kind==ElementKind.RECORD) completeRecord((Decl)node);
+            if (node.kind==ElementKind.RECORD) completeRecord((Decl)node,generatedMembers);
             if (node.kind==ElementKind.ENUM) completeEnum((Decl)node);
         }
+        nodes.addAll(generatedMembers);
         for (Node node : nodes) {
             groupRepeated(node);
             separateTypeUses(node);
@@ -1195,9 +1209,24 @@ final class ProcessorModel implements Elements, Types {
             type.members.add(0,m);
         }
     }
-    private void completeRecord(Decl record) {
+    // Copy before filtering by @Target. A single component spelling may
+    // denote different declaration and type annotations on each member.
+    private void fromComponent(Node component,Node member) {
+        member.componentMember=true;
+        member.source=component.source;
+        member.annotations.addAll(component.annotations);
+    }
+    private void completeRecord(Decl record,List<Node> generated) {
         boolean canonical=false;
-        for (Element e : record.members) if (e instanceof Method && isCanonicalConstructor((Method)e)) canonical=true;
+        for (Element e : record.members) {
+            if (!(e instanceof Method) || !isCanonicalConstructor((Method)e)) continue;
+            canonical=true;
+            Method ctor=(Method)e;
+            if (ctor.compact) {
+                for (int i=0;i<record.components.size();i++)
+                    fromComponent((Node)record.components.get(i),(Node)ctor.arguments.get(i));
+            }
+        }
         if (!canonical) {
             Method ctor=new Method(record,ElementKind.CONSTRUCTOR,"<init>","void");
             ctor.mandated=true;
@@ -1205,7 +1234,10 @@ final class ProcessorModel implements Elements, Types {
                 if (flag==Modifier.PUBLIC || flag==Modifier.PROTECTED || flag==Modifier.PRIVATE) ctor.flags.add(flag);
             for (RecordComponentElement c : record.components) {
                 Node component=(Node)c;
-                ctor.arguments.add(new Var(ctor,ElementKind.PARAMETER,component.name,component.signature));
+                Var parameter=new Var(ctor,ElementKind.PARAMETER,component.name,component.signature);
+                fromComponent(component,parameter);
+                ctor.arguments.add(parameter);
+                generated.add(parameter);
             }
             record.members.add(record.components.size(),ctor);
         }
@@ -1215,6 +1247,8 @@ final class ProcessorModel implements Elements, Types {
             Var field=new Var(record,ElementKind.FIELD,component.name,component.signature);
             field.flags.add(Modifier.PRIVATE);
             field.flags.add(Modifier.FINAL);
+            fromComponent(component,field);
+            generated.add(field);
             record.members.add(fieldIndex++,field);
         }
         for (String name : new String[]{"toString","hashCode","equals"}) {
@@ -1237,6 +1271,8 @@ final class ProcessorModel implements Elements, Types {
             Node component=(Node)c;
             Method accessor=new Method(record,ElementKind.METHOD,component.name,component.signature);
             accessor.flags.add(Modifier.PUBLIC);
+            fromComponent(component,accessor);
+            generated.add(accessor);
             record.members.add(accessor);
         }
     }

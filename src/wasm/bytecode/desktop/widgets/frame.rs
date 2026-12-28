@@ -99,6 +99,11 @@ impl Op {
                 ]);
                 window::dispatch(0, 203, l, c)?;
                 c.push(Else);
+                // Restore the last focus owner after the content is visible again.
+                // An explicit request in a deiconification listener takes priority.
+                if let Some(d) = l.browser {
+                    window::schedule_focus(l.classes.load_builtin(WINDOW), d, c);
+                }
                 window::dispatch(0, 204, l, c)?;
                 c.extend([End, End]);
                 c.extend([

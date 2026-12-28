@@ -109,6 +109,8 @@ public abstract class CompilerCase {
             command.add(Path.of(System.getProperty("java.home"), "bin", "javac").toString());
             command.add("-J-Duser.language=en");
             command.add("-J-Duser.country=US");
+            command.add("-J-Dtest.src=" + src);
+            command.add("-J-Dtest.classes=" + output);
             command.addAll(options);
             var child = new ProcessBuilder(command).directory(src.toFile())
                     .redirectErrorStream(true).start();

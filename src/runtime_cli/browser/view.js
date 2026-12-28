@@ -738,11 +738,15 @@ function bindInput(node, id, mask) {
     if (mask & 2048) fields.push(e.location + 1);
     if (mask & ENTER_ACTION && code === 401 && e.key === "Enter") fields.push(1);
     emit(...fields);
-    if (code === 401 && char !== 65535) emit(400, modifiers(e), 0, char);
+    if ((mask & 4) && code === 401 && char !== 65535) emit(400, modifiers(e), 0, char);
   }
   if (mask & 4) {
     on("keydown", e => key(e, 401));
     on("keyup", e => key(e, 402));
+  } else if (mask & ENTER_ACTION) {
+    on("keydown", e => {
+      if (e.key === "Enter") key(e, 401);
+    });
   }
 }
 

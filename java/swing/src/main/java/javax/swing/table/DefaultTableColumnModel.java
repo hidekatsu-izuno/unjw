@@ -193,10 +193,11 @@ public class DefaultTableColumnModel implements TableColumnModel,
         }
         aColumn = tableColumns.elementAt(columnIndex);
 
-        tableColumns.removeElementAt(columnIndex);
+        // Selection listeners can still query the column at the old index.
         boolean selected = selectionModel.isSelectedIndex(columnIndex);
         selectionModel.removeIndexInterval(columnIndex,columnIndex);
 
+        tableColumns.removeElementAt(columnIndex);
         tableColumns.insertElementAt(aColumn, newIndex);
         selectionModel.insertIndexInterval(newIndex, 1, true);
         if (selected) {

@@ -72,27 +72,32 @@ pub(in crate::wasm::bytecode::desktop::widgets) fn render<R: Read + Seek>(
     c.extend([LocalGet(mask), I32Const(64), I32And, If(E)]);
     key_dispatch::subscriptions(scratch, mask, l, c)?;
     c.push(End);
-    // Negotiate server-side Enter actions only on controls reporting key events.
+    // A TextField needs the Enter modifiers even without a KeyListener.
+    let text = l.classes.load_builtin(Builtin::Desktop(TextField));
+    let list = l.classes.load_builtin(Builtin::Desktop(AwtList));
     c.extend([
         LocalGet(mask),
         I32Const(4),
         I32And,
-        If(E),
+        If(BlockType::Result(ValType::I32)),
         LocalGet(node),
-        RefTestNonNull(HeapType::Concrete(
-            l.classes.load_builtin(Builtin::Desktop(TextField)),
-        )),
+        RefTestNonNull(HeapType::Concrete(text)),
         LocalGet(node),
-        RefTestNonNull(HeapType::Concrete(
-            l.classes.load_builtin(Builtin::Desktop(AwtList)),
-        )),
+        RefTestNonNull(HeapType::Concrete(list)),
         I32Or,
+        Else,
+        LocalGet(node),
+        RefTestNonNull(HeapType::Concrete(text)),
+    ]);
+    routing::enabled(class, node, super::super::LISTENERS, l, c);
+    c.extend([
+        I32And,
+        End,
         If(E),
         LocalGet(mask),
         I32Const(8192 | 2048),
         I32Or,
         LocalSet(mask),
-        End,
         End,
     ]);
     // Suppress native Tab navigation without consuming the key event.

@@ -36,6 +36,10 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
 import java.lang.reflect.*;
+import java.util.AbstractSet;
+import java.util.Arrays;
+import java.util.Iterator;
+import java.util.Set;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Enumeration;
@@ -135,6 +139,37 @@ public class UIDefaults extends Hashtable<Object,Object>
         for(int i = 0; i < keyValueList.length; i += 2) {
             super.put(keyValueList[i], keyValueList[i + 1]);
         }
+    }
+
+    /**
+     * Returns a backed key set. Each iterator captures its keys at creation
+     * because resolving a LazyValue can add or remove entries during get().
+     */
+    @Override
+    public Set<Object> keySet() {
+        Set<Object> keys = super.keySet();
+        return new AbstractSet<>() {
+            public int size() { return keys.size(); }
+            public boolean contains(Object key) { return keys.contains(key); }
+            public boolean remove(Object key) { return keys.remove(key); }
+            public void clear() { keys.clear(); }
+
+            public Iterator<Object> iterator() {
+                Iterator<Object> snapshot = Arrays.asList(keys.toArray()).iterator();
+                return new Iterator<>() {
+                    private Object current;
+
+                    public boolean hasNext() { return snapshot.hasNext(); }
+                    public Object next() { return current = snapshot.next(); }
+
+                    public void remove() {
+                        if (current == null) throw new IllegalStateException();
+                        keys.remove(current);
+                        current = null;
+                    }
+                };
+            }
+        };
     }
 
     /**

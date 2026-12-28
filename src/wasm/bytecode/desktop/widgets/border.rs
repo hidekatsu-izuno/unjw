@@ -141,6 +141,7 @@ impl Op {
                         literal("Center", l),
                         LocalSet(1),
                         End,
+                        Block(E),
                     ]);
                 }
                 if target {
@@ -158,6 +159,8 @@ impl Op {
                     ]);
                     if add {
                         put(class, 0, slot, LocalGet(2), c);
+                        c.extend([I32Const(slot as i32), LocalSet(3), Br(1), End]);
+                        continue;
                     } else if target {
                         resolve(class, slot, 3, c);
                     } else {
@@ -168,6 +171,28 @@ impl Op {
                 c.extend(exceptions::throw_new(
                     l.exception(Builtin::IllegalArgumentException),
                 ));
+                if add {
+                    // Reassign only after validating the constraint. A component
+                    // left in two regions is measured and laid out twice.
+                    c.push(End);
+                    // A standalone layout may retain shared references in an
+                    // object stream. Only move children managed by this layout.
+                    let component = l.classes.load_builtin(COMPONENT);
+                    field(component, PARENT, 2, c);
+                    c.extend([LocalTee(4), RefIsNull, If(E), Return, End]);
+                    field(component, LAYOUT, 4, c);
+                    c.extend([LocalGet(0), RefEq, I32Eqz, If(E), Return, End]);
+                    for slot in CENTER..=LAST_ITEM {
+                        field(class, slot, 0, c);
+                        c.extend([
+                            LocalGet(2), RefEq, LocalGet(3), I32Const(slot as i32),
+                            I32Ne, I32And, If(E),
+                        ]);
+                        put(class, 0, slot, NIL, c);
+                        c.push(End);
+                    }
+                    return Ok(vec![ValType::I32, PAYLOAD]);
+                }
                 if target {
                     return Ok(vec![ValType::I32]);
                 }

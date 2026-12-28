@@ -282,8 +282,8 @@ public class AsyncBoxView extends View {
      */
     protected void flushRequirementChanges() {
         AbstractDocument doc = (AbstractDocument) getDocument();
+        doc.readLock();
         try {
-            doc.readLock();
 
             View parent = null;
             boolean horizontal = false;
@@ -1276,8 +1276,8 @@ public class AsyncBoxView extends View {
          */
         public void run () {
             AbstractDocument doc = (AbstractDocument) getDocument();
+            doc.readLock();
             try {
-                doc.readLock();
                 if (minorValid && majorValid && childSizeValid) {
                     // nothing to do
                     return;

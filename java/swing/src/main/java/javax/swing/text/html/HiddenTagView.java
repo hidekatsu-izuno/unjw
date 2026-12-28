@@ -179,11 +179,11 @@ class HiddenTagView extends EditableView implements DocumentListener {
      */
     void _setTextFromModel() {
         Document doc = getDocument();
+        if (doc instanceof AbstractDocument) {
+            ((AbstractDocument)doc).readLock();
+        }
         try {
             isSettingAttributes = true;
-            if (doc instanceof AbstractDocument) {
-                ((AbstractDocument)doc).readLock();
-            }
             JTextComponent text = getTextComponent();
             if (text != null) {
                 text.setText(getRepresentedText());

@@ -22,6 +22,7 @@ public class BrowserInput implements InputMethodListener {
         field.select(1, 3);
         field.addInputMethodListener(this);
         field.addTextListener(e -> edits++);
+        field.addActionListener(e -> status.setText("Enter " + e.getModifiers() + " " + field.getText()));
         Button disable = new Button("Disable");
         disable.addActionListener(e -> {
             field.enableInputMethods(false);

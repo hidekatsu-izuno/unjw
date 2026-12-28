@@ -1021,9 +1021,30 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
         return rowHeight;
     }
 
+    // Keep the public SizeSequence API unchanged. Only the per-row
+    // heights owned by JTable need to survive a table round trip.
+    private static final class RowHeights extends SizeSequence implements java.io.Serializable {
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        RowHeights(int rows, int height) {
+            super(rows, height);
+        }
+
+        @Serial
+        private void writeObject(ObjectOutputStream out) throws IOException {
+            out.writeObject(getSizes());
+        }
+
+        @Serial
+        private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+            setSizes((int[])in.readObject());
+        }
+    }
+
     private SizeSequence getRowModel() {
         if (rowModel == null) {
-            rowModel = new SizeSequence(getRowCount(), getRowHeight());
+            rowModel = new RowHeights(getRowCount(), getRowHeight());
         }
         return rowModel;
     }

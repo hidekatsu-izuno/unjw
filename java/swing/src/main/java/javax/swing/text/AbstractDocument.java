@@ -1494,8 +1494,8 @@ public abstract class AbstractDocument implements Document, Serializable {
         //REMIND(bcb) This creates an initial bidi element to account for
         //the \n that exists by default in the content.
         bidiRoot = new BidiRootElement();
+        writeLock();
         try {
-            writeLock();
             Element[] p = new Element[1];
             p[0] = new BidiElement( bidiRoot, 0, 1, 0 );
             bidiRoot.replace(0,0,p);
@@ -1508,8 +1508,8 @@ public abstract class AbstractDocument implements Document, Serializable {
         // thus use registerValidation.
         s.registerValidation(new ObjectInputValidation() {
             public void validateObject() {
+                writeLock();
                 try {
-                    writeLock();
                     DefaultDocumentEvent e = new DefaultDocumentEvent
                                    (0, getLength(),
                                     DocumentEvent.EventType.INSERT);

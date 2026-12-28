@@ -394,8 +394,7 @@ public class TCKInstant extends AbstractDateTimeTest {
     @org.junit.jupiter.params.provider.MethodSource("provider_factory_parseFailures")
     public void factory_parseFailures_comma(String text) {
         Assertions.assertThrows(DateTimeParseException.class, () -> {
-            text = text.replace('.', ',');
-            Instant.parse(text);
+            Instant.parse(text.replace('.', ','));
         });
     }
 

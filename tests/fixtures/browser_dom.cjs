@@ -754,6 +754,10 @@ async function input(page) {
     el.dispatchEvent(new CompositionEvent("compositionend", { data: "日😀" }));
   });
   await page.getByText("日😀 committed 3 edits 1").waitFor();
+  await field.press("Shift+Enter");
+  await page.getByText("Enter 1 A日😀", {exact: true}).waitFor();
+  await field.press("Enter");
+  await page.getByText("Enter 0 A日😀", {exact: true}).waitFor();
   await page.getByRole("button", { name: "Disable" }).click();
   await page.getByText("Disabled").waitFor();
 }

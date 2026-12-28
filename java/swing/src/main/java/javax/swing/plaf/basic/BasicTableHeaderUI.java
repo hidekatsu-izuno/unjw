@@ -243,31 +243,29 @@ public class BasicTableHeaderUI extends TableHeaderUI {
                 int draggedDistance = mouseX - mouseXOffset;
                 int direction = (draggedDistance < 0) ? -1 : 1;
                 int columnIndex = viewIndexForColumn(draggedColumn);
-                int newColumnIndex = columnIndex + (headerLeftToRight ? direction : -direction);
-                if (0 <= newColumnIndex && newColumnIndex < cm.getColumnCount()) {
-                    int width = cm.getColumn(newColumnIndex).getWidth();
-                    if (Math.abs(draggedDistance) > (width / 2)) {
-
-                        mouseXOffset = mouseXOffset + direction * width;
-                        header.setDraggedDistance(draggedDistance - direction * width);
-
-                        //Cache the selected column.
-                        int selectedIndex =
-                                SwingUtilities2.convertColumnIndexToModel(
-                                        header.getColumnModel(),
-                                        getSelectedColumnIndex());
-
-                        //Now do the move.
-                        cm.moveColumn(columnIndex, newColumnIndex);
-
-                        //Update the selected index.
-                        selectColumn(
-                            SwingUtilities2.convertColumnIndexToView(
-                                    header.getColumnModel(), selectedIndex),
-                            false);
-
-                        return;
-                    }
+                if (columnIndex < 0) {
+                    header.setDraggedColumn(null);
+                    header.setDraggedDistance(0);
+                    return;
+                }
+                // A single mouse event can cross several column midpoints.
+                int step = headerLeftToRight ? direction : -direction;
+                int destination = columnIndex;
+                for (int next = columnIndex + step; next >= 0 && next < cm.getColumnCount(); next += step) {
+                    int width = cm.getColumn(next).getWidth();
+                    if ((long) direction * draggedDistance <= width / 2) break;
+                    mouseXOffset += direction * width;
+                    draggedDistance -= direction * width;
+                    destination = next;
+                }
+                if (destination != columnIndex) {
+                    header.setDraggedDistance(draggedDistance);
+                    int selectedIndex = SwingUtilities2.convertColumnIndexToModel(
+                            cm, getSelectedColumnIndex());
+                    cm.moveColumn(columnIndex, destination);
+                    selectColumn(SwingUtilities2.convertColumnIndexToView(
+                            header.getColumnModel(), selectedIndex), false);
+                    return;
                 }
                 setDraggedDistance(draggedDistance, columnIndex);
             }

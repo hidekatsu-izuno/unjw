@@ -928,16 +928,8 @@ fn order<R: Read + Seek>(
             GlobalSet(d.browser_activation),
             Else,
         ]);
-        field(win, AUTO_REQUEST, 0, c);
-        field(win, FOCUSABLE, 0, c);
-        c.extend([
-            I32And,
-            If(E),
-            LocalGet(0),
-            GlobalSet(d.auto_focus_window),
-            End,
-            End,
-        ]);
+        schedule_focus(win, d, c);
+        c.push(End);
     }
     c.extend([
         LocalGet(old),
@@ -964,6 +956,18 @@ fn order<R: Read + Seek>(
     }
     c.push(End);
     Ok(locals)
+}
+
+pub(super) fn schedule_focus(win: u32, d: display::Display, c: &mut Vec<W<'static>>) {
+    field(win, AUTO_REQUEST, 0, c);
+    field(win, FOCUSABLE, 0, c);
+    c.extend([
+        I32And,
+        If(E),
+        LocalGet(0),
+        GlobalSet(d.auto_focus_window),
+        End,
+    ]);
 }
 
 // Resolve the last automatic request after the Java handler finishes. A

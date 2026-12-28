@@ -483,6 +483,7 @@ public class JEditorPane extends JTextComponent {
 
             int p = getAsynchronousLoadPriority(getDocument());
             if (p < 0) {
+                replacePageLoader(null);
                 // open stream synchronously
                 InputStream in = getStream(page);
                 if (kit != null) {
@@ -496,10 +497,7 @@ public class JEditorPane extends JTextComponent {
                     if (p >= 0) {
                         // load asynchronously
                         setDocument(doc);
-                        synchronized(this) {
-                            pageLoader = new PageLoader(doc, in, loaded, page);
-                            pageLoader.execute();
-                        }
+                        replacePageLoader(new PageLoader(doc, in, loaded, page));
                         return;
                     }
                     read(in, doc);
@@ -507,15 +505,9 @@ public class JEditorPane extends JTextComponent {
                     reloaded = true;
                 }
             } else {
-                // we may need to cancel background loading
-                if (pageLoader != null) {
-                    pageLoader.cancel(true);
-                }
-
                 // Do everything in a background thread.
                 // Model initialization is deferred to that thread, too.
-                pageLoader = new PageLoader(null, null, loaded, page);
-                pageLoader.execute();
+                replacePageLoader(new PageLoader(null, null, loaded, page));
                 return;
             }
         }
@@ -560,6 +552,21 @@ public class JEditorPane extends JTextComponent {
     /**
      * Return load priority for the document or -1 if priority not supported.
      */
+    private void replacePageLoader(PageLoader next) {
+        SwingWorker<URL, Object> previous;
+        synchronized (this) {
+            previous = pageLoader;
+            pageLoader = next;
+        }
+        // Cancellation may run callbacks. Never hold the pane lock across them.
+        if (previous != null) {
+            previous.cancel(true);
+        }
+        if (next != null) {
+            next.execute();
+        }
+    }
+
     private int getAsynchronousLoadPriority(Document doc) {
         return (doc instanceof AbstractDocument ?
             ((AbstractDocument) doc).getAsynchronousLoadPriority() : -1);
@@ -676,6 +683,10 @@ public class JEditorPane extends JTextComponent {
             try {
                 if (in == null) {
                     in = getStream(page);
+                    if (isCancelled()) {
+                        in.close();
+                        return old;
+                    }
                     if (kit == null) {
                         // We received document of unknown content type.
                         UIManager.getLookAndFeel().
@@ -688,17 +699,24 @@ public class JEditorPane extends JTextComponent {
                     try {
                         SwingUtilities.invokeAndWait(new Runnable() {
                             public void run() {
+                                if (isCancelled()) return;
                                 doc = initializeModel(kit, page);
                                 setDocument(doc);
                             }
                         });
                     } catch (InvocationTargetException | InterruptedException ex) {
-                        UIManager.getLookAndFeel().provideErrorFeedback(
-                                                            JEditorPane.this);
+                        in.close();
+                        if (!isCancelled()) {
+                            UIManager.getLookAndFeel().provideErrorFeedback(JEditorPane.this);
+                        }
                         return old;
                     }
                 }
 
+                if (isCancelled()) {
+                    in.close();
+                    return old;
+                }
                 read(in, doc);
                 URL page = (URL) doc.getProperty(Document.StreamDescriptionProperty);
                 String reference = page.getRef();
@@ -708,22 +726,25 @@ public class JEditorPane extends JTextComponent {
                     // modelToView can be safely called.
                     Runnable callScrollToReference = new Runnable() {
                         public void run() {
-                            URL u = (URL) getDocument().getProperty
-                                (Document.StreamDescriptionProperty);
-                            String ref = u.getRef();
-                            scrollToReference(ref);
+                            if (!isCancelled() && getDocument() == doc) {
+                                scrollToReference(reference);
+                            }
                         }
                     };
                     SwingUtilities.invokeLater(callScrollToReference);
                 }
                 pageLoaded = true;
             } catch (IOException ioe) {
-                UIManager.getLookAndFeel().provideErrorFeedback(JEditorPane.this);
+                if (!isCancelled()) {
+                    UIManager.getLookAndFeel().provideErrorFeedback(JEditorPane.this);
+                }
             } finally {
                 if (pageLoaded) {
                     SwingUtilities.invokeLater(new Runnable() {
                         public void run() {
-                            JEditorPane.this.firePropertyChange("page", old, page);
+                            if (!isCancelled() && getDocument() == doc) {
+                                JEditorPane.this.firePropertyChange("page", old, page);
+                            }
                         }
                     });
                 }

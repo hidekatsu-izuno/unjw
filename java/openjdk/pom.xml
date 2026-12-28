@@ -10,7 +10,8 @@
   <artifactId>openjdk</artifactId>
   <packaging>pom</packaging>
   <properties>
-    <maven.compiler.release>25</maven.compiler.release>
+    <maven.compiler.source>25</maven.compiler.source>
+    <maven.compiler.target>25</maven.compiler.target>
   </properties>
   <dependencies>
     <dependency>
@@ -44,6 +45,7 @@
         <configuration>
           <testIncludes>
             <testInclude>openjdk/*.java</testInclude>
+            <testInclude>junit5/test/jdk/java/util/concurrent/tck/*.java</testInclude>
             <testInclude>junit5/test/jdk/java/util/stream/test/org/openjdk/tests/java/util/stream/ConcatTest.java</testInclude>
             <testInclude>jdk/test/lib/RandomFactory.java</testInclude>
             <testInclude>junit5/test/jdk/java/math/BigDecimal/*.java</testInclude>
@@ -53,24 +55,14 @@
             <testInclude>junit5/test/jdk/sun/tools/jrunscript/JrunscriptTest.java</testInclude>
             <testInclude>junit5/test/jdk/sun/tools/jstat/*Test.java</testInclude>
             <testInclude>junit5/test/jdk/java/util/zip/LargeZipTest.java</testInclude>
-            <testInclude>junit5/test/langtools/tools/javac/TryWithResources/**/*.compile.java</testInclude>
-            <testInclude>junit5/test/langtools/tools/javac/OverrideChecks/**/*.compile.java</testInclude>
-            <testInclude>junit5/test/langtools/tools/javac/Diagnostics/**/*.compile.java</testInclude>
-            <testInclude>junit5/test/langtools/tools/javac/failover/**/*.compile.java</testInclude>
-            <testInclude>junit5/test/langtools/tools/javac/importscope/**/*.compile.java</testInclude>
-            <testInclude>junit5/test/langtools/tools/javac/parser/**/*.compile.java</testInclude>
-            <testInclude>junit5/test/langtools/tools/javac/StringsInSwitch/**/*.compile.java</testInclude>
-            <testInclude>junit5/test/langtools/tools/javac/limits/**/*.compile.java</testInclude>
-            <testInclude>junit5/test/langtools/tools/javac/miranda/**/*.compile.java</testInclude>
-            <testInclude>junit5/test/langtools/tools/javac/lint/**/*.compile.java</testInclude>
-            <testInclude>junit5/test/langtools/tools/javac/analyzer/**/*.compile.java</testInclude>
-            <testInclude>junit5/test/langtools/tools/javac/recovery/**/*.compile.java</testInclude>
-            <testInclude>junit5/test/langtools/tools/javac/generics/syntax/6318240/*.compile.java</testInclude>
+            <testInclude>junit5/**/*.compile.java</testInclude>
             <testInclude>junit5/test/hotspot/jtreg/runtime/classFileParserBug/ClassVersionTest.java</testInclude>
             <testInclude>junit5/test/hotspot/jtreg/runtime/locking/MonitorOrderTest.java</testInclude>
             <testInclude>${extra.tests}</testInclude>
           </testIncludes>
           <compilerArgs>
+            <arg>--add-exports</arg>
+            <arg>java.base/jdk.internal.util=ALL-UNNAMED</arg>
             <arg>--add-modules</arg>
             <arg>jdk.incubator.vector</arg>
           </compilerArgs>
@@ -87,8 +79,11 @@
         <configuration>
           <failIfNoTests>true</failIfNoTests>
           <workingDirectory>${project.basedir}/..</workingDirectory>
-          <argLine>--add-modules jdk.incubator.vector -Xmx1g -Djava.io.tmpdir="${project.build.directory}"</argLine>
-          <includes><include>**/*.java</include></includes>
+          <argLine>--add-exports java.base/jdk.internal.util=ALL-UNNAMED --add-modules jdk.incubator.vector -Xmx1g -Djava.io.tmpdir="${project.build.directory}"</argLine>
+          <includes><include>%regex[([^$]+|.*\$RegressionTest)\.class]</include></includes>
+          <!-- Some original classes need constructor arguments. Their Jupiter
+               methods live in a separate static RegressionTest class. -->
+          <excludes><exclude>%regex[.*\$[0-9]+\.class]</exclude></excludes>
         </configuration>
       </plugin>
     </plugins>

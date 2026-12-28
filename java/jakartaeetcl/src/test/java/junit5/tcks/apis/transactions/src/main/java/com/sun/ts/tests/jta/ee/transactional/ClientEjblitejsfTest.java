@@ -83,11 +83,6 @@ public class ClientEjblitejsfTest extends EJBLiteJsfClientBase implements Serial
     @Resource(lookup = "java:comp/UserTransaction")
     private UserTransaction ut;
 
-    public static void main(String[] args) {
-        ClientEjblitejsfTest theTests = new ClientEjblitejsfTest();
-        com.sun.ts.lib.harness.Status s = theTests.run(args, System.out, System.err);
-        s.exit();
-    }
 
     @Inject
     @TwoManagedQualifier

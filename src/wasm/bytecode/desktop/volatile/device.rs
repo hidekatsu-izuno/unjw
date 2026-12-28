@@ -486,7 +486,13 @@ pub(super) fn emit<R: Read + Seek>(
         }
         Op::Maximum | Op::Center => {
             c.extend([
-                Call(static_call(class, ENVIRONMENT, "checkHeadless", "()V", l)?),
+                // HeadlessGraphicsEnvironment lives outside java.awt.
+                Call(static_call(class, ENVIRONMENT, "isHeadless", "()Z", l)?),
+                If(EMPTY),
+            ]);
+            c.extend(exceptions::throw_new(l.exception(HEADLESS)));
+            c.extend([
+                End,
                 LocalGet(0),
                 Call(virtual_call(
                     ENVIRONMENT,

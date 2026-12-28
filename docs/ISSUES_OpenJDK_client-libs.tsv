@@ -17,7 +17,7 @@ JDK-8399818	P4	client-libs	2d	再現せず	4000 頂点の星形から Area を�
 JDK-8399815	P5	client-libs	java.awt	該当経路なし	SonicWin の XWM 判定はブラウザのウィンドウ管理で使わない。	XWM: supportsDynamicLayout() returns false for SonicWin (KWin fork), Swing does not re-layout while resizing
 JDK-8399730	P4	client-libs	java.awt	再現せず	widgets/window.rs の order は autoRequestFocus が無効でも前面移動を先に処理し、後続の自動フォーカスだけを省略する。BrowserFrames にも切り替え試験あり。	java/awt/Focus/AutoRequestFocusTest/AutoRequestFocusToFrontTest.java fails on Windows
 JDK-8399569	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Graphics.drawImage ignores the background color when drawing an image onto itself at the same position
-JDK-8399552	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	Graphics2D.fillRect expects PaintContext's raster to be writeable
+JDK-8399552	P4	client-libs	2d	再現せず	描画側の pattern.rs では PaintContext.getRaster の結果を Raster.getDataElements で読み、WritableRaster にキャストせず、内容も変更しない。	Graphics2D.fillRect expects PaintContext's raster to be writeable
 JDK-8399402	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	drawRect omits visible side pixels when clipped on a custom BufferedImage
 JDK-8399252	P4	client-libs	2d	修正済み	画像変換の後に描画側の座標変換を適用するようにした。[GraphicsImageOpsProbe](../tests/fixtures/GraphicsImageOpsProbe.java) で特異行列を含めて平行移動 (2,1) が保たれることを Java 25 設定で確認。	drawRenderableImage applies transformations in reverse order
 JDK-8399211	P4	client-libs	-	対応不要	PNG の圧縮効率を改善するフィルター選択の提案。報告の対象は画素やフォーマットの破損ではない。	ImageIO PNG's don't use adaptive filtering correctly
@@ -129,7 +129,7 @@ JDK-8381668	P4	client-libs	java.awt	該当経路なし	複数の GraphicsDevice 
 JDK-8381368	P4	client-libs	java.awt	該当経路なし	別 JVM の色オブジェクトやファイル一覧、Explorer からのファイル転送が前提。外部からのドロップはプレーンテキスト限定。	FileListBetweenJVMsTest.java test times out on Windows - 2 hours
 JDK-8381272	P4	client-libs	java.awt	該当経路なし	Win32 のデッドキー合成と VK_MENU 変換を通らずブラウザのキー・入力イベントを使用。	Other character steals the accent from the dead key when KeyListener is delayed
 JDK-8381207	P4	client-libs	javax.accessibility	対象外	JDK の支援ツール、文書、ビルド、試験、内部コード整理が対象。標準ライブラリの共通動作の修正対象外。	Clean up unused parameter in AccessBridge.InvocationUtils.invokeAndWait() methods
-JDK-8380406	P4	client-libs	javax.swing	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	Test JRadioButton/bug4314194.java times out on macOS
+JDK-8380406	P4	client-libs	javax.swing	対象外	JRadioButton の検査は成功しており、その後の試験終了待ちのタイムアウト。	Test JRadioButton/bug4314194.java times out on macOS
 JDK-8380403	P4	client-libs	javax.swing	対象外	macOS のシステムキー操作やカーソルの写り込みなどを避ける OpenJDK 試験側の調整。	Some client tests fail on macOS because they capture mouse cursor
 JDK-8380394	P4	client-libs	java.awt	対象外	JDK の実機 DnD 試験が時間切れ。報告にある試験プロセスの停止・終了待ちからブラウザ内のドラッグ操作に共通する誤動作は特定できない。	DnD test NestedHeavyweightDropTargetTest.java times out with 2 hours on Windows
 JDK-8380090	P4	client-libs	java.awt	再現せず	位置変更直後の座標不一致。widgets/geometry.rs は表示中の親を含む現在の座標を加算し、移動後の OS 通知待ちがないことを実装で確認。	Test java/awt/Window/GetScreenLocation/GetScreenLocationTest.java failed
@@ -141,7 +141,7 @@ JDK-8378934	P4	client-libs	java.awt	該当経路なし	macOS のファイルオ�
 JDK-8378882	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Add Language Attribute to VoiceOver
 JDK-8378772	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Open-source JMenuItem/.../ManualBug6458123.java test
 JDK-8378667	P4	client-libs	2d	該当経路なし	macOS の Core Graphics、Metal、OpenGL、ネイティブのグリフ描画や GPU 選択が対象。unjw は報告のネイティブコードを使用しない。	[macos] CGGI_CreateNewGlyphInfoFrom does not check for malloc failure
-JDK-8378622	P4	client-libs	java.awt	未確認・API	画面を開かず公開 API から確認できる可能性がある。	Fix FontMetrics caching when two font with same attributes are loaded
+JDK-8378622	P4	client-libs	java.awt	再現せず	GraphicsFor は問い合わせごとに渡された Font と現在の描画コンテキストでメトリクスを生成。名前等の一致で以前の Type1 用のものを再利用するキャッシュがない。	Fix FontMetrics caching when two font with same attributes are loaded
 JDK-8378590	P4	client-libs	java.awt	対象外	Javadoc の補足、記述の訂正または参照リンクの更新。	Clean up javadoc in MediaTracker
 JDK-8378343	P4	client-libs	java.awt	対象外	デスクトップのホットコーナー作動または画面採取時のポインタの写り込みによる試験失敗。	[macos] java/awt/Frame/DisposeTest.java intermittently fail
 JDK-8377916	P4	client-libs	java.awt	対象外	PNG 復号の高速化、ネイティブビルドの定義整理、AWT 試験補助ツールの実行方法変更。	Run FrameBorderCounter in-process in AWT_Mixing tests
@@ -408,13 +408,13 @@ JDK-8331260	P5	client-libs	javax.imageio	該当経路なし	JPEGMetadata.mergeSt
 JDK-8331221	P4	client-libs	java.awt	該当経路なし	OS の通知領域に登録した TrayIcon のイベント・表示・通知が対象。unjw にネイティブの SystemTray 登録機能はない。	java.lang.NullPointerException: Cannot invoke "java.awt.Component.isShowing()" when clicking on TrayIcon.setPopupMenu(null)
 JDK-8330746	P4	client-libs	2d	未確認・試験等	試験・デモ・文書が主体か、製品の不具合を伴うか確認。	[Linux/aarch64] java/awt/font/GlyphVector/LayoutCompatTest.java files differ byte offset=9891
 JDK-8330736	P4	client-libs	java.awt	対象外	試験の除外設定・実装・後始末またはドキュメントの修正が対象。	Problem list the java/awt/dnd/BadSerializationTest/BadSerializationTest.java for linux-all
-JDK-8330731	P4	client-libs	java.awt	未確認・試験等	試験・デモ・文書が主体か、製品の不具合を伴うか確認。	java/awt/Frame/MinimizeUndecoratedTest.java failed with Frame not minimized
+JDK-8330731	P4	client-libs	java.awt	再現せず	Frame は表示前にも状態を保持し、初回を含め描画ごとに frameState で送信。装飾の有無によらず ICONIFIED の場合は内容とメニューを隠すことをコードで確認。	java/awt/Frame/MinimizeUndecoratedTest.java failed with Frame not minimized
 JDK-8330561	P4	client-libs	java.awt	該当経路なし	OS または Java IMF の候補・合成ウィンドウの位置やフォーカス切替が前提。ブラウザーは DOM の合成イベントを受け、AWT 側で別ウィンドウを生成しない。	[Windows][8u] IME candidate window wrong position
 JDK-8330192	P4	client-libs	2d	該当経路なし	ネイティブ全画面での他ウィンドウとの切り替え、OS の入力・メニューや描画面に依存。unjw の GraphicsDevice は排他モードを使わず、仮想ウィンドウの矩形を変更する。	VolatileImageRestoration.java is restoring other app window on exiting full screen
 JDK-8329849	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JEditorPane does not recalculate html paragraph height properly on resize
 JDK-8329702	P4	client-libs	java.awt	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	[macos] Popup Menu closes submenu on left click
 JDK-8329200	P5	client-libs	javax.swing	対応不要	内部の removeAttributeSetAt は有効な既存添字を前提とする。StyleSheet の呼出元は一致した既存スタイルかリンク済みシートの添字だけを渡す。空配列に対する直接呼び出しは前提外。	MuxingAttributeSet.removeAttributeSetAt may throw NegativeArraySizeException
-JDK-8328977	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JEditorPane.setPage not thread-safe, pageLoader not cancelled
+JDK-8328977	P3	client-libs	javax.swing	修正済み	ワーカーの交換を同期し、先行処理をキャンセルして古い表示・スクロール・通知を抑止。待機中の読み込みから同期処理への切り替えを確認。	JEditorPane.setPage not thread-safe, pageLoader not cancelled
 JDK-8328895	P4	client-libs	javax.swing	対象外	Windows で大量ファイルを開く所要時間の回帰。今回の機能不具合の判定から除外。	JFileChooser is very slow to open folders with many files
 JDK-8328557	P4	client-libs	javax.swing	未確認・試験等	試験・デモ・文書が主体か、製品の不具合を伴うか確認。	hidpi failure of javax/swing/text/ParagraphView/6423287/bug6423287.java
 JDK-8328281	P4	client-libs	java.awt	該当経路なし	OS の通知領域に登録した TrayIcon のイベント・表示・通知が対象。unjw にネイティブの SystemTray 登録機能はない。	TrayIcon getClickCount() always 1 in some Linux environments
@@ -568,7 +568,7 @@ JDK-8297175	P4	client-libs	2d	該当経路なし	SourceClippingBlitTest と Draw
 JDK-8297117	P4	client-libs	javax.swing	該当経路なし	Swing のメニューを macOS の画面上部のメニューへ転送する Apple の実装を含まない。	[macosx]Adding 22k JMenuItems to a JMenu tree terminating in a JMenuBar freezes the UI
 JDK-8296949	P4	client-libs	java.awt	該当経路なし	物理ディスプレイのモード切り替えを行わず、変更時のリサイズ通知や VolatileImage 復元経路がない。	DisplayChangeVITest failure due to timeout or AssertionFailure
 JDK-8296801	P4	client-libs	java.awt	該当経路なし	OpenJDK の AWT ネイティブ関数の JNI ローカル参照や例外確認が対象。unjw に対象の JNI 呼出しがない。	awt_parseImage.c potential missing exception check
-JDK-8296402	P4	client-libs	java.awt	未確認・API	画面を開かず公開 API から確認できる可能性がある。	sun.awt.geom.Curve.next() and prev() wrap
+JDK-8296402	P4	client-libs	java.awt	該当経路なし	JDK 内部の sun.awt.geom.Curve.next・prev によるビット操作は unjw の曲線計算にない。	sun.awt.geom.Curve.next() and prev() wrap
 JDK-8295891	P4	client-libs	2d	該当経路なし	awtprint/jobs.rs の printDialog と pageDialog は HeadlessException を送出する。OS の印刷ダイアログでの操作・PDF 保存には進まない。	macOS: save as PDF does not work for PrinterJob.print(...) with attributes
 JDK-8295837	P4	client-libs	2d	該当経路なし	特定の Windows 環境で Adoptium のシステム L&F 設定中に起きるホスト VM のクラッシュ。同梱 Swing に Windows L&F とネイティブフォントローダーは含まれない。	Font Loading Crashes for Indian Locale or Timezone via UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName()) - OpenJDK only (Oracle JDK is OK)
 JDK-8295789	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	drawLine method on graphics not working properly
@@ -620,7 +620,7 @@ JDK-8285388	P3	client-libs	2d	該当経路なし	macOS の Core Graphics、Metal
 JDK-8285381	P4	client-libs	2d	該当経路なし	ICC は Rust でデータを読み変換ごとに行列・曲線を取得する。LCMS の共有プロファイルハンドルを並行変更・破棄しない。	[macos] java/awt/color/ICC_Profile/MTGetData.java Failed. Unexpected exit from test [exit code: 134]
 JDK-8284958	P4	client-libs	javax.accessibility	対象外	JDK の支援ツール、文書、ビルド、試験、内部コード整理が対象。標準ライブラリの共通動作の修正対象外。	Fix markup in accessibility HTML files
 JDK-8284915	P4	client-libs	2d	対象外	Windows のツールチェーン変更後の J2dBench の速度低下。unjw の実行環境や描画結果の不具合ではない。	Regression in some J2dBench-vimg_text benchmarks on Windows
-JDK-8284774	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Use headings and provide anchors in Document interface
+JDK-8284774	P4	client-libs	javax.swing	対象外	Document の解説に見出しとアンカーを追加する文書整備。	Use headings and provide anchors in Document interface
 JDK-8284773	P4	client-libs	javax.swing	対象外	公開 API の説明、引数・例外、メタデータ形式の記載、導入版の明記が対象。実装の誤動作を修正する必要はない。	Clarify spec for DefaultEditorKit.EndOfLineStringProperty
 JDK-8284645	P4	client-libs	java.awt	該当経路なし	X11 のネイティブピア、画面構成・入力処理に依存（sun.awt.X11.XCanvasPeer）。unjw はこのネイティブ実装を使用しない。	Linux: ensure consistent GraphicsConfiguration when number of screens changes
 JDK-8284212	P4	client-libs	javax.swing	対象外	例外の記載、内部メソッドの用途、句点・コメントの位置や biasRet 引数の説明の修正。製品コードの変更を求めていない。	Move doc to HTMLWriter.indentNeedsIncrementing
@@ -819,7 +819,7 @@ JDK-8251854	P3	client-libs	2d	該当経路なし	macOS の Core Graphics、Metal
 JDK-8251836	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Some fonts in Java 11 slighly shift upwards as compared to Java 8
 JDK-8251566	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Drawing polyline in XOR mode can be optimised (only with uiScale=1.0)
 JDK-8251523	P3	client-libs	2d	該当経路なし	macOS の Core Graphics、Metal、OpenGL、ネイティブのグリフ描画や GPU 選択が対象。unjw は報告のネイティブコードを使用しない。	[macos] [OGL] Crash in javax/swing/JWindow/ShapedAndTranslucentWindows/ShapedPerPixelTranslucentGradient.java
-JDK-8251331	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JTextComponent with Non-ASCII characters cause java.io.NotSerializableException
+JDK-8251331	P4	client-libs	javax.swing	再現せず	JTextField に replaceSelection で中国語の「你好」を挿入し ObjectOutputStream で保存。OpenJDK 25 と同梱 Swing とも成功。実 IME の未確定文字は未試験。	JTextComponent with Non-ASCII characters cause java.io.NotSerializableException
 JDK-8250953	P4	client-libs	javax.swing	該当経路なし	macOS の Aqua UI またはシステムメニューバーとの連携が前提。同梱 Swing に com.apple.laf が含まれない。	[macos] The pressed state of JToggleButton it toolbar is STILL not indicated in Aqua LnF
 JDK-8250895	P4	client-libs	demo	対象外	サンプル、ベンチマーク、その配布・試験コードの修正や機能追加。unjw の標準ライブラリに対象コードは含まれない。	J2DBench should support --dry-run option, to show expected time and number of tests
 JDK-8250791	P4	client-libs	2d	未確認・試験等	試験・デモ・文書が主体か、製品の不具合を伴うか確認。	Justification isn't proper for italicized Hebrew/Arabic text
@@ -835,12 +835,12 @@ JDK-8246041	P3	client-libs	javax.imageio	該当経路なし	read_url は openStr
 JDK-8245271	P3	client-libs	javax.imageio	該当経路なし	BMP の RLE4 は復号処理があるが、報告の encodeRLE4 に相当する絶対モードのパディング計算を行う書込経路はない。	com.sun.imageio.plugins.bmp.BMPImageWriter, encodeRLE4 function Padding bug
 JDK-8244846	P4	client-libs	java.awt	該当経路なし	X11 のネイティブピア、画面構成・入力処理に依存（sun.awt.X11.XlibWrapper.XSync）。unjw はこのネイティブ実装を使用しない。	PyCharm Crashes when using OpenJDK 11.0.6
 JDK-8244422	P4	client-libs	2d	該当経路なし	Windows のプリンタードライバー、XPS 出力やデスクトップ印刷を対象とする。unjw に Windows 印刷ジョブの処理はない。	graphics clipping ignored when printing to a PDF/XPS file
-JDK-8244388	P3	client-libs	java.awt	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	On Linux, the calculation of the frame's insets may be wrong
+JDK-8244388	P3	client-libs	java.awt	該当経路なし	Linux のウィンドウマネージャーが装飾幅を非同期に更新する問題。ブラウザーではヘッダーもページ内要素で、OS の装飾領域は含めない。	On Linux, the calculation of the frame's insets may be wrong
 JDK-8244155	P3	client-libs	java.awt	対象外	公開 API の説明、引数・例外、メタデータ形式の記載、導入版の明記が対象。実装の誤動作を修正する必要はない。	The usage of "pixels" in the specification of AWT API should be deleted/clarified
 JDK-8243457	P4	client-libs	java.awt	該当経路なし	Toolkit の getBestCursorSize / createCustomCursor による画像カーソル生成やその直列化を提供しない。	Result of getBestCursorSize depends on which screen is the Windows primary one
 JDK-8243061	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	ClassCastException when drawing scaled image to Graphics2D
 JDK-8242930	P4	client-libs	java.awt	対象外	macOS のシステムキー操作やカーソルの写り込みなどを避ける OpenJDK 試験側の調整。	[macos] The java/awt/keyboard/AllKeyCode/AllKeyCode.java starts Help macOS subsystem machinery
-JDK-8242904	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Gui hang up if using jdk1.8.0_201 due to AWT EventQueue hang
+JDK-8242904	P3	client-libs	javax.swing	該当経路なし	複数の sun.awt.AppContext の EventQueue 相互待機が前提。unjw の AWT は単一ディスプレイ用のイベント処理で AppContext を作らない。	Gui hang up if using jdk1.8.0_201 due to AWT EventQueue hang
 JDK-8242805	P3	client-libs	java.awt	該当経路なし	macOS または Motif 固有のドラッグ操作・修飾キー処理。unjw に該当する OS ピアがない。	The macOS toolkit does not support ACTION_COPY DnD action via CTRL+Click
 JDK-8242801	P4	client-libs	java.awt	該当経路なし	macOS の LWAWT ピア、イベント処理またはアクセシビリティ実装に依存。unjw に sun.lwawt.macosx 実装はない。	The macOS toolkit does not set proper ActionModifiers for clicks in TrayIcons
 JDK-8242175	P3	client-libs	java.awt	対象外	単独では成功し、一括実行時の Shift 押下残りと jtreg が停止中のプロセスを終了させる際の障害。アプレットの転送処理の修正対象なし。	[macos] The crash in DragInterceptorAppletTest test
@@ -865,7 +865,7 @@ JDK-8236451	P4	client-libs	2d	未確認・その他	報告本文と対象クラ�
 JDK-8236164	P4	client-libs	java.awt	再現せず	toolkit.rs の初回取得はマップとプロパティを初期化してインスタンスを保存する。Windows の Toolkit 起動待ちや割り込みフラグの読み取り・解除はない。	The first getDefaultToolkit() clears interruption state of the caller thread
 JDK-8236162	P4	client-libs	javax.swing	該当経路なし	ダイアログは HTML dialog による表示で、NSWindow の親子間の前後関係や最前面制御を使わない。	[macos] Modal dialog is positioned behind the owner window
 JDK-8236159	P4	client-libs	javax.sound	対象外	ネイティブ実装のビルド警告、診断・内部処理の整理、機能追加が対象。共通 API の動作不良は示されていない。	[gtk] Remove "Failed in XOpenDisplay" warning message (JDK-8097484)
-JDK-8236158	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Changing current KeyboardFocusManager -> window activated after modal dismissal
+JDK-8236158	P4	client-libs	java.awt	該当経路なし	WWindowPeer が作成時のフォーカスマネージャーを参照し続ける問題。ブラウザーは WWindowPeer を生成しない。	Changing current KeyboardFocusManager -> window activated after modal dismissal
 JDK-8236047	P3	client-libs	java.awt:i18n	該当経路なし	OS または Java IMF の候補・合成ウィンドウの位置やフォーカス切替が前提。ブラウザーは DOM の合成イベントを受け、AWT 側で別ウィンドウを生成しない。	Unexpected IM's Input Window is displayed when Peered Component gets focus
 JDK-8235747	P5	client-libs	javax.swing	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	AIX Motif LAF InternalFrame Japanese title is taller than title bar
 JDK-8235593	P3	client-libs	java.awt	該当経路なし	UnixPrintJob または JDK の PostScript 生成経路に依存。unjw の AWT 印刷は RGB PNG をページごとに IPP へ渡す。	[AIX] Desktop printing feature does not work if printer is configured with driver
@@ -887,7 +887,7 @@ JDK-8233225	P4	client-libs	2d	該当経路なし	システムフォントの走�
 JDK-8233177	P3	client-libs	javax.swing	対象外	差し戻された変更に対応するテストの削除や不適切な回帰試験の整理を求める報告。	Remove testcase for JDK-8001470 as fix has been reverted
 JDK-8233071	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Alt_GR Key Reported Incorrectly
 JDK-8233028	P4	client-libs	2d	対象外	実行環境に依存する試験の待ち時間および反復ベンチマークの所要時間調査。	Investigate slow performance of ICMColorDataTest on Windows x64
-JDK-8232988	P3	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	TIFF image poor rendering performance
+JDK-8232988	P3	client-libs	2d	対象外	TIFF の読込後描画、全画素不透明の ARGB 画像、MemoryImageSource 更新の処理速度比較。画素の誤りは報告されていない。	TIFF image poor rendering performance
 JDK-8232872	P3	client-libs	javax.imageio	該当経路なし	OpenJDK の JPEG サムネイル読込に対する -Xcheck:jni の警告。unjw は JPEG の読込で同じ JNI 呼出しを行わない。	Incorrect jni usage under ImageReader.readAll()
 JDK-8232867	P4	client-libs	java.awt	対象外	Javadoc の補足、記述の訂正または参照リンクの更新。	Documentation of WINDOW_STATE_CHANGED incomplete
 JDK-8232862	P4	client-libs	javax.sound	該当経路なし	MidiInDevice.nGetMessages を呼ぶネイティブ MIDI 入力監視スレッドを使用しない。	MidiInDevice thread stuck after closing device
@@ -939,7 +939,7 @@ JDK-8221279	P3	client-libs	2d	修正済み	1文字も収まらない場合は文
 JDK-8221082	P3	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Unexpected working behavior when using AIX's dtwm/mwm
 JDK-8220803	P4	client-libs	2d	修正済み	U+1100～U+11FF を両端を含めて扱う。HangulLayoutProbe で前後の範囲外も確認。	Old Hangul range is incomplete in FontUtilities.java
 JDK-8220381	P4	client-libs	2d	該当経路なし	JDK ランチャーのネイティブスプラッシュ画面とその更新が対象。unjw は起動時に libsplashscreen を使用しない。	Scale up splash screen image in HiDPI environment
-JDK-8219996	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	GraphicsConfiguration reports IndexColorModel for disconnected user session
+JDK-8219996	P4	client-libs	2d	該当経路なし	Windows のユーザー切り替えや切断した画面によってピクセル形式が変わる処理はない。ブラウザーの画面設定は単一で既定 RGB を使う。	GraphicsConfiguration reports IndexColorModel for disconnected user session
 JDK-8219641	P4	client-libs	2d	未確認・試験等	試験・デモ・文書が主体か、製品の不具合を伴うか確認。	java/awt/font/Rotate/RotatedTextTest.java fails on Linux: Test failed for angle 15.0
 JDK-8219564	P4	client-libs	javax.swing	対象外	OpenJDK 試験用 README、ファイルヘッダー、試験の移管・追加のみ。	test/jdk/sanity/client/README is out of date
 JDK-8218827	P4	client-libs	2d	対象外	手動試験の自動化・説明の修正または参照画像の作り方の変更。製品の修正を求める報告ではない。	[TEST_BUG] Use BufferedImage as the golden image for VolatileImage in BasicStroke tests
@@ -982,7 +982,7 @@ JDK-8209035	P4	client-libs	java.awt	未確認・その他	報告本文と対象�
 JDK-8208748	P5	client-libs	demo	対象外	SwingSet2 の TreeDemo の編集ショートカット追加要望。同梱の Basic のツリーには F2 の startEditing が既にある。	[a11y][macos] There is no way to "double click"(through keyboard) to edit the list items in Tree Demo in Swingset2 demo
 JDK-8208568	P4	client-libs	2d	対象外	試験後にもプロセスが残り、後続試験の結果ディレクトリがロックされる問題。試験環境の後始末が対象。	[TEST_BUG] javax/print/PrintSE/PrintSE.sh locks results directory and hangs
 JDK-8208385	P3	client-libs	java.awt	該当経路なし	通知領域のアイコンの選択、複数登録、透過、修飾キー、解像度、バルーン、メニューに依存。仮想デスクトップには OS の SystemTray 登録経路なし。	The test hung after adding some tray icons.
-JDK-8208113	P3	client-libs	java.awt	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	Graphical performance issue in Linux with JDK 8 and above
+JDK-8208113	P3	client-libs	java.awt	対象外	CentOS 上の GUI 処理または動的リサイズ中の速度差の報告で、レイアウト結果などの機能上の誤りは示されていない。	Graphical performance issue in Linux with JDK 8 and above
 JDK-8207386	P3	client-libs	java.awt	該当経路なし	Robot によるネイティブ画面キャプチャまたはピクセル読取りの経路は unjw にない。	Screenshot taken with Robot.createScreenCapture() is blurred on Retina Display
 JDK-8207384	P3	client-libs	java.awt	該当経路なし	java.awt.FileDialog とその OS 固有のファイル選択ピアを使用する報告。unjw のブラウザー表示にはこのネイティブダイアログがない。Swing の JFileChooser は別途調査。	Cannot display FileDialog with zoom (accessibility) enabled
 JDK-8206452	P3	client-libs	javax.imageio	未確認・API	画面を開かず公開 API から確認できる可能性がある。	Writing a JPEG is not gamma-correct
@@ -1001,7 +1001,7 @@ JDK-8204520	P3	client-libs	2d	対応不要	JBS の評価では縮小後の半開
 JDK-8204221	P3	client-libs	java.awt	再現せず	ブラウザの複数選択は変更した option ごとに選択と解除を送信し、options.rs で 0 起点の Integer と選択状態から ItemEvent を配送する。BrowserControls には選択と解除の両方の検査がある。	ItemEvent for selection & deselection of multi select List's item is not correct
 JDK-8204214	P4	client-libs	java.awt	対象外	Windows の Metal で試験自身の doTest 109 行目が null 参照。報告のスタックにはライブラリ内の例外や原因となる API の記載がない。	java/awt/image/multiresolution/MultiResolutionJOptionPaneIconTest.java: NPE
 JDK-8204200	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	MouseWheelEvent/InfiniteRecursion fail: Expected and Actual events are different
-JDK-8203920	P3	client-libs	java.awt	未確認・試験等	試験・デモ・文書が主体か、製品の不具合を伴うか確認。	The frame is not initially iconified
+JDK-8203920	P3	client-libs	java.awt	再現せず	Frame は表示前にも状態を保持し、初回を含め描画ごとに frameState で送信。装飾の有無によらず ICONIFIED の場合は内容とメニューを隠すことをコードで確認。	The frame is not initially iconified
 JDK-8203909	P4	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	javax/swing/JComboBox/8136998/bug8136998.java: Mouse wheel should have scrolled
 JDK-8203878	P3	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	There is no events when we select a menu item using the keyboard
 JDK-8203812	P3	client-libs	javax.accessibility	修正済み	独自のリソースはサブクラスのローダーを明示して検索する。[AccessibleBundleProbe](../tests/fixtures/AccessibleBundleProbe.java) で地域別・言語別の翻訳と未知のキーへのフォールバックを Java 8・11・17・21・25 設定で確認。	AccessibleBundle.toDisplayString(String, Locale) broken in 1.8.0_161 and later
@@ -1065,7 +1065,7 @@ JDK-8196191	P4	client-libs	java.awt	対象外	実機のウィンドウ・フォ�
 JDK-8196180	P4	client-libs	2d	該当経路なし	Java2D の DirectX 描画サーフェスまたは D3D の排他画面制御が前提。unjw に当該 Windows 実装はない。	sun/java2d/DirectX/RenderingToCachedGraphicsTest/RenderingToCachedGraphicsTest.java fails
 JDK-8196088	P4	client-libs	2d	該当経路なし	Windows 専用の印刷処理または用紙クラスが対象（sun.awt.windows.WPrinterJob.setNativePrintService）。unjw はこのネイティブ実装を使用しない。	java/awt/print/Headless/HeadlessPrinterJob.java fails on Windows
 JDK-8195124	P3	client-libs	javax.sound	該当経路なし	AudioSystem は実デバイスの SourceDataLine を提供しない。再生中のフレーム位置、イベント、音量や出力品質の問題を同じ条件で起こせない。	Delay When Changing SourceDataLine Volume on Windows
-JDK-8195089	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Swing classes are extremely slow when displaying Hebrew text (and possibly other RTL languages)
+JDK-8195089	P3	client-libs	javax.swing	対象外	ヘブライ語表示、RTL 編集、Firefox からの HTML 貼り付けの処理負荷比較。文字列や配置結果の相違は示されていない。	Swing classes are extremely slow when displaying Hebrew text (and possibly other RTL languages)
 JDK-8194947	P4	client-libs	java.awt	該当経路なし	ファイルリスト・URI の外部ドロップや JVM 間転送が前提。ブラウザー表示での外部ドロップはプレーンテキストに限られる。	Regression automated Test 'java/awt/dnd/URIListToFileListBetweenJVMsTest/URIListToFileListBetweenJVMsTest.html' fails
 JDK-8194945	P4	client-libs	javax.swing	対象外	Ubuntu 17.10 の VirtualBox でのポップアップ位置の試験失敗のみで、報告者の実機再試験は成功。失敗座標・再現操作が示されていない。	Regression automated test 'open/test/jdk/javax/swing/plaf/basic/BasicComboPopup/JComboBoxPopupLocation/JComboBoxPopupLocation.java' fails
 JDK-8194940	P4	client-libs	java.awt	該当経路なし	DOCUMENT_MODAL のブロック範囲や複数の文書モーダル待機が前提。BrowserWindowState のとおりブラウザーでは MODELESS に戻す。	Regression automated Test '/open/test/jdk/java/awt/Modal/ToBack/ToBackDocModal1Test.java' fails
@@ -1095,7 +1095,7 @@ JDK-8191800	P3	client-libs	2d	該当経路なし	報告は印刷用デバイス�
 JDK-8191657	P4	client-libs	-	該当経路なし	Windows のウィンドウ寸法・ボタンサイズと画面座標の変換に依存。ブラウザーでは Windows のネイティブピアや GetSystemMetrics を使わない。	Windows: invalid windows/components location
 JDK-8191622	P3	client-libs	2d	対象外	同梱 PYCC データ更新、Kodak CMM の更新、ICC の探索仕様見直しの提案。	Issues finding ICC_Profile files
 JDK-8191552	P4	client-libs	-	対象外	全コンポーネントのサイズの包括点検と解像度バリアントの再帰に関する仕様検討。個別の再現可能な不具合の記載なし。	Carefully check each component for its minimum size and preferred size, and have it return a resonable size.
-JDK-8190867	P4	client-libs	java.awt	未確認・API	画面を開かず公開 API から確認できる可能性がある。	Component.AccessibleAWTComponent.propertyListenersCount fileld requires serialization.
+JDK-8190867	P4	client-libs	java.awt	該当経路なし	ネイティブ AWT の AccessibleAWTComponent.propertyListenersCount を直列化して復元する構成は unjw にない。	Component.AccessibleAWTComponent.propertyListenersCount fileld requires serialization.
 JDK-8190520	P4	client-libs	java.awt	該当経路なし	タスクバー・Dock の操作や Desktop による OS のファイル・URI 操作に依存。unjw にこの OS 連携はない。	java.awt.Desktop.moveToTrash(File) should not throw runtime exception for missing file
 JDK-8190514	P4	client-libs	javax.swing	該当経路なし	Windows シェルのデスクトップ・ライブラリ・ドライブ・共有フォルダー列挙とアイコン取得が前提。同梱 Swing はネイティブ Windows シェルを提供しない。	JFileChooser throws NullPointerException when "Network" is hidden in Explorer
 JDK-8190455	P3	client-libs	javax.sound	該当経路なし	OS の MIDI ポートの検出・接続や実機とのメッセージ送受信を使用しない。MidiSystem は内蔵の音源とシーケンサーの情報だけを提供する。	MidiDevice getTransmitter() method throws MidiUnavailableException on Java 9, but not Java 8
@@ -1111,7 +1111,7 @@ JDK-8187937	P4	client-libs	javax.swing	未確認・画面操作	イベント配�
 JDK-8187585	P4	client-libs	2d	対象外	非整数倍率での丸めを改善できるかの検討票。特定の描画結果に対する再現条件・期待値の記載はない。	Investigate possibility to reduce edge artifacts on HiDPI screens with fractional scales.
 JDK-8187466	P3	client-libs	javax.swing	該当経路なし	Windows の AWT ピア・ツールキット固有の処理（sun.awt.windows.WLightweightFramePeer.updateCursorImmediately）。unjw はこのネイティブ実装を使用しない。	NPE while dragging one JavaFx application on multiple display devices
 JDK-8187400	P4	client-libs	-	該当経路なし	OpenJDK の AWT ネイティブ関数の JNI ローカル参照や例外確認が対象。unjw に対象の JNI 呼出しがない。	Xcheck:jni produces various "WARNING in native method" in DnD area
-JDK-8187032	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	java/awt/image/VolatileImage/TransparentVImage.java fails
+JDK-8187032	P4	client-libs	java.awt	該当経路なし	OpenGL パイプラインでの VolatileImage 透明色の誤り。unjw はソフトウェアの画像バッファーを使う。	java/awt/image/VolatileImage/TransparentVImage.java fails
 JDK-8186395	P3	client-libs	2d	該当経路なし	画面と macOS のプリンター・PDF 出力で異なる描画を報告。unjw の AWT 印刷は各ページをソフトウェアで PNG に描画し、macOS の描画先を使用しない。	[macos] monochrome images via java.awt.print.Printable prints blank page
 JDK-8186002	P3	client-libs	-	該当経路なし	macOS の Cocoa・AppKit のウィンドウやネイティブドロップ処理に依存。unjw は AppKit のオブジェクトを作成しない。	[macos] The native code in DND uses cocoa components on non-Appkit thread
 JDK-8185261	P4	client-libs	2d	該当経路なし	Solaris の SUNWi1of パッケージや OS の宋体・Segoe UI を使う代替グリフ選択が前提。unjw の標準カタログは論理フォントと DejaVu に固定。	Font fallback sometimes doesn't work in Swing text components
@@ -1359,7 +1359,7 @@ JDK-8143240	P4	client-libs	java.awt	該当経路なし	X11 の拡張ボタン修
 JDK-8143071	P4	client-libs	java.awt	該当経路なし	OS X のシステムメニュー・Dock・Mission Control・埋込みビュー・アプリケーション起動設定などに依存。unjw に AppKit とランチャーの連携はない。	[macosx] Mission Control, two-display configuration: child dialog is not displayed on "Desktop N" preview image
 JDK-8143062	P3	client-libs	java.awt	該当経路なし	macOS のディスプレイ列挙・モード切替・複数画面の位置決めに依存。unjw のブラウザー表示は単一の仮想画面を使用する。	[macosx] two-display configuration: child dialog vanishes leaving artifacts
 JDK-8141683	P4	client-libs	java.beans	該当経路なし	表示中の JButton のツールチップや独自 UI を XMLEncoder で復元するには完全な Swing の実行環境が必要。同梱 Swing のホスト側 Encoder は対象外。	Encoder.writeStatement(Statement) cannot call overridden methods in some cases
-JDK-8141545	P4	client-libs	javax.swing	未確認・API	画面を開かず公開 API から確認できる可能性がある。	Need a way to filter out the Component's listeners during serialization
+JDK-8141545	P4	client-libs	javax.swing	対象外	L&F が追加するリスナーのシリアライズ除外機構を新設する提案。	Need a way to filter out the Component's listeners during serialization
 JDK-8139665	P4	client-libs	2d	該当経路なし	Xwayland の X11GraphicsDevice、Xlib と XCB の同期、30 ビット X11 画面のいずれもソフトウェア描画とブラウザーの画面構成にない。	30-bit desktop is not supported on X11
 JDK-8139635	P4	client-libs	-	対象外	ネイティブ実装のビルド警告、診断・内部処理の整理、機能追加が対象。共通 API の動作不良は示されていない。	Support WM class hint for GTK FileChooser dialog
 JDK-8139394	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	more detailed message for "Could not initialize shell library"
@@ -1401,7 +1401,7 @@ JDK-8085825	P4	client-libs	2d	未確認・その他	報告本文と対象クラ�
 JDK-8085790	P4	client-libs	java.awt	該当経路なし	OS の通知領域に登録した TrayIcon のイベント・表示・通知が対象。unjw にネイティブの SystemTray 登録機能はない。	JVM Crash Through SystemTray API
 JDK-8081456	P4	client-libs	-	該当経路なし	OS または他プロセスと共有するクリップボードが必要。widgets/transfer.rs の System はヘッドレスで HeadlessException、ブラウザーでは UnsupportedOperationException を送出する。	The text shown with garbled in the system clipboard
 JDK-8080982	P4	client-libs	java.awt	対象外	JBS の担当者がドラッグ画像とフォーカスポリシーの各試験自体を原因と判定したコメントを確認。	[TESTBUG] Test java/awt/datatransfer/DragImage/MultiResolutionDragImageTest.java fails
-JDK-8080847	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Copying of overlapping memory should be improved in java2d
+JDK-8080847	P4	client-libs	2d	該当経路なし	sun.java2d の IsomorphicCopy の memcpy 呼び出しが対象。unjw はこのネイティブループをリンクしない。	Copying of overlapping memory should be improved in java2d
 JDK-8080677	P3	client-libs	2d	該当経路なし	Java2D の OpenGL パイプラインを有効化した描画、ハードウェアサーフェスまたはドライバーでの現象。unjw は同パイプラインを持たない。	Dialog painting issues on Windows 8.1 with OGL enabled
 JDK-8080676	P4	client-libs	-	該当経路なし	X サーバーの拡張ボタン状態と X11 Robot のマスクを用いたドラッグ。DOM のマウスイベントから変換するため該当しない。	Mouse drag does not work for extra buttons on Linux
 JDK-8079266	P4	client-libs	java.awt	該当経路なし	ネイティブ全画面での他ウィンドウとの切り替え、OS の入力・メニューや描画面に依存。unjw の GraphicsDevice は排他モードを使わず、仮想ウィンドウの矩形を変更する。	[macosx] Test java/awt/Mouse/EnterExitEvents/FullscreenEnterEventTest.java fails on Mac only
@@ -1410,7 +1410,7 @@ JDK-8078999	P4	client-libs	java.awt	該当経路なし	ブラウザーはウィ�
 JDK-8078884	P4	client-libs	2d	該当経路なし	UnixPrintJob または JDK の PostScript 生成経路に依存。unjw の AWT 印刷は RGB PNG をページごとに IPP へ渡す。	Java Postscript Printing on newer printers
 JDK-8078831	P4	client-libs	javax.swing	該当経路なし	WindowsClassicLookAndFeel または Windows 用ボタン描画を使う条件。同梱の Swing に該当する L&F がない。	[TESTBUG] Test closed/javax/swing/JTextArea/5042886/bug5042886.java fails due to mismatch of getPreferredSize() and getPreferredScrollableViewportSize() values in WindowsClassicLookAndFeel
 JDK-8078594	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	SpringLayout equivalent behavior
-JDK-8078589	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	ComponentSampleModel throws IllegalArgumentException on valid images
+JDK-8078589	P4	client-libs	2d	対応不要	30,000×30,000 の画像は unjw の 64 Mi 画素上限を超える。ComponentSampleModel のエラーに達する前に明示的なデコード上限を適用する。	ComponentSampleModel throws IllegalArgumentException on valid images
 JDK-8078509	P4	client-libs	java.awt	該当経路なし	Explorer のネットワークフォルダーに対する Win32ShellFolder2 の処理は同梱されていない。	Exception at Win32ShellFolder2.getFileSystemPath when Network is not shown.
 JDK-8078280	P4	client-libs	java.awt	該当経路なし	複数の GraphicsDevice や異なる DPI のモニター間の移動が条件。unjw のブラウザー環境は単一の仮想画面だけを公開する。	Frame resize bounds clipping is incorrect when using multiple monitors
 JDK-8078150	P4	client-libs	-	該当経路なし	Aqua のスクロールバーのキー操作と macOS システムメニューの Alt 操作に依存。同梱 Swing に Aqua や macOS メニューバーなし。	[TEST_BUG] [macosx] alt-key doesn't work on macos for menu
@@ -1483,7 +1483,7 @@ JDK-8064673	P4	client-libs	java.awt	未確認・環境依存	OS・描画基盤�
 JDK-8064448	P4	client-libs	java.awt	該当経路なし	OS のデッドキー・IME によるアクセント合成処理なし。browser/view.js は DOM のキーイベントを受信し、変換途中のイベントは無視する。実機の合成入力対応は別機能。	Input of accented characters using dead key on French keyboard doesn't work
 JDK-8064409	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Focus behaviour change in Java8 caused by JDK-7160604
 JDK-8064355	P4	client-libs	java.awt	対象外	OpenJDK のテスト除外リスト・配置・終了処理・子プロセス用試験補助の変更依頼。配布ライブラリの動作変更は不要。	[TESTBUG] Add a method passing more JVM arguments to a child process in test helper class ProcessCommunicator
-JDK-8064298	P3	client-libs	java.beans	未確認・API	画面を開かず公開 API から確認できる可能性がある。	PropertyDescriptor can't see annotation on overridden method of inner-subclass
+JDK-8064298	P3	client-libs	java.beans	再現せず	報告の例に合わせ公開親クラスの getter を非公開の static 内部クラスでオーバーライド。OpenJDK 25 の記述子は親を返すが、unjw は子を返しメソッド注釈も取得できた。公開の内部クラスも確認。	PropertyDescriptor can't see annotation on overridden method of inner-subclass
 JDK-8062545	P4	client-libs	java.awt	対象外	Javadoc の補足、記述の訂正または参照リンクの更新。	Fix javadoc for java.awt.Robot.waitForIdle() method according to new realization
 JDK-8062117	P4	client-libs	javax.accessibility	該当経路なし	Windows の Java Access Bridge による JNI 参照・イベント中継・ネイティブ側の検査が対象。unjw に同ブリッジはない。	Java Access Bridge - return values should be cleared before calls from Win to Java
 JDK-8061236	P3	client-libs	java.awt	該当経路なし	ブラウザーはウィンドウの一様な不透明度のみ扱い、ピクセル単位の透過や変形したネイティブウィンドウを表示しない。	[macosx] Test java/awt/Window/ShapedAndTranslucentWindows/FocusAWTTest.java fails in MacOSX(10.9)
@@ -1584,7 +1584,7 @@ JDK-8041600	P4	client-libs	-	該当経路なし	macOS の画面着脱、アプ�
 JDK-8041559	P4	client-libs	javax.accessibility	該当経路なし	報告の再現には Windows の Java Access Bridge を介したレンダラー呼び出しや JAWS・NVDA 等での読み上げが必要。unjw はこの連携を提供しない。	getTableCellRendererComponent called with Object = null with access bridge
 JDK-8041461	P4	client-libs	java.awt	該当経路なし	印刷ダイアログ、OS のファイル出力、PostScript への印刷に依存。awtprint/jobs.rs の printDialog と pageDialog は HeadlessException となり、出力先は IPP のみ。	Margin calculation is wrong for the ledger(11x17) format in print dialog form.
 JDK-8041456	P4	client-libs	java.awt	該当経路なし	物理画面の解像度変更通知後のキャッシュ更新の報告。ブラウザ版は OS のディスプレイ設定ではなくビューポートを使用。	GraphicsEnvironment.getMaximumWindowBounds() returns same size after screen size
-JDK-8041455	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Memory leak on BufImgVolatileSurfaceManager
+JDK-8041455	P4	client-libs	java.awt	該当経路なし	画面回転を監視する BufImgVolatileSurfaceManager や Xsun 内に確保する画像メモリーを使わない。	Memory leak on BufImgVolatileSurfaceManager
 JDK-8041431	P4	client-libs	java.awt	該当経路なし	ファイルリスト・URI の外部ドロップや JVM 間転送が前提。ブラウザー表示での外部ドロップはプレーンテキストに限られる。	[TEST_BUG] java/awt/dnd/URIListToFileListBetweenJVMsTest/URIListToFileListBetweenJVMsTest.html: test frames remain after test execution
 JDK-8040690	P4	client-libs	java.awt	該当経路なし	副画面の接続、ウィンドウや Canvas の移動で GraphicsConfiguration や GraphicsDevice が切り替わる条件。ブラウザーは一つの仮想画面の構成を全ウィンドウで共有する。	Incorrect operation of a two monitor configuration
 JDK-8040671	P3	client-libs	java.awt	該当経路なし	JInternalFrame 間での macOS ネイティブ DnD の出入り。同梱 Swing はホストのドラッグ配送を使い、ブラウザーの AWT は各 DOM 要素で dragleave と直前のアクションを管理する。	[macosx] DragEnter and DragExit events in are not sent sometimes
@@ -1592,7 +1592,7 @@ JDK-8040667	P4	client-libs	java.awt	該当経路なし	OS の通知領域に登�
 JDK-8040663	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Difference in rendering of multilingual labels (rtl + ltr)
 JDK-8040639	P3	client-libs	javax.swing	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	[macosx]Popup actions are eaten if it is opened in window
 JDK-8040636	P3	client-libs	2d	該当経路なし	報告は印刷用デバイスと画面での画像・線の描画差。awtprint/jobs.rs は 72 dpi の BufferedImage と同じ描画処理で PNG を生成し、プリンター固有の変換・高解像度描画へ切り替えない。	Printing graphics in high resolution with transparency fails
-JDK-8040624	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Rectangle.outcode() result for a point 1 unit right or below is incorrect
+JDK-8040624	P4	client-libs	2d	対応不要	outcode は線分クリッピングに使う幾何境界上で 0 を返す。ピクセル領域の contains と同じ半開区間に変更すると右・下辺に重なる線分を除外してしまう。	Rectangle.outcode() result for a point 1 unit right or below is incorrect
 JDK-8040287	P4	client-libs	javax.swing	対象外	テスト失敗時の画面保存やウィンドウ・プロセス・キー状態の後始末が対象。独立した API の不具合を特定できない。	[TEST_BUG] Test closed/javax/swing/JTable/4852305/bug4852305.java fails after another test
 JDK-8040273	P4	client-libs	2d	該当経路なし	awtprint/jobs.rs の printDialog と pageDialog は HeadlessException を送出する。OS の印刷ダイアログでの操作・PDF 保存には進まない。	PrinterJob.printDialog() returns false if null default Windows printer
 JDK-8040248	P4	client-libs	java.awt	該当経路なし	OS の選択データ・ドラッグ・クリップボード変換に依存（sun.awt.X11.XSelection.waitForSelectionNotify）。unjw はこのネイティブ実装を使用しない。	Drag and drop between two components fails if performed quickly
@@ -1612,7 +1612,7 @@ JDK-8036934	P4	client-libs	2d	該当経路なし	Applet 経由で DirectDraw / D
 JDK-8036932	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Graphics.drawOval creates unusual shapes when given large coordinates
 JDK-8036928	P4	client-libs	javax.swing	該当経路なし	macOS の Aqua UI またはシステムメニューバーとの連携が前提。同梱 Swing に com.apple.laf が含まれない。	[macosx]JProgressBar has no baseline on Aqua look and feel
 JDK-8036927	P3	client-libs	java.awt	該当経路なし	Windows の GDI オブジェクトまたは macOS の画面ミラーリングに依存。ブラウザーの表示には該当するネイティブ処理がない。	[macosx] AWT fails to initialize when mirroring is enabled
-JDK-8036918	P4	client-libs	java.awt	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	setMinimumSize fails for decorated top-level windows on Ubuntu 13.10 (Unity)
+JDK-8036918	P4	client-libs	java.awt	再現せず	ブラウザーの最小寸法解除は minWidth・minHeight のみを戻し、装飾を含む top を変えない。BrowserWindowState に最小幅・高さ解除の検査もある。	setMinimumSize fails for decorated top-level windows on Ubuntu 13.10 (Unity)
 JDK-8036875	P3	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Component.setGraphicsConfiguration() breaks some 3D applications
 JDK-8035965	P4	client-libs	java.awt	対象外	macOS 向けの試験構成・ビルド・内部 API の移行または機能追加の提案。	[macosx] Resolve jlong_to_prt redefined compiler warning
 JDK-8035575	P4	client-libs	java.awt	該当経路なし	OS のファイル・URI 関連付けを通じた起動処理が対象（sun.awt.X11.XDesktopPeer.launch）。unjw はこのネイティブ実装を使用しない。	Cannot open *.php, *.js by Desktop.open(file)
@@ -1653,7 +1653,7 @@ JDK-8027424	P4	client-libs	java.awt	未確認・試験等	試験・デモ・文�
 JDK-8027372	P4	client-libs	javax.sound	該当経路なし	アプレットの効果音や JavaSoundAudioClip・DataPusher による実再生経路がない。	sound/com_sun_media_sound/JavaSoundAudioClipTests intermittent failures
 JDK-8027112	P4	client-libs	2d	該当経路なし	OpenGL パイプライン等を有効にしたピクセル比較・揮発画像の読み戻し。unjw は該当の GPU パイプラインを実装しない。	Provided TexturePaintInterpolationTest fails on D3D & OpenGL pipelines.
 JDK-8027027	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Deliver proper fix for JDK-8020209
-JDK-8026308	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	The window doesn't be minimized after clicking the ShowDesktop.
+JDK-8026308	P4	client-libs	java.awt	該当経路なし	OS の「デスクトップの表示」、タスクバーの移動・サイズコマンド、Enlightenment WM の操作が前提。ブラウザー内のフレームは OS のウィンドウ管理対象に登録しない。	The window doesn't be minimized after clicking the ShowDesktop.
 JDK-8026261	P3	client-libs	2d	該当経路なし	XRender の座標への変換や長い文字列の転送を使わずソフトウェアで描画する。	xrender: drawString wrapping, not clipping.
 JDK-8025986	P4	client-libs	java.awt	該当経路なし	java.awt.Robot による OS へのキーやマウス入力の合成が前提。unjw のブラウザー入力にはそのネイティブ操作がない。	On Linux AWT Robot can not press Shift, Control and Alt keys 2nd time
 JDK-8025724	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Components of excluded child dialog can not get focus events
@@ -1745,12 +1745,12 @@ JDK-8011716	P3	client-libs	java.awt	該当経路なし	macOS のフレーム破�
 JDK-8011608	P4	client-libs	java.awt	対象外	OpenJDK 内部の不要コード・依存の整理、実装統合の提案。共通の API 動作不良は示されていない。	[macosx] Avoid instanceof checks in lwawt.macosx classes
 JDK-8011371	P3	client-libs	java.awt	未確認・試験等	試験・デモ・文書が主体か、製品の不具合を伴うか確認。	sun/awt/datatransfer/SuplementaryCharactersTransferTest.java fails with Characters are not equal! error
 JDK-8011005	P4	client-libs	javax.swing	修正済み	有効化と編集可否変更の両方でフォーカス中のキャレットを更新し、再有効化後の表示を確認した。	JPasswordField and JTextField hide caret after setEnabled() , and setEditable() calls
-JDK-8010502	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	Font.equals returns true for two Font.createFont() fonts from the same source
+JDK-8010502	P4	client-libs	2d	対応不要	Font.createFont で得たフォントは既定で 1 pt。Font.equals の比較にファイルの所在やバイト長を追加する契約はない。unjw の実際の描画には書体のハンドルも保持する。	Font.equals returns true for two Font.createFont() fonts from the same source
 JDK-8010197	P4	client-libs	java.awt	該当経路なし	OS X のシステムメニュー・Dock・Mission Control・埋込みビュー・アプリケーション起動設定などに依存。unjw に AppKit とランチャーの連携はない。	[macosx] apple.awt.documentModalSheet bug
 JDK-8009458	P3	client-libs	javax.swing	未確認・試験等	試験・デモ・文書が主体か、製品の不具合を伴うか確認。	default font name and size for JEditorPane, JLabel and JToolTip are differ for some LAFs
 JDK-8009431	P4	client-libs	java.awt	該当経路なし	Cursor.getSystemCustomCursor が JDK 配下から NoDrop の画像をロードする処理がない。	NoDrop custom system cursor comes apparently not from java.home: is it OK?
 JDK-8006985	P3	client-libs	javax.sound	該当経路なし	アプレットの効果音や JavaSoundAudioClip・DataPusher による実再生経路がない。	DataPusherTests pass but hungs
-JDK-8005353	P3	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	GlyphVector.getGlyphMetrics does not work for large fonts/transformations
+JDK-8005353	P3	client-libs	2d	再現せず	報告の Times New Roman 2500、15 倍、平方根記号の字形境界は OpenJDK 25・unjw とも幅と高さが正。フォントの代替による数値差はある。	GlyphVector.getGlyphMetrics does not work for large fonts/transformations
 JDK-8004861	P4	client-libs	2d	該当経路なし	Java2D のネイティブ描画パイプラインに依存（sun.java2d.opengl.OGLSurfaceData.getRaster）。unjw はこのネイティブ実装を使用しない。	[opengl] rendering with custom composite causes internal error
 JDK-8004300	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	javax/swing/JList/6462008/bug6462008.java fails frequently
 JDK-8003381	P4	client-libs	2d	該当経路なし	Java2D の XRender の有効化や X サーバー側の高速化サーフェスを使う描画・読戻しが対象。unjw では使用しない。	Xrender slower than X11 for filling very small (1x1) rectangles
@@ -1883,7 +1883,7 @@ JDK-7117527	P4	client-libs	2d	対象外	OpenJDK 本体のビルド警告やコ�
 JDK-7117365	P4	client-libs	javax.imageio	対象外	OpenJDK 本体のビルド警告やコンパイラ診断の整理。実行時の不具合を伴う報告ではない。	Warnings cleanup day: reduce number of javac warnings in the javax.imageio.* packages
 JDK-7113321	P4	client-libs	javax.imageio	再現せず	RGB PNG の tRNS 指定色と隣の不透明色は ImageIO と Toolkit/PixelGrabber の双方で ARGB 00010203、ff040506。	BufferedImage behaves differently from Toolkit images
 JDK-7112423	P4	client-libs	java.awt	対象外	テストハーネス、起動条件、試験補助クラスまたは期待値を修正する報告。	[macosx] Certain regression tests fail in jtreg if a security policy provided
-JDK-7110156	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JFileChooser.setSelectedFile(File) selects wrong file in some circumstances
+JDK-7110156	P4	client-libs	javax.swing	修正済み	ディレクトリー変更通知だけの場合にも選択先が直下ならその名前を維持。Metal・Nimbus・Motif で承認後のファイルを検証。	JFileChooser.setSelectedFile(File) selects wrong file in some circumstances
 JDK-7108680	P3	client-libs	2d	該当経路なし	Java2D のネイティブ描画パイプラインに依存（sun.java2d.opengl.GLXGraphicsConfig.createAcceleratedImage）。unjw はこのネイティブ実装を使用しない。	Exception when resizing Java2Demo with Java2D opengl pipeline
 JDK-7107528	P3	client-libs	java.awt	該当経路なし	java.awt.Robot による OS へのキーやマウス入力の合成が前提。unjw のブラウザー入力にはそのネイティブ操作がない。	java/awt/Robot/AcceptExtraMouseButtons/AcceptExtraMouseButtons.java failed on ubuntu
 JDK-7107121	P4	client-libs	java.awt	対象外	macOS で ignore 指定された試験名を集約する管理票。個別の製品不具合の記述なし。	[macosx] List of regression tests failed on Mac designated as "ignored"
@@ -1914,7 +1914,7 @@ JDK-7080150	P4	client-libs	java.awt	対象外	OpenJDK の試験スクリプト�
 JDK-7078602	P4	client-libs	2d	該当経路なし	Wingdings、Tahoma、Liberation、Lucida Console、JasmineUPC をシステムのファミリ名から解決する場合の書体・幅。標準カタログにこれらの OS 書体を含まずシステム検索なし。	Liberation Regular fonts appearing in Italic on Solaris 11
 JDK-7076886	P4	client-libs	2d	該当経路なし	X11・XRender・GDI・D3D・OpenGL 等を選択するシステムプロパティと優先順位が対象。unjw はこれらを切り替えない。	Clarify handling of Java 2D rendering pipeline options.
 JDK-7068550	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	Clipping to a non-integer Rectangle2D object includes too many pixels
-JDK-7066090	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	EXCEPTION ACCESS VIOLATION (0xc0000005) at pc=0x771132ff, pid=5640, tid=5752
+JDK-7066090	P4	client-libs	java.awt	該当経路なし	旧 Windows JVM でネイティブのアクセス違反が発生。ブラウザーの AWT は当該 JVM・WToolkit を使わず、同梱 Swing にもネイティブ実装を含まない。	EXCEPTION ACCESS VIOLATION (0xc0000005) at pc=0x771132ff, pid=5640, tid=5752
 JDK-7065241	P4	client-libs	javax.imageio	再現せず	音声形式・画像形式の識別に既定ロケールでの大文字小文字変換を使っていない。音声の識別子は固定値、ImageIO の照合は equalsIgnoreCase を使う。	To interpret case-insensitive string locale independently
 JDK-7065240	P4	client-libs	javax.sound	再現せず	音声形式・画像形式の識別に既定ロケールでの大文字小文字変換を使っていない。音声の識別子は固定値、ImageIO の照合は equalsIgnoreCase を使う。	To interpret case-insensitive string locale independently
 JDK-7065231	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	To interpret case-insensitive string locale independently
@@ -1949,7 +1949,7 @@ JDK-7037141	P4	client-libs	javax.swing	該当経路なし	GTK の初期化、ス
 JDK-7035925	P4	client-libs	java.awt	対象外	JBS コメントで、開始前の修飾キーの状態、シェルの Cygwin 判定、画面の青成分の取得誤差に試験失敗が依存すると確認。	[TEST_BUG] java/awt/Mouse/MouseModifiersUnitTest/MouseModifiersUnitTest_Extra.java and other fails
 JDK-7035147	P4	client-libs	2d	対象外	未使用または重複したコード・配布ファイルの整理、リファクタリング。修正が必要な API の不具合は示されていない。	Remove obsolete cg6 DGA libary
 JDK-7034201	P4	client-libs	java.awt	該当経路なし	XEmbed によるネイティブフレームの埋め込み・カーソル更新を使用しない。	java/awt/xembed/server/RunTestXEmbed.java fails time to time
-JDK-7031031	P3	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	TextLayout.getLogicalHighlightShape of Italic font returns wrong values
+JDK-7031031	P3	client-libs	2d	再現せず	指定名 LucidaSansRegular の斜体 30・32 pt の a で論理選択パスを照合。手元の代替書体では両環境とも両端が垂直で、片側だけ斜めになる現象は出なかった。	TextLayout.getLogicalHighlightShape of Italic font returns wrong values
 JDK-7030714	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	java.awt.Graphics.drawRect behave differently under XP and openSUSE in XOR mode
 JDK-7027304	P4	client-libs	-	対象外	複数テストが同一環境で失敗した集計または不安定性のみの報告。共通するライブラリの誤動作を特定できる再現条件なし。	Some tests are unstable
 JDK-7026679	P3	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	There is no MouseClicked event after MousePressed & MouseReleased events
@@ -2006,16 +2006,16 @@ JDK-6971858	P3	client-libs	java.awt	該当経路なし	Windows XP と Linux の�
 JDK-6970857	P4	client-libs	javax.swing	該当経路なし	Windows または XP の専用 Look and Feel での描画・操作。対応する Windows UI デリゲートは同梱 Swing に含まれない。	JFileChooser.setSelectedFiles() doesn't highlight when using Windows Look&Feels
 JDK-6970803	P4	client-libs	java.awt	対象外	手動試験の自動化・説明の修正または参照画像の作り方の変更。製品の修正を求める報告ではない。	[TEST_BUG] There is no case description and the case is failed after closing the pop window.
 JDK-6970771	P3	client-libs	2d	対象外	テストハーネス、起動条件、試験補助クラスまたは期待値を修正する報告。	Some regression manual tests failed due to the tag @run main/manual=yesno not accepted by jtreg
-JDK-6968794	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	Loading a truncated PNG file with an ImageObserver fails without notifying
+JDK-6968794	P4	client-libs	2d	再現せず	ToolkitImage はデコード結果が null のとき URL 画像の publish で ERROR を設定して通知し、ALLBITS の成功通知経路には進まないことを確認。	Loading a truncated PNG file with an ImageObserver fails without notifying
 JDK-6967469	P4	client-libs	javax.swing	該当経路なし	GTK の UI デリゲート、テーマ、ネイティブ描画を使用した場合の問題。同梱 Swing に com.sun.java.swing.plaf.gtk が含まれない。	JMenuBar has wrong font color and size with GTK "New Wave" look and feel
 JDK-6967458	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	Rendering diagonal line in 1-bit BufferedImage skips pixels
 JDK-6965422	P4	client-libs	java.awt	該当経路なし	X サーバーのメニュー操作や Windows のネイティブ PopupMenu のキャプション表示を使用しない。	No caption 'Popup menu' in awt regression:closed/java/awt/PopupMenu/PopupMenuVisuals/PopupMenuVisuals.html
-JDK-6962773	P4	client-libs	java.awt	未確認・API	画面を開かず公開 API から確認できる可能性がある。	hashCode() implementation for java.awt.SystemColor / java.awt.Color is flawed
+JDK-6962773	P4	client-libs	java.awt	再現せず	unjw は固定パレットを使い、SystemColor の getRGB と hashCode は同じ Color.value を返す。OS のテーマ変更による値の更新はない。	hashCode() implementation for java.awt.SystemColor / java.awt.Color is flawed
 JDK-6962696	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Synopsis: Spurious Horizontal Scroll Bar Thumb in Nimbus
 JDK-6962362	P4	client-libs	java.awt	未確認・試験等	試験・デモ・文書が主体か、製品の不具合を伴うか確認。	java/awt/Focus/DisabledAutoTransfer/TestDisabledAutoTransferSwing.html fails
 JDK-6959730	P3	client-libs	javax.swing	該当経路なし	Windows 7 のネイティブ選択表示・macOS Aqua の空コンボ表示は同梱 LookAndFeel にない。	Native PLAF Rendering Failure: Doesn't visualize hovering over JTree and JTable
 JDK-6957860	P4	client-libs	demo	対象外	例外の発生箇所がデモのアイコン生成・複製処理、またはデモでの EDT 外の操作。該当デモは標準ライブラリに含まれない。	Exception thrown by cloning feature in Java2D demo
-JDK-6957750	P3	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Incorrect arc rendering with Arc2D.setArcByTangent
+JDK-6957750	P3	client-libs	2d	対応不要	setArcByTangent は 2 本の直線に接する指定半径の円弧を作る。鋭角の例では接点が有限線分の外に来るため、端点間の距離だけから半径を変更しない。	Incorrect arc rendering with Arc2D.setArcByTangent
 JDK-6957700	P5	client-libs	2d	該当経路なし	Solaris や Linux の既定プリンター・印刷ドライバーへの出力を要する。unjw は明示指定した IPP 宛てに送信する。	Case of CollatePageRangesPrinterNameTest.java fails in JDK7
 JDK-6949756	P5	client-libs	2d	対象外	PrintSubInputStream の試験ハーネスが必要な引数 num_sections を渡さない問題。	Case for javax/print/PrintSubInputStream/Example.java needs to be updated by passing the argument
 JDK-6949430	P4	client-libs	java.awt	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	windows close sign "X" and title are not flipped in Arabic
@@ -2053,7 +2053,7 @@ JDK-6916447	P4	client-libs	java.awt	再現せず	widgets/frame.rs では非表�
 JDK-6916071	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Bug: JTable - getSelectedColumn() Row() - With MouseListener
 JDK-6914138	P4	client-libs	2d	該当経路なし	加速 VolatileImage だけが Src 転送時にアルファを乗算する差。unjw の VolatileImage も非加速の画像バッファで描画する。	AlphaComposite.Src has different behavior on Buffered/VolatileImage destinations
 JDK-6913190	P4	client-libs	java.awt	未確認・試験等	試験・デモ・文書が主体か、製品の不具合を伴うか確認。	Two AWT Z order tests fails on Solaris motif
-JDK-6910471	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	vetoing permanentFocusOwner properties can cause an infinite loop
+JDK-6910471	P4	client-libs	java.awt	該当経路なし	permanentFocusOwner への VetoableChangeListener による拒否を扱う処理がブラウザーの KeyboardFocusManager にない。	vetoing permanentFocusOwner properties can cause an infinite loop
 JDK-6910465	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	AffineTransformOp.filter from indexed to non-indexed BufferedImage fails
 JDK-6902932	P4	client-libs	javax.imageio	対象外	社内 Tonga 試験の起動手順と非公開ログへの参照だけで、EOF が発生する画像形式、入力、宛先の指定が不明。再現条件の追加が必要。	2D_ImageIOTiger/AutoImageIOReaderDestTest fails with EOFException
 JDK-6901990	P3	client-libs	2d	該当経路なし	NVIDIA の Direct3D アクセラレーションや Win32 オフスクリーン描画面のロックは使用しない。	Update 10 graphics acceleration Causes wrong BufferedImage to render
@@ -2108,7 +2108,7 @@ JDK-6847593	P4	client-libs	java.awt	未確認・試験等	試験・デモ・文�
 JDK-6847163	P4	client-libs	java.awt	該当経路なし	GNOME 上で認識した 20 ボタンのイベントを検査。ブラウザの Toolkit は 3 ボタンを返し追加ボタンを無効にする。	test/java/awt/Toolkit/ToolkitPropertyTest/ToolkitPropertyTest_Enable.java sometimes fails
 JDK-6842563	P5	client-libs	2d	対象外	NumericShaper の char 単位の変換に補助文字の数字体系を新たに追加する提案。	NumericShaper needs to support supplementary characters
 JDK-6840067	P4	client-libs	java.awt	再現せず	desktop/toolkit.rs の MousePosition は表示されていない場合やブラウザーから座標を取得できない場合に null を返す。null の PointerInfo を参照しない。	NullPointerException at java.awt.Component.findUnderMouseInWindow(Component.java:1001)
-JDK-6837324	P3	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Graphics.fillRoundRect() doesn't round all 4 corners
+JDK-6837324	P3	client-libs	2d	再現せず	報告の 5×10・弧径 2 で OpenJDK 25 は 2 隅のみ欠ける。unjw は 50 画素すべてを塗り、4 隅は同じ。整数画素で角の差は生じない。	Graphics.fillRoundRect() doesn't round all 4 corners
 JDK-6835924	P3	client-libs	java.awt	未確認・試験等	試験・デモ・文書が主体か、製品の不具合を伴うか確認。	Reg-Test java/awt/Modal/DialogsLeakTest/DialogsLeakTest.java fails in Solaris in 6u14b06 pit build
 JDK-6835395	P4	client-libs	2d	該当経路なし	OS での表示モード変更、リモートデスクトップ切替、解像度列挙が対象。unjw の表示モードはビューポートに従い、実機の表示モードは変更しない。	GraphicsDevice.setFullScreenWindow(null) throws IllegalArgumentException
 JDK-6833958	P3	client-libs	java.awt	該当経路なし	Ubuntu のファイル関連付けに従って Desktop から外部アプリを起動する経路を提供しない。	Desktop browser does not work as expected on Ubuntu
@@ -2116,8 +2116,8 @@ JDK-6833955	P4	client-libs	javax.swing	対応不要	Nimbus で編集不可の有
 JDK-6833360	P3	client-libs	javax.sound	対象外	非推奨 API の将来の削除または新しい制御機能の追加を求める報告。	Gervill: Add support to limit maximum CPU load by dynamically limit maximum voice polyphony.
 JDK-6833358	P3	client-libs	javax.sound	対象外	非推奨 API の将来の削除または新しい制御機能の追加を求める報告。	Add support for sending time-stamp information in RealTimeSequencer to reduce jitter in playback.
 JDK-6831901	P4	client-libs	java.awt	対象外	JBS で 16 ビットの低色深度で色の復元値を完全一致判定する試験側の問題と判明。Java の色復元ロジックを変更しない。	[TEST_BUG] Regression testcase java/awt/color/WrongBGRestoration/WrongBGRestoration.java fails in windows
-JDK-6829557	P3	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	drawRoundRect() clips upper corners of rectangle
-JDK-6829544	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	FileSystemView.isFileSystem does not work as documented
+JDK-6829557	P3	client-libs	2d	再現せず	幅 10 のストロークで弧幅・高さ 0 の drawRoundRect と drawRect を照合。OpenJDK 25・unjw とも着色数は 4,000 で四隅の欠けなし。	drawRoundRect() clips upper corners of rectangle
+JDK-6829544	P4	client-libs	javax.swing	対応不要	Windows Desktop が実ファイルシステム上に存在する場合に isFileSystem が真になるのは妥当。特殊フォルダー判別 API の追加は対象外。	FileSystemView.isFileSystem does not work as documented
 JDK-6829543	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	FileSystemView isComputerNode and other is* methods do not work.
 JDK-6829264	P4	client-libs	java.awt	未確認・試験等	試験・デモ・文書が主体か、製品の不具合を伴うか確認。	Reg test java/awt/Focus/ActualFocusedWindowTest/ActualFocusedWindowRetaining.java fails on linux
 JDK-6828208	P3	client-libs	javax.swing	該当経路なし	旧 IE・Firefox プラグインや Solaris AppletViewer 内での描画・サブメニュー表示。unjw のブラウザ版は DOM とサーバー側 ARGB 画像で動作し、プラグインのネイティブ埋め込みを行わない。	JTextfield not editable when applet height is reduced
@@ -2157,7 +2157,7 @@ JDK-6797486	P3	client-libs	java.awt	該当経路なし	モーダル除外を設�
 JDK-6797197	P4	client-libs	java.awt	該当経路なし	OS のキーボード配列切り替え、遠隔 X 表示の修飾マップ、OS のロックキー状態照会はブラウザ版にない。	Keyboard layout not changed in parent container
 JDK-6797008	P4	client-libs	demo	対象外	サンプル、ベンチマーク、その配布・試験コードの修正や機能追加。unjw の標準ライブラリに対象コードは含まれない。	Code Point Input Method throws exception when "\" is followed immediately by a delete key
 JDK-6795503	P4	client-libs	java.awt	該当経路なし	OpenJDK の AWT ネイティブ関数の JNI ローカル参照や例外確認が対象。unjw に対象の JNI 呼出しがない。	freeding jni local references created by WToolkit.eventLoop()
-JDK-6794835	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	RTL TextComponents are slow and consume too much memory
+JDK-6794835	P3	client-libs	javax.swing	対象外	ヘブライ語表示、RTL 編集、Firefox からの HTML 貼り付けの処理負荷比較。文字列や配置結果の相違は示されていない。	RTL TextComponents are slow and consume too much memory
 JDK-6794815	P3	client-libs	javax.swing	対応不要	テキスト読込み時に CRLF を改行 1 文字に正規化する。ドキュメントのオフセットは読込み前の文字列のインデックスとは一致しない。	DefaultStyledDocument#getText(i1, i2) does not handle "\r\n" correctly
 JDK-6794763	P4	client-libs	java.awt	該当経路なし	XClipboard・XSelection 経由のコピーと貼り付け。ゲスト内のローカル Clipboard は Xlib を使わない。	Unexpected behavior of a "copy/paste" operation with some external editors
 JDK-6792507	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Java2D: GeneralCompositePipe's small mistake.
@@ -2204,17 +2204,17 @@ JDK-6763440	P3	client-libs	javax.swing	未確認・その他	報告本文と対�
 JDK-6759821	P3	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Patch Swing to avoid problems when painting JComponent to non-screen graphics
 JDK-6759019	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Thread of execution terminates silently on Drag and Drop
 JDK-6758272	P3	client-libs	2d	該当経路なし	3Dlabs 固有の PixelFormat、実画面の色深度切替、16ビット VNC、OS からのパレット変更通知は仮想画面にはない。	SelectTx fails with 16 bit color display settings
-JDK-6758189	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JEditorPane ("swing browser") renders HTML too slowly
+JDK-6758189	P3	client-libs	javax.swing	対象外	GTK と Windows の描画速度差または HTML の表示時間に関する報告で、描画結果の誤りは特定されていない。	JEditorPane ("swing browser") renders HTML too slowly
 JDK-6757812	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Background-color not set in Nimbus-laf
 JDK-6756195	P4	client-libs	2d	該当経路なし	X11 のネイティブピア、画面構成・入力処理に依存（sun.awt.X11GraphicsConfig）。unjw はこのネイティブ実装を使用しない。	Deadlock in X11GraphicsConfig between AWT-EventQueue and AWT-Motif threads
-JDK-6755974	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	it takes several minutes (60 times slower than C#) to paint 100 lines covering 360 degrees
+JDK-6755974	P4	client-libs	2d	対象外	多数の線、破線、負座標を含む多頂点の描画時間の問題。記載範囲では描画内容に誤りはない。	it takes several minutes (60 times slower than C#) to paint 100 lines covering 360 degrees
 JDK-6754673	P4	client-libs	java.awt	対象外	試験の除外設定・実装・後始末またはドキュメントの修正が対象。	multiple DnD tests incorrectly implemented
 JDK-6754632	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Focus transfer do not happen when modal dialog is closed
 JDK-6754151	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Command list for JTextField editor not picked up correctly through getActions()
 JDK-6753637	P3	client-libs	javax.swing	該当経路なし	Windows または XP のネイティブスタイルを使う表示・入力が対象。同梱 Swing に com.sun.java.swing.plaf.windows が含まれない。	Windows LNF prevents mousePressed() from being called when JPopupMenuvisible
 JDK-6752384	P4	client-libs	2d	再現せず	graphics/clip.rs の getClipBounds は clip 設定時に必ず Rectangle を生成する。runtime_cli の GraphicsClipBounds は逆変換が存在しない場合に零行列を用い、null を参照しない。	NPE from Graphics2D.getClipBounds() when the transform is non-invertible and a clip is set
 JDK-6751900	P4	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Nimbus won't display JToolBar using a BasicToolBarUI delegate
-JDK-6750223	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Nimbus sudden crash
+JDK-6750223	P4	client-libs	2d	該当経路なし	旧 Windows JVM でネイティブのアクセス違反が発生。ブラウザーの AWT は当該 JVM・WToolkit を使わず、同梱 Swing にもネイティブ実装を含まない。	Nimbus sudden crash
 JDK-6748728	P5	client-libs	java.awt	該当経路なし	リモートデスクトップのウィンドウを最小化したときの OS の再描画停止に依存する JCK 試験。ページ内の仮想フレームでは RDP の可視状態を扱わない。	"Method paint() is not called on a lightweight component" error when running in the iconified RDeskt
 JDK-6748259	P4	client-libs	javax.swing	対象外	Nimbus に Spinner.editorBorderPainted の既定値を追加するカスタマイズ要望。	Missing spinner property for Nimbus
 JDK-6747580	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JTabbed Pane problems with Nimbus Look and Feel
@@ -2299,12 +2299,12 @@ JDK-6703368	P4	client-libs	javax.imageio	未確認・API	画面を開かず公�
 JDK-6701639	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	HTML in a JLabel doesn't leave blank lines between paragraphs (<p>)
 JDK-6700748	P3	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Cursor flickering during D&D when using CellRendererPane with validation
 JDK-6700731	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JTextPane now renders HTML paragraph tags differently in/out of tables
-JDK-6699859	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Copy/pasting HTML text from Firefox to JTextPane takes to much time.
+JDK-6699859	P3	client-libs	javax.swing	対象外	ヘブライ語表示、RTL 編集、Firefox からの HTML 貼り付けの処理負荷比較。文字列や配置結果の相違は示されていない。	Copy/pasting HTML text from Firefox to JTextPane takes to much time.
 JDK-6699858	P4	client-libs	javax.swing	対応不要	再現例はパーサーを直接使用しコールバックの flush を省いている。HTMLEditorKit の read と insertHTML は解析成功後に明示的に flush する。	HTMLEditorKit.ParserCallback does not automatically flush at end of html read
 JDK-6699593	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	javax/swing/text/html/StyleSheet/4813155/bug4813155.java fails
 JDK-6698077	P4	client-libs	2d	該当経路なし	複数の GraphicsDevice や異なる DPI のモニター間の移動が条件。unjw のブラウザー環境は単一の仮想画面だけを公開する。	2D_MultiMonitor/CreateFrameVirtualScreenTest fails on jdk 6
 JDK-6697860	P3	client-libs	java.awt	該当経路なし	Firefox プラグイン外へ出る重量ポップアップと CDE・Mozilla プラグインのシステム色。アプレットはブラウザーの表示領域内で動作しプラグインを使わない。	JMenuBar does not get hidden for browser tab switch when outside its container
-JDK-6696654	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	GridBagLayout throws ArrayIndexOutOfBoundsException if comps at int.MAX_VALUE
+JDK-6696654	P4	client-libs	java.awt	対応不要	ブラウザーの GridBagLayout は各軸 4,096 トラックまで。Integer.MAX_VALUE の行は明示的に範囲外で、配列のオーバーフロー前に拒否する。	GridBagLayout throws ArrayIndexOutOfBoundsException if comps at int.MAX_VALUE
 JDK-6695401	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	TabbedPaneLayout wrong preferred size in SCROLL_TAB_LAYOUT mode
 JDK-6695389	P4	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Vertical scrollbar should occupy empty top leading corner space
 JDK-6694725	P4	client-libs	java.awt	対象外	Javadoc の補足、記述の訂正または参照リンクの更新。	DataFlavor class Javadoc inconsistent
@@ -2334,7 +2334,7 @@ JDK-6684449	P4	client-libs	java.awt	対応不要	AWT List の ItemEvent は項�
 JDK-6684361	P4	client-libs	java.awt	対象外	システムトレイ・Desktop 等の仕様記述、試験補助、ビルド警告または診断文の翻訳が対象。	splashscreen.[so|dll] error messages should be L10N'able, and be able to be reported under javaw
 JDK-6681947	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Problem in JTabbedPane's preferred hight computation
 JDK-6680477	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	TABs in TabbedPaneDemo have mnemonics visible by default
-JDK-6679736	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	IllegalArgumentException "incompatible with ColorModel" using TexturePaint
+JDK-6679736	P4	client-libs	2d	再現せず	TexturePaint のコンテキストは呼び出しごとに既定 RGB の互換ラスターを新規作成する。別画像用のバイトラスターを再利用する処理がない。	IllegalArgumentException "incompatible with ColorModel" using TexturePaint
 JDK-6679700	P4	client-libs	javax.swing	対象外	Swing チュートリアル独自の TableSorter、FileChooseDemo のキャンセル後メッセージ、Laffy の JNLP リンク。いずれもライブラリ外の配布資料・サンプル。	Unable to launch Laffy from demo/jfc/Laffy/readme.html
 JDK-6676625	P4	client-libs	javax.swing	該当経路なし	Windows 固有の JFileChooser UI の外観・メッセージが対象。該当 UI デリゲートがない。	JFileChooser in Windows PLAF doesn't look like Windows native filechooser
 JDK-6675935	P4	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Cursor is not going to end of line in JEditorPane
@@ -2354,7 +2354,7 @@ JDK-6667745	P3	client-libs	javax.sound	該当経路なし	実デバイスに接�
 JDK-6667084	P4	client-libs	2d	該当経路なし	Windows の Segoe UI や DirectDraw 無効時のメニュー描画を要する。ゲストは Windows のシステム書体と DirectDraw を使用しない。	JRadioButtonMenuItem radio button rendered incorrectly if sun.java2d.noddraw set
 JDK-6666934	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	AWT-EventQueue-2 throws Access Violation Exception
 JDK-6666106	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Font Rendering Issue with Extremely Large Viewport
-JDK-6665817	P4	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Dialog invoked from table header causes AWT-EventQueue-0 exception
+JDK-6665817	P4	client-libs	javax.swing	修正済み	SynthTableUI で再構築前の列が現在の列モデルになければ描画を省略。Nimbus で fireTableStructureChanged 後の描画を確認。	Dialog invoked from table header causes AWT-EventQueue-0 exception
 JDK-6664957	P4	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Nimbus L&F: JToolBar - Drag Border not painted
 JDK-6663426	P4	client-libs	2d	対応不要	非インデックス PNG の単一透過色は RGB の透過キー比較で確認。低ビットのグレーの不一致は JDK-8401068 の修正と PngGrayKeyProbe で対応済み。	ImageIO PNG reader can't handle non-indexed color images with a single transparent color
 JDK-6662935	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Nimbus L&F: Regression: JTabbedPane - Additional thick Black line is appearning when right/bottom
@@ -2395,7 +2395,7 @@ JDK-6637862	P4	client-libs	java.awt	未確認・その他	報告本文と対象�
 JDK-6636964	P4	client-libs	javax.swing	該当経路なし	GTK の初期化、スタイル、ウィジェット描画を必要とする。同梱 Swing の com.sun.java.swing.plaf は motif のみで GTK の実装を含まない。	Swing menu separators not rendered at all with GTK LAF
 JDK-6636409	P3	client-libs	javax.swing	該当経路なし	Windows または XP の専用 Look and Feel での描画・操作。対応する Windows UI デリゲートは同梱 Swing に含まれない。	JCombobox size not sufficient in Windows L&F
 JDK-6635939	P4	client-libs	javax.swing	該当経路なし	WindowsLookAndFeel に固有の内部フレーム枠の設定。Windows 用 UI デリゲートを同梱しない。	JInternalFrame border on WindowsLookAndFeel
-JDK-6635830	P3	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Graphics fillRoundRect is not working correctly
+JDK-6635830	P3	client-libs	2d	再現せず	100×100 の塗りつぶしを弧径 8・24 と RoundRectangle2D の弧径 8 で比較。OpenJDK 25 の上下左右非対称な画素は unjw では 0。	Graphics fillRoundRect is not working correctly
 JDK-6635307	P4	client-libs	javax.imageio	該当経路なし	JPEG のストリームメタデータを先に構築して SOF を拒む経路。unjw の寸法取得は直接画像ヘッダーから行い JPEG のストリームメタデータを作成しない。	JPEGImageReader fails to read image metadata from a tables-only image.
 JDK-6635303	P4	client-libs	javax.imageio	未確認・API	画面を開かず公開 API から確認できる可能性がある。	IIOMetadata DOM attributes contain NUL (0x0) values
 JDK-6635297	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Rounding error in 2D rendering dash line
@@ -2413,14 +2413,14 @@ JDK-6626034	P4	client-libs	javax.swing	未確認・その他	報告本文と対�
 JDK-6625663	P3	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	JTable repaint issue on data update withTableRowSorter sortsOnUpdate set to true
 JDK-6624114	P4	client-libs	javax.swing	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	PIT Issue:NPE on trying to bring upa minimizedJIntFrame's Popup after swtiching from Nimbus to Motif
 JDK-6623965	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Wrong behaviour of the Enter Key in JTextPane
-JDK-6623223	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	java.awt.FontMetrics getAscent() returns getMaxAscent()
+JDK-6623223	P4	client-libs	2d	対応不要	getAscent と getMaxAscent が必ず異なるという契約はなく、同じ上端を持つフォントもある。	java.awt.FontMetrics getAscent() returns getMaxAscent()
 JDK-6623067	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Nimbus L&F: JInternalFrame - Need a new restore icon when the internal frame is minimized
 JDK-6622267	P4	client-libs	2d	該当経路なし	Java2D の OpenGL パイプラインを有効化した描画、ハードウェアサーフェスまたはドライバーでの現象。unjw は同パイプラインを持たない。	Computer freeze when use Java2D OGL pipeline with JOGL
 JDK-6622061	P4	client-libs	javax.swing	修正済み	全文出力時は文書終端だけを含むブロックも走査し、終端文字自体は書かずにインデントを合わせた。空段落の有無別に 3 回の読み書きを確認。	Parser used in HTMLEditorKit swallows last content
 JDK-6621837	P3	client-libs	javax.swing	修正済み	タグ名だけを小文字化し、クラス名と ID の大文字と小文字を区別する。	Uppercase class attribute in HTML (JTextPane / JEditorPane) are ignored
 JDK-6621637	P4	client-libs	2d	該当経路なし	path2d/stroke.rs から使う skia-rs-path の effects.rs は位相を剰余で正規化し、破線数を合計100万で制限。巨大位相の逐次減算・無制限の破線展開はしない。	Memory leak and crash drawing a line with a dashed stroke and antialiasing
 JDK-6620328	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	closing JOptionPane.showMessageDialog returns focus to wrong component
-JDK-6620013	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Performance problem with dashed lines
+JDK-6620013	P4	client-libs	2d	対象外	多数の線、破線、負座標を含む多頂点の描画時間の問題。記載範囲では描画内容に誤りはない。	Performance problem with dashed lines
 JDK-6619667	P4	client-libs	javax.imageio	再現せず	白黒を反転する独自 TYPE_GRAY の 5×5 画像を drawImage。OpenJDK 25 は変換 0 回だが unjw は 25 回呼び、標本 0 は白、255 は黒になった。	Custom TYPE_GRAY ColorSpace ignored with BufferedImage / ImageIO
 JDK-6619568	P4	client-libs	2d	該当経路なし	Java2D の DirectX 描画サーフェスまたは D3D の排他画面制御が前提。unjw に当該 Windows 実装はない。	PIT: D3D: Frame decorations are painted over when changing the display mode, winXP
 JDK-6619564	P4	client-libs	2d	該当経路なし	Java2D の DirectX 描画サーフェスまたは D3D の排他画面制御が前提。unjw に当該 Windows 実装はない。	D3D: Using buffer strategy to render an image leaves a border on top and left side [FSAA]
@@ -2432,7 +2432,7 @@ JDK-6617460	P4	client-libs	java.awt	未確認・画面操作	イベント配信�
 JDK-6617399	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	focus is not cleared when disposing an owner of the focused window
 JDK-6616711	P4	client-libs	java.awt:i18n	該当経路なし	実キーボードのキーコードと修飾キーを OS の入力方式から取得する経路がなく、DOM のキーイベントを使用する。	Neither KEY_PRESSED nor KEY_TYPED event generated in IMF for german ß-key
 JDK-6616261	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	A text in JTextField cannot be seen if too long
-JDK-6616210	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Parent directory ".." can be chosen from root directory by JFileChooser
+JDK-6616210	P4	client-libs	javax.swing	修正済み	BasicDirectoryModel で FileSystemView.isRoot を調べ、ルートでは親項目を省く。ルートと下位ディレクトリーの両方を確認。	Parent directory ".." can be chosen from root directory by JFileChooser
 JDK-6614943	P4	client-libs	java.beans	該当経路なし	BeanDescriptor に設定した独自の DefaultPersistenceDelegate によって単独では保存できるが親のプロパティでは失敗する報告。unjw の XML 書き出しでは単独の場合もこのデリゲートを使わず、前提が成立しない。	XMLEncoder never encodes property that is an immutable bean
 JDK-6614021	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	DefaultKeyboardFocusManager.setCurrentKeyboardFocusManager causes tab problem
 JDK-6613948	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	reg test closed/java/awt/FontClass/NaNTransform.java failed
@@ -2445,8 +2445,8 @@ JDK-6611253	P4	client-libs	java.awt	該当経路なし	XP テーマ時の入力�
 JDK-6609662	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Incorrect parsing of META tags by ParserDelegator to ParserCallback.
 JDK-6609475	P3	client-libs	javax.swing	該当経路なし	Windows または XP の専用 Look and Feel での描画・操作。対応する Windows UI デリゲートは同梱 Swing に含まれない。	Default font size too small in JEditorPane in Windows L&F
 JDK-6609149	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	LineBreakMeasurer ignores spaces
-JDK-6609131	P3	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	crash in the AlphaPaintPipe.renderPathTile
-JDK-6608895	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Font without the letter 'x' appears to cause an infinite loop
+JDK-6609131	P3	client-libs	2d	該当経路なし	旧 HotSpot 上の AlphaPaintPipe のネイティブ例外。unjw の描画処理でこのパイプラインを使用しない。	crash in the AlphaPaintPipe.renderPathTile
+JDK-6608895	P4	client-libs	javax.swing	該当経路なし	x のグリフがないときにネイティブメトリクスの計算が終了しない報告。unjw は JDK のネイティブフォントスケーラーを使わない。	Font without the letter 'x' appears to cause an infinite loop
 JDK-6608810	P3	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	EventQueue.getCurrentEvent() returns incorrect event
 JDK-6608243	P5	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	SwingWorker does not define default value for progress property
 JDK-6607997	P5	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Nimbus L&F: Disabled menu items are not recieving focus
@@ -2499,12 +2499,12 @@ JDK-6587284	P4	client-libs	2d	未確認・その他	報告本文と対象クラ�
 JDK-6587258	P4	client-libs	2d	対象外	OpenJDK のビルド設定、内部定義、未使用処理または試験側の依存を整理する報告。	Import declaration not used in sun.awt.*
 JDK-6586558	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Bug 4251567 is not fixed: setEnabled(false) on JFrame doesn't disable keyboard
 JDK-6586041	P5	client-libs	java.awt	該当経路なし	Wayland・KDE・GNOME・FVWM のウィンドウ装飾・初期位置・フォーカス移動などに依存する。ブラウザーは HTML ウィンドウで配置と表示を管理する。	MouseFocus (FocusFollowsMouse) problem with FVWM
-JDK-6586009	P5	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Exception during refresh of JTable after removeColumn
+JDK-6586009	P5	client-libs	javax.swing	修正済み	削除済みの列の再描画を省く。GTK と共通の処理を Nimbus のオフスクリーン描画で確認。	Exception during refresh of JTable after removeColumn
 JDK-6585992	P5	client-libs	java.awt	該当経路なし	X サーバーのメニュー操作や Windows のネイティブ PopupMenu のキャプション表示を使用しない。	Can't interact with JMenus in SwingSet2 over cygwin X server
 JDK-6584948	P3	client-libs	2d	対象外	負の寸法・空矩形の扱いや Java2D が返すオブジェクトの共有・可変性の文書化。負の高さの交差も空矩形として扱える。	document (lack of) object sharing in the 2D APIs
 JDK-6584893	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JTable with AUTO_RESIZE_OFF doesn't paint correctly when moving columns
 JDK-6584852	P4	client-libs	2d	該当経路なし	Toolkit 画像は同期復号。アニメーションのタイマー・読み込みスレッド間の競合、再生中のファイル保持、低速回線の逐次更新は行わない。	In multi-cpu platform cannot draw an Animated GIF to BufferedImage
-JDK-6584650	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	Slow drawing of Polygon or Path2D with negative coordinates and BasicStroke(2)
+JDK-6584650	P4	client-libs	2d	対象外	多数の線、破線、負座標を含む多頂点の描画時間の問題。記載範囲では描画内容に誤りはない。	Slow drawing of Polygon or Path2D with negative coordinates and BasicStroke(2)
 JDK-6584645	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	HIgh CPU usage and long delay using JTextPane
 JDK-6583583	P4	client-libs	javax.swing	修正済み	OpenJDK 25 と同梱 Swing で異種数値間の比較で整数の大小が逆転し小数が切り捨てられた。OptionalSwingRegressions で整数・小数・多倍長・無限大を検証。	javax.swing.RowFilter.NumberFilter: incorrect comparison
 JDK-6582634	P4	client-libs	java.awt:i18n	該当経路なし	Windows 版 AWT の C++ ピアまたは JNI 側の資源・スレッド管理に依存。unjw に報告箇所の Windows ネイティブ実装はない。	READ_UNINIT_MEM awt_Toolkit.cpp
@@ -2534,13 +2534,13 @@ JDK-6574390	P4	client-libs	javax.swing	該当経路なし	Windows 2000 のコン
 JDK-6574372	P4	client-libs	javax.swing	修正済み	書体名を引用し、バックスラッシュと二重引用符をエスケープした。単一引用符を含む名前で JLabel を描画した。	RuntimeException in CSSParser.readTill
 JDK-6574353	P4	client-libs	2d	該当経路なし	sun.dc の PathDasher から GeneralPath のロックを取得する経路がない。	PathDasher.applendLine() seems to lock the shape is working on.
 JDK-6574352	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	JVM crash in multithreaded (and multicore) environment when using java.awt.*
-JDK-6574351	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Incresing of memory of Xsun when using createImage() in Thread
+JDK-6574351	P4	client-libs	2d	該当経路なし	画面回転を監視する BufImgVolatileSurfaceManager や Xsun 内に確保する画像メモリーを使わない。	Incresing of memory of Xsun when using createImage() in Thread
 JDK-6574350	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	crash in the MaskBlit
 JDK-6574348	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	IntegerInterleavedRaster: Coordinate out of bounds
 JDK-6574279	P4	client-libs	2d	該当経路なし	unjw の validatePage は用紙の寸法と印刷領域を調整する。CUPS ドライバーの非印字余白と validatePage の結果が異なるという報告で、IPP へのページ画像送信では当該ドライバーを参照しない。	validatePage from PrinterJob returns argument under linux
 JDK-6574255	P3	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	scrolling upwards in swing applications produces garbage inside the pane scrolled
 JDK-6574155	P4	client-libs	2d	該当経路なし	path2d/stroke.rs から使う skia-rs-path の effects.rs は位相を剰余で正規化し、破線数を合計100万で制限。巨大位相の逐次減算・無制限の破線展開はしない。	Speed problem with drawing of dashed line
-JDK-6573293	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Mnemonic is missing for FolderName field when JFileChooser uses DIRECTORIES_ONLY mode.
+JDK-6573293	P4	client-libs	javax.swing	修正済み	開くボタンの説明を選択モード変更時にも更新する。Metal・Nimbus・Motif で切り替えと明示した説明の保持を確認。	Mnemonic is missing for FolderName field when JFileChooser uses DIRECTORIES_ONLY mode.
 JDK-6572822	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JTable's multiple row selection goes wrong when a RowSorter is set
 JDK-6571528	P4	client-libs	2d	対象外	Shape の契約の厳格化、非可逆行列の例外仕様の再検討、任意位置での曲線分割 API の追加。	add new methods to query and subdivide parametric curves
 JDK-6570742	P4	client-libs	javax.imageio	再現せず	報告例の 1 ビット・透明インデックス 1 の 10×10 画像を両環境で PNG に書き戻し、幅 10 と先頭画素の黒を再読込できた。	ImageIO writes, but cannot read PNG files with bit depth 1 and transparency
@@ -2586,7 +2586,7 @@ JDK-6553714	P3	client-libs	javax.swing	該当経路なし	GTK の UI デリゲ�
 JDK-6553134	P3	client-libs	java.awt	該当経路なし	ホストのウィンドウマネージャーが設定したフォーカス優先規則を無視してネイティブウィンドウをアクティブにする。ゲストのフォーカスはブラウザー内に限定。	Swing apps take input focus on launch regardless of window manager policy
 JDK-6553118	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Chang look n feel cause original KeyListener to be removed from ComboBoxEditor
 JDK-6552797	P4	client-libs	javax.swing	該当経路なし	JavaFX、SWT、ブラウザープラグイン等とのネイティブ埋込み・JAWT が前提。unjw はこれらのホストに AWT ピアを埋め込まない。	Iconifying JInternal Frame removes peer which breaks JNI
-JDK-6551602	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Filling a GeneralPath with no area causes graphical artifact
+JDK-6551602	P4	client-libs	2d	再現せず	同じ線分を逆向きに重ねた GeneralPath の塗りつぶしは OpenJDK 25 と unjw とも着色画素 0。	Filling a GeneralPath with no area causes graphical artifact
 JDK-6550721	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Html content inside <pre> tags is not rendering into the editorpane with RTL orientation.
 JDK-6550648	P4	client-libs	java.awt	該当経路なし	TWM や Solaris GNOME のフレーム装飾とリサイズ処理が必要。仮想画面では X11 ウィンドウの座標を使用しない。	Menus get confused after resizing frame under TWM window manager
 JDK-6550571	P4	client-libs	java.awt	対象外	Javadoc の補足、記述の訂正または参照リンクの更新。	Documentation for isHeadless is incorrect
@@ -2613,7 +2613,7 @@ JDK-6541149	P3	client-libs	2d	未確認・その他	報告本文と対象クラ�
 JDK-6541142	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	J2DBench has a bug in its image I/O 'photo' reading/writing tests
 JDK-6540255	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JTextPane.getText returns old document content however UI shows the correct one
 JDK-6540252	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	javax.swing.plaf.basic.BasicHTML does not support fonts loaded at runtime
-JDK-6540251	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	RoundRectangle is not symmetric without antialiasing
+JDK-6540251	P4	client-libs	2d	再現せず	100×100 の塗りつぶしを弧径 8・24 と RoundRectangle2D の弧径 8 で比較。OpenJDK 25 の上下左右非対称な画素は unjw では 0。	RoundRectangle is not symmetric without antialiasing
 JDK-6540171	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Images Wider than 32,767 Pixels Disappear After Being Displayed
 JDK-6539705	P4	client-libs	java.awt	該当経路なし	OpenJDK の AWT 共有ライブラリのロード、プラットフォーム別 GraphicsEnvironment またはネイティブ DLL に依存。unjw はこれらを使用しない。	JAWT use results in UnsatisfiedLinkError looking for libmawt.so
 JDK-6539703	P4	client-libs	java.awt	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	Linux dialog modal inconsistency with setDefaultLookAndFeelDecorated
@@ -2622,7 +2622,7 @@ JDK-6538511	P4	client-libs	2d	該当経路なし	Windows の AWT ピア・ツー
 JDK-6538118	P3	client-libs	java.awt	該当経路なし	印刷・ページ設定ダイアログでの入力、表示、フォーカスが対象。unjw のヘッドレス印刷ではこの操作を提供しない。	REG: Native PageDialog does not gain focus by default when shown, WinXP
 JDK-6537076	P3	client-libs	javax.swing	該当経路なし	Windows L&F 固有のタイトル、ファイル選択ハイライト、無効アイコン、ツリー編集時のアイコン、Alt 操作、既定フォント。Windows 用 UI デリゲートを同梱しない。	[Win L&F] Disabled menu items - Icon is never gray
 JDK-6536889	P3	client-libs	javax.swing	該当経路なし	Windows 固有の JFileChooser UI の外観・メッセージが対象。該当 UI デリゲートがない。	Vista L&F JFileChooser: Busy Icon does not appear while attempting to browse the network Folder
-JDK-6536838	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	move and size options are not working for frame. when frame is set to setFocusableWindowState(false)
+JDK-6536838	P4	client-libs	java.awt	該当経路なし	OS の「デスクトップの表示」、タスクバーの移動・サイズコマンド、Enlightenment WM の操作が前提。ブラウザー内のフレームは OS のウィンドウ管理対象に登録しない。	move and size options are not working for frame. when frame is set to setFocusableWindowState(false)
 JDK-6536304	P4	client-libs	javax.imageio	対応不要	GIF への書き込みは可能で、canEncodeImage は半透明の階調が可逆に保持される保証ではない。GIF は透明色 1 色への変換を伴う。	ImageWriterSpi.canEncodeImage() should not be too optimistic
 JDK-6536205	P5	client-libs	java.awt	該当経路なし	OS の通知領域に登録した TrayIcon のイベント・表示・通知が対象。unjw にネイティブの SystemTray 登録機能はない。	XAWT: Set new extended WM hints on TrayIcon's balloon and tooltip
 JDK-6534864	P3	client-libs	2d	該当経路なし	Java2D の DirectX 描画サーフェスまたは D3D の排他画面制御が前提。unjw に当該 Windows 実装はない。	D3D: FullScreen Application freeze when ALT+TABing a few times on WinXP
@@ -2681,7 +2681,7 @@ JDK-6515107	P4	client-libs	java.awt	未確認・その他	報告本文と対象�
 JDK-6514641	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Compatibility:ipix.com(Immersive Imaging) produces java.lang.NullPointerException with 1.5.0_11b03
 JDK-6514548	P4	client-libs	2d	該当経路なし	Windows の画面消失・遠隔ログイン・スクリーンセーバー・電源状態に伴う GPU アクセラレーションの喪失。ソフトウェアの VolatileImage は GPU 表面を保持しない。	Remote desktop permanently disables hardware acceleration
 JDK-6514135	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	StyleEditorKit is not updating input attributes properly
-JDK-6514125	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Window's insets are not updated when changing its state
+JDK-6514125	P4	client-libs	java.awt	該当経路なし	Linux のウィンドウマネージャーが装飾幅を非同期に更新する問題。ブラウザーではヘッダーもページ内要素で、OS の装飾領域は含めない。	Window's insets are not updated when changing its state
 JDK-6513998	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Swing Menu is not repainting correctly after ALT+TAB & Move operations
 JDK-6513886	P4	client-libs	2d	該当経路なし	JVM の起動時スプラッシュの複数画面配置と NX の X サーバー上での描画。unjw 起動時にネイティブのスプラッシュ画面を生成しない。	jEdit splash throws NPE with Java 1.6 on NoMachine NX display
 JDK-6513491	P4	client-libs	java.awt	該当経路なし	XToolkit、Win32、Motif の Choice のフォント更新、固定高さ、カーソル、選択色。view.js は select と option を生成し、各ピアの描画を使用しない。	changing the font size of the choice is not changing the font size immediately in XToolkit
@@ -2711,7 +2711,7 @@ JDK-6505062	P4	client-libs	java.awt	未確認・その他	報告本文と対象�
 JDK-6505035	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Enter of newline char in JTextPane and undoing it afterwards destroys document
 JDK-6504535	P4	client-libs	java.awt	該当経路なし	OS または他プロセスと共有するクリップボードが必要。widgets/transfer.rs の System はヘッドレスで HeadlessException、ブラウザーでは UnsupportedOperationException を送出する。	flavorsChanged event on system clipboard is sporadic when clipboard is empty
 JDK-6503772	P4	client-libs	java.awt	該当経路なし	macOS Spaces 間の切り替え、Windows のシステムメニュー、旧ブラウザの AppletViewer 初期フォーカス、ネイティブピアを要求する IMF の経路なし。	clicking java icon in title bar is not showing the menu if the frame.setFocusableWindowState(false)
-JDK-6502558	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	AbstractDocument fires event not on Event Dispatch Thread
+JDK-6502558	P3	client-libs	javax.swing	対応不要	AbstractDocument の契約では変更したスレッドでリスナーに通知する。イベント配送スレッドへの強制切替は契約に反する。	AbstractDocument fires event not on Event Dispatch Thread
 JDK-6501909	P4	client-libs	javax.imageio	対象外	公開 API の説明、引数・例外、メタデータ形式の記載、導入版の明記が対象。実装の誤動作を修正する必要はない。	JavaDoc does not match method: getImageWritersByMIMEType(..)
 JDK-6501651	P3	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Swing text printing lays out for screen not printer when i18n property set (and other problems)
 JDK-6501562	P4	client-libs	javax.swing	該当経路なし	GTK の UI デリゲート、テーマ、ネイティブ描画を使用した場合の問題。同梱 Swing に com.sun.java.swing.plaf.gtk が含まれない。	GTK L&F: top-level JMenu sized/rendered differently than native
@@ -2753,7 +2753,7 @@ JDK-6481016	P4	client-libs	java.awt	未確認・その他	報告本文と対象�
 JDK-6480691	P4	client-libs	java.awt	該当経路なし	XToolkit のチェックボックス、スクロールバーや Win32 のテキストピアの再描画・カーソル点滅。DOM の入力欄で描画し当該 OS ピアなし。	REG: Scrollpane scrollbars can't be seen fully (flashes) while resizing the frame.
 JDK-6480688	P3	client-libs	java.awt	該当経路なし	OS または他プロセスと共有するクリップボードが必要。widgets/transfer.rs の System はヘッドレスで HeadlessException、ブラウザーでは UnsupportedOperationException を送出する。	REG: Transfer of translucent images across JVM through sys clipboard distorts the image, XToolkit
 JDK-6480680	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	ICC_Transform has a wrong toCIEXYZ() implementation
-JDK-6480543	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JXTableHeader: throws AIOOB on removing dragged column
+JDK-6480543	P4	client-libs	javax.swing	再現せず	報告が示す BasicTableHeaderUI と BasicTableUI はいずれもドラッグ中に削除された列のインデックス −1 を確認し描画を省く。別経路の SynthTableUI は JDK-6586009 で修正。	JXTableHeader: throws AIOOB on removing dragged column
 JDK-6479103	P4	client-libs	javax.swing	修正済み	UI が交換する標準キャレットの追従設定を引き継ぎ、ALWAYS_UPDATE、NEVER_UPDATE とアプリ独自のキャレットの維持を確認した。	UIManager.setLookAndFeel resets DefaultCaret's update policy in JTextArea
 JDK-6478620	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	CheckBox's right marks touches the border by 1 pixel in mustang.
 JDK-6477798	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Very Tall JToolbar is too far away when dragging
@@ -2783,7 +2783,7 @@ JDK-6467483	P4	client-libs	2d	該当経路なし	指定名から Consolas、Wing
 JDK-6466454	P4	client-libs	java.awt	該当経路なし	JDK ランチャーのネイティブスプラッシュ画面とその更新が対象。unjw は起動時に libsplashscreen を使用しない。	SplashScreen.setImageURL(URL imageURL) throws ArrayIndexOutOfBoundsException
 JDK-6466067	P4	client-libs	javax.swing	対応不要	ディレクトリー限定で既存の通常ファイルを選択対象から外す動作。ERROR_OPTION を必須とする規定はない。	JFileChooser (directories_only, save mode) gives cancel_option unexpectedly
 JDK-6466044	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Zero marginwidth and marginheight ignored
-JDK-6466038	P4	client-libs	java.awt	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	getBounds platform inconsistency on Windows and Linux
+JDK-6466038	P4	client-libs	java.awt	該当経路なし	Linux のウィンドウマネージャーが装飾幅を非同期に更新する問題。ブラウザーではヘッダーもページ内要素で、OS の装飾領域は含めない。	getBounds platform inconsistency on Windows and Linux
 JDK-6465945	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Internalfarme within the internalframe is not changing to inactive state when the parent is inactive
 JDK-6465587	P3	client-libs	javax.swing	該当経路なし	Vista 専用のツールチップ余白やトレイメニュー、Win2000 標準 Edit の右クリック、Motif AWT ピア、Win95 の同期メニュー表示の処理を使わない。	Vista Win LAF: The insets for the JToolTip is wrong, the text touches the ToolTip border
 JDK-6464551	P3	client-libs	java.awt	該当経路なし	X11 のウィンドウマネージャーとのフォーカス要求・最小化・最大化・サイズ制約のやり取りが前提。HTML ウィンドウでは XDecoratedPeer や WM_NORMAL_HINTS を使用しない。	XAWT: Frame.setMaximizedBounds restricts resizing
@@ -2801,7 +2801,7 @@ JDK-6461937	P3	client-libs	javax.swing	未確認・その他	報告本文と対�
 JDK-6460225	P4	client-libs	java.awt	対象外	非公開試験のタイムアウトのみ、または手動試験のリサイズ指示が途中で切れており、操作と期待結果の差を特定できない。	ScrollPane's border with SB_AS_NEEDED flickering on manual resize
 JDK-6460102	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Vista: Sliders with no ticks are too small
 JDK-6459965	P4	client-libs	javax.swing	修正済み	未登録の子は直後にキューへ入る初回レイアウトに任せた。AsyncBoxView を直接使うエディターで確認。	AsyncBoxView use in Stylepad leads to NullPointerException
-JDK-6459860	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	keyPressed/keyReleased sequence for should be documented
+JDK-6459860	P4	client-libs	java.awt	該当経路なし	Linux のキーリピートごとの擬似リリースが前提。ブラウザーでは keyup だけを KEY_RELEASED として送り、反復 keydown から解放を生成しない。	keyPressed/keyReleased sequence for should be documented
 JDK-6459789	P5	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Too easy to clobber Autoscroller deactivation/activation in TransferHandler
 JDK-6459788	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	DefaultTableCellRenderer clobbers user supplied colors in updateUI
 JDK-6459770	P4	client-libs	javax.swing	該当経路なし	Windows または XP のネイティブスタイルを使う表示・入力が対象。同梱 Swing に com.sun.java.swing.plaf.windows が含まれない。	WindowsTableHeaderUI incorrectly renders gap between columns
@@ -2862,7 +2862,7 @@ JDK-6437826	P4	client-libs	javax.swing	該当経路なし	GTK の UI デリゲ�
 JDK-6436703	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Java 2D ANTIALIASING problem
 JDK-6436679	P4	client-libs	javax.swing	対象外	Swing チュートリアル独自の TableSorter、FileChooseDemo のキャンセル後メッセージ、Laffy の JNLP リンク。いずれもライブラリ外の配布資料・サンプル。	[korean, zh_TW, zh_CN] Message not localized in FileChooseDemo
 JDK-6436038	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	HTMLDocument: "align" property fails to translate to correct paragraph attribute
-JDK-6435962	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	AbstractDocument locks may be released prematurely.
+JDK-6435962	P4	client-libs	javax.swing	修正済み	文書とビューの読み書きロックを取得してから try に入る。再編集を拒否した後の所有者と、編集完了時の解放を確認。	AbstractDocument locks may be released prematurely.
 JDK-6435887	P4	client-libs	2d	該当経路なし	ネイティブ全画面での他ウィンドウとの切り替え、OS の入力・メニューや描画面に依存。unjw の GraphicsDevice は排他モードを使わず、仮想ウィンドウの矩形を変更する。	Changes in all java windows paint into a full screen window. (Windows Platform)
 JDK-6435886	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Non-Editing JComponents render some bidirection text wrong
 JDK-6435881	P4	client-libs	java.awt	対象外	API 仕様の明確化、使用方法の説明または文書中の誤記。	DropTargetDragEvent.acceptDrag() documentation is unclear
@@ -2882,7 +2882,7 @@ JDK-6431487	P4	client-libs	2d	未確認・その他	報告本文と対象クラ�
 JDK-6431276	P4	client-libs	2d	該当経路なし	Java2D の OpenGL パイプラインを有効化した描画、ハードウェアサーフェスまたはドライバーでの現象。unjw は同パイプラインを持たない。	vista: OGL: VM crashes when changing the bit depth while a vimage app is running
 JDK-6431072	P4	client-libs	java.awt	該当経路なし	XAWT のテキストピアが Swing 部品を使って描画・キャレット移動する問題。ブラウザーのテキスト欄では DOM の編集部品が担当する。	Painting problems in the bottom of xawt TextArea when autoscrolling on append
 JDK-6430958	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	ColorConvertOp converts too dark with gray ICC_Profile
-JDK-6430953	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	ComponentColorModel.createCompatibleWritableRaster inconsistent for BYTE_BGR typ
+JDK-6430953	P4	client-libs	2d	対応不要	ComponentColorModel の互換ラスターは元の BGR メモリー順を保持する契約ではない。TYPE_CUSTOM で互換な成分順も使用できる。	ComponentColorModel.createCompatibleWritableRaster inconsistent for BYTE_BGR typ
 JDK-6429713	P4	client-libs	javax.swing	修正済み	段落属性の初期化先を修正し、左インデントが 28.4 から 0 に戻ることを確認した。	RTFEditorKit doesn't correctly set the default Left Indentation value
 JDK-6429675	P3	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	getMaximumsize() size of the frame less than the minimumsize of Frame.
 JDK-6429187	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	ArrayIndexOutOfBoundsException in CompositeView.getView
@@ -2916,7 +2916,7 @@ JDK-6414451	P5	client-libs	2d	対象外	API 仕様の明確化、使用方法の
 JDK-6414288	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JEditorPane does not handle html table's cell with colspan correctly
 JDK-6411779	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	SynthParser handles relative URIs incorrectly
 JDK-6411623	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JTextPane:Bullet Style html data is not properly baselined in RTL orientation.
-JDK-6411617	P4	client-libs	java.awt	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	Native memory leak while running in debug/fastdebug mode, Windows
+JDK-6411617	P4	client-libs	java.awt	該当経路なし	Windows 版 JDK の debug・fastdebug ビルド固有のネイティブメモリー増加。unjw の実行系に同じデバッグビルドはない。	Native memory leak while running in debug/fastdebug mode, Windows
 JDK-6411225	P4	client-libs	javax.swing	修正済み	縦バーが現れたり消えたりする高さを往復しても横バーをビューポートの枠に合わせる。	Scrollbar layout strangeness with RTL
 JDK-6409883	P4	client-libs	java.awt	該当経路なし	KDE のホイール設定、GNOME の Accessibility Bridge、MToolkit の Choice を使用しない。	Seeing "Java Accessibility Bridge for GNOME loaded" in headless installs
 JDK-6409687	P4	client-libs	java.awt	該当経路なし	Windows の TextArea の初期水平バー、末尾改行、ホイール・ポップアップ時のバー移動。view.js では textarea の wrap と CSS overflow で制御し Win32 スクロール処理なし。	REGRESSION: Hor scrollbar does not appear in textarea if the initial contents are empty, Windows
@@ -2995,7 +2995,7 @@ JDK-6365658	P4	client-libs	javax.swing	該当経路なし	GTK の UI デリゲ�
 JDK-6365353	P4	client-libs	javax.swing	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	JEditorPane does not recognize RTF files properly on Solaris, displays RTF as plain text.
 JDK-6364607	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	minor loss of precision in rare cases in implementation of clip() method
 JDK-6364264	P5	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	MouseInfo Incorrectly Reports Location
-JDK-6363104	P4	client-libs	java.awt	未確認・API	画面を開かず公開 API から確認できる可能性がある。	Grammar for param of AWTKeyStroke.getAWTKeyStroke(String) should be improved
+JDK-6363104	P4	client-libs	java.awt	対象外	AWTKeyStroke 文字列表現を大文字・小文字の区別なしで受け付ける文法拡張。	Grammar for param of AWTKeyStroke.getAWTKeyStroke(String) should be improved
 JDK-6362685	P5	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Posting backspace-typed KeyEvent to a JTextField has no effect
 JDK-6362430	P4	client-libs	javax.swing	該当経路なし	Windows L&F 固有のタイトル、ファイル選択ハイライト、無効アイコン、ツリー編集時のアイコン、Alt 操作、既定フォント。Windows 用 UI デリゲートを同梱しない。	JPopupMenu should show mnemonics when it is shown in response to VK_CONTEXT_MENU
 JDK-6362024	P5	client-libs	java.awt	該当経路なし	XToolkit、Win32、Motif の Choice のフォント更新、固定高さ、カーソル、選択色。view.js は select と option を生成し、各ピアの描画を使用しない。	The text in the choice is invisible if the choice is disabled / background color is black, XAWT
@@ -3026,8 +3026,8 @@ JDK-6357341	P4	client-libs	2d	該当経路なし	Area は path2d/area.rs の i_o
 JDK-6357298	P4	client-libs	javax.swing	対象外	JDK 付属 Notepad デモのファイル保存処理に対する報告。unjw に同デモを同梱しない。	Java demo notepad is able to write to a file which has no write permission in Solaris
 JDK-6357100	P3	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Changing the popup menu default selection from 0th index to any other index is not working.
 JDK-6356907	P3	client-libs	javax.swing	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	Selected text color is not affecting to the non-english characters in windows.
-JDK-6356866	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Clicking multiple times on JTree or JTable having non english characters throws Exception in WinXP
-JDK-6356856	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Selecting all entries in a text component while in compose mode and deleting throws Exception
+JDK-6356866	P3	client-libs	javax.swing	該当経路なし	旧 JRE の拡張ディレクトリーに追加する IndicInputMethod と合成中の文字列操作が前提。同梱 Swing の対象 Java 25 にこの拡張機構はない。	Clicking multiple times on JTree or JTable having non english characters throws Exception in WinXP
+JDK-6356856	P3	client-libs	javax.swing	該当経路なし	旧 JRE の拡張ディレクトリーに追加する IndicInputMethod と合成中の文字列操作が前提。同梱 Swing の対象 Java 25 にこの拡張機構はない。	Selecting all entries in a text component while in compose mode and deleting throws Exception
 JDK-6355566	P5	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Select Extension-A character occurs error when double click use by Mouse
 JDK-6355358	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	PageUp/PageDown keys perform the same action i,e perfomed by home & End key in TextArea.
 JDK-6355336	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	MaskFormatter setOverwriteMode(false) does not work
@@ -3049,7 +3049,7 @@ JDK-6349653	P4	client-libs	2d	該当経路なし	Windows の ClearType 設定、
 JDK-6349627	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	Drawing one non-RGB BufferedImage onto another still calls BufferedImage.getRGB
 JDK-6349143	P3	client-libs	javax.swing	該当経路なし	GTK の初期化、スタイル、ウィジェット描画を必要とする。同梱 Swing の com.sun.java.swing.plaf は motif のみで GTK の実装を含まない。	JTextField/JPasswordTextField backgrounds not correctly same native in GTK L&F when disabled
 JDK-6349137	P3	client-libs	javax.swing	該当経路なし	GTK の初期化、スタイル、ウィジェット描画を必要とする。同梱 Swing の com.sun.java.swing.plaf は motif のみで GTK の実装を含まない。	Disabled components show up differently in GTK L&F
-JDK-6349028	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Undefined behavior of BorderLayout when component changes constraints
+JDK-6349028	P4	client-libs	java.awt	修正済み	制約名を検証してから旧領域の同じ部品を外す。BorderConstraintProbe で相対制約への変更と無効名の拒否・削除を Java 8・11・17・21・25 で確認し、Java 25 の AwtLayoutSizeProbe も照合。	Undefined behavior of BorderLayout when component changes constraints
 JDK-6348509	P5	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	German Localisation Bug with javax.swing.table
 JDK-6348031	P3	client-libs	java.awt	該当経路なし	XToolkit のチェックボックス、スクロールバーや Win32 のテキストピアの再描画・カーソル点滅。DOM の入力欄で描画し当該 OS ピアなし。	Text Cursor blinks inside a disabled text field, Win32
 JDK-6346511	P4	client-libs	2d	該当経路なし	OpenJDK のシステムフォント設定読込・キャッシュに依存。unjw は固定の論理フォント・DejaVu と登録フォントを使用し、同じ OS 別の設定探索を行わない。	Need to use fontconfig for more font lookups on Unix (Solaris & Linux)
@@ -3071,10 +3071,10 @@ JDK-6331564	P3	client-libs	javax.swing	未確認・その他	報告本文と対�
 JDK-6331063	P5	client-libs	java.awt	対象外	手動試験の案内・表示・結果の確認方法を修正する報告。標準ライブラリの挙動に対する修正は不要。	java/awt/Focus/WindowTest should contain instruction for tester
 JDK-6329860	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	On JDS3 notebook with fr_CH locale, impossible to enter bracketleft and braceleft
 JDK-6329816	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Line length error for lines with stroke width bigger than 1
-JDK-6329277	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Poor performance of Swing dynamic layout when resizing a JFrame
+JDK-6329277	P4	client-libs	java.awt	対象外	CentOS 上の GUI 処理または動的リサイズ中の速度差の報告で、レイアウト結果などの機能上の誤りは示されていない。	Poor performance of Swing dynamic layout when resizing a JFrame
 JDK-6328105	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	getSelectedFile() inconsistant with item highlighting
 JDK-6327436	P4	client-libs	javax.swing	該当経路なし	GTKLookAndFeel からテーマや入力動作を取得する経路が同梱 Swing にない。	JComboBox: Drawing is unexpected in GTKLookAndFeel when component heigth changes.
-JDK-6326543	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JFileChooser throws InterruptedException
+JDK-6326543	P4	client-libs	javax.swing	再現せず	現行 FileSystemView.getFiles はスレッドの割り込みを検出すると列挙を打ち切る。報告にある InterruptedException を投げる経路はない。	JFileChooser throws InterruptedException
 JDK-6325829	P4	client-libs	java.awt:i18n	対象外	API 仕様の明確化、使用方法の説明または文書中の誤記。	defect of InputMethodRequests#getTextLocation documentation
 JDK-6324007	P3	client-libs	javax.swing	修正済み	background の短縮記法でも展開後に CSS ファイルの位置から参照先を決める。	Relative links in stylesheets does not work
 JDK-6323181	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	IllegalArgumentException thrown when F3 is pressed in the JTextField
@@ -3101,9 +3101,9 @@ JDK-6314522	P3	client-libs	2d	未確認・その他	報告本文と対象クラ�
 JDK-6314406	P4	client-libs	javax.accessibility	対象外	API や対応インターフェースの追加、非推奨化または仕様記述の変更が対象。	javax.swing.text.HTML.AccessibleHTML.TextElementInfo doesn't implement AccessibleExtendedText
 JDK-6313677	P4	client-libs	2d	対象外	API 文書の記述・引数・動作説明の修正。	DOC: IndexColorModel.convertToIntDiscrete() spec needs clarification
 JDK-6313140	P4	client-libs	javax.accessibility	修正済み	ルートやモデルがない場合は子・選択を空として扱う。報告の null ノードに関連する公開 API の例で確認した。	JTree.AccessibleJTree.AccessibleJTreeNode constructor doesn't handle null obj
-JDK-6313119	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	reconsider IndexColorModel behavior for pixel bits == 3
+JDK-6313119	P4	client-libs	2d	対象外	3 ビットのインデックスをバイト配列から 4 ビットの詰め込みにするメモリー効率の提案。	reconsider IndexColorModel behavior for pixel bits == 3
 JDK-6311075	P4	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Maximizing JFrame's doesn't always work properly
-JDK-6309732	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	triple-click selection performs too slowly
+JDK-6309732	P4	client-libs	javax.swing	対象外	連続クリックを押下段階で行単位の選択として処理する操作性改善の提案。	triple-click selection performs too slowly
 JDK-6307514	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	BorderLayout works incorrectly with ExtB character
 JDK-6307416	P3	client-libs	2d	該当経路なし	副画面上での最大化・復元や複数デバイスに対する全画面切替・描画。仮想画面は単一で、排他的な全画面モードを使用しない。	Memory consumption increases every time I push a frame to FS mode and restore it back, Linux
 JDK-6305132	P3	client-libs	java.awt	該当経路なし	JDK ランチャーのネイティブスプラッシュ画面とその更新が対象。unjw は起動時に libsplashscreen を使用しない。	Pressing ALT+SPACE BAR on a splash screen brings up the window menu on Solaris9-CDE
@@ -3122,7 +3122,7 @@ JDK-6297429	P4	client-libs	java.awt	該当経路なし	Motif ツールキット�
 JDK-6297309	P5	client-libs	java.awt	該当経路なし	Windows のタスクバーとネイティブトップレベルウィンドウの位置・表示・フォーカスに依存。ブラウザー内のウィンドウに直接の OS 連携はない。	Windows taskbar obscures a new dialog positioned using setLocationRelativeTo()
 JDK-6296883	P5	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Rapidly iconifying/deiconifying application exhibits mouse problems
 JDK-6296811	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Wrong background color in JEditorPane
-JDK-6296424	P4	client-libs	java.awt	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	Simple animation program 8-10 times slower on Linux/solaris
+JDK-6296424	P4	client-libs	java.awt	対象外	GTK と Windows の描画速度差または HTML の表示時間に関する報告で、描画結果の誤りは特定されていない。	Simple animation program 8-10 times slower on Linux/solaris
 JDK-6296231	P4	client-libs	javax.imageio	対象外	MODE_EXPLICIT かつ圧縮形式 null のときのコーデック間の例外仕様の統一提案。	Behavior is unspecified when comp mode is MODE_EXPLICIT and compression type is NULL.
 JDK-6295950	P4	client-libs	javax.swing	該当経路なし	GTK の初期化、スタイル、ウィジェット描画を必要とする。同梱 Swing の com.sun.java.swing.plaf は motif のみで GTK の実装を含まない。	JButton draws background and border on mouse pressed in GTK l&f
 JDK-6295387	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Inconsistent behavior of JTextArea when selection is present and text is appended
@@ -3234,10 +3234,10 @@ JDK-6230999	P4	client-libs	javax.swing	対象外	ハイライト・通知・親�
 JDK-6230936	P4	client-libs	javax.swing	対象外	API 仕様の明確化、使用方法の説明または文書中の誤記。	CompoundEdit documentation inconsistencies
 JDK-6230810	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	TCK : CompoundEdit.addEdit() undefined behavior for null parameter
 JDK-6230595	P3	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	WComponentPeer.replaceSurfaceData should avoid synchronizing while create new surface data
-JDK-6229954	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	AbstractUndoableEdit.UndoName, RedoName localization
+JDK-6229954	P4	client-libs	javax.swing	対応不要	非推奨定数 UndoName・RedoName の説明の問題。表示名を返すメソッドでは UIManager の翻訳文字列を使用済み。	AbstractUndoableEdit.UndoName, RedoName localization
 JDK-6229922	P4	client-libs	javax.swing	対象外	Swing API の引数、戻り値、選択状態や編集順序についての記載の不足・曖昧さの指摘。	AbstractUndoableEdit Ctor description needs clarification
-JDK-6228288	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	AWTEventListenerProxy: method's spec is misleading, related Toolkit implementation inconsistent
-JDK-6228283	P3	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	DefaultCellEditor.getTableCellEditorComponent() method doesn't follow Spec for isSelected parameter
+JDK-6228288	P4	client-libs	java.awt	対応不要	Toolkit はプロキシから委譲先を取り出して登録時に指定されたマスクで通知し、プロキシと委譲先への二重通知はしない。プロキシの元のマスクを登録値で書き換える必要もない。	AWTEventListenerProxy: method's spec is misleading, related Toolkit implementation inconsistent
+JDK-6228283	P3	client-libs	javax.swing	再現せず	現行 DefaultCellEditor はチェックボックスの背景・枠を得るレンダラーに isSelected を渡す。すべての編集部品を同色に塗る指定ではない。	DefaultCellEditor.getTableCellEditorComponent() method doesn't follow Spec for isSelected parameter
 JDK-6228271	P3	client-libs	javax.swing	対象外	テストまたは Swing API 仕様の明確化の報告。	TCK:Unspecified behavior of DefaultTableCellRenderer.getTableCellRendererComponent() for table=null.
 JDK-6228117	P4	client-libs	java.awt	該当経路なし	java.awt.FileDialog とその OS 固有のファイル選択ピアを使用する報告。unjw のブラウザー表示にはこのネイティブダイアログがない。Swing の JFileChooser は別途調査。	FileDialog becomes unfocusable when calling setFocusableWindowState(false), on XToolkit
 JDK-6228085	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	component tests use component.visible instead of component.isVisible()
@@ -3284,7 +3284,7 @@ JDK-6211219	P4	client-libs	2d	対象外	Color・Area の null 入力時の例外
 JDK-6210994	P4	client-libs	2d	該当経路なし	Windows または XP の専用 Look and Feel での描画・操作。対応する Windows UI デリゲートは同梱 Swing に含まれない。	Rounding error in Windows L&F prevents usage of embeded bitmaps for some font sizes
 JDK-6209979	P3	client-libs	javax.swing	対象外	JDK 付属の Stylepad デモの保存データ読み込み。unjw はデモと当該データを同梱しない。	NullPointerException in Stylepad(JAVA_HOME/demo/jfc/Stylepad) demo application.
 JDK-6209600	P4	client-libs	javax.sound	該当経路なし	OS の MIDI ポートの検出・接続や実機とのメッセージ送受信を使用しない。MidiSystem は内蔵の音源とシーケンサーの情報だけを提供する。	MidiSystem.getMidiDeviceInfo() returns incomplete list of devices
-JDK-6207839	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Huge number of temporary Rectangle objects are created during JTable painting
+JDK-6207839	P4	client-libs	2d	対象外	JTable の描画中に生成する短命な Rectangle の個数削減で、描画の誤りは示されていない。	Huge number of temporary Rectangle objects are created during JTable painting
 JDK-6207113	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	unify View layout change notifications.
 JDK-6206989	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Components pushed apart because of wrong weight calculation in GridBagLayout
 JDK-6206450	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JInternalFrame setDefaultCloseOperation undefined behavior
@@ -3319,7 +3319,7 @@ JDK-6192424	P4	client-libs	javax.sound	該当経路なし	ソフトウェア音�
 JDK-6192120	P4	client-libs	java.awt	再現せず	TextArea.append は widgets/controls.rs で TEXT のみ連結し、末尾を選択中でも START と END を書き換えない。	Appended text is getting selected automatically when there is a selection in textarea, on XToolkit
 JDK-6191409	P4	client-libs	2d	対象外	API 仕様の明確化、使用方法の説明または文書中の誤記。	Specify exact type of exception in RenderingHints.Key API documentation
 JDK-6190771	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	List must scroll automatically to show the selected item when it is first shown on the screen
-JDK-6189461	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	getLocationOnScreen() returns incorrect values when the frame is in minimized state
+JDK-6189461	P4	client-libs	java.awt	対応不要	最小化時に必ず IllegalComponentStateException を送出する契約はない。ブラウザーは最小化時もフレームの要素を保持する。	getLocationOnScreen() returns incorrect values when the frame is in minimized state
 JDK-6186575	P4	client-libs	java.awt	再現せず	スクロールバーは無効化時に HTML の disabled が設定され、表示側に連続調整タイマーがない。受信側でも DISABLED の部品を配信対象から外す。	Scrollbar triggers adjustment event continuously when disabled, Solaris / linux
 JDK-6186545	P4	client-libs	2d	対象外	VolatileImage の再生成例、既定の透過性・能力、寸法の仕様記載を改善する提案。	There is no default transparency VolatileImage
 JDK-6186281	P4	client-libs	2d	該当経路なし	旧 Windows・Red Hat の韓国語・繁体字用代替書体や Microsoft Sans Serif、Times New Roman、Gulim の特定サイズの描画。ゲストの論理フォントは当該 OS の書体を自動選択しない。	Korean characters deform. when using gullim font with 'Font.BOLD' and Size '12'
@@ -3403,7 +3403,7 @@ JDK-5083257	P4	client-libs	javax.swing	未確認・画面操作	イベント配�
 JDK-5082763	P4	client-libs	javax.imageio	対象外	公開 API の説明、引数・例外、メタデータ形式の記載、導入版の明記が対象。実装の誤動作を修正する必要はない。	GIF native image metadata specification missing holder for Plain Text Data
 JDK-5082687	P4	client-libs	javax.accessibility	該当経路なし	JAWS と Java Access Bridge のイベント・スレッド・読み上げ連携が対象。unjw に同ブリッジはない。	Descendant events not sent when JAWS started before Java app
 JDK-5082550	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Keymaps for JEditorPane components can be lost in certain situations
-JDK-5082531	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	JScrollPane and FlowLayout do not interact properly
+JDK-5082531	P4	client-libs	java.awt	対応不要	水平スクロールバーを隠す設定は FlowLayout の親にビュー幅への追従を要求しない。Scrollable の幅追従とは独立。	JScrollPane and FlowLayout do not interact properly
 JDK-5079680	P5	client-libs	javax.accessibility	該当経路なし	Windows のウィンドウアクティブ化設定または拡大鏡に依存。unjw は Windows のネイティブウィンドウを作らない。	Swing components do not work properly with Windows Magnifier
 JDK-5079621	P5	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Using Meta+<mnemonic> on MotifLookAndFeel echoes <mnemonic> to text field
 JDK-5079064	P4	client-libs	java.awt	該当経路なし	OS または他プロセスと共有するクリップボードが必要。widgets/transfer.rs の System はヘッドレスで HeadlessException、ブラウザーでは UnsupportedOperationException を送出する。	Application does not exit if a FlavorListener is added to system clipboard
@@ -3438,7 +3438,7 @@ JDK-5052785	P4	client-libs	javax.swing	対象外	Swing API の引数、戻り値
 JDK-5050489	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	InputVerifier on JComboBox fires incorrectly on list selection events
 JDK-5050119	P4	client-libs	2d	該当経路なし	VolatileImage の実体はソフトウェア画像で、VRAM からの退避用バッファ確保やアクセラレートされた描画面との同期を行わない。	Revisit surface validation and thread-safety issues in SD management code
 JDK-5049957	P4	client-libs	javax.swing	該当経路なし	Windows または XP のネイティブスタイルを使う表示・入力が対象。同梱 Swing に com.sun.java.swing.plaf.windows が含まれない。	JTableHeader+custom TableCellRenderer+XP L&F crashes if user hotswaps XP theme
-JDK-5049851	P4	client-libs	java.awt	未確認・API	画面を開かず公開 API から確認できる可能性がある。	WindowsDesktopProperties needs to return correct size for raster fonts
+JDK-5049851	P4	client-libs	java.awt	該当経路なし	WindowsDesktopProperties のラスターフォント計測はブラウザーの固定フォント環境で使用しない。	WindowsDesktopProperties needs to return correct size for raster fonts
 JDK-5049036	P4	client-libs	javax.swing	該当経路なし	GTK の UI デリゲート、テーマ、ネイティブ描画を使用した場合の問題。同梱 Swing に com.sun.java.swing.plaf.gtk が含まれない。	GTK L&F - cold and warm startup times are worse than with Metal L&F
 JDK-5048265	P4	client-libs	java.awt	該当経路なし	XToolkit の TextArea の選択ドラッグやモーダル表示中の SunDragSourceContextPeer が前提。DOM の入力欄とローカル転送では使用しない。	Invoking modal dialog while DnD is in progress
 JDK-5046621	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Regression-test javax/swing/JInternalFrame/4134077/bug4134077.java fails
@@ -3458,7 +3458,7 @@ JDK-5036141	P4	client-libs	javax.swing	未確認・画面操作	イベント配�
 JDK-5035820	P4	client-libs	javax.swing	該当経路なし	Windows または XP の専用 Look and Feel での描画・操作。対応する Windows UI デリゲートは同梱 Swing に含まれない。	XP L&F: Button backgrounds should not be painted under the XP Look and Feel
 JDK-5034864	P4	client-libs	javax.imageio	対象外	テストの汎用化、Javadoc の引数説明または内部 SPI の診断出力整理が対象。	remove spurious printStackTrace() calls in ImageIO classes
 JDK-5033278	P4	client-libs	javax.imageio	該当経路なし	CodecReader.getImageMetadata は PNG 以外で null を返す。JPEG のメタデータ構築時に APP0 の順序を検査して例外を投げる実装がない。	difficulty adding text metadata to a JPEG image
-JDK-5032464	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JScrollPane.setColumnHeaderView does not work after JTable has been added
+JDK-5032464	P4	client-libs	javax.swing	対応不要	JTable.configureEnclosingScrollPane は addNotify 時に列ヘッダーを設置する仕様で、標準の設置処理を変更するためのオーバーライドも明記されている。	JScrollPane.setColumnHeaderView does not work after JTable has been added
 JDK-5031316	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JTextField when used as editor doesn't consume up/down key events
 JDK-5029480	P4	client-libs	javax.swing	対象外	macOS の論理フォントをシステム書体へ変更する提案と L&F 別のリソース・ニーモニックの再配置要望。特定の誤動作の修正を伴わない。	JFileChooser: Buttons and mnemonics should be in LAF-specific .properties files
 JDK-5028951	P4	client-libs	javax.swing	対象外	HTML レンダラーの追加の高速化提案。対象入力や機能上の失敗が示されていない。	speed up the HTML renderer further
@@ -3471,7 +3471,7 @@ JDK-5018492	P4	client-libs	javax.swing	未確認・その他	報告本文と対�
 JDK-5017942	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Cannot type pipe in Swing components
 JDK-5017647	P4	client-libs	2d	対象外	同梱 PYCC データ更新、Kodak CMM の更新、ICC の探索仕様見直しの提案。	CMM library should be updated using new Kodak code
 JDK-5015828	P4	client-libs	javax.swing	該当経路なし	Windows または XP の専用 Look and Feel での描画・操作。対応する Windows UI デリゲートは同梱 Swing に含まれない。	XP L&F: JFileChooser showing icons of wrong size
-JDK-5015743	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Arc2D is not drawn properly when the starting angle has the max possible value
+JDK-5015743	P4	client-libs	2d	修正済み	開始角の格納値は保ち、端点とパスを計算する前に 360 度の剰余を取る。LargeArcProbe で巨大な正負の角度と全円の塗りを Java 8・11・17・21・25 で確認。Java 25 の ArcGeometryProbe も照合。	Arc2D is not drawn properly when the starting angle has the max possible value
 JDK-5015641	P4	client-libs	2d	対応不要	同一直線上を往復する閉曲線に内部はない。intersects はストローク描画の交差を判定する API ではない。	CubicCurve.intersects() does not work properly when curve is a straight line
 JDK-5014885	P4	client-libs	javax.swing	対象外	API 文書の記述・引数・動作説明の修正。	Doc: DocumentFilter.insertString method documentation to be changed
 JDK-5014750	P5	client-libs	java.awt	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	JDialog bidi string title orientation is different between Solaris and Win2k
@@ -3481,7 +3481,7 @@ JDK-5012688	P4	client-libs	2d	未確認・その他	報告本文と対象クラ�
 JDK-5012348	P4	client-libs	javax.swing	該当経路なし	Windows シェルのデスクトップ・ライブラリ・ドライブ・共有フォルダー列挙とアイコン取得が前提。同梱 Swing はネイティブ Windows シェルを提供しない。	WinXP: JFileChooser using same icon for shared and not shared folders
 JDK-5012175	P4	client-libs	2d	再現せず	16 ビット ARGB4444 の赤い画像を 90 度回転し INT_BGR に変換。OpenJDK 25 は fff0f000 になったが unjw は ffff0000 を保持した。	Transforming USHORT_4444_ARGB to INT_BGR results in garbled image
 JDK-5011945	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JFormattedTextField class allows invalid entry, has poor handling of dates
-JDK-5011923	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Failure of pack() and repainting when adding small components to iconified frame
+JDK-5011923	P4	client-libs	java.awt	再現せず	ブラウザーでは最小化中もメニューの描画先 menuBox を持つ。復帰時はフレームのリサイズを待たず hidden を解除する。	Failure of pack() and repainting when adding small components to iconified frame
 JDK-5011874	P4	client-libs	2d	該当経路なし	ICC 変換は Rust で処理し、LCMS のネイティブ変換リンクや旧 CMM のエラー517・ネイティブハンドル解放経路なし。	EXCEPTION_ACCESS_VIOLATION while using cmm library (VM crash)
 JDK-5011850	P4	client-libs	java.awt	該当経路なし	Access 接続の切断とドロップで Windows の OLE と AWT.DLL が衝突。両 DLL を使用しない。	GPF When connecting to an Access database and performing Drag and Drop
 JDK-5011212	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JFileChooser.rescanCurrentDirectory() does not show filename case changes
@@ -3529,7 +3529,7 @@ JDK-4972064	P4	client-libs	javax.swing	未確認・その他	報告本文と対�
 JDK-4967896	P4	client-libs	javax.accessibility	該当経路なし	JDK の支援ツール用 AWTEventMonitor、JavaMonitor または EventQueueMonitor が対象。unjw に当該ツールは含まれない。	JavaMonitor consumes keyboard events
 JDK-4966173	P4	client-libs	javax.swing	該当経路なし	GTK の UI デリゲート、テーマ、ネイティブ描画を使用した場合の問題。同梱 Swing に com.sun.java.swing.plaf.gtk が含まれない。	JSeparator not serializable in GTK L&F
 JDK-4965854	P5	client-libs	java.awt	該当経路なし	ブラウザーの AWT メニューは add/remove を扱うが、既存項目の Menu.insert や MenuBar.setHelpMenu の処理を実装していない。	setHelpMenu() does not place menu in right-most position
-JDK-4965606	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	AffineTransformOp and drawImage are inconsistent in filtering the buffered image
+JDK-4965606	P4	client-libs	2d	対応不要	x を負に拡大して出力全体が原点の左にある。原点基準の出力画像を新規作成する filter と既存の画面にクリップして描画する drawImage では前提が異なる。	AffineTransformOp and drawImage are inconsistent in filtering the buffered image
 JDK-4962723	P4	client-libs	javax.swing	該当経路なし	Mercury や GNOME のテーマとのツリー選択枠、ツールバーのドラッグ・装飾、コンボの選択色・形状、分割カーソルの差。GTK ルックアンドフィールは同梱していない。	Selected Tree Node have selection border unlike Native Mercury Tree node
 JDK-4960077	P5	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	PIT: Minimized JInternalFrame can be restored by 3 left mouse clicks now
 JDK-4958740	P4	client-libs	javax.imageio	該当経路なし	組込み JPEG ライターはサムネイルの JFXX 出力を実装しておらず、報告のサムネイル数判定、書込中断、長さ計算がない。	Abort flag is not checked by JPG ImageWriter when writing thumbnails
@@ -3613,11 +3613,11 @@ JDK-4894894	P4	client-libs	javax.imageio	該当経路なし	OpenJDK の JPEGMeta
 JDK-4894859	P4	client-libs	javax.imageio	再現せず	CodecReader.getStreamMetadata は null を返す実装。入力未設定で JPEG のストリームを逆参照しない。	JPEG ImageReader throws NPE while getting stream metadata when input is not set
 JDK-4894533	P4	client-libs	java.awt	対象外	repaint(long) の概要への tm 引数の説明追加。	java.awt.Component.repaint(long tm) not specified tm param
 JDK-4893590	P4	client-libs	2d	再現せず	3 バンドの PixelInterleavedSampleModel から第 1 バンドのみを createChild し恒等畳み込みを実行。OpenJDK 25 の 4 点は 101,0,0,0、unjw は 101,110,119,128 で右側も保持された。	ConvolveOp broken for 1-band Rasters
-JDK-4893572	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JFileChooser.setSelectedFile() does not behave as expected
+JDK-4893572	P4	client-libs	javax.swing	修正済み	以前の選択名と一致するときだけ消去。Metal・Nimbus・Motif で別の入力名を残す場合も確認。	JFileChooser.setSelectedFile() does not behave as expected
 JDK-4892631	P4	client-libs	javax.imageio	再現せず	JPEG の -1 番の幅・高さを OpenJDK 25 は返し、unjw は IndexOutOfBoundsException で拒否。getAspectRatio は unjw では未対応。	JPEG ImageReader does not validate the image indices with respect to Min Index
-JDK-4891518	P4	client-libs	javax.swing	未確認・API	画面を開かず公開 API から確認できる可能性がある。	JTable SizeSequence Serialization Error
+JDK-4891518	P4	client-libs	javax.swing	修正済み	JTable 専用の内部クラスで高さの配列を保存・復元。復元後のセル位置と高さの再変更を確認。	JTable SizeSequence Serialization Error
 JDK-4890258	P4	client-libs	java.beans	対象外	引数の追加型変換、システムマニフェストの取得機能、内部エディターの翻訳が対象。既存の標準 API の動作不良ではない。	sun.beans.editors.BoolEditor not localized
-JDK-4889135	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	addConsumer method in MemoryImgSource throws NPE when adding a filter
+JDK-4889135	P4	client-libs	2d	対応不要	出力先を与えず ReplicateScaleFilter の原型を直接 consumer としている。ImageFilter は getFilterInstance で出力先に対応する個体を作成して使う。	addConsumer method in MemoryImgSource throws NPE when adding a filter
 JDK-4886813	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	After having toggled the orientation within a JTextArea the behavior of (Hiragana
 JDK-4886563	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Cursor change reverts when mouse moves
 JDK-4886082	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	GeneralPath causes diagonal clipping of ends with certain strokes.
@@ -3656,7 +3656,7 @@ JDK-4844327	P5	client-libs	java.awt	未確認・環境依存	OS・描画基盤�
 JDK-4843142	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Click count is > 1 on first click in newly opened frame
 JDK-4842475	P4	client-libs	java.awt	該当経路なし	Toolkit の getBestCursorSize / createCustomCursor による画像カーソル生成やその直列化を提供しない。	Custom Cursors created from 256-level alpha transparent PNG shows blur.
 JDK-4840405	P5	client-libs	javax.swing	該当経路なし	Windows または XP の専用 Look and Feel での描画・操作。対応する Windows UI デリゲートは同梱 Swing に含まれない。	JInternalFrame does not animate maximize/minimize in Windows L&F
-JDK-4840359	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Color.getColor() does not recognize alpha
+JDK-4840359	P4	client-libs	2d	対応不要	Color.getColor はシステムプロパティの RGB 値を読む。アルファを含めた整数としての解釈は既存の不透明色の扱いを変える。	Color.getColor() does not recognize alpha
 JDK-4840271	P4	client-libs	javax.swing	対応不要	TitledBorder は明示値がない枠・文字色・フォントをその時点の UIManager から取得する。外観切替前の値を固定する変更は行わない。	TitledBorder Bug of API Documentation or Bug of Specification
 JDK-4839748	P4	client-libs	2d	該当経路なし	OS の排他全画面モードとアプリ切替や他プロセスの競合が前提。unjw はビューポートへ拡大し排他モードには入らない。	FULLSCREEN: Alt+Tab fails in BltSimpleFullScreenAssertion tests on Win98
 JDK-4839118	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JEditorPane.getPreferredSize() behaves inconsistently
@@ -3677,7 +3677,7 @@ JDK-4821584	P4	client-libs	javax.swing	未確認・その他	報告本文と対�
 JDK-4821469	P4	client-libs	java.awt	該当経路なし	Wayland・KDE・GNOME・FVWM のウィンドウ装飾・初期位置・フォーカス移動などに依存する。ブラウザーは HTML ウィンドウで配置と表示を管理する。	Focus does not transfer properly to JOptionPane with Red Hat 8 and Gnome
 JDK-4817463	P4	client-libs	javax.swing	未確認・API	画面を開かず公開 API から確認できる可能性がある。	Inserting Components adjacently into DefaultStyledDocument isn't visible.
 JDK-4813436	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JOptionPane.showOptionDialog does not return if "options" is JButton[]
-JDK-4811995	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	BorderLayout does not respect minimum size of its components
+JDK-4811995	P4	client-libs	java.awt	対応不要	BorderLayout の最小サイズは配置に必要な大きさを報告するもので、親がそれより小さい場合に全子要素の最小寸法の同時確保はできない。	BorderLayout does not respect minimum size of its components
 JDK-4810456	P4	client-libs	java.awt	該当経路なし	Motif の XmScrollBar の値や警告表示を対象とした試験。HTML textarea は Motif をロードしない。	JCK1.4a-runtime api/java_awt/interactive/TextAreaTests.html#TextAreaTests failed
 JDK-4808785	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	ComponentSampleModel has a shadowed variable
 JDK-4808732	P4	client-libs	java.awt	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	6 AWT_Merlin_WS/setLocRelativeTo cases fail in linux
@@ -3709,7 +3709,7 @@ JDK-4785269	P4	client-libs	javax.swing	未確認・その他	報告本文と対�
 JDK-4783623	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	non-active JInternalFrame won't call COMPONENT_RESIZED when maximized
 JDK-4783448	P4	client-libs	javax.swing	該当経路なし	ネイティブ全画面での他ウィンドウとの切り替え、OS の入力・メニューや描画面に依存。unjw の GraphicsDevice は排他モードを使わず、仮想ウィンドウの矩形を変更する。	JPopupMenu with sub-menus does not redraw properly in fullscreen mode
 JDK-4782158	P5	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Should always VERIFY ReleaseDC calls
-JDK-4773653	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Alt key generates keyPressed only once for every two times it's pressed
+JDK-4773653	P4	client-libs	java.awt	再現せず	ブラウザーは配信された keydown と keyup を個別に転送し、時間経過で解放を生成したり Alt の押下を交互に間引いたりしない。OS による横取りは未検証。	Alt key generates keyPressed only once for every two times it's pressed
 JDK-4772711	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	small circles drawn with very large line widths do not render correctly
 JDK-4770964	P4	client-libs	java.awt	対象外	AWT パッケージ説明、描画とツリーロック、アクセシビリティの記述、MediaTracker の文書中のサンプルが対象。	AWT package description needs update
 JDK-4770133	P4	client-libs	javax.swing	対象外	API 仕様の明確化、使用方法の説明または文書中の誤記。	JFileChooser.addChoosableFileFilter documentation should mention multithreading
@@ -3745,7 +3745,7 @@ JDK-4737549	P5	client-libs	2d	該当経路なし	OS の排他全画面モード�
 JDK-4737134	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	AffineTransformOp.filter() fails for bilevel data, identity transform
 JDK-4735839	P4	client-libs	javax.swing	修正済み	読み書きで背景色に highlight を使用し、色番号 0 と plain で解除する。黄色と背景なしの切替、右揃えを往復確認した。	RTFEditorKit wrongly parses RTF while reading /writing to stream/document
 JDK-4734367	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	JDialog.getSize() returns incorrect size when called from its constructor
-JDK-4733966	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	specs for Component.getSize(), getBounds() are incomplete
+JDK-4733966	P4	client-libs	java.awt	対象外	非同期反映時の境界値や整数範囲の説明を求める仕様書の追記依頼。	specs for Component.getSize(), getBounds() are incomplete
 JDK-4733651	P4	client-libs	javax.swing	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	File[] returned by FileSystemView.getRoots() should never be modifed on Win32
 JDK-4731598	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	AffineTransformOp does not correctly handle sub-banded sources or destinations.
 JDK-4730411	P4	client-libs	javax.swing	対象外	試験の条件追加、ネイティブ定義の整理または JFileChooser の API 文書修正が対象。	EOU: Doc is misleading for JFileChooser.getSelectedFile()/getSelectedFiles()
@@ -3790,7 +3790,7 @@ JDK-4695823	P4	client-libs	java.beans	対応不要	添付 XML は JPanel の生�
 JDK-4693472	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Scroll bar thumb blinking does not always follow the thumb
 JDK-4691799	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	PixelGrabber does get the correct Height/Width when Image h/w < PG h/w
 JDK-4691335	P4	client-libs	java.awt	再現せず	右クリックだけで MOUSE_DRAGGED が発生する報告。view.js が 506 を送るのはボタンを押した mousemove のみで、contextmenu は押下中の移動を合成しない。	MOUSE_DRAGGED events incorrectly generated with PopupMenu
-JDK-4691301	P3	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Rectangle class doesnt describe how rectangles out of integer range are handled
+JDK-4691301	P3	client-libs	java.awt	対象外	非同期反映時の境界値や整数範囲の説明を求める仕様書の追記依頼。	Rectangle class doesnt describe how rectangles out of integer range are handled
 JDK-4691190	P4	client-libs	java.awt	該当経路なし	Sawfish WM のポインターフォーカスを enter-exit にした場合のみのメニュー選択失敗。仮想画面にそのウィンドウマネージャーのフォーカスモードはない。	JCK1.4/1.3a, interactive:api/javax_swing/interactive/JMenuItemTests.html fails
 JDK-4690083	P4	client-libs	2d	該当経路なし	複数の GraphicsDevice や異なる DPI のモニター間の移動が条件。unjw のブラウザー環境は単一の仮想画面だけを公開する。	On Windows 2000, attempting to go full screen mode on multimon system fails
 JDK-4688628	P4	client-libs	java.awt	対象外	キー定数の注意書き、マウス解放・フォーカス時のイベント配送、プロパティ名、dispatchEvent の仕様説明を改める依頼。	MenuComponent.dispatchEvent(AWTEvent e) missing description
@@ -3817,10 +3817,10 @@ JDK-4672878	P4	client-libs	javax.swing	未確認・API	画面を開かず公開 
 JDK-4671142	P4	client-libs	java.beans	該当経路なし	unjw の XML 書き出しは一般の Bean プロパティを処理し、JDK の Swing 専用永続化処理を持たない。JMenu のポップアップ、JList の内部モデル、表のスクロール、内部フレーム最大化、タブ二重登録に当たる経路がない。	LTP: XMLEncoder InstantiationException with JList
 JDK-4669354	P4	client-libs	javax.accessibility	対象外	JDK の支援ツール、文書、ビルド、試験、内部コード整理が対象。標準ライブラリの共通動作の修正対象外。	Sample code should clearly depricate "Java" events
 JDK-4668619	P4	client-libs	java.awt	対象外	ドラッグやデータ転送の引数・例外・イベントに関する API 説明の明確化が対象。	incomplete spec for Toolkit.getSystemClipboard()
-JDK-4668615	P4	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	HopperB08:SwingSet2 Demo:IllegalArgumentException in FileChooser and Table demos
+JDK-4668615	P4	client-libs	javax.swing	該当経路なし	旧 JRE の拡張ディレクトリーに追加する IndicInputMethod と合成中の文字列操作が前提。同梱 Swing の対象 Java 25 にこの拡張機構はない。	HopperB08:SwingSet2 Demo:IllegalArgumentException in FileChooser and Table demos
 JDK-4668600	P4	client-libs	2d	対象外	画面コンポーネント以外の Graphics2D 初期属性、OPEN の円弧境界、PixelGrabber の使い方を文書化する依頼。	MemoryImageSource/PixelGrabber relationship unclear
 JDK-4668290	P5	client-libs	2d	対象外	ハイライト・通知・親メソッド呼び出しやレイアウト計算などの契約を明文化する依頼。未規定事項から実装の変更は導けない。	unclear spec for Polygon.bounds field
-JDK-4667953	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	No keyPressed event for Compose key
+JDK-4667953	P4	client-libs	java.awt	該当経路なし	Solaris の X キーシンボル Compose を VK_COMPOSE に変換する処理はブラウザーにない。変換中は composition イベントを使用する。	No keyPressed event for Compose key
 JDK-4667078	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	REGRESSION: OutOfMemoryError in Graphics2D.fill(Area) on Win2K
 JDK-4667053	P4	client-libs	java.beans	該当経路なし	unjw の XML 書き出しは一般の Bean プロパティを処理し、JDK の Swing 専用永続化処理を持たない。JMenu のポップアップ、JList の内部モデル、表のスクロール、内部フレーム最大化、タブ二重登録に当たる経路がない。	LTP: XMLEncoder arrayIndexOutOfBoundsException with JTable in JScrollPane
 JDK-4666281	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Serif bold is not Serif Bold, but Sans Serif Bold
@@ -3828,7 +3828,7 @@ JDK-4665129	P4	client-libs	java.awt	未確認・その他	報告本文と対象�
 JDK-4664590	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Classes implement ImageConsumer/Producer but shouldn't be treated like they do
 JDK-4663269	P4	client-libs	java.beans	該当経路なし	unjw の XML 書き出しは一般の Bean プロパティを処理し、JDK の Swing 専用永続化処理を持たない。JMenu のポップアップ、JList の内部モデル、表のスクロール、内部フレーム最大化、タブ二重登録に当たる経路がない。	LTP: NullPointerException from XMLEncoder on a maximized JInternalFrame
 JDK-4663170	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Compositing against a transparent background off by 1
-JDK-4660250	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	setFullSceenWindow yields window at Rectangle(1,1,scr_wdth, scr_hght)
+JDK-4660250	P4	client-libs	java.awt	再現せず	BrowserWindowState は全画面化した Window の矩形全体と原点を含むビューポートの一致を確認する。座標を 1 ずらす処理はない。	setFullSceenWindow yields window at Rectangle(1,1,scr_wdth, scr_hght)
 JDK-4656847	P4	client-libs	java.awt	対象外	ハイライト・通知・親メソッド呼び出しやレイアウト計算などの契約を明文化する依頼。未規定事項から実装の変更は導けない。	Specifications of java.awt.XLayout treats gaps inconsistently
 JDK-4655342	P4	client-libs	java.awt	該当経路なし	OS のデッドキー・IME によるアクセント合成処理なし。browser/view.js は DOM のキーイベントを受信し、変換途中のイベントは無視する。実機の合成入力対応は別機能。	Problem with Input Method Editor in Japanese environment
 JDK-4652937	P4	client-libs	java.beans	対象外	BeanContextProxy 向けの永続化デリゲート追加を求める報告で、新機能に当たる。	LTP: The BeanContextProxy class is not archivable.
@@ -3845,7 +3845,7 @@ JDK-4640795	P4	client-libs	2d	未確認・画面操作	イベント配信・表�
 JDK-4640749	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Premultiplied RGBA image displayed incorrectly
 JDK-4640058	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	JFrame->Window constructor fails if Netmeeting is running. (getPredefinedCursor)
 JDK-4639917	P4	client-libs	java.awt	対象外	SunToolkit.targetToPeer のジェネリクス化と旧セキュリティマネージャー下での画像 URL 接続回数の最適化提案。	SunToolkit.getImageFromHash could be optimized a bit.
-JDK-4638914	P4	client-libs	2d	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	ArrayOutOfBoundsException is thrown when display a gray-scale image with alpha
+JDK-4638914	P4	client-libs	2d	該当経路なし	JAI の回転画像を X11Graphics に送る構成で、unjw にはこの描画先がない。	ArrayOutOfBoundsException is thrown when display a gray-scale image with alpha
 JDK-4638298	P4	client-libs	java.awt	該当経路なし	ネイティブの入力方式選択や切替メニュー、モード制御に依存。widgets.rs の InputContext.selectInputMethod 等は未対応。	KeyEvent.VK_INPUT_METHOD_ON_OFF should on/off Korean Input Method.
 JDK-4637659	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Tooltip does not repaint background with correct color on disappearing.
 JDK-4637234	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	specs for add/remove...Listener() are incomplete
@@ -3875,7 +3875,7 @@ JDK-4616360	P4	client-libs	2d	未確認・その他	報告本文と対象クラ�
 JDK-4615411	P4	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	REGRESSION: JOptionPane.showConfirmDialog has wrong focus
 JDK-4599654	P4	client-libs	2d	該当経路なし	NVIDIA の Direct3D アクセラレーションや Win32 オフスクリーン描画面のロックは使用しない。	VolatileImage: "Win32OSSD_Lock cannot nest locks"
 JDK-4597772	P4	client-libs	java.awt	該当経路なし	旧 Linux・Windows・Solaris のネイティブ TextField での書体選択や多バイト文字の幅計算。ブラウザーの入力欄は CSS のフォントとブラウザーの文字配置を使う。	Inputted with Bold/BItalic ja character in TextField aren't displayed correcltly
-JDK-4593054	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	dragging column in JTable should force scroll if needed
+JDK-4593054	P4	client-libs	javax.swing	対象外	列のドラッグに連動する自動スクロールの追加依頼。	dragging column in JTable should force scroll if needed
 JDK-4587651	P4	client-libs	2d	該当経路なし	Ductus のネイティブライブラリ libdcpr のクラッシュ。unjw のソフトウェア描画はこのライブラリを呼び出さない。	Drawing GeneralPath with Double.NaN crashes JVM if antialias is on
 JDK-4546390	P4	client-libs	java.awt	対象外	スクロールバーの値制約、CardLayout の可視性、BorderLayout の方向や制約名の仕様記載を補う依頼。	java.awt.BorderLayout class spec is inconsistent
 JDK-4532149	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Java Redraw/Clipping region problem
@@ -3923,7 +3923,7 @@ JDK-4516379	P4	client-libs	java.awt	対象外	レイアウト API で null 等�
 JDK-4515241	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	JTable on a disabled JPanel get no Resize Cursor
 JDK-4515027	P4	client-libs	javax.accessibility	修正済み	文字列のメッセージをダイアログの説明に用い、生成されたラベルと入力部品を関連付けた。Xvfb 上で説明とラベルの参照先を確認。	JOptionPane a11y problems
 JDK-4514063	P4	client-libs	java.awt	対象外	無効な値・寸法・範囲外の添字などに対する挙動を仕様に追記する依頼。例外や既定値を新たに定める変更は行わない。	The spec for GridLayout methods is silent about negative args
-JDK-4514058	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	java.awt.GridLayout methods didn't throw IAE in case of wrong args
+JDK-4514058	P4	client-libs	java.awt	対応不要	GridLayout のコンストラクターと行列の設定は両軸 0 を拒否する契約。負数に対する例外の新設は互換性に影響する。	java.awt.GridLayout methods didn't throw IAE in case of wrong args
 JDK-4514057	P4	client-libs	java.awt	対象外	無効な値・寸法・範囲外の添字などに対する挙動を仕様に追記する依頼。例外や既定値を新たに定める変更は行わない。	java.awt.GridLayout constructors spec is incomplete in case of
 JDK-4513314	P4	client-libs	2d	対象外	API 仕様の明確化、使用方法の説明または文書中の誤記。	documentation of Graphics.drawImage xyxyxyxy could be clearer
 JDK-4512322	P5	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	no specs for methods save() and saveInternal() of class AWTEventMulticaster
@@ -3942,7 +3942,7 @@ JDK-4501167	P4	client-libs	javax.swing	未確認・その他	報告本文と対�
 JDK-4501166	P4	client-libs	javax.swing	該当経路なし	Windows シェルのデスクトップ・ライブラリ・ドライブ・共有フォルダー列挙とアイコン取得が前提。同梱 Swing はネイティブ Windows シェルを提供しない。	Win32: JFileChooser doesn't display drives/volumes correctly in RtoL
 JDK-4499456	P5	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	getSize() does not return the same as setSize() on a Frame/JFrame
 JDK-4499311	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Hanguel strings incorrectly displayed in AWT text area
-JDK-4498704	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JTable.tableChanged rebuilds columns when header changes.
+JDK-4498704	P4	client-libs	javax.swing	対応不要	構造変更通知と autoCreateColumnsFromModel が有効な場合は列をモデルから再構築する契約。既存列を保持する設定もある。	JTable.tableChanged rebuilds columns when header changes.
 JDK-4498433	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	AffineTransformOp filtering is incorrect for some bufferedImage types
 JDK-4498291	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	GridBagLayout: items crossing grid lines laid out badly
 JDK-4496210	P5	client-libs	java.awt	該当経路なし	X11 ウィンドウマネージャーでのフォーカス再取得、移動後のポップアップの座標、サイズ変更時の装飾位置。ブラウザー内の座標・フォーカスに X11 の再親子化やフォーカス制御なし。	Window.setSize moves window, sometimes off screen
@@ -3951,7 +3951,7 @@ JDK-4492555	P4	client-libs	java.awt	未確認・画面操作	イベント配信�
 JDK-4492175	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	using these model dialog is very inconvience
 JDK-4491591	P5	client-libs	java.awt	該当経路なし	Solaris の Choice ピアのプルダウン描画と 8 ビット画面パレットのディザリング。HTML select と仮想画面に該当処理なし。	Java2D Demo - Arcs_Curves - Choice box is not painted correctly (Solsparc)
 JDK-4489964	P4	client-libs	2d	該当経路なし	macOS 固有の画像・Paint 処理、他プロセスの透過ウィンドウ合成、リモート X の描画処理を経由しない。	Remote X: General Path Drawing is slower on 1.4 than on 1.3
-JDK-4489332	P5	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Incorrect implementation of gaps in GridLayout
+JDK-4489332	P5	client-libs	java.awt	対応不要	GridLayout の hgap と vgap は隣接する列・行間の空白。外側は Insets で指定する。全周への追加は不要。	Incorrect implementation of gaps in GridLayout
 JDK-4489252	P4	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Box with glue has alignment, repaint problems
 JDK-4488436	P4	client-libs	javax.swing	修正済み	向きに合わせて各ボタンとタイトルを左右反転し、システムメニューの起点も揃えた。左右の配置と幅を比較した。	The JInternalFrame's(CDE/Motif Look) is not correct when set as RIGHT to LEFT
 JDK-4487750	P4	client-libs	java.awt	該当経路なし	Windows の重量 Scrollbar と軽量 JScrollBar 混在時に別のピアがスクロールする。ページの wheel は各 DOM 要素に配送されるため兄弟の Win32 スクロールバーには転送しない。	Strange mouse wheel/scrollbar behavior on Windows
@@ -4064,7 +4064,7 @@ JDK-4334379	P4	client-libs	2d	未確認・その他	報告本文と対象クラ�
 JDK-4331943	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	java.awt.Button.AccessibleAWTButton can not be serialized
 JDK-4330327	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	Caret not shown in composed text using JTextPane components
 JDK-4327306	P4	client-libs	javax.swing	対応不要	JFileChooser 本体へのヒント設定は独立した子のリストやコンボボックス全体への一括設定ではない。子部品固有のヒントを上書きしない。	JFileChooser.setToolTipText() only partially effective
-JDK-4325115	P4	client-libs	java.awt	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	Solaris: multiple problems with Frame.setResizable()
+JDK-4325115	P4	client-libs	java.awt	該当経路なし	OS の「デスクトップの表示」、タスクバーの移動・サイズコマンド、Enlightenment WM の操作が前提。ブラウザー内のフレームは OS のウィンドウ管理対象に登録しない。	Solaris: multiple problems with Frame.setResizable()
 JDK-4324148	P4	client-libs	2d	対象外	図形の比較・引数、画素の変換責任、グリフの変換や同期に関する API 文書の明確化。	need to clarify synchronization behavior of glyphvector
 JDK-4323873	P4	client-libs	java.awt	対象外	AWT パッケージ説明、描画とツリーロック、アクセシビリティの記述、MediaTracker の文書中のサンプルが対象。	java.awt.Component.AccessibleAWTComponent.getAccessibleAt() wrong doc
 JDK-4320689	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	No mouseExited event when modal dialog pops up
@@ -4072,7 +4072,7 @@ JDK-4320209	P4	client-libs	java.awt	未確認・画面操作	イベント配信�
 JDK-4319558	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Arc2D drawing bug in 1.3rc1 JRE
 JDK-4314221	P4	client-libs	2d	対象外	印刷時の半透明描画の性能に関する報告。印刷結果の誤りは示されていない。	Printing using colors with alpha values is slow (due to multiple print() calls)
 JDK-4309459	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	JDK grabs 110 Array Slots of the graphics colormap by default
-JDK-4306667	P4	client-libs	java.awt	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	jdk1.1.8_10-(Solaris 2.5.1),can't produce euro symbol on awt component(texfield)
+JDK-4306667	P4	client-libs	java.awt	該当経路なし	Solaris 2.5.1 の ISO15 キーマップを介した AltGraph 変換に依存。unjw は DOM から Unicode 文字を受け取る。	jdk1.1.8_10-(Solaris 2.5.1),can't produce euro symbol on awt component(texfield)
 JDK-4304521	P4	client-libs	javax.swing	修正済み	標準属性からタブ位置、右揃え、点リーダーを出力し、従来のタブ配列にも対応した。	Document with TabStop Attributes not written correctly into RTF File
 JDK-4302970	P4	client-libs	javax.swing	該当経路なし	Windows または XP の専用 Look and Feel での描画・操作。対応する Windows UI デリゲートは同梱 Swing に含まれない。	WindowsDesktopManager does not look and feel like Windows
 JDK-4302413	P4	client-libs	java.awt	対象外	無効な値・寸法・範囲外の添字などに対する挙動を仕様に追記する依頼。例外や既定値を新たに定める変更は行わない。	(spec) List.makeVisible(index) says nothing about index out of bounds
@@ -4093,15 +4093,15 @@ JDK-4280944	P4	client-libs	javax.swing	未確認・その他	報告本文と対�
 JDK-4280940	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	AWT labeling misses characters in sk_SK.ISO8859-2 and sl_SI.ISO8859-2.
 JDK-4280208	P4	client-libs	java.awt	該当経路なし	JRE にインストールした入力メソッドでの候補ウィンドウや Tab 変換が前提。ブラウザーの組み立てイベントでは Java の入力メソッドをロードしない。	Strange Z-ordering effects when clicking in window
 JDK-4277574	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	AffineTransformOp throws exception when bands of src/dst are in different order
-JDK-4276434	P4	client-libs	2d	未確認・API	画面を開かず公開 API から確認できる可能性がある。	Opaque images produced using an ARGB ColorModel draw slowly
+JDK-4276434	P4	client-libs	2d	対象外	TIFF の読込後描画、全画素不透明の ARGB 画像、MemoryImageSource 更新の処理速度比較。画素の誤りは報告されていない。	Opaque images produced using an ARGB ColorModel draw slowly
 JDK-4275635	P4	client-libs	javax.swing	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	MenuDragMouseListener doesn't fire "exit" if drag moves to a JMenu
-JDK-4274967	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	JFrame does not resize properly while it is being dragged around
+JDK-4274967	P4	client-libs	java.awt	該当経路なし	OS のウィンドウ移動ループ中に JFrame.pack が保留される状況。ブラウザーはページ内で位置を更新し、同ループを持たない。	JFrame does not resize properly while it is being dragged around
 JDK-4274835	P4	client-libs	javax.swing	対象外	Swing API の引数、戻り値、選択状態や編集順序についての記載の不足・曖昧さの指摘。	poor doc for javax.swing.UIDeaults.LazyInputMap
 JDK-4274105	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	MenuShortcut wrongfully triggered
-JDK-4271797	P4	client-libs	2d	未確認・試験等	試験・デモ・文書が主体か、製品の不具合を伴うか確認。	repainting performance drop on dualprocessor NT vs. a single processor.
+JDK-4271797	P4	client-libs	2d	対象外	Windows NT の CPU 構成による再描画性能差で、出力の相違はない。	repainting performance drop on dualprocessor NT vs. a single processor.
 JDK-4269592	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	SwingSet: Unexpected results when entering text with Right to Left Orientation
 JDK-4265778	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Java2D incorrectly renders objects with large coordinates
-JDK-4264859	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	GridBagLayout: invalidate/validate with nonzero ipadx moves items apart forever!
+JDK-4264859	P4	client-libs	java.awt	再現せず	gridTracks は再配置ごとに指定値からトラック幅を作り直し、前回の配置幅に ipadx を重ねていく経路がない。	GridBagLayout: invalidate/validate with nonzero ipadx moves items apart forever!
 JDK-4264465	P4	client-libs	java.awt	該当経路なし	Windows のタスクバー・デスクトップ表示、非クライアント領域のドラッグやネイティブ標準コントロールの点滅・ダブルクリック処理なし。	Dragging Window title bar generates MouseEnter, MouseExit events on win32
 JDK-4263652	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	java.awt.image.FilteredImageSource attatches a new instance of ImageFilter
 JDK-4259539	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Component.imageUpdate orders a repaint of whole component instead of image area
@@ -4149,7 +4149,7 @@ JDK-4202279	P4	client-libs	2d	未確認・画面操作	イベント配信・表�
 JDK-4201200	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Repeatedly changing colors with RGBImageFilter leads to Image degradation
 JDK-4200776	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Graphics.drawImage + MemoryImageSource + Canvas.update is bad in JDK1.2
 JDK-4200289	P4	client-libs	java.beans	対応不要	BeanContextServicesSupport.initialize は公開メソッドとして宣言されている。可視性を protected に下げると既存の呼出しを破壊する。	BC: BeanContextServicesSupport#initialize() should be protected
-JDK-4200279	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	MemoryImageSource.newPixels() 3 times slower under JDK12RC1
+JDK-4200279	P4	client-libs	2d	対象外	TIFF の読込後描画、全画素不透明の ARGB 画像、MemoryImageSource 更新の処理速度比較。画素の誤りは報告されていない。	MemoryImageSource.newPixels() 3 times slower under JDK12RC1
 JDK-4199882	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	splotchy highlight at 24 bit True Color
 JDK-4197616	P4	client-libs	java.awt	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	TableExample provided in jdk1.2 kit core dumps on Hydra (Windows Terminal Server
 JDK-4194023	P4	client-libs	javax.swing	未確認・その他	報告本文と対象クラスを照合。	JEditorPane presents selection problems when anti-aliasing is turned on
@@ -4177,7 +4177,7 @@ JDK-4161364	P4	client-libs	java.awt	未確認・その他	報告本文と対象�
 JDK-4158929	P4	client-libs	2d	該当経路なし	Solaris の Choice ピアのプルダウン描画と 8 ビット画面パレットのディザリング。HTML select と仮想画面に該当処理なし。	8 bit Dithering problem in SwingSet HTML Text tab.
 JDK-4156285	P4	client-libs	javax.swing	対象外	Swing API の引数、戻り値、選択状態や編集順序についての記載の不足・曖昧さの指摘。	UndoableEdit.addEdit, replaceEdit should clarify edit order
 JDK-4154399	P4	client-libs	java.awt	未確認・画面操作	イベント配信・表示処理・ネイティブ実装の切り分けが必要。	Initial focus is not set to the "first" focusable component.
-JDK-4153069	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	keyReleased behaviour incorrect
+JDK-4153069	P4	client-libs	java.awt	再現せず	ブラウザーは配信された keydown と keyup を個別に転送し、時間経過で解放を生成したり Alt の押下を交互に間引いたりしない。OS による横取りは未検証。	keyReleased behaviour incorrect
 JDK-4149906	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Unicode strings displayed incorrectly in text components.
 JDK-4149133	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	TextField.setEchoChar() - multiple chars for each multibyte char
 JDK-4149042	P4	client-libs	java.awt	該当経路なし	旧 Linux・Windows・Solaris のネイティブ TextField での書体選択や多バイト文字の幅計算。ブラウザーの入力欄は CSS のフォントとブラウザーの文字配置を使う。	Pre-selected TextField shifts behind left Edge when multibyte is used
@@ -4194,17 +4194,17 @@ JDK-4126689	P4	client-libs	java.awt	未確認・その他	報告本文と対象�
 JDK-4119023	P5	client-libs	java.awt	対象外	API 文書の記述・引数・動作説明の修正。	javadoc description for Toolkit.getProperty() is inadequate
 JDK-4118836	P4	client-libs	java.awt	対象外	モニターの色プロファイル適用の追加、または画面より大きいフレームの動作の仕様明確化が対象。	Behavior of AWT if Frame is larger than screen size is unspecified
 JDK-4117496	P4	client-libs	java.awt	該当経路なし	Win32 PrintWindow や Solaris のネイティブメニューバーの描画・印刷。ブラウザー内のメニューや PNG ページ出力では OS のウィンドウを印刷しない。	Multiline menubars do not display correctly (Solaris), print correctly (win32)
-JDK-4114565	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	AWT text components should input using KeyTyped, not KeyPressed
+JDK-4114565	P4	client-libs	java.awt	該当経路なし	Java のキーイベントをネイティブの編集処理に戻して本文の挿入を変更する経路がない。ブラウザーの入力は DOM の変更を同期し、非同期の Java リスナーは元の編集を取り消せない。	AWT text components should input using KeyTyped, not KeyPressed
 JDK-4111447	P4	client-libs	java.awt	該当経路なし	日本語・韓国語の未確定入力とネイティブ複数バイトのキー処理。view.js は入力欄ごとに composition の状態と確定文字列を受信する。	11x: The keyTyped event is not given by TextField for the multi-byte code
 JDK-4111019	P4	client-libs	java.beans	対象外	引数の追加型変換、システムマニフェストの取得機能、内部エディターの翻訳が対象。既存の標準 API の動作不良ではない。	No way to retreive manifest / access beans in classes.zip
 JDK-4109871	P5	client-libs	javax.accessibility	修正済み	閉じているリストは開き、開いた後の確定動作は維持。tableCombo でキー割り当て、編集継続と確定を確認。	JComboBox is not fully accessible in JTable.
 JDK-4109702	P5	client-libs	java.awt	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	requestFocus() caused windows "vibrating"
 JDK-4105250	P5	client-libs	java.awt	該当経路なし	日本語・韓国語の未確定入力とネイティブ複数バイトのキー処理。view.js は入力欄ごとに composition の状態と確定文字列を受信する。	11x: TextField: click backspace key when typing korean character. System hangs.
 JDK-4102390	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	GridBagLayout not working when no objects have height or width of 1
-JDK-4102211	P4	client-libs	java.awt	未確認・環境依存	OS・描画基盤固有の問題か、共通処理にも影響するか確認。	KeyEvents/KeyListeners for TextFields are inconsistent on Win95/Solaris
+JDK-4102211	P4	client-libs	java.awt	再現せず	ブラウザーでは OS 別の TextField peer を実装せず、キーイベントと DOM の編集内容を同じ経路で通知する。旧 Windows と Solaris の順序差はない。	KeyEvents/KeyListeners for TextFields are inconsistent on Win95/Solaris
 JDK-4102022	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	paramString() and toString() are incomplete for some AWTEvents
 JDK-4098417	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Component does not update image incrementally
-JDK-4098377	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Method setIconImage does not accept all classes with superclass Image, contrary
+JDK-4098377	P4	client-libs	2d	再現せず	アイコン描画は Image の寸法を問い合わせ、BufferedImage に drawImage で転写する。WImage に限定するキャストがないことを確認。	Method setIconImage does not accept all classes with superclass Image, contrary
 JDK-4091467	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	TextComponent.selectAll() not multibyte aware
 JDK-4088427	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Color inconsistancy in Component.createImage(ImageProducer) and Graphics.fillRec
 JDK-4086687	P4	client-libs	2d	未確認・その他	報告本文と対象クラスを照合。	Image getWidth/getHeight returning incorrect values
@@ -4223,7 +4223,7 @@ JDK-4053740	P5	client-libs	java.awt	該当経路なし	Solaris のピアの露�
 JDK-4049083	P4	client-libs	java.awt	該当経路なし	Vista 専用のツールチップ余白やトレイメニュー、Win2000 標準 Edit の右クリック、Motif AWT ピア、Win95 の同期メニュー表示の処理を使わない。	PopupMenu.show() blocks on Windows 95 but not Solaris
 JDK-4038580	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Caret position not accurate in presence of selected areas
 JDK-4034286	P5	client-libs	java.awt	該当経路なし	Windows のタスクバー・デスクトップ表示、非クライアント領域のドラッグやネイティブ標準コントロールの点滅・ダブルクリック処理なし。	Cannot click on win32 button faster than double click rate
-JDK-4031618	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Can't change CharCode in an event passed to the super from processKeyEvent
+JDK-4031618	P4	client-libs	java.awt	該当経路なし	Java のキーイベントをネイティブの編集処理に戻して本文の挿入を変更する経路がない。ブラウザーの入力は DOM の変更を同期し、非同期の Java リスナーは元の編集を取り消せない。	Can't change CharCode in an event passed to the super from processKeyEvent
 JDK-4028889	P4	client-libs	java.awt	該当経路なし	java.awt.FileDialog とその OS 固有のファイル選択ピアを使用する報告。unjw のブラウザー表示にはこのネイティブダイアログがない。Swing の JFileChooser は別途調査。	FileDialog doesn't get Window{Activated,Deactivated,Closing} events
 JDK-4028748	P4	client-libs	java.awt	未確認・その他	報告本文と対象クラスを照合。	Disabled Button color scheme doesn't work for colored buttons.
 JDK-4028470	P4	client-libs	java.awt	対応不要	KeyListener がイベントを消費できる段階で編集後の getText を要求している。文字列の変更後の通知は TextListener の役割。	The keyTyped() method is called for the listeners of the TextField before the st

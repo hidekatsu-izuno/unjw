@@ -6,10 +6,12 @@ unjw の開発中に見つけた現象を、OpenJDK 単体で再現した結果�
 
 ## OpenJDK で未解決の報告を基にした追加修正
 
-2026-12-26～28 の調査時に JDK Bug System で `issuetype = Bug AND resolution is EMPTY` に該当した報告から、OpenJDK 25 と unjw の Java 25 設定で挙動を確認した。JDK-8137047、JDK-4972154、JDK-8220803、JDK-6546715、JDK-6201156 については、unjw の修正前の判定に旧ソース、修正後の確認に実行結果を用いた。以下は両方で期待値と異なった 259 項目。報告が重複するものや、報告と同じ処理で入力を変えて再現したものを含む。標準ライブラリ全体の調査完了を示す一覧ではない。
+2026-12-26～28 の調査時に JDK Bug System で `issuetype = Bug AND resolution is EMPTY` に該当した報告から、OpenJDK 25 と unjw の Java 25 設定で挙動を確認した。JDK-8137047、JDK-4972154、JDK-8220803、JDK-6546715、JDK-6201156 については、unjw の修正前の判定に旧ソース、修正後の確認に実行結果を用いた。以下は両方で期待値と異なった 261 項目。報告が重複するものや、報告と同じ処理で入力を変えて再現したものを含む。標準ライブラリ全体の調査完了を示す一覧ではない。
 
 | 報告 | 再現条件と修正前の現象 | unjw の修正後の動作 |
 | --- | --- | --- |
+| [JDK-5015743](https://bugs.openjdk.org/browse/JDK-5015743) | 開始角が Float.MAX_VALUE などの場合、Arc2D の端点や曲線の制御点が重なり全円が潰れる。 | 開始角の格納値は保ち、端点とパスを計算する前に 360 度の剰余を取る。LargeArcProbe で巨大な正負の角度と全円の塗りを Java 8・11・17・21・25 で確認。Java 25 の ArcGeometryProbe も照合。 |
+| [JDK-6349028](https://bugs.openjdk.org/browse/JDK-6349028) | BorderLayout.addLayoutComponent で同じ部品を中央から北へ移すと旧領域にも残る。 | 制約名を検証してから旧領域の同じ部品を外す。BorderConstraintProbe で相対制約への変更と無効名の拒否・削除を Java 8・11・17・21・25 で確認し、Java 25 の AwtLayoutSizeProbe も照合。 |
 | [JDK-6508143](https://bugs.openjdk.org/browse/JDK-6508143) | 半透明 Photo YCC の PNG 保存で OpenJDK 25 は色が変わり、unjw はキャストに失敗。 | PNG の色変換でアルファを維持。ImageColorWriteProbe で Java 8・11・17・21・25 の ARGB を照合。報告の JPEG の Huffman 表例外は OpenJDK 25 では再現せず、TIFF はこの検証の対象外。 |
 | [JDK-6508138](https://bugs.openjdk.org/browse/JDK-6508138) | Photo YCC の不透明画像の PNG・BMP 保存で OpenJDK 25 は色が変わり、unjw は配列のキャストに失敗。 | Photo YCC を sRGB に変換して保存。ImageColorWriteProbe で Java 8・11・17・21・25 の PNG・BMP 読み戻しを元画像の getRGB と照合した。 |
 | [JDK-6508158](https://bugs.openjdk.org/browse/JDK-6508158) | 線形 RGB を PNG に保存して読み戻すと、成分が sRGB として扱われて暗くなる。 | バンド指定のない画像は getRGB で変換して保存。ImageColorWriteProbe で不透明 PNG・BMP と半透明 PNG を Java 8・11・17・21・25 で検証し、Java 25 で明示バンドの比較も実施。 |
@@ -401,18 +403,18 @@ AND component in (core-libs, client-libs, security-libs, xml, other-libs, core-s
 | 分野 | 収録 | 試験等 | 環境依存 | 画面操作 | API | その他 | 個別判定済み |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | - | 103 | 2 | 1 | 0 | 0 | 0 | 100 |
-| 2d | 1025 | 17 | 12 | 9 | 72 | 281 | 634 |
+| 2d | 1025 | 16 | 12 | 8 | 59 | 260 | 670 |
 | demo | 31 | 0 | 0 | 0 | 0 | 0 | 31 |
-| java.awt | 1531 | 103 | 69 | 130 | 6 | 188 | 1035 |
+| java.awt | 1531 | 101 | 60 | 124 | 0 | 165 | 1081 |
 | java.awt:i18n | 30 | 0 | 0 | 0 | 0 | 0 | 30 |
-| java.beans | 72 | 0 | 0 | 0 | 1 | 0 | 71 |
+| java.beans | 72 | 0 | 0 | 0 | 0 | 0 | 72 |
 | javax.accessibility | 88 | 0 | 0 | 0 | 0 | 0 | 88 |
 | javax.imageio | 126 | 0 | 1 | 0 | 13 | 0 | 112 |
 | javax.sound | 100 | 0 | 0 | 0 | 0 | 0 | 100 |
-| javax.swing | 1123 | 37 | 45 | 112 | 8 | 433 | 488 |
-| 合計 | 4229 | 159 | 128 | 251 | 100 | 902 | 2689 |
+| javax.swing | 1123 | 37 | 44 | 110 | 6 | 406 | 520 |
+| 合計 | 4229 | 156 | 118 | 242 | 78 | 831 | 2804 |
 
-個別判定 2689 件の内訳は修正済み 118 件、再現せず 123 件、対応不要 81 件、該当経路なし 1644 件、対象外 723 件。未確認の 1,540 件には依存クラスがなく実行できなかった報告も含む。判定には再現試験のほか、報告本文と実装、[BeanProperty の仕様](https://docs.oracle.com/en/java/javase/26/docs/api/java.desktop/java/beans/BeanProperty.html)などの照合を用いた。
+個別判定 2804 件の内訳は修正済み 129 件、再現せず 150 件、対応不要 102 件、該当経路なし 1676 件、対象外 747 件。未確認の 1,425 件には依存クラスがなく実行できなかった報告も含む。判定には再現試験のほか、報告本文と実装、[BeanProperty の仕様](https://docs.oracle.com/en/java/javase/26/docs/api/java.desktop/java/beans/BeanProperty.html)などの照合を用いた。
 
 [JDK-7021690](https://bugs.openjdk.org/browse/JDK-7021690) では、OpenJDK 25 の AccessibleRole.toDisplayString が日本語で 7 件のキーをそのまま返し、英語でも editbar などが単語に分かれなかった。unjw の変更前の挙動は辞書とフォールバック処理をソースで確認した。変更後は [8 種類の役割名](../tests/fixtures/AccessibleRoleNameProbe.java)を英語・日本語で確認し、Java 8・11・17・21・25 の各設定で成功した。
 
@@ -492,10 +494,19 @@ tools/low-load bash tests/check-core-library-bugs.sh
 
 ## 同梱の Swing ライブラリで修正した不具合
 
-OpenJDK 25.0.2 を基にした `unjw-swing.jar` で次の 104 件を再現した。[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の `java.desktop` にビルドした JAR を適用し、ヘッドレスで実行した。通知処理、HTML、キャレットの点滅、ディレクトリ更新の検証では、試験時のみ `--add-opens` で `javax.swing`、`javax.swing.text.html`、`javax.swing.text`、`javax.swing.plaf.basic` を開いた。[ダイアログ試験](../tests/fixtures/OptionalSwingDialogs.java)は Xvfb で別途実行した。修正後は 104 件すべてが成功した。
+OpenJDK 25.0.2 を基にした `unjw-swing.jar` で次の 113 件を再現した。[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の `java.desktop` にビルドした JAR を適用し、ヘッドレスで実行した。通知処理、HTML、キャレットの点滅、ディレクトリ更新の検証では、試験時のみ `--add-opens` で `javax.swing`、`javax.swing.text.html`、`javax.swing.text`、`javax.swing.plaf.basic` を開いた。[ダイアログ試験](../tests/fixtures/OptionalSwingDialogs.java)は Xvfb で別途実行した。修正後は 113 件すべてが成功した。
 
 | 報告 | 再現条件と修正前の現象 | 修正後の動作 |
 | --- | --- | --- |
+| [JDK-6665817](https://bugs.openjdk.org/browse/JDK-6665817) | 表ヘッダーにドラッグ列が残ったまま表構造を変更すると再描画で例外になる。 | SynthTableUI で再構築前の列が現在の列モデルになければ描画を省略。Nimbus で fireTableStructureChanged 後の描画を確認。 |
+| [JDK-6586009](https://bugs.openjdk.org/browse/JDK-6586009) | 列ドラッグ中に列を削除すると SynthTableUI が列番号 −1 で描画して例外になる。 | 削除済みの列の再描画を省く。GTK と共通の処理を Nimbus のオフスクリーン描画で確認。 |
+| [JDK-6435962](https://bugs.openjdk.org/browse/JDK-6435962) | 通知中の再編集でロック取得が拒否されると、呼び出し元が持つロックまで解除される。 | 文書とビューの読み書きロックを取得してから try に入る。再編集を拒否した後の所有者と、編集完了時の解放を確認。 |
+| [JDK-4891518](https://bugs.openjdk.org/browse/JDK-4891518) | 行別の高さを設定した JTable が SizeSequence の NotSerializableException で保存できない。 | JTable 専用の内部クラスで高さの配列を保存・復元。復元後のセル位置と高さの再変更を確認。 |
+| [JDK-8328977](https://bugs.openjdk.org/browse/JDK-8328977) | JEditorPane の同期読み込み開始時に先行する非同期読み込みが残る。 | ワーカーの交換を同期し、先行処理をキャンセルして古い表示・スクロール・通知を抑止。待機中の読み込みから同期処理への切り替えを確認。 |
+| [JDK-4893572](https://bugs.openjdk.org/browse/JDK-4893572) | JFileChooser.setSelectedFile(null) で解除前のファイル名が残る。 | 以前の選択名と一致するときだけ消去。Metal・Nimbus・Motif で別の入力名を残す場合も確認。 |
+| [JDK-7110156](https://bugs.openjdk.org/browse/JDK-7110156) | ディレクトリー内に移動して同じフォルダーを再選択すると、親フォルダーが承認される。 | ディレクトリー変更通知だけの場合にも選択先が直下ならその名前を維持。Metal・Nimbus・Motif で承認後のファイルを検証。 |
+| [JDK-6616210](https://bugs.openjdk.org/browse/JDK-6616210) | Motif のファイル選択でルートにも親を表す .. が現れる。 | BasicDirectoryModel で FileSystemView.isRoot を調べ、ルートでは親項目を省く。ルートと下位ディレクトリーの両方を確認。 |
+| [JDK-6573293](https://bugs.openjdk.org/browse/JDK-6573293) | JFileChooser のフォルダー限定モードでも開くボタンの説明がファイル用のまま。Metal のニーモニックは OpenJDK 25 でも設定済み。 | 開くボタンの説明を選択モード変更時にも更新する。Metal・Nimbus・Motif で切り替えと明示した説明の保持を確認。 |
 | [JDK-6522565](https://bugs.openjdk.org/browse/JDK-6522565) | 1 億 2,800 万行の固定セル JList で推奨高さが負になり、縦スクロールバーが消える。 | BasicListUI の寸法とセル座標の積を long で計算して int の範囲内に収めた。縦と折り返しで検証。最大座標を超える各行を個別にスクロールできる保証はない。 |
 | [JDK-8224098](https://bugs.openjdk.org/browse/JDK-8224098) | Nimbus の JList に DefaultListCellRenderer を指定すると、選択行の配色がラベルの既定色で上書きされた。 | セル描画中にアプリケーションのレンダラーがリストから取得した UIResource 色を尊重する。標準と差し替え後の選択・非選択行、独自の選択色を画素で確認した。 |
 | [JDK-7168287](https://bugs.openjdk.org/browse/JDK-7168287) | Nimbus の UIDefaults.getUIClass が ComboBoxUI に対して ComponentUI の派生クラスではない SynthLookAndFeel を返していた。 | Synth の標準 UI を実際のデリゲートクラスに対応付け、UIDefaults 側も型を検査する。ComboBoxUI、標準の各 UI の型と生成メソッド、不正な登録を確認した。 |

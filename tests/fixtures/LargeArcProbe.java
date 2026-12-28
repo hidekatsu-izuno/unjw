@@ -1,0 +1,38 @@
+import java.awt.geom.Arc2D;
+import java.awt.geom.PathIterator;
+import java.awt.image.BufferedImage;
+
+public class LargeArcProbe {
+    // JDK-5015743
+    public static void main(String[] args) {
+        for (double start : new double[]{Float.MAX_VALUE, -Float.MAX_VALUE, Double.MAX_VALUE, 1e20}) {
+            for (double extent : new double[]{360, 90, -135}) {
+                Arc2D arc = new Arc2D.Double(2, 2, 40, 40, start, extent, Arc2D.PIE);
+                Arc2D reduced = new Arc2D.Double(2, 2, 40, 40, start % 360, extent, Arc2D.PIE);
+                if (arc.getAngleStart() != start || arc.getStartPoint().distance(reduced.getStartPoint()) > 1e-8
+                        || arc.getEndPoint().distance(reduced.getEndPoint()) > 1e-8)
+                    throw new AssertionError("arc endpoints " + start);
+                PathIterator a = arc.getPathIterator(null), b = reduced.getPathIterator(null);
+                double[] x = new double[6], y = new double[6];
+                while (!a.isDone()) {
+                    if (b.isDone() || a.currentSegment(x) != b.currentSegment(y))
+                        throw new AssertionError("segment");
+                    for (int i = 0; i < 6; i++)
+                        if (!(Math.abs(x[i] - y[i]) < 1e-8)) throw new AssertionError("control point");
+                    a.next();
+                    b.next();
+                }
+                if (!b.isDone()) throw new AssertionError("short arc");
+                if (extent == 360) {
+                    BufferedImage image = new BufferedImage(44, 44, BufferedImage.TYPE_INT_ARGB);
+                    java.awt.Graphics2D g = image.createGraphics();
+                    g.fill(arc);
+                    g.dispose();
+                    for (int j = 12; j <= 32; j++)
+                        for (int i = 12; i <= 32; i++)
+                            if (image.getRGB(i, j) == 0) throw new AssertionError("collapsed ellipse");
+                }
+            }
+        }
+    }
+}

@@ -29,6 +29,167 @@ import javax.swing.text.html.HTMLDocument;
 import javax.swing.text.html.StyleSheet;
 
 public class OptionalSwingRegressions {
+    // JDK-8328977
+    static void cancelPage() throws Exception {
+        var started = new java.util.concurrent.CountDownLatch(1);
+        var release = new java.util.concurrent.CountDownLatch(1);
+        var first = java.net.URI.create("file:/slow").toURL();
+        var next = java.net.URI.create("file:/next").toURL();
+        JEditorPane pane = new JEditorPane() {
+            protected java.io.InputStream getStream(java.net.URL url) throws java.io.IOException {
+                if (url.equals(first)) {
+                    started.countDown();
+                    try {
+                        release.await();
+                    } catch (InterruptedException cancelled) {
+                        // A stream can still return normally after cancellation.
+                    }
+                }
+                return new java.io.ByteArrayInputStream(url.getPath().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            }
+        };
+        pane.setEditorKit(new DefaultEditorKit());
+        var document = (AbstractDocument)pane.getDocument();
+        document.setAsynchronousLoadPriority(4);
+        pane.setPage(first);
+        try {
+            if (!started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                throw new AssertionError("page loader did not start");
+            var field = JEditorPane.class.getDeclaredField("pageLoader");
+            field.setAccessible(true);
+            var worker = (SwingWorker<?, ?>)field.get(pane);
+            document.setAsynchronousLoadPriority(-1);
+            pane.setPage(next);
+            if (!worker.isCancelled() || !next.equals(pane.getPage()) || !"/next".equals(pane.getText()))
+                throw new AssertionError("page cancellation " + worker.isCancelled() + " " + pane.getPage());
+        } finally {
+            release.countDown();
+        }
+    }
+
+    // JDK-6586009 and JDK-6665817
+    static void removedDraggedColumn(boolean rebuild) throws Exception {
+        LookAndFeel original = UIManager.getLookAndFeel();
+        try {
+            UIManager.setLookAndFeel(new javax.swing.plaf.nimbus.NimbusLookAndFeel());
+            JTable table = new JTable(2, 2);
+            new JScrollPane(table);
+            table.setSize(150, 40);
+            var column = table.getColumnModel().getColumn(1);
+            table.getTableHeader().setDraggedColumn(column);
+            if (rebuild) ((DefaultTableModel)table.getModel()).fireTableStructureChanged();
+            else table.removeColumn(column);
+            var g = new BufferedImage(150, 40, BufferedImage.TYPE_INT_RGB).createGraphics();
+            try {
+                table.paint(g);
+            } finally {
+                g.dispose();
+            }
+        } finally {
+            UIManager.setLookAndFeel(original);
+        }
+    }
+
+    // JDK-6435962
+    static void documentLocks() throws Exception {
+        class Styled extends DefaultStyledDocument {
+            boolean ownsLock() { return getCurrentWriter() == Thread.currentThread(); }
+        }
+        Styled doc = new Styled();
+        doc.addDocumentListener(new javax.swing.event.DocumentListener() {
+            public void insertUpdate(javax.swing.event.DocumentEvent event) {
+                try {
+                    doc.setCharacterAttributes(0, 1, SimpleAttributeSet.EMPTY, false);
+                    throw new AssertionError("mutation accepted");
+                } catch (IllegalStateException expected) {
+                    if (!doc.ownsLock()) throw new AssertionError("lost outer lock");
+                }
+            }
+            public void removeUpdate(javax.swing.event.DocumentEvent event) {}
+            public void changedUpdate(javax.swing.event.DocumentEvent event) {}
+        });
+        doc.insertString(0, "x", null);
+        if (doc.ownsLock()) throw new AssertionError("leaked lock");
+    }
+
+    // JDK-4891518
+    static void rowHeights() throws Exception {
+        JTable table = new JTable(3, 1);
+        table.setRowHeight(21);
+        table.setRowHeight(1, 43);
+        var bytes = new java.io.ByteArrayOutputStream();
+        try (var out = new java.io.ObjectOutputStream(bytes)) {
+            out.writeObject(table);
+        }
+        try (var in = new java.io.ObjectInputStream(new java.io.ByteArrayInputStream(bytes.toByteArray()))) {
+            JTable copy = (JTable)in.readObject();
+            if (copy.getRowHeight(0) != 21 || copy.getRowHeight(1) != 43
+                    || copy.getCellRect(2, 0, true).y != 64) throw new AssertionError("row heights");
+            copy.setRowHeight(1, 28);
+            if (copy.getCellRect(2, 0, true).y != 49) throw new AssertionError("resize");
+        }
+    }
+
+    // JDK-4725009
+    static void columnMoveEvents() {
+        JTable table = new JTable(1, 5);
+        var columns = table.getColumnModel();
+        var selection = columns.getSelectionModel();
+        var last = columns.getColumn(4);
+        selection.setSelectionInterval(4, 4);
+        List<Integer> changes = new ArrayList<>();
+        selection.addListSelectionListener(event -> {
+            columns.getColumn(event.getLastIndex());
+            changes.add(event.getLastIndex());
+        });
+        columns.moveColumn(4, 1);
+        if (changes.isEmpty() || columns.getColumn(1) != last || !selection.isSelectedIndex(1))
+            throw new AssertionError("moved column selection");
+    }
+
+    // JDK-6298089
+    static void fastColumnDrag(boolean rtl) {
+        JTable table = new JTable(2, 5);
+        if (rtl) table.applyComponentOrientation(java.awt.ComponentOrientation.RIGHT_TO_LEFT);
+        var header = table.getTableHeader();
+        header.setSize(375, 24);
+        table.setSize(375, 48);
+        header.setComponentOrientation(table.getComponentOrientation());
+        var columns = table.getColumnModel();
+        var first = columns.getColumn(0);
+        int x = rtl ? 340 : 35;
+        int end = rtl ? 40 : 335;
+        header.dispatchEvent(new MouseEvent(header, MouseEvent.MOUSE_PRESSED, 1,
+                MouseEvent.BUTTON1_DOWN_MASK, x, 12, 1, false, MouseEvent.BUTTON1));
+        header.dispatchEvent(new MouseEvent(header, MouseEvent.MOUSE_DRAGGED, 2,
+                MouseEvent.BUTTON1_DOWN_MASK, end, 12, 0, false));
+        if (columns.getColumn(4) != first || header.getDraggedDistance() != 0)
+            throw new AssertionError("fast drag " + rtl + " " + header.getDraggedDistance());
+        table.removeColumn(first);
+        header.dispatchEvent(new MouseEvent(header, MouseEvent.MOUSE_DRAGGED, 3,
+                MouseEvent.BUTTON1_DOWN_MASK, x, 12, 0, false));
+        if (header.getDraggedColumn() != null) throw new AssertionError("stale drag");
+    }
+
+    // JDK-6893623
+    static void lazyDefaults() {
+        UIDefaults values = new UIDefaults();
+        for (int i = 0; i < 5; i++)
+            values.put(i, (UIDefaults.LazyValue)table -> null);
+        var keys = values.keySet();
+        int count = 0;
+        for (Object key : keys) {
+            values.get(key);
+            count++;
+        }
+        if (count != 5 || !keys.isEmpty()) throw new AssertionError("lazy defaults");
+        values.put("new", "value");
+        var it = keys.iterator();
+        if (!"new".equals(it.next())) throw new AssertionError("detached keys");
+        it.remove();
+        if (!values.isEmpty()) throw new AssertionError("iterator removal");
+    }
+
     // JDK-6616210
     static void parentEntry() {
         File root = File.listRoots()[0];
@@ -1744,6 +1905,15 @@ public class OptionalSwingRegressions {
                 textAttributes();
                 largeList();
                 parentEntry();
+                cancelPage();
+                documentLocks();
+                rowHeights();
+                columnMoveEvents();
+                fastColumnDrag(false);
+                fastColumnDrag(true);
+                lazyDefaults();
+                removedDraggedColumn(false);
+                removedDraggedColumn(true);
                 directoryTooltip();
                 listColors();
                 synthClasses();
