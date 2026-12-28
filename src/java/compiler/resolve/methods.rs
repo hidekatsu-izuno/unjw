@@ -413,6 +413,7 @@ impl Resolver<'_, '_> {
             TypeOrigin::Implicit { .. } => Vec::new(),
         };
         GenericType::Class {
+            owner: None,
             name: declaration.binary_name.replace('.', "/"),
             arguments,
         }
@@ -1095,6 +1096,7 @@ impl Resolver<'_, '_> {
         let receiver = match owner {
             Class::Source(id) => self.source_class_type(id),
             Class::Binary(id) => GenericType::Class {
+                owner: None,
                 name: self.binary_name(owner).replace('.', "/"),
                 arguments: self
                     .classpath

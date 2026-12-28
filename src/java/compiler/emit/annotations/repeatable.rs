@@ -137,7 +137,7 @@ impl Binder<'_, '_> {
         ensure!(
             values.next().is_none()
                 && matches!(&value.ty, Type::Array(component)
-            if matches!(component.as_ref(), Type::Class { name, arguments } if arguments.is_empty()
+            if matches!(component.as_ref(), Type::Class { name, arguments, .. } if arguments.is_empty()
                 && self.resolver.class_referenced_from(container, name) == Some(base))),
             "annotation container {container_name}.value() must return {base_name}[]"
         );

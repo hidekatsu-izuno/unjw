@@ -40,7 +40,7 @@ try:
         if data is None:
             c.request("GET","/api/upload/stop")
         else:
-            c.request("POST","/api/upload"+path,data,headers={"Content-Type":media})
+            c.request("POST","/api/upload"+path,data,headers={"Content-Type":media,"X-Input":"seen"})
         r=c.getresponse()
         result=r.status,r.headers,r.read()
         c.close()
@@ -68,6 +68,15 @@ try:
     assert send(body,"text/plain")[0]==415
     check_parts("/list")
     if war:
+        assert send(b"ok","application/probe","/writer/echo")[2]==b"seen:ok"
+        assert send(b"bad","text/plain","/writer/echo")[0]==415
+        assert send(b"default","text/plain","/writer/fallback")[2]==b"default"
+        status,headers,result=send(b"", "text/plain", "/writer/direct")
+        assert (status,result,headers["X-Provider"])==(200,b"direct","written"),(status,result,headers)
+        status,headers,result=send(b"", "text/plain", "/writer/response")
+        assert (status,result)==(201,b"response"),(status,result)
+        assert headers.get_all("Content-Type")==["application/probe"],headers
+        assert headers["X-Provider"]=="written" and headers["X-Original"]=="original",headers
         status,headers,result=send(b"", "text/plain", "/writer")
         assert status==200,(status,result)
         parsed=BytesParser(policy=default).parsebytes(b"Content-Type: "+headers["Content-Type"].encode()+b"\r\n\r\n"+result)

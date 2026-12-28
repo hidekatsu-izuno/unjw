@@ -179,10 +179,12 @@ impl Resolver<'_, '_> {
                 Type::Class {
                     name: result_name,
                     arguments: result,
+                    ..
                 },
                 Type::Class {
                     name: target_name,
                     arguments: target,
+                    ..
                 },
             ) => {
                 let projected_result;

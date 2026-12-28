@@ -109,6 +109,71 @@ pub(super) fn check_media(
     emit_if(code, locals, 0x99, 1, |c| status(pool, c, 415))
 }
 
+// A one-element array distinguishes a selected reader returning null from
+// the absence of a reader. In the latter case the stream is still untouched.
+pub(super) fn read_provider(
+    pool: &mut Pool,
+    code: &mut Code,
+    locals: &mut Vec<VerificationType>,
+    endpoint: &super::Endpoint,
+    method: u16,
+) -> Result<Option<u16>> {
+    let Some((index, kind)) = endpoint.inputs.iter().enumerate().find_map(|(i, arg)| {
+        if let Input::Body(kind) = &arg.input {
+            Some((i, *kind))
+        } else {
+            None
+        }
+    }) else {
+        return read(pool, code, locals, &endpoint.inputs);
+    };
+    let media = request_text(
+        pool,
+        code,
+        locals,
+        "getContentType",
+        "application/octet-stream",
+    )?;
+    code.op(&[0x2b], 0, 1)?;
+    code.indexed(0xb2, method, 0, 1)?;
+    code.indexed(0x13, pool.integer(index as i32)?, 0, 1)?;
+    code.local(0x19, media, 0, 1)?;
+    code.indexed(0xb8, pool.member(10, "unjw/internal/ArchiveServletRequest", "readRestEntity",
+        "(Ljakarta/servlet/http/HttpServletRequest;Ljava/lang/reflect/Method;ILjava/lang/String;)[Ljava/lang/Object;")?, 4, 1)?;
+    let result = locals.len() as u16;
+    code.local(0x3a, result, 1, 0)?;
+    locals.push(VerificationType::Object(pool.class("[Ljava/lang/Object;")?));
+    let body = locals.len() as u16;
+    let ty = &endpoint.validation.types[index];
+    let owner = ty
+        .strip_prefix('L')
+        .and_then(|s| s.strip_suffix(';'))
+        .unwrap_or(ty);
+    let class = pool.class(owner)?;
+    code.op(&[0x01], 0, 1)?;
+    code.local(0x3a, body, 1, 0)?;
+    locals.push(VerificationType::Object(class));
+    code.local(0x19, result, 0, 1)?;
+    emit_if(code, locals, 0xc7, 1, |c| {
+        c.local(0x19, result, 0, 1)?;
+        c.op(&[0x03], 0, 1)?;
+        c.op(&[0x32], 2, 1)?;
+        c.indexed(0xc0, class, 1, 1)?;
+        c.local(0x3a, body, 1, 0)
+    })?;
+    code.local(0x19, result, 0, 1)?;
+    let mut nested = locals.clone();
+    emit_if(code, locals, 0xc6, 1, |c| {
+        if kind == Entity::Custom {
+            return status(pool, c, 415);
+        }
+        let slot = read(pool, c, &mut nested, &endpoint.inputs)?.unwrap();
+        c.local(0x19, slot, 0, 1)?;
+        c.local(0x3a, body, 1, 0)
+    })?;
+    Ok(Some(body))
+}
+
 // Consume the stream once, before Servlet parameter lookup can parse a form body.
 pub(super) fn read(
     pool: &mut Pool,

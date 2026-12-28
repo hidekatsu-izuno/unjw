@@ -30,7 +30,7 @@ use super::{
 
 pub(super) const CACHE: u32 = 2;
 pub(super) const EXECUTABLE: u32 = 0;
-const TYPE: u32 = 1;
+pub(in crate::wasm::bytecode) const TYPE: u32 = 1;
 const NAME: u32 = 2;
 const ACCESS: u32 = 3;
 pub(super) const INDEX: u32 = 4;

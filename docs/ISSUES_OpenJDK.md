@@ -226,7 +226,7 @@ unjw の開発中に見つけた現象を、OpenJDK 単体で再現した結果�
 | [JDK-6524042](https://bugs.openjdk.org/browse/JDK-6524042) | EntityResolver2.resolveEntity に外部 DTD と外部実体の名前が null として届いた。 | [EntityResolver2](https://docs.oracle.com/en/java/javase/26/docs/api/java.xml/org/xml/sax/ext/EntityResolver2.html) に沿って外部サブセットには [dtd]、パラメーター実体には % 付きの名前、一般実体には実体名を渡す。 |
 | [JDK-6841139](https://bugs.openjdk.org/browse/JDK-6841139) | Object.wait の通知後、再取得を待つモニターを含む循環を ThreadMXBean が検出しなかった。 | 通知時に待機期限を解除して BLOCKED に遷移し、再取得まで所有者を追跡する。Condition の例は OpenJDK 25 で検出されたため対象外。 |
 | [JDK-8385650](https://bugs.openjdk.org/browse/JDK-8385650) | SignedObject.getObject で内包オブジェクトを復元するときに、元の入力ストリームのフィルターが適用されなかった。 | 読み込み時のフィルターを直列化対象外のフィールドに保持し、内部の ObjectInputStream に設定する。 |
-| [JDK-8345139](https://bugs.openjdk.org/browse/JDK-8345139) | Provider に別名を先に登録し、getServices または getService を挟んで実装を登録すると、別名を検索できなかった。 | 報告 1.1・1.2 の別名消失に対応。別名を実装とは別に保持し、検索時に現在の登録を引く。削除・クリアも確認した。 |
+| [JDK-8345139](https://bugs.openjdk.org/browse/JDK-8345139) | Provider で別名を先に登録して中間参照すると別名が消えた。別名が別の別名を指す場合も、登録順によってサービスを取得できなかった。 | 報告 1.1・1.2 と 2.2 の登録順の問題に対応。検索時に現在の別名をたどり、循環時は登録数を上限に停止する。2.2 は直列化前後に相当する登録順を put で再現。Provider サブクラスの直列化は、今回の登録例では OpenJDK 25 は復元に成功し、unjw は writeObject でカスタム直列化未対応の UnsupportedOperationException。復元後の検索は未確認。 |
 | [JDK-8400395](https://bugs.openjdk.org/browse/JDK-8400395) | 証明書のない PKCS12 秘密鍵エントリーを取得すると NullPointerException が漏れた。 | PrivateKeyEntry の構築時に証明書鎖が欠落または不正であれば、原因を保持した UnrecoverableEntryException に変換する。 |
 | [JDK-8255739](https://bugs.openjdk.org/browse/JDK-8255739) | 非 ASCII の dNSName が置換文字を含む名前として返された。 | GeneralName の IA5String に非 ASCII があれば不正な名前として扱い、解析不能な任意拡張を返さない。 |
 | [JDK-8401068](https://bugs.openjdk.org/browse/JDK-8401068) | 1・2・4 ビットのグレースケール PNG で、透過キーと一致する非ゼロの画素も不透明になった。 | グレー値を出力のビット深度に変換する前に tRNS と比較する。[PNG 回帰試験](../tests/fixtures/PngGrayKeyProbe.java)で 8 ビットも確認した。 |
@@ -367,17 +367,21 @@ AND component in (core-libs, client-libs, security-libs, xml, other-libs, core-s
 
 | 分野 | 収録 | 試験等 | 環境依存 | 画面操作 | API | その他 | 個別判定済み |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| - | 103 | 26 | 24 | 13 | 0 | 36 | 4 |
-| 2d | 1025 | 83 | 181 | 45 | 125 | 578 | 13 |
-| demo | 31 | 31 | 0 | 0 | 0 | 0 | 0 |
-| java.awt | 1531 | 318 | 356 | 326 | 13 | 485 | 33 |
-| java.awt:i18n | 30 | 0 | 13 | 6 | 0 | 9 | 2 |
+| - | 103 | 25 | 23 | 13 | 0 | 36 | 6 |
+| 2d | 1025 | 73 | 149 | 44 | 125 | 557 | 77 |
+| demo | 31 | 15 | 0 | 0 | 0 | 0 | 16 |
+| java.awt | 1531 | 311 | 329 | 324 | 13 | 471 | 83 |
+| java.awt:i18n | 30 | 0 | 4 | 5 | 0 | 5 | 16 |
 | java.beans | 72 | 2 | 0 | 1 | 47 | 0 | 22 |
-| javax.accessibility | 88 | 5 | 26 | 12 | 1 | 43 | 1 |
-| javax.imageio | 126 | 1 | 4 | 0 | 104 | 0 | 17 |
-| javax.sound | 100 | 5 | 15 | 0 | 0 | 76 | 4 |
-| javax.swing | 1123 | 80 | 198 | 151 | 14 | 645 | 35 |
-| 合計 | 4229 | 551 | 817 | 554 | 304 | 1872 | 131 |
+| javax.accessibility | 88 | 4 | 2 | 6 | 1 | 19 | 56 |
+| javax.imageio | 126 | 1 | 2 | 0 | 97 | 0 | 26 |
+| javax.sound | 100 | 3 | 9 | 0 | 0 | 57 | 31 |
+| javax.swing | 1123 | 78 | 197 | 151 | 14 | 644 | 39 |
+| 合計 | 4229 | 512 | 715 | 544 | 297 | 1789 | 372 |
+
+個別判定 372 件の内訳は修正済み 8 件、再現せず 15 件、対応不要 11 件、該当経路なし 176 件、対象外 162 件。未確認の 3,857 件には依存クラスがなく実行できなかった報告も含む。判定には再現試験のほか、報告本文と実装、[BeanProperty の仕様](https://docs.oracle.com/en/java/javase/26/docs/api/java.desktop/java/beans/BeanProperty.html)などの照合を用いた。
+
+修正した 8 件のうち、[PNG](../tests/fixtures/PngGrayKeyProbe.java) と [BMP](../tests/fixtures/BmpPaletteSizeProbe.java) は unjw で検証した。残る 6 件は同梱 Swing の修正で、[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の java.desktop に同梱 JAR を適用して実行した。
 
 [セキュリティ・XML・管理 API などの調査記録](ISSUES_OpenJDK_other-libs.tsv)には、2026-12-28 に security-libs、xml、core-svc、globalization、other-libs を再検索した 639 件から、既に調査記録に番号があった 22 件を除いた 617 件を収録した。概算の約 347 件よりも広く、デバッガー・ツール、試験や文書の報告も除外理由を追えるように残した。「要精査」の確認事項は次に調べる内容で、再現を確認した件数には数えない。
 
@@ -453,10 +457,13 @@ tools/low-load bash tests/check-core-library-bugs.sh
 
 ## 同梱の Swing ライブラリで修正した不具合
 
-OpenJDK 25.0.2 を基にした `unjw-swing.jar` で次の 20 件を再現した。[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の `java.desktop` にビルドした JAR を適用し、ヘッドレスで実行した。リストの英字変換は試験時のみ `--add-opens java.desktop/javax.swing.text.html=ALL-UNNAMED` を指定して直接検証した。修正後は 20 件すべてが成功した。
+OpenJDK 25.0.2 を基にした `unjw-swing.jar` で次の 23 件を再現した。[回帰試験](../tests/fixtures/OptionalSwingRegressions.java)は JDK 25 の `java.desktop` にビルドした JAR を適用し、ヘッドレスで実行した。リストの英字変換は試験時のみ `--add-opens java.desktop/javax.swing.text.html=ALL-UNNAMED` を指定して直接検証した。修正後は 23 件すべてが成功した。
 
 | 報告 | 再現条件と修正前の現象 | 修正後の動作 |
 | --- | --- | --- |
+| [JDK-8360070](https://bugs.openjdk.org/browse/JDK-8360070) | 文末で直前の文字を問い合わせると null が返る。 | 文字単位の直前検索では文末を許可し、空文書や範囲外は null とする。パスワードのマスクは維持する。 |
+| [JDK-6427772](https://bugs.openjdk.org/browse/JDK-6427772) | 支援機能経由で参照した項目を削除しても親メニューへの参照が残る。 | ポップアップの現在の親からメニューを求め、削除・付け替えに追従する。 |
+| [JDK-8229817](https://bugs.openjdk.org/browse/JDK-8229817) | JLabel.setLabelFor の対象からラベルへの逆方向の関係が欠ける。 | LABELED_BY を公開し、再設定時には自動生成した古い関係を解除する。 |
 | [JDK-8380790](https://bugs.openjdk.org/browse/JDK-8380790) | HTML 表示中の `JEditorPane` で `getAccessibleText()` を呼ぶたびに文書リスナーが増える。 | 同じ文書では支援機能用のオブジェクトを再利用し、文書の差し替え後は古い文書からリスナーを外す。 |
 | [JDK-8390296](https://bugs.openjdk.org/browse/JDK-8390296) | Look and Feel が登録したキーが `UIManager.getDefaults().keySet()` にあっても `containsKey` は偽を返す。 | 遅延初期化する値を読み出さず、登録先の表も検索する。 |
 | [JDK-8391985](https://bugs.openjdk.org/browse/JDK-8391985) | コンポーネントから外れた `View` で上下の移動先を求めると `NullPointerException` が発生する。 | 移動先がないことを示す `-1` を返す。 |

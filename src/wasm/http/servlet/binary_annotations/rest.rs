@@ -77,20 +77,6 @@ fn consumes(annotations: &[RuntimeAnnotation]) -> Result<Option<Vec<String>>> {
 }
 
 // The first line encodes the default writer, not a method-selection constraint.
-fn equivalent_offers(left: &str, right: &str) -> bool {
-    let key = |encoded: &str| {
-        let mut media = encoded
-            .lines()
-            .skip(1)
-            .map(|s| s.trim().to_ascii_lowercase())
-            .collect::<Vec<_>>();
-        media.sort_unstable();
-        media.dedup();
-        media
-    };
-    key(left) == key(right)
-}
-
 fn validate(annotations: &[RuntimeAnnotation]) -> Result<()> {
     let supports_encoded = annotations.iter().any(|a| {
         matches!(
@@ -287,11 +273,20 @@ impl Resources {
             )),
             "custom REST application configuration requires runtime resource selection"
         );
+        let classes = self.providers.into_iter()
+            .map(|location| load(archive, location))
+            .collect::<Result<Vec<_>>>()?;
+        let parameter_providers = classes.iter().any(|class| class.interfaces.iter().any(|name|
+            name == "jakarta/ws/rs/ext/ParamConverterProvider"
+        ));
+        let readers = classes.iter().any(|class| class.interfaces.iter().any(|name|
+            name == "jakarta/ws/rs/ext/MessageBodyReader"
+        ));
+        let writers = classes.iter().any(|class| class.interfaces.iter().any(|name|
+            name == "jakarta/ws/rs/ext/MessageBodyWriter"
+        ));
         let mappers = providers::discover(
-            self.providers
-                .into_iter()
-                .map(|location| load(archive, location))
-                .collect::<Result<Vec<_>>>()?,
+            classes,
             release,
             generated,
             |name| {
@@ -410,7 +405,9 @@ impl Resources {
                 } else if result == "Ljava/util/List;" && parameters::returns_parts(m) {
                     Some(Entity::Parts)
                 } else {
-                    Entity::from_descriptor(result)
+                    Entity::from_descriptor(result).or_else(|| {
+                        (writers && result.starts_with(['L', '['])).then_some(Entity::Custom)
+                    })
                 };
                 ensure!(
                     output.is_some() || result == "V",
@@ -487,13 +484,26 @@ impl Resources {
                 let mut named_parts = false;
                 let generic = parameters::formals(m);
                 for (i, (param, &ty)) in bindings.into_iter().zip(&types).enumerate() {
+                    if param.len() == 1 && param[0].descriptor == "Ljakarta/ws/rs/core/Context;"
+                        && matches!(ty, "Ljakarta/ws/rs/sse/Sse;" | "Ljakarta/ws/rs/sse/SseEventSink;")
+                    {
+                        let sink = ty.ends_with("SseEventSink;");
+                        ensure!(!sink || result == "V", "SSE sink requires a void resource method on {path}");
+                        inputs.push(Binding {
+                            input: if sink { Input::EventSink } else { Input::Sse },
+                            collection: None, default: None, converter: None,
+                        });
+                        continue;
+                    }
                     if param.is_empty() {
                         ensure!(!has_entity, "multiple REST entity parameters on {path}");
                         let entity =
                             if ty == "Ljava/util/List;" && parameters::parts(generic.get(i)) {
                                 Entity::Parts
                             } else {
-                                Entity::from_descriptor(ty).with_context(|| {
+                                Entity::from_descriptor(ty).or_else(|| {
+                                    (readers && ty.starts_with(['L', '['])).then_some(Entity::Custom)
+                                }).with_context(|| {
                                     format!("unsupported REST entity type {ty} on {path}")
                                 })?
                             };
@@ -527,7 +537,7 @@ impl Resources {
                         });
                         continue;
                     }
-                    inputs.push(params.bind(ty, generic.get(i), &param, &mut BTreeSet::new())?);
+                    inputs.push(params.bind(ty, generic.get(i), &param, &mut BTreeSet::new(), parameter_providers)?);
                 }
                 ensure!(
                     !named_parts || !has_entity,
@@ -557,10 +567,14 @@ impl Resources {
                     validation.parameters = false;
                     validation.result = false;
                 }
-                if validation.parameters || validation.result {
+                let readers = readers && inputs.iter().any(|arg| matches!(arg.input, Input::Body(_)));
+                if validation.parameters || validation.result || writers || readers || parameter_providers {
                     validation.types = types.into_iter().map(str::to_owned).collect();
                 }
                 let endpoint = Endpoint {
+                    writers,
+                    readers,
+                    parameter_providers,
                     mappers: mappers.clone(),
                     tail,
                     validation,
@@ -586,7 +600,7 @@ impl Resources {
                 ensure!(
                     !candidates.iter().any(|other| other.tail == endpoint.tail
                         && other.consumes == endpoint.consumes
-                        && equivalent_offers(&other.media, &endpoint.media)),
+                        && crate::wasm::archive_runtime::rest_media::equivalent_offers(&other.media, &endpoint.media)),
                     "ambiguous REST mapping {verb} {path}"
                 );
                 candidates.push(endpoint);
@@ -610,7 +624,7 @@ impl Resources {
                     name: format!("rest:{path}"),
                     class: name.replace('/', "."),
                     params: vec![],
-                    load_on_startup: None,
+                    load_on_startup: parameter_providers.then_some(0),
                     async_supported: None,
                     multipart: None,
                     run_as: None,

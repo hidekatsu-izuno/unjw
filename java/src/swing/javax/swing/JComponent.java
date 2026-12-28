@@ -79,6 +79,8 @@ import javax.accessibility.AccessibleComponent;
 import javax.accessibility.AccessibleContext;
 import javax.accessibility.AccessibleExtendedComponent;
 import javax.accessibility.AccessibleKeyBinding;
+import javax.accessibility.AccessibleRelation;
+import javax.accessibility.AccessibleRelationSet;
 import javax.accessibility.AccessibleRole;
 import javax.accessibility.AccessibleState;
 import javax.accessibility.AccessibleStateSet;
@@ -3878,6 +3880,40 @@ public abstract class JComponent extends Container implements Serializable,
             }
         }
 
+        // The popup owns the component, but its menu is the accessible
+        // parent. Derive it from the current hierarchy to avoid retaining
+        // the menu after removal or reparenting.
+        @Override
+        public Accessible getAccessibleParent() {
+            Accessible parent = super.getAccessibleParent();
+            if (accessibleParent == null && parent instanceof JPopupMenu popup
+                    && popup.getInvoker() instanceof JMenu menu
+                    && menu.getPopupMenu() == popup) {
+                return menu;
+            }
+            return parent;
+        }
+
+        private AccessibleRelation labeledBy;
+
+        @Override
+        public AccessibleRelationSet getAccessibleRelationSet() {
+            AccessibleRelationSet relations = super.getAccessibleRelationSet();
+            if (getClientProperty(JLabel.LABELED_BY_PROPERTY) instanceof JLabel label
+                    && !relations.contains(AccessibleRelation.LABELED_BY)) {
+                labeledBy = new AccessibleRelation(AccessibleRelation.LABELED_BY, label);
+                relations.add(labeledBy);
+            }
+            return relations;
+        }
+
+        private void clearLabelRelation() {
+            if (labeledBy != null) {
+                super.getAccessibleRelationSet().remove(labeledBy);
+                labeledBy = null;
+            }
+        }
+
         // AccessibleContext methods
         //
         /**
@@ -4185,6 +4221,10 @@ public abstract class JComponent extends Container implements Serializable,
                 // old == new == null
                 return;
             }
+        }
+        if (JLabel.LABELED_BY_PROPERTY.equals(key) && oldValue != value
+                && accessibleContext instanceof AccessibleJComponent context) {
+            context.clearLabelRelation();
         }
         clientPropertyChanged(key, oldValue, value);
         firePropertyChange(key.toString(), oldValue, value);

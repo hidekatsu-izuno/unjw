@@ -6,6 +6,8 @@ public class ProviderAliasProbe extends Provider {
     }
 
     public static void main(String[] args) {
+        checkChain(false);
+        checkChain(true);
         for (int i = 0; i < 3; i++) {
             Provider p = new ProviderAliasProbe();
             String alias = "Alg.Alias.MessageDigest.alias1";
@@ -23,5 +25,24 @@ public class ProviderAliasProbe extends Provider {
             p.put("MessageDigest.alg1", "class2");
             if (p.getService("MessageDigest", "alias1") != null) throw new AssertionError();
         }
+    }
+
+    private static void checkChain(boolean reverse) {
+        Provider p = new ProviderAliasProbe();
+        String prefix = "Alg.Alias.MessageDigest.";
+        if (reverse) p.put(prefix + "alias2", "alias1");
+        if (!reverse) p.put("MessageDigest.alg", "class1");
+        p.put(prefix + "alias1", "alg");
+        if (reverse) p.put("MessageDigest.alg", "class1");
+        if (!reverse) p.put(prefix + "alias2", "alias1");
+        Service primary = p.getService("MessageDigest", "alg");
+        if (primary == null || p.getService("MessageDigest", "ALIAS2") != primary
+                || p.getServices().size() != 1) throw new AssertionError("chain");
+        p.remove(prefix + "alias1");
+        if (p.getService("MessageDigest", "alias2") != null) throw new AssertionError("removed");
+        p.put(prefix + "alias1", "ALIAS2");
+        if (p.getService("MessageDigest", "alias2") != null) throw new AssertionError("cycle");
+        p.put(prefix + "alias1", "alg");
+        if (p.getService("MessageDigest", "alias2") != primary) throw new AssertionError("restored");
     }
 }

@@ -2,7 +2,7 @@
 use super::*;
 use crate::runtime_cli::{
     archive::{crypto::strings, regex::CompleteMatch},
-    binary_servlet::parameters::decode_query,
+    binary_servlet::parameters::{self, decode_query},
     servlet_host::standalone::BoundValue,
     servlet_path::canonical,
 };
@@ -16,11 +16,32 @@ struct Routes {
 }
 struct Route {
     method: String,
-    key: String,
     prefix: String,
     pattern: Pattern,
     regex: Option<CompleteMatch>,
+    variants: Vec<Variant>,
+}
+struct Variant {
+    key: String,
     arguments: Vec<Argument>,
+    media: Option<Media>,
+}
+// Encoded once at registration using the same format as WAR resources.
+struct Media {
+    inputs: Option<String>,
+    outputs: Option<String>,
+}
+
+impl Variant {
+    fn offers(&self) -> (&str, &str) {
+        let media = self.media.as_ref();
+        (
+            media.and_then(|m| m.inputs.as_deref()).unwrap_or("*/*"),
+            media
+                .and_then(|m| m.outputs.as_deref())
+                .unwrap_or("application/octet-stream\n*/*"),
+        )
+    }
 }
 struct Argument {
     kind: i32,
@@ -29,7 +50,9 @@ struct Argument {
 }
 enum Source {
     Path(Capture),
-    Query(String),
+    Query(String, bool),
+    Matrix(String, bool),
+    Cookie(String),
     Header(String),
     Form(String),
     Entity,
@@ -54,16 +77,35 @@ impl Argument {
 }
 
 impl Routes {
-    fn register(&mut self, values: Vec<Option<String>>, release: u16) -> Option<()> {
-        let key = values.first()?.as_ref()?.to_owned();
-        let (method, path) = key.split_once(' ')?;
+    fn register(
+        &mut self,
+        values: Vec<Option<String>>,
+        release: u16,
+        media: Option<Media>,
+    ) -> Option<()> {
+        // Older modules also use the full verb and path as their map key.
+        let descriptor = values.first()?.as_deref()?;
+        let (key, route) = descriptor
+            .split_once(' ')
+            .filter(|(id, _)| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
+            .unwrap_or((descriptor, descriptor));
+        let (method, path) = route.split_once(' ')?;
         let parsed = pattern([path, "", ""], release).ok()?;
         let mut arguments = Vec::new();
         let mut entity = false;
         let mut form = false;
         // Old modules start immediately with a non-null type name.
         // A null marker selects the extended plan with @FormParam.
-        let (records, width) = if matches!(values.get(1), Some(None)) {
+        // A second null marker enables request-body providers. Older
+        // modules still use the scalar and byte-array paths below.
+        let marker = values.get(1).and_then(Option::as_deref);
+        let readers =
+            marker == Some("@parameters+readers") || matches!(values.get(1..3), Some([None, None]));
+        let (records, width) = if matches!(marker, Some("@parameters" | "@parameters+readers")) {
+            (&values[2..], 9)
+        } else if readers {
+            (&values[3..], 6)
+        } else if matches!(values.get(1), Some(None)) {
             (&values[2..], 6)
         } else {
             (&values[1..], 5)
@@ -73,6 +115,38 @@ impl Routes {
         }
         for group in records.chunks_exact(width) {
             let ty = group[0].as_deref()?;
+            let encoded = group.get(8).is_some_and(Option::is_some);
+            let mut sources = [1, 2, 3, 5, 6, 7]
+                .into_iter()
+                .filter_map(|i| group.get(i)?.as_ref().map(|name| (i, name)));
+            let source = match sources.next() {
+                Some((1, k)) => Some(Source::Path(*parsed.variables.get(k)?)),
+                Some((2, k)) => Some(Source::Query(k.clone(), encoded)),
+                Some((3, k)) => Some(Source::Header(k.clone())),
+                Some((5, k)) => Some(Source::Form(k.clone())),
+                Some((6, k)) => Some(Source::Matrix(k.clone(), encoded)),
+                Some((7, k)) => Some(Source::Cookie(k.clone())),
+                _ => None,
+            };
+            if sources.next().is_some() {
+                return None;
+            }
+            if let Some(original) = ty.strip_prefix("@Converted ") {
+                let shape = match original.split_once('<').map(|(owner, _)| owner) {
+                    Some("java.util.List") => 1,
+                    Some("java.util.Set") => 2,
+                    Some("java.util.SortedSet") => 3,
+                    _ => 0,
+                };
+                let source = source?;
+                // Defaults remain with the selected converter in the guest.
+                arguments.push(Argument {
+                    kind: (shape << 8) | 18,
+                    source,
+                    default: None,
+                });
+                continue;
+            }
             if let Some(context) = ty.strip_prefix("@Context ") {
                 if group[1..].iter().any(Option::is_some) {
                     return None;
@@ -130,6 +204,19 @@ impl Routes {
                 });
                 continue;
             }
+            if readers && !entity && !form && group[1..].iter().all(Option::is_none) {
+                entity = true;
+                arguments.push(Argument {
+                    kind: match ty {
+                        "java.lang.String" => 16,
+                        "[B" | "byte[]" => 17,
+                        _ => 15,
+                    },
+                    source: Source::Entity,
+                    default: None,
+                });
+                continue;
+            }
             // The high byte selects the collection. The low byte retains
             // the scalar conversion used for each element.
             let (shape, ty) = match ty.split_once('<') {
@@ -156,15 +243,13 @@ impl Routes {
                 "double" | "java.lang.Double" => (8, ty == "double"),
                 _ => return None,
             };
-            let source = match (&group[1], &group[2], &group[3]) {
-                (Some(k), None, None) => Source::Path(*parsed.variables.get(k)?),
-                (None, Some(k), None) => Source::Query(k.clone()),
-                (None, None, Some(k)) => Source::Header(k.clone()),
-                (None, None, None) if !entity && !form && shape == 0 && kind <= 1 => {
+            let source = match source {
+                Some(source) => source,
+                None if !entity && !form && shape == 0 && kind <= 1 => {
                     entity = true;
                     Source::Entity
                 }
-                _ => return None,
+                None => return None,
             };
             if kind == 1 && !matches!(source, Source::Entity) {
                 return None;
@@ -182,6 +267,33 @@ impl Routes {
             .strip_suffix("/*")
             .unwrap_or(&parsed.mapping)
             .to_owned();
+        let variant = Variant {
+            key: key.to_owned(),
+            arguments,
+            media,
+        };
+        let exact = parsed.variables.is_empty();
+        let routes = if exact {
+            self.exact.entry(prefix.clone()).or_default()
+        } else {
+            &mut self.templates
+        };
+        if let Some(route) = routes
+            .iter_mut()
+            .find(|r| r.method == method && r.prefix == prefix && r.pattern.tail == parsed.tail)
+        {
+            let (inputs, outputs) = variant.offers();
+            if route.variants.iter().any(|v| {
+                let (other_inputs, other_outputs) = v.offers();
+                v.key == key
+                    || (inputs == other_inputs
+                        && abi::rest_media::equivalent_offers(outputs, other_outputs))
+            }) {
+                return None;
+            }
+            route.variants.push(variant);
+            return Some(());
+        }
         let regex = if let Tail::Regex { expression, .. } = &parsed.tail {
             Some(
                 CompleteMatch::new(
@@ -196,29 +308,17 @@ impl Routes {
         };
         let route = Route {
             method: method.to_owned(),
-            key,
             prefix,
             regex,
             pattern: parsed,
-            arguments,
+            variants: vec![variant],
         };
-        if route.pattern.variables.is_empty() {
-            let routes = self.exact.entry(route.prefix.clone()).or_default();
-            if routes.iter().any(|r| r.method == route.method) {
-                return None;
-            }
+        if exact {
             routes.push(route);
         } else {
-            if self.templates.iter().any(|r| {
-                r.method == route.method
-                    && r.prefix == route.prefix
-                    && r.pattern.tail == route.pattern.tail
-            }) {
-                return None;
-            }
             let score = route.score();
-            let index = self.templates.partition_point(|r| r.score() >= score);
-            self.templates.insert(index, route);
+            let index = routes.partition_point(|r| r.score() >= score);
+            routes.insert(index, route);
         }
         Some(())
     }
@@ -258,8 +358,7 @@ impl Routes {
                 }
             }
             if route.method == exchange.method.as_str() {
-                exchange.arguments = route.bind(exchange, &segments, &units, &groups);
-                return Some(route.key.clone());
+                return Some(route.prepare(exchange, &segments, &units, &groups));
             }
             if exchange.method == hyper::Method::HEAD && route.method == "GET" && head.is_none() {
                 head = Some((route, segments, units, groups));
@@ -267,8 +366,7 @@ impl Routes {
             allowed.push(route.method.as_str());
         }
         if let Some((route, segments, units, groups)) = head {
-            exchange.arguments = route.bind(exchange, &segments, &units, &groups);
-            return Some(route.key.clone());
+            return Some(route.prepare(exchange, &segments, &units, &groups));
         }
         if allowed.is_empty() {
             return None;
@@ -286,12 +384,69 @@ impl Routes {
             // An empty token requests an automatic OPTIONS response.
             return Some(String::new());
         }
-        // Real route keys always include a space. A comma-separated list
+        // Keys are numeric or contain a space. A comma-separated verb list
         // cannot collide and supplies the NotAllowedException constructor.
         Some(allowed.join(","))
     }
 }
 impl Route {
+    fn prepare(
+        &self,
+        exchange: &mut Exchange,
+        segments: &[&str],
+        units: &[u16],
+        groups: &[i32],
+    ) -> String {
+        let variant = match self.select(exchange) {
+            Ok((variant, media)) => {
+                exchange.selected_media = Ok(media);
+                exchange.arguments = variant.bind(exchange, segments, units, groups);
+                variant
+            }
+            Err(status) => {
+                // The guest reads the status before binding or invoking anything.
+                exchange.selected_media = Err(status);
+                &self.variants[0]
+            }
+        };
+        variant.key.clone()
+    }
+
+    fn select(&self, exchange: &Exchange) -> std::result::Result<(&Variant, Option<String>), i32> {
+        use hyper::header::{ACCEPT, CONTENT_TYPE};
+        if let [only] = self.variants.as_slice()
+            && only.media.is_none()
+        {
+            return Ok((only, None));
+        }
+        let content = exchange
+            .headers
+            .get(CONTENT_TYPE)
+            .map(|value| value.to_str().unwrap_or(""))
+            .unwrap_or("application/octet-stream");
+        let mut accept = String::new();
+        for value in exchange.headers.get_all(ACCEPT) {
+            if !accept.is_empty() {
+                accept.push(',');
+            }
+            accept.push_str(value.to_str().map_err(|_| 406)?);
+        }
+        let (index, selected) = abi::rest_media::select_method(
+            content,
+            &accept,
+            self.variants.iter().map(Variant::offers),
+        )
+        .map_err(|status| -status)?;
+        let variant = &self.variants[index];
+        Ok((
+            variant,
+            variant
+                .media
+                .as_ref()
+                .and_then(|m| m.outputs.as_ref())
+                .map(|_| selected),
+        ))
+    }
     fn score(&self) -> (usize, usize, usize) {
         let (literal, captures, explicit) = self.pattern.tail.specificity();
         (
@@ -300,6 +455,8 @@ impl Route {
             explicit,
         )
     }
+}
+impl Variant {
     fn bind(
         &self,
         exchange: &Exchange,
@@ -318,32 +475,28 @@ impl Route {
                         .get(2 * i..2 * i + 2)
                         .and_then(|g| units.get(g[0] as usize..g[1] as usize))
                         .map(String::from_utf16_lossy),
-                    Source::Query(key) => {
+                    Source::Query(key, encoded) => {
+                        let values =
+                            parameters::query_pairs(exchange.uri.query().unwrap_or(""), key);
+                        return if *encoded {
+                            arg.bind(values.map(str::to_owned))
+                        } else {
+                            arg.bind(values.filter_map(decode_query))
+                        };
+                    }
+                    Source::Matrix(key, encoded) => {
                         return arg.bind(
-                            exchange
-                                .uri
-                                .query()
-                                .into_iter()
-                                .flat_map(|q| q.split('&'))
-                                .filter_map(|pair| {
-                                    let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
-                                    (decode_query(k).as_ref() == Some(key))
-                                        .then(|| decode_query(v))
-                                        .flatten()
-                                }),
+                            parameters::matrix_pairs(exchange.uri.path(), key, *encoded)
+                                .map(std::borrow::Cow::into_owned),
                         );
+                    }
+                    Source::Cookie(key) => {
+                        return arg.bind(parameters::cookie_values(&exchange.headers, key));
                     }
                     Source::Header(key) => {
-                        return arg.bind(
-                            exchange
-                                .headers
-                                .get_all(key.as_str())
-                                .iter()
-                                .filter_map(|v| v.to_str().ok())
-                                .map(str::to_owned),
-                        );
+                        return arg.bind(parameters::header_values(&exchange.headers, key));
                     }
-                    Source::Entity if arg.kind == 9 => Some(
+                    Source::Entity if arg.kind == 9 || arg.kind >= 15 => Some(
                         exchange
                             .headers
                             .get(hyper::header::CONTENT_TYPE)
@@ -366,12 +519,7 @@ impl Route {
                                 .eq_ignore_ascii_case("application/x-www-form-urlencoded")
                         {
                             let text = String::from_utf8_lossy(&exchange.body);
-                            let value = text.split('&').find_map(|pair| {
-                                let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
-                                (decode_query(k).as_ref() == Some(key))
-                                    .then(|| decode_query(v))
-                                    .flatten()
-                            });
+                            let value = parameters::query_pairs(&text, key).find_map(decode_query);
                             return (0, BoundValue::Scalar(value.or_else(|| arg.default.clone())));
                         }
                         let mut fields = vec![media.to_owned(), key.clone()];
@@ -413,6 +561,24 @@ pub(super) fn resolve<T>(
     key.map(|key| char_array(caller, template, key.encode_utf16()))
         .transpose()
 }
+fn register<T>(
+    caller: &mut Caller<'_, T>,
+    registry: Option<Handle>,
+    values: Vec<Option<String>>,
+    release: i32,
+    media: Option<Media>,
+) -> Result<Option<Handle>> {
+    let handle = match registry {
+        Some(h) => h,
+        None => ExternRef::new(&mut *caller, Registry::default())?,
+    };
+    let success = host_ref::<Registry, _>(caller, &handle, "invalid REST routes")?
+        .lock_unpoisoned()
+        .register(values, release as u16, media)
+        .is_some();
+    Ok(success.then_some(handle))
+}
+
 pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
@@ -423,15 +589,54 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          release: i32|
          -> Result<Option<Handle>> {
             let values = strings(&mut caller, &values)?;
-            let handle = match registry {
-                Some(h) => h,
-                None => ExternRef::new(&mut caller, Registry::default())?,
+            register(&mut caller, registry, values, release, None)
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
+        Import::RestRegisterMedia.name(),
+        |mut caller: Caller<'_, T>,
+         registry: Option<Handle>,
+         values: GuestArray,
+         release: i32,
+         consumes: Option<GuestArray>,
+         produces: Option<GuestArray>|
+         -> Result<Option<Handle>> {
+            let values = strings(&mut caller, &values)?;
+            let inputs = if let Some(items) = consumes {
+                let types: Vec<_> = strings(&mut caller, &items)?
+                    .into_iter()
+                    .flatten()
+                    .collect();
+                if abi::rest_media::encode("application/octet-stream", &types).is_none() {
+                    return Ok(None);
+                }
+                let mut inputs: Vec<_> = types
+                    .iter()
+                    .map(|ty| ty.trim().to_ascii_lowercase())
+                    .collect();
+                inputs.sort_unstable();
+                inputs.dedup();
+                (!inputs.is_empty()).then(|| inputs.join(","))
+            } else {
+                None
             };
-            let success = host_ref::<Registry, _>(&caller, &handle, "invalid REST routes")?
-                .lock_unpoisoned()
-                .register(values, release as u16)
-                .is_some();
-            Ok(success.then_some(handle))
+            let outputs = if let Some(items) = produces {
+                let types: Vec<_> = strings(&mut caller, &items)?
+                    .into_iter()
+                    .flatten()
+                    .collect();
+                let Some(encoded) = abi::rest_media::encode("application/octet-stream", &types)
+                else {
+                    return Ok(None);
+                };
+                Some(encoded)
+            } else {
+                None
+            };
+            let media =
+                (inputs.is_some() || outputs.is_some()).then_some(Media { inputs, outputs });
+            register(&mut caller, registry, values, release, media)
         },
     )?;
     linker.func_wrap(
@@ -447,6 +652,42 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
                 let mut guard = host_ref::<Pending, _>(&caller, &pending, "invalid REST exchange")?
                     .lock_unpoisoned();
                 let e = guard.as_mut().context("closed REST exchange")?;
+                if index == -3 {
+                    let media = std::mem::replace(&mut e.selected_media, Ok(None));
+                    drop(guard);
+                    return match media {
+                        Err(status) => Ok((status, None)),
+                        Ok(value) => Ok((
+                            0,
+                            value
+                                .map(|s| char_array(&mut caller, &chars, s.encode_utf16()))
+                                .transpose()?,
+                        )),
+                    };
+                }
+                if index == -2 {
+                    let headers = e.headers.clone();
+                    drop(guard);
+                    let mut pairs = Vec::with_capacity(headers.len() * 2);
+                    for (name, value) in &headers {
+                        let key = char_array(&mut caller, &chars, name.as_str().encode_utf16())?;
+                        let val = char_array(
+                            &mut caller,
+                            &chars,
+                            value.as_bytes().iter().copied().map(u16::from),
+                        )?;
+                        pairs.push(wasmtime::Val::AnyRef(Some(key.into())));
+                        pairs.push(wasmtime::Val::AnyRef(Some(val.into())));
+                    }
+                    return Ok((
+                        0,
+                        Some(crate::runtime_cli::archive::http::array(
+                            &mut caller,
+                            &bytes,
+                            &pairs,
+                        )?),
+                    ));
+                }
                 if index == -1 {
                     let body = std::mem::take(&mut e.body);
                     drop(guard);

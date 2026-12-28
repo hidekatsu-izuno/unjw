@@ -7,7 +7,7 @@ use crate::wasm::bytecode::rest::client::provider::{
     bodies::{ARGS, READER, SIG, WRITER},
 };
 use std::collections::BTreeMap;
-pub(in crate::wasm::bytecode::rest) const FACTORY: &str = "(Z)Ljava/util/List;";
+pub(in crate::wasm::bytecode::rest) const FACTORY: &str = "(I)Ljava/util/List;";
 const TOKEN: &str = "jakarta/ws/rs/core/GenericType";
 const ANNS: &str = "[Ljava/lang/annotation/Annotation;";
 const MULTI: &str = "jakarta/ws/rs/core/MultivaluedMap";
@@ -49,10 +49,11 @@ pub(in crate::wasm::bytecode::rest) fn factory<R: Read + Seek>(
 ) -> Result<Vec<ValType>> {
     let mut instances = BTreeMap::new();
     let (list, init) = constructor(id, builtin("java/util/ArrayList"), "()V", l)?;
-    c.extend([LocalGet(0), If(REF)]);
-    for contract in [READER, WRITER] {
-        if contract == WRITER {
-            c.push(Else);
+    // 0 writer, 1 reader, 2 parameter converter. A class implementing
+    // several contracts shares the instance regardless of lookup order.
+    for (kind, contract) in [(2, server::converters::PROVIDER), (1, READER), (0, WRITER)] {
+        if kind != 0 {
+            c.extend([LocalGet(0), I32Const(kind), I32Eq, If(E)]);
         }
         let cache = l.global(Value::Ref(list));
         c.extend([
@@ -90,8 +91,10 @@ pub(in crate::wasm::bytecode::rest) fn factory<R: Read + Seek>(
             End,
             GlobalGet(cache),
         ]);
+        if kind != 0 {
+            c.extend([Return, End]);
+        }
     }
-    c.push(End);
     Ok(vec![PAYLOAD])
 }
 

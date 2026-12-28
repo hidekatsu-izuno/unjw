@@ -557,16 +557,18 @@ fn reference_signature(left: &Operand, right: &Operand, descriptor: &str) -> Opt
         Some(GenericType::Class {
             name,
             arguments: left_arguments,
+            owner,
         }),
         Some(GenericType::Class {
             name: right_name,
             arguments: right_arguments,
+            owner: right_owner,
         }),
     ) = (&left.generic_type, &right.generic_type)
     else {
         return None;
     };
-    if name != right_name
+    if owner != right_owner || name != right_name
         || left_arguments.len() != right_arguments.len()
         || left.descriptor != descriptor
     {
@@ -584,6 +586,7 @@ fn reference_signature(left: &Operand, right: &Operand, descriptor: &str) -> Opt
         })
         .collect();
     Some(GenericType::Class {
+        owner: owner.clone(),
         name: name.clone(),
         arguments,
     })

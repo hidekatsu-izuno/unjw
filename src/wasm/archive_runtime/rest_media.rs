@@ -94,7 +94,7 @@ impl<'a> Range<'a> {
 
 /// The first line records the entity writer's fallback. No header or
 /// annotation value can introduce an extra candidate via a newline.
-pub(crate) fn encode(default: &str, offers: &[String]) -> Option<String> {
+pub fn encode(default: &str, offers: &[String]) -> Option<String> {
     let mut encoded = default.to_owned();
     for offer in offers {
         Range::parse(offer, true)?;
@@ -107,10 +107,27 @@ pub(crate) fn encode(default: &str, offers: &[String]) -> Option<String> {
     Some(encoded)
 }
 
+pub fn equivalent_offers(left: &str, right: &str) -> bool {
+    let key = |encoded: &str| {
+        let mut media = encoded
+            .lines()
+            .skip(1)
+            .map(|s| s.trim().to_ascii_lowercase())
+            .collect::<Vec<_>>();
+        media.sort_unstable();
+        media.dedup();
+        media
+    };
+    key(left) == key(right)
+}
+
 /// Resolve Accept in the caller's request, after Servlet filters have run.
 /// Only validated type tokens and server-declared parameters reach the response.
 pub fn select(accept: &str, encoded: &str) -> Option<String> {
-    let choice = negotiate(&accepted(accept), encoded)?;
+    render(negotiate(&accepted(accept), encoded)?, encoded)
+}
+
+fn render(choice: Choice<'_>, encoded: &str) -> Option<String> {
     let mut media = format!("{}/{}", choice.main, choice.sub);
     let mut charset = false;
     for parameter in choice.parameters {
@@ -218,7 +235,7 @@ fn negotiate<'a>(ranges: &[Range<'a>], encoded: &'a str) -> Option<Choice<'a>> {
 
 /// Each method has one line of request types followed by its encoded output
 /// types. The compiler only emits validated, nonempty media type lines.
-pub(crate) fn candidate(consumes: &[String], media: &str) -> String {
+pub fn candidate(consumes: &[String], media: &str) -> String {
     let request = if consumes.is_empty() {
         "*/*".to_owned()
     } else {
@@ -233,14 +250,39 @@ pub const UNACCEPTABLE: i32 = -406;
 /// Select a method before reading the request entity. Negative results
 /// distinguish an unsupported request from an unacceptable response.
 pub fn resource(content: &str, accept: &str, candidates: &str) -> i32 {
-    let Some(actual) = Range::parse(content.split(';').next().unwrap_or("").trim(), false) else {
-        return UNSUPPORTED;
-    };
+    choose(
+        content,
+        accept,
+        candidates
+            .split("\n\n")
+            .map(|method| method.split_once('\n')),
+    )
+    .map_or_else(|status| status, |(index, _, _)| index as i32)
+}
+
+/// Standalone routes store their plans separately. Reuse the winning
+/// negotiation so the Accept list is parsed only once for all overloads.
+pub fn select_method<'a>(
+    content: &str,
+    accept: &'a str,
+    candidates: impl Iterator<Item = (&'a str, &'a str)>,
+) -> Result<(usize, String), i32> {
+    let (index, choice, encoded) = choose(content, accept, candidates.map(Some))?;
+    Ok((index, render(choice, encoded).ok_or(UNACCEPTABLE)?))
+}
+
+fn choose<'a>(
+    content: &str,
+    accept: &'a str,
+    candidates: impl Iterator<Item = Option<(&'a str, &'a str)>>,
+) -> Result<(usize, Choice<'a>, &'a str), i32> {
+    let actual =
+        Range::parse(content.split(';').next().unwrap_or("").trim(), false).ok_or(UNSUPPORTED)?;
     let ranges = accepted(accept);
     let mut failure = UNSUPPORTED;
     let mut best = None;
-    for (index, method) in candidates.split("\n\n").enumerate() {
-        let Some((inputs, outputs)) = method.split_once('\n') else {
+    for (index, method) in candidates.enumerate() {
+        let Some((inputs, outputs)) = method else {
             continue;
         };
         let Some(specificity) = inputs
@@ -255,17 +297,46 @@ pub fn resource(content: &str, accept: &str, candidates: &str) -> i32 {
         failure = UNACCEPTABLE;
         if let Some(choice) = negotiate(&ranges, outputs) {
             let score = (specificity, choice.rank);
-            if best.is_none_or(|(old, _)| score > old) {
-                best = Some((score, index as i32));
+            if best.as_ref().is_none_or(|(old, _)| score > *old) {
+                best = Some((score, (index, choice, outputs)));
             }
         }
     }
-    best.map_or(failure, |(_, index)| index)
+    best.map(|(_, selected)| selected).ok_or(failure)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn representations_share_selection_and_keep_original_index() {
+        let candidates = [
+            ("text/*", "application/octet-stream\ntext/plain"),
+            ("text/plain", "application/octet-stream\napplication/json"),
+            (
+                "text/plain",
+                "application/octet-stream\ntext/plain;charset=ISO-8859-1",
+            ),
+        ];
+        let input = "text/plain;charset=UTF-8";
+        let select =
+            |content: &str, accept: &str| select_method(content, accept, candidates.into_iter());
+        assert_eq!(
+            select(input, "application/json"),
+            Ok((1, "application/json".into()))
+        );
+        assert_eq!(
+            select(input, "application/json;q=0, */*"),
+            Ok((2, "text/plain;charset=ISO-8859-1".into()))
+        );
+        assert_eq!(select(input, "image/png"), Err(UNACCEPTABLE));
+        assert_eq!(select("image/png", "*/*"), Err(UNSUPPORTED));
+        assert!(equivalent_offers(
+            "application/octet-stream\ntext/plain\napplication/json",
+            "application/json\nAPPLICATION/JSON\ntext/plain"
+        ));
+    }
 
     #[test]
     fn rest_media_resource_selection() {

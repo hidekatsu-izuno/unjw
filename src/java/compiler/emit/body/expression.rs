@@ -1442,6 +1442,7 @@ impl BodyEmitter<'_, '_, '_> {
         };
         Ok(Value {
             generic_type: Some(GenericType::Class {
+                owner: None,
                 name: "java/lang/Class".into(),
                 arguments: vec![Argument::Exact(argument)],
             }),

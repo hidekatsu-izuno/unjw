@@ -23,6 +23,13 @@ pub(super) fn candidates<R: Read + Seek>(
             if file.access & ABSTRACT != 0 {
                 continue;
             }
+            if contract == super::server::converters::PROVIDER {
+                // ParamConverterProvider has a generic method, not a type parameter.
+                if let Ok(priority) = mapper::priority(&file) {
+                    candidates.push((priority, name, String::new()));
+                }
+                continue;
+            }
             let mut ancestors = BTreeMap::new();
             let mut todo = vec![file.clone()];
             while let Some(base) = todo.pop() {

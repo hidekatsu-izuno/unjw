@@ -1116,6 +1116,7 @@ impl ClassEmitter<'_, '_> {
                 ..
             } => self.signature_type(ty, 0, TypeScope::default())?,
             TypeDeclarationKind::Enum { .. } => Some(GenericType::Class {
+                owner: None,
                 name: "java/lang/Enum".into(),
                 arguments: vec![super::signature::Argument::Exact(GenericType::class(
                     &self.name,

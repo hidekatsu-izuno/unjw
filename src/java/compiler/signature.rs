@@ -9,6 +9,7 @@ pub(super) enum Type {
     Class {
         name: String,
         arguments: Vec<Argument>,
+        owner: Option<Box<Self>>,
     },
 }
 
@@ -42,6 +43,7 @@ pub(super) struct TypeParameter {
 impl Type {
     pub fn class(name: impl Into<String>) -> Self {
         Self::Class {
+            owner: None,
             name: name.into(),
             arguments: Vec::new(),
         }
@@ -61,7 +63,9 @@ impl Type {
         match self {
             Self::Variable(_) | Self::Intersection(_) => true,
             Self::Array(component) => component.requires_signature(),
-            Self::Class { arguments, .. } => !arguments.is_empty(),
+            Self::Class {
+                arguments, owner, ..
+            } => owner.is_some() || !arguments.is_empty(),
             Self::Primitive(_) => false,
         }
     }
@@ -71,12 +75,17 @@ impl Type {
             Self::Variable(_) => true,
             Self::Intersection(bounds) => bounds.iter().any(Self::uses_type_variables),
             Self::Array(component) => component.uses_type_variables(),
-            Self::Class { arguments, .. } => arguments.iter().any(|argument| match argument {
-                Argument::Exact(ty) | Argument::Extends(ty) | Argument::Super(ty) => {
-                    ty.uses_type_variables()
-                }
-                Argument::Any => false,
-            }),
+            Self::Class {
+                arguments, owner, ..
+            } => {
+                owner.as_deref().is_some_and(Self::uses_type_variables)
+                    || arguments.iter().any(|argument| match argument {
+                        Argument::Exact(ty) | Argument::Extends(ty) | Argument::Super(ty) => {
+                            ty.uses_type_variables()
+                        }
+                        Argument::Any => false,
+                    })
+            }
             Self::Primitive(_) => false,
         }
     }
@@ -88,12 +97,19 @@ impl Type {
                 bounds.iter().any(|bound| bound.mentions_variable(variable))
             }
             Self::Array(component) => component.mentions_variable(variable),
-            Self::Class { arguments, .. } => arguments.iter().any(|argument| match argument {
-                Argument::Exact(ty) | Argument::Extends(ty) | Argument::Super(ty) => {
-                    ty.mentions_variable(variable)
-                }
-                Argument::Any => false,
-            }),
+            Self::Class {
+                arguments, owner, ..
+            } => {
+                owner
+                    .as_deref()
+                    .is_some_and(|t| t.mentions_variable(variable))
+                    || arguments.iter().any(|argument| match argument {
+                        Argument::Exact(ty) | Argument::Extends(ty) | Argument::Super(ty) => {
+                            ty.mentions_variable(variable)
+                        }
+                        Argument::Any => false,
+                    })
+            }
             Self::Primitive(_) => false,
         }
     }
@@ -103,8 +119,11 @@ impl Type {
             Self::Variable(_) => false,
             Self::Intersection(_) => false,
             Self::Array(component) => component.is_reifiable(),
-            Self::Class { arguments, .. } => {
-                arguments.iter().all(|arg| matches!(arg, Argument::Any))
+            Self::Class {
+                arguments, owner, ..
+            } => {
+                owner.as_deref().is_none_or(Self::is_reifiable)
+                    && arguments.iter().all(|arg| matches!(arg, Argument::Any))
             }
             Self::Primitive(_) => true,
         }
@@ -124,9 +143,23 @@ impl Type {
             }
             // The signature format has no field type for an inferred intersection.
             Self::Intersection(bounds) => bounds[0].write(out),
-            Self::Class { name, arguments } => {
-                out.push('L');
-                out.push_str(name);
+            Self::Class {
+                name,
+                arguments,
+                owner,
+            } => {
+                if let Some(outer) = owner {
+                    outer.write(out);
+                    out.pop(); // replace the owner's terminating ';' by a member suffix
+                    out.push('.');
+                    let Self::Class { name: prefix, .. } = outer.as_ref() else {
+                        unreachable!()
+                    };
+                    out.push_str(&name[prefix.len() + 1..]);
+                } else {
+                    out.push('L');
+                    out.push_str(name);
+                }
                 if !arguments.is_empty() {
                     out.push('<');
                     for argument in arguments {
@@ -173,7 +206,15 @@ impl Type {
                     .map(|bound| bound.substitute(bindings))
                     .collect::<Option<_>>()?,
             ),
-            Self::Class { name, arguments } => Self::Class {
+            Self::Class {
+                name,
+                arguments,
+                owner,
+            } => Self::Class {
+                owner: match owner {
+                    Some(t) => Some(Box::new(t.substitute(bindings)?)),
+                    None => None,
+                },
                 name: name.clone(),
                 arguments: arguments
                     .iter()
@@ -238,8 +279,11 @@ impl From<jvm::Type> for Type {
             jvm::Type::Variable(name) => Self::Variable(name),
             jvm::Type::Array(component) => Self::Array(Box::new((*component).into())),
             jvm::Type::Class {
-                name, arguments, ..
+                name,
+                arguments,
+                owner,
             } => Self::Class {
+                owner: owner.map(|t| Box::new((*t).into())),
                 name,
                 arguments: arguments.into_iter().map(Into::into).collect(),
             },

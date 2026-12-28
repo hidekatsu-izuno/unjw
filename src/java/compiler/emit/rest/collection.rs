@@ -33,6 +33,7 @@ pub(super) fn bind(
     locals: &mut Vec<VerificationType>,
     next: &mut u16,
     binding: &Binding,
+    converter: Option<u16>,
 ) -> Result<parameter::Argument> {
     let (implementation, interface_name, wrapper) = match kind {
         Collection::List => ("java/util/ArrayList", "List", "unmodifiableList"),
@@ -75,7 +76,13 @@ pub(super) fn bind(
         code.op(&[0xbe], 1, 1)?;
         emit_if(code, locals, 0x99, 1, |c| {
             singleton(pool, c)?;
-            literal(pool, c, default)?;
+            if converter.is_some() {
+                // A missing element lets bind_plan use the converter's
+                // cached default, or the text default for built-in parsing.
+                c.op(&[0x01], 0, 1)?;
+            } else {
+                literal(pool, c, default)?;
+            }
             c.op(&[0x53], 3, 0)?;
             c.local(0x3a, source, 1, 0)
         })?;
@@ -112,7 +119,8 @@ pub(super) fn bind(
         c.local(0x3a, element, 1, 0)?;
         *next += 1;
         inner.push(VerificationType::Object(pool.class(STRING)?));
-        let converted = parameter::bind(pool, c, &mut inner, next, element, binding)?;
+        let converted =
+            parameter::bind_plan(pool, c, &mut inner, next, element, binding, converter)?;
         c.local(0x19, values, 0, 1)?;
         converted.load(c)?;
         interface(

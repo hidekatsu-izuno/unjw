@@ -1,7 +1,10 @@
 //! Declaration data for the isolated annotation processor. Each binary type
 //! occupies a single line, so its members can be entered lazily in the guest.
 use super::*;
-use crate::java::classfile::AnnotationValue as Value;
+use crate::java::classfile::{
+    AnnotationValue as Value, ModelAnnotation, ModelAttributes, ModelOwner, TypeAnnotation,
+    TypeAnnotationTarget as Target, TypePathStep as Step,
+};
 use std::fmt::Write;
 
 pub fn escape(s: &str) -> String {
@@ -16,6 +19,14 @@ pub fn escape(s: &str) -> String {
 
 fn name(s: &str) -> String {
     s.replace(['/', '$'], ".")
+}
+
+fn qualified(n: &str, owner: Option<&Type>) -> String {
+    if let Some(outer @ Type::Class { name: prefix, .. }) = owner {
+        format!("{}.{}", display(outer), &n[prefix.len() + 1..])
+    } else {
+        name(n)
+    }
 }
 
 fn display(t: &Type) -> String {
@@ -35,8 +46,12 @@ fn display(t: &Type) -> String {
         Type::Variable(v) => v.clone(),
         Type::Intersection(bounds) => types(bounds, " & "),
         Type::Array(c) => format!("{}[]", display(c)),
-        Type::Class { name: n, arguments } => {
-            let mut result = name(n);
+        Type::Class {
+            name: n,
+            arguments,
+            owner,
+        } => {
+            let mut result = qualified(n, owner.as_deref());
             if !arguments.is_empty() {
                 let args = arguments
                     .iter()
@@ -85,6 +100,9 @@ fn literal(c: &Constant, release: JavaVersion) -> String {
 }
 
 pub fn constant(
+    resolver: &crate::java::compiler::resolve::Resolver<'_, '_>,
+    source: usize,
+    owner: Option<crate::java::compiler::enter::TypeId>,
     tree: &crate::java::compiler::syntax::expression::ExpressionTree,
     release: JavaVersion,
 ) -> Option<String> {
@@ -94,8 +112,16 @@ pub fn constant(
     };
     Evaluator {
         expression: |id| tree.get(id),
-        reference: |_: &ExprKind| None,
-        descriptor: |_: &SyntaxType| None,
+        reference: |kind: &ExprKind| {
+            let field = resolver
+                .annotation_field_reference(source, owner, true, kind, |id| tree.get(id))?;
+            resolver.field_constant(field.field, field.access, &field.descriptor)
+        },
+        descriptor: |ty: &SyntaxType| {
+            resolver
+                .descriptor_with_dimensions(source, owner, ty, 0)
+                .ok()
+        },
         release,
     }
     .evaluate(tree.root)
@@ -159,14 +185,40 @@ fn flags(access: u16, kind: &str) -> String {
     }
     result.join(",")
 }
-fn params(out: &mut String, depth: u8, params: &[signature::TypeParameter]) {
-    for p in params {
+fn params(
+    out: &mut String,
+    depth: u8,
+    params: &[signature::TypeParameter],
+    extra: Option<&Metadata>,
+    owner: ModelOwner,
+) {
+    for (i, p) in params.iter().enumerate() {
+        let class = owner == ModelOwner::Class;
+        let target = if class {
+            Target::ClassTypeParameter(i as u8)
+        } else {
+            Target::MethodTypeParameter(i as u8)
+        };
+        let ann = Uses::new(extra, owner, target).at(&[]);
+        let bounds = p
+            .bounds
+            .iter()
+            .enumerate()
+            .map(|(j, t)| {
+                let target = if class {
+                    Target::ClassBound(i as u8, j as u8)
+                } else {
+                    Target::MethodBound(i as u8, j as u8)
+                };
+                Uses::new(extra, owner, target).render(t)
+            })
+            .collect::<Vec<_>>()
+            .join(";");
+
         write!(
             out,
-            "\x0c{depth}\tTYPE_PARAMETER\t{}\t{}\t\t\t{}",
-            p.name,
-            p.name,
-            types(&p.bounds, ";")
+            "\x0c{depth}\tTYPE_PARAMETER\t{}\t{}\t\t{ann}\t{}",
+            p.name, p.name, bounds
         )
         .unwrap();
     }
@@ -186,38 +238,38 @@ fn annotations(list: &[RuntimeAnnotation]) -> String {
 
 #[derive(Default)]
 pub(super) struct Metadata {
-    annotations: String,
-    fields: Vec<String>,
-    methods: Vec<String>,
-    parameters: Vec<Vec<String>>,
+    annotations: HashMap<ModelOwner, Vec<RuntimeAnnotation>>,
+    types: HashMap<ModelOwner, Vec<TypeAnnotation>>,
+    parameters: Vec<Vec<Vec<RuntimeAnnotation>>>,
     names: Vec<Vec<String>>,
 }
+
 impl Metadata {
-    pub(super) fn read(file: &ClassFile) -> Result<Self> {
-        let mut data = Self {
-            annotations: annotations(&file.runtime_annotations(|_| true)?),
-            ..Self::default()
-        };
-        for f in &file.fields {
-            data.fields
-                .push(annotations(&file.runtime_member_annotations(
-                    &f.name,
-                    &f.descriptor,
-                    true,
-                )?));
+    pub(super) fn read(file: &ClassFile, attributes: ModelAttributes) -> Self {
+        let mut data = Self::default();
+        data.parameters.resize_with(file.methods.len(), Vec::new);
+        for (owner, attr, _) in attributes.annotations {
+            match attr {
+                ModelAnnotation::Declaration(_, list) => {
+                    data.annotations.entry(owner).or_default().extend(list)
+                }
+                ModelAnnotation::Types(_, list) => {
+                    data.types.entry(owner).or_default().extend(list)
+                }
+                ModelAnnotation::Parameters(_, list) => {
+                    let ModelOwner::Method(i) = owner else {
+                        continue;
+                    };
+                    let params = &mut data.parameters[i];
+                    params.resize_with(params.len().max(list.len()), Vec::new);
+                    for (p, more) in params.iter_mut().zip(list) {
+                        p.extend(more);
+                    }
+                }
+                ModelAnnotation::Default(_) => (),
+            }
         }
         for m in &file.methods {
-            data.methods
-                .push(annotations(&file.runtime_member_annotations(
-                    &m.name,
-                    &m.descriptor,
-                    false,
-                )?));
-            let parameters = file
-                .runtime_parameter_annotations(&m.name, &m.descriptor)?
-                .unwrap_or_default();
-            data.parameters
-                .push(parameters.iter().map(|p| annotations(p)).collect());
             let names = m
                 .parameters
                 .as_ref()
@@ -238,8 +290,118 @@ impl Metadata {
                     .collect(),
             );
         }
-        Ok(data)
+        data
     }
+    fn declaration(&self, owner: ModelOwner) -> String {
+        self.annotations
+            .get(&owner)
+            .map(|a| annotations(a))
+            .unwrap_or_default()
+    }
+}
+
+// Preserve the location of each type-use annotation. For example an
+// annotation on List<@A String[]> belongs to argument 0, array component.
+struct Uses<'a> {
+    entries: &'a [TypeAnnotation],
+    target: Target,
+}
+impl<'a> Uses<'a> {
+    fn new(data: Option<&'a Metadata>, owner: ModelOwner, target: Target) -> Self {
+        Self {
+            entries: data
+                .and_then(|m| m.types.get(&owner))
+                .map_or(&[], Vec::as_slice),
+            target,
+        }
+    }
+    fn at(&self, path: &[Step]) -> String {
+        self.entries
+            .iter()
+            .filter(|a| a.target == self.target && a.path == path)
+            .map(|a| annotations(std::slice::from_ref(&a.annotation)))
+            .collect::<Vec<_>>()
+            .join(";")
+    }
+    fn render(&self, t: &Type) -> String {
+        if self.entries.is_empty() {
+            return display(t);
+        }
+        self.render_at(t, &mut Vec::new())
+    }
+    fn render_at(&self, t: &Type, path: &mut Vec<Step>) -> String {
+        let raw = match t {
+            Type::Array(c) => {
+                path.push(Step::Array);
+                let inner = self.render_at(c, path);
+                path.pop();
+                format!("[{inner}]")
+            }
+            Type::Class {
+                name: n,
+                arguments,
+                owner,
+            } if owner.is_some() || !arguments.is_empty() => {
+                // JVM paths start at the outermost type. Each non-static
+                // member advances one INNER_TYPE step before its arguments.
+                let base = path.len();
+                let enclosing = owner.as_deref().map(|outer| self.render_at(outer, path));
+                let mut segment = owner.as_deref();
+                while let Some(Type::Class { owner, .. }) = segment {
+                    path.push(Step::Inner);
+                    segment = owner.as_deref();
+                }
+                let mut args = Vec::new();
+                for (i, arg) in arguments.iter().enumerate() {
+                    path.push(Step::Argument(i as u8));
+                    let text = match arg {
+                        Argument::Exact(t) => self.render_at(t, path),
+                        Argument::Any => annotated_type(&self.at(path), "?".into()),
+                        Argument::Extends(t) | Argument::Super(t) => {
+                            path.push(Step::Wildcard);
+                            let bound = self.render_at(t, path);
+                            path.pop();
+                            let direction = if matches!(arg, Argument::Super(_)) {
+                                "super"
+                            } else {
+                                "extends"
+                            };
+                            annotated_type(&self.at(path), format!("? {direction} {bound}"))
+                        }
+                    };
+                    path.pop();
+                    args.push(text);
+                }
+                let mut raw = name(n);
+                if !args.is_empty() {
+                    write!(raw, "<{}>", args.join(",")).unwrap();
+                }
+                if let Some(enclosing) = enclosing {
+                    raw = format!("^{{{}}}{raw}", encode_type_part(&enclosing));
+                }
+                let result = annotated_type(&self.at(path), raw);
+                path.truncate(base);
+                return result;
+            }
+            _ => display(t),
+        };
+        annotated_type(&self.at(path), raw)
+    }
+}
+
+pub fn annotated_type(annotations: &str, ty: String) -> String {
+    if annotations.is_empty() {
+        return ty;
+    }
+    format!("@{{{}}}{ty}", encode_type_part(annotations))
+}
+
+fn encode_type_part(text: &str) -> String {
+    escape(text)
+        .replace(',', "%2C")
+        .replace('<', "%3C")
+        .replace('>', "%3E")
+        .replace('}', "%7D")
 }
 
 impl ClassPath {
@@ -261,20 +423,41 @@ impl ClassPath {
             } else {
                 "CLASS"
             };
-            let mut base = t.super_class.as_deref().map(name).unwrap_or_default();
-            let mut interfaces = name(&t.interfaces.join(";"));
+            let extra = self
+                .processing
+                .as_ref()
+                .and_then(|m| m.get(&format!("{}/{}", t.module, t.name)));
+            let parent =
+                |i, t: &Type| Uses::new(extra, ModelOwner::Class, Target::Supertype(i)).render(t);
+            let mut base = t
+                .super_class
+                .as_ref()
+                .map(|n| parent(u16::MAX, &Type::class(n)))
+                .unwrap_or_default();
+            let mut interfaces = t
+                .interfaces
+                .iter()
+                .enumerate()
+                .map(|(i, n)| parent(i as u16, &Type::class(n)))
+                .collect::<Vec<_>>()
+                .join(";");
             if let Some(s) = &t.signature {
-                if let Some((parent, rest)) = s.parents.split_first() {
-                    base = display(parent);
-                    interfaces = types(rest, ";");
+                if let Some((first, rest)) = s.parents.split_first() {
+                    base = parent(u16::MAX, first);
+                    interfaces = rest
+                        .iter()
+                        .enumerate()
+                        .map(|(i, t)| parent(i as u16, t))
+                        .collect::<Vec<_>>()
+                        .join(";");
                 }
             }
             if t.access & INTERFACE != 0 {
                 base.clear();
             }
-            let extra = self.processing.as_ref().and_then(|m| m.get(&t.name));
+
             let meta = if let Some(extra) = extra {
-                extra.annotations.clone()
+                extra.declaration(ModelOwner::Class)
             } else {
                 t.annotation
                     .as_ref()
@@ -295,28 +478,30 @@ impl ClassPath {
                 )
             );
             if let Some(s) = &t.signature {
-                params(&mut data, 1, &s.parameters);
+                params(&mut data, 1, &s.parameters, extra, ModelOwner::Class);
             }
             if let Some(record) = &t.record {
-                for c in record {
-                    write!(
-                        data,
-                        "\x0c1\tRECORD_COMPONENT\t{}\t{}\t\t\t",
-                        c.name,
-                        field(c.signature.as_deref().unwrap_or(&c.descriptor))
-                    )
-                    .unwrap();
+                for (index, c) in record.iter().enumerate() {
+                    let owner = ModelOwner::Component(index);
+                    let ann = extra.map(|m| m.declaration(owner)).unwrap_or_default();
+                    let desc = c.signature.as_deref().unwrap_or(&c.descriptor);
+                    let ty = signature::field(desc)
+                        .map(|t| Uses::new(extra, owner, Target::Field).render(&t))
+                        .unwrap_or_else(|| field(desc));
+                    write!(data, "\x0c1\tRECORD_COMPONENT\t{}\t{ty}\t\t{ann}\t", c.name,).unwrap();
                 }
             }
             for (index, f) in t.fields.iter().enumerate() {
-                let ann = extra.map_or("", |d| d.fields[index].as_str());
+                let owner = ModelOwner::Field(index);
+                let ann = extra.map(|m| m.declaration(owner)).unwrap_or_default();
                 if f.access & 0x1000 != 0 {
                     continue;
                 }
                 let ty = f
                     .signature
-                    .as_ref()
-                    .map(display)
+                    .clone()
+                    .or_else(|| signature::field(&f.descriptor))
+                    .map(|t| Uses::new(extra, owner, Target::Field).render(&t))
                     .unwrap_or_else(|| field(&f.descriptor));
                 let k = if f.access & 0x4000 != 0 {
                     "ENUM_CONSTANT"
@@ -337,7 +522,8 @@ impl ClassPath {
                 .unwrap();
             }
             for (index, m) in t.methods.iter().enumerate() {
-                let ann = extra.map_or("", |d| d.methods[index].as_str());
+                let owner = ModelOwner::Method(index);
+                let ann = extra.map(|m| m.declaration(owner)).unwrap_or_default();
                 if m.access & 0x1040 != 0 || m.name == "<clinit>" {
                     continue;
                 }
@@ -366,24 +552,50 @@ impl ClassPath {
                     .and_then(|a| a.defaults.get(&m.name))
                     .map(|v| escape(&value(v)))
                     .unwrap_or_default();
-                let throws = if s.throws.is_empty() {
-                    name(&m.exceptions.join(";"))
+                let exceptions = if s.throws.is_empty() {
+                    m.exceptions.iter().map(Type::class).collect()
                 } else {
-                    types(&s.throws, ";")
+                    s.throws.clone()
                 };
+                let throws = exceptions
+                    .iter()
+                    .enumerate()
+                    .map(|(i, t)| Uses::new(extra, owner, Target::Throws(i as u16)).render(t))
+                    .collect::<Vec<_>>()
+                    .join(";");
                 let varargs = if m.access & 128 != 0 { "1" } else { "" };
                 write!(
                     data,
                     "\x0c1\t{k}\t{}\t{}\t{mods}\t{ann}\t{throws}\t{default}\t{varargs}",
                     m.name,
-                    display(&s.result)
+                    Uses::new(extra, owner, Target::Return).render(&s.result)
                 )
                 .unwrap();
-                params(&mut data, 2, &s.parameters);
+                let receiver = Uses::new(extra, owner, Target::Receiver);
+                if receiver
+                    .entries
+                    .iter()
+                    .any(|a| a.target == Target::Receiver)
+                {
+                    let arguments = t
+                        .signature
+                        .iter()
+                        .flat_map(|sig| &sig.parameters)
+                        .map(|p| Argument::Exact(Type::Variable(p.name.clone())))
+                        .collect();
+                    let ty = Type::Class {
+                        name: t.name.clone(),
+                        arguments,
+                        owner: None,
+                    };
+                    write!(data, "\t\t{}", receiver.render(&ty)).unwrap();
+                }
+                params(&mut data, 2, &s.parameters, extra, owner);
                 for (i, arg) in s.formals.iter().enumerate() {
                     let ann = extra
                         .and_then(|d| d.parameters[index].get(i))
-                        .map_or("", String::as_str);
+                        .map(|a| annotations(a))
+                        .unwrap_or_default();
                     let fallback = format!("arg{i}");
                     let param = extra
                         .and_then(|d| d.names[index].get(i))
@@ -392,7 +604,7 @@ impl ClassPath {
                     write!(
                         data,
                         "\x0c2\tPARAMETER\t{param}\t{}\t\t{ann}\t",
-                        display(arg)
+                        Uses::new(extra, owner, Target::Parameter(i as u8)).render(arg)
                     )
                     .unwrap();
                 }
@@ -405,6 +617,55 @@ impl ClassPath {
                 data = data.replace('\x0c', "\n");
             }
             writeln!(out, "{data}").unwrap();
+        }
+        if !generated {
+            let mut modules = self
+                .modules
+                .values()
+                .chain(
+                    self.platform
+                        .into_iter()
+                        .flat_map(|p| p.descriptors.values()),
+                )
+                .collect::<Vec<_>>();
+            modules.sort_by_key(|m| &m.name);
+            for m in modules {
+                let mut directives = Vec::new();
+                for (name, transitive) in &m.requires {
+                    let phase = m.static_requires.contains(name);
+                    let implicit = m
+                        .file
+                        .requires
+                        .get(name)
+                        .is_some_and(|r| r.flags & 0x8000 != 0);
+                    let origin = if implicit { ":MANDATED" } else { "" };
+                    directives.push(format!("REQUIRES:{name}:{phase}:{transitive}{origin}"));
+                }
+                for (keyword, entries) in [("EXPORTS", &m.exports), ("OPENS", &m.opens)] {
+                    for (pkg, targets) in entries {
+                        directives.push(format!("{keyword}:{pkg}:{}", targets.join(",")));
+                    }
+                }
+                for service in &m.uses {
+                    directives.push(format!("USES:{}", name(service)));
+                }
+                for (service, implementations) in &m.provides {
+                    directives.push(format!(
+                        "PROVIDES:{}:{}",
+                        name(service),
+                        name(&implementations.join(","))
+                    ));
+                }
+                writeln!(
+                    out,
+                    "D\t{}\t{}\t{}\t{}",
+                    m.name,
+                    m.open,
+                    m.automatic,
+                    directives.join(";")
+                )
+                .unwrap();
+            }
         }
     }
 }

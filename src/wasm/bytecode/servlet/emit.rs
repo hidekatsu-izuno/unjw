@@ -596,6 +596,12 @@ impl Method {
             Op::RestEvents => {
                 crate::wasm::bytecode::rest::servlet_context(&declaration.name, linker, &mut code);
             }
+            Op::RestConverter => {
+                locals = crate::wasm::bytecode::rest::servlet_converter(&declaration.name, class, linker, &mut code)?;
+            }
+            Op::RestReadEntity => {
+                locals = crate::wasm::bytecode::rest::servlet_reader(class, linker, &mut code)?;
+            }
             Op::RestWriteResponse => {
                 locals = crate::wasm::bytecode::rest::outbound::emit(class,linker, &mut code)?;
             }

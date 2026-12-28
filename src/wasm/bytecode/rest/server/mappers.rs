@@ -8,20 +8,36 @@ const PUT: &str = "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;";
 // start() locals. Only the selected instances survive startup.
 const REGISTERED: u32 = 24;
 const SELECTED: u32 = 25;
-pub(super) fn collect<R: Read + Seek>(single: bool, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
-    let contract = l.classes.load_builtin(builtin(MAPPER));
+pub(super) fn collect<R: Read + Seek>(
+    single: bool,
+    api: &str,
+    registered: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    let contract = l.classes.load_builtin(builtin(api));
     c.extend([
         Call(l.class_mirror(contract).1),
         LocalGet(11),
         v(CLASS, "isAssignableFrom", "(Ljava/lang/Class;)Z", l)?,
         If(E),
-        LocalGet(REGISTERED),
+        LocalGet(registered),
         LocalGet(11),
         v(CLASS, "getName", STR, l)?,
-        LocalGet(10),
     ]);
-    if !single {
-        c.push(v(CLASS, "newInstance", OBJ, l)?);
+    if single {
+        c.push(LocalGet(10));
+    } else {
+        c.extend([
+            LocalGet(6),
+            RefIsNull,
+            If(E),
+            LocalGet(10),
+            v(CLASS, "newInstance", OBJ, l)?,
+            LocalSet(6),
+            End,
+            LocalGet(6),
+        ]);
     }
     c.extend([v(MAP, "put", PUT, l)?, Drop, End]);
     Ok(())

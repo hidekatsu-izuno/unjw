@@ -9,14 +9,16 @@ pub(super) fn run(
     path: &OsStr,
     processors: &[String],
     options: &[String],
-    model: &str,
-    classpath: &[PathBuf],
+    model: &crate::runtime_cli::project::ProcessorModel,
+    preview: bool,
 ) -> Result<()> {
     fs::create_dir(generated)?;
-    fs::write(generated.join(".unjw-round"), model)?;
+    fs::write(generated.join(".unjw-round"), &model.declarations)?;
+    fs::write(generated.join(".unjw-inputs"), &model.index)?;
     // Filer may read compilation dependencies, but must never load them as
     // processor classes or modify files in the dependency cache.
-    for (index, entry) in classpath.iter().enumerate() {
+    for (index, input) in model.files.iter().enumerate() {
+        let entry = Path::new(input);
         let path = generated.join(format!(".unjw-input-{index}.jar"));
         if entry.is_dir() {
             archive::write(&path, "", &["-M".into()], &[entry])?;
@@ -73,6 +75,15 @@ pub(super) fn run(
         jar.into_os_string(),
         "--".into(),
     ];
+    if preview {
+        args.push("--enable-preview".into());
+    }
+    if options
+        .iter()
+        .any(|s| s == "--release" || s.starts_with("--release="))
+    {
+        args.push("--release".into());
+    }
     for (i, option) in options.iter().enumerate() {
         let level = match option.as_str() {
             "--release" | "--source" | "-source" => options.get(i + 1).map(String::as_str),

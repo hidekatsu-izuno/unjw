@@ -48,7 +48,7 @@ impl Resolver<'_, '_> {
         };
         let mut interfaces = Vec::new();
         for bound in bounds {
-            let GenericType::Class { name, arguments } = bound else {
+            let GenericType::Class { name, arguments, .. } = bound else {
                 anyhow::bail!("functional expression target requires an interface type");
             };
             if bounds.len() > 1 && name == "java/lang/Object" {
@@ -62,6 +62,7 @@ impl Resolver<'_, '_> {
                 "functional expression target must be an interface"
             );
             let ground = GenericType::Class {
+                owner: None,
                 name: name.clone(),
                 arguments: arguments
                     .iter()

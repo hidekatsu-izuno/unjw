@@ -1031,11 +1031,15 @@ public class JLabel extends JComponent implements SwingConstants, Accessible
             = "The component this is labelling.")
     public void setLabelFor(Component c) {
         Component oldC = labelFor;
+        if (oldC != c && accessibleContext instanceof AccessibleJLabel context) {
+            context.clearLabelForRelation();
+        }
         labelFor = c;
         firePropertyChange("labelFor", oldC, c);
 
-        if (oldC instanceof JComponent) {
-            ((JComponent)oldC).putClientProperty(LABELED_BY_PROPERTY, null);
+        if (oldC instanceof JComponent old
+                && old.getClientProperty(LABELED_BY_PROPERTY) == this) {
+            old.putClientProperty(LABELED_BY_PROPERTY, null);
         }
         if (c instanceof JComponent) {
             ((JComponent)c).putClientProperty(LABELED_BY_PROPERTY, this);
@@ -1149,6 +1153,15 @@ public class JLabel extends JComponent implements SwingConstants, Accessible
             return null;
         }
 
+        private AccessibleRelation labelForRelation;
+
+        private void clearLabelForRelation() {
+            if (labelForRelation != null) {
+                super.getAccessibleRelationSet().remove(labelForRelation);
+                labelForRelation = null;
+            }
+        }
+
         /**
          * Get the AccessibleRelationSet associated with this object if one
          * exists.  Otherwise return null.
@@ -1164,10 +1177,8 @@ public class JLabel extends JComponent implements SwingConstants, Accessible
             if (!relationSet.contains(AccessibleRelation.LABEL_FOR)) {
                 Component c = JLabel.this.getLabelFor();
                 if (c != null) {
-                    AccessibleRelation relation
-                        = new AccessibleRelation(AccessibleRelation.LABEL_FOR);
-                    relation.setTarget(c);
-                    relationSet.add(relation);
+                    labelForRelation = new AccessibleRelation(AccessibleRelation.LABEL_FOR, c);
+                    relationSet.add(labelForRelation);
                 }
             }
             return relationSet;

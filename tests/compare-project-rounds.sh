@@ -44,6 +44,11 @@ public class Inspect extends AbstractProcessor {
         for (Element e : marked) {
             if (!e.getAnnotation(Mark.class).value().equals(e.getAnnotationMirrors().get(0)
                     .getElementValues().values().iterator().next().getValue())) throw new AssertionError();
+            Mark first=e.getAnnotation(Mark.class);
+            Mark second=e.getAnnotation(Mark.class);
+            if (!first.equals(second) || first.equals(null)
+                || first.hashCode()!=((127*"value".hashCode()) ^ first.value().hashCode()))
+                throw new AssertionError("annotation equality");
             AnnotationMirror annotation = e.getAnnotationMirrors().get(0);
             if (!types.isSameType(annotation.getAnnotationType(), mark.asType())) throw new AssertionError();
             System.out.println("ITEM " + e.getKind() + " " + e.getSimpleName() + " " + elements.getPackageOf(e)

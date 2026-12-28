@@ -3408,6 +3408,40 @@ fn emits_iterable_foreach_and_retains_generic_signatures() {
 }
 
 #[test]
+fn preserves_generic_member_owners_in_fields_and_methods() {
+    let release = JavaVersion::Java17;
+    let cp = ClassPath::with_platform(release);
+    let compile_text = |source: &str| {
+        compile(
+            &[SourceFile {
+                file_name: "Example.java",
+                text: &source.encode_utf16().collect::<Vec<_>>(),
+            }],
+            release,
+            &cp,
+        )
+    };
+    let result = compile_text(
+        "class Outer<T> { class Inner<U> {} }
+         abstract class Example<V> {
+             Outer<V>.Inner<String> value;
+             abstract Outer<V>.Inner<String> copy(Outer<V>.Inner<String> item);
+         }",
+    ).unwrap();
+    let output = result.iter().find(|class| class.internal_name == "Example").unwrap();
+    let file = ClassFile::read(&output.bytes, release, false).unwrap();
+    let signature = "LOuter<TV;>.Inner<Ljava/lang/String;>;";
+    assert_eq!(file.fields[0].descriptor, "LOuter$Inner;");
+    assert_eq!(file.fields[0].signature.as_deref(), Some(signature));
+    let copy = file.methods.iter().find(|m| m.name == "copy").unwrap();
+    assert_eq!(copy.signature.as_ref().unwrap(), &format!("({signature}){signature}"));
+    assert!(compile_text(
+        "class Outer<T> { static class Inner<U> {} }
+         class Example { Outer<String>.Inner<Integer> invalid; }",
+    ).is_err());
+}
+
+#[test]
 fn emits_generic_declarations_and_erased_override_bridges() {
     let release = JavaVersion::Java8;
     let class_path = ClassPath::with_platform(release);

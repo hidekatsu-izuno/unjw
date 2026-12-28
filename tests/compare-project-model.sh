@@ -31,7 +31,17 @@ JAVA
 cat >Parent.java <<'JAVA'
 package probe;
 import java.util.List;
-public abstract class Parent<T> {
+import java.lang.annotation.*;
+@Retention(RetentionPolicy.CLASS)
+@Target({ElementType.TYPE,ElementType.PARAMETER,ElementType.FIELD,ElementType.METHOD})
+@interface Hidden {}
+@Retention(RetentionPolicy.CLASS) @Target(ElementType.TYPE_USE)
+@interface TypeMark { String value(); }
+class Enclosing<X> { class Member<Y> {} }
+@Hidden public abstract class Parent<T> {
+    public @TypeMark("outside") Enclosing<@TypeMark("x") String>.@TypeMark("inside") Member<@TypeMark("y") Integer> complex;
+    @Hidden public List<@TypeMark("item") String> names;
+    @Hidden public abstract @TypeMark("result") T convert(@TypeMark("self") Parent<T> this, @Hidden @TypeMark("param") T value);
     public static final int ANSWER=42;
     @Deprecated public abstract List<T> values(T... args) throws java.io.IOException;
 }
@@ -47,6 +57,10 @@ import javax.lang.model.util.*;
 @SupportedAnnotationTypes("probe.Options")
 @SupportedSourceVersion(javax.lang.model.SourceVersion.RELEASE_17)
 public class Check extends AbstractProcessor {
+    String label(TypeMirror t) {
+        AnnotationMirror a=t.getAnnotationMirrors().get(0);
+        return a.getAnnotationType()+"="+a.getElementValues().values().iterator().next().getValue();
+    }
     public boolean process(Set<? extends TypeElement> a,RoundEnvironment round) {
         if (round.processingOver()) return true;
         Elements el=processingEnv.getElementUtils();
@@ -87,7 +101,30 @@ public class Check extends AbstractProcessor {
             System.out.println("CHECK resource "+resource.getCharContent(false).toString().trim());
         } catch (java.io.IOException ex) { throw new AssertionError(ex); }
         TypeElement parent=el.getTypeElement("probe.Parent");
+        javax.tools.JavaFileObject classfile=el.getFileObjectOf(parent);
+        try (java.io.InputStream data=classfile.openInputStream()) {
+            System.out.println("CHECK classfile "+classfile.getKind()+" "+classfile.getName().endsWith("(/probe/Parent.class)")+" "+data.read());
+        } catch (java.io.IOException ex) { throw new AssertionError(ex); }
+        System.out.println("CHECK retained "+parent.getAnnotationMirrors().get(0).getAnnotationType());
         for (Element e : parent.getEnclosedElements()) {
+            if (e.getSimpleName().contentEquals("complex")) {
+                DeclaredType member=(DeclaredType)e.asType();
+                DeclaredType outer=(DeclaredType)member.getEnclosingType();
+                System.out.println("CHECK binary-inner "+label(outer)+" "+label(outer.getTypeArguments().get(0))
+                    +" "+label(member)+" "+label(member.getTypeArguments().get(0)));
+            }
+            if (e.getSimpleName().contentEquals("names")) {
+                TypeMirror arg=((DeclaredType)e.asType()).getTypeArguments().get(0);
+                System.out.println("CHECK binary-field "+e.getAnnotationMirrors().get(0).getAnnotationType()+" "+label(arg));
+            }
+            if (e.getSimpleName().contentEquals("convert")) {
+                ExecutableElement m=(ExecutableElement)e;
+                VariableElement arg=m.getParameters().get(0);
+                TypeMirror receiver=m.getReceiverType();
+                System.out.println("CHECK binary-receiver "+receiver.getKind()+" "+receiver.getAnnotationMirrors().size());
+                System.out.println("CHECK binary-method "+m.getAnnotationMirrors().get(0).getAnnotationType()+" "+
+                    label(m.getReturnType())+" "+arg.getAnnotationMirrors().get(0).getAnnotationType()+" "+label(arg.asType()));
+            }
             if (e.getSimpleName().contentEquals("values")) {
                 ExecutableElement m=(ExecutableElement)e;
                 System.out.println("CHECK metadata "+m.getParameters().get(0).getSimpleName()+" "+m.getAnnotationMirrors().get(0).getAnnotationType());
@@ -100,6 +137,15 @@ public class Check extends AbstractProcessor {
         for (Element e : app.getEnclosedElements()) {
             if (e.getSimpleName().contentEquals("N"))
                 System.out.println("CHECK source "+((VariableElement)e).getConstantValue()+" "+el.getDocComment(e).trim());
+            if (e.getSimpleName().contentEquals("nested")) {
+                DeclaredType site=(DeclaredType)e.asType();
+                TypeElement inner=el.getTypeElement("demo.Outer.Inner");
+                DeclaredType owner=types.getDeclaredType(el.getTypeElement("demo.Outer"),el.getTypeElement("java.lang.String").asType());
+                DeclaredType made=types.getDeclaredType(owner,inner,el.getTypeElement("java.lang.Integer").asType());
+                System.out.println("CHECK outer "+site+" "+site.getEnclosingType()+" "+types.isSameType(site,made));
+                for (Element member : inner.getEnclosedElements()) if (member.getKind()==ElementKind.FIELD)
+                    System.out.println("CHECK member "+member.getSimpleName()+" "+types.asMemberOf(site,member));
+            }
             if (e.getSimpleName().contentEquals("labels")) {
                 TypeMirror label=((DeclaredType)e.asType()).getTypeArguments().get(0);
                 System.out.println("CHECK type-use "+label.getAnnotationMirrors().get(0).getAnnotationType());
@@ -128,12 +174,15 @@ package demo;
 @java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE) @interface Label {}
 @probe.Tag("one") @probe.Tag("two") class Tagged {}
 class TaggedChild extends Tagged {}
+class Outer<T> { class Inner<U> { T outer; U inner; } }
 @interface Local { int value() default 2+3; }
-@probe.Options(count=8)
+@probe.Options(count=probe.Parent.ANSWER-34)
 abstract class App extends probe.Parent<String> {
+    Outer<String>.Inner<Integer> nested;
     java.util.List<@Label String> labels;
+    static final int BASE=probe.Parent.ANSWER/7;
     /** the answer */
-    static final int N=6*7;
+    static final int N=BASE*7;
     probe.Parent<? extends Number> items;
 }
 JAVA
@@ -163,4 +212,8 @@ sed -n 's/^.*App.java:\([0-9]*:[0-9]*: NOTE: .* location\)$/App.java:\1/p' diagn
 diff -u positions actual-positions
 grep '^CHECK ' actual >log
 diff -u expected log
+# Verify the signature emitted after processing, including owner arguments.
+javap -p -classpath reference demo.App | grep ' nested;' >ref-signature
+javap -p -classpath build/app.jar demo.App | grep ' nested;' >actual-signature
+diff -u ref-signature actual-signature
 echo "PASS Java $release processor model, annotation values, generic types, diagnostics and filer"

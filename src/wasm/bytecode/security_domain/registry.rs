@@ -164,41 +164,52 @@ fn lookup<R: Read + Seek>(
             W::End,
         ]);
     }
-    // Resolve legacy aliases against the current registration. Reading
-    // services between two puts must not discard a pending alias.
-    field(class, layout.aliases, 0, code);
+    // Resolve chains at lookup time so property insertion order doesn't matter.
+    // A valid path cannot traverse more edges than there are alias entries.
+    code.push(W::Block(BlockType::Empty));
+    for (slot, local) in [(layout.aliases, 4), (layout.legacy, 5)] {
+        field(class, slot, 0, code);
+        code.extend([W::LocalTee(local), W::RefIsNull, W::BrIf(0)]);
+    }
+    let get = virtual_call(MAP, "get", GET, linker)?;
     code.extend([
-        W::LocalTee(3),
-        W::RefIsNull,
+        W::LocalGet(4),
+        W::Call(virtual_call(MAP, "size", "()I", linker)?),
+        W::LocalSet(6),
+        W::Loop(BlockType::Empty),
+        W::LocalGet(6),
         W::I32Eqz,
-        W::If(BlockType::Empty),
-        W::LocalGet(3),
+        W::BrIf(1),
+        W::LocalGet(4),
     ]);
     key(1, 2, linker, code)?;
     code.extend([
-        W::Call(virtual_call(MAP, "get", GET, linker)?),
+        W::Call(get),
         W::LocalTee(2),
         W::RefIsNull,
-        W::I32Eqz,
-    ]);
-    field(class, layout.legacy, 0, code);
-    code.extend([
-        W::LocalTee(3),
-        W::RefIsNull,
-        W::I32Eqz,
-        W::I32And,
-        W::If(BlockType::Empty),
-        W::LocalGet(3),
+        W::BrIf(1),
+        W::LocalGet(5),
     ]);
     key(1, 2, linker, code)?;
     code.extend([
-        W::Call(virtual_call(MAP, "get", GET, linker)?),
+        W::Call(get),
+        W::LocalTee(3),
+        W::RefIsNull,
+        W::I32Eqz,
+        W::If(BlockType::Empty),
+        W::LocalGet(3),
         W::Return,
         W::End,
+        W::LocalGet(6),
+        W::I32Const(1),
+        W::I32Sub,
+        W::LocalSet(6),
+        W::Br(0),
         W::End,
+        W::End,
+        W::RefNull(NULL_REF),
     ]);
-    code.push(W::RefNull(NULL_REF));
-    Ok(vec![PAYLOAD])
+    Ok(vec![PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32])
 }
 
 fn services<R: Read + Seek>(

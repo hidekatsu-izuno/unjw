@@ -9,8 +9,8 @@ const HTTP: &str = "jakarta/servlet/http/HttpServletResponse";
 const RES: &str = "jakarta/servlet/ServletResponse";
 const OBJ: &str = "()Ljava/lang/Object;";
 const E: BlockType = BlockType::Empty;
-const BODY: u32 = 3;
-const ENTRIES: u32 = 4;
+const BODY: u32 = 10;
+const ENTRIES: u32 = 11;
 const ENTRY: u32 = 5;
 const KEY: u32 = 6;
 const VALUES: u32 = 7;
@@ -52,13 +52,56 @@ pub(in crate::wasm::bytecode) fn emit<R: Read + Seek>(
     l: &mut Linker<R>,
     c: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
-    // 0 Response, 1 HttpServletResponse, 2 negotiated media type.
+    // 0 Response, 1 HttpServletResponse, 2 negotiated media type,
+    // 3 resource Method, 4 whether the entity was returned directly.
     c.extend([
         LocalGet(1),
         LocalGet(0),
         call(REST, "getStatus", "()I", l)?,
         LocalTee(STATUS),
         call(HTTP, "setStatus", "(I)V", l)?,
+    ]);
+    let writers = part::providers::enabled(false, l);
+    if writers {
+        use super::{client::provider::SETTINGS, server::writers};
+        use crate::wasm::bytecode::instant::static_call;
+        c.extend([Block(E), LocalGet(STATUS), I32Const(200), I32LtS, BrIf(0)]);
+        for status in [204, 205, 304] {
+            c.extend([LocalGet(STATUS), I32Const(status), I32Eq, BrIf(0)]);
+        }
+        c.extend([
+            LocalGet(0),
+            call(REST, "getEntity", OBJ, l)?,
+            LocalTee(BODY),
+            RefIsNull,
+            BrIf(0),
+            I32Const(0),
+            Call(static_call(
+                id,
+                builtin(SETTINGS),
+                "partProviders",
+                part::providers::FACTORY,
+                l,
+            )?),
+            LocalSet(12),
+        ]);
+        writers::encode_response(
+            id,
+            writers::ResponseSlots {
+                providers: 12,
+                response: 0,
+                body: BODY,
+                selected: 2,
+                scratch: 13,
+                resource: 3,
+                direct: 4,
+            },
+            l,
+            c,
+        )?;
+        c.push(End);
+    }
+    c.extend([
         LocalGet(0),
         call(
             REST,
@@ -117,26 +160,31 @@ pub(in crate::wasm::bytecode) fn emit<R: Read + Seek>(
         End,
         End,
     ]);
-    for status in [204, 205, 304] {
+    if !writers {
+        for status in [204, 205, 304] {
+            c.extend([
+                LocalGet(STATUS),
+                I32Const(status),
+                I32Eq,
+                If(E),
+                Return,
+                End,
+            ]);
+        }
         c.extend([
             LocalGet(STATUS),
-            I32Const(status),
-            I32Eq,
+            I32Const(200),
+            I32LtS,
             If(E),
             Return,
             End,
+            LocalGet(0),
+            call(REST, "getEntity", OBJ, l)?,
+            LocalSet(BODY),
         ]);
     }
     c.extend([
-        LocalGet(STATUS),
-        I32Const(200),
-        I32LtS,
-        If(E),
-        Return,
-        End,
-        LocalGet(0),
-        call(REST, "getEntity", OBJ, l)?,
-        LocalTee(BODY),
+        LocalGet(BODY),
         RefIsNull,
         If(E),
         Return,
@@ -249,8 +297,11 @@ pub(in crate::wasm::bytecode) fn emit<R: Read + Seek>(
         I32Const(500),
         call(HTTP, "sendError", "(I)V", l)?,
     ]);
-    let mut locals = vec![PAYLOAD; 6];
-    locals.push(ValType::I32);
+    let mut locals = vec![PAYLOAD; 4];
+    locals.extend([ValType::I32, PAYLOAD, PAYLOAD]);
+    if writers {
+        locals.extend([PAYLOAD; 8]);
+    }
     Ok(locals)
 }
 

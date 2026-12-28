@@ -2988,7 +2988,9 @@ public abstract class JTextComponent extends JComponent implements Scrollable, A
                 ((AbstractDocument)model).readLock();
             }
             try {
-                if (index < 0 || index >= model.getLength()) {
+                int length = model.getLength();
+                if (index < 0 || index > length || (index == length &&
+                        !(part == AccessibleText.CHARACTER && direction == -1))) {
                     return null;
                 }
                 switch (part) {
@@ -3333,7 +3335,9 @@ public abstract class JTextComponent extends JComponent implements Scrollable, A
          */
         private AccessibleTextSequence getSequenceAtIndex(int part,
             int index, int direction) {
-            if (index < 0 || index >= model.getLength()) {
+            int length = model.getLength();
+            if (index < 0 || index > length || (index == length &&
+                    !(part == AccessibleText.CHARACTER && direction == -1))) {
                 return null;
             }
             if (direction < -1 || direction > 1) {

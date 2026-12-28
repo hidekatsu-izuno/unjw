@@ -93,9 +93,107 @@ impl Checks {
         Ok(self.fields)
     }
 
+    // Share the class initializer lookup with message body writers.
+    pub(super) fn resource_method(
+        &mut self,
+        servlet: &str,
+        pool: &mut Pool,
+        endpoint: &Endpoint,
+    ) -> Result<Option<u16>> {
+        let v = &endpoint.validation;
+        if !v.parameters
+            && !v.result
+            && !endpoint.writers
+            && !endpoint.readers
+            && !endpoint.parameter_providers
+        {
+            return Ok(None);
+        }
+        let name = format!("endpoint{}", self.fields.len());
+        let id = pool.member(9, servlet, &name, METHOD)?;
+        self.fields
+            .push(field(&name, METHOD, PRIVATE | STATIC | FINAL));
+        let init = &mut self.init;
+        init.indexed(0x13, pool.class(&endpoint.resource.class)?, 0, 1)?;
+        literal(pool, init, &endpoint.name)?;
+        init.indexed(0x13, pool.integer(v.types.len() as i32)?, 0, 1)?;
+        init.indexed(0xbd, pool.class(CLASS)?, 1, 1)?;
+        for (index, ty) in v.types.iter().enumerate() {
+            init.op(&[0x59], 1, 2)?;
+            init.indexed(0x13, pool.integer(index as i32)?, 0, 1)?;
+            if let Some(wrapper) = parameter::wrapper(ty) {
+                init.indexed(
+                    0xb2,
+                    pool.member(9, wrapper, "TYPE", "Ljava/lang/Class;")?,
+                    0,
+                    1,
+                )?;
+            } else {
+                let owner = ty
+                    .strip_prefix('L')
+                    .and_then(|s| s.strip_suffix(';'))
+                    .unwrap_or(ty);
+                init.indexed(0x13, pool.class(owner)?, 0, 1)?;
+            }
+            init.op(&[0x53], 3, 0)?;
+        }
+        init.indexed(
+            0xb6,
+            pool.member(
+                10,
+                CLASS,
+                "getMethod",
+                "(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;",
+            )?,
+            3,
+            1,
+        )?;
+        init.indexed(0xb3, id, 1, 0)?;
+        Ok(Some(id))
+    }
+
+    pub(super) fn converter(
+        &mut self,
+        servlet: &str,
+        pool: &mut Pool,
+        method: u16,
+        index: usize,
+        binding: &Binding,
+    ) -> Result<u16> {
+        let name = format!("parameter{}", self.fields.len());
+        let descriptor = "[Ljava/lang/Object;";
+        let slot = pool.member(9, servlet, &name, descriptor)?;
+        self.fields
+            .push(field(&name, descriptor, PRIVATE | STATIC | FINAL));
+        let init = &mut self.init;
+        init.indexed(0xb2, method, 0, 1)?;
+        init.indexed(0x13, pool.integer(index as i32)?, 0, 1)?;
+        if let Some(default) = &binding.default {
+            literal(pool, init, default)?;
+        } else {
+            init.op(&[0x01], 0, 1)?;
+        }
+        let required = matches!(&binding.converter, Some(Converter::Required(_)));
+        init.op(&[if required { 0x04 } else { 0x03 }], 0, 1)?;
+        init.indexed(
+            0xb8,
+            pool.member(
+                10,
+                "unjw/internal/ArchiveServletRequest",
+                "prepareRestConverter",
+                "(Ljava/lang/reflect/Method;ILjava/lang/String;Z)[Ljava/lang/Object;",
+            )?,
+            4,
+            1,
+        )?;
+        init.indexed(0xb3, slot, 1, 0)?;
+        Ok(slot)
+    }
+
     pub(super) fn bind(
         &mut self,
         servlet: &str,
+        method: Option<u16>,
         pool: &mut Pool,
         code: &mut Code,
         locals: &mut Vec<VerificationType>,
@@ -123,51 +221,6 @@ impl Checks {
                 self.validator = Some(id);
                 id
             }
-        };
-        let method = if v.parameters || v.result {
-            let name = format!("endpoint{}", self.fields.len());
-            let id = pool.member(9, servlet, &name, METHOD)?;
-            self.fields
-                .push(field(&name, METHOD, PRIVATE | STATIC | FINAL));
-            let init = &mut self.init;
-            init.indexed(0x13, pool.class(&endpoint.resource.class)?, 0, 1)?;
-            literal(pool, init, &endpoint.name)?;
-            init.indexed(0x13, pool.integer(v.types.len() as i32)?, 0, 1)?;
-            init.indexed(0xbd, pool.class(CLASS)?, 1, 1)?;
-            for (index, ty) in v.types.iter().enumerate() {
-                init.op(&[0x59], 1, 2)?;
-                init.indexed(0x13, pool.integer(index as i32)?, 0, 1)?;
-                if let Some(wrapper) = parameter::wrapper(ty) {
-                    init.indexed(
-                        0xb2,
-                        pool.member(9, wrapper, "TYPE", "Ljava/lang/Class;")?,
-                        0,
-                        1,
-                    )?;
-                } else {
-                    let owner = ty
-                        .strip_prefix('L')
-                        .and_then(|s| s.strip_suffix(';'))
-                        .unwrap_or(ty);
-                    init.indexed(0x13, pool.class(owner)?, 0, 1)?;
-                }
-                init.op(&[0x53], 3, 0)?;
-            }
-            init.indexed(
-                0xb6,
-                pool.member(
-                    10,
-                    CLASS,
-                    "getMethod",
-                    "(Ljava/lang/String;[Ljava/lang/Class;)Ljava/lang/reflect/Method;",
-                )?,
-                3,
-                1,
-            )?;
-            init.indexed(0xb3, id, 1, 0)?;
-            Some(id)
-        } else {
-            None
         };
         let receiver = *next;
         *next += 1;

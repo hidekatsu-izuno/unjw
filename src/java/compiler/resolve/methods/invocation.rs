@@ -482,10 +482,12 @@ impl Resolver<'_, '_> {
                 Type::Class {
                     name,
                     arguments: formals,
+                    ..
                 },
                 Type::Class {
                     name: actual,
                     arguments,
+                    ..
                 },
             ) if !formals.is_empty() => {
                 if let (Some(actual), Some(formal)) = (
@@ -551,10 +553,12 @@ impl Resolver<'_, '_> {
             Type::Class {
                 name: left_name,
                 arguments: left_arguments,
+                ..
             },
             Type::Class {
                 name: right_name,
                 arguments: right_arguments,
+                ..
             },
         ) = (left, right)
             && let (Some(left), Some(right)) = (
@@ -571,6 +575,7 @@ impl Resolver<'_, '_> {
                     && left == right
                 {
                     return Ok(Type::Class {
+                        owner: None,
                         name: self.binary_name(current).replace('.', "/"),
                         arguments: left,
                     });
@@ -687,7 +692,7 @@ fn default_type(
     let parameter = &parameters[index];
     if method.throws.iter().any(|ty| matches!(ty, Type::Variable(name) if name == &parameter.name))
         && parameter.bounds.iter().all(|bound| {
-            matches!(bound, Type::Class { name, arguments } if arguments.is_empty()
+            matches!(bound, Type::Class { name, arguments, .. } if arguments.is_empty()
                 && matches!(name.as_str(), "java/lang/Object" | "java/lang/Throwable" | "java/lang/Exception"))
         })
     {

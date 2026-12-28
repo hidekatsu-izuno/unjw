@@ -2609,6 +2609,7 @@ mod import_table {
         RmiRefParts => "rmi-ref-parts" : [ARRAY_REF, ARRAY_REF] -> [ARRAY_REF, I32],
         RmiRefToken => "rmi-ref-token" : [ARRAY_REF, I32, ARRAY_REF] -> [NULLABLE_ARRAY],
         RestRegister => "rest-register" : [EXTERN, ARRAY_REF, I32] -> [EXTERN],
+        RestRegisterMedia => "rest-register-media" : [EXTERN, ARRAY_REF, I32, NULLABLE_ARRAY, NULLABLE_ARRAY] -> [EXTERN],
         RestRequest => "rest-request" : [EXTERN_REF, ARRAY_REF, I32, EXTERN] -> [EXTERN, NULLABLE_ARRAY],
         RestArgument => "rest-argument" : [EXTERN_REF, I32, ARRAY_REF, ARRAY_REF] -> [I32, NULLABLE_ARRAY],
         RestHeader => "rest-header" : [EXTERN_REF, ARRAY_REF, ARRAY_REF] -> [I32],

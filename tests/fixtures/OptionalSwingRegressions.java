@@ -7,7 +7,7 @@ import java.text.ParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Vector;
-import javax.accessibility.AccessibleHypertext;
+import javax.accessibility.*;
 import javax.swing.*;
 import javax.swing.event.TableModelEvent;
 import javax.swing.plaf.basic.BasicListUI;
@@ -291,9 +291,74 @@ public class OptionalSwingRegressions {
         }
     }
 
+    // JDK-8360070
+    static void lastCharacter() {
+        JTextField field = new JTextField("ab");
+        AccessibleText text = field.getAccessibleContext().getAccessibleText();
+        int part = AccessibleText.CHARACTER;
+        if (!"b".equals(text.getBeforeIndex(part, 2))
+                || text.getAtIndex(part, 2) != null || text.getAfterIndex(part, 2) != null
+                || text.getBeforeIndex(part, 3) != null || text.getBeforeIndex(part, 0) != null)
+            throw new AssertionError("text boundaries");
+        AccessibleTextSequence seq = ((AccessibleExtendedText) text).getTextSequenceBefore(part, 2);
+        if (seq == null || seq.startIndex != 1 || seq.endIndex != 2 || !"b".equals(seq.text))
+            throw new AssertionError("sequence");
+        field.setText("");
+        if (text.getBeforeIndex(part, 0) != null) throw new AssertionError("empty");
+        JPasswordField password = new JPasswordField("ab");
+        password.setEchoChar('*');
+        if (!"*".equals(password.getAccessibleContext().getAccessibleText().getBeforeIndex(part, 2)))
+            throw new AssertionError("password");
+    }
+
+    // JDK-6427772
+    static void menuParent() {
+        JMenu menu = new JMenu("menu");
+        JMenuItem item = new JMenuItem("item");
+        AccessibleContext context = item.getAccessibleContext();
+        for (int i = 0; i < 3; i++) {
+            menu.add(item);
+            if (menu.getAccessibleContext().getAccessibleChild(0) != item
+                    || context.getAccessibleParent() != menu) throw new AssertionError("parent");
+            if (i == 0) menu.remove(item);
+            if (i == 1) menu.remove(0);
+            if (i == 2) menu.removeAll();
+            if (context.getAccessibleParent() != null) throw new AssertionError("retained menu");
+        }
+        JMenu other = new JMenu("other");
+        menu.add(item);
+        other.add(item);
+        if (context.getAccessibleParent() != other) throw new AssertionError("reparent");
+    }
+
+    // JDK-8229817
+    static void labelRelations() {
+        JLabel label = new JLabel("label");
+        JTextField a = new JTextField(), b = new JTextField();
+        label.setLabelFor(a);
+        AccessibleContext ac = a.getAccessibleContext(), lc = label.getAccessibleContext();
+        String from = AccessibleRelation.LABEL_FOR, to = AccessibleRelation.LABELED_BY;
+        if (ac.getAccessibleRelationSet().get(to).getTarget()[0] != label
+                || lc.getAccessibleRelationSet().get(from).getTarget()[0] != a)
+            throw new AssertionError("label");
+        label.setLabelFor(b);
+        if (ac.getAccessibleRelationSet().contains(to)
+                || lc.getAccessibleRelationSet().get(from).getTarget()[0] != b)
+            throw new AssertionError("stale relation");
+        AccessibleRelation explicit = new AccessibleRelation(to, b);
+        ac.getAccessibleRelationSet().add(explicit);
+        label.setLabelFor(a);
+        label.setLabelFor(null);
+        if (ac.getAccessibleRelationSet().get(to) != explicit
+                || lc.getAccessibleRelationSet().contains(from)) throw new AssertionError("explicit");
+    }
+
     public static void main(String[] args) throws Exception {
         SwingUtilities.invokeAndWait(() -> {
             try {
+                lastCharacter();
+                menuParent();
+                labelRelations();
                 newRows();
                 modelBoundaries();
                 defaultKit();

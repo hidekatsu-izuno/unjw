@@ -13,6 +13,8 @@ import javax.tools.*;
 // or host filesystem handles are passed to this instance.
 public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, Filer, Messager {
     private boolean over;
+    private boolean preview;
+    private boolean releaseView;
     private boolean failed;
     private boolean previousError;
     private final Set<String> typeNames = new HashSet<>();
@@ -24,6 +26,8 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
     public static void main(String[] args) throws IOException {
         ProcessorHost host = new ProcessorHost();
         for (String arg : args) {
+            if (arg.equals("--release")) { host.releaseView=true; continue; }
+            if (arg.equals("--enable-preview")) { host.preview=true; continue; }
             if (arg.startsWith("RELEASE_")) {
                 host.version = SourceVersion.valueOf(arg);
                 continue;
@@ -36,13 +40,14 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
         host.run(processors);
     }
 
-    private boolean matches(Processor p, String annotation) {
-        for (Object value : p.getSupportedAnnotationTypes()) {
+    private boolean matches(Set<String> patterns, TypeElement type) {
+        String annotation=type==null ? "" : type.getQualifiedName().toString();
+        for (Object value : patterns) {
             String pattern = value.toString();
             int slash=pattern.indexOf('/');
             if (slash>=0) {
                 if (annotation.isEmpty()) continue;
-                ModuleElement m=model.getModuleOf(model.getTypeElement(annotation));
+                ModuleElement m=model.getModuleOf(type);
                 if (m==null || !m.getQualifiedName().contentEquals(pattern.substring(0,slash))) continue;
                 pattern=pattern.substring(slash+1);
             }
@@ -54,30 +59,37 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
 
     private void run(Processor[] processors) throws IOException {
         boolean[] active = new boolean[processors.length];
+        model.inputs.readIndex();
         model.readRound();
-        boolean[] initialized=new boolean[processors.length];
+        List<Set<String>> patterns=new ArrayList<>();
+        for (int i=0;i<processors.length;i++) patterns.add(null);
         for (Element root : model.roots)
-            if (root instanceof TypeElement) typeNames.add(root.toString());
+            if (root instanceof TypeElement) {
+                String prefix=model.multiModule ? model.getModuleOf(root).getQualifiedName()+"/" : "";
+                typeNames.add(prefix+root);
+            }
         while (true) {
             generated.clear();
-            Set<String> remaining = new LinkedHashSet<>(model.annotated.keySet());
+            Set<TypeElement> remaining = new LinkedHashSet<>(model.annotated.keySet());
             boolean empty = remaining.isEmpty();
             for (int i=0; i<processors.length; i++) {
                 if (!active[i] && remaining.isEmpty() && !empty) continue;
                 Processor p = processors[i];
-                if (!initialized[i]) {
+                if (patterns.get(i)==null) {
                     p.init(this);
-                    initialized[i]=true;
+                    p.getSupportedSourceVersion();
+                    patterns.set(i,new LinkedHashSet<>(p.getSupportedAnnotationTypes()));
+                    p.getSupportedOptions();
                 }
                 Set<TypeElement> selected = new LinkedHashSet<>();
-                for (String name : remaining) {
-                    if (matches(p,name)) selected.add(model.getTypeElement(name));
+                for (TypeElement name : remaining) {
+                    if (matches(patterns.get(i),name)) selected.add(name);
                 }
-                if (!active[i] && selected.isEmpty() && !(empty && matches(p,""))) continue;
+                if (!active[i] && selected.isEmpty() && !(empty && matches(patterns.get(i),null))) continue;
                 active[i] = true;
                 if (p.process(Collections.unmodifiableSet(selected), this)) {
-                    for (TypeElement t : selected) remaining.remove(t.getQualifiedName().toString());
-                    if (matches(p,"")) empty = false;
+                    for (TypeElement t : selected) remaining.remove(t);
+                    if (matches(patterns.get(i),null)) empty = false;
                 }
             }
             if (generated.isEmpty() || failed) break;
@@ -85,6 +97,7 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
             args.add("-XDunjw-round");
             args.add("--release");
             args.add(version.name().substring(8));
+            if (model.multiModule) args.add("-XDunjw-multi");
             args.addAll(generated);
             int status = ToolProvider.getSystemJavaCompiler().run(null,null,null,args.toArray(new String[0]));
             if (status!=0) throw new IOException("cannot enter generated sources");
@@ -100,6 +113,7 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
     public Filer getFiler() { return this; }
     public Map<String,String> getOptions() { return Collections.unmodifiableMap(options); }
     public Locale getLocale() { return Locale.ROOT; }
+    public boolean isPreviewEnabled() { return preview; }
     public SourceVersion getSourceVersion() { return version; }
     public Elements getElementUtils() { return model; }
     public Types getTypeUtils() { return model; }
@@ -128,18 +142,18 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
     public boolean processingOver() { return over; }
     public boolean errorRaised() { return previousError; }
     public Set<? extends Element> getRootElements() { return Collections.unmodifiableSet(model.roots); }
-    private Set<? extends Element> annotated(String name) {
+    private Set<? extends Element> annotated(TypeElement name) {
         Set<Element> found = model.annotated.get(name);
         if (found==null) return Collections.emptySet();
         return Collections.unmodifiableSet(found);
     }
     public Set<? extends Element> getElementsAnnotatedWith(TypeElement t) {
         if (t.getKind()!=ElementKind.ANNOTATION_TYPE) throw new IllegalArgumentException();
-        return annotated(t.getQualifiedName().toString());
+        return annotated(t);
     }
     public Set<? extends Element> getElementsAnnotatedWith(Class<? extends java.lang.annotation.Annotation> t) {
         if (!t.isAnnotation()) throw new IllegalArgumentException();
-        return annotated(t.getCanonicalName());
+        return annotated(model.getTypeElement(t.getCanonicalName()));
     }
 
     private static class ResultStream extends OutputStream {
@@ -157,12 +171,16 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
             if (output.pending!=null) output.pending.add(output.path);
         }
     }
-    private static class Output extends SimpleJavaFileObject {
+    static class Output extends SimpleJavaFileObject {
         final String path;
         final List<String> pending;
         final boolean writable;
         boolean opened;
         byte[] data;
+        String archive;
+        public String getName() {
+            return archive==null ? path : archive+"("+path.substring("/classpath".length())+")";
+        }
         Output(String path, JavaFileObject.Kind kind, boolean writable,List<String> pending) {
             super(URI.create("file:" + path.replace("%","%25").replace(" ","%20")), kind);
             this.path = path;
@@ -194,15 +212,32 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
             return java.nio.file.Files.readString(new File(path).toPath());
         }
     }
+    private String outputPrefix(String requested,String pkg) throws FilerException {
+        if (requested!=null) {
+            ModuleElement target=model.getModuleElement(requested);
+            if (target==null || !model.sourceModules.contains(target)) throw new FilerException(requested);
+            return model.multiModule ? requested+"/" : "";
+        }
+        if (!model.multiModule) return "";
+        if (model.sourceModules.size()==1) return model.sourceModules.iterator().next().getQualifiedName()+"/";
+        PackageElement found=model.getPackageElement(pkg);
+        if (found==null || !model.sourceModules.contains(model.getModuleOf(found)))
+            throw new FilerException("Cannot infer target module for "+pkg);
+        return model.getModuleOf(found).getQualifiedName()+"/";
+    }
     private JavaFileObject createType(String name,JavaFileObject.Kind kind) throws IOException {
+        int slash=name.indexOf('/');
+        String requested=slash<0 ? null : name.substring(0,slash);
+        name=name.substring(slash+1);
+        String prefix=outputPrefix(requested,ProcessorModel.prefix(name));
         boolean source=kind==JavaFileObject.Kind.SOURCE;
         boolean packageInfo=name.equals("package-info") || (name.endsWith(".package-info")
             && SourceVersion.isName(name.substring(0,name.length()-13)));
         if (!SourceVersion.isName(name) && !packageInfo)
             throw new FilerException(name);
-        String path=(source ? "/generated/" : "/classes/")+name.replace('.', '/')+(source ? ".java" : ".class");
-        if (typeNames.contains(name) || !created.add(path)) throw new FilerException(name);
-        typeNames.add(name);
+        String path=(source ? "/generated/" : "/classes/")+prefix+name.replace('.', '/')+(source ? ".java" : ".class");
+        if (typeNames.contains(prefix+name) || !created.add(path)) throw new FilerException(name);
+        typeNames.add(prefix+name);
         return new Output(path,kind,true,generated);
     }
     public JavaFileObject createSourceFile(CharSequence name, Element... origin) throws IOException {
@@ -212,6 +247,9 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
         return createType(name.toString(),JavaFileObject.Kind.CLASS);
     }
     private String resource(JavaFileManager.Location loc,CharSequence pkg,CharSequence name) throws IOException {
+        int slash=pkg.toString().indexOf('/');
+        String requested=slash<0 ? null : pkg.toString().substring(0,slash);
+        pkg=pkg.toString().substring(slash+1);
         if (pkg.length()>0 && !SourceVersion.isName(pkg)) throw new FilerException(pkg.toString());
         String relative=name.toString();
         if (relative.indexOf('\\')>=0) throw new IllegalArgumentException(relative);
@@ -221,9 +259,15 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
         if (loc==StandardLocation.SOURCE_OUTPUT) base="/generated/";
         else if (loc==StandardLocation.CLASS_OUTPUT) base="/classes/";
         else if (loc==StandardLocation.CLASS_PATH) base="/classpath/";
+        else if (loc==StandardLocation.MODULE_PATH || loc==StandardLocation.SYSTEM_MODULES) {
+            if (requested==null || !SourceVersion.isName(requested)) throw new FilerException(pkg.toString());
+            base="/classpath/";
+        }
         else throw new FileNotFoundException(loc.getName()+"/"+relative);
-        if (pkg.length()==0 && (relative.startsWith(".unjw-input-") || relative.equals(".unjw-round")))
+        if (pkg.length()==0 && (relative.startsWith(".unjw-input") || relative.equals(".unjw-round")))
             throw new FilerException(relative);
+        if (loc.isOutputLocation()) base+=outputPrefix(requested,pkg.toString());
+        else if (requested!=null && loc!=StandardLocation.MODULE_PATH && loc!=StandardLocation.SYSTEM_MODULES) throw new FilerException(requested);
         String folder = pkg.length() == 0 ? "" : pkg.toString().replace('.', '/') + "/";
         return base + folder + relative;
     }
@@ -235,21 +279,58 @@ public class ProcessorHost implements ProcessingEnvironment, RoundEnvironment, F
     }
     public FileObject getResource(JavaFileManager.Location loc, CharSequence pkg, CharSequence name) throws IOException {
         String path=resource(loc,pkg,name);
-        if (loc==StandardLocation.CLASS_PATH) {
-            for (int i=0;;i++) {
-                File jar=new File("/generated/.unjw-input-"+i+".jar");
-                if (!jar.isFile()) throw new FileNotFoundException(path);
-                try (ZipFile zip=new ZipFile(jar)) {
-                    ZipEntry entry=zip.getEntry(path.substring("/classpath/".length()));
-                    if (entry==null || entry.isDirectory()) continue;
-                    Output resource=new Output(path,JavaFileObject.Kind.OTHER,false,null);
-                    try (InputStream in=zip.getInputStream(entry)) { resource.data=in.readAllBytes(); }
-                    return resource;
-                }
-            }
+        if (loc==StandardLocation.CLASS_PATH) return model.inputs.lookup("",path,JavaFileObject.Kind.OTHER);
+        if (loc==StandardLocation.MODULE_PATH || loc==StandardLocation.SYSTEM_MODULES) {
+            String module=pkg.toString().substring(0,pkg.toString().indexOf('/'));
+            if (loc==StandardLocation.MODULE_PATH)
+                return model.inputs.lookup(module,path,JavaFileObject.Kind.OTHER);
+            ProcessorModel.Mod mod=model.modules.get(module);
+            if (mod==null || model.inputs.modules.contains(module) || model.sourceModules.contains(mod))
+                throw new FilerException(module);
+            String entry=path.substring("/classpath/".length());
+            if (!entry.endsWith(".class")) throw new FileNotFoundException(entry);
+            JavaFileObject file=model.platformFile(mod,entry.substring(0,entry.length()-6).replace('/','.'));
+            if (file==null) throw new FileNotFoundException(entry);
+            // --release exposes platform signatures, without the corresponding
+            // runtime resources in the system-module file manager.
+            if (releaseView) throw new java.nio.file.NoSuchFileException(entry);
+            return file;
         }
         if (created.contains(path)) throw new FilerException(path);
         if (!new File(path).isFile()) throw new FileNotFoundException(path);
         return new Output(path,JavaFileObject.Kind.OTHER,false,null);
+    }
+    static final class Inputs {
+        final List<String> modules=new ArrayList<>();
+        final List<Map<String,String>> versions=new ArrayList<>();
+        void readIndex() throws IOException {
+            for (String line : java.nio.file.Files.readAllLines(new File("/generated/.unjw-inputs").toPath())) {
+                String[] f=line.split("\t",-1);
+                if (f[0].equals("I")) {
+                    modules.add(ProcessorModel.decode(f[1]));
+                    versions.add(new HashMap<>());
+                } else {
+                    versions.get(versions.size()-1).put(ProcessorModel.decode(f[1]),ProcessorModel.decode(f[2]));
+                }
+            }
+        }
+        JavaFileObject lookup(String module,String path,JavaFileObject.Kind kind) throws IOException {
+            if (!module.isEmpty() && !modules.contains(module)) throw new FilerException(module);
+            String entryName=path.substring("/classpath/".length());
+            for (int i=0;i<modules.size();i++) {
+                if (!module.equals(modules.get(i))) continue;
+                File jar=new File("/generated/.unjw-input-"+i+".jar");
+                String selected=versions.get(i).get(entryName);
+                try (ZipFile zip=new ZipFile(jar)) {
+                    ZipEntry entry=zip.getEntry(selected==null ? entryName : selected);
+                    if (entry==null || entry.isDirectory()) continue;
+                    Output resource=new Output(path,kind,false,null);
+                    resource.archive=jar.getPath();
+                    try (InputStream in=zip.getInputStream(entry)) { resource.data=in.readAllBytes(); }
+                    return resource;
+                }
+            }
+            throw new FileNotFoundException(path);
+        }
     }
 }

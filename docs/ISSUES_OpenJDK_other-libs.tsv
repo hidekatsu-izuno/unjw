@@ -286,7 +286,7 @@ JDK-8355607	P4	security-libs	java.security	対象外	JDK の試験・ベンチ�
 JDK-8354183	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	Tests incorrectly tagged as manual
 JDK-8352535	P4	security-libs	java.security	再現せず	OpenJDK 25 の SHA256withDSA で initSign に 2 種類の SecureRandom を順に指定し各 2 回の呼出しを確認。unjw の複合試験は時間切れ。ネイティブ署名の乱数源は OpenSSL、Java SPI は毎回引数を転送。	SecureRandom Not Used After Signature.initSign() Reinitialization
 JDK-8347152	P4	security-libs	java.security	該当経路なし	AsymmetricDecode は PKCS#8 を OpenSSL の PKey として保持する。RSAPrivateKeyImpl に変換して他の成分を破棄する処理はない。Java のマルチプライム鍵 API の追加は対象外。	PKCS#8 multi-prime RSA keys lose multi-prime and CRT components upon private key creation
-JDK-8345139	P4	security-libs	java.security	修正済み	報告 1.1・1.2 の別名の消失を修正。ProviderAliasProbe で中間参照、削除、クリアを確認。	Fix bugs and inconsistencies in the Provider services map
+JDK-8345139	P4	security-libs	java.security	修正済み	報告 1.1・1.2 の別名消失と 2.2 の連鎖する別名の検索を修正。ProviderAliasProbe で正順・逆順の登録、中間参照、削除、循環、再登録、クリアを検査。Provider サブクラスの直列化は、今回の登録例では OpenJDK 25 は復元に成功し、unjw は writeObject でカスタム直列化未対応の UnsupportedOperationException。復元後の検索は未確認。	Fix bugs and inconsistencies in the Provider services map
 JDK-8339901	P4	security-libs	java.security	該当経路なし	OS 固有の MSCAPI・Keychain・Solaris Ucrypto・libsunec に依存。	Files.createTempDirectory fails: Unexpected CryptoAPI failure generating seed
 JDK-8339713	P4	security-libs	java.security	対象外	JDK の試験・ベンチマーク・検証用の証明書に関する報告。	jdk/sun/security/util/Debug/DebugOptions.java fails on Ubuntu armhf, i386
 JDK-8335282	P4	security-libs	java.security	該当経路なし	sun.security 内部の AlgorithmId・AlgIdDSA オブジェクトを保持しない。	Problem deserializing AlgIdDSA objects

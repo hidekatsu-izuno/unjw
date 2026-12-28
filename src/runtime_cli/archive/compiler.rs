@@ -663,8 +663,33 @@ pub(crate) fn compile_sources(args: &[String]) -> anyhow::Result<()> {
 }
 
 #[cfg(feature = "compiler")]
-pub(crate) fn source_model(args: &[String]) -> anyhow::Result<String> {
-    processing::model(&tool_runtime()?, args, true)
+pub(crate) fn source_model(args: &[String]) -> anyhow::Result<ProcessorModel> {
+    let mut model = ProcessorModel::default();
+    model.declarations = processing::model(&tool_runtime()?, args, Some(&mut model))?;
+    Ok(model)
+}
+
+/// Collect trusted input paths during the compiler's own resolution pass.
+/// Only the numeric indices and logical names are exposed to the guest.
+#[derive(Default)]
+pub(crate) struct ProcessorModel {
+    pub declarations: String,
+    pub files: Vec<String>,
+    pub index: String,
+}
+
+impl ProcessorModel {
+    fn input(&mut self, module: &str, path: &str, entries: &[unjw::java::binary_archive::Entry]) {
+        use std::fmt::Write;
+        use unjw::java::compiler::classpath::processing::escape;
+        self.files.push(path.to_owned());
+        writeln!(self.index, "I\t{}", escape(module)).unwrap();
+        for entry in entries {
+            if entry.release.is_some() {
+                writeln!(self.index, "V\t{}\t{}", escape(&entry.name), escape(&entry.archive_name)).unwrap();
+            }
+        }
+    }
 }
 
 #[cfg(feature = "compiler")]
@@ -691,7 +716,7 @@ fn run(
     let release = i32::from(release.release());
     check_destination(runtime, release, arguments.destination)?;
     let read = |path: &str| read_bytes(runtime, &path.encode_utf16().collect::<Vec<_>>(), release);
-    let mut class_path = load_class_path(runtime, release, &arguments, &[], &[], &[], false)
+    let mut class_path = load_class_path(runtime, release, &arguments, &[], &[], &[], None)
         .map_err(|error| Failure::compilation(format!("{error:#}")))?;
     let (paths, source_modules, roots) = modules::command_sources(
         runtime, release, &arguments.module_sources, &arguments.selected_modules,
@@ -773,7 +798,7 @@ fn compile_task(
         locations.class_path,
         locations.module_path,
         locations.patch_paths,
-        false,
+        None,
     )?;
     let batch = implicit::compile(runtime, &arguments, &mut class_path, files,
         locations.source_modules, locations.roots, destination)?;
@@ -813,10 +838,10 @@ fn load_class_path(
     fallback: &[String],
     module_locations: &[String],
     patch_paths: &[String],
-    processing: bool,
+    mut processing: Option<&mut ProcessorModel>,
 ) -> anyhow::Result<ClassPath> {
     let mut class_path = ClassPath::with_platform(arguments.platform);
-    if processing {
+    if processing.is_some() {
         class_path.retain_processor_metadata();
     }
     let paths: Vec<_> = match arguments.class_path {
@@ -842,6 +867,9 @@ fn load_class_path(
             Err(ErrorCode::IsDirectory) => {
                 let files = read_class_directory(runtime, &path, release)
                     .map_err(|error| anyhow::anyhow!("cannot read {path}: {error:?}"))?;
+                if let Some(model) = &mut processing {
+                    model.input("", &path, &[]);
+                }
                 class_path
                     .add_class_directory(&files, arguments.target, false)
                     .map_err(|error| anyhow::anyhow!("cannot read {path}: {error:#}"))?;
@@ -854,6 +882,9 @@ fn load_class_path(
         file_manager::extend_class_path(
             &mut pending, &path, &absolute, archive.manifest_class_path(), release,
         )?;
+        if let Some(model) = &mut processing {
+            model.input("", &path, &archive.units()[0].entries);
+        }
         class_path
             .add_archive(archive, Location::ClassPath, arguments.target, false)
             .map_err(|error| anyhow::anyhow!("cannot read {path}: {error:#}"))?;
@@ -911,11 +942,17 @@ fn load_class_path(
         if file_type == DescriptorType::RegularFile {
             let archive =
                 BinaryArchive::open_class_path(Cursor::new(read(&path)?), arguments.target)?;
+            if let Some(model) = &mut processing {
+                model.input(&name, &path, &archive.units()[0].entries);
+            }
             class_path.add_module_archive(archive, &name, arguments.target)?;
         } else {
             let descriptor = format!("{}/module-info.class", path.trim_end_matches('/'));
             let files = read_class_directory(runtime, &path, release)
                 .map_err(|error| anyhow::anyhow!("cannot read {path}: {error:?}"))?;
+            if let Some(model) = &mut processing {
+                model.input(&name, &path, &[]);
+            }
             class_path.add_module_directory(&read(&descriptor)?, &files, arguments.target)?;
         }
     }

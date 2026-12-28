@@ -551,9 +551,11 @@ pub(super) fn query_values<'a>(
     exchange: &'a Exchange,
     name: &'a str,
 ) -> impl Iterator<Item = &'a str> {
-    exchange
-        .parameters()
-        .flat_map(|query| query.split('&'))
+    exchange.parameters().flat_map(move |query| query_pairs(query, name))
+}
+
+pub(in crate::runtime_cli) fn query_pairs<'a>(query: &'a str, name: &'a str) -> impl Iterator<Item = &'a str> {
+    query.split('&')
         .map(|pair| pair.split_once('=').unwrap_or((pair, "")))
         .filter_map(move |(key, value)| {
             (decode_query(key).as_deref() == Some(name)).then_some(value)
@@ -567,11 +569,14 @@ pub(super) fn matrix_values<'a>(
     name: &'a str,
     encoded: bool,
 ) -> impl Iterator<Item = Cow<'a, str>> {
+    matrix_pairs(exchange.request_path().relative_uri(), name, encoded)
+}
+
+pub(in crate::runtime_cli) fn matrix_pairs<'a>(
+    path: &'a str, name: &'a str, encoded: bool,
+) -> impl Iterator<Item = Cow<'a, str>> {
     use crate::runtime_cli::servlet_path::decode_segment;
-    exchange
-        .request_path()
-        .relative_uri()
-        .rsplit('/')
+    path.rsplit('/')
         .next()
         .unwrap_or_default()
         .split(';')
@@ -587,6 +592,20 @@ pub(super) fn matrix_values<'a>(
                 decode_segment(value).ok()
             }
         })
+}
+
+pub(in crate::runtime_cli) fn header_values<'a>(
+    headers: &'a hyper::HeaderMap, name: &'a str,
+) -> impl Iterator<Item = String> + 'a {
+    headers.get_all(name).into_iter().map(|value| value.as_bytes().iter().copied().map(char::from).collect())
+}
+
+pub(in crate::runtime_cli) fn cookie_values<'a>(
+    headers: &'a hyper::HeaderMap, name: &'a str,
+) -> impl Iterator<Item = String> + 'a {
+    super::cookies::request_pairs(headers)
+        .filter(move |(key, _)| *key == name)
+        .map(|(_, value)| super::cookies::unquote(value).iter().copied().map(char::from).collect())
 }
 
 // REST keeps query and entity values separate, even if a servlet
@@ -615,22 +634,8 @@ fn rest_values(exchange: &Exchange, mode: i32, name: &str) -> Vec<String> {
                 })
                 .unwrap_or_default()
         }
-        abi::REST_HEADER_VALUES => exchange
-            .request_headers
-            .get_all(name)
-            .iter()
-            .map(|value| value.as_bytes().iter().copied().map(char::from).collect())
-            .collect(),
-        abi::REST_COOKIE_VALUES => super::cookies::request_pairs(&exchange.request_headers)
-            .filter(|(key, _)| *key == name)
-            .map(|(_, value)| {
-                super::cookies::unquote(value)
-                    .iter()
-                    .copied()
-                    .map(char::from)
-                    .collect()
-            })
-            .collect(),
+        abi::REST_HEADER_VALUES => header_values(&exchange.request_headers, name).collect(),
+        abi::REST_COOKIE_VALUES => cookie_values(&exchange.request_headers, name).collect(),
         _ => unreachable!(),
     }
 }

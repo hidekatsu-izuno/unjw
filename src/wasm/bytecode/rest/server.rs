@@ -1,8 +1,11 @@
 //! Standalone REST listener. Binding and TLS stay in the guest network stack.
 mod bindings;
-pub(super) mod events;
+pub(super) mod converters;
 pub(in crate::wasm::bytecode) mod direct;
+pub(super) mod events;
 mod mappers;
+pub(in crate::wasm::bytecode) mod readers;
+pub(super) mod writers;
 use super::*;
 use crate::wasm::{
     archive_runtime::Import,
@@ -191,7 +194,8 @@ pub(super) fn start<R: Read + Seek>(
     ]);
     throw(Builtin::IllegalArgumentException, l, c);
     c.push(End);
-    routes(id, l, c)?;
+    let converters = converters::enabled(l);
+    routes(id, converters, l, c)?;
     c.extend([
         lit("HTTPS", l),
         LocalGet(2),
@@ -303,6 +307,9 @@ pub(super) fn start<R: Read + Seek>(
         LocalGet(17),
         LocalGet(22),
         LocalGet(25),
+        LocalGet(26),
+        LocalGet(28),
+        LocalGet(33),
         StructNew(l.builtin_instance(builtin(LIVE))),
         LocalSet(4),
         StructNewDefault(thread),
@@ -344,7 +351,10 @@ pub(super) fn start<R: Read + Seek>(
         ValType::I32,
         PAYLOAD,
     ]);
-    locals.extend([PAYLOAD; 2]);
+    locals.extend([PAYLOAD; 10]);
+    if converters {
+        locals.extend([PAYLOAD; 9]);
+    }
     Ok(locals)
 }
 
@@ -368,10 +378,30 @@ fn annotation<R: Read + Seek>(
     ]);
     Ok(())
 }
-fn routes<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+fn routes<R: Read + Seek>(
+    id: u32,
+    converters: bool,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
     let (map, init) = constructor(id, builtin(MAP), "()V", l)?;
-    let mappers = l.classes.may_supply_spi(crate::java::compiler::emit::rest::mapper::MAPPER);
+    let mappers = l
+        .classes
+        .may_supply_spi(crate::java::compiler::emit::rest::mapper::MAPPER);
+    let writers = writers::enabled(l);
+    let readers = readers::enabled(l);
+    if converters {
+        for slot in [31, 33] {
+            c.extend([StructNewDefault(map), LocalTee(slot), Call(init)]);
+        }
+    }
+    if readers {
+        c.extend([StructNewDefault(map), LocalTee(29), Call(init)]);
+    }
     let slots: &[u32] = if mappers { &[7, 8, 24, 25] } else { &[7, 8] };
+    if writers {
+        c.extend([StructNewDefault(map), LocalTee(27), Call(init)]);
+    }
     for &slot in slots {
         c.extend([StructNewDefault(map), LocalTee(slot), Call(init)]);
     }
@@ -382,140 +412,207 @@ fn routes<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()
         "(Ljava/lang/String;)Ljava/lang/String;",
         l,
     )?;
-    for (source, single) in [("getClasses", false), ("getSingletons", true)] {
-        c.extend([
-            LocalGet(1),
-            v(APP, source, "()Ljava/util/Set;", l)?,
-            v(
-                "java/lang/Iterable",
-                "iterator",
-                "()Ljava/util/Iterator;",
-                l,
-            )?,
-            LocalSet(9),
-            Block(E),
-            Loop(E),
-            LocalGet(9),
-            v("java/util/Iterator", "hasNext", "()Z", l)?,
-            I32Eqz,
-            BrIf(1),
-            LocalGet(9),
-            v("java/util/Iterator", "next", OBJ, l)?,
-            LocalTee(10),
-        ]);
-        if single {
-            c.push(v("java/lang/Object", "getClass", "()Ljava/lang/Class;", l)?);
+    let sources = [("getClasses", false, 34), ("getSingletons", true, 35)];
+    // Resolve provider registrations before the first resource default is
+    // converted. Application accessors run just once, in declaration order.
+    for providers_only in [true, false] {
+        if providers_only && !converters {
+            continue;
         }
-        c.push(LocalSet(11));
-        if mappers {
-            mappers::collect(single, l, c)?;
-        }
-        annotation(11, CLASS, PATH, l, c)?;
-        c.extend([
-            LocalTee(12),
-            RefIsNull,
-            BrIf(0),
-            lit("/", l),
-            LocalGet(2),
-            v(CONFIG, "rootPath", STR, l)?,
-            concat.clone(),
-            lit("/", l),
-            concat.clone(),
-            LocalGet(12),
-            v(PATH, "value", STR, l)?,
-            concat.clone(),
-            LocalSet(12),
-        ]);
-        direct::methods(methods, l, c)?;
-        c.extend([
-            LocalSet(13),
-            I32Const(0),
-            LocalSet(16),
-            Block(E),
-            Loop(E),
-            LocalGet(16),
-            LocalGet(13),
-            cast(methods),
-            ArrayLen,
-            I32GeU,
-            BrIf(1),
-            LocalGet(13),
-            cast(methods),
-            LocalGet(16),
-            ArrayGet(methods),
-            LocalSet(14),
-            LocalGet(16),
-            I32Const(1),
-            I32Add,
-            LocalSet(16),
-            NULL,
-            LocalSet(15),
-        ]);
-        for method in VERBS {
-            annotation(14, METHOD, &format!("jakarta/ws/rs/{method}"), l, c)?;
+        for (source, single, slot) in sources {
+            if converters && !providers_only {
+                c.push(LocalGet(slot));
+            } else {
+                c.extend([LocalGet(1), v(APP, source, "()Ljava/util/Set;", l)?]);
+                if providers_only {
+                    c.push(LocalTee(slot));
+                }
+            }
             c.extend([
-                RefIsNull,
-                I32Eqz,
-                If(E),
-                lit(&format!("{method} "), l),
-                LocalSet(15),
-                End,
-            ]);
-        }
-        c.extend([
-            LocalGet(15),
-            RefIsNull,
-            BrIf(0),
-            LocalGet(15),
-            LocalGet(12),
-            concat.clone(),
-            LocalSet(15),
-        ]);
-        annotation(14, METHOD, PATH, l, c)?;
-        c.extend([
-            LocalTee(6),
-            RefIsNull,
-            I32Eqz,
-            If(E),
-            LocalGet(15),
-            lit("/", l),
-            concat.clone(),
-            LocalGet(6),
-            v(PATH, "value", STR, l)?,
-            concat.clone(),
-            LocalSet(15),
-            End,
-            LocalGet(15),
-            lit("/+", l),
-            lit("/", l),
-            v(
-                STRING,
-                "replaceAll",
-                "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
-                l,
-            )?,
-            LocalSet(15),
-        ]);
-        bindings::register(l, c)?;
-        for (table, value) in [(7, 14), (8, 10)] {
-            c.extend([
-                LocalGet(table),
-                LocalGet(15),
-                LocalGet(value),
                 v(
-                    MAP,
-                    "put",
-                    "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+                    "java/lang/Iterable",
+                    "iterator",
+                    "()Ljava/util/Iterator;",
                     l,
                 )?,
+                LocalSet(9),
+                Block(E),
+                Loop(E),
+                LocalGet(9),
+                v("java/util/Iterator", "hasNext", "()Z", l)?,
+                I32Eqz,
+                BrIf(1),
+                LocalGet(9),
+                v("java/util/Iterator", "next", OBJ, l)?,
+                LocalTee(10),
+            ]);
+            if single {
+                c.push(v("java/lang/Object", "getClass", "()Ljava/lang/Class;", l)?);
+            }
+            c.push(LocalSet(11));
+            if providers_only || (!converters && (mappers || writers || readers)) {
+                // One instance for a class implementing multiple provider contracts.
+                c.push(NULL);
+                c.push(LocalSet(6));
+                if converters {
+                    mappers::collect(single, converters::PROVIDER, 31, l, c)?;
+                }
+                if mappers {
+                    mappers::collect(
+                        single,
+                        crate::java::compiler::emit::rest::mapper::MAPPER,
+                        24,
+                        l,
+                        c,
+                    )?;
+                }
+                if readers {
+                    mappers::collect(single, readers::READER, 29, l, c)?;
+                }
+                if writers {
+                    mappers::collect(single, writers::WRITER, 27, l, c)?;
+                }
+            }
+            if providers_only {
+                c.extend([Br(0), End, End]);
+                continue;
+            }
+            annotation(11, CLASS, PATH, l, c)?;
+            c.extend([
+                LocalTee(12),
+                RefIsNull,
+                BrIf(0),
+                lit("/", l),
+                LocalGet(2),
+                v(CONFIG, "rootPath", STR, l)?,
+                concat.clone(),
+                lit("/", l),
+                concat.clone(),
+                LocalGet(12),
+                v(PATH, "value", STR, l)?,
+                concat.clone(),
+                LocalSet(12),
+            ]);
+            direct::methods(methods, l, c)?;
+            c.extend([
+                LocalSet(13),
+                I32Const(0),
+                LocalSet(16),
+                Block(E),
+                Loop(E),
+                LocalGet(16),
+                LocalGet(13),
+                cast(methods),
+                ArrayLen,
+                I32GeU,
+                BrIf(1),
+                LocalGet(13),
+                cast(methods),
+                LocalGet(16),
+                ArrayGet(methods),
+                LocalSet(14),
+                LocalGet(16),
+                I32Const(1),
+                I32Add,
+                LocalSet(16),
+                NULL,
+                LocalSet(15),
+            ]);
+            for method in VERBS {
+                annotation(14, METHOD, &format!("jakarta/ws/rs/{method}"), l, c)?;
+                c.extend([
+                    RefIsNull,
+                    I32Eqz,
+                    If(E),
+                    lit(&format!("{method} "), l),
+                    LocalSet(15),
+                    End,
+                ]);
+            }
+            c.extend([
+                LocalGet(15),
+                RefIsNull,
+                BrIf(0),
+                LocalGet(15),
+                LocalGet(12),
+                concat.clone(),
+                LocalSet(15),
+            ]);
+            annotation(14, METHOD, PATH, l, c)?;
+            c.extend([
+                LocalTee(6),
                 RefIsNull,
                 I32Eqz,
                 If(E),
+                LocalGet(15),
+                lit("/", l),
+                concat.clone(),
+                LocalGet(6),
+                v(PATH, "value", STR, l)?,
+                concat.clone(),
+                LocalSet(15),
+                End,
+                LocalGet(15),
+                lit("/+", l),
+                lit("/", l),
+                v(
+                    STRING,
+                    "replaceAll",
+                    "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+                    l,
+                )?,
+                LocalSet(15),
             ]);
-            throw(Builtin::IllegalArgumentException, l, c);
-            c.push(End);
+            // Distinct method keys allow a single path and verb to have
+            // several representations. Only the ordinal stays in the maps.
+            c.extend([
+                LocalGet(7),
+                v(MAP, "size", "()I", l)?,
+                Call(static_call(
+                    id,
+                    Builtin::String,
+                    "valueOf",
+                    "(I)Ljava/lang/String;",
+                    l,
+                )?),
+                LocalTee(30),
+                lit(" ", l),
+                concat.clone(),
+                LocalGet(15),
+                concat.clone(),
+                LocalSet(15),
+            ]);
+            bindings::register(id, converters, l, c)?;
+            c.extend([LocalGet(30), LocalSet(15)]);
+            for (table, value) in [(7, 14), (8, 10)] {
+                c.extend([
+                    LocalGet(table),
+                    LocalGet(15),
+                    LocalGet(value),
+                    v(
+                        MAP,
+                        "put",
+                        "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+                        l,
+                    )?,
+                    RefIsNull,
+                    I32Eqz,
+                    If(E),
+                ]);
+                throw(Builtin::IllegalArgumentException, l, c);
+                c.push(End);
+            }
+            c.extend([Br(0), End, End, Br(0), End, End]);
         }
-        c.extend([Br(0), End, End, Br(0), End, End]);
+        if providers_only {
+            writers::select(id, converters::PROVIDER, 31, 32, l, c)?;
+        }
+    }
+    if writers {
+        writers::select(id, writers::WRITER, 27, 26, l, c)?;
+    }
+    if readers {
+        writers::select(id, readers::READER, 29, 28, l, c)?;
     }
     if mappers {
         mappers::select(l, c)?;
@@ -592,11 +689,7 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
     let ssl = l.classes.load_builtin(builtin("javax/net/ssl/SSLSocket"));
     let socket = l.classes.load_builtin(builtin(SOCKET));
     let listener = l.classes.load_builtin(builtin(LISTEN));
-    c.extend([
-        LocalGet(1),
-        RefIsNull,
-        If(BlockType::Result(bindings::EXT)),
-    ]);
+    c.extend([LocalGet(1), RefIsNull, If(BlockType::Result(bindings::EXT))]);
     field(id, 1, 0, c);
     c.extend([
         cast(listener),
@@ -636,13 +729,7 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
     field(id, 1, 0, c);
     c.extend([v(LISTEN, "isClosed", "()Z", l)?, I32Eqz, If(E)]);
     throw(Builtin::IOException, l, c);
-    c.extend([
-        End,
-        End,
-        I32Const(0),
-        Return,
-        End,
-    ]);
+    c.extend([End, End, I32Const(0), Return, End]);
     // Map only failures before response serialization. A failed response
     // writer must not re-enter exception mapping.
     ex::open_catch(c);
@@ -692,12 +779,18 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         NULL,
         LocalGet(2),
         lit(",", l),
-        v(STRING, "split", "(Ljava/lang/String;)[Ljava/lang/String;", l)?,
+        v(
+            STRING,
+            "split",
+            "(Ljava/lang/String;)[Ljava/lang/String;",
+            l,
+        )?,
         Call(init),
         LocalGet(5),
         Throw(ex::TAG),
         End,
     ]);
+    bindings::negotiate(l, c)?;
     bindings::bind_or_throw(id, l, c)?;
     field(id, 3, 0, c);
     c.extend([LocalGet(2), get, LocalTee(4)]);
@@ -731,7 +824,12 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
     c.extend([
         If(E),
         LocalGet(5),
-        v("java/lang/Throwable", "getCause", "()Ljava/lang/Throwable;", l)?,
+        v(
+            "java/lang/Throwable",
+            "getCause",
+            "()Ljava/lang/Throwable;",
+            l,
+        )?,
         LocalSet(5),
         End,
     ]);
@@ -756,11 +854,14 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
     ]);
     reply(204, bytes, l, c);
     c.push(End);
+    if writers::enabled(l) {
+        writers::normalize(id, l, c)?;
+    }
     bindings::response(id, l, c)?;
     ex::close_catch(c);
     c.push(Drop);
     reply(500, bytes, l, c);
-    Ok(vec![
+    let mut locals = vec![
         PAYLOAD,
         PAYLOAD,
         PAYLOAD,
@@ -777,7 +878,10 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         ValType::I32,
         PAYLOAD, // Parsed multipart body, shared by named form parameters.
         PAYLOAD, // Event sink, activated only after successful argument binding.
-    ])
+    ];
+    locals.extend([PAYLOAD; 7]);
+    locals.extend([ValType::I32, PAYLOAD]);
+    Ok(locals)
 }
 fn reply<R: Read + Seek>(status: i32, bytes: u32, l: &mut Linker<R>, c: &mut Code) {
     c.extend([

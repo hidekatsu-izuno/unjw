@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# ErrorType recovery across rounds and dispatch through the three visitor APIs.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+cli=$PWD/target/debug/unjw
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+mkdir -p src/main/java/app repo/probe/tools/1 empty
+cat >Check.java <<'JAVA'
+package probe;
+import java.io.*;
+import java.util.*;
+import javax.annotation.processing.*;
+import javax.lang.model.element.*;
+import javax.lang.model.type.*;
+import javax.lang.model.util.*;
+
+@SupportedAnnotationTypes("*")
+@SupportedSourceVersion(javax.lang.model.SourceVersion.RELEASE_17)
+public class Check extends AbstractProcessor {
+    static class ElementsProbe extends SimpleElementVisitor14<String,String> {
+        protected String defaultAction(Element e,String p) { return p+e.getKind(); }
+        public String visitVariable(VariableElement v,String p) { return p+"variable:"+v.getSimpleName(); }
+        public String visitType(TypeElement t,String p) { return p+"type:"+t.getQualifiedName(); }
+    }
+    static class TypesProbe extends SimpleTypeVisitor14<String,String> {
+        protected String defaultAction(TypeMirror t,String p) { return p+t.getKind(); }
+        public String visitError(ErrorType t,String p) { return p+"error:"+t; }
+        public String visitDeclared(DeclaredType t,String p) { return p+"declared:"+t; }
+        public String visitArray(ArrayType t,String p) { return t.getComponentType().accept(this,p+"array:"); }
+    }
+    static class ValuesProbe extends SimpleAnnotationValueVisitor14<String,String> {
+        protected String defaultAction(Object v,String p) { return p+v; }
+        public String visitArray(List<? extends AnnotationValue> list,String p) {
+            String result=p;
+            for (AnnotationValue v : list) result+=visit(v,"/");
+            return result;
+        }
+        public String visitType(TypeMirror t,String p) { return p+"type:"+t; }
+        public String visitEnumConstant(VariableElement v,String p) { return p+"enum:"+v.getSimpleName(); }
+        public String visitAnnotation(AnnotationMirror a,String p) { return p+"annotation:"+a.getAnnotationType(); }
+    }
+    int round;
+    public boolean process(Set<? extends TypeElement> annotations,RoundEnvironment env) {
+        if (env.processingOver()) return false;
+        Elements el=processingEnv.getElementUtils();
+        TypeElement app=el.getTypeElement("app.Main");
+        TypesProbe types=new TypesProbe();
+        ElementsProbe elements=new ElementsProbe();
+        System.out.println("VISIT "+(++round)+" "+elements.visit(app,"e:"));
+        for (Element member : app.getEnclosedElements()) {
+            System.out.println("VISIT "+member.accept(elements,"e:")+" "+types.visit(member.asType(),"t:"));
+        }
+        if (round==1) {
+            ValuesProbe values=new ValuesProbe();
+            for (AnnotationMirror a : app.getAnnotationMirrors()) {
+                for (var entry : a.getElementValues().entrySet())
+                    System.out.println("VISIT "+entry.getKey().getSimpleName()+" "+values.visit(entry.getValue(),"v:"));
+            }
+            try (Writer out=processingEnv.getFiler().createSourceFile("app.Later").openWriter()) {
+                out.write("package app; public class Later {}");
+            } catch (IOException e) { throw new RuntimeException(e); }
+        }
+        return true;
+    }
+}
+JAVA
+cat >src/main/java/app/Main.java <<'JAVA'
+package app;
+enum Flag { ONE, TWO }
+@interface Nested {}
+@interface Note {
+    int number();
+    String[] words();
+    Class<?> type();
+    Flag flag();
+    Nested nested();
+}
+@Note(number=2+3, words={"ab","cd"}, type=String.class, flag=Flag.TWO, nested=@Nested)
+public class Main {
+    Later missing;
+    Later[] array;
+    String name;
+    int i;
+    void use(Later arg) {}
+}
+JAVA
+base=repo/probe/tools/1/tools-1
+javac -proc:none --release 17 -d tools Check.java
+jar cf "$base.jar" -C tools .
+echo '<project><groupId>probe</groupId><artifactId>tools</artifactId><version>1</version></project>' >"$base.pom"
+javac --release 17 -processorpath "$base.jar" -processor probe.Check -d reference src/main/java/app/Main.java >expected
+cat >unjw.config.json <<'JSON'
+{"project":{"name":"app"},"compile":["--release","17"],
+ "devDependencies":{"probe:tools":{"version":"1","processors":["probe.Check"]}},
+ "build":{"repositories":["repo"]}}
+JSON
+PATH="$work/empty" JAVA_HOME="$work/empty" "$cli" jar --offline >actual || { cat actual; exit 1; }
+grep '^VISIT ' actual >log
+diff -u expected log
+echo 'PASS element, type and annotation value visitors and generated type recovery'

@@ -128,7 +128,11 @@ fn channel() -> (Sink, EventBody, impl Future<Output = ()> + Send) {
     let (tx, rx) = mpsc::channel(MAX_FRAMES);
     let (progress, monitor) = watch::channel(Progress::default());
     let (cancel, cancelled) = oneshot::channel();
-    let body = EventBody { rx, sent: None, progress: progress.clone() };
+    let body = EventBody {
+        rx,
+        sent: None,
+        progress: progress.clone(),
+    };
     let sink = Sink {
         progress,
         tx: Some(tx),
@@ -155,8 +159,10 @@ struct ServletEvents {
 impl Body for ServletEvents {
     type Data = Bytes;
     type Error = HttpError;
-    fn poll_frame(self: Pin<&mut Self>, cx: &mut TaskContext<'_>)
-        -> Poll<Option<Result<Frame<Bytes>, HttpError>>> {
+    fn poll_frame(
+        self: Pin<&mut Self>,
+        cx: &mut TaskContext<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, HttpError>>> {
         let mut guard = self.body.lock().unwrap_or_else(|e| e.into_inner());
         match guard.as_mut() {
             Some(body) => Pin::new(body).poll_frame(cx),
@@ -180,7 +186,14 @@ pub(in crate::runtime_cli) fn servlet() -> (Sink, WasiBody) {
             }
         }
     });
-    (sink, ServletEvents { body, _lifetime: lifetime }.boxed_unsync())
+    (
+        sink,
+        ServletEvents {
+            body,
+            _lifetime: lifetime,
+        }
+        .boxed_unsync(),
+    )
 }
 
 impl Exchange {
@@ -197,9 +210,11 @@ impl Exchange {
             hyper::header::CACHE_CONTROL,
             hyper::header::HeaderValue::from_static("no-cache"),
         );
-        let _ = self
-            .reply
-            .send((200, self.response_headers, ReplyBody::Events(body.boxed_unsync())));
+        let _ = self.reply.send((
+            200,
+            self.response_headers,
+            ReplyBody::Events(body.boxed_unsync()),
+        ));
         tokio::spawn(async move {
             let _guard = self._shutdown;
             let serve = async move {

@@ -16,7 +16,7 @@ mod part;
 mod response;
 mod shutdown;
 mod server;
-pub(in crate::wasm::bytecode) use server::events::servlet_context;
+pub(in crate::wasm::bytecode) use server::{converters::servlet_converter, events::servlet_context, readers::servlet_reader};
 pub(super) use server::direct::Dispatch;
 mod uri;
 
@@ -157,7 +157,7 @@ impl Class {
             .or_else(|| generic::fields(owner))
             .unwrap_or_else(|| match owner {
                 multivalued::BASE | multivalued::FORM => &[PAYLOAD],
-                server::LIVE => &[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::Ref(wasm_encoder::RefType::EXTERNREF), ValType::I32, PAYLOAD],
+                server::LIVE => &[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::Ref(wasm_encoder::RefType::EXTERNREF), ValType::I32, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD],
                 server::BOUND | shutdown::HOOK => &[PAYLOAD; 2],
                 configuration::VALUE | configuration::BUILDER => &[PAYLOAD],
                 part::VALUE | part::BUILDER => &[PAYLOAD; 5],

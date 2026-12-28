@@ -188,9 +188,32 @@ pub(super) fn compile_java(
             }
             let model = crate::runtime_cli::project::source_model(&model_args)?;
             processing::run(
-                work, &generated_dir, &classes, path, processors, &args, &model, classpath,
+                work, &generated_dir, &classes, path, processors, &args, &model, preview,
             )?;
             args.retain(|arg| !arg.starts_with("-A"));
+            // Include module-specific generated units in the same compilation
+            // as the original module sources.
+            let mut next_path = false;
+            for arg in &mut args {
+                let path = if next_path {
+                    next_path = false;
+                    arg.as_str()
+                } else if let Some(value) = arg.strip_prefix("--module-source-path=") {
+                    value
+                } else {
+                    next_path = arg == "--module-source-path";
+                    continue;
+                };
+                let extra = if let Some((module, _)) = path.split_once('=') {
+                    generated_dir.join(module)
+                } else {
+                    generated_dir.clone()
+                };
+                if extra.is_dir() {
+                    arg.push(':');
+                    arg.push_str(&text(&extra)?);
+                }
+            }
             sources(&generated_dir, &mut inputs)?;
             inputs.sort();
         }

@@ -72,7 +72,13 @@ pub(in crate::wasm::bytecode::rest) fn fields(owner: &str) -> Option<&'static [V
     match owner {
         SERVICE => Some(&[]),
         OBSERVER => Some(&[PAYLOAD; 2]),
-        SINK => Some(&[bindings::EXT, bindings::EXT, bindings::EXT, bindings::EXT, PAYLOAD]),
+        SINK => Some(&[
+            bindings::EXT,
+            bindings::EXT,
+            bindings::EXT,
+            bindings::EXT,
+            PAYLOAD,
+        ]),
         RECEIPT => Some(&[bindings::EXT]),
         BUILDER | VALUE => Some(&[
             PAYLOAD,
@@ -145,9 +151,13 @@ pub(super) fn bind<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) {
     ]);
 }
 pub(in crate::wasm::bytecode) fn servlet_context<R: Read + Seek>(
-    name: &str, l: &mut Linker<R>, c: &mut Code
+    name: &str,
+    l: &mut Linker<R>,
+    c: &mut Code,
 ) {
-    let response = l.classes.load_builtin(Builtin::Servlet(crate::wasm::bytecode::servlet::Class::ResponseImpl));
+    let response = l.classes.load_builtin(Builtin::Servlet(
+        crate::wasm::bytecode::servlet::Class::ResponseImpl,
+    ));
     match name {
         "restSse" => c.push(StructNewDefault(l.builtin_instance(builtin(SERVICE)))),
         "restEventSink" => {
@@ -158,7 +168,9 @@ pub(in crate::wasm::bytecode) fn servlet_context<R: Read + Seek>(
             c.extend([I32Eqz, If(E)]);
             throw(Builtin::UnsupportedOperationException, l, c);
             c.push(End);
-            for _ in 0..4 { c.push(RefNull(wasm_encoder::RefType::EXTERNREF.heap_type)); }
+            for _ in 0..4 {
+                c.push(RefNull(wasm_encoder::RefType::EXTERNREF.heap_type));
+            }
             c.extend([LocalGet(0), StructNew(l.builtin_instance(builtin(SINK)))]);
         }
         "restEventFinish" => start(l.builtin_instance(builtin(SINK)), 0, l, c),
@@ -170,17 +182,30 @@ pub(in crate::wasm::bytecode) fn servlet_context<R: Read + Seek>(
 // A resource can still reject the request before producing its first event.
 fn start<R: Read + Seek>(sink: u32, local: u32, l: &mut Linker<R>, c: &mut Code) {
     if l.servlet_deployment().is_some() {
-        let response = l.classes.load_builtin(Builtin::Servlet(crate::wasm::bytecode::servlet::Class::ResponseImpl));
+        let response = l.classes.load_builtin(Builtin::Servlet(
+            crate::wasm::bytecode::servlet::Class::ResponseImpl,
+        ));
         field(sink, 4, local, c);
         c.extend([RefIsNull, I32Eqz, If(E), LocalGet(local), cast(sink)]);
         field(sink, 4, local, c);
         c.extend([
             cast(response),
-            StructGet { struct_type_index: response, field_index: 0 },
+            StructGet {
+                struct_type_index: response,
+                field_index: 0,
+            },
             Call(l.import(Import::ServletRestEventOpen)),
-            StructSet { struct_type_index: sink, field_index: 1 },
-            LocalGet(local), cast(sink), NULL,
-            StructSet { struct_type_index: sink, field_index: 4 },
+            StructSet {
+                struct_type_index: sink,
+                field_index: 1,
+            },
+            LocalGet(local),
+            cast(sink),
+            NULL,
+            StructSet {
+                struct_type_index: sink,
+                field_index: 4,
+            },
         ]);
         field(sink, 1, local, c);
         c.extend([RefIsNull, If(E)]);

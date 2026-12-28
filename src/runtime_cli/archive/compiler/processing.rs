@@ -3,7 +3,7 @@
 use super::*;
 use std::fmt::Write;
 use unjw::java::compiler::{
-    classpath::processing::{constant, escape},
+    classpath::processing::{annotated_type, constant, escape},
     enter::{self, Source, TypeId},
     resolve::{ResolvedType, Resolver},
     syntax::{
@@ -16,7 +16,8 @@ use unjw::java::compiler::{
 
 pub(super) fn round(runtime: &Runtime, args: &[String]) -> anyhow::Result<()> {
     let mut inputs = Vec::new();
-    let mut classes = Vec::new();
+    let mut classes = std::collections::BTreeMap::<String, Vec<_>>::new();
+    let multi = args.iter().any(|s| s == "-XDunjw-multi");
     for arg in args {
         if let Some(path) = arg
             .strip_prefix("/classes/")
@@ -24,31 +25,71 @@ pub(super) fn round(runtime: &Runtime, args: &[String]) -> anyhow::Result<()> {
         {
             let bytes = read_bytes(runtime, &arg.encode_utf16().collect::<Vec<_>>(), 25)
                 .map_err(|e| anyhow::anyhow!("reading {arg}: {e:?}"))?;
-            classes.push((path.to_owned(), bytes));
+            let (module, relative) = if multi {
+                path.split_once('/')
+                    .ok_or_else(|| anyhow::anyhow!("missing output module"))?
+            } else {
+                ("", path)
+            };
+            classes
+                .entry(module.to_owned())
+                .or_default()
+                .push((relative.to_owned(), bytes));
         } else {
             inputs.push(arg.clone());
         }
     }
     let mut data = String::new();
-    if !classes.is_empty() {
+    for (module, classes) in classes {
+        if multi {
+            writeln!(data, "M\t{module}").unwrap();
+        }
         let mut cp = ClassPath::default();
         cp.retain_processor_metadata();
         cp.add_class_directory(&classes, JavaVersion::Java25, false)?;
         cp.processor_declarations(&mut data, true);
     }
     if inputs.iter().any(|p| p.ends_with(".java")) {
-        data.push_str(&model(runtime, &inputs, false)?);
+        data.push_str(&model(runtime, &inputs, None)?);
     }
     write_compiler_output(runtime, "/generated/.unjw-round", 25, data.into_bytes())
         .map_err(|e| anyhow::anyhow!("writing processor round: {e:?}"))
 }
 
-pub(super) fn model(runtime: &Runtime, args: &[String], initial: bool) -> anyhow::Result<String> {
-    let opts = Arguments::parse(JavaVersion::Java25, args, true)
+pub(super) fn model(
+    runtime: &Runtime,
+    args: &[String],
+    inputs: Option<&mut ProcessorModel>,
+) -> anyhow::Result<String> {
+    let initial = inputs.is_some();
+    let multi = !initial && args.iter().any(|s| s == "-XDunjw-multi");
+    let args = args
+        .iter()
+        .filter(|s| !multi || *s != "-XDunjw-multi")
+        .cloned()
+        .collect::<Vec<_>>();
+    let opts = Arguments::parse(JavaVersion::Java25, &args, true)
         .map_err(|e| anyhow::anyhow!(e.message))?;
-    let cp = load_class_path(runtime, 25, &opts, &[], &[], &[], initial)?;
+    let cp = load_class_path(runtime, 25, &opts, &[], &[], &[], inputs)?;
+    let (paths, mut source_modules, _) = modules::command_sources(
+        runtime,
+        25,
+        &opts.module_sources,
+        &opts.selected_modules,
+        &opts.sources,
+        opts.destination,
+    )?;
+    if multi {
+        for path in &paths {
+            let (module, _) = path
+                .strip_prefix("/generated/")
+                .and_then(|s| s.split_once('/'))
+                .ok_or_else(|| anyhow::anyhow!("missing source module"))?;
+            source_modules.push(module.to_owned());
+        }
+    }
     let mut trees = Vec::new();
-    for path in &opts.sources {
+    for path in &paths {
         let bytes = read_bytes(runtime, &path.encode_utf16().collect::<Vec<_>>(), 25)
             .map_err(|e| anyhow::anyhow!("reading {path}: {e:?}"))?;
         let text = decode_source(&bytes, opts.encoding, path)?;
@@ -58,9 +99,10 @@ pub(super) fn model(runtime: &Runtime, args: &[String], initial: bool) -> anyhow
     }
     let sources = trees
         .iter()
-        .map(|(name, tree, _)| Source {
+        .enumerate()
+        .map(|(i, (name, tree, _))| Source {
             file_name: name,
-            module: None,
+            module: source_modules.get(i).map(String::as_str),
             tree,
         })
         .collect::<Vec<_>>();
@@ -69,8 +111,23 @@ pub(super) fn model(runtime: &Runtime, args: &[String], initial: bool) -> anyhow
     let mut out = String::new();
     if initial {
         cp.processor_declarations(&mut out, false);
+        if !opts.module_sources.is_empty() {
+            out.push_str("MULTI\n");
+        }
     }
     for (source, (_, tree, text)) in trees.iter().enumerate() {
+        if let Some(module) = declarations.sources()[source].module.as_deref() {
+            writeln!(out, "M\t{module}").unwrap();
+        }
+        // Carry the decoded source through the private round stream. Never
+        // grant the processor access to the original source directory.
+        writeln!(
+            out,
+            "S\t{}\t{}",
+            escape(&paths[source]),
+            escape(&String::from_utf16_lossy(text))
+        )
+        .unwrap();
         let package_name = declarations.sources()[source]
             .package
             .as_deref()
@@ -83,7 +140,7 @@ pub(super) fn model(runtime: &Runtime, args: &[String], initial: bool) -> anyhow
             text,
             package: package_name,
             release: opts.source,
-            file: opts.sources[source],
+            file: &paths[source],
             breaks: text
                 .iter()
                 .enumerate()
@@ -96,8 +153,11 @@ pub(super) fn model(runtime: &Runtime, args: &[String], initial: bool) -> anyhow
             let name = qualified(&module.name);
             let annotations = unit.annotations(None, module.annotations.iter());
             let mut directives = Vec::new();
-            if name!="java.base" && !module.directives.iter().any(|d|matches!(&d.directive,Directive::Requires{module,..} if qualified(module)=="java.base")){
-                directives.push("REQUIRES:java.base:false:false".into());
+            let explicit_base = module.directives.iter().any(|d| {
+                matches!(&d.directive, Directive::Requires { module, .. } if qualified(module) == "java.base")
+            });
+            if name != "java.base" && !explicit_base {
+                directives.push("REQUIRES:java.base:false:false:MANDATED".into());
             }
             for d in &module.directives {
                 let names = |values: &[QualifiedName]| {
@@ -138,7 +198,7 @@ pub(super) fn model(runtime: &Runtime, args: &[String], initial: bool) -> anyhow
             continue;
         };
         if let Some(p) = package
-            && !p.annotations.is_empty()
+            && (!p.annotations.is_empty() || file_name(&paths[source]) == "package-info.java")
         {
             let annotations = unit.annotations(None, p.annotations.iter());
             row(
@@ -219,7 +279,7 @@ impl Unit<'_, '_> {
                             + &raw[base.len()..];
                     }
                 }
-                constant(tree, self.release).unwrap_or(raw)
+                constant(self.resolver, self.source, owner, tree, self.release).unwrap_or(raw)
             }
             AnnotationValueKind::Array(values) => format!(
                 "{{{}}}",
@@ -249,6 +309,33 @@ impl Unit<'_, '_> {
             end -= 1;
         }
         let text = &self.text[..end];
+        if self.release.release() >= 23 {
+            let mut lines = Vec::new();
+            let mut n = self.breaks.partition_point(|&i| i < end);
+            let mut limit = end;
+            loop {
+                let start = if n == 0 { 0 } else { self.breaks[n - 1] + 1 };
+                let line = String::from_utf16_lossy(&text[start..limit]);
+                let Some(doc) = line.trim_start().strip_prefix("///") else {
+                    break;
+                };
+                lines.push(
+                    doc.strip_prefix(' ')
+                        .unwrap_or(doc)
+                        .trim_end_matches('\r')
+                        .to_owned(),
+                );
+                if n == 0 {
+                    break;
+                }
+                n -= 1;
+                limit = self.breaks[n];
+            }
+            if !lines.is_empty() {
+                lines.reverse();
+                return format!("!{}", escape(&lines.join("\n")));
+            }
+        }
         if !text.ends_with(&[42, 47]) {
             return String::new();
         }
@@ -269,7 +356,7 @@ impl Unit<'_, '_> {
             })
             .collect::<Vec<_>>()
             .join("\n");
-        escape(result.trim_start_matches('\n'))
+        format!("*{}", escape(result.trim_start_matches('\n')))
     }
 
     fn resolve(&self, owner: Option<TypeId>, parts: &[&str]) -> String {
@@ -307,15 +394,14 @@ impl Unit<'_, '_> {
         if annotations.is_empty() {
             return ty;
         }
-        let encoded = escape(&self.annotations(owner, annotations.iter()))
-            .replace(',', "%2C")
-            .replace('<', "%3C")
-            .replace('>', "%3E")
-            .replace('}', "%7D");
-        format!("@{{{encoded}}}{ty}")
+        annotated_type(&self.annotations(owner, annotations.iter()), ty)
     }
 
     fn ty(&self, owner: Option<TypeId>, ty: &Type) -> String {
+        self.scoped_ty(owner, ty, &[])
+    }
+
+    fn scoped_ty(&self, owner: Option<TypeId>, ty: &Type, params: &[TypeParameter]) -> String {
         let mut result = match &ty.kind {
             TypeKind::Primitive { keyword, .. } => keyword.spelling().into(),
             TypeKind::Named(names) => {
@@ -323,21 +409,39 @@ impl Unit<'_, '_> {
                     .iter()
                     .map(|n| n.name.text.as_str())
                     .collect::<Vec<_>>();
-                let mut name = match self.resolver.resolve_type_base(self.source, owner, ty) {
-                    Ok(ResolvedType::Class(class)) => {
-                        self.resolver.binary_name(class).replace('$', ".")
-                    }
-                    Ok(_) => parts.join("."),
-                    Err(_) => self.resolve(owner, &parts),
-                };
-                if let Some(last) = names.last()
-                    && !last.arguments.is_empty()
+                let mut name = if parts.len() == 1 && params.iter().any(|p| p.name.text == parts[0])
                 {
-                    let args = last
+                    parts[0].to_owned()
+                } else {
+                    match self.resolver.resolve_type_base(self.source, owner, ty) {
+                        Ok(ResolvedType::Class(class)) => {
+                            self.resolver.binary_name(class).replace('$', ".")
+                        }
+                        Ok(_) => parts.join("."),
+                        Err(_) => self.resolve(owner, &parts),
+                    }
+                };
+                // Reinsert type arguments on every qualified segment, including
+                // the enclosing type of Outer<A>.Inner<B>.
+                let erased_len = name.len();
+                for (i, segment) in names.iter().enumerate().rev() {
+                    if segment.arguments.is_empty() {
+                        continue;
+                    }
+                    let suffix = parts[i + 1..].iter().map(|n| n.len() + 1).sum::<usize>();
+                    let end = if i + 1 == names.len() {
+                        name.len()
+                    } else {
+                        erased_len.saturating_sub(suffix)
+                    };
+                    if !name.get(..end).is_some_and(|s| s.ends_with(parts[i])) {
+                        continue;
+                    }
+                    let args = segment
                         .arguments
                         .iter()
                         .map(|a| match a {
-                            TypeArgument::Reference(t) => self.ty(owner, t),
+                            TypeArgument::Reference(t) => self.scoped_ty(owner, t, params),
                             TypeArgument::Wildcard {
                                 bound, annotations, ..
                             } => self.annotated_type(
@@ -345,17 +449,17 @@ impl Unit<'_, '_> {
                                 annotations,
                                 match bound {
                                     Some(WildcardBound::Extends(t)) => {
-                                        format!("? extends {}", self.ty(owner, t))
+                                        format!("? extends {}", self.scoped_ty(owner, t, params))
                                     }
                                     Some(WildcardBound::Super(t)) => {
-                                        format!("? super {}", self.ty(owner, t))
+                                        format!("? super {}", self.scoped_ty(owner, t, params))
                                     }
                                     None => "?".into(),
                                 },
                             ),
                         })
                         .collect::<Vec<_>>();
-                    write!(name, "<{}>", args.join(",")).unwrap();
+                    name.insert_str(end, &format!("<{}>", args.join(",")));
                 }
                 name
             }
@@ -369,6 +473,30 @@ impl Unit<'_, '_> {
             result = self.annotated_type(owner, &dim.annotations, format!("[{result}]"));
         }
         result
+    }
+
+    // javac places the caret on the outer expression's operator. Lex
+    // the gap so whitespace and comments before the operator are skipped.
+    fn value_position(&self, v: &AnnotationValue) -> usize {
+        use syntax::expression::ExprKind;
+        let AnnotationValueKind::Expression(tree) = &v.kind else {
+            return v.span.start;
+        };
+        let (left, end) = match &tree.get(tree.root).kind {
+            ExprKind::Binary { left, right, .. } => (*left, tree.get(*right).span.start),
+            ExprKind::Conditional {
+                condition,
+                then_value,
+                ..
+            } => (*condition, tree.get(*then_value).span.start),
+            ExprKind::Select { receiver, field } => (*receiver, field.span.start),
+            _ => return v.span.start,
+        };
+        let start = tree.get(left).span.end;
+        start
+            + tokenize(&self.text[start..end], self.release).tokens[0]
+                .span
+                .start
     }
 
     fn annotations<'b>(
@@ -389,7 +517,7 @@ impl Unit<'_, '_> {
                         write!(
                             name,
                             "|@value={}|{key}={escaped}",
-                            self.location(v.span.start)
+                            self.location(self.value_position(v))
                         )
                         .unwrap();
                     };
@@ -434,6 +562,7 @@ impl Unit<'_, '_> {
         &self,
         out: &mut String,
         owner: Option<TypeId>,
+        variables: &[TypeParameter],
         throws: &[Type],
         params: &members::Parameters,
         default: &str,
@@ -442,7 +571,7 @@ impl Unit<'_, '_> {
     ) {
         let exceptions = throws
             .iter()
-            .map(|t| self.ty(owner, t))
+            .map(|t| self.scoped_ty(owner, t, variables))
             .collect::<Vec<_>>()
             .join(";");
         let varargs = if params.formals.last().is_some_and(|p| p.varargs.is_some()) {
@@ -450,10 +579,21 @@ impl Unit<'_, '_> {
         } else {
             ""
         };
+        let receiver = params
+            .receiver
+            .as_ref()
+            .map(|r| {
+                self.annotated_type(
+                    owner,
+                    &r.annotations,
+                    self.scoped_ty(owner, &r.ty, variables),
+                )
+            })
+            .unwrap_or_default();
         out.pop();
         writeln!(
             out,
-            "{exceptions}\t{default}\t{varargs}\t{}\t\t\t\t{}",
+            "{exceptions}\t{default}\t{varargs}\t{}\t{receiver}\t\t\t{}",
             self.doc(pos),
             self.location(name.span.start)
         )
@@ -462,7 +602,10 @@ impl Unit<'_, '_> {
 
     fn declaration(&self, out: &mut String, depth: usize, name: &str, ty: &TypeDeclaration) {
         use TypeDeclarationKind::*;
-        let owner = self.declarations.canonical_type(None, name);
+        let owner = self.declarations.canonical_type(
+            self.declarations.sources()[self.source].module.as_deref(),
+            name,
+        );
         let (flags, annotations) = self.modifiers(owner, &ty.modifiers);
         let (kind, parent, interfaces): (_, String, &[Type]) = match &ty.kind {
             Class {
@@ -540,8 +683,8 @@ impl Unit<'_, '_> {
                     depth,
                     "RECORD_COMPONENT",
                     &c.name.text,
-                    &self.ty(owner, &c.ty),
-                    "",
+                    &(self.ty(owner, &c.ty) + if c.varargs.is_some() { "[]" } else { "" }),
+                    "PUBLIC",
                     &self.annotations(owner, c.annotations.iter()),
                     "",
                 );
@@ -566,7 +709,16 @@ impl Unit<'_, '_> {
                 .split(',')
                 .find(|f| matches!(*f, "PUBLIC" | "PROTECTED" | "PRIVATE"))
                 .unwrap_or("");
-            row(out, depth, "CONSTRUCTOR", "<init>", "void", access, "", "");
+            row(
+                out,
+                depth,
+                "CONSTRUCTOR",
+                "<init>",
+                "void",
+                &format!("MANDATED,{access}"),
+                "",
+                "",
+            );
         }
         for c in &body.constants {
             row(
@@ -579,11 +731,20 @@ impl Unit<'_, '_> {
                 &self.annotations(owner, c.annotations.iter()),
                 "",
             );
+            if let Some(class) = c.body.as_deref()
+                && let Some(entered) = self.declarations.types().iter().find(|t| {
+                    t.enclosing_type == owner
+                        && t.source == self.source
+                        && t.span == class.keyword_span
+                })
+            {
+                self.declaration(out, depth + 1, &entered.binary_name, class);
+            }
         }
         for m in &body.declarations {
             let (flags, annotations) = self.modifiers(owner, &m.modifiers);
             let interface = kind == "INTERFACE" || kind == "ANNOTATION_TYPE";
-            let params = match &m.kind {
+            let (params, variables) = match &m.kind {
                 MemberKind::Field(f) => {
                     for v in &f.declarators {
                         let t = self.ty(owner, &f.ty) + &"[]".repeat(v.dimensions.len());
@@ -607,7 +768,9 @@ impl Unit<'_, '_> {
                             .initializer
                             .as_ref()
                             .filter(|_| flags.contains("FINAL"))
-                            .and_then(|t| constant(t, self.release))
+                            .and_then(|t| {
+                                constant(self.resolver, self.source, owner, t, self.release)
+                            })
                             .unwrap_or_default();
                         writeln!(
                             out,
@@ -623,7 +786,8 @@ impl Unit<'_, '_> {
                 MemberKind::Method(method) => {
                     let t = match &method.result {
                         MethodResult::Type(t) => {
-                            self.ty(owner, t) + &"[]".repeat(method.dimensions.len())
+                            self.scoped_ty(owner, t, &method.type_parameters)
+                                + &"[]".repeat(method.dimensions.len())
                         }
                         MethodResult::Void { .. } => "void".into(),
                     };
@@ -652,29 +816,14 @@ impl Unit<'_, '_> {
                     self.method_data(
                         out,
                         owner,
+                        &method.type_parameters,
                         &method.throws,
                         &method.parameters,
                         &default,
                         m.span.start,
                         &method.name,
                     );
-                    for p in &method.type_parameters {
-                        row(
-                            out,
-                            depth + 1,
-                            "TYPE_PARAMETER",
-                            &p.name.text,
-                            &p.name.text,
-                            "",
-                            &self.annotations(owner, p.annotations.iter()),
-                            &p.bounds
-                                .iter()
-                                .map(|t| self.ty(owner, t))
-                                .collect::<Vec<_>>()
-                                .join(";"),
-                        );
-                    }
-                    &method.parameters
+                    (&method.parameters, &method.type_parameters)
                 }
                 MemberKind::Constructor(c) => {
                     row(
@@ -687,12 +836,61 @@ impl Unit<'_, '_> {
                         &annotations,
                         "",
                     );
-                    let Some(p) = &c.parameters else { continue };
-                    self.method_data(out, owner, &c.throws, p, "", m.span.start, &c.name);
-                    p
+                    let Some(p) = &c.parameters else {
+                        if let Record { components, .. } = &ty.kind {
+                            out.pop();
+                            writeln!(
+                                out,
+                                "\t\t\t{}\t\t\t\t{}\tCOMPACT",
+                                self.doc(m.span.start),
+                                self.location(c.name.span.start)
+                            )
+                            .unwrap();
+                            for comp in components {
+                                row(
+                                    out,
+                                    depth + 1,
+                                    "PARAMETER",
+                                    &comp.name.text,
+                                    &self.ty(owner, &comp.ty),
+                                    "",
+                                    "",
+                                    "",
+                                );
+                            }
+                        }
+                        continue;
+                    };
+                    self.method_data(
+                        out,
+                        owner,
+                        &c.type_parameters,
+                        &c.throws,
+                        p,
+                        "",
+                        m.span.start,
+                        &c.name,
+                    );
+                    (p, &c.type_parameters)
                 }
                 _ => continue,
             };
+            for p in variables {
+                row(
+                    out,
+                    depth + 1,
+                    "TYPE_PARAMETER",
+                    &p.name.text,
+                    &p.name.text,
+                    "",
+                    &self.annotations(owner, p.annotations.iter()),
+                    &p.bounds
+                        .iter()
+                        .map(|t| self.scoped_ty(owner, t, variables))
+                        .collect::<Vec<_>>()
+                        .join(";"),
+                );
+            }
             for p in &params.formals {
                 let a = self.annotations(
                     owner,
@@ -701,7 +899,7 @@ impl Unit<'_, '_> {
                         _ => None,
                     }),
                 );
-                let t = self.ty(owner, &p.ty)
+                let t = self.scoped_ty(owner, &p.ty, variables)
                     + &"[]".repeat(p.dimensions.len() + usize::from(p.varargs.is_some()));
                 row(out, depth + 1, "PARAMETER", &p.name.text, &t, "", &a, "");
                 out.pop();

@@ -44,6 +44,7 @@ pub(super) fn discover(
             && class.interfaces.iter().all(|name| matches!(
                 name.as_str(),
                 "jakarta/ws/rs/ext/MessageBodyReader" | "jakarta/ws/rs/ext/MessageBodyWriter"
+                    | "jakarta/ws/rs/ext/ParamConverterProvider"
             ))
         {
             ensure!(
@@ -55,7 +56,9 @@ pub(super) fn discover(
                 class.name
             );
             for contract in &class.interfaces {
-                mapper::argument(&class, std::iter::empty(), contract)?;
+                if contract != "jakarta/ws/rs/ext/ParamConverterProvider" {
+                    mapper::argument(&class, std::iter::empty(), contract)?;
+                }
             }
             continue;
         }

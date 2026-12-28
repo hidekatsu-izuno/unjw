@@ -555,6 +555,24 @@ impl ClassFile {
         )
     }
 
+    /// Keep CLASS-retention annotations for compiler clients while applying
+    /// the same version and trailing-data checks as a normal class path read.
+    pub(crate) fn read_for_processing(
+        bytes: &[u8],
+        target: JavaVersion,
+        preview: bool,
+    ) -> Result<(Self, ModelAttributes)> {
+        let mut attributes = ModelAttributes::default();
+        let (file, consumed) = Self::read_structure(
+            bytes, Some((target, preview)), false, None, None, None, Some(&mut attributes),
+        )?;
+        ensure!(
+            consumed == bytes.len(),
+            ClassFormatFailure::Trailing(consumed, file.name.clone())
+        );
+        Ok((file, attributes))
+    }
+
     pub(crate) fn read_model(bytes: &[u8]) -> Result<(Self, ModelAttributes)> {
         Self::decode_model(bytes, None, None)
     }

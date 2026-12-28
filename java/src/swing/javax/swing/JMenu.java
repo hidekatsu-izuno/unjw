@@ -1464,14 +1464,6 @@ public class JMenu extends JMenuItem implements Accessible,MenuElement
             for (Component child : children) {
                 if (child instanceof Accessible) {
                     if (count == i) {
-                        if (child instanceof JComponent) {
-                            // FIXME:  [[[WDW - probably should set this when
-                            // the component is added to the menu.  I tried
-                            // to do this in most cases, but the separators
-                            // added by addSeparator are hard to get to.]]]
-                            AccessibleContext ac = child.getAccessibleContext();
-                            ac.setAccessibleParent(JMenu.this);
-                        }
                         return (Accessible) child;
                     } else {
                         count++;

@@ -83,6 +83,7 @@ fn platform_class_signature(
             .into_iter()
             .chain(interfaces.iter().copied())
             .map(|parent| Type::Class {
+                owner: None,
                 name: parent.into(),
                 arguments: if !parameters.is_empty() && single_type_parameter(parent) {
                     vec![Argument::Exact(Type::Variable("E".into()))]
@@ -545,13 +546,17 @@ impl ClassPath {
         target: JavaVersion,
         preview: bool,
     ) -> Result<(Option<String>, BinaryType)> {
-        let file = ClassFile::read(bytes, target, preview)
-            .with_context(|| format!("reading class-path type {name}"))?;
+        let file = if let Some(meta) = &mut self.processing {
+            let (file, attributes) = ClassFile::read_for_processing(bytes, target, preview)
+                .with_context(|| format!("reading class-path type {name}"))?;
+            meta.entry(format!("{module}/{}", file.name.replace('/', ".")))
+                .or_insert(processing::Metadata::read(&file, attributes));
+            file
+        } else {
+            ClassFile::read(bytes, target, preview)
+                .with_context(|| format!("reading class-path type {name}"))?
+        };
         ensure!(file.name == name, "{name}.class declares {}", file.name);
-        if let Some(meta) = &mut self.processing {
-            meta.entry(file.name.replace('/', "."))
-                .or_insert(processing::Metadata::read(&file)?);
-        }
         Self::summarize(file, module)
     }
 

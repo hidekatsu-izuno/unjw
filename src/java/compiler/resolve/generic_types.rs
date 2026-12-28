@@ -20,7 +20,10 @@ impl Resolver<'_, '_> {
         let mut roots = HashSet::new();
         let mut interfaces = HashMap::new();
         for (index, bound) in bounds.iter().enumerate() {
-            let Type::Class { name, arguments } = bound else {
+            let Type::Class {
+                name, arguments, ..
+            } = bound
+            else {
                 bail!(
                     "intersection casts require a class or interface as their first bound and interfaces thereafter"
                 );
@@ -191,19 +194,42 @@ impl Resolver<'_, '_> {
                     unreachable!("a class type has a name");
                 };
                 let segment = segments.last().context("missing class type")?;
-                ensure!(
-                    segments[..segments.len() - 1]
-                        .iter()
-                        .all(|part| part.arguments.is_empty()),
-                    "generic enclosing types are unsupported"
-                );
-                return self.named_class_type(
+                let mut result = self.named_class_type(
                     owner,
                     class,
                     &segment.arguments,
                     parameters,
                     static_context,
-                );
+                )?;
+                if let Some(first) = segments[..segments.len() - 1]
+                    .iter()
+                    .position(|p| !p.arguments.is_empty())
+                {
+                    let mut current = class;
+                    let mut slot = &mut result;
+                    for part in segments[first..segments.len() - 1].iter().rev() {
+                        ensure!(
+                            self.class_type_parameter_count(current) == 0
+                                || matches!(slot,Type::Class{arguments,..} if !arguments.is_empty()),
+                            "missing member type arguments"
+                        );
+                        current = self
+                            .constructor_outer(current)
+                            .context("static member cannot have a parameterized enclosing type")?;
+                        let enclosing = self.named_class_type(
+                            owner,
+                            current,
+                            &part.arguments,
+                            parameters,
+                            static_context,
+                        )?;
+                        let Type::Class { owner: outer, .. } = slot else {
+                            unreachable!()
+                        };
+                        slot = outer.insert(Box::new(enclosing));
+                    }
+                }
+                return Ok(result);
             }
         })
     }
@@ -241,6 +267,7 @@ impl Resolver<'_, '_> {
             })
             .collect::<Result<_>>()?;
         Ok(Type::Class {
+            owner: None,
             name: self.binary_name(class).replace('.', "/"),
             arguments,
         })
@@ -377,20 +404,30 @@ impl Resolver<'_, '_> {
         let Type::Class {
             name,
             arguments: required,
+            owner: target_owner,
         } = target
         else {
             return Ok(true);
         };
-        if required.is_empty() {
+        if required.is_empty() && target_owner.is_none() {
             return Ok(true);
         }
         let Type::Class {
             name: actual_name,
             arguments: supplied,
+            owner: actual_owner,
         } = actual
         else {
             return Ok(false);
         };
+        if let (Some(left), Some(right)) = (actual_owner, target_owner)
+            && !self.generic_assignment(source, left, right)?
+        {
+            return Ok(false);
+        }
+        if required.is_empty() {
+            return Ok(true);
+        }
         let (Some(actual), Some(target)) = (
             self.class_from_descriptor(source, actual_name),
             self.class_from_descriptor(source, name),
@@ -564,7 +601,11 @@ impl Resolver<'_, '_> {
                 } else {
                     Vec::new()
                 };
-                parents.push(Type::Class { name, arguments });
+                parents.push(Type::Class {
+                    name,
+                    arguments,
+                    owner: None,
+                });
             }
         }
         let parameters = self.source_type_parameters(owner, &tree.parameters)?;

@@ -11,6 +11,7 @@ pub(in crate::wasm::bytecode) enum Dispatch {
 }
 pub(in crate::wasm::bytecode) struct Resource {
     class: u32,
+    extended_parameters: bool,
     methods: Vec<(u32, MethodRef)>,
 }
 
@@ -34,6 +35,7 @@ fn discover<R: Read + Seek>(l: &mut Linker<R>) -> Option<Vec<Resource>> {
         }
         let class = l.classes.load(&name).ok()?;
         let mut methods = Vec::new();
+        let mut extended_parameters = false;
         let mut seen = BTreeSet::new();
         let mut next = Some(file);
         while let Some(owner) = next {
@@ -69,6 +71,22 @@ fn discover<R: Read + Seek>(l: &mut Linker<R>) -> Option<Vec<Resource>> {
                 if m.access & (STATIC | ABSTRACT) != 0 {
                     return None;
                 }
+                if !extended_parameters {
+                    extended_parameters = owner
+                        .runtime_parameter_annotations(&m.name, &m.descriptor)
+                        .ok()?
+                        .into_iter()
+                        .flatten()
+                        .flatten()
+                        .any(|a| {
+                            matches!(
+                                a.descriptor.as_str(),
+                                "Ljakarta/ws/rs/MatrixParam;"
+                                    | "Ljakarta/ws/rs/CookieParam;"
+                                    | "Ljakarta/ws/rs/Encoded;"
+                            )
+                        });
+                }
                 let target = MethodRef {
                     class: owner.name.clone(),
                     name: m.name.clone(),
@@ -81,7 +99,11 @@ fn discover<R: Read + Seek>(l: &mut Linker<R>) -> Option<Vec<Resource>> {
                 Some(parent) => Some(l.classes.bean_file(parent)?),
             };
         }
-        routes.push(Resource { class, methods });
+        routes.push(Resource {
+            class,
+            methods,
+            extended_parameters,
+        });
     }
     Some(routes)
 }
@@ -95,11 +117,20 @@ fn plan<R: Read + Seek>(l: &mut Linker<R>) -> Rc<Dispatch> {
     plan
 }
 
+pub(super) fn extended_parameters<R: Read + Seek>(l: &mut Linker<R>) -> bool {
+    match plan(l).as_ref() {
+        Dispatch::Reflect => true,
+        Dispatch::Known(resources) => resources.iter().any(|r| r.extended_parameters),
+    }
+}
+
 pub(super) fn uses_events<R: Read + Seek>(l: &mut Linker<R>) -> bool {
     match plan(l).as_ref() {
         Dispatch::Reflect => true,
         Dispatch::Known(resources) => resources.iter().any(|r| {
-            r.methods.iter().any(|(_, m)| m.descriptor.contains("/ws/rs/sse/"))
+            r.methods
+                .iter()
+                .any(|(_, m)| m.descriptor.contains("/ws/rs/sse/"))
         }),
     }
 }

@@ -213,6 +213,7 @@ fn diamond_signature(
         formals,
         throws,
         result: Type::Class {
+            owner: None,
             name,
             arguments: class_arguments.into_iter().map(|(_, arg)| arg).collect(),
         },

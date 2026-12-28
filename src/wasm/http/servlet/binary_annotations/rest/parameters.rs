@@ -68,6 +68,7 @@ impl<F: FnMut(&str) -> Result<ClassFile>> Parameters<'_, F> {
         generic: Option<&Type>,
         param: &[RuntimeAnnotation],
         active: &mut BTreeSet<String>,
+        provider: bool,
     ) -> Result<Binding> {
         let path = self.path;
         validate(param)?;
@@ -176,10 +177,15 @@ impl<F: FnMut(&str) -> Result<ClassFile>> Parameters<'_, F> {
                         .iter()
                         .map(|m| (m.access, m.name.as_str(), m.descriptor.as_str())),
                 )
+            };
+            if let Some(found) = found {
+                self.converters.insert(ty.to_owned(), found.clone());
+                Some(found)
+            } else if provider {
+                Some(Converter::Required(owner.to_owned()))
+            } else {
+                bail!("unsupported REST parameter type {ty} on {path}");
             }
-            .with_context(|| format!("unsupported REST parameter type {ty} on {path}"))?;
-            self.converters.insert(ty.to_owned(), found.clone());
-            Some(found)
         };
         let encoded = param
             .iter()
@@ -257,7 +263,7 @@ impl<F: FnMut(&str) -> Result<ClassFile>> Parameters<'_, F> {
         let mut arguments = Vec::new();
         let generic = formals(ctor);
         for (i, (ty, param)) in types.into_iter().zip(attrs).enumerate() {
-            arguments.push(self.bind(ty, generic.get(i), &param, active)?);
+            arguments.push(self.bind(ty, generic.get(i), &param, active, false)?);
         }
         let mut members = Vec::new();
         for class in parents
@@ -291,6 +297,7 @@ impl<F: FnMut(&str) -> Result<ClassFile>> Parameters<'_, F> {
                             .as_ref(),
                         &attrs,
                         active,
+                        false,
                     )?,
                 });
             }
@@ -317,7 +324,7 @@ impl<F: FnMut(&str) -> Result<ClassFile>> Parameters<'_, F> {
                     owner: class.name.clone(),
                     name: m.name.clone(),
                     descriptor: m.descriptor.clone(),
-                    binding: self.bind(args[0], formals(m).first(), &attrs, active)?,
+                    binding: self.bind(args[0], formals(m).first(), &attrs, active, false)?,
                 });
             }
         }

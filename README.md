@@ -270,7 +270,7 @@ unjw update                                            # Update versions and the
 ```
 
 - `unjw.lock` pins resolved versions, ranges, and snapshots. Application dependencies stay at the top level. Optional `tests` and `processors` sections keep separate classpaths in the same file. Commit `unjw.lock` and run with `--locked --offline` in CI.
-- Declare build-time annotation processors in `devDependencies` with `"processors": ["example.Processor"]`. The built-in runner matches annotation names, package wildcards and `*`. Processors can inspect source declarations and dependency members, read annotation defaults and classpath resources, resolve inherited generic signatures and process generated sources in subsequent rounds. [JSR 269 compatibility](docs/PLAN.md#ビルド専用のアノテーションプロセッサー) is still in progress, including multi-module builds and binary type annotations.
+- Declare build-time annotation processors in `devDependencies` with `"processors": ["example.Processor"]`. The built-in runner matches annotation names, module-qualified names, package wildcards and `*`. Processors can inspect source declarations and dependency members, read annotation defaults and classpath resources, resolve inherited generic signatures and process generated sources in subsequent rounds. [JSR 269 compatibility](docs/PLAN.md#ビルド専用のアノテーションプロセッサー) is still in progress. The [module test](tests/compare-project-modules.sh) checks lookup and output for two modules with identical package and type names. The [model test](tests/compare-project-model.sh) checks class-retained annotations and generic signatures against javac.
 - Set `build.repositories` to customize Maven repositories (defaults to Maven Central).
 
 #### Build stages and tests
