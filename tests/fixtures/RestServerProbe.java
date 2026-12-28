@@ -1,4 +1,10 @@
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.HeaderParam;
+import jakarta.ws.rs.DefaultValue;
+import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.SeBootstrap;
 import jakarta.ws.rs.core.Application;
@@ -18,6 +24,28 @@ public class RestServerProbe extends Application {
     @Path("class")
     public static class Resource {
         @GET @Path("ping") public String ping() { return "pong"; }
+        @GET @Path("item/{id}") public String item(@PathParam("id") String id) {
+            return "item:" + id;
+        }
+        @GET @Path("item/special") public String special() { return "exact"; }
+        @GET @Path("item/{id:([0-9]){1,4}}") public String number(
+                @PathParam("id") int id, @QueryParam("q") @DefaultValue("default") String q,
+                @HeaderParam("X-Tag") String tag) {
+            return (id + 1) + "/" + q + "/" + tag;
+        }
+        @GET @Path("empty") public Response empty() {
+            return Response.status(202).header("X-Tag","empty").build();
+        }
+        @POST @Path("message") public Response message(String text) {
+            return Response.status(201).header("X-Tag","one").header("X-Tag","two")
+                .entity(text).type("text/plain;charset=UTF-8").build();
+        }
+        static int received;
+        @POST @Path("raw") public byte[] raw(byte[] data) {
+            received++;
+            return data;
+        }
+        @GET @Path("received") public String received() { return Integer.toString(received); }
         @GET @Path("stop") public String stop() {
             live.stop().toCompletableFuture().join();
             return "stopped";
@@ -43,7 +71,7 @@ public class RestServerProbe extends Application {
             keys.init(store, password);
             var context = SSLContext.getInstance("TLS");
             context.init(keys.getKeyManagers(), null, null);
-            builder.protocol("HTTPS").sslContext(context);
+            builder.protocol("HTTPS").sslContext(context).property("unjw.rest.maxRequestBytes", 8);
         }
         var config = builder.build();
         if ("deny".equals(args[0])) {

@@ -110,45 +110,7 @@ impl Binding {
     }
 }
 
-#[derive(Clone, Copy)]
-pub(crate) enum Capture {
-    Segment(i32),
-    Group(usize),
-}
-
-#[derive(Clone, Eq, PartialEq, Ord, PartialOrd)]
-pub(crate) enum Tail {
-    Segments(Vec<Option<String>>),
-    Regex {
-        expression: String,
-        literals: usize,
-        captures: usize,
-        explicit: usize,
-    },
-}
-
-impl Tail {
-    pub(crate) fn specificity(&self) -> (usize, usize, usize) {
-        match self {
-            Self::Segments(parts) => (
-                parts.len()
-                    + parts
-                        .iter()
-                        .flatten()
-                        .map(|s| s.encode_utf16().count())
-                        .sum::<usize>(),
-                parts.iter().filter(|s| s.is_none()).count(),
-                0,
-            ),
-            Self::Regex {
-                literals,
-                captures,
-                explicit,
-                ..
-            } => (*literals, *captures, *explicit),
-        }
-    }
-}
+pub(crate) use crate::wasm::archive_runtime::rest::{Capture, Tail};
 
 pub(crate) struct Mapper {
     pub error: String,

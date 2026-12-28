@@ -202,8 +202,7 @@ fn inherit_contract(
     Ok(())
 }
 
-mod template;
-use template::{Pattern, pattern};
+use crate::wasm::archive_runtime::rest::{Pattern, pattern};
 
 fn converter<'a>(
     owner: &str,

@@ -151,7 +151,7 @@ impl Class {
             .or_else(|| generic::fields(owner))
             .unwrap_or_else(|| match owner {
                 multivalued::BASE | multivalued::FORM => &[PAYLOAD],
-                server::LIVE => &[PAYLOAD; 4],
+                server::LIVE => &[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::Ref(wasm_encoder::RefType::EXTERNREF), ValType::I32],
                 server::BOUND | shutdown::HOOK => &[PAYLOAD; 2],
                 configuration::VALUE | configuration::BUILDER => &[PAYLOAD],
                 part::VALUE | part::BUILDER => &[PAYLOAD; 5],

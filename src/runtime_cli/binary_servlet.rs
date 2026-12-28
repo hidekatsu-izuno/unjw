@@ -12,7 +12,7 @@ pub(super) use isolated::PendingBatch;
 mod dispatch;
 mod error;
 mod multipart;
-mod parameters;
+pub(super) mod parameters;
 mod redirect_location;
 mod request_beans;
 mod request_headers;

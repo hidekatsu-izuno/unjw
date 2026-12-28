@@ -219,34 +219,28 @@ pub(super) fn emit<R: Read + Seek>(
             set(class, 0, 1, c)
         }
         (SerialRef, "getObject") => {
-            let map = desc.contains("Map;");
-            if !map {
-                field(class, 2, 0, c);
-                c.extend([W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty)]);
-                field(class, 2, 0, c);
-                c.extend([
-                    call(owner.contract().unwrap(), name, desc, l)?,
-                    W::Return,
-                    W::End,
-                ]);
-            } else {
-                nonnull(1, l, c)
+            // The map associates SQL type names with Java classes. Only
+            // the backing Ref can apply it while resolving the SQL value.
+            let mapped = desc.contains("Map;");
+            if mapped {
+                nonnull(1, l, c);
             }
+            field(class, 2, 0, c);
+            c.extend([W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty)]);
+            field(class, 2, 0, c);
+            if mapped {
+                c.push(W::LocalGet(1));
+            }
+            c.extend([
+                call(owner.contract().unwrap(), name, desc, l)?,
+                W::Return,
+                W::End,
+            ]);
+            // A detached copy retains only its stored value.
             field(class, 0, 0, c);
             c.push(W::RefIsNull);
             fail(ERROR, l, c);
-            if map {
-                c.push(W::LocalGet(1))
-            }
             field(class, 0, 0, c);
-            if map {
-                c.push(call(
-                    Builtin::Collections(collections::Class::Map),
-                    "get",
-                    "(Ljava/lang/Object;)Ljava/lang/Object;",
-                    l,
-                )?)
-            }
         }
         (SerialStruct, "<init>") => {
             nonnull(1, l, c);

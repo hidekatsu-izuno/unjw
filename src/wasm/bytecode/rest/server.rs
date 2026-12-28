@@ -1,4 +1,5 @@
 //! Standalone REST listener. Binding and TLS stay in the guest network stack.
+mod bindings;
 use super::*;
 use crate::wasm::{
     archive_runtime::Import,
@@ -155,6 +156,37 @@ pub(super) fn start<R: Read + Seek>(
     if desc.starts_with("(Ljava/lang/Class;") {
         c.extend([LocalGet(1), v(CLASS, "newInstance", OBJ, l)?, LocalSet(1)]);
     }
+    c.extend([
+        LocalGet(2),
+        lit("unjw.rest.maxRequestBytes", l),
+        v(
+            CONFIG,
+            "property",
+            "(Ljava/lang/String;)Ljava/lang/Object;",
+            l,
+        )?,
+        LocalTee(6),
+        RefIsNull,
+        If(BlockType::Result(ValType::I32)),
+        I32Const(2 * 1024 * 1024),
+        Else,
+        LocalGet(6),
+        Call(l.object_to_string()?),
+        Call(static_call(
+            id,
+            builtin("java/lang/Integer"),
+            "parseInt",
+            "(Ljava/lang/String;)I",
+            l,
+        )?),
+        End,
+        LocalTee(22),
+        I32Const(0),
+        I32LtS,
+        If(E),
+    ]);
+    throw(Builtin::IllegalArgumentException, l, c);
+    c.push(End);
     routes(id, l, c)?;
     c.extend([
         lit("HTTPS", l),
@@ -264,6 +296,8 @@ pub(super) fn start<R: Read + Seek>(
         LocalGet(3),
         LocalGet(7),
         LocalGet(8),
+        LocalGet(17),
+        LocalGet(22),
         StructNew(l.builtin_instance(builtin(LIVE))),
         LocalSet(4),
         StructNewDefault(thread),
@@ -295,7 +329,16 @@ pub(super) fn start<R: Read + Seek>(
         )?),
     ]);
     let mut locals = vec![PAYLOAD; 13];
-    locals.push(ValType::I32);
+    locals.extend([
+        ValType::I32,
+        bindings::EXT,
+        PAYLOAD,
+        PAYLOAD,
+        PAYLOAD,
+        ValType::I32,
+        ValType::I32,
+        PAYLOAD,
+    ]);
     Ok(locals)
 }
 
@@ -411,13 +454,6 @@ fn routes<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()
             LocalGet(15),
             RefIsNull,
             BrIf(0),
-            LocalGet(14),
-            v(METHOD, "getParameterCount", "()I", l)?,
-            If(E),
-        ]);
-        throw(Builtin::UnsupportedOperationException, l, c);
-        c.extend([
-            End,
             LocalGet(15),
             LocalGet(12),
             concat.clone(),
@@ -448,6 +484,7 @@ fn routes<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()
             )?,
             LocalSet(15),
         ]);
+        bindings::register(l, c)?;
         for (table, value) in [(7, 14), (8, 10)] {
             c.extend([
                 LocalGet(table),
@@ -533,16 +570,23 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         End,
     ]);
     field(socket, 0, 1, c);
+    c.extend([RefAsNonNull, I32Const(0), ArrayNewDefault(chars)]);
+    field(id, 5, 0, c);
+    field(id, 4, 0, c);
     c.extend([
-        RefAsNonNull,
-        I32Const(0),
-        ArrayNewDefault(chars),
-        Call(l.import(Import::RestReceive)),
+        Call(l.import(Import::RestRequest)),
         LocalSet(2),
         LocalTee(6),
         RefIsNull,
         If(E),
         Return,
+        End,
+        LocalGet(2),
+        RefIsNull,
+        If(E),
+    ]);
+    reply(404, bytes, l, c);
+    c.extend([
         End,
         LocalGet(2),
         cast(chars),
@@ -555,11 +599,11 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
     c.extend([LocalGet(2), get.clone(), LocalTee(3), RefIsNull, If(E)]);
     reply(404, bytes, l, c);
     c.push(End);
+    bindings::arguments(id, l, c)?;
     field(id, 3, 0, c);
     c.extend([LocalGet(2), get, LocalTee(4)]);
     let class = l.classes.load_builtin(builtin(CLASS));
     l.type_test(class, c);
-    let objects = l.classes.load("[Ljava/lang/Object;")?;
     c.extend([
         If(E),
         LocalGet(4),
@@ -568,8 +612,7 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         End,
         LocalGet(3),
         LocalGet(4),
-        I32Const(0),
-        ArrayNewDefault(objects),
+        LocalGet(7),
         v(
             METHOD,
             "invoke",
@@ -581,19 +624,8 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         If(E),
     ]);
     reply(204, bytes, l, c);
-    c.extend([
-        End,
-        LocalGet(6),
-        RefAsNonNull,
-        I32Const(200),
-        LocalGet(5),
-        Call(l.object_to_string()?),
-        lit("UTF-8", l),
-        v(STRING, "getBytes", "(Ljava/lang/String;)[B", l)?,
-        cast(bytes),
-        Call(l.import(Import::RestReply)),
-        Return,
-    ]);
+    c.push(End);
+    bindings::response(l, c)?;
     ex::close_catch(c);
     c.push(Drop);
     reply(500, bytes, l, c);
@@ -602,7 +634,15 @@ fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec
         PAYLOAD,
         PAYLOAD,
         PAYLOAD,
-        ValType::Ref(wasm_encoder::RefType::EXTERNREF),
+        bindings::EXT,
+        PAYLOAD,
+        ValType::I32,
+        ValType::I32,
+        PAYLOAD,
+        PAYLOAD,
+        PAYLOAD,
+        PAYLOAD,
+        PAYLOAD,
     ])
 }
 fn reply<R: Read + Seek>(status: i32, bytes: u32, l: &mut Linker<R>, c: &mut Code) {

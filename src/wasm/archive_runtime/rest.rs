@@ -1,8 +1,49 @@
 //! Keep the literal servlet prefix separate from REST template syntax.
-use super::*;
-use crate::java::compiler::emit::rest::{Capture, Tail};
+use super::valid_url_pattern as valid_pattern;
+use anyhow::{Context, Result, ensure};
+use std::collections::BTreeMap;
 
-pub(super) struct Pattern {
+#[derive(Clone, Copy)]
+pub enum Capture {
+    Segment(i32),
+    Group(usize),
+}
+
+#[derive(Clone, Eq, PartialEq, Ord, PartialOrd)]
+pub enum Tail {
+    Segments(Vec<Option<String>>),
+    Regex {
+        expression: String,
+        literals: usize,
+        captures: usize,
+        explicit: usize,
+    },
+}
+
+impl Tail {
+    pub fn specificity(&self) -> (usize, usize, usize) {
+        match self {
+            Self::Segments(parts) => (
+                parts.len()
+                    + parts
+                        .iter()
+                        .flatten()
+                        .map(|s| s.encode_utf16().count())
+                        .sum::<usize>(),
+                parts.iter().filter(|s| s.is_none()).count(),
+                0,
+            ),
+            Self::Regex {
+                literals,
+                captures,
+                explicit,
+                ..
+            } => (*literals, *captures, *explicit),
+        }
+    }
+}
+
+pub struct Pattern {
     pub mapping: String,
     pub tail: Tail,
     pub variables: BTreeMap<String, Capture>,
@@ -59,7 +100,7 @@ fn captures(expression: &str, release: u16) -> Result<usize> {
         .map_err(|err| anyhow::anyhow!("{} at UTF-16 index {}", err.message, err.index))
 }
 
-pub(super) fn pattern(parts: [&str; 3], release: u16) -> Result<Pattern> {
+pub fn pattern(parts: [&str; 3], release: u16) -> Result<Pattern> {
     let mut path = String::new();
     for part in parts {
         let part = part.trim_matches('/');

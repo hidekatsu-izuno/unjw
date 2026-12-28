@@ -1,3 +1,5 @@
+use wasm_encoder::HeapType;
+
 use crate::wasm::bytecode::{builder::TextBuilder, concat::word};
 
 use super::super::{ANNOTATED, ANNOTATED_ARRAY, ANNOTATED_TYPES, ANNOTATION_ARRAY};

@@ -65,6 +65,11 @@ impl CompleteMatch {
         self.matches_java(text)
     }
 
+    pub(super) fn captures(&self, text: &[u16]) -> Option<Vec<i32>> {
+        let mut matcher = Matcher::new(text.len());
+        (matcher.search(&self.0, text, abi::MATCHES, 0) == 1).then_some(matcher.groups)
+    }
+
     pub fn matches_path<T>(
         caller: &mut Caller<'_, T>,
         handle: &Handle,

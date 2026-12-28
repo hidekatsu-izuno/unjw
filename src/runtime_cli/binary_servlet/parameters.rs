@@ -16,7 +16,7 @@ use crate::runtime_cli::archive::{
     TextEncoding, http::{charset_parameter, utf16_text}, object::PayloadAllocator,
 };
 
-pub(super) const MAX_POST_BYTES: i32 = 2 * 1024 * 1024;
+pub(in crate::runtime_cli) const MAX_POST_BYTES: i32 = 2 * 1024 * 1024;
 const MAX_PARAMETERS: usize = 1_000;
 const FORM: &str = "application/x-www-form-urlencoded";
 
@@ -237,7 +237,7 @@ fn decode_component(bytes: &[u8], charset: TextEncoding) -> Option<String> {
     charset.decode_strict(&decoded).map(Cow::into_owned)
 }
 
-pub(super) fn decode_query(input: &str) -> Option<String> {
+pub(in crate::runtime_cli) fn decode_query(input: &str) -> Option<String> {
     decode_component(input.as_bytes(), TextEncoding::Utf8)
 }
 

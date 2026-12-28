@@ -1,14 +1,19 @@
 //! Standalone applications share the Servlet HTTP connection driver. Only
 //! the Java dispatch target differs. Keep the live instance in its own Store.
 use super::*;
+use hyper::{HeaderMap, Method, Uri};
 use std::net::SocketAddr;
 use tokio::sync::oneshot;
+type Reply = (u16, HeaderMap, Vec<u8>);
 
 #[derive(Clone)]
-pub(super) struct Endpoint(mpsc::Sender<Call>);
+pub(super) struct Endpoint(mpsc::Sender<Call>, usize);
 struct Call {
-    key: String,
-    reply: oneshot::Sender<(u16, Vec<u8>)>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+    body: Vec<u8>,
+    reply: oneshot::Sender<Reply>,
 }
 
 impl Endpoint {
@@ -16,28 +21,51 @@ impl Endpoint {
         self,
         req: Request<hyper::body::Incoming>,
     ) -> std::io::Result<Response<WasiBody>> {
+        let (parts, body) = req.into_parts();
+        let body = match http_body_util::Limited::new(body, self.1).collect().await {
+            Ok(data) => data.to_bytes().to_vec(),
+            Err(error) => {
+                let status = if error.is::<http_body_util::LengthLimitError>() {
+                    StatusCode::PAYLOAD_TOO_LARGE
+                } else {
+                    StatusCode::BAD_REQUEST
+                };
+                let mut response = empty_response(status);
+                response.headers_mut().insert(
+                    hyper::header::CONNECTION,
+                    hyper::header::HeaderValue::from_static("close"),
+                );
+                return Ok(response);
+            }
+        };
         let (tx, rx) = oneshot::channel();
         let call = Call {
-            key: format!("{} {}", req.method(), req.uri().path()),
+            method: parts.method,
+            uri: parts.uri,
+            headers: parts.headers,
+            body,
             reply: tx,
         };
-        let (status, body) = if self.0.try_send(call).is_err() {
-            (503, vec![])
+        let (status, headers, body) = if self.0.try_send(call).is_err() {
+            (503, HeaderMap::new(), vec![])
         } else {
-            rx.await.unwrap_or((500, vec![]))
+            rx.await.unwrap_or((500, HeaderMap::new(), vec![]))
         };
         let mut response = empty_response(
             StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
         );
+        *response.headers_mut() = headers;
         response.headers_mut().insert(
             hyper::header::CONNECTION,
             hyper::header::HeaderValue::from_static("close"),
         );
-        if !body.is_empty() {
-            response.headers_mut().insert(
-                hyper::header::CONTENT_TYPE,
-                hyper::header::HeaderValue::from_static("text/plain;charset=UTF-8"),
-            );
+        if !body.is_empty() && !matches!(status, 204 | 205 | 304) {
+            response
+                .headers_mut()
+                .entry(hyper::header::CONTENT_TYPE)
+                .or_insert(hyper::header::HeaderValue::from_static(
+                    "text/plain;charset=UTF-8",
+                ));
             *response.body_mut() = http_body_util::Full::new(Bytes::from(body))
                 .map_err(|never| match never {})
                 .boxed_unsync();
@@ -48,8 +76,14 @@ impl Endpoint {
 
 type Driver = Pin<Box<dyn Future<Output = ()> + Send>>;
 pub(in crate::runtime_cli) struct Exchange {
+    pub(in crate::runtime_cli) method: Method,
+    pub(in crate::runtime_cli) uri: Uri,
+    pub(in crate::runtime_cli) headers: HeaderMap,
+    pub(in crate::runtime_cli) body: Vec<u8>,
+    pub(in crate::runtime_cli) arguments: Vec<(i32, Option<String>)>,
+    pub(in crate::runtime_cli) response_headers: HeaderMap,
     driver: Driver,
-    reply: oneshot::Sender<(u16, Vec<u8>)>,
+    reply: oneshot::Sender<Reply>,
     _shutdown: watch::Sender<bool>,
 }
 impl Exchange {
@@ -60,7 +94,8 @@ impl Exchange {
         peer: SocketAddr,
         local: SocketAddr,
         secure: bool,
-    ) -> Option<(String, Self)> {
+        limit: usize,
+    ) -> Option<Self> {
         let (shutdown, stop) = watch::channel(false);
         let (tx, mut rx) = mpsc::channel(1);
         let sockets = SocketConnection::new(peer, Some(local), secure);
@@ -68,7 +103,7 @@ impl Exchange {
             stream,
             None,
             sockets,
-            Serving::Standalone(Endpoint(tx)),
+            Serving::Standalone(Endpoint(tx, limit)),
             stop,
             None,
         ));
@@ -76,17 +111,28 @@ impl Exchange {
             _ = &mut driver => return None,
             call = rx.recv() => call?,
         };
-        Some((
-            call.key,
-            Self {
-                driver,
-                reply: call.reply,
-                _shutdown: shutdown,
-            },
-        ))
+        Some(Self {
+            method: call.method,
+            uri: call.uri,
+            headers: call.headers,
+            body: call.body,
+            arguments: vec![],
+            response_headers: HeaderMap::new(),
+            driver,
+            reply: call.reply,
+            _shutdown: shutdown,
+        })
     }
     pub(in crate::runtime_cli) async fn finish(self, status: u16, body: Vec<u8>) {
-        let _ = self.reply.send((status, body));
+        let _ = self.reply.send((
+            status,
+            if status == 500 && body.is_empty() {
+                HeaderMap::new()
+            } else {
+                self.response_headers
+            },
+            body,
+        ));
         let _ = self._shutdown.send(true);
         self.driver.await;
     }

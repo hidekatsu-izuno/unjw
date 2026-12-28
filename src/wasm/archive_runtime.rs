@@ -289,6 +289,7 @@ pub mod sql_date_time {
 }
 mod servlet;
 pub mod stack_trace;
+pub mod rest;
 pub mod uri;
 
 pub mod url {
@@ -2607,6 +2608,10 @@ mod import_table {
         RmiDgcActive => "rmi-dgc-active" : [EXTERN] -> [I32],
         RmiRefParts => "rmi-ref-parts" : [ARRAY_REF, ARRAY_REF] -> [ARRAY_REF, I32],
         RmiRefToken => "rmi-ref-token" : [ARRAY_REF, I32, ARRAY_REF] -> [NULLABLE_ARRAY],
+        RestRegister => "rest-register" : [EXTERN, ARRAY_REF, I32] -> [EXTERN],
+        RestRequest => "rest-request" : [EXTERN_REF, ARRAY_REF, I32, EXTERN] -> [EXTERN, NULLABLE_ARRAY],
+        RestArgument => "rest-argument" : [EXTERN_REF, I32, ARRAY_REF, ARRAY_REF] -> [I32, NULLABLE_ARRAY],
+        RestHeader => "rest-header" : [EXTERN_REF, ARRAY_REF, ARRAY_REF] -> [I32],
         RestReceive => "rest-receive" : [EXTERN_REF, ARRAY_REF] -> [EXTERN, NULLABLE_ARRAY],
         RestReply => "rest-reply" : [EXTERN_REF, I32, ARRAY_REF] -> [],
         RestUriTransform => "rest-uri-transform" : [EXTERN, I32, ARRAY_REF, I32, ARRAY_REF] -> [EXTERN, NULLABLE_ARRAY, I32],
