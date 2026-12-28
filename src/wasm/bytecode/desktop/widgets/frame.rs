@@ -97,6 +97,7 @@ impl Op {
                     I32And,
                     If(E),
                 ]);
+                window::iconify(3, 4, l, c)?;
                 window::dispatch(0, 203, l, c)?;
                 c.push(Else);
                 // Restore the last focus owner after the content is visible again.
@@ -111,7 +112,7 @@ impl Op {
                     StructNew(l.builtin_instance(Builtin::Desktop(WindowEvent))),
                     Call(routing::send(l)?),
                 ]);
-                return Ok(vec![ValType::I32]);
+                return Ok(vec![ValType::I32, PAYLOAD, ValType::I32]);
             }
         }
         Ok(vec![])

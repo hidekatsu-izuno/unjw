@@ -32,8 +32,11 @@ import java.awt.Graphics;
 import java.awt.Insets;
 import java.awt.LayoutManager;
 import java.awt.Rectangle;
+import java.awt.event.ContainerEvent;
+import java.awt.event.ContainerListener;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
+import javax.swing.AbstractButton;
 import javax.swing.Box;
 import javax.swing.Icon;
 import javax.swing.JComponent;
@@ -80,6 +83,28 @@ public class SynthToolBarUI extends BasicToolBarUI
     protected void installDefaults() {
         toolBar.setLayout(createLayout());
         updateStyle(toolBar);
+    }
+
+    @Override
+    protected ContainerListener createToolBarContListener() {
+        return new ToolBarContListener() {
+            public void componentAdded(ContainerEvent e) {
+                super.componentAdded(e);
+                updateButtonStyle(e.getChild());
+            }
+
+            public void componentRemoved(ContainerEvent e) {
+                super.componentRemoved(e);
+                updateButtonStyle(e.getChild());
+            }
+
+            private void updateButtonStyle(Component c) {
+                // Use the parent-specific button style before the first pack.
+                if (c instanceof AbstractButton b && b.getUI() instanceof SynthButtonUI ui) {
+                    ui.updateStyle(b);
+                }
+            }
+        };
     }
 
     /**
@@ -339,6 +364,22 @@ public class SynthToolBarUI extends BasicToolBarUI
         }
     }
 
+
+    void addHandleInsets(Insets insets) {
+        // The built-in layout already reserves space for the handle.
+        if (handleIcon == null || !toolBar.isFloatable() ||
+                toolBar.getLayout() instanceof SynthToolBarLayoutManager) {
+            return;
+        }
+        SynthContext context = getContext(toolBar);
+        if (toolBar.getOrientation() == JToolBar.VERTICAL) {
+            insets.top += SynthGraphicsUtils.getIconHeight(handleIcon, context);
+        } else if (toolBar.getComponentOrientation().isLeftToRight()) {
+            insets.left += SynthGraphicsUtils.getIconWidth(handleIcon, context);
+        } else {
+            insets.right += SynthGraphicsUtils.getIconWidth(handleIcon, context);
+        }
+    }
 
     class SynthToolBarLayoutManager implements LayoutManager {
         public void addLayoutComponent(String name, Component comp) {}

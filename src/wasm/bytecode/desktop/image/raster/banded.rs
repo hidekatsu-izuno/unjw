@@ -165,7 +165,7 @@ pub(super) fn emit<T: Read + Seek>(
             );
         }
         Op::Hash => {
-            hash(class, ints, 2, c);
+            hash(class, ints, c);
         }
         Op::Buffer => return buffer(class, 1, l, c),
     }
@@ -636,7 +636,8 @@ pub(super) fn explicit(class: u32, c: &mut Code) {
     read(class, KIND, c);
     c.extend([I32Eqz, If(E)]);
 }
-pub(super) fn hash(class: u32, ints: u32, tag: i32, c: &mut Code) {
+// ComponentSampleModel.equals accepts both banded and interleaved layouts.
+pub(super) fn hash(class: u32, ints: u32, c: &mut Code) {
     // The component hash shifts eight bits per field. The last
     // bank, bank count, scanline and pixel strides survive.
     read(class, BANKS, c);
@@ -648,7 +649,7 @@ pub(super) fn hash(class: u32, ints: u32, tag: i32, c: &mut Code) {
         c.extend([I32Const(shift), I32Shl, I32Xor]);
     }
     read(class, PIXEL, c);
-    c.extend([I32Xor, I32Const(tag), I32Xor]);
+    c.push(I32Xor);
 }
 
 // Component methods reserve locals 2..6 for image-derived models.

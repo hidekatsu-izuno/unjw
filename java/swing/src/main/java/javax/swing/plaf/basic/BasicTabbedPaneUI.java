@@ -2759,21 +2759,24 @@ public class BasicTabbedPaneUI extends TabbedPaneUI implements SwingConstants {
             height += cHeight;
             int tabExtent;
 
-            // Calculate how much space the tabs will need, based on the
-            // minimum size required to display largest child + content border
-            //
+            // Once the pane has been sized, count wrapped runs in the
+            // allocated space, just as calculateTabRects does.
+            int availableHeight = tabPane.getHeight() - insets.top - insets.bottom;
+            int availableWidth = tabPane.getWidth() - insets.left - insets.right;
             switch(tabPlacement) {
               case LEFT:
               case RIGHT:
                   height = Math.max(height, calculateMaxTabHeight(tabPlacement));
-                  tabExtent = preferredTabAreaWidth(tabPlacement, height - tabAreaInsets.top - tabAreaInsets.bottom);
+                  int runHeight = !minimum && availableHeight > 0 ? availableHeight : height;
+                  tabExtent = preferredTabAreaWidth(tabPlacement, runHeight - tabAreaInsets.top - tabAreaInsets.bottom);
                   width += tabExtent;
                   break;
               case TOP:
               case BOTTOM:
               default:
                   width = Math.max(width, calculateMaxTabWidth(tabPlacement));
-                  tabExtent = preferredTabAreaHeight(tabPlacement, width - tabAreaInsets.left - tabAreaInsets.right);
+                  int runWidth = !minimum && availableWidth > 0 ? availableWidth : width;
+                  tabExtent = preferredTabAreaHeight(tabPlacement, runWidth - tabAreaInsets.left - tabAreaInsets.right);
                   height += tabExtent;
             }
             return new Dimension(width + insets.left + insets.right + contentInsets.left + contentInsets.right,
@@ -3580,8 +3583,8 @@ public class BasicTabbedPaneUI extends TabbedPaneUI implements SwingConstants {
                                 if(totalTabWidth > tw) {
                                     visible = true;
                                     bx = (child == tabScroller.scrollForwardButton) ?
-                                            bounds.width - insets.left - bsize.width :
-                                            bounds.width - insets.left - 2 * bsize.width;
+                                            bounds.width - insets.right - bsize.width :
+                                            bounds.width - insets.right - 2 * bsize.width;
                                     by = (tabPlacement == TOP ? ty + th - bsize.height : ty);
                                 }
                         }
@@ -4018,6 +4021,9 @@ public class BasicTabbedPaneUI extends TabbedPaneUI implements SwingConstants {
             }
             else if (name == "displayedMnemonicIndexAt") {
                 pane.repaint();
+            }
+            else if (name == "iconAt") {
+                calculatedBaseline = false;
             }
             else if (name =="indexForTitle") {
                 calculatedBaseline = false;

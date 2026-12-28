@@ -7,9 +7,10 @@ const EDITOR: Builtin = Builtin::Desktop(TextComponent);
 pub(super) const START: u32 = BASE;
 pub(super) const END: u32 = BASE + 1;
 pub(super) const CARET: u32 = BASE + 2;
-const READ_ONLY: u32 = BASE + 3;
-pub(super) const ROWS: u32 = BASE + 4;
-pub(super) const BARS: u32 = BASE + 5;
+pub(super) const READ_ONLY: u32 = BASE + 3;
+pub(super) const BACKGROUND_SET: u32 = BASE + 4;
+pub(super) const ROWS: u32 = BASE + 5;
+pub(super) const BARS: u32 = BASE + 6;
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) enum Op {
     Select,

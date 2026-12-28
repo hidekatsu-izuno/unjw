@@ -392,6 +392,7 @@ public class SynthFileChooserUIImpl extends SynthFileChooserUI {
         filterComboBox.getAccessibleContext().setAccessibleDescription(filesOfTypeLabelText);
         filesOfTypeLabel.setLabelFor(filterComboBox);
         filterComboBox.setRenderer(createFilterComboBoxRenderer());
+        FilePane.installFilterKeys(filterComboBox);
         filesOfTypePanel.add(filterComboBox);
 
 

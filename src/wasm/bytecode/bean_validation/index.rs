@@ -27,26 +27,107 @@ mod traversal;
 // Only beans named in a mapping document need a runtime choice.
 pub(super) fn select_mapping<R: Read + Seek>(
     mapped: Option<bool>,
+    name: &str,
     l: &mut Linker<R>,
     c: &mut Code,
-) {
-    let Some(enabled) = mapped else { return };
-    mapping_flag(l, c);
+) -> Result<()> {
+    let Some(enabled) = mapped else { return Ok(()) };
+    mapping_flag(name, B(Engine), l, c)?;
     if !enabled {
         c.push(W::I32Eqz);
     }
     c.push(W::I32And);
+    Ok(())
 }
-pub(super) fn mapping_flag<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) {
+
+// Both the engine and its descriptor keep the originating factory at slot 6.
+pub(super) fn mapping_flag<R: Read + Seek>(
+    name: &str,
+    source: Builtin,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
     let factory = l.builtin_instance(B(BuiltinFactory));
-    field(l.builtin_instance(B(Engine)), 6, 0, c);
+    let source = l.builtin_instance(source);
+    let load = |index, c: &mut Code| {
+        field(source, 6, 0, c);
+        c.extend([
+            cast(factory),
+            W::StructGet {
+                struct_type_index: factory,
+                field_index: index,
+            },
+        ]);
+    };
+    if let Some(&(position, default)) = mappings::catalog(l)?.positions.get(name) {
+        let bytes = l.classes.load("[B")?;
+        load(11, c);
+        c.extend([W::RefIsNull, W::If(BlockType::Result(ValType::I32))]);
+        if default {
+            load(9, c);
+        } else {
+            c.push(W::I32Const(0));
+        }
+        c.push(W::Else);
+        load(11, c);
+        c.extend([
+            cast(bytes),
+            W::I32Const(position),
+            W::ArrayGetU(bytes),
+            W::End,
+        ]);
+    } else {
+        load(9, c);
+    }
+    Ok(())
+}
+
+// A null mask denotes the full default mapping. Only the mapped branch
+// consults these field flags, so ordinary annotated beans pay no cost.
+fn guard_field<R: Read + Seek>(
+    mapped: Option<bool>,
+    name: &str,
+    member: &Member,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<bool> {
+    if mapped != Some(true) || !matches!(member.source, Source::Field(_)) {
+        return Ok(false);
+    }
+    let catalog = mappings::catalog(l)?;
+    let Some(&(position, default)) = catalog.fields.get(name).and_then(|f| f.get(&member.name))
+    else {
+        return Ok(false);
+    };
+    let bytes = l.classes.load("[B")?;
+    let engine = l.builtin_instance(B(Engine));
+    let factory = l.builtin_instance(B(BuiltinFactory));
+    let mask = |c: &mut Code| {
+        field(engine, 6, 0, c);
+        c.extend([
+            cast(factory),
+            W::StructGet {
+                struct_type_index: factory,
+                field_index: 11,
+            },
+        ]);
+    };
+    mask(c);
     c.extend([
-        cast(factory),
-        W::StructGet {
-            struct_type_index: factory,
-            field_index: 9,
-        },
+        W::RefIsNull,
+        W::If(BlockType::Result(ValType::I32)),
+        W::I32Const(i32::from(default)),
+        W::Else,
     ]);
+    mask(c);
+    c.extend([
+        cast(bytes),
+        W::I32Const(position),
+        W::ArrayGetU(bytes),
+        W::End,
+    ]);
+    c.extend([W::I32Const(member.selection), W::I32Eq, W::If(EMPTY)]);
+    Ok(true)
 }
 
 // Group membership is contextual. Keep the original annotation intact for
@@ -92,12 +173,16 @@ fn bind_interface(
     }
 }
 
+#[derive(Clone)]
 enum Source {
     Field(usize),
     Getter(MethodRef, bool),
     Supplied,
 }
+#[derive(Clone)]
 struct Member {
+    // 0 inherits annotations, 1 selects the primary XML field, 2+ its alternatives.
+    selection: i32,
     name: String,
     ty: String,
     arguments: Vec<String>,
@@ -211,6 +296,7 @@ fn members(
                 .and_then(signatures::field)
                 .map(|ty| container::arguments(&ty, scope, &[]))
                 .unwrap_or_default(),
+            selection: 1,
             source: Source::Field(pos),
             constraints,
         });
@@ -246,6 +332,7 @@ fn members(
                 .map(|sig| container::arguments(&sig.result, scope, &sig.parameters))
                 .unwrap_or_default(),
             name,
+            selection: 1,
             source: Source::Getter(
                 MethodRef {
                     class: file.name.clone(),
@@ -423,13 +510,9 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
             W::LocalGet(2),
             W::Call(assigned),
         ]);
-        select_mapping(mapped, l, c);
+        select_mapping(mapped, &name, l, c)?;
         c.push(W::If(EMPTY));
-        if invalid_conversions {
-            throw(B(DeclarationException), l, c);
-            c.push(W::End);
-            continue;
-        }
+        check_conversions(&invalid_conversions, mapped, &name, &properties, l, c)?;
         if let Some(steps) = &defaults {
             if steps.is_empty() {
                 throw(B(GroupException), l, c);
@@ -474,6 +557,7 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
                 W::I32Const(0),
                 W::LocalSet(READ),
             ]);
+            let guarded = guard_field(mapped, &name, &member, l, c)?;
             validate_member(
                 owner,
                 &member,
@@ -484,6 +568,9 @@ pub(super) fn emit<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<Ve
                 l,
                 c,
             )?;
+            if guarded {
+                c.push(W::End);
+            }
             c.push(W::End);
         }
         if let Some(steps) = defaults {
@@ -576,10 +663,30 @@ pub(super) struct Bean {
     mapped: Option<bool>,
     name: String,
     properties: Vec<Member>,
-    invalid_conversions: bool,
+    invalid_conversions: Vec<usize>,
     class_rules: Vec<Rule>,
     defaults: Option<Vec<String>>,
 }
+// Only active field declarations participate in group conversion errors.
+fn check_conversions<R: Read + Seek>(
+    invalid: &[usize],
+    mapped: Option<bool>,
+    name: &str,
+    properties: &[Member],
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    for &i in invalid {
+        let guarded = guard_field(mapped, name, &properties[i], l, c)?;
+        throw(B(DeclarationException), l, c);
+        if !guarded {
+            break;
+        }
+        c.push(W::End);
+    }
+    Ok(())
+}
+
 // The check and descriptor entry points may be linked in either order.
 // Assign stable indices independently of class loading and hash iteration.
 fn scan_classes<R: Read + Seek>(
@@ -683,9 +790,33 @@ pub(super) fn plan<R: Read + Seek>(
                     class_rules.clear();
                 }
                 class_rules.extend(flatten(&custom, spec.class_rules.clone()));
-                for member in &mut properties {
-                    spec.merge(&custom, member);
+                // An omitted XML field inherits the bean's annotation policy,
+                // even if its own XML entry had suppressed annotations.
+                let mut variants = Vec::with_capacity(properties.len());
+                for mut member in properties {
+                    let original = (!spec.ignore
+                        && matches!(member.source, Source::Field(_))
+                        && spec.fields.contains_key(&member.name)
+                        && (!member.constraints.is_empty() || !member.targets.is_empty()))
+                    .then(|| member.clone());
+                    if matches!(member.source, Source::Field(_))
+                        && let Some(choices) = spec.alternatives.get(&member.name)
+                    {
+                        for index in 0..choices.len() {
+                            let mut alternative = member.clone();
+                            alternative.selection = index as i32 + 2;
+                            spec.merge(&custom, &mut alternative);
+                            variants.push(alternative);
+                        }
+                    }
+                    spec.merge(&custom, &mut member);
+                    variants.push(member);
+                    if let Some(mut original) = original {
+                        original.selection = 0;
+                        variants.push(original);
+                    }
                 }
+                properties = variants;
             }
             if defaults.is_none()
                 && class_rules.is_empty()
@@ -713,7 +844,13 @@ pub(super) fn plan<R: Read + Seek>(
                 name: name.clone(),
                 invalid_conversions: properties
                     .iter()
-                    .any(|m| sequences.invalid_conversions(&m.constraints, &m.targets)),
+                    .enumerate()
+                    .filter_map(|(i, m)| {
+                        sequences
+                            .invalid_conversions(&m.constraints, &m.targets)
+                            .then_some(i)
+                    })
+                    .collect(),
                 properties,
                 class_rules,
                 defaults,

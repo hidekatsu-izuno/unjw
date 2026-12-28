@@ -2602,6 +2602,12 @@ public class HTMLDocument extends DefaultStyledDocument {
                         SimpleAttributeSet newAttrs = new SimpleAttributeSet();
                         newAttrs.addAttribute(StyleConstants.NameAttribute,
                                               HTML.Tag.CONTENT);
+                        // A trailing BR already ends the line. The separator
+                        // added for the next paste is only a structural break.
+                        if (getCharacterElement(offset - 1).getAttributes()
+                                .getAttribute(StyleConstants.NameAttribute) == HTML.Tag.BR) {
+                            newAttrs.addAttribute(IMPLIED_CR, Boolean.TRUE);
+                        }
                         ElementSpec spec = new ElementSpec(newAttrs,
                                     ElementSpec.ContentType, NEWLINE, 0, 1);
                         parseBuffer.addElement(spec);
@@ -3085,6 +3091,18 @@ public class HTMLDocument extends DefaultStyledDocument {
             public ParagraphAction() {}
 
             public void start(HTML.Tag t, MutableAttributeSet a) {
+                if (inPre && t == HTML.Tag.P) {
+                    // Recover a paragraph inside PRE as a sibling of the
+                    // preformatted lines, never a block inside a LineView.
+                    blockClose(HTML.Tag.IMPLIED);
+                }
+                // Expose legacy paragraph alignment to StyleConstants as well
+                // as to views. Inline CSS takes precedence over HTML hints.
+                Object align = a.getAttribute(HTML.Attribute.ALIGN);
+                if (align instanceof String && !a.isDefined(CSS.Attribute.TEXT_ALIGN)) {
+                    getStyleSheet().addCSSAttribute(a, CSS.Attribute.TEXT_ALIGN,
+                            align.toString().toLowerCase(java.util.Locale.ROOT));
+                }
                 super.start(t, a);
                 inParagraph = true;
             }
@@ -3092,6 +3110,9 @@ public class HTMLDocument extends DefaultStyledDocument {
             public void end(HTML.Tag t) {
                 super.end(t);
                 inParagraph = false;
+                if (inPre && t == HTML.Tag.P) {
+                    openPreLine();
+                }
             }
         }
 
@@ -3587,9 +3608,25 @@ public class HTMLDocument extends DefaultStyledDocument {
             void addParameter(AttributeSet a) {
                 String name = (String) a.getAttribute(HTML.Attribute.NAME);
                 String value = (String) a.getAttribute(HTML.Attribute.VALUE);
-                if ((name != null) && (value != null)) {
-                    ElementSpec objSpec = parseBuffer.lastElement();
-                    MutableAttributeSet objAttr = (MutableAttributeSet) objSpec.getAttributes();
+                if (name == null || parseBuffer.isEmpty()) {
+                    return;
+                }
+                AttributeSet target = parseBuffer.lastElement().getAttributes();
+                if (!(target instanceof MutableAttributeSet objAttr)) {
+                    return;
+                }
+                if (target.getAttribute(StyleConstants.NameAttribute) == HTML.Tag.OBJECT) {
+                    // Keep the original PARAM tags in order for HTMLWriter.
+                    ObjectParameters params = (ObjectParameters)
+                            target.getAttribute(StyleConstants.ModelAttribute);
+                    if (params == null) {
+                        params = new ObjectParameters();
+                        objAttr.addAttribute(StyleConstants.ModelAttribute, params);
+                    }
+                    params.add(a.copyAttributes());
+                }
+                // ObjectView expects parameter values under their String names.
+                if (value != null) {
                     objAttr.addAttribute(name, value);
                 }
             }
@@ -3846,6 +3883,12 @@ public class HTMLDocument extends DefaultStyledDocument {
             }
         }
 
+        private void openPreLine() {
+            MutableAttributeSet a = new SimpleAttributeSet();
+            a.addAttribute(CSS.Attribute.WHITE_SPACE, "pre");
+            blockOpen(HTML.Tag.IMPLIED, a);
+        }
+
         /**
          * Adds the given content that was encountered in a
          * PRE element.  This synthesizes lines to hold the
@@ -3860,9 +3903,7 @@ public class HTMLDocument extends DefaultStyledDocument {
                 if (data[i] == '\n') {
                     addContent(data, last, i - last + 1);
                     blockClose(HTML.Tag.IMPLIED);
-                    MutableAttributeSet a = new SimpleAttributeSet();
-                    a.addAttribute(CSS.Attribute.WHITE_SPACE, "pre");
-                    blockOpen(HTML.Tag.IMPLIED, a);
+                    openPreLine();
                     last = i + 1;
                 }
             }
@@ -4504,6 +4545,9 @@ public class HTMLDocument extends DefaultStyledDocument {
 
     }
 
+
+    @SuppressWarnings("serial")
+    static final class ObjectParameters extends ArrayList<AttributeSet> {}
 
     /**
      * Document that allows you to set the maximum length of the text.

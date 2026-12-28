@@ -129,7 +129,9 @@ public class ImageReaderRegionProbe {
                 } catch (IllegalArgumentException ex) {
                     System.out.println("invalid " + type);
                 } catch (IIOException ex) {
-                    System.out.println("io error " + type);
+                    // JDK-8154352. Compare rejection here, check the exact
+                    // exception separately in ImageDestinationErrorProbe.
+                    System.out.println("invalid " + type);
                 }
             }
             if (data[28] == 1) {
@@ -196,7 +198,7 @@ public class ImageReaderRegionProbe {
                     for (int x = 0; x < dst.getWidth(); x++)
                         System.out.print(dst.getRaster().getSample(x, 1, 0) + " ");
                     System.out.println();
-                } catch (IllegalArgumentException bad) {
+                } catch (IllegalArgumentException | IIOException bad) {
                     System.out.println("invalid destination " + type);
                 }
             }

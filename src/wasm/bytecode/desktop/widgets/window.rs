@@ -1,5 +1,6 @@
 //! Server-side window lifecycle. Modal setVisible enters the same Wasm
 //! event loop as the launcher, keeping the caller's Java stack suspended.
+pub(super) mod registry;
 use super::*;
 use W::*;
 const E: BlockType = BlockType::Empty;
@@ -72,7 +73,7 @@ impl Operation {
         c: &mut Vec<W<'static>>,
     ) -> Result<Vec<ValType>> {
         match self {
-            Self::List(filter) => return list(filter, l, c),
+            Self::List(filter) => return registry::list(filter, l, c),
             Self::IsAlwaysOnTop => field(class, ALWAYS_ON_TOP, 0, c),
             Self::AlwaysOnTop => {
                 field(class, ALWAYS_ON_TOP, 0, c);
@@ -301,13 +302,8 @@ impl Operation {
                     c,
                 );
                 if let Some(d) = l.browser {
-                    append(
-                        d.roots,
-                        l.classes.load_builtin(COMPONENT),
-                        arg + u32::from(!matches!(modal, Mode::Absent)),
-                        c,
-                    );
-                    return Ok(vec![PAYLOAD]);
+                    let first = arg + u32::from(!matches!(modal, Mode::Absent));
+                    return registry::register(d, first, l, c);
                 }
             }
             Self::AddNotify => {
@@ -669,27 +665,6 @@ fn hide<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Vec<W<'static>>) 
     Ok(())
 }
 
-// Keep creation order independent of stacking and peer lifetime.
-pub(super) fn append(roots: u32, class: u32, tmp: u32, c: &mut Vec<W<'static>>) {
-    c.extend([
-        W::GlobalGet(roots),
-        W::LocalTee(tmp),
-        W::RefIsNull,
-        W::If(BlockType::Empty),
-        W::LocalGet(0),
-        W::GlobalSet(roots),
-        W::Else,
-        W::Block(BlockType::Empty),
-        W::Loop(BlockType::Empty),
-    ]);
-    field(class, NEXT, tmp, c);
-    c.extend([W::RefIsNull, W::BrIf(1)]);
-    field(class, NEXT, tmp, c);
-    c.extend([W::LocalSet(tmp), W::Br(0), W::End, W::End]);
-    put(class, tmp, NEXT, W::LocalGet(0), c);
-    c.push(W::End);
-}
-
 pub(super) fn dispatch<R: Read + Seek>(
     node: u32,
     id: i32,
@@ -702,83 +677,6 @@ pub(super) fn dispatch<R: Read + Seek>(
         I32Const(0), NIL, StructNew(l.builtin_instance(Builtin::Desktop(WindowEvent))),
         Call(routing::send(l)?)]);
     Ok(())
-}
-
-fn list<R: Read + Seek>(
-    filter: Filter,
-    l: &mut Linker<R>,
-    c: &mut Vec<W<'static>>,
-) -> Result<Vec<ValType>> {
-    let frames = matches!(filter, Filter::Frames);
-    let ty = l.classes.load(if frames {
-        "[Ljava/awt/Frame;"
-    } else {
-        "[Ljava/awt/Window;"
-    })?;
-    let Some(d) = l.browser else {
-        c.extend([I32Const(0), ArrayNewDefault(ty)]);
-        return Ok(vec![]);
-    };
-    let win = l.classes.load_builtin(WIN);
-    let kind = if frames {
-        l.classes.load_builtin(Builtin::Desktop(Frame))
-    } else {
-        win
-    };
-    let component = l.classes.load_builtin(COMPONENT);
-    let node = u32::from(matches!(filter, Filter::Owned));
-    let (index, array) = (node + 1, node + 2);
-    for fill in [false, true] {
-        if fill {
-            c.extend([
-                LocalGet(index),
-                ArrayNewDefault(ty),
-                LocalSet(array),
-                I32Const(0),
-                LocalSet(index),
-            ]);
-        }
-        c.extend([
-            GlobalGet(d.roots),
-            LocalSet(node),
-            Block(E),
-            Loop(E),
-            LocalGet(node),
-            RefIsNull,
-            BrIf(1),
-            LocalGet(node),
-            RefTestNonNull(HeapType::Concrete(kind)),
-            If(E),
-        ]);
-        let owner = matches!(filter, Filter::Owned | Filter::Ownerless);
-        if owner {
-            field(win, OWNER, node, c);
-            if matches!(filter, Filter::Owned) {
-                c.extend([LocalGet(0), RefEq]);
-            } else {
-                c.push(RefIsNull);
-            }
-            c.push(If(E));
-        }
-        if fill {
-            c.extend([
-                LocalGet(array),
-                cast(ty),
-                LocalGet(index),
-                LocalGet(node),
-                ArraySet(ty),
-            ]);
-        }
-        c.extend([LocalGet(index), I32Const(1), I32Add, LocalSet(index)]);
-        if owner {
-            c.push(End);
-        }
-        c.push(End);
-        field(component, NEXT, node, c);
-        c.extend([LocalSet(node), Br(0), End, End]);
-    }
-    c.push(LocalGet(array));
-    Ok(vec![PAYLOAD, ValType::I32, PAYLOAD])
 }
 
 // Ranks are contiguous: hidden (zero), ordinary windows, always-on-top
@@ -910,6 +808,16 @@ fn order<R: Read + Seek>(
                 LocalSet(top),
                 End,
             ]);
+            c.extend([
+                GlobalGet(d.auto_focus_window), LocalGet(0), RefEq,
+                If(E), NIL, GlobalSet(d.auto_focus_window), End,
+            ]);
+            // A frame shown behind an application-modal dialog can only
+            // accept focus once that dialog has left the input tree.
+            field(win, CHECKED, 0, c);
+            c.extend([LocalGet(top), RefIsNull, I32Eqz, I32And, If(E)]);
+            field(win, AUTO_REQUEST, top, c);
+            c.extend([If(E), LocalGet(top), GlobalSet(d.auto_focus_window), End, End]);
             release_focus(true, base, l, c)?;
         }
     }
@@ -968,6 +876,35 @@ pub(super) fn schedule_focus(win: u32, d: display::Display, c: &mut Vec<W<'stati
         GlobalSet(d.auto_focus_window),
         End,
     ]);
+}
+
+// Keep the minimized frame in the stacking order. Transfer keyboard
+// focus only if one of its controls currently owns it.
+pub(super) fn iconify<R: Read + Seek>(
+    node: u32, rank: u32, l: &mut Linker<R>, c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let Some(d) = l.browser else { return Ok(()) };
+    let win = l.classes.load_builtin(WIN);
+    let component = l.classes.load_builtin(COMPONENT);
+    root(component, d.focus, node, c);
+    c.extend([
+        LocalGet(node), LocalGet(0), RefEq, If(E),
+        I32Const(0), LocalSet(rank), GlobalGet(d.roots), LocalSet(node),
+        Block(E), Loop(E), LocalGet(node), RefIsNull, BrIf(1),
+        LocalGet(node), RefTestNonNull(HeapType::Concrete(win)), If(E),
+    ]);
+    field(win, RANK, node, c);
+    c.extend([LocalGet(rank), I32GtU]);
+    field(win, frame::STATE, node, c);
+    c.extend([I32Const(1), I32And, I32Eqz, I32And]);
+    field(win, DISABLED, node, c);
+    c.extend([I32Eqz, I32And, If(E), LocalGet(node),
+        Call(virtual_call(WIN, "isFocusableWindow", "()Z", l)?), If(E)]);
+    field(win, RANK, node, c);
+    c.extend([LocalSet(rank), LocalGet(node), GlobalSet(d.auto_focus_window), End, End, End]);
+    field(component, NEXT, node, c);
+    c.extend([LocalSet(node), Br(0), End, End, End]);
+    Ok(())
 }
 
 // Resolve the last automatic request after the Java handler finishes. A

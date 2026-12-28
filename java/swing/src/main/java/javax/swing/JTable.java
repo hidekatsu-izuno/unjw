@@ -59,6 +59,7 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serial;
 import java.text.DateFormat;
+import java.text.DecimalFormatSymbols;
 import java.text.MessageFormat;
 import java.text.NumberFormat;
 import java.util.Date;
@@ -413,6 +414,9 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
 
     /** Identifies the row of the cell being edited. */
     protected transient int             editingRow;
+
+    // DefaultTableModel reports a row move as an ordinary range update.
+    private transient Object editingRowData;
 
    /**
      * A table of objects that display the contents of a cell,
@@ -968,6 +972,12 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
             this.tableHeader = tableHeader;
             if (tableHeader != null) {
                 tableHeader.setTable(this);
+            }
+            if (SwingUtilities.getUnwrappedParent(this) instanceof JViewport view
+                    && view.getParent() instanceof JScrollPane scroll
+                    && scroll.getViewport() == view && SwingUtilities.getUnwrappedView(view) == this
+                    && scroll.getColumnHeader() != null && scroll.getColumnHeader().getView() == old) {
+                scroll.setColumnHeaderView(tableHeader);
             }
             firePropertyChange("tableHeader", old, tableHeader);
         }
@@ -3629,6 +3639,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
 
             setCellEditor(editor);
             setEditingRow(row);
+            editingRowData = rowDataAt(row);
             setEditingColumn(column);
             editor.addCellEditorListener(this);
 
@@ -3959,6 +3970,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
         // as needed.
         private ListSelectionModel modelSelection;
         private int modelLeadIndex;
+        private int modelAnchorIndex;
         // Set to true while in the process of changing the selection.
         // If this is true the selection change is ignored.
         private boolean syncingSelection;
@@ -3999,7 +4011,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
          * Invoked when the underlying model has completely changed.
          */
         public void allChanged() {
-            modelLeadIndex = -1;
+            modelLeadIndex = modelAnchorIndex = -1;
             modelSelection = null;
             modelRowSizes = null;
         }
@@ -4054,8 +4066,10 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
                     }
                     modelIndex = convertRowIndexToModel(sortEvent,
                             viewSelection.getLeadSelectionIndex());
+                    int anchor = convertRowIndexToModel(sortEvent,
+                            viewSelection.getAnchorSelectionIndex());
                     SwingUtilities2.setLeadAnchorWithoutSelection(
-                            modelSelection, modelIndex, modelIndex);
+                            modelSelection, modelIndex, anchor);
                 } else if (modelSelection == null) {
                     // Sorting changed, haven't cached selection in terms
                     // of model and no filtering. Temporarily cache selection.
@@ -4099,6 +4113,8 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
             lastModelSelection = convertSelectionToModel(sortEvent);
             modelLeadIndex = convertRowIndexToModel(sortEvent,
                         selectionModel.getLeadSelectionIndex());
+            modelAnchorIndex = convertRowIndexToModel(sortEvent,
+                        selectionModel.getAnchorSelectionIndex());
         }
 
         /**
@@ -4155,7 +4171,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
             syncingSelection = true;
             if (lastModelSelection != null) {
                 restoreSortingSelection(lastModelSelection,
-                                        modelLeadIndex, change);
+                                        modelLeadIndex, modelAnchorIndex, change);
                 lastModelSelection = null;
             } else if (modelSelection != null) {
                 ListSelectionModel viewSelection = getSelectionModel();
@@ -4178,8 +4194,12 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
                 if (viewLeadIndex != -1 && !modelSelection.isSelectionEmpty()) {
                     viewLeadIndex = convertRowIndexToView(viewLeadIndex);
                 }
+                int anchor = modelSelection.getAnchorSelectionIndex();
+                if (anchor != -1 && !modelSelection.isSelectionEmpty()) {
+                    anchor = convertRowIndexToView(anchor);
+                }
                 SwingUtilities2.setLeadAnchorWithoutSelection(
-                        viewSelection, viewLeadIndex, viewLeadIndex);
+                        viewSelection, viewLeadIndex, anchor);
                 viewSelection.setValueIsAdjusting(false);
             }
             syncingSelection = false;
@@ -4246,9 +4266,6 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
         sortManager.prepareForChange(sortedEvent, change);
 
         if (e != null) {
-            if (change.type == TableModelEvent.UPDATE) {
-                repaintSortedRows(change);
-            }
             notifySorter(change);
             if (change.type != TableModelEvent.UPDATE) {
                 // If the Sorter is unsorted we will not have received
@@ -4270,10 +4287,12 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
                 restoreEditingRow(newIndex);
             }
 
-            // And handle the appropriate repainting.
-            if (e == null || change.type != TableModelEvent.UPDATE) {
+            // Even a single cell update can move or filter out whole rows.
+            if (change == null || !change.allRowsChanged) {
                 resizeAndRepaint();
             }
+        } else if (change != null && !change.allRowsChanged) {
+            repaintSortedRows(change);
         }
 
         // Check if lead/anchor need to be reset.
@@ -4325,13 +4344,14 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
      * Restores the selection after a model event/sort order changes.
      * All coordinates are in terms of the model.
      */
-    private void restoreSortingSelection(int[] selection, int lead,
+    private void restoreSortingSelection(int[] selection, int lead, int anchor,
             ModelChange change) {
         // Convert the selection from model to view
         for (int i = selection.length - 1; i >= 0; i--) {
             selection[i] = convertRowIndexToView(selection[i], change);
         }
         lead = convertRowIndexToView(lead, change);
+        anchor = convertRowIndexToView(anchor, change);
 
         // Check for the common case of no change in selection for 1 row
         if (selection.length == 0 ||
@@ -4349,7 +4369,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
             }
         }
         SwingUtilities2.setLeadAnchorWithoutSelection(
-                selectionModel, lead, lead);
+                selectionModel, lead, anchor);
         selectionModel.setValueIsAdjusting(false);
     }
 
@@ -4491,6 +4511,29 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
 // Implementing TableModelListener interface
 //
 
+    private Object rowDataAt(int viewRow) {
+        if (getModel() instanceof DefaultTableModel model && viewRow >= 0 && viewRow < getRowCount()) {
+            int row = convertRowIndexToModel(viewRow);
+            var rows = model.getDataVector();
+            if (rows != null && row >= 0 && row < rows.size()) {
+                return rows.get(row);
+            }
+        }
+        return null;
+    }
+
+    private boolean editingRowReplaced(TableModelEvent e) {
+        if (e == null || e.getFirstRow() == TableModelEvent.HEADER_ROW) {
+            return true;
+        }
+        if (e.getType() != TableModelEvent.UPDATE) {
+            return false;
+        }
+        return e.getLastRow() == Integer.MAX_VALUE ||
+                (e.getColumn() == TableModelEvent.ALL_COLUMNS && editingRowData != null
+                        && editingRowData != rowDataAt(editingRow));
+    }
+
     /**
      * Invoked when this table's <code>TableModel</code> generates
      * a <code>TableModelEvent</code>.
@@ -4505,9 +4548,8 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
      * Note that as of 1.3, this method clears the selection, if any.
      */
     public void tableChanged(TableModelEvent e) {
-        // A complete replacement leaves no stable row to commit to.
-        if (cellEditor != null && (e == null || e.getFirstRow() == TableModelEvent.HEADER_ROW
-                || (e.getType() == TableModelEvent.UPDATE && e.getLastRow() == Integer.MAX_VALUE))) {
+        // Do not commit a pending edit into a different row after a move or replacement.
+        if (cellEditor != null && editingRowReplaced(e)) {
             restoreEditingRow(-1);
         }
         if (e == null || e.getFirstRow() == TableModelEvent.HEADER_ROW) {
@@ -5520,7 +5562,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
     static class NumberRenderer extends DefaultTableCellRenderer.UIResource {
         public NumberRenderer() {
             super();
-            setHorizontalAlignment(JLabel.RIGHT);
+            setHorizontalAlignment(JLabel.TRAILING);
         }
     }
 
@@ -5569,6 +5611,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
 
         public Component getTableCellRendererComponent(JTable table, Object value,
                                                        boolean isSelected, boolean hasFocus, int row, int column) {
+            setComponentOrientation(table.getComponentOrientation());
             if (isSelected) {
                 setForeground(table.getSelectionForeground());
                 super.setBackground(table.getSelectionBackground());
@@ -5632,6 +5675,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
         Class<?>[] argTypes = new Class<?>[]{String.class};
         java.lang.reflect.Constructor<?> constructor;
         Object value;
+        private char decimalSeparator;
 
         public GenericEditor() {
             super(new JTextField());
@@ -5654,6 +5698,9 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
                     return super.stopCellEditing();
                 }
 
+                if (decimalSeparator != '.') {
+                    s = s.replace(decimalSeparator, '.');
+                }
                 value = constructor.newInstance(new Object[]{s});
             }
             catch (Exception e) {
@@ -5678,6 +5725,13 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
                     type = String.class;
                 }
                 constructor = type.getConstructor(argTypes);
+                // Match DoubleRenderer's format locale without rounding the
+                // editable value or losing an exponent or signed zero.
+                decimalSeparator = (type == Float.class || type == Double.class)
+                        ? DecimalFormatSymbols.getInstance().getDecimalSeparator() : '.';
+                if (decimalSeparator != '.' && value != null) {
+                    value = value.toString().replace('.', decimalSeparator);
+                }
             }
             catch (Exception e) {
                 return null;
@@ -5693,7 +5747,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
     static class NumberEditor extends GenericEditor {
 
         public NumberEditor() {
-            ((JTextField)getComponent()).setHorizontalAlignment(JTextField.RIGHT);
+            ((JTextField)getComponent()).setHorizontalAlignment(JTextField.TRAILING);
         }
     }
 
@@ -5972,6 +6026,9 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
                                                   row, column);
         if (comp instanceof JComponent) {
             JComponent jComp = (JComponent)comp;
+            if (editor instanceof GenericEditor || editor instanceof BooleanEditor) {
+                jComp.setComponentOrientation(getComponentOrientation());
+            }
             if (jComp.getNextFocusableComponent() == null) {
                 jComp.setNextFocusableComponent(this);
             }
@@ -6005,6 +6062,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
             Rectangle cellRect = getCellRect(editingRow, editingColumn, false);
 
             setCellEditor(null);
+            editingRowData = null;
             setEditingColumn(-1);
             setEditingRow(-1);
             editorComp = null;

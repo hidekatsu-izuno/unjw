@@ -228,6 +228,7 @@ public class SynthButtonUI extends BasicButtonUI implements
         View view = (View)b.getClientProperty(BasicHTML.propertyKey);
         int baseline;
         if (view != null) {
+            if (textRect.width <= 0 || textRect.height <= 0) return -1;
             baseline = BasicHTML.getHTMLBaseline(view, textRect.width,
                                                  textRect.height);
             if (baseline >= 0) {

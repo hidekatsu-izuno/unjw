@@ -571,21 +571,17 @@ public class ParagraphView extends FlowView implements TabExpander {
         tabBase = alloc.x + getLeftInset();
         super.paint(g, a);
 
-        // line with the negative firstLineIndent value needs
-        // special handling
-        if (firstLineIndent < 0) {
-            Shape sh = getChildAllocation(0, a);
-            if ((sh != null) &&  sh.intersects(alloc)) {
-                int x = alloc.x + getLeftInset() + firstLineIndent;
-                int y = alloc.y + getTopInset();
-
-                Rectangle clip = g.getClipBounds();
-                tempRect.x = x + getOffset(X_AXIS, 0);
-                tempRect.y = y + getOffset(Y_AXIS, 0);
-                tempRect.width = getSpan(X_AXIS, 0) - firstLineIndent;
-                tempRect.height = getSpan(Y_AXIS, 0);
-                if (clip == null || tempRect.intersects(clip)) {
-                    tempRect.x = tempRect.x - firstLineIndent;
+        // BoxView has already painted every row intersecting the clip.
+        // A hanging first line can extend left of its allocated row, even
+        // when the row itself has zero width.
+        if (firstLineIndent < 0 && getViewCount() > 0) {
+            Rectangle clip = g.getClipBounds();
+            int x = tabBase + getOffset(X_AXIS, 0);
+            if (clip != null && clip.getMaxX() < x) {
+                tempRect.setBounds(x, alloc.y + getTopInset() + getOffset(Y_AXIS, 0),
+                        getSpan(X_AXIS, 0), getSpan(Y_AXIS, 0));
+                if (clip.intersects(x + firstLineIndent, tempRect.y,
+                        -firstLineIndent, tempRect.height)) {
                     paintChild(g, tempRect, 0);
                 }
             }

@@ -141,6 +141,14 @@ impl Op {
                 let remove = virtual_call(OWNER, "remove", REMOVE, l)?;
                 field(component, PARENT, 1, c);
                 c.extend([LocalTee(4), RefIsNull, I32Eqz, If(E)]);
+                // CardLayout.next hides the outgoing card during removal.
+                // Moving it to a different container should not hide it there.
+                field(component, LAYOUT, 4, c);
+                c.push(RefTestNonNull(HeapType::Concrete(
+                    l.classes.load_builtin(Builtin::Desktop(CardLayout)),
+                )));
+                field(component, HIDDEN, 1, c);
+                c.extend([I32Eqz, I32And, LocalGet(4), LocalGet(0), RefEq, I32Eqz, I32And]);
                 if moving {
                     // The server can retain the peer and its browser ID across a
                     // reparent within one display. Detach it only when necessary.
@@ -160,7 +168,9 @@ impl Op {
                 } else {
                     c.extend([LocalGet(4), LocalGet(1), Call(remove)]);
                 }
-                c.extend([LocalGet(3)]);
+                c.push(If(E));
+                put(component, 1, HIDDEN, I32Const(0), c);
+                c.extend([End, LocalGet(3)]);
                 field(component, COUNT, 0, c);
                 c.push(I32GtS);
                 reject(l, c);

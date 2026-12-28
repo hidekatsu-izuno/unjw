@@ -2,17 +2,19 @@
 //! Resolve annotation element types later, against the same classes as the validator.
 use super::*;
 
-#[derive(Default)]
+#[derive(Clone, Default, PartialEq)]
 pub(crate) struct Mapping {
     pub package: String,
     pub ignore: bool,
     pub class: Option<Site>,
     pub sequence: Option<Vec<String>>,
     pub fields: BTreeMap<String, Site>,
+    pub alternatives: BTreeMap<String, Vec<Site>>,
     pub getters: BTreeMap<String, Site>,
     pub methods: BTreeMap<String, Executable>,
 }
 
+#[derive(Clone, PartialEq)]
 pub(crate) struct Executable {
     pub ignore: bool,
     pub parameters: Vec<Site>,
@@ -20,18 +22,21 @@ pub(crate) struct Executable {
     pub result: Option<Site>,
 }
 
+#[derive(Clone, PartialEq)]
 pub(crate) struct Site {
     pub ignore: bool,
     pub rules: Vec<Rule>,
     pub containers: BTreeMap<Option<u8>, Site>,
 }
 
+#[derive(Clone, PartialEq)]
 pub(crate) struct Rule {
     pub name: String,
     pub attributes: Attributes,
 }
 
 pub(crate) type Attributes = BTreeMap<String, Vec<Input>>;
+#[derive(Clone, PartialEq)]
 pub(crate) enum Input {
     Text(String),
     Annotation(Attributes),
@@ -250,6 +255,7 @@ fn executable(node: Node<'_>, ns: &str, bean: &mut Mapping) -> Option<()> {
     Some(())
 }
 
+#[derive(Clone, PartialEq)]
 pub(crate) struct Definition {
     pub include: bool,
     pub validators: Vec<String>,
@@ -285,7 +291,7 @@ fn definition(node: Node<'_>, ns: &str, package: &str) -> Option<Definition> {
     })
 }
 
-fn parse(
+pub(in crate::wasm) fn parse(
     xml: &str,
     beans: &mut BTreeMap<String, Mapping>,
     definitions: &mut BTreeMap<String, Definition>,
@@ -402,4 +408,137 @@ pub(super) fn read<R: Read + Seek>(
         }
     }
     Ok(Some(beans))
+}
+
+/// Accumulate exactly the same declarations as the link-time parser. The
+/// caller discards the entire batch on failure, including duplicate beans.
+#[derive(Default, PartialEq)]
+pub struct MappingSet {
+    beans: BTreeMap<String, Mapping>,
+    definitions: BTreeMap<String, Definition>,
+}
+
+impl MappingSet {
+    pub fn append(&mut self, bytes: &[u8]) -> bool {
+        std::str::from_utf8(bytes)
+            .ok()
+            .and_then(|xml| parse(xml, &mut self.beans, &mut self.definitions))
+            .is_some()
+    }
+
+    // Candidate resources are independent documents. A caller's actual
+    // streams still use append(), which rejects any duplicate bean.
+    pub fn append_candidate(&mut self, bytes: &[u8]) -> bool {
+        let mut document = Self::default();
+        if !document.append(bytes) {
+            return false;
+        }
+        for (key, value) in document.definitions {
+            if self.definitions.insert(key, value).is_some() {
+                return false;
+            }
+        }
+        for (name, bean) in document.beans {
+            if let Some(base) = self.beans.get_mut(&name) {
+                if !base.compatible(&bean) {
+                    return false;
+                }
+                base.extend_fields(bean);
+            } else {
+                self.beans.insert(name, bean);
+            }
+        }
+        true
+    }
+
+    // Byte positions follow the same sorted binary names as the linker.
+    // The mask is local to a factory under construction.
+    pub fn select(&self, input: &Self, mask: &mut [u8], active: bool) -> bool {
+        let valid_definitions = if active {
+            input.definitions.is_empty()
+        } else {
+            input.definitions == self.definitions
+        };
+        if !valid_definitions
+            || mask.len() < self.beans.len()
+            || input
+                .beans
+                .keys()
+                .any(|name| !self.beans.contains_key(name))
+        {
+            return false;
+        }
+        let mut field = self.beans.len();
+        for (index, (name, linked)) in self.beans.iter().enumerate() {
+            let end = field + linked.selectable_fields().count();
+            if end > mask.len() {
+                return false;
+            }
+            if let Some(bean) = input.beans.get(name) {
+                if mask[index] != 0
+                    || !linked.compatible(bean)
+                    || bean
+                        .fields
+                        .keys()
+                        .any(|key| !linked.fields.contains_key(key))
+                {
+                    return false;
+                }
+                mask[index] = 1;
+                for (flag, member) in mask[field..end].iter_mut().zip(linked.selectable_fields()) {
+                    *flag = match bean.fields.get(member) {
+                        None => 0,
+                        Some(site) if linked.fields.get(member) == Some(site) => 1,
+                        Some(site) => {
+                            let Some(id) = linked
+                                .alternatives
+                                .get(member)
+                                .and_then(|variants| variants.iter().position(|v| v == site))
+                                .and_then(|i| u8::try_from(i + 2).ok())
+                            else {
+                                return false;
+                            };
+                            id
+                        }
+                    };
+                }
+            }
+            field = end;
+        }
+        field == mask.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.beans.is_empty() && self.definitions.is_empty()
+    }
+}
+
+impl Mapping {
+    pub(in crate::wasm) fn selectable_fields(&self) -> impl Iterator<Item = &String> {
+        self.fields.keys()
+    }
+
+    pub(in crate::wasm) fn compatible(&self, input: &Self) -> bool {
+        self.ignore == input.ignore
+            && self.package == input.package
+            && self.class == input.class
+            && self.sequence == input.sequence
+            && self.getters == input.getters
+            && self.methods == input.methods
+    }
+
+    pub(in crate::wasm) fn extend_fields(&mut self, input: Self) {
+        for (key, site) in input.fields {
+            if let Some(existing) = self.fields.get(&key) {
+                if *existing != site {
+                    let variants = self.alternatives.entry(key).or_default();
+                    if !variants.contains(&site) {
+                        variants.push(site);
+                    }
+                }
+            } else {
+                self.fields.insert(key, site);
+            }
+        }
+    }
 }

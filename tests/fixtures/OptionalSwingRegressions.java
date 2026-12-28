@@ -180,7 +180,1851 @@ public class OptionalSwingRegressions {
                 || table.getSelectedColumn() != 4) throw new AssertionError("selection moved");
     }
 
-    // JDK-6290972
+    // JDK-4408424, JDK-6559105
+    static void headerState() {
+        JTable table = new JTable(1, 3);
+        var header = table.getTableHeader();
+        header.setSize(225, 24);
+        table.setSize(225, 60);
+        var child = header.getAccessibleContext().getAccessibleChild(1)
+                .getAccessibleContext().getAccessibleComponent();
+        Rectangle expected = header.getHeaderRect(1);
+        if (!expected.equals(child.getBounds()) || !expected.getLocation().equals(child.getLocation())
+                || !expected.getSize().equals(child.getSize()))
+            throw new AssertionError("accessible column bounds");
+        header.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        header.dispatchEvent(new MouseEvent(header, MouseEvent.MOUSE_MOVED, 1, 0, 74, 8, 0, false));
+        header.updateUI();
+        if (header.getCursor().getType() != java.awt.Cursor.HAND_CURSOR)
+            throw new AssertionError("stale resize cursor");
+    }
+
+    // JDK-4406598
+    static void inheritedBackground() throws Exception {
+        DefaultStyledDocument doc = new DefaultStyledDocument();
+        Style base = doc.addStyle("base", null);
+        Style child = doc.addStyle("child", base);
+        StyleConstants.setBackground(base, java.awt.Color.BLUE);
+        doc.insertString(0, "abc", child);
+        var view = new LabelView(doc.getCharacterElement(0));
+        if (!java.awt.Color.BLUE.equals(view.getBackground()))
+            throw new AssertionError("inherited background " + view.getBackground());
+    }
+
+    // JDK-4988885
+    static void copyBreaks() throws Exception {
+        JEditorPane editor = new JEditorPane("text/html", "<p>prefix a<br>b<br><br>c suffix</p>");
+        Document doc = editor.getDocument();
+        String text = doc.getText(0, doc.getLength());
+        editor.select(text.indexOf('a'), text.indexOf('c') + 1);
+        Clipboard clip = new Clipboard("breaks");
+        editor.getTransferHandler().exportToClipboard(editor, clip, TransferHandler.COPY);
+        Object copy = clip.getData(DataFlavor.stringFlavor);
+        if (!"a\nb\n\nc".equals(copy)) throw new AssertionError("BR " + copy);
+    }
+
+    // JDK-6534844, JDK-6962696
+    static void nimbusLayout() throws Exception {
+        var original = UIManager.getLookAndFeel();
+        try {
+            UIManager.setLookAndFeel(new javax.swing.plaf.nimbus.NimbusLookAndFeel());
+            JToolBar bar = new JToolBar();
+            JButton first = new JButton("1"), second = new JButton("2");
+            bar.add(first);
+            bar.add(second);
+            var thumb = javax.swing.plaf.basic.BasicScrollBarUI.class.getDeclaredMethod("getThumbBounds");
+            thumb.setAccessible(true);
+            for (int axis : new int[]{JScrollBar.HORIZONTAL, JScrollBar.VERTICAL}) {
+                JScrollBar sb = new JScrollBar(axis, 0, 100, 0, 100);
+                sb.setSize(axis == JScrollBar.HORIZONTAL ? 1600 : 20,
+                           axis == JScrollBar.HORIZONTAL ? 20 : 1600);
+                sb.doLayout();
+                if (!((Rectangle)thumb.invoke(sb.getUI())).isEmpty())
+                    throw new AssertionError("unnecessary thumb");
+                sb.setVisibleAmount(10);
+                sb.doLayout();
+                if (((Rectangle)thumb.invoke(sb.getUI())).isEmpty())
+                    throw new AssertionError("missing thumb");
+            }
+            UIManager.setLookAndFeel(new javax.swing.plaf.metal.MetalLookAndFeel());
+            SwingUtilities.updateComponentTreeUI(bar);
+            bar.setOrientation(JToolBar.VERTICAL);
+            bar.setSize(100, 200);
+            bar.doLayout();
+            if (second.getY() < first.getY() + first.getHeight())
+                throw new AssertionError("toolbar orientation");
+        } finally {
+            UIManager.setLookAndFeel(original);
+        }
+    }
+
+    // JDK-6206391
+    static void closedOnce() throws Exception {
+        for (int action = 0; action < 3; action++) {
+            var frame = new JInternalFrame();
+            int[] count = {0};
+            frame.addInternalFrameListener(new javax.swing.event.InternalFrameAdapter() {
+                public void internalFrameClosed(javax.swing.event.InternalFrameEvent e) {
+                    count[0]++;
+                }
+            });
+            if (action == 0) frame.dispose();
+            if (action == 1) frame.setClosed(true);
+            if (action == 2) frame.doDefaultCloseAction();
+            frame.dispose();
+            if (count[0] != 1) throw new AssertionError("closed " + action + "/" + count[0]);
+            frame.setClosed(false);
+            frame.dispose();
+            if (count[0] != 2) throw new AssertionError("reopened " + action);
+        }
+    }
+
+    // JDK-4876245
+    static void cellAlign() throws Exception {
+        JEditorPane pane = new JEditorPane("text/html", "<html><head><style>td.a {vertical-align:top}"
+                + "td.b {vertical-align:bottom}</style></head><body><table><tr>"
+                + "<td class='a'>A</td><td valign='top'>B</td><td class='b'>C</td>"
+                + "<td valign='bottom'>D</td><td>x<br>y<br>z</td></tr></table></body></html>");
+        pane.setSize(500, 300);
+        String text = pane.getDocument().getText(0, pane.getDocument().getLength());
+        double[] ys = new double[4];
+        for (int i = 0; i < ys.length; i++)
+            ys[i] = pane.modelToView2D(text.indexOf('A' + i)).getY();
+        if (ys[0] != ys[1] || ys[2] != ys[3] || ys[0] >= ys[2])
+            throw new AssertionError("cell alignment " + java.util.Arrays.toString(ys));
+    }
+
+    // JDK-6466044
+    static void frameMargins() throws Exception {
+        Class<?> type = Class.forName("javax.swing.text.html.FrameView");
+        var ctor = type.getDeclaredConstructor(Element.class);
+        var field = type.getDeclaredField("htmlPane");
+        var margin = type.getDeclaredMethod("setMargin");
+        ctor.setAccessible(true);
+        field.setAccessible(true);
+        margin.setAccessible(true);
+        for (var attr : new HTML.Attribute[]{HTML.Attribute.MARGINWIDTH, HTML.Attribute.MARGINHEIGHT}) {
+            var doc = new DefaultStyledDocument();
+            var attrs = new SimpleAttributeSet();
+            attrs.addAttribute(attr, "0");
+            doc.insertString(0, "x", attrs);
+            var frame = ctor.newInstance(doc.getCharacterElement(0));
+            var pane = new JEditorPane();
+            pane.setMargin(new java.awt.Insets(1, 2, 3, 4));
+            field.set(frame, pane);
+            margin.invoke(frame);
+            var expected = attr == HTML.Attribute.MARGINWIDTH
+                    ? new java.awt.Insets(1, 0, 3, 0) : new java.awt.Insets(0, 2, 0, 4);
+            if (!expected.equals(pane.getMargin())) throw new AssertionError("margin " + pane.getMargin());
+        }
+    }
+
+    // JDK-4937160
+    static void motifClose() throws Exception {
+        var original = UIManager.getLookAndFeel();
+        try {
+            UIManager.setLookAndFeel("com.sun.java.swing.plaf.motif.MotifLookAndFeel");
+            JInternalFrame frame = new JInternalFrame("frame", true, true);
+            var title = ((javax.swing.plaf.basic.BasicInternalFrameUI)frame.getUI()).getNorthPane();
+            var button = java.util.Arrays.stream(title.getComponents())
+                    .filter(c -> c.getClass().getName().endsWith("$SystemButton")).findFirst().orElseThrow();
+            for (int key : new int[]{MouseEvent.BUTTON3, MouseEvent.BUTTON1}) {
+                var press = new MouseEvent(button, MouseEvent.MOUSE_PRESSED, 1L, 0, 2, 2, 2, false, key);
+                for (var listener : button.getMouseListeners())
+                    if (listener.getClass().getName().contains("MotifInternalFrameTitlePane"))
+                        listener.mousePressed(press);
+                if (frame.isClosed() != (key == MouseEvent.BUTTON1))
+                    throw new AssertionError("Motif button " + key);
+            }
+        } finally {
+            UIManager.setLookAndFeel(original);
+        }
+    }
+
+    // JDK-4861977
+    static void scrolledDialog() {
+        JDesktopPane desktop = new JDesktopPane();
+        JViewport viewport = new JViewport();
+        viewport.setSize(560, 320);
+        viewport.setView(desktop);
+        desktop.setSize(2000, 1500);
+        viewport.setViewPosition(new Point(1200, 940));
+        var dialog = new JOptionPane("message").createInternalFrame(desktop, "question");
+        if (!desktop.getVisibleRect().contains(dialog.getBounds()))
+            throw new AssertionError("dialog outside viewport " + dialog.getBounds());
+        dialog.dispose();
+    }
+
+    // JDK-6487103
+    static void tallTabs() {
+        for (int side : new int[]{JTabbedPane.LEFT, JTabbedPane.RIGHT}) {
+            var tabs = new JTabbedPane(side);
+            tabs.setUI(new javax.swing.plaf.metal.MetalTabbedPaneUI());
+            var icon = new ImageIcon(new BufferedImage(8, 120, 2));
+            for (int i = 0; i < 3; i++) tabs.addTab("", icon, new JPanel());
+            tabs.setSize(480, 160);
+            tabs.doLayout();
+            int x = tabs.getBoundsAt(0).x, y = tabs.getBoundsAt(1).x;
+            if ((side == JTabbedPane.LEFT ? x - y : y - x) <= 0)
+                throw new AssertionError("tab runs " + side + " " + x + " " + y);
+        }
+    }
+
+    // JDK-4930166
+    static void resizeBorder() {
+        class Frame extends JInternalFrame {
+            int requests;
+            public void repaint(long t, int x, int y, int w, int h) { requests++; }
+        }
+        var frame = new Frame();
+        frame.setSize(200, 100);
+        frame.requests = 0;
+        frame.setResizable(true);
+        if (frame.requests == 0) throw new AssertionError("stale resize border");
+    }
+
+    // JDK-6525624
+    static void fontFamily() {
+        JTextPane pane = new JTextPane();
+        var font = new java.awt.Font("Dialog.bold", java.awt.Font.BOLD, 15);
+        pane.setFont(font);
+        Style style = pane.getStyledDocument().getStyle(StyleContext.DEFAULT_STYLE);
+        if (!font.getFamily().equals(StyleConstants.getFontFamily(style)))
+            throw new AssertionError("font family " + StyleConstants.getFontFamily(style));
+    }
+
+    // JDK-8364394
+    static void saveName() {
+        for (int mode : new int[]{JFileChooser.FILES_ONLY, JFileChooser.FILES_AND_DIRECTORIES}) {
+            JFileChooser chooser = new JFileChooser();
+            chooser.setDialogType(JFileChooser.SAVE_DIALOG);
+            var ui = (javax.swing.plaf.metal.MetalFileChooserUI)chooser.getUI();
+            chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+            ui.setFileName("new.txt");
+            chooser.setFileSelectionMode(mode);
+            if (!"new.txt".equals(ui.getFileName())) throw new AssertionError("lost name " + mode);
+            chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+            chooser.setFileSelectionMode(mode);
+            if (!ui.getFileName().isEmpty()) throw new AssertionError("stale folder " + mode);
+        }
+    }
+
+    static JComboBox<?> findFilters(java.awt.Container parent) {
+        for (var child : parent.getComponents()) {
+            if (child instanceof JComboBox<?> box && box.getItemCount() > 0
+                    && box.getItemAt(0) instanceof javax.swing.filechooser.FileFilter) return box;
+            if (child instanceof java.awt.Container container) {
+                var found = findFilters(container);
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    // JDK-6921677
+    static void filterKeys() throws Exception {
+        var original = UIManager.getLookAndFeel();
+        try {
+            for (var laf : new LookAndFeel[]{new javax.swing.plaf.metal.MetalLookAndFeel(),
+                                             new javax.swing.plaf.nimbus.NimbusLookAndFeel()}) {
+                UIManager.setLookAndFeel(laf);
+                JFileChooser chooser = new JFileChooser();
+                var zip = new javax.swing.filechooser.FileNameExtensionFilter("Zip", "zip");
+                var zoo = new javax.swing.filechooser.FileNameExtensionFilter("Zoo", "zoo");
+                chooser.addChoosableFileFilter(zip);
+                chooser.addChoosableFileFilter(zoo);
+                var box = findFilters(chooser);
+                for (var expected : new Object[]{zip, zoo, zip}) {
+                    if (box == null || !box.selectWithKeyChar('z') || chooser.getFileFilter() != expected)
+                        throw new AssertionError("filter key " + laf.getName());
+                }
+            }
+        } finally {
+            UIManager.setLookAndFeel(original);
+        }
+    }
+
+    // JDK-6751900
+    static void toolbarDelegate() throws Exception {
+        var original = UIManager.getLookAndFeel();
+        try {
+            UIManager.setLookAndFeel(new javax.swing.plaf.nimbus.NimbusLookAndFeel());
+            var bar = new JToolBar();
+            var button = new JButton("tool");
+            bar.add(button);
+            bar.setUI(new javax.swing.plaf.basic.BasicToolBarUI());
+            bar.setSize(200, 60);
+            bar.doLayout();
+            if (bar.getLayout() == null || button.getWidth() == 0)
+                throw new AssertionError("missing toolbar layout");
+        } finally {
+            UIManager.setLookAndFeel(original);
+        }
+    }
+
+    // JDK-8398684
+    static void ordinaryMaps() {
+        JButton button = new JButton();
+        int condition = JComponent.WHEN_IN_FOCUSED_WINDOW;
+        var userInput = new ComponentInputMap(button);
+        var userActions = new ActionMap();
+        button.getInputMap(condition).setParent(userInput);
+        button.getActionMap().setParent(userActions);
+        var input = new ComponentInputMap(button);
+        var actions = new ActionMap();
+        input.put(KeyStroke.getKeyStroke("ENTER"), "run");
+        actions.put("run", new AbstractAction() {
+            public void actionPerformed(java.awt.event.ActionEvent e) {}
+        });
+        SwingUtilities.replaceUIInputMap(button, condition, input);
+        SwingUtilities.replaceUIActionMap(button, actions);
+        if (SwingUtilities.getUIInputMap(button, condition) != input ||
+                SwingUtilities.getUIActionMap(button) != actions)
+            throw new AssertionError("missing UI maps");
+        SwingUtilities.replaceUIInputMap(button, condition, null);
+        SwingUtilities.replaceUIActionMap(button, null);
+        if (button.getInputMap(condition).getParent() != userInput || userInput.getParent() != null ||
+                button.getActionMap().getParent() != userActions || userActions.getParent() != null)
+            throw new AssertionError("map removal");
+    }
+
+    // JDK-5099568
+    static void disabledCaret() {
+        JSpinner spinner = new JSpinner(new SpinnerNumberModel(12345, 0, 99999, 1));
+        var field = ((JSpinner.DefaultEditor)spinner.getEditor()).getTextField();
+        field.setSize(150, 25);
+        spinner.setEnabled(false);
+        field.setCaretPosition(0);
+        var caret = (DefaultCaret)field.getCaret();
+        MouseEvent press = new MouseEvent(field, MouseEvent.MOUSE_PRESSED, 1L,
+                MouseEvent.BUTTON1_DOWN_MASK, 148, 12, 1, false, MouseEvent.BUTTON1);
+        caret.mousePressed(press);
+        caret.mouseDragged(new MouseEvent(field, MouseEvent.MOUSE_DRAGGED, 2L,
+                MouseEvent.BUTTON1_DOWN_MASK, 147, 12, 0, false, MouseEvent.NOBUTTON));
+        if (caret.getDot() != 0 || caret.getMark() != 0)
+            throw new AssertionError("disabled spinner caret");
+        spinner.setEnabled(true);
+        caret.mousePressed(press);
+        if (caret.getDot() == 0) throw new AssertionError("enabled spinner caret");
+    }
+
+    // JDK-6511135
+    static void failedComboWrite() throws Exception {
+        JComboBox<String> box = new JComboBox<>(new String[]{"one", "two"});
+        box.setEditor(new javax.swing.plaf.basic.BasicComboBoxEditor());
+        box.setSize(180, 30);
+        box.doLayout();
+        int children = box.getComponentCount();
+        try (var out = new java.io.ObjectOutputStream(new java.io.ByteArrayOutputStream())) {
+            out.writeObject(box);
+            throw new AssertionError("editor unexpectedly serialized");
+        } catch (java.io.NotSerializableException expected) {}
+        if (children == 0 || children != box.getComponentCount())
+            throw new AssertionError("lost combo delegate");
+        var g = new BufferedImage(180, 30, 2).createGraphics();
+        box.paint(g);
+        g.dispose();
+    }
+
+    // JDK-6459120, JDK-4422795
+    static void overlappingLayers() {
+        var pane = new JLayeredPane();
+        for (Integer layer : new Integer[]{JLayeredPane.FRAME_CONTENT_LAYER, JLayeredPane.DEFAULT_LAYER}) {
+            var button = new JButton();
+            button.setBounds(0, 0, 60, 40);
+            pane.add(button, layer);
+        }
+        if (pane.isOptimizedDrawingEnabled()) throw new AssertionError("overlapping layers");
+        var border = new javax.swing.plaf.metal.MetalBorders.TableHeaderBorder();
+        if (!(border instanceof javax.swing.plaf.UIResource)
+                || border.getBorderInsets(new JLabel()).right < 1)
+            throw new AssertionError("header border");
+    }
+
+    // JDK-6719550, JDK-6780500
+    static void nimbusButtons() throws Exception {
+        var original = UIManager.getLookAndFeel();
+        try {
+            UIManager.setLookAndFeel(new javax.swing.plaf.nimbus.NimbusLookAndFeel());
+            var html = new JButton("<html><u>test</u>");
+            if (html.getBaseline(160, 40) < 0 || html.getBaseline(10, 10) != -1)
+                throw new AssertionError("button baseline");
+            var bar = new JToolBar();
+            var button = new JButton("ToolBar Button");
+            bar.add(button);
+            SwingUtilities.updateComponentTreeUI(bar);
+            button.setSize(220, 38);
+            int[][] pixels = new int[2][];
+            for (int i = 0; i < 2; i++) {
+                button.setEnabled(i == 0);
+                var image = new BufferedImage(220, 38, BufferedImage.TYPE_INT_ARGB);
+                var g = image.createGraphics();
+                button.paint(g);
+                g.dispose();
+                pixels[i] = image.getRGB(0, 0, 220, 38, null, 0, 220);
+            }
+            if (java.util.Arrays.equals(pixels[0], pixels[1]))
+                throw new AssertionError("disabled toolbar button");
+        } finally {
+            UIManager.setLookAndFeel(original);
+        }
+    }
+
+    static JTextPane htmlFixture(String source) {
+        JTextPane pane = new JTextPane();
+        pane.setEditorKit(new javax.swing.text.html.HTMLEditorKit());
+        pane.setText(source);
+        pane.setSize(540, 240);
+        return pane;
+    }
+
+    static int htmlOffset(JTextComponent pane, String needle) throws BadLocationException {
+        Document doc = pane.getDocument();
+        int start = doc.getText(0, doc.getLength()).indexOf(needle);
+        if (start < 0) throw new AssertionError("Missing " + needle);
+        return start;
+    }
+
+    // JDK-6436038, JDK-6540255
+    static void htmlParagraphAlignment() throws Exception {
+        JTextPane pane = htmlFixture("<p style='text-align:right'>First</p><p align='right'>Second</p>");
+        for (int round = 0; round < 2; round++) {
+            for (String word : new String[]{"First", "Second"}) {
+                pane.setCaretPosition(htmlOffset(pane, word));
+                if (StyleConstants.getAlignment(pane.getParagraphAttributes()) != StyleConstants.ALIGN_RIGHT)
+                    throw new AssertionError("Paragraph " + word + " on read " + round);
+            }
+            if (round == 0) pane = htmlFixture(pane.getText());
+        }
+        var changed = new SimpleAttributeSet();
+        StyleConstants.setAlignment(changed, StyleConstants.ALIGN_CENTER);
+        pane.setParagraphAttributes(changed, false);
+        JTextPane saved = htmlFixture(pane.getText());
+        saved.setCaretPosition(htmlOffset(saved, "Second"));
+        if (StyleConstants.getAlignment(saved.getParagraphAttributes()) != StyleConstants.ALIGN_CENTER)
+            throw new AssertionError("Stale paragraph alignment " + pane.getText());
+    }
+
+    static BufferedImage paintHtmlFixture(JTextComponent pane) {
+        BufferedImage image = new BufferedImage(pane.getWidth(), pane.getHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        try {
+            g.setClip(0, 0, pane.getWidth(), pane.getHeight());
+            g.setColor(java.awt.Color.WHITE);
+            g.fillRect(0, 0, pane.getWidth(), pane.getHeight());
+            pane.paint(g);
+        } finally {
+            g.dispose();
+        }
+        return image;
+    }
+
+    // JDK-6518339
+    static void htmlRowspan() throws Exception {
+        int baseline = 0;
+        for (String color : new String[]{"", "bgcolor='red'"}) {
+            JTextPane pane = htmlFixture("<table><tr bgcolor='yellow'><td>One</td><td rowspan='2'>Second col</td>"
+                    + "<td>Third</td></tr><tr " + color + "><td>Two</td><td>Third</td></tr></table>");
+            BufferedImage image = paintHtmlFixture(pane);
+            int i = htmlOffset(pane, "Second col");
+            Rectangle bounds = pane.modelToView2D(i).createUnion(pane.modelToView2D(i + 10)).getBounds();
+            int ink = 0;
+            for (int y = bounds.y; y < bounds.y + bounds.height; y++) {
+                for (int x = bounds.x; x < bounds.x + bounds.width; x++) {
+                    int rgb = image.getRGB(x, y);
+                    if (((rgb >>> 16) & 255) < 100) ink++;
+                    if ((rgb & 0xffffff) == 0xff0000) throw new AssertionError("Row background crossed cell");
+                }
+            }
+            if (color.isEmpty()) baseline = ink;
+            if (ink == 0 || ink != baseline) throw new AssertionError("Rowspan text " + ink + " vs " + baseline);
+        }
+    }
+
+    // JDK-8180402
+    static void htmlTableAlignment() throws Exception {
+        double[] x = new double[3];
+        String right = " style='text-align:right'";
+        for (int i = 0; i < x.length; i++) {
+            JTextPane pane = htmlFixture("<center><table border='1'" + (i == 1 ? right : "") + ">"
+                    + "<tr><th>Wide column header</th></tr><tr><td" + (i == 2 ? right : "")
+                    + ">X</td></tr></table></center>");
+            paintHtmlFixture(pane);
+            x[i] = pane.modelToView2D(htmlOffset(pane, "X")).getX();
+        }
+        if (x[2] - x[0] < 5 || Math.abs(x[1] - x[2]) > 2)
+            throw new AssertionError("Table text positions " + java.util.Arrays.toString(x));
+    }
+
+    // JDK-6550721
+    static void htmlRtlPre() {
+        JEditorPane pane = new JEditorPane("text/html", "<html><body><pre>First    line\n  Second line</pre></body></html>");
+        pane.applyComponentOrientation(java.awt.ComponentOrientation.RIGHT_TO_LEFT);
+        pane.setEditable(false);
+        pane.setBorder(null);
+        pane.setForeground(java.awt.Color.BLACK);
+        pane.setBackground(java.awt.Color.WHITE);
+        pane.setSize(400, 180);
+        BufferedImage image = paintHtmlFixture(pane);
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if ((image.getRGB(x, y) & 255) < 100) return;
+            }
+        }
+        throw new AssertionError("Missing preformatted text in RTL pane");
+    }
+
+    // JDK-6194375
+    static int bidiSecondLine(JTextArea area, boolean words, int width) throws Exception {
+        area.setWrapStyleWord(words);
+        area.setSize(width, 300);
+        double top = area.modelToView2D(0).getY();
+        for (int i = 1; i < area.getDocument().getLength(); i++) {
+            if (area.modelToView2D(i).getY() > top) return i;
+        }
+        throw new AssertionError("No wrapped line at width " + width);
+    }
+
+    static void bidiAreaWrap() throws Exception {
+        String text = "alef-\u0627- abcde fghij klmno pqrst uvwxy z\n\n";
+        JTextArea area = new JTextArea(text);
+        area.setFont(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 14));
+        area.setLineWrap(true);
+        for (int width = 75; width <= 145; width += 5) {
+            int word = bidiSecondLine(area, true, width);
+            int character = bidiSecondLine(area, false, width);
+            if (character > word && Character.isWhitespace(text.charAt(word - 1))
+                    && !Character.isWhitespace(text.charAt(character - 1))) return;
+        }
+        throw new AssertionError("Character wrapping still uses word breaks in bidirectional text");
+    }
+
+    // JDK-6194377
+    static void bidiAreaTab() throws Exception {
+        String text = "alef-\u0627-abcdefghijklmnopqrstuvwxyz";
+        int previous = new JTextArea(text + "\n\n").getPreferredSize().width;
+        for (String prefix : new String[]{"\t", "\t\t"}) {
+            JTextArea area = new JTextArea(prefix + text + "\n\n");
+            area.setSize(area.getPreferredSize());
+            double end = area.modelToView2D(prefix.length() + text.length()).getX();
+            if (area.getWidth() <= previous || end > area.getWidth())
+                throw new AssertionError("Tab width " + area.getWidth() + ", text ends at " + end);
+            previous = area.getWidth();
+        }
+    }
+
+    // JDK-4760086
+    static void maskHome() throws Exception {
+        var mask = new MaskFormatter("(###) ###-####");
+        var field = new JFormattedTextField(mask);
+        field.setSize(240, 40);
+        var graphics = new BufferedImage(240, 40, BufferedImage.TYPE_INT_RGB).createGraphics();
+        try {
+            field.paint(graphics);
+        } finally {
+            graphics.dispose();
+        }
+        field.setCaretPosition(5);
+        String home = DefaultEditorKit.beginLineAction;
+        var event = new java.awt.event.ActionEvent(field, java.awt.event.ActionEvent.ACTION_PERFORMED, home);
+        field.getActionMap().get(home).actionPerformed(event);
+        if (field.getCaretPosition() != 1) throw new AssertionError("Masked Home " + field.getCaretPosition());
+        field.selectAll();
+        if (!field.getText().equals(field.getSelectedText())) throw new AssertionError("Masked selectAll");
+        mask.setAllowsInvalid(true);
+        field.getActionMap().get(home).actionPerformed(event);
+        if (field.getCaretPosition() != 0) throw new AssertionError("Unrestricted Home");
+    }
+
+    // JDK-6578038 and JDK-6514135
+    static void styledInputChanges() throws Exception {
+        var pane = new JTextPane();
+        pane.setText("Hello World!");
+        var old = pane.getStyledDocument();
+        var bold = new SimpleAttributeSet();
+        StyleConstants.setBold(bold, true);
+        pane.setCaretPosition(3);
+        old.setCharacterAttributes(0, old.getLength() + 1, bold, true);
+        if (!StyleConstants.isBold(pane.getInputAttributes()))
+            throw new AssertionError("Current run changed in place");
+        pane.setCaretPosition(6);
+        pane.replaceSelection("X");
+        if (!StyleConstants.isBold(old.getCharacterElement(6).getAttributes()))
+            throw new AssertionError("Inserted character lost bold");
+        pane.setStyledDocument(new DefaultStyledDocument());
+        if (StyleConstants.isBold(pane.getInputAttributes()))
+            throw new AssertionError("Stale input attributes");
+        old.setCharacterAttributes(0, old.getLength(), bold, true);
+        pane.setText("plain");
+        if (StyleConstants.isBold(pane.getStyledDocument().getCharacterElement(2).getAttributes()))
+            throw new AssertionError("New document inherited bold");
+    }
+
+    // JDK-6625663, JDK-6592461
+    static void tableSortedRepaint() {
+        class Spy extends JTable {
+            List<Rectangle> dirty;
+            Spy(DefaultTableModel m) { super(m); }
+            public void repaint(long tm, int x, int y, int w, int h) {
+                if (dirty != null) dirty.add(new Rectangle(x, y, w, h));
+                super.repaint(tm, x, y, w, h);
+            }
+        }
+        DefaultTableModel model = new DefaultTableModel(
+                new Object[][]{{"AMZN", "A"}, {"GOOG", "B"}, {"IBM", "C"}}, new String[]{"symbol", "id"});
+        Spy table = new Spy(model);
+        var sorter = new TableRowSorter<>(model);
+        sorter.setSortsOnUpdates(true);
+        table.setRowSorter(sorter);
+        sorter.toggleSortOrder(0);
+        table.setSize(300, 100);
+        table.doLayout();
+        table.dirty = new ArrayList<>();
+        table.setValueAt("YHOO", 0, 0);
+        if (!"GOOG".equals(table.getValueAt(0, 0)) || !"A".equals(table.getValueAt(2, 1)))
+            throw new AssertionError("sorted view did not move");
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 2; col++) {
+                Rectangle r = table.getCellRect(row, col, false);
+                if (table.dirty.stream().noneMatch(d -> d.contains(r.getCenterX(), r.getCenterY())))
+                    throw new AssertionError("missing repaint " + row + "," + col + " " + table.dirty);
+            }
+        }
+        sorter.setSortsOnUpdates(false);
+        table.dirty.clear();
+        model.setValueAt("changed", 1, 1);
+        Rectangle r = table.getCellRect(0, 1, false);
+        if (table.dirty.stream().noneMatch(d -> d.contains(r.getCenterX(), r.getCenterY())))
+            throw new AssertionError("missing repaint without reordering");
+    }
+
+    // JDK-6236158
+    static void tableMovedEditor() {
+        for (boolean sorted : new boolean[]{false, true}) {
+            DefaultTableModel m = new DefaultTableModel(
+                    new Object[][]{{"B"}, {"A"}, {"C"}, {"D"}}, new String[]{"x"});
+            JTable t = new JTable(m);
+            if (sorted) {
+                t.setAutoCreateRowSorter(true);
+                t.getRowSorter().toggleSortOrder(0);
+            }
+            if (!t.editCellAt(t.convertRowIndexToView(1), 0)) throw new AssertionError("start move edit");
+            ((JTextField)t.getEditorComponent()).setText("pending");
+            m.fireTableRowsUpdated(0, 3);
+            m.moveRow(2, 2, 3);
+            if (!t.isEditing()) throw new AssertionError("unrelated row update cancelled edit");
+            m.moveRow(0, 0, 2);
+            if (t.isEditing() || !"A".equals(m.getValueAt(0, 0)) || !"D".equals(m.getValueAt(1, 0)))
+                throw new AssertionError("stale editor on displaced row, sorted=" + sorted);
+        }
+    }
+
+    // JDK-6333197
+    static void tableCellDirection() {
+        JTable t = new JTable(new DefaultTableModel(new Object[][]{{10, "abc"}}, new String[]{"n", "s"}) {
+            public Class<?> getColumnClass(int c) { return c == 0 ? Integer.class : Object.class; }
+        });
+        for (var dir : new java.awt.ComponentOrientation[]{java.awt.ComponentOrientation.RIGHT_TO_LEFT,
+                java.awt.ComponentOrientation.LEFT_TO_RIGHT}) {
+            t.applyComponentOrientation(dir);
+            for (int c = 0; c < 2; c++) {
+                int alignment = c == 0 ? SwingConstants.TRAILING : SwingConstants.LEADING;
+                JLabel label = (JLabel)t.prepareRenderer(t.getCellRenderer(0, c), 0, c);
+                if (label.getComponentOrientation() != dir || label.getHorizontalAlignment() != alignment)
+                    throw new AssertionError("table renderer orientation " + c);
+                if (!t.editCellAt(0, c)) throw new AssertionError("start direction edit");
+                JTextField field = (JTextField)t.getEditorComponent();
+                if (field.getComponentOrientation() != dir || field.getHorizontalAlignment() != alignment)
+                    throw new AssertionError("table editor orientation " + c);
+                t.getCellEditor().cancelCellEditing();
+            }
+        }
+    }
+
+    // JDK-6348509
+    static void tableDecimalEditor() {
+        var category = java.util.Locale.Category.FORMAT;
+        var old = java.util.Locale.getDefault(category);
+        try {
+            java.util.Locale.setDefault(category, java.util.Locale.GERMAN);
+            Double exact = 1.2345678901234567e-18;
+            JTable t = new JTable(new DefaultTableModel(new Object[][]{{1.5f, exact, "a,b"}},
+                    new String[]{"float", "double", "text"}) {
+                public Class<?> getColumnClass(int c) { return getValueAt(0, c).getClass(); }
+            });
+            if (!"1,5".equals(((JLabel)t.prepareRenderer(t.getCellRenderer(0, 0), 0, 0)).getText()))
+                throw new AssertionError("decimal renderer");
+            if (!t.editCellAt(0, 0)) throw new AssertionError("start decimal edit");
+            JTextField field = (JTextField)t.getEditorComponent();
+            if (!"1,5".equals(field.getText())) throw new AssertionError("decimal editor " + field.getText());
+            field.setText("2,5x");
+            if (t.getCellEditor().stopCellEditing()) throw new AssertionError("accepted invalid decimal");
+            field.setText("2,5");
+            if (!t.getCellEditor().stopCellEditing() || !Float.valueOf(2.5f).equals(t.getValueAt(0, 0)))
+                throw new AssertionError("decimal comma commit");
+            if (!t.editCellAt(0, 1) || !t.getCellEditor().stopCellEditing() || !exact.equals(t.getValueAt(0, 1)))
+                throw new AssertionError("double precision lost");
+            if (!t.editCellAt(0, 2) || !t.getCellEditor().stopCellEditing() || !"a,b".equals(t.getValueAt(0, 2)))
+                throw new AssertionError("text changed during numeric conversion");
+        } finally {
+            java.util.Locale.setDefault(category, old);
+        }
+    }
+
+    // JDK-4765334 and JDK-4674172
+    static void reiconifyFrames() throws Exception {
+        JDesktopPane desktop = new JDesktopPane();
+        desktop.setDesktopManager(new DefaultDesktopManager());
+        desktop.setSize(560, 320);
+        JInternalFrame a = new JInternalFrame("A", true, true, true, true);
+        JInternalFrame b = new JInternalFrame("B", true, true, true, true);
+        for (JInternalFrame f : new JInternalFrame[]{a, b}) {
+            f.setBounds(0, 0, 220, 120);
+            desktop.add(f);
+            f.setVisible(true);
+            f.setIcon(true);
+        }
+        var first = a.getDesktopIcon();
+        var second = b.getDesktopIcon();
+        Rectangle old = first.getBounds();
+        if (old.isEmpty() || second.getBounds().isEmpty() || old.intersects(second.getBounds()))
+            throw new AssertionError("initial icon positions");
+        a.setIcon(false);
+        second.setLocation(old.getLocation());
+        a.setIcon(true);
+        if (first.getParent() != desktop || second.getParent() != desktop
+                || first.getBounds().intersects(second.getBounds())
+                || !second.getLocation().equals(old.getLocation())
+                || !desktop.getBounds().contains(first.getBounds()))
+            throw new AssertionError("occupied position reused");
+
+        // A user's overlapping placement should keep the same order in its layer.
+        JPanel palette = new JPanel();
+        desktop.add(palette, JLayeredPane.PALETTE_LAYER);
+        first.setLocation(second.getLocation());
+        desktop.moveToFront(first);
+        for (JInternalFrame f : new JInternalFrame[]{a, b}) {
+            f.setIcon(false);
+            f.setIcon(true);
+            if (first.getParent() != desktop || second.getParent() != desktop
+                    || !first.getLocation().equals(second.getLocation())
+                    || desktop.getComponentZOrder(palette) >= desktop.getComponentZOrder(first)
+                    || desktop.getComponentZOrder(first) >= desktop.getComponentZOrder(second))
+                throw new AssertionError("overlapping icon order changed for " + f.getTitle());
+        }
+        first.setLocation(37, 45);
+        a.setIcon(false);
+        a.setIcon(true);
+        if (!first.getLocation().equals(new Point(37, 45)))
+            throw new AssertionError("free icon position lost");
+    }
+
+    // JDK-6741934
+    static void formattedUndo() throws Exception {
+        class Field extends JFormattedTextField {
+            Field() throws ParseException {
+                super(new MaskFormatter("(###)###-####"));
+            }
+            void focus(int id) {
+                processFocusEvent(new java.awt.event.FocusEvent(this, id));
+            }
+        }
+        var field = new Field();
+        field.setFocusLostBehavior(JFormattedTextField.COMMIT);
+        field.getCaret().setBlinkRate(0);
+        field.setSize(240, 42);
+        String empty = field.getText();
+        var history = new javax.swing.undo.UndoManager();
+        field.getDocument().addUndoableEditListener(history);
+        try {
+            field.focus(java.awt.event.FocusEvent.FOCUS_GAINED);
+            if (history.canUndo()) throw new AssertionError("Focus created an edit");
+            field.setCaretPosition(1);
+            field.replaceSelection("1");
+            String typed = field.getText();
+            if (!typed.startsWith("(1")) throw new AssertionError("Missing first digit");
+            field.focus(java.awt.event.FocusEvent.FOCUS_LOST);
+            history.undo();
+            if (history.canUndo() || !field.getText().equals(empty))
+                throw new AssertionError("Undo left a partial mask: " + field.getText());
+            history.redo();
+            if (!field.getText().equals(typed)) throw new AssertionError("Redo lost mask");
+            history.undo();
+            field.focus(java.awt.event.FocusEvent.FOCUS_GAINED);
+            field.setCaretPosition(1);
+            field.replaceSelection("2");
+            if (!field.getText().equals(typed.replace('1', '2')))
+                throw new AssertionError("Could not edit after undo");
+        } finally {
+            field.getCaret().setVisible(false);
+        }
+    }
+
+    // JDK-6355336
+    static void maskInsertion() throws Exception {
+        var mask = new MaskFormatter("****");
+        mask.setOverwriteMode(false);
+        var field = new JFormattedTextField(mask);
+        field.setCaretPosition(0);
+        field.replaceSelection("X");
+        if (!"X   ".equals(field.getText())) throw new AssertionError("Empty mask insertion");
+        field.setValue("abcd");
+        field.setCaretPosition(1);
+        field.replaceSelection("X");
+        if (!"aXbc".equals(field.getText()) || field.getCaretPosition() != 2)
+            throw new AssertionError("Full mask insertion: " + field.getText());
+        mask.setOverwriteMode(true);
+        field.setCaretPosition(1);
+        field.replaceSelection("Y");
+        if (!"aYbc".equals(field.getText())) throw new AssertionError("Overwrite");
+        var digits = new MaskFormatter("##-##");
+        digits.setOverwriteMode(false);
+        digits.setPlaceholderCharacter('_');
+        field = new JFormattedTextField(digits);
+        field.setValue("12-34");
+        field.setCaretPosition(1);
+        field.replaceSelection("5");
+        if (!"15-23".equals(field.getText()) || field.getCaretPosition() != 3)
+            throw new AssertionError("Shift across literal: " + field.getText());
+        field.select(1, 4);
+        field.replaceSelection("6");
+        if (!"16-3_".equals(field.getText())) throw new AssertionError("Replace selection");
+        field.selectAll();
+        field.replaceSelection("78-90");
+        if (!"78-90".equals(field.getText())) throw new AssertionError("Paste with separator");
+    }
+
+    // JDK-5099610
+    static void verticalWrapLastVisible() {
+        class ClippedList extends JList<String> {
+            Rectangle clip;
+            ClippedList() {
+                super(new String[]{"0","1","2","3","4","5","6","7","8","9"});
+            }
+            public Rectangle getVisibleRect() {
+                return clip == null ? super.getVisibleRect() : new Rectangle(clip);
+            }
+        }
+        var list = new ClippedList();
+        list.setFixedCellWidth(40);
+        list.setFixedCellHeight(20);
+        list.setVisibleRowCount(4);
+        list.setLayoutOrientation(JList.VERTICAL_WRAP);
+        list.setSize(120, 80);
+        for (var orientation : new java.awt.ComponentOrientation[]{
+                java.awt.ComponentOrientation.LEFT_TO_RIGHT, java.awt.ComponentOrientation.RIGHT_TO_LEFT}) {
+            list.setComponentOrientation(orientation);
+            for (int width : new int[]{20, 60, 120}) {
+                for (int x = 0; x <= 120 - width; x += 10) {
+                    for (int y = 0; y <= 60; y += 10) {
+                        list.clip = new Rectangle(x, y, width, 20);
+                        int expected = -1;
+                        for (int i = 0; i < list.getModel().getSize(); i++) {
+                            if (list.clip.intersects(list.getCellBounds(i, i))) expected = i;
+                        }
+                        int actual = list.getLastVisibleIndex();
+                        if (actual != expected)
+                            throw new AssertionError(list.clip + " expected " + expected + ", got " + actual);
+                    }
+                }
+            }
+        }
+    }
+
+    // JDK-4673852
+    static void breakBias() throws Exception {
+        var pane = new JEditorPane("text/html", "<p>abcd</p>");
+        pane.setSize(300, 140);
+        var doc = (HTMLDocument)pane.getDocument();
+        int pos = doc.getText(0, doc.getLength()).indexOf("cd");
+        pane.setCaretPosition(pos);
+        var kit = (javax.swing.text.html.HTMLEditorKit)pane.getEditorKit();
+        kit.insertHTML(doc, pos, "<br>", 0, 0, HTML.Tag.BR);
+        var caret = (DefaultCaret)pane.getCaret();
+        if (caret.getDot() != pos + 1 || caret.getDotBias() != Position.Bias.Forward)
+            throw new AssertionError("break bias " + caret.getDot() + " " + caret.getDotBias());
+    }
+
+    // JDK-6596621
+    static void htmlAttributeReferences() throws Exception {
+        var links = new ArrayList<String>();
+        var parser = new javax.swing.text.html.parser.ParserDelegator();
+        parser.parse(new StringReader("<a href='?a=1&Nu=2'>raw</a><a href='?a=1&amp;Nu=2'>escaped</a>"
+                + "<a href='?a=1&Nu;=2'>entity</a>"), new javax.swing.text.html.HTMLEditorKit.ParserCallback() {
+            public void handleStartTag(HTML.Tag t, MutableAttributeSet a, int pos) {
+                if (t == HTML.Tag.A) links.add((String)a.getAttribute(HTML.Attribute.HREF));
+            }
+        }, true);
+        if (!links.equals(List.of("?a=1&Nu=2", "?a=1&Nu=2", "?a=1\u039d=2")))
+            throw new AssertionError("Reference preceding equals sign " + links);
+    }
+
+    // JDK-6524228
+    static void preloadedStyledContent() throws Exception {
+        GapContent content = new GapContent();
+        content.insertString(0, "ABC");
+        DefaultStyledDocument doc = new DefaultStyledDocument(content, new StyleContext());
+        if (doc.getLength() != 3 || doc.getDefaultRootElement().getEndOffset() != 4
+                || doc.getBidiRootElement().getEndOffset() != 4 || doc.getCharacterElement(2).getEndOffset() != 4)
+            throw new AssertionError("Initial content outside element bounds");
+        JTextPane expected = new JTextPane();
+        expected.setText("ABC");
+        if (new JTextPane(doc).getPreferredSize().width != expected.getPreferredSize().width)
+            throw new AssertionError("Preloaded content width");
+    }
+
+    // JDK-4950344
+    static void framesetWithoutImpliedBody() throws Exception {
+        for (boolean fallback : new boolean[]{false, true}) {
+            var tags = new ArrayList<HTML.Tag>();
+            var parser = new javax.swing.text.html.parser.ParserDelegator();
+            String source = "<html><head></head><frameset rows='50%,50%'><frame src='about:blank'>"
+                    + "<frame src='about:blank'></frameset>" + (fallback ? "<body>Hello</body>" : "") + "</html>";
+            parser.parse(new StringReader(source), new javax.swing.text.html.HTMLEditorKit.ParserCallback() {
+                public void handleStartTag(HTML.Tag t, MutableAttributeSet a, int pos) {
+                    if (t == HTML.Tag.BODY && a.isDefined(IMPLIED)) throw new AssertionError("Implied body");
+                    tags.add(t);
+                }
+                public void handleSimpleTag(HTML.Tag t, MutableAttributeSet a, int pos) {
+                    if (t == HTML.Tag.FRAME) tags.add(t);
+                }
+            }, true);
+            var expected = new ArrayList<>(List.of(HTML.Tag.HTML, HTML.Tag.HEAD, HTML.Tag.FRAMESET,
+                    HTML.Tag.FRAME, HTML.Tag.FRAME));
+            if (fallback) expected.add(HTML.Tag.BODY);
+            if (!tags.equals(expected)) throw new AssertionError("Frameset tags " + tags);
+        }
+    }
+
+    // JDK-4484778
+    static void htmlObjectParameters() throws Exception {
+        var kit = new javax.swing.text.html.HTMLEditorKit();
+        String source = "<html><body>An object<object classid='javax.swing.JLabel'>"
+                + "<param name='text' value='MyText'><param name='name' value='A&amp;B'></object></body></html>";
+        for (int round = 0; round < 2; round++) {
+            var doc = (HTMLDocument)kit.createDefaultDocument();
+            kit.read(new StringReader(source), doc, 0);
+            var out = new java.io.StringWriter();
+            kit.write(out, doc, 0, doc.getLength());
+            source = out.toString().replaceAll("\\s+", " ");
+            int start = source.indexOf("<object");
+            int param = source.indexOf("<param", start);
+            int second = source.indexOf("<param", param + 1);
+            int end = source.indexOf("</object>", second);
+            if (start < 0 || param < 0 || second < 0 || end < 0
+                    || source.substring(start, param).contains("MyText")
+                    || !source.substring(param, second).contains("MyText")
+                    || !source.substring(second, end).contains("A&amp;B"))
+                throw new AssertionError("Object parameters " + source);
+        }
+    }
+
+    // JDK-8329849
+    static void reflowHeight() throws Exception {
+        JEditorPane p = new JEditorPane("text/html", "<div>prefix <strong style='font-size:30px'>bigtext1</strong> "
+                + "<strong style='font-size:30px'>bigtext2</strong> suffix</div><p>Footer text</p>");
+        p.setEditable(false);
+        p.setCaret(null);
+        String text = p.getDocument().getText(0, p.getDocument().getLength());
+        boolean wrapped = false;
+        for (int width = 650; width >= 175; width -= 3) {
+            p.setSize(width, 300);
+            var g = new BufferedImage(width, 300, 2).createGraphics();
+            g.setClip(0, 0, width, 300);
+            p.paint(g);
+            g.dispose();
+            var first = p.modelToView2D(text.indexOf("bigtext1"));
+            var second = p.modelToView2D(text.indexOf("bigtext2"));
+            if (second.getY() > first.getY()) {
+                wrapped = true;
+                if (p.modelToView2D(text.indexOf("Footer")).getY() < second.getMaxY())
+                    throw new AssertionError("overlap after reflow " + width);
+            }
+        }
+        if (!wrapped) throw new AssertionError("no wrap");
+    }
+
+    static void invokeHtmlAction(JTextPane pane, String key) {
+        pane.getActionMap().get(key).actionPerformed(
+                new java.awt.event.ActionEvent(pane, java.awt.event.ActionEvent.ACTION_PERFORMED, key));
+    }
+
+    // JDK-8288825
+    static void wrappedHtmlBackspace() throws Exception {
+        String[] pages = {"<div style='width:70px'>abcd efgh ijkl mnop qrst</div><p>ABC</p>",
+                "<p>abcd efgh ijkl mnop qrst</p><span>ABC</span>",
+                "<div>abcd efgh ijkl mnop qrst</div><p align='left' style='margin-top:0'>ABCD</p>"};
+        for (int index = 0; index < pages.length; index++) {
+            JTextPane pane = htmlFixture(pages[index]);
+            pane.setSize(index == 0 ? 500 : 85, 300);
+            pane.setCaretPosition(pane.getDocument().getLength());
+            paintHtmlFixture(pane);
+            for (int i = 0; i < 10; i++) {
+                int expected = pane.getCaretPosition() - 1;
+                invokeHtmlAction(pane, DefaultEditorKit.deletePrevCharAction);
+                paintHtmlFixture(pane);
+                if (pane.getDocument().getLength() != expected || pane.getCaretPosition() != expected
+                        || pane.modelToView2D(expected) == null)
+                    throw new AssertionError("Wrapped HTML after deletion " + index + "/" + i);
+            }
+        }
+    }
+
+    // JDK-6721081
+    static void pasteTrailingBreaks() throws Exception {
+        JEditorPane out = new JEditorPane(), in = new JEditorPane();
+        out.setContentType("text/html");
+        in.setContentType("text/html");
+        Clipboard clip = new Clipboard("HTML lines");
+        String[] words = {"Alpha", "Bravo", "Charlie", "Delta"};
+        for (String word : words) {
+            in.setText("<b>" + word + "</b> sent: <font size='2' color='black'>Hello!</font><br>");
+            in.select(1, in.getDocument().getLength());
+            in.getTransferHandler().exportToClipboard(in, clip, TransferHandler.MOVE);
+            if (!out.getTransferHandler().importData(out, clip.getContents(null)))
+                throw new AssertionError("Failed HTML import");
+            out.setCaretPosition(out.getDocument().getLength());
+        }
+        out.setSize(480, 300);
+        paintHtmlFixture(out);
+        double prev = -1, spacing = 0;
+        for (String word : words) {
+            double y = out.modelToView2D(htmlOffset(out, word)).getY();
+            if (prev >= 0) {
+                if (y <= prev || spacing > 0 && Math.abs(y - prev - spacing) > 1)
+                    throw new AssertionError("Inconsistent spacing at " + word + " " + spacing + "/" + (y-prev));
+                spacing = y - prev;
+            }
+            prev = y;
+        }
+    }
+
+    // JDK-6623965
+    static void impliedParagraphBreak() throws Exception {
+        JTextPane pane = htmlFixture("any text without paragraph <ul><li>any text inside a list</ul>");
+        int pos = htmlOffset(pane, "paragraph") + "paragraph".length();
+        pane.setCaretPosition(pos);
+        invokeHtmlAction(pane, DefaultEditorKit.insertBreakAction);
+        Document doc = pane.getDocument();
+        String expected = doc.getText(0, doc.getLength());
+        Document saved = htmlFixture(pane.getText()).getDocument();
+        if (!expected.contains("paragraph\n\n") || !expected.equals(saved.getText(0, saved.getLength())))
+            throw new AssertionError("Lost implied paragraph break " + pane.getText());
+    }
+
+    // JDK-5096555
+    static void paragraphInPre() throws Exception {
+        JTextPane pane = htmlFixture("111<pre>AAA<br>BBB<p>CCC</p>DDD<br>EEE</pre>222");
+        pane.setForeground(java.awt.Color.BLACK);
+        pane.setBackground(java.awt.Color.WHITE);
+        BufferedImage im = paintHtmlFixture(pane);
+        int prev = -1;
+        for (String word : new String[]{"111","AAA","BBB","CCC","DDD","EEE","222"}) {
+            int i = htmlOffset(pane, word);
+            Rectangle b = pane.modelToView2D(i).createUnion(pane.modelToView2D(i+2)).getBounds();
+            boolean ink = false;
+            for (int y = b.y; y < b.y+b.height; y++)
+                for (int x = b.x; x < b.x+b.width; x++)
+                    if ((im.getRGB(x,y) & 255) < 128) ink = true;
+            if (!ink || b.y <= prev) throw new AssertionError("PRE word " + word + " " + b);
+            prev = b.y;
+        }
+    }
+
+    // JDK-6296811
+    static void htmlBackgroundHints() {
+        String[] attrs = {"bgcolor='#00ff00'", "bgcolor='#00ff00' class='nav'",
+                          "style='background-color:#ff0000' bgcolor='#00ff00' class='nav'"};
+        int[] expected = {0x00ff00, 0x00008b, 0xff0000};
+        for (int i = 0; i < attrs.length; i++) {
+            JTextPane pane = htmlFixture("<html><head><style>.nav {background-color:#00008b;}</style></head>"
+                    + "<body><table><tr><td " + attrs[i] + ">Tree</td></tr></table></body></html>");
+            pane.setEditable(false);
+            pane.setSize(260,100);
+            BufferedImage im = paintHtmlFixture(pane);
+            int count = 0;
+            for (int y = 0; y < im.getHeight(); y++) for (int x = 0; x < im.getWidth(); x++)
+                if ((im.getRGB(x, y) & 0xffffff) == expected[i]) count++;
+            if (count < 10) throw new AssertionError("Background precedence " + attrs[i]);
+        }
+    }
+
+    // JDK-6259279
+    static void htmlObjectSpaces() throws Exception {
+        for (String param : new String[]{"", "<param name='text' value='Go'>"}) {
+            JTextPane pane = htmlFixture("Left   <object classid='javax.swing.JLabel'>" + param + "</object>   Right");
+            HTMLDocument doc = (HTMLDocument)pane.getDocument();
+            Element obj = doc.getCharacterElement(htmlOffset(pane, "Left") + 5);
+            if (obj.getAttributes().getAttribute(StyleConstants.NameAttribute) != HTML.Tag.OBJECT
+                    || obj.getEndOffset() + 1 != htmlOffset(pane, "Right")
+                    || !" ".equals(doc.getText(obj.getEndOffset(), 1)))
+                throw new AssertionError("Missing whitespace past OBJECT " + param);
+        }
+    }
+
+    // JDK-4788058
+    static void moveStyledIcon() throws Exception {
+        JTextPane pane = new JTextPane();
+        var icon = new ImageIcon(new BufferedImage(12, 12, BufferedImage.TYPE_INT_ARGB));
+        pane.insertIcon(icon);
+        pane.replaceSelection("Move");
+        pane.select(0, 1);
+        Clipboard board = new Clipboard("icon");
+        TransferHandler handler = pane.getTransferHandler();
+        handler.exportToClipboard(pane, board, TransferHandler.MOVE);
+        var data = board.getContents(null);
+        if (!" ".equals(data.getTransferData(DataFlavor.stringFlavor)))
+            throw new AssertionError("Plain-text icon fallback changed");
+        pane.setCaretPosition(pane.getDocument().getLength());
+        if (!handler.importData(pane, data) || !"Move ".equals(pane.getText()) ||
+                StyleConstants.getIcon(pane.getStyledDocument().getCharacterElement(4).getAttributes()) != icon)
+            throw new AssertionError("Lost icon on local transfer");
+    }
+
+    // JDK-4817463
+    static void adjacentEmbeddedComponents() throws Exception {
+        JTextPane pane = new JTextPane();
+        pane.setSize(400, 120);
+        var doc = pane.getStyledDocument();
+        var labels = new JLabel[]{new JLabel("first"), new JLabel("second")};
+        var g = new BufferedImage(400, 120, BufferedImage.TYPE_INT_RGB).createGraphics();
+        try {
+            pane.paint(g);
+            doc.insertString(0, "abcde", null);
+            for (int i = 0; i < 2; i++) {
+                int pos = doc.getLength();
+                doc.insertString(pos, i == 0 ? "f" : "g", null);
+                var attrs = new SimpleAttributeSet();
+                StyleConstants.setComponent(attrs, labels[i]);
+                doc.setCharacterAttributes(pos, 1, attrs, true);
+                pane.doLayout();
+                pane.paint(g);
+            }
+            for (JLabel label : labels) {
+                if (!SwingUtilities.isDescendingFrom(label, pane) || label.getWidth() <= 0)
+                    throw new AssertionError("Missing adjacent component " + label.getText());
+            }
+        } finally {
+            g.dispose();
+        }
+    }
+
+    // JDK-6491856 and JDK-6223727
+    static void firstWrappedSize() throws Exception {
+        for (int columns : new int[]{0, 10}) {
+            JTextArea area = new JTextArea();
+            area.setLineWrap(true);
+            area.setWrapStyleWord(true);
+            area.setEditable(columns == 0);
+            area.setColumns(columns);
+            area.setText(columns == 0
+                    ? "Some Very Long Text that may require some wrapping to be done over more than one line"
+                    : "The quick brown fox jumps over the lazy dog");
+            var parent = new JPanel(new java.awt.BorderLayout());
+            parent.add(area);
+            var first = parent.getPreferredSize();
+            parent.setSize(first);
+            parent.doLayout();
+            var bottom = area.modelToView2D(area.getDocument().getLength()).getMaxY();
+            if (bottom > area.getHeight() || !first.equals(parent.getPreferredSize()))
+                throw new AssertionError("Initial wrapped size " + first + ", text ends at " + bottom);
+        }
+    }
+
+    // JDK-5007686
+    static void plainEditorFontSize() {
+        JEditorPane pane = new JEditorPane("text/plain", "Text width after size change");
+        var original = pane.getFont();
+        int initial = -1, previous = -1;
+        for (int value : new int[]{18, 0, 6, 12, 18}) {
+            pane.setFont(original.deriveFont((float)value));
+            var size = pane.getPreferredSize();
+            if (initial < 0) initial = size.width;
+            else if (value > 0 && size.width <= previous)
+                throw new AssertionError("Width did not grow at " + value + ": " + size);
+            previous = size.width;
+            pane.setSize(size);
+            pane.doLayout();
+        }
+        if (previous != initial) throw new AssertionError("Font restored with stale width");
+    }
+
+    // JDK-6384834
+    static void htmlLinkHighlights() throws Exception {
+        var p = new JTextPane();
+        p.setContentType("text/html");
+        p.setEditable(false);
+        p.setText("<a href='a'>One</a> text <a href='b'>Two</a> <a href='c'>Three</a>");
+        p.setCaretPosition(0);
+        p.setSize(400, 180);
+        var h = p.getHighlighter();
+        var user = h.addHighlight(1, 2, DefaultHighlighter.DefaultPainter);
+        for (String key : new String[]{"next-link-action", "next-link-action", "previous-link-action"}) {
+            p.getActionMap().get(key).actionPerformed(new java.awt.event.ActionEvent(p, 1, key));
+            if (h.getHighlights().length != 2) throw new AssertionError("Link focus highlight count");
+        }
+        var kit = p.getEditorKit();
+        var next = kit.createDefaultDocument();
+        kit.read(new StringReader("<html><body><a href='d'>Next</a></body></html>"), next, 0);
+        p.setDocument(next);
+        if (h.getHighlights().length != 1 || h.getHighlights()[0] != user)
+            throw new AssertionError("Only the navigation highlight should be removed");
+        p.setCaretPosition(0);
+        p.getActionMap().get("next-link-action").actionPerformed(new java.awt.event.ActionEvent(p, 1, ""));
+        if (h.getHighlights().length != 2) throw new AssertionError("New document link not highlighted");
+    }
+
+    // JDK-5036141
+    static void caretAfterInterruptedDrag() {
+        JTextArea area = new JTextArea("one two");
+        area.setSize(120, 50);
+        int[] count = {0};
+        area.addCaretListener(e -> count[0]++);
+        for (var l : area.getMouseListeners()) {
+            if (l instanceof javax.swing.event.CaretEvent)
+                l.mousePressed(new MouseEvent(area, MouseEvent.MOUSE_PRESSED, 0, 0, 0, 0, 1, false, 1));
+        }
+        area.setCaretPosition(1);
+        if (count[0] != 0) throw new AssertionError("Premature drag notification");
+        for (var l : area.getFocusListeners())
+            l.focusLost(new java.awt.event.FocusEvent(area, java.awt.event.FocusEvent.FOCUS_LOST));
+        int before = count[0];
+        area.setCaretPosition(4);
+        if (count[0] != before + 1) throw new AssertionError("Caret notifications still suppressed");
+    }
+
+    static void editorEdges() throws Exception {
+        // JDK-6307514
+        JTextField field = new JTextField("Test\ud840\udc00");
+        JPanel panel = new JPanel(new java.awt.BorderLayout());
+        panel.add(field, java.awt.BorderLayout.NORTH);
+        panel.setSize(300, 200);
+        panel.doLayout();
+        if (field.getHeight() < field.getFontMetrics(field.getFont()).getHeight())
+            throw new AssertionError("Empty complex-text field");
+        // JDK-6355566
+        JTextArea area = new JTextArea("Hello world\u3400");
+        area.setLocale(java.util.Locale.US);
+        if (Utilities.getWordStart(area, 11) != 11 || Utilities.getWordEnd(area, 7) != 11)
+            throw new AssertionError("Extension A word boundary");
+        // JDK-8239907
+        JEditorPane message = new JEditorPane("text/html", "<body bgcolor='#112233'>Message</body>");
+        message.setEditable(false);
+        message.setBorder(BorderFactory.createEmptyBorder());
+        message.setSize(160, 40);
+        if (paintHtmlFixture(message).getRGB(159, 8) != 0xff112233)
+            throw new AssertionError("Read-only HTML background edge");
+    }
+
+    // JDK-6734172
+    static void editableComboHeight() {
+        var combo = new JComboBox<>(new String[]{"first", "second"});
+        var field = new JTextField();
+        field.setPreferredSize(new java.awt.Dimension(110, 45));
+        combo.setEditor(new javax.swing.plaf.basic.BasicComboBoxEditor() {
+            { editor = field; }
+        });
+        int closed = combo.getPreferredSize().height;
+        combo.setEditable(true);
+        int editing = combo.getPreferredSize().height;
+        combo.addItem("third");
+        if (editing < 45 || combo.getPreferredSize().height != editing)
+            throw new AssertionError("editable combo height " + editing + " -> " + combo.getPreferredSize());
+        combo.setEditable(false);
+        if (combo.getPreferredSize().height != closed)
+            throw new AssertionError("retained editor height");
+    }
+
+    // JDK-6727838
+    static void formattedTableHeight() {
+        JTable table = new JTable(new Object[][]{{"Wgjpq"}}, new Object[]{"Text"});
+        JFormattedTextField field = new JFormattedTextField();
+        var normal = field.getInsets();
+        int height = field.getFontMetrics(field.getFont()).getHeight();
+        table.setRowHeight(height + table.getRowMargin() + 1);
+        table.getColumnModel().getColumn(0).setCellEditor(new DefaultCellEditor(field));
+        table.setSize(240, 90);
+        table.doLayout();
+        if (!table.editCellAt(0, 0)) throw new AssertionError("missing formatted editor");
+        var padding = field.getInsets();
+        if (field.getHeight() - padding.top - padding.bottom < height)
+            throw new AssertionError("cropped formatted editor " + padding);
+        table.removeEditor();
+        if (!normal.equals(field.getInsets())) throw new AssertionError("changed standalone padding");
+    }
+
+    static void moreSwingSizes() throws Exception {
+        LookAndFeel original = UIManager.getLookAndFeel();
+        try {
+            UIManager.setLookAndFeel(new javax.swing.plaf.metal.MetalLookAndFeel());
+            editableComboHeight();
+            allocatedTabRuns();
+            accessibleLabelColors();
+            // JDK-6739759
+            var switched = new JToolBar();
+            switched.add(new JButton("Test"));
+            UIManager.setLookAndFeel(new javax.swing.plaf.nimbus.NimbusLookAndFeel());
+            SwingUtilities.updateComponentTreeUI(switched);
+            var fresh = new JToolBar();
+            fresh.add(new JButton("Test"));
+            if (!fresh.getPreferredSize().equals(switched.getPreferredSize()))
+                throw new AssertionError("toolbar size after UI switch " + switched.getPreferredSize()
+                        + " vs " + fresh.getPreferredSize());
+            editableComboHeight();
+            formattedTableHeight();
+            toolbarHandleInsets();
+            checkboxIconFocus();
+            scrollTabArea();
+            synthTableForeground();
+        } finally {
+            UIManager.setLookAndFeel(original);
+        }
+    }
+
+    // JDK-6817004, JDK-6681947
+    static void allocatedTabRuns() {
+        for (int edge : new int[]{JTabbedPane.TOP, JTabbedPane.LEFT}) {
+            JTabbedPane tabs = new JTabbedPane(edge);
+            tabs.setSize(900, 500);
+            int extent = 0;
+            for (int count = 1; count <= 6; count++) {
+                JPanel page = new JPanel();
+                page.setPreferredSize(new java.awt.Dimension(50, 30));
+                tabs.addTab("Tab " + count, page);
+                tabs.doLayout();
+                var size = tabs.getPreferredSize();
+                int value = edge == JTabbedPane.TOP ? size.height : size.width;
+                if (count == 1) extent = value;
+                if (tabs.getTabRunCount() != 1 || value != extent)
+                    throw new AssertionError("single tab run extent " + extent + " -> " + value);
+            }
+            tabs.setSize(100, 70);
+            tabs.doLayout();
+            var size = tabs.getPreferredSize();
+            if ((edge == JTabbedPane.TOP ? size.height : size.width) <= extent)
+                throw new AssertionError("wrapped tabs need more space");
+        }
+    }
+
+    // JDK-6741939
+    static void toolbarHandleInsets() {
+        var bar = new JToolBar();
+        bar.setLayout(new BoxLayout(bar, BoxLayout.LINE_AXIS));
+        var button = bar.add(new JButton("first"));
+        int width = UIManager.getIcon("ToolBar.handleIcon").getIconWidth();
+        for (var direction : new java.awt.ComponentOrientation[]{
+                java.awt.ComponentOrientation.LEFT_TO_RIGHT, java.awt.ComponentOrientation.RIGHT_TO_LEFT}) {
+            bar.applyComponentOrientation(direction);
+            bar.setSize(bar.getPreferredSize());
+            bar.doLayout();
+            int gap = direction.isLeftToRight() ? button.getX()
+                    : bar.getWidth() - button.getX() - button.getWidth();
+            if (gap < width) throw new AssertionError("button overlaps handle " + gap);
+        }
+    }
+
+    // JDK-4164177
+    static void accessibleLabelColors() {
+        var label = new JLabel("Color");
+        label.setForeground(java.awt.Color.BLACK);
+        label.setBackground(java.awt.Color.WHITE);
+        List<Object> changes = new ArrayList<>();
+        label.getAccessibleContext().addPropertyChangeListener(e -> {
+            if (AccessibleContext.ACCESSIBLE_VISIBLE_DATA_PROPERTY.equals(e.getPropertyName()))
+                changes.add(e.getNewValue());
+        });
+        label.setForeground(java.awt.Color.RED);
+        label.setBackground(java.awt.Color.GREEN);
+        label.setBackground(java.awt.Color.GREEN);
+        if (!changes.equals(List.of(java.awt.Color.RED, java.awt.Color.GREEN)))
+            throw new AssertionError("color changes " + changes);
+    }
+
+    // JDK-8281581
+    static void checkboxIconFocus() {
+        class Box extends JCheckBox {
+            boolean focused;
+            public boolean isFocusOwner() { return focused; }
+            public boolean hasFocus() { return focused; }
+            int[] pixels(boolean focus) {
+                focused = focus;
+                var image = new BufferedImage(100, 40, BufferedImage.TYPE_INT_ARGB);
+                var g = image.createGraphics();
+                try {
+                    paint(g);
+                    return image.getRGB(0, 0, 100, 40, null, 0, 100);
+                } finally {
+                    g.dispose();
+                }
+            }
+        }
+        Box box = new Box();
+        box.setIcon(new ImageIcon(new BufferedImage(16, 16, BufferedImage.TYPE_INT_RGB)));
+        box.setSize(100, 40);
+        box.setFocusPainted(true);
+        if (java.util.Arrays.equals(box.pixels(true), box.pixels(false)))
+            throw new AssertionError("no focus feedback for a custom checkbox");
+        box.setFocusPainted(false);
+        if (!java.util.Arrays.equals(box.pixels(true), box.pixels(false)))
+            throw new AssertionError("ignored focusPainted");
+    }
+
+    // JDK-6778814
+    static void scrollTabArea() throws Exception {
+        var laf = new javax.swing.plaf.synth.SynthLookAndFeel();
+        UIManager.setLookAndFeel(laf);
+        var saved = javax.swing.plaf.synth.SynthLookAndFeel.getStyleFactory();
+        class Painter extends javax.swing.plaf.synth.SynthPainter {
+            int height;
+            public void paintTabbedPaneTabAreaBackground(javax.swing.plaf.synth.SynthContext context,
+                    java.awt.Graphics g, int x, int y, int w, int h, int orientation) {
+                height = h;
+            }
+        }
+        Painter painter = new Painter();
+        var style = new javax.swing.plaf.synth.SynthStyle() {
+            protected java.awt.Color getColorForState(javax.swing.plaf.synth.SynthContext c,
+                    javax.swing.plaf.synth.ColorType type) { return java.awt.Color.BLACK; }
+            protected java.awt.Font getFontForState(javax.swing.plaf.synth.SynthContext c) {
+                return new java.awt.Font("Dialog", 0, 14);
+            }
+            public javax.swing.plaf.synth.SynthPainter getPainter(javax.swing.plaf.synth.SynthContext c) {
+                return painter;
+            }
+        };
+        try {
+            javax.swing.plaf.synth.SynthLookAndFeel.setStyleFactory(new javax.swing.plaf.synth.SynthStyleFactory() {
+                public javax.swing.plaf.synth.SynthStyle getStyle(JComponent c,
+                        javax.swing.plaf.synth.Region region) { return style; }
+            });
+            JTabbedPane tabs = new JTabbedPane(JTabbedPane.TOP, JTabbedPane.SCROLL_TAB_LAYOUT);
+            tabs.addTab("Title", new JLabel("test"));
+            tabs.setSize(360, 180);
+            tabs.doLayout();
+            for (var child : tabs.getComponents()) child.doLayout();
+            var g = new BufferedImage(360, 180, BufferedImage.TYPE_INT_RGB).createGraphics();
+            try {
+                g.setClip(0, 0, 360, 180);
+                tabs.paint(g);
+            } finally { g.dispose(); }
+            if (painter.height <= 0 || painter.height != tabs.getComponentAt(0).getY())
+                throw new AssertionError("tab area height " + painter.height);
+        } finally {
+            javax.swing.plaf.synth.SynthLookAndFeel.setStyleFactory(saved);
+        }
+    }
+
+    // JDK-6259078
+    static void synthTableForeground() throws Exception {
+        var laf = new javax.swing.plaf.synth.SynthLookAndFeel();
+        String xml = """
+            <synth>
+              <style id="all"><font name="Dialog" size="15"/><state>
+                <color value="WHITE" type="BACKGROUND"/>
+                <color value="BLACK" type="FOREGROUND"/>
+                <color value="YELLOW" type="TEXT_FOREGROUND"/>
+              </state></style>
+              <bind style="all" type="REGION" key=".*"/>
+              <style id="tab"><state>
+                <color value="CYAN" type="FOREGROUND"/>
+              </state></style>
+              <bind style="tab" type="REGION" key="Table"/>
+            </synth>
+            """;
+        laf.load(new java.io.ByteArrayInputStream(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                OptionalSwingRegressions.class);
+        UIManager.setLookAndFeel(laf);
+        JTable table = new JTable(new Object[][]{{"Apple"}}, new String[]{"Fruit"});
+        table.setRowHeight(30);
+        table.setShowGrid(false);
+        table.setSize(180, 30);
+        table.doLayout();
+        var img = new BufferedImage(180, 30, BufferedImage.TYPE_INT_RGB);
+        var g = img.createGraphics();
+        try {
+            g.setClip(0, 0, 180, 30);
+            table.paint(g);
+        } finally { g.dispose(); }
+        for (int y = 2; y < 28; y++) for (int x = 2; x < 175; x++)
+            if (img.getRGB(x, y) == java.awt.Color.CYAN.getRGB()) return;
+        throw new AssertionError("lost table foreground");
+    }
+
+    // JDK-7065220
+    static void localeIndependentHtmlNames() throws Exception {
+        java.util.Locale old = java.util.Locale.getDefault();
+        java.util.Locale oldFormat = java.util.Locale.getDefault(java.util.Locale.Category.FORMAT);
+        java.util.Locale oldDisplay = java.util.Locale.getDefault(java.util.Locale.Category.DISPLAY);
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("tr-TR"));
+            StringBuilder text = new StringBuilder();
+            new javax.swing.text.html.parser.ParserDelegator().parse(
+                    new StringReader("<html><body>&IACUTE;&iacute;&Iacute;</body></html>"),
+                    new javax.swing.text.html.HTMLEditorKit.ParserCallback() {
+                        public void handleText(char[] data, int pos) { text.append(data); }
+                    }, true);
+            if (!"\u00ed\u00ed\u00cd".equals(text.toString()))
+                throw new AssertionError("HTML entity case " + text);
+            if (!"index".equals(javax.swing.text.html.parser.DTD.getDTD("INDEX").name))
+                throw new AssertionError("Locale-dependent DTD name");
+        } finally {
+            java.util.Locale.setDefault(old);
+            java.util.Locale.setDefault(java.util.Locale.Category.FORMAT, oldFormat);
+            java.util.Locale.setDefault(java.util.Locale.Category.DISPLAY, oldDisplay);
+        }
+    }
+
+    // JDK-6331724
+    static void headingAfterAnchor() throws Exception {
+        for (String heading : new String[]{"h1","h3","h6"}) {
+            int[] x = new int[3];
+            String[] separators = {"\n<a name='anchor'>\n", "</p>\n<a name='anchor'>\n", "\n"};
+            for (int i = 0; i < separators.length; i++) {
+                var pane = htmlFixture("<html><body><p>Besides regular commands, Tree view supports Drag&amp;Drop - "
+                        + "you may change the task's owner by dragging it over another task. " + separators[i]
+                        + " <" + heading + ">Heading</" + heading + "></body></html>");
+                pane.setSize(500,500);
+                paintHtmlFixture(pane);
+                x[i] = pane.modelToView2D(htmlOffset(pane, "Heading")).getBounds().x;
+                if (i == 0 && !pane.getText().contains("name=\"anchor\""))
+                    throw new AssertionError("Named anchor lost " + pane.getText());
+            }
+            if (x[0] != x[1] || x[0] != x[2])
+                throw new AssertionError("Heading position " + heading + " " + java.util.Arrays.toString(x));
+        }
+    }
+
+    // Preserve preformatted tab positions when sizing RTL and LTR rows.
+    static void preformattedSpanTabs() {
+        int reference = -1;
+        for (String line : new String[]{" \t\t\t\t\tt", " \t\t\t\t<span bgcolor='#aaccff'>\tt</span>",
+                                        " \t\t\t\t\t<span bgcolor='#aaccff'>t</span>"}) {
+            JLabel label = new JLabel("<html><pre>" + line + "</pre></html>");
+            label.setFont(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, 16));
+            label.setForeground(java.awt.Color.BLACK);
+            label.setSize(800, 90);
+            var image = new BufferedImage(800, 90, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = image.createGraphics();
+            try {
+                g.setColor(java.awt.Color.WHITE);
+                g.fillRect(0, 0, 800, 90);
+                g.setClip(0, 0, 800, 90);
+                label.paint(g);
+            } finally {
+                g.dispose();
+            }
+            int first = 800;
+            for (int y = 0; y < 90; y++) for (int x = 0; x < first; x++)
+                if ((image.getRGB(x,y) & 0xffffff) < 0x404040) first = x;
+            if (first == 800 || reference >= 0 && first != reference)
+                throw new AssertionError("PRE tab stop " + first + " vs " + reference);
+            reference = first;
+        }
+    }
+
+    // JDK-6776500, JDK-6260936
+    static void referencedStyleAndCheckbox() throws Exception {
+        var laf = new javax.swing.plaf.synth.SynthLookAndFeel();
+        String xml = """
+            <synth>
+              <style id="all">
+                <font name="Dialog" size="12"/>
+                <object id="red" class="java.awt.Color"><int>255</int><int>0</int><int>0</int></object>
+                <object id="blue" class="java.awt.Color"><int>0</int><int>0</int><int>255</int></object>
+                <state>
+                  <color value="GRAY" type="BACKGROUND"/>
+                  <color value="BLACK" type="FOREGROUND"/>
+                </state>
+              </style>
+              <bind style="all" type="region" key=".*"/>
+              <style id="field"><state value="ENABLED"><color type="TEXT_FOREGROUND" idref="red"/></state></style>
+              <bind style="field" type="region" key="TextField"/>
+              <style id="named"><state value="ENABLED"><color type="TEXT_FOREGROUND" idref="blue"/></state></style>
+              <bind style="named" type="name" key="specific"/>
+              <style id="table">
+                <state><color value="WHITE" type="BACKGROUND TEXT_BACKGROUND"/></state>
+                <state value="SELECTED"><color value="YELLOW" type="BACKGROUND TEXT_BACKGROUND"/></state>
+              </style>
+              <bind style="table" type="REGION" key="Table"/>
+              <style id="checkbox"><opaque value="true"/></style>
+              <bind style="checkbox" type="REGION" key="CheckBox"/>
+            </synth>
+            """;
+        laf.load(new java.io.ByteArrayInputStream(xml.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                OptionalSwingRegressions.class);
+        UIManager.setLookAndFeel(laf);
+        var field = new JTextField("ABC");
+        if (!java.awt.Color.RED.equals(field.getForeground())) throw new AssertionError("missing region color");
+        field.setName("specific");
+        if (!java.awt.Color.BLUE.equals(field.getForeground())) throw new AssertionError("ignored named color");
+        field.setForeground(java.awt.Color.GREEN);
+        field.setName("other");
+        if (!java.awt.Color.GREEN.equals(field.getForeground())) throw new AssertionError("lost user color");
+
+        JTable table = new JTable(new DefaultTableModel(new Object[][]{{true}, {false}}, new String[]{"Flag"}) {
+            public Class<?> getColumnClass(int col) { return Boolean.class; }
+        });
+        var renderer = table.getCellRenderer(0, 0);
+        for (boolean selected : new boolean[]{false, true}) {
+            int expected = (selected ? table.getSelectionBackground() : table.getBackground()).getRGB();
+            for (int row = 0; row < 2; row++) {
+                var box = (JCheckBox) renderer.getTableCellRendererComponent(table, table.getValueAt(row, 0),
+                        selected, false, row, 0);
+                box.setSize(100, 30);
+                var img = new BufferedImage(100, 30, BufferedImage.TYPE_INT_ARGB);
+                var g = img.createGraphics();
+                try { box.paint(g); } finally { g.dispose(); }
+                if (box.isSelected() != (row == 0) || img.getRGB(8, 15) != expected)
+                    throw new AssertionError("checkbox background " + selected + "/" + row);
+            }
+        }
+    }
+
+    // JDK-8298149
+    static void disabledNimbusColors() throws Exception {
+        LookAndFeel original = UIManager.getLookAndFeel();
+        String radio = "RadioButton[Disabled].textForeground";
+        String check = "CheckBox[Disabled].textForeground";
+        Object oldRadio = UIManager.put(radio, java.awt.Color.MAGENTA);
+        Object oldCheck = UIManager.put(check, java.awt.Color.MAGENTA);
+        try {
+            UIManager.setLookAndFeel(new javax.swing.plaf.nimbus.NimbusLookAndFeel());
+            for (var b : new AbstractButton[]{new JRadioButton("Test"), new JCheckBox("Test")}) {
+                b.setEnabled(false);
+                var context = ((javax.swing.plaf.synth.SynthUI)b.getUI()).getContext(b);
+                var color = context.getStyle().getColor(context, javax.swing.plaf.synth.ColorType.TEXT_FOREGROUND);
+                if (!java.awt.Color.MAGENTA.equals(color))
+                    throw new AssertionError("disabled " + b.getUIClassID() + " text " + color);
+            }
+        } finally {
+            UIManager.put(radio, oldRadio);
+            UIManager.put(check, oldCheck);
+            UIManager.setLookAndFeel(original);
+        }
+    }
+
+    static void extraLafChecks() throws Exception {
+        LookAndFeel original = UIManager.getLookAndFeel();
+        try {
+            referencedStyleAndCheckbox();
+        } finally {
+            UIManager.setLookAndFeel(original);
+        }
+        disabledNimbusColors();
+    }
+
+    // JDK-4675772
+    static void distinctUiLoaders() {
+        UIDefaults defaults = new UIDefaults();
+        String name = javax.swing.plaf.basic.BasicButtonUI.class.getName();
+        defaults.put("ButtonUI", name);
+        ClassLoader missing = new ClassLoader(null) {
+            @Override
+            public Class<?> loadClass(String requested) throws ClassNotFoundException {
+                if (requested.equals(name)) throw new ClassNotFoundException(name);
+                return super.loadClass(requested);
+            }
+        };
+        if (defaults.getUIClass("ButtonUI") == null ||
+                defaults.getUIClass("ButtonUI", missing) != null)
+            throw new AssertionError("UI cached across class loaders");
+    }
+
+    // JDK-6689945
+    static void fieldExtent() throws Exception {
+        var mask = new javax.swing.text.MaskFormatter("##:##:##:##");
+        mask.setPlaceholderCharacter('0');
+        var field = new JFormattedTextField(mask);
+        field.setText("00:00:00:00");
+        field.setSize(field.getPreferredSize());
+        paintHtmlFixture(field);
+        var range = field.getHorizontalVisibility();
+        if (range.getExtent() != range.getMaximum() - range.getMinimum())
+            throw new AssertionError("Unexpected scrolling at preferred width");
+        field.setSize(field.getWidth() - 8, field.getHeight());
+        paintHtmlFixture(field);
+        if (range.getExtent() >= range.getMaximum())
+            throw new AssertionError("Cannot scroll narrow field");
+    }
+
+    // JDK-4848179
+    static void emptyBranch() throws Exception {
+        PlainDocument doc = new PlainDocument();
+        doc.insertString(0, "line", null);
+        Element root = doc.getDefaultRootElement();
+        BoxView box = new BoxView(root, View.Y_AXIS);
+        Element[] children = {root.getElement(0)};
+        var event = doc.new DefaultDocumentEvent(0, 4, javax.swing.event.DocumentEvent.EventType.INSERT);
+        event.addEdit(new AbstractDocument.ElementEdit(root, 0, new Element[0], children));
+        event.end();
+        box.insertUpdate(event, null, PlainView::new);
+        if (box.getViewCount() != 1) throw new AssertionError("Missing first child");
+    }
+
+    // JDK-8319880
+    static void stopDragTimer() throws Exception {
+        class Field extends JTextField {
+            public Point getLocationOnScreen() { return new Point(); }
+            public boolean isShowing() { return true; }
+            void drag() {
+                setAutoscrolls(true);
+                setSize(100, 20);
+                processMouseMotionEvent(new MouseEvent(this, MouseEvent.MOUSE_DRAGGED,
+                        0, MouseEvent.BUTTON1_DOWN_MASK, 150, 10, 0, false));
+            }
+            void loseFocus() {
+                processFocusEvent(new java.awt.event.FocusEvent(this, java.awt.event.FocusEvent.FOCUS_LOST, true));
+            }
+        }
+        Field field = new Field();
+        var running = Class.forName("javax.swing.Autoscroller").getDeclaredMethod("isRunning", JComponent.class);
+        running.setAccessible(true);
+        try {
+            field.drag();
+            if (!Boolean.TRUE.equals(running.invoke(null, field))) throw new AssertionError("Drag not started");
+            field.loseFocus();
+            if (Boolean.TRUE.equals(running.invoke(null, field))) throw new AssertionError("Drag after focus loss");
+        } finally {
+            field.setAutoscrolls(false);
+        }
+    }
+
+    // JDK-6927431
+    static void deleteCombiningMarks() {
+        for (String text : new String[]{"ba\u0308c", "\u0e02\u0e01\u0e34\u0e03", "a\ud83d\ude00b"}) {
+            for (boolean back : new boolean[]{false, true}) {
+                JTextArea area = new JTextArea(text);
+                area.setCaretPosition(back ? 3 : 1);
+                String key = back ? DefaultEditorKit.deletePrevCharAction : DefaultEditorKit.deleteNextCharAction;
+                area.getActionMap().get(key).actionPerformed(new java.awt.event.ActionEvent(area, 0, key));
+                if (!(text.substring(0, 1) + text.substring(3)).equals(area.getText()))
+                    throw new AssertionError(key + " " + area.getText());
+            }
+        }
+    }
+
+    // JDK-8327785
+    static void layerBorder() {
+        int[] count = {0};
+        JPanel child = new JPanel();
+        child.setOpaque(false);
+        child.setBorder(new javax.swing.border.EmptyBorder(1, 1, 1, 1) {
+            public void paintBorder(java.awt.Component c, java.awt.Graphics g,
+                                    int x, int y, int w, int h) {
+                count[0]++;
+            }
+        });
+        JLayer<JPanel> layer = new JLayer<>(child);
+        layer.setSize(100, 100);
+        layer.doLayout();
+        var g = new BufferedImage(100, 100, 2).createGraphics();
+        layer.paint(g);
+        g.dispose();
+        if (count[0] != 1) throw new AssertionError("border count " + count[0]);
+    }
+
+    // JDK-8391317
+    static void splitOrientation() {
+        for (boolean single : new boolean[]{false, true}) {
+            JPanel left = new JPanel(), right = single ? null : new JPanel();
+            JSplitPane pane = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, left, right);
+            int[] removals = {0};
+            pane.addContainerListener(new java.awt.event.ContainerAdapter() {
+                public void componentRemoved(java.awt.event.ContainerEvent e) { removals[0]++; }
+            });
+            pane.setComponentOrientation(java.awt.ComponentOrientation.LEFT_TO_RIGHT);
+            if (removals[0] != 0 || pane.getLeftComponent() != left || pane.getRightComponent() != right)
+                throw new AssertionError("initial direction " + removals[0]);
+            pane.setComponentOrientation(java.awt.ComponentOrientation.RIGHT_TO_LEFT);
+            if (pane.getLeftComponent() != right || pane.getRightComponent() != left)
+                throw new AssertionError("right to left");
+            pane.setComponentOrientation(java.awt.ComponentOrientation.LEFT_TO_RIGHT);
+            if (pane.getLeftComponent() != left || pane.getRightComponent() != right)
+                throw new AssertionError("left to right");
+        }
+    }
+
+    // JDK-6874158
+    static void tabBase() {
+        var icon = new ImageIcon(new BufferedImage(10, 48, 2));
+        JTabbedPane changed = new JTabbedPane(), original = new JTabbedPane();
+        original.addTab("Tab", icon, new JPanel());
+        changed.addTab("Tab", new JPanel());
+        changed.getBaseline(300, 200);
+        changed.setIconAt(0, icon);
+        if (changed.getBaseline(300, 200) != original.getBaseline(300, 200))
+            throw new AssertionError("old baseline");
+    }
+
+    // JDK-6560948, JDK-6415721
+    static void hangingIndent() throws Exception {
+        for (String text : new String[]{"ab", "A long line with a hanging indent"}) {
+            JTextPane pane = new JTextPane();
+            pane.setBorder(null);
+            pane.setOpaque(false);
+            pane.setFont(new java.awt.Font("Dialog", 0, 16));
+            pane.setForeground(new java.awt.Color(0, 0, 0, 100));
+            pane.setText(text);
+            var attrs = new SimpleAttributeSet();
+            StyleConstants.setFirstLineIndent(attrs, -50);
+            StyleConstants.setLeftIndent(attrs, 60);
+            pane.getStyledDocument().setParagraphAttributes(0, text.length(), attrs, false);
+            pane.setSize(400, 80);
+            for (int width : new int[] {400, 45}) {
+                var image = new BufferedImage(400, 80, BufferedImage.TYPE_INT_ARGB);
+                Graphics2D g = image.createGraphics();
+                g.setClip(0, 0, width, 80);
+                pane.paint(g);
+                g.dispose();
+                int max = 0;
+                for (int x = 0; x < 45; x++) for (int y = 0; y < 60; y++)
+                    max = Math.max(max, image.getRGB(x, y) >>> 24);
+                if (max == 0 || max > 100)
+                    throw new AssertionError("indent " + text + " clip " + width + " alpha " + max);
+            }
+        }
+    }
+
+    // JDK-8165128, JDK-6572822
+    static void sortAnchor(int operation) {
+        DefaultTableModel model = new DefaultTableModel(new Object[][]{{"a"},{"b"},{"c"},{"d"}},
+                new String[]{"value"});
+        JTable table = new JTable(model);
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(model);
+        sorter.setSortsOnUpdates(true);
+        table.setRowSorter(sorter);
+        if (operation == 0) sorter.toggleSortOrder(0);
+        table.setRowSelectionInterval(1, 2);
+        switch (operation) {
+            case 0 -> model.fireTableRowsUpdated(1, 1);
+            case 1 -> model.insertRow(0, new Object[]{"first"});
+            case 2 -> model.removeRow(0);
+            case 3 -> sorter.setRowFilter(RowFilter.regexFilter("[bc]"));
+        }
+        int anchor = switch (operation) {case 0 -> 1; case 1 -> 2; default -> 0;};
+        var selection = table.getSelectionModel();
+        if (!selection.isSelectedIndex(anchor) || !selection.isSelectedIndex(anchor + 1)
+                || selection.getAnchorSelectionIndex() != anchor || selection.getLeadSelectionIndex() != anchor + 1)
+            throw new AssertionError("sort anchor " + operation);
+    }
+
+    // JDK-6521138
+    static void replaceHeader() {
+        JTable table = new JTable(2, 2);
+        JScrollPane scroll = new JScrollPane(table);
+        scroll.setColumnHeaderView(table.getTableHeader());
+        var next = new javax.swing.table.JTableHeader(table.getColumnModel());
+        table.setTableHeader(next);
+        if (scroll.getColumnHeader().getView() != next) throw new AssertionError("old header");
+        table.setTableHeader(null);
+        if (scroll.getColumnHeader().getView() != null) throw new AssertionError("header not cleared");
+        JLabel custom = new JLabel("Custom");
+        scroll.setColumnHeaderView(custom);
+        table.setTableHeader(next);
+        if (scroll.getColumnHeader().getView() != custom) throw new AssertionError("custom header");
+    }
+
+    // JDK-6290972, JDK-6717787
     static void headerCursor() {
         var header = new JTable(1, 2).getTableHeader();
         JPanel parent = new JPanel();
@@ -298,6 +2142,94 @@ public class OptionalSwingRegressions {
             if (!"new.txt".equals(ui.getFileName())) throw new AssertionError("lost typed name");
         } finally {
             Files.delete(dir.toPath());
+        }
+    }
+
+    // JDK-8358551
+    static void accessibleMenuPath() {
+        JMenuBar bar = new JMenuBar();
+        JMenu parent = bar.add(new JMenu("parent"));
+        JMenu sub = new JMenu("sub");
+        JMenu leaf = new JMenu("leaf");
+        parent.add(sub);
+        sub.add(leaf);
+        MenuSelectionManager manager = MenuSelectionManager.defaultManager();
+        try {
+            AccessibleSelection selection = parent.getAccessibleContext().getAccessibleSelection();
+            sub.getAccessibleContext().getAccessibleSelection().addAccessibleSelection(0);
+            if (selection.getAccessibleSelectionCount() != 1 || selection.getAccessibleSelection(0) != sub)
+                throw new AssertionError("sub menu");
+            selection.removeAccessibleSelection(0);
+            if (selection.getAccessibleSelectionCount() != 0 || selection.isAccessibleChildSelected(0)
+                    || !java.util.Arrays.equals(manager.getSelectedPath(),
+                            new MenuElement[]{bar, parent, parent.getPopupMenu()}))
+                throw new AssertionError("incorrect menu path after removal");
+            selection.addAccessibleSelection(0);
+            selection.clearAccessibleSelection();
+            if (!java.util.Arrays.equals(manager.getSelectedPath(),
+                    new MenuElement[]{bar, parent, parent.getPopupMenu()}))
+                throw new AssertionError("incorrect menu path after clear");
+        } finally {
+            manager.clearSelectedPath();
+        }
+    }
+
+    // JDK-6618963
+    static void menuConstraints() {
+        JMenu menu = new JMenu();
+        JLabel a = new JLabel("a"), b = new JLabel("b"), c = new JLabel("c");
+        menu.add(a, (Object)null);
+        menu.add("name", b);
+        menu.add(c, null, 1);
+        if (!java.util.Arrays.equals(menu.getMenuComponents(), new java.awt.Component[]{a,c,b})
+                || menu.getComponentCount() != 0)
+            throw new AssertionError("menu constraints");
+    }
+
+    // JDK-6459788
+    static void rendererColors() {
+        var renderer = new javax.swing.table.DefaultTableCellRenderer();
+        var table = new JTable(1, 1);
+        renderer.setForeground(java.awt.Color.MAGENTA);
+        renderer.setBackground(java.awt.Color.ORANGE);
+        renderer.getTableCellRendererComponent(table, "row", true, false, 0, 0);
+        renderer.updateUI();
+        renderer.getTableCellRendererComponent(table, "row", false, false, 0, 0);
+        if (!java.awt.Color.MAGENTA.equals(renderer.getForeground())
+                || !java.awt.Color.ORANGE.equals(renderer.getBackground()))
+            throw new AssertionError("renderer colors");
+    }
+
+    // JDK-8214190
+    static void buttonVariants() {
+        JButton button = new JButton();
+        var small = new BufferedImage(8, 8, 2);
+        var big = new BufferedImage(16, 16, 2);
+        var other = new BufferedImage(16, 16, 2);
+        button.setDisabledIcon(new ImageIcon(new java.awt.image.BaseMultiResolutionImage(small, big)));
+        button.setEnabled(false);
+        int frame = java.awt.image.ImageObserver.FRAMEBITS;
+        if (!button.imageUpdate(big, frame, 0, 0, 16, 16)
+                || !button.imageUpdate(small, frame, 0, 0, 8, 8)
+                || button.imageUpdate(other, frame, 0, 0, 16, 16))
+            throw new AssertionError("image variant");
+    }
+
+    // JDK-8288887
+    static void tabButtonInsets() {
+        for (int edge : new int[]{JTabbedPane.TOP, JTabbedPane.BOTTOM}) {
+            JTabbedPane pane = new JTabbedPane(edge, JTabbedPane.SCROLL_TAB_LAYOUT);
+            pane.setUI(new javax.swing.plaf.basic.BasicTabbedPaneUI());
+            pane.setBorder(BorderFactory.createEmptyBorder(2, 20, 2, 3));
+            for (int i = 0; i < 8; i++) pane.addTab("Page " + i, new JPanel());
+            pane.setSize(200, 100);
+            pane.doLayout();
+            int end = 0;
+            for (var child : pane.getComponents()) {
+                if (child instanceof JButton && child.isVisible())
+                    end = Math.max(end, child.getX() + child.getWidth());
+            }
+            if (end != 197) throw new AssertionError("tab button edge " + end);
         }
     }
 
@@ -2182,6 +4114,77 @@ public class OptionalSwingRegressions {
                 columnMoveEvents();
                 fieldActions();
                 unrelatedMove();
+                for (int operation = 0; operation < 4; operation++) sortAnchor(operation);
+                inheritedBackground();
+                copyBreaks();
+                nimbusLayout();
+                closedOnce();
+                cellAlign();
+                frameMargins();
+                motifClose();
+                scrolledDialog();
+                tallTabs();
+                resizeBorder();
+                fontFamily();
+                saveName();
+                filterKeys();
+                toolbarDelegate();
+                ordinaryMaps();
+                disabledCaret();
+                failedComboWrite();
+                overlappingLayers();
+                nimbusButtons();
+                htmlParagraphAlignment();
+                htmlRowspan();
+                htmlTableAlignment();
+                htmlRtlPre();
+                bidiAreaWrap();
+                bidiAreaTab();
+                maskHome();
+                styledInputChanges();
+                tableSortedRepaint();
+                tableMovedEditor();
+                tableCellDirection();
+                tableDecimalEditor();
+                reiconifyFrames();
+                formattedUndo();
+                maskInsertion();
+                verticalWrapLastVisible();
+                breakBias();
+                htmlAttributeReferences();
+                preloadedStyledContent();
+                framesetWithoutImpliedBody();
+                htmlObjectParameters();
+                reflowHeight();
+                wrappedHtmlBackspace();
+                pasteTrailingBreaks();
+                impliedParagraphBreak();
+                paragraphInPre();
+                htmlBackgroundHints();
+                htmlObjectSpaces();
+                moveStyledIcon();
+                adjacentEmbeddedComponents();
+                firstWrappedSize();
+                plainEditorFontSize();
+                htmlLinkHighlights();
+                caretAfterInterruptedDrag();
+                editorEdges();
+                moreSwingSizes();
+                localeIndependentHtmlNames();
+                headingAfterAnchor();
+                preformattedSpanTabs();
+                extraLafChecks();
+                distinctUiLoaders();
+                fieldExtent();
+                emptyBranch();
+                stopDragTimer();
+                deleteCombiningMarks();
+                layerBorder();
+                splitOrientation();
+                tabBase();
+                hangingIndent();
+                replaceHeader();
+                headerState();
                 headerCursor();
                 treeEditorOrientation();
                 fastColumnDrag(false);
@@ -2190,6 +4193,11 @@ public class OptionalSwingRegressions {
                 removedDraggedColumn(false);
                 removedDraggedColumn(true);
                 strikeRTF();
+                accessibleMenuPath();
+                menuConstraints();
+                rendererColors();
+                buttonVariants();
+                tabButtonInsets();
                 filteredRead();
                 cancelPress();
                 decodedHTML();

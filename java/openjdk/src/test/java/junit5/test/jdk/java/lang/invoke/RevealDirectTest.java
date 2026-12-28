@@ -30,11 +30,6 @@
  *
  */
 
-/* To run manually:
- * $ $JAVA8X_HOME/bin/javac -cp $JUNIT4_JAR -d ../../../.. -XDignore.symbol.file RevealDirectTest.java
- * $ $JAVA8X_HOME/bin/java  -cp $JUNIT4_JAR:../../../.. -ea -esa org.junit.runner.JUnitCore test.java.lang.invoke.RevealDirectTest
- */
-
 package test.java.lang.invoke;
 
 import java.lang.reflect.*;

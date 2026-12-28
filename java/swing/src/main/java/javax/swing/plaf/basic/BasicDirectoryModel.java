@@ -276,6 +276,20 @@ public class BasicDirectoryModel extends AbstractListModel<Object> implements Pr
     }
 
 
+    // File.equals can ignore case. The chooser also displays the spelling
+    // supplied by the latest directory scan, including case-only changes.
+    private static boolean sameEntry(File a, File b) {
+        return a.equals(b) && a.getName().equals(b.getName());
+    }
+
+    private static boolean sameEntries(List<File> a, List<File> b) {
+        if (a.size() != b.size()) return false;
+        for (int i = 0; i < a.size(); i++) {
+            if (!sameEntry(a.get(i), b.get(i))) return false;
+        }
+        return true;
+    }
+
     private final class FilesLoader implements Runnable {
         private final FileSystemView fileSystemView;
         private final boolean useFileHiding;
@@ -353,10 +367,10 @@ public class BasicDirectoryModel extends AbstractListModel<Object> implements Pr
                             int start = oldSize;
                             int end = newSize;
                             for (int i = 0; i < oldSize; i++) {
-                                if (!newFileCache.get(i).equals(fileCache.get(i))) {
+                                if (!sameEntry(newFileCache.get(i), fileCache.get(i))) {
                                     start = i;
                                     for (int j = i; j < newSize; j++) {
-                                        if (newFileCache.get(j).equals(fileCache.get(i))) {
+                                        if (sameEntry(newFileCache.get(j), fileCache.get(i))) {
                                             end = j;
                                             break;
                                         }
@@ -366,8 +380,8 @@ public class BasicDirectoryModel extends AbstractListModel<Object> implements Pr
                             }
 
                             if (start >= 0 && end > start
-                                    && newFileCache.subList(end, newSize)
-                                                   .equals(fileCache.subList(start, oldSize))) {
+                                    && sameEntries(newFileCache.subList(end, newSize),
+                                                   fileCache.subList(start, oldSize))) {
                                 if (loadThread.isInterrupted()) {
                                     return null;
                                 }
@@ -379,7 +393,7 @@ public class BasicDirectoryModel extends AbstractListModel<Object> implements Pr
                             int start = -1;
                             int end = -1;
                             for (int i = 0; i < newSize; i++) {
-                                if (!newFileCache.get(i).equals(fileCache.get(i))) {
+                                if (!sameEntry(newFileCache.get(i), fileCache.get(i))) {
                                     start = i;
                                     end = i + oldSize - newSize;
                                     break;
@@ -387,8 +401,8 @@ public class BasicDirectoryModel extends AbstractListModel<Object> implements Pr
                             }
 
                             if (start >= 0 && end > start
-                                    && fileCache.subList(end, oldSize)
-                                                .equals(newFileCache.subList(start, newSize))) {
+                                    && sameEntries(fileCache.subList(end, oldSize),
+                                                newFileCache.subList(start, newSize))) {
                                 if (loadThread.isInterrupted()) {
                                     return null;
                                 }
@@ -396,7 +410,7 @@ public class BasicDirectoryModel extends AbstractListModel<Object> implements Pr
                                         end - start, start, fid);
                             }
                         }
-                        if (!fileCache.equals(newFileCache)) {
+                        if (!sameEntries(fileCache, newFileCache)) {
                             if (loadThread.isInterrupted()) {
                                 return null;
                             }

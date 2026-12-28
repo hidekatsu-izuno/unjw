@@ -273,7 +273,24 @@ public class BasicTextAreaUI extends BasicTextUI {
             if (c instanceof JTextArea) {
                 JTextArea area = (JTextArea) c;
                 if (! area.getLineWrap()) {
-                    // min is pref if unwrapped
+                    // The logical TextLayout gives tabs zero advance. Use
+                    // the same tab stops as the physical row for scrolling.
+                    Segment line = new Segment();
+                    int start = getStartOffset();
+                    try {
+                        getDocument().getText(start, getEndOffset() - start, line);
+                    } catch (BadLocationException ex) {
+                        throw new IllegalStateException(ex);
+                    }
+                    for (int i = 0; i < line.count; i++) {
+                        if (line.charAt(i) == '\t') {
+                            FontMetrics fm = area.getFontMetrics(area.getFont());
+                            float width = Utilities.getTabbedTextWidth(
+                                    line, fm, getTabBase(), this, start);
+                            req.preferred = Math.max(req.preferred, (int)Math.ceil(width));
+                            break;
+                        }
+                    }
                     req.minimum = req.preferred;
                 } else {
                     req.minimum = 0;

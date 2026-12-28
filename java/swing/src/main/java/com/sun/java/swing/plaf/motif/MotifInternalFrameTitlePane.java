@@ -117,7 +117,7 @@ public class MotifInternalFrameTitlePane
                     frame.setSelected(true);
                 } catch (PropertyVetoException pve) {
                 }
-                if ((evt.getClickCount() == 2)) {
+                if (evt.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(evt)) {
                     closeAction.actionPerformed(new
                         ActionEvent(evt.getSource(),
                             ActionEvent.ACTION_PERFORMED,

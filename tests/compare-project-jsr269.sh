@@ -10,6 +10,7 @@ cargo build --offline --locked --bin unjw
 for release in 8 11 17 21 25; do
     bash tests/compare-project-model.sh "$release"
     bash tests/compare-project-deferred.sh "$release"
+    bash tests/compare-project-annotation-paths.sh "$release"
     if (( release >= 17 )); then
         bash tests/compare-project-record-annotations.sh "$release"
     fi

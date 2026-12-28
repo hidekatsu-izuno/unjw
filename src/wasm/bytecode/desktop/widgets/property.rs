@@ -158,6 +158,13 @@ impl Op {
                 return Ok(vec![]);
             }
             Self::Set(slot, name) => {
+                if slot == style::BG {
+                    // An explicit null requests inheritance even while read-only.
+                    let text = l.classes.load_builtin(Builtin::Desktop(TextComponent));
+                    c.extend([LocalGet(0), RefTestNonNull(HeapType::Concrete(text)), If(E)]);
+                    put(text, 0, editor::BACKGROUND_SET, I32Const(1), c);
+                    c.push(End);
+                }
                 if slot == NAME {
                     put(class, 0, NAME_SET, I32Const(1), c);
                     if class == l.classes.load_builtin(MENU) {

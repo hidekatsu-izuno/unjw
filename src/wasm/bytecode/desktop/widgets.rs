@@ -1461,9 +1461,7 @@ impl Method {
                     put(component, 0, LAYOUT, W::StructNewDefault(border), c);
                     put(component, 0, HIDDEN, W::I32Const(1), c);
                     if let Some(display) = l.browser {
-                        // Earlier roots may be bare windows or dialogs, not frames.
-                        window::append(display.roots, l.classes.load_builtin(COMPONENT), if text {2} else {1}, c);
-                        return Ok(vec![PAYLOAD]);
+                        return window::registry::register(display, if text { 2 } else { 1 }, l, c);
                     }
                 }
             }

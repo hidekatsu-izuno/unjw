@@ -864,7 +864,7 @@ public class BasicScrollBarUI
          * make sure it fits between the buttons.  Note that setting the
          * thumbs bounds will cause a repaint.
          */
-        if(thumbH >= (int)trackH)       {
+        if (extent >= range || thumbH >= (int)trackH) {
             if (UIManager.getBoolean("ScrollBar.alwaysShowThumb")) {
                 // This is used primarily for GTK L&F, which expands the
                 // thumb to fit the track when it would otherwise be hidden.
@@ -977,7 +977,7 @@ public class BasicScrollBarUI
         /* Make sure the thumb fits between the buttons.  Note
          * that setting the thumbs bounds causes a repaint.
          */
-        if (thumbW >= (int)trackW) {
+        if (extent >= range || thumbW >= (int)trackW) {
             if (UIManager.getBoolean("ScrollBar.alwaysShowThumb")) {
                 // This is used primarily for GTK L&F, which expands the
                 // thumb to fit the track when it would otherwise be hidden.

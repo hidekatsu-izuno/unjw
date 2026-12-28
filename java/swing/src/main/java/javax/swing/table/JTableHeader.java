@@ -1374,19 +1374,7 @@ public class JTableHeader extends JComponent implements TableColumnModelListener
             }
 
             public Point getLocation() {
-                AccessibleContext ac = getCurrentAccessibleContext();
-                if (ac instanceof AccessibleComponent) {
-                    Rectangle r = ((AccessibleComponent) ac).getBounds();
-                    return r.getLocation();
-                } else {
-                    Component c = getCurrentComponent();
-                    if (c != null) {
-                        Rectangle r = c.getBounds();
-                        return r.getLocation();
-                    } else {
-                        return getBounds().getLocation();
-                    }
-                }
+                return getBounds().getLocation();
             }
 
             public void setLocation(Point p) {
@@ -1396,23 +1384,7 @@ public class JTableHeader extends JComponent implements TableColumnModelListener
             }
 
             public Rectangle getBounds() {
-                  Rectangle r = table.getCellRect(-1, column, false);
-                  r.y = 0;
-                  return r;
-
-//                AccessibleContext ac = getCurrentAccessibleContext();
-//                if (ac instanceof AccessibleComponent) {
-//                    return ((AccessibleComponent) ac).getBounds();
-//                } else {
-//                  Component c = getCurrentComponent();
-//                  if (c != null) {
-//                      return c.getBounds();
-//                  } else {
-//                      Rectangle r = table.getCellRect(-1, column, false);
-//                      r.y = 0;
-//                      return r;
-//                  }
-//              }
+                return JTableHeader.this.getHeaderRect(column);
             }
 
             public void setBounds(Rectangle r) {

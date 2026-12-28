@@ -371,24 +371,14 @@ public class JSplitPane extends JComponent implements Accessible
     public void setComponentOrientation(ComponentOrientation orientation) {
         ComponentOrientation curOrn = this.getComponentOrientation();
         super.setComponentOrientation(orientation);
-        if (!orientation.equals(curOrn)) {
-            Component leftComponent = this.getLeftComponent();
-            Component rightComponent = this.getRightComponent();
-            if (!this.getComponentOrientation().isLeftToRight()) {
-                if (rightComponent != null) {
-                    setLeftComponent(rightComponent);
-                }
-                if (leftComponent != null) {
-                    setRightComponent(leftComponent);
-                }
-            } else {
-                if (leftComponent != null) {
-                    setLeftComponent(leftComponent);
-                }
-                if (rightComponent != null) {
-                    setRightComponent(rightComponent);
-                }
-            }
+        if (getOrientation() == HORIZONTAL_SPLIT
+                && curOrn.isLeftToRight() != orientation.isLeftToRight()) {
+            Component left = getLeftComponent();
+            Component right = getRightComponent();
+            setLeftComponent(null);
+            setRightComponent(null);
+            setLeftComponent(right);
+            setRightComponent(left);
         }
     }
 

@@ -278,7 +278,9 @@ public class JLayeredPane extends JComponent implements Accessible {
      */
     @BeanProperty(bound = false)
     public boolean isOptimizedDrawingEnabled() {
-        return optimizedDrawingPossible;
+        // Default-layer children can overlap frame content even when
+        // neither has an explicit custom layer.
+        return optimizedDrawingPossible && getComponentCount() < 2;
     }
 
 

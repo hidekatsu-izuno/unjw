@@ -32,6 +32,8 @@ public final class GraphicsImageProbe {
         g.dispose();
         BufferedImage indexed = new BufferedImage(5, 4, BufferedImage.TYPE_BYTE_INDEXED);
         Graphics2D palette = indexed.createGraphics();
+        // ImageRangeProbe checks exact white separately (JDK-8155814).
+        source.setRGB(2, 1, 0xffeeeeee);
         palette.drawImage(source, 1, 1, null);
         palette.dispose();
         sample(indexed);

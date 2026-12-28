@@ -113,6 +113,9 @@ public class StyledEditorKit extends DefaultEditorKit {
     public void install(JEditorPane c) {
         c.addCaretListener(inputAttributeUpdater);
         c.addPropertyChangeListener(inputAttributeUpdater);
+        if (c.getDocument() instanceof StyledDocument doc) {
+            doc.addDocumentListener(inputAttributeUpdater);
+        }
         Caret caret = c.getCaret();
         if (caret != null) {
             inputAttributeUpdater.updateInputAttributes
@@ -130,6 +133,9 @@ public class StyledEditorKit extends DefaultEditorKit {
     public void deinstall(JEditorPane c) {
         c.removeCaretListener(inputAttributeUpdater);
         c.removePropertyChangeListener(inputAttributeUpdater);
+        if (c.getDocument() instanceof StyledDocument doc) {
+            doc.removeDocumentListener(inputAttributeUpdater);
+        }
 
         // remove references to current document so it can be collected.
         currentRun = null;
@@ -220,7 +226,9 @@ public class StyledEditorKit extends DefaultEditorKit {
      * changes the attributes will almost certainly change.
      */
     @SuppressWarnings("serial") // JDK-implementation class
-    class AttributeTracker implements CaretListener, PropertyChangeListener, Serializable {
+    class AttributeTracker implements CaretListener, PropertyChangeListener,
+                                      DocumentListener, Serializable {
+        private int inputOffset;
 
         /**
          * Updates the attributes. <code>dot</code> and <code>mark</code>
@@ -238,16 +246,10 @@ public class StyledEditorKit extends DefaultEditorKit {
             // If nothing is selected, get the attributes from the character
             // before the start of the selection, otherwise get the attributes
             // from the character element at the start of the selection.
-            Element run;
             currentParagraph = doc.getParagraphElement(start);
-            if (currentParagraph.getStartOffset() == start || dot != mark) {
-                // Get the attributes from the character at the selection
-                // if in a different paragraph!
-                run = doc.getCharacterElement(start);
-            }
-            else {
-                run = doc.getCharacterElement(Math.max(start-1, 0));
-            }
+            inputOffset = (currentParagraph.getStartOffset() == start || dot != mark)
+                    ? start : Math.max(start - 1, 0);
+            Element run = doc.getCharacterElement(inputOffset);
             if (run != currentRun) {
                     /*
                      * PENDING(prinz) All attributes that represent a single
@@ -266,10 +268,36 @@ public class StyledEditorKit extends DefaultEditorKit {
             Object newValue = evt.getNewValue();
             Object source = evt.getSource();
 
-            if ((source instanceof JTextComponent) &&
-                (newValue instanceof Document)) {
-                // New document will have changed selection to 0,0.
-                updateInputAttributes(0, 0, (JTextComponent)source);
+            if ("document".equals(evt.getPropertyName()) &&
+                    source instanceof JTextComponent component) {
+                if (evt.getOldValue() instanceof StyledDocument oldDoc) {
+                    oldDoc.removeDocumentListener(this);
+                }
+                // Empty final runs preserve typing attributes within a document
+                // but must not inherit them from a different document.
+                currentRun = currentParagraph = null;
+                MutableAttributeSet input = getInputAttributes();
+                input.removeAttributes(input);
+                if (newValue instanceof StyledDocument doc) {
+                    doc.addDocumentListener(this);
+                    updateInputAttributes(0, 0, component);
+                }
+            }
+        }
+
+        public void insertUpdate(DocumentEvent e) { }
+
+        public void removeUpdate(DocumentEvent e) { }
+
+        public void changedUpdate(DocumentEvent e) {
+            // A style change can modify the current run in place, without
+            // moving the caret or replacing the element.
+            if (e.getDocument() instanceof StyledDocument doc &&
+                    e.getOffset() <= inputOffset &&
+                    inputOffset - e.getOffset() < e.getLength()) {
+                currentParagraph = doc.getParagraphElement(inputOffset);
+                currentRun = doc.getCharacterElement(inputOffset);
+                createInputAttributes(currentRun, getInputAttributes());
             }
         }
 

@@ -51,7 +51,7 @@ pub(super) fn mask(
     Some(pixels)
 }
 
-fn line(canvas: &mut Canvas<'_>, paint: &Paint, x: i32, y: i32, w: i32, h: i32) {
+pub(super) fn line(canvas: &mut Canvas<'_>, paint: &Paint, x: i32, y: i32, w: i32, h: i32) {
     // Skia's hairline spans are half-open, while Java includes both
     // endpoints. Place samples at pixel centers and fill both caps.
     let mut a = Point::new(x as f32 + 0.5, y as f32 + 0.5);
@@ -69,6 +69,43 @@ fn line(canvas: &mut Canvas<'_>, paint: &Paint, x: i32, y: i32, w: i32, h: i32) 
     for p in [a, b] {
         canvas.draw_rect(&Rect::from_xywh(p.x - 0.5, p.y - 0.5, 1., 1.), paint);
     }
+}
+
+const MAX_OVAL_DIAMETER: i32 = 512;
+
+// The untransformed Java hairline grid is centered on integer pixel indices.
+// Quantize offsets before reflecting them, so a tie at half a pixel cannot
+// move both sides of an ellipse in the same direction.
+pub(super) fn ellipse_outline(
+    canvas: &mut Canvas<'_>,
+    paint: &Paint,
+    shape: &super::clip::Clip,
+    dx: i32,
+    dy: i32,
+) -> bool {
+    let Some(([x, y], [rx, ry])) = shape.ellipse_axes() else {
+        return false;
+    };
+    // As for drawOval, retain Skia's clipped path for large quadrants.
+    if 2. * rx.max(ry) > f64::from(MAX_OVAL_DIAMETER) {
+        return false;
+    }
+    let (cx, cy) = (x + f64::from(dx), y + f64::from(dy));
+    let diagonal = rx.hypot(ry);
+    // Switch from columns to rows at the point of unit slope.
+    for (u, v, swap) in [(rx, ry, false), (ry, rx, true)] {
+        for i in 0..=(u * u / diagonal).floor() as i32 {
+            let t = f64::from(i) / u;
+            let j = (v * (1. - t * t).max(0.).sqrt()).round();
+            let (a, b) = if swap { (j, f64::from(i)) } else { (f64::from(i), j) };
+            for px in [cx - a, cx + a] {
+                for py in [cy - b, cy + b] {
+                    canvas.draw_rect(&Rect::from_xywh(px as f32, py as f32, 1., 1.), paint);
+                }
+            }
+        }
+    }
+    true
 }
 
 // The Java2D outline represents each quadrant with a cubic. Snap the
@@ -243,7 +280,7 @@ pub(super) fn shape(
         }
         // Large ovals require adaptive subdivision. Use Skia's native
         // clipped conic path once a quadrant exceeds 256 pixels.
-        if !antialias && transform.is_none() && op == 4 && w > 0 && h > 0 && w.max(h) <= 512 {
+        if !antialias && transform.is_none() && op == 4 && w > 0 && h > 0 && w.max(h) <= MAX_OVAL_DIAMETER {
             outline_oval(canvas, paint, x, y, w, h);
             return;
         }

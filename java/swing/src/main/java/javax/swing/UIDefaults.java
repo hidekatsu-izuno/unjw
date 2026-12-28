@@ -737,19 +737,11 @@ public class UIDefaults extends Hashtable<Object,Object>
             String className = (String)get(uiClassID);
             if (className != null) {
 
-                Class<?> cls = (Class)get(className);
-                if (cls == null) {
-                    if (uiClassLoader == null) {
-                        cls = SwingUtilities.loadSystemClass(className);
-                    }
-                    else {
-                        cls = uiClassLoader.loadClass(className);
-                    }
-                    if (cls != null) {
-                        // Save lookup for future use, as forName is slow.
-                        put(className, cls);
-                    }
-                }
+                // The loader (including the context loader) can change
+                // between lookups. Let each loader cache its own classes.
+                Class<?> cls = uiClassLoader == null
+                        ? SwingUtilities.loadSystemClass(className)
+                        : uiClassLoader.loadClass(className);
                 return cls.asSubclass(ComponentUI.class);
             }
         }
@@ -816,13 +808,15 @@ public class UIDefaults extends Hashtable<Object,Object>
         }
         else {
             try {
-                Method m = (Method)get(uiClass);
+                // Avoid retaining application UI classes in shared defaults.
+                boolean system = uiClass.getModule() == ComponentUI.class.getModule();
+                Method m = system ? (Method)get(uiClass) : null;
                 if (m == null) {
-                    m = uiClass.getMethod("createUI", new Class<?>[]{JComponent.class});
-                    put(uiClass, m);
+                    m = uiClass.getMethod("createUI", JComponent.class);
+                    if (system) put(uiClass, m);
                 }
 
-                if (uiClass.getModule() == ComponentUI.class.getModule()) {
+                if (system) {
                     // uiClass is a system LAF if it's in java.desktop module
                     uiObject = m.invoke(null, new Object[]{target});
                 } else {

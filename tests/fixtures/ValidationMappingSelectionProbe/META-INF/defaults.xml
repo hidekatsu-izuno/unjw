@@ -1,0 +1,10 @@
+<constraint-mappings xmlns="https://jakarta.ee/xml/ns/validation/mapping" version="3.1">
+  <bean class="example.ValidationMappingSelectionProbe$First"><field name="value"><constraint annotation="jakarta.validation.constraints.NotNull"/></field></bean>
+  <bean class="example.ValidationMappingSelectionProbe$Second"><field name="other"><constraint annotation="jakarta.validation.constraints.NotNull"/></field><field name="value"><constraint annotation="jakarta.validation.constraints.NotNull"/></field></bean>
+  <bean class="example.ValidationMappingSelectionProbe$Mixed" ignore-annotations="false">
+    <field name="value"><constraint annotation="jakarta.validation.constraints.NotNull"/></field>
+    <field name="text"><constraint annotation="jakarta.validation.constraints.Size"><element name="min">2</element></constraint></field>
+    <field name="original" ignore-annotations="true"/>
+    <field name="items" ignore-annotations="true"/>
+  </bean>
+</constraint-mappings>

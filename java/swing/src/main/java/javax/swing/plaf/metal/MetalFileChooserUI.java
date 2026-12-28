@@ -420,6 +420,7 @@ public class MetalFileChooserUI extends BasicFileChooserUI {
                                          filesOfTypeLabelText);
         filesOfTypeLabel.setLabelFor(filterComboBox);
         filterComboBox.setRenderer(createFilterComboBoxRenderer());
+        FilePane.installFilterKeys(filterComboBox);
         filesOfTypePanel.add(filterComboBox);
 
         // buttons
@@ -754,7 +755,10 @@ public class MetalFileChooserUI extends BasicFileChooserUI {
             && fc.getFileSystemView().isFileSystem(currentDirectory)) {
 
             setFileName(currentDirectory.getPath());
-        } else {
+        } else if (fc.getDialogType() != JFileChooser.SAVE_DIALOG
+                || !Integer.valueOf(JFileChooser.DIRECTORIES_ONLY).equals(e.getOldValue())
+                || (currentDirectory != null && currentDirectory.getPath().equals(getFileName()))) {
+            // Keep a name typed in the save dialog, but discard the automatic directory path.
             setFileName(null);
         }
     }

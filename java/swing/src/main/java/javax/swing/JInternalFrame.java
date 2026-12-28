@@ -44,6 +44,7 @@ import java.beans.PropertyVetoException;
 import java.io.IOException;
 import java.io.ObjectOutputStream;
 import java.io.Serial;
+import java.util.WeakHashMap;
 
 import javax.accessibility.Accessible;
 import javax.accessibility.AccessibleContext;
@@ -159,6 +160,9 @@ public class JInternalFrame extends JComponent implements
     protected boolean closable;
     /** The frame has been closed. */
     protected boolean isClosed;
+
+    // setClosed and doDefaultCloseAction set isClosed before calling dispose.
+    private boolean closedEventSent;
     /** The frame can be expanded to the size of the desktop pane. */
     protected boolean maximizable;
     /**
@@ -820,6 +824,7 @@ public class JInternalFrame extends JComponent implements
         }
         fireVetoableChange(IS_CLOSED_PROPERTY, oldValue, newValue);
         isClosed = b;
+        if (!b) closedEventSent = false;
         if (isClosed) {
           setVisible(false);
         }
@@ -847,6 +852,7 @@ public class JInternalFrame extends JComponent implements
         Boolean newValue = b ? Boolean.TRUE : Boolean.FALSE;
         resizable = b;
         firePropertyChange("resizable", oldValue, newValue);
+        if (!oldValue.equals(newValue)) repaint();
     }
 
     /**
@@ -1780,9 +1786,11 @@ public class JInternalFrame extends JComponent implements
         if (isVisible()) {
             setVisible(false);
         }
+        if (closedEventSent) return;
+        closedEventSent = true;
         if (!isClosed) {
-          firePropertyChange(IS_CLOSED_PROPERTY, Boolean.FALSE, Boolean.TRUE);
-          isClosed = true;
+            isClosed = true;
+            firePropertyChange(IS_CLOSED_PROPERTY, Boolean.FALSE, Boolean.TRUE);
         }
         fireInternalFrameEvent(InternalFrameEvent.INTERNAL_FRAME_CLOSED);
         java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(
@@ -2153,6 +2161,10 @@ public class JInternalFrame extends JComponent implements
     public static class JDesktopIcon extends JComponent implements Accessible
     {
         JInternalFrame internalFrame;
+
+        // Remember the stacking order without keeping removed frames alive.
+        // A true value means the other icon was behind this one.
+        transient WeakHashMap<JDesktopIcon, Boolean> previousOverlaps;
 
         /**
          * Creates an icon for an internal frame.

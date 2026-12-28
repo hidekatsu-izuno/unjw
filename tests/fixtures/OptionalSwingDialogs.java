@@ -1,6 +1,7 @@
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Window;
+import java.awt.event.MouseEvent;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.*;
 
@@ -18,9 +19,50 @@ public class OptionalSwingDialogs {
         return false;
     }
 
+    // JDK-4474804, JDK-6542832
+    static void resizeGlass(int key) {
+        JFrame host = new JFrame();
+        try {
+            JDesktopPane desktop = new JDesktopPane();
+            host.setContentPane(desktop);
+            JInternalFrame child = new JInternalFrame("resize", true);
+            child.setUI(new javax.swing.plaf.basic.BasicInternalFrameUI(child));
+            desktop.add(child);
+            child.setBounds(0, 0, 200, 120);
+            child.setVisible(true);
+            host.setSize(360, 220);
+            host.setVisible(true);
+            var glass = host.getGlassPane();
+            var hand = java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR);
+            glass.setCursor(hand);
+            glass.setVisible(true);
+            for (var listener : child.getMouseListeners()) {
+                if (listener.getClass().getName().endsWith("$BorderListener")) {
+                    listener.mousePressed(new MouseEvent(child, MouseEvent.MOUSE_PRESSED, 1L, 0,
+                            1, 1, 1, false, key));
+                    boolean resizing = glass.getCursor() != hand;
+                    listener.mouseReleased(new MouseEvent(child, MouseEvent.MOUSE_RELEASED, 2L, 0,
+                            1, 1, 1, false, key));
+                    if (resizing != (key == MouseEvent.BUTTON1))
+                        throw new AssertionError("resize button " + key);
+                    if (!glass.isVisible() || glass.getCursor() != hand)
+                        throw new AssertionError("glass lost");
+                    return;
+                }
+            }
+            throw new AssertionError("missing resize listener");
+        } finally {
+            host.dispose();
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         AtomicReference<JDialog> chooser = new AtomicReference<>();
         AtomicReference<Window> owner = new AtomicReference<>();
+        SwingUtilities.invokeAndWait(() -> {
+            resizeGlass(MouseEvent.BUTTON3);
+            resizeGlass(MouseEvent.BUTTON1);
+        });
         // JDK-4515027
         SwingUtilities.invokeAndWait(() -> {
             JOptionPane pane = new JOptionPane("Prompt", JOptionPane.QUESTION_MESSAGE,

@@ -1830,8 +1830,9 @@ public class SwingUtilities implements SwingConstants
 
         while (map != null) {
             InputMap parent = map.getParent();
-            if (parent == null || (parent instanceof UIResource)) {
+            if (parent == null || map.uiParent || parent instanceof UIResource) {
                 map.setParent(uiInputMap);
+                map.uiParent = uiInputMap != null;
                 return;
             }
             map = parent;
@@ -1854,8 +1855,9 @@ public class SwingUtilities implements SwingConstants
 
         while (map != null) {
             ActionMap parent = map.getParent();
-            if (parent == null || (parent instanceof UIResource)) {
+            if (parent == null || map.uiParent || parent instanceof UIResource) {
                 map.setParent(uiActionMap);
+                map.uiParent = uiActionMap != null;
                 return;
             }
             map = parent;
@@ -1880,7 +1882,7 @@ public class SwingUtilities implements SwingConstants
         InputMap map = component.getInputMap(condition, false);
         while (map != null) {
             InputMap parent = map.getParent();
-            if (parent instanceof UIResource) {
+            if (map.uiParent || parent instanceof UIResource) {
                 return parent;
             }
             map = parent;
@@ -1902,7 +1904,7 @@ public class SwingUtilities implements SwingConstants
         ActionMap map = component.getActionMap(false);
         while (map != null) {
             ActionMap parent = map.getParent();
-            if (parent instanceof UIResource) {
+            if (map.uiParent || parent instanceof UIResource) {
                 return parent;
             }
             map = parent;
@@ -2047,7 +2049,13 @@ public class SwingUtilities implements SwingConstants
     static boolean doesIconReferenceImage(Icon icon, Image image) {
         Image iconImage = (icon instanceof ImageIcon i) ?
                            i.getImage() : null;
-        return (iconImage == image);
+        if (iconImage == image) return true;
+        if (iconImage instanceof java.awt.image.MultiResolutionImage multi) {
+            for (Image variant : multi.getResolutionVariants()) {
+                if (variant == image) return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -1615,12 +1615,16 @@ implements ItemSelectable,ListDataListener,ActionListener, Accessible {
      */
     @Serial
     private void writeObject(ObjectOutputStream s) throws IOException {
-        s.defaultWriteObject();
-        if (getUIClassID().equals(uiClassID)) {
-            byte count = JComponent.getWriteObjCounter(this);
-            JComponent.setWriteObjCounter(this, --count);
-            if (count == 0 && ui != null) {
-                ui.installUI(this);
+        try {
+            s.defaultWriteObject();
+        } finally {
+            // Restore the delegate even if an editor cannot be serialized.
+            if (getUIClassID().equals(uiClassID)) {
+                byte count = JComponent.getWriteObjCounter(this);
+                JComponent.setWriteObjCounter(this, --count);
+                if (count == 0 && ui != null) {
+                    ui.installUI(this);
+                }
             }
         }
     }

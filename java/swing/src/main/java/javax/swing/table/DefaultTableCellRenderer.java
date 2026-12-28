@@ -157,9 +157,11 @@ public class DefaultTableCellRenderer extends JLabel
      * @see JComponent#updateUI
      */
     public void updateUI() {
+        Color fg = unselectedForeground;
+        Color bg = unselectedBackground;
         super.updateUI();
-        setForeground(null);
-        setBackground(null);
+        setForeground(fg instanceof javax.swing.plaf.UIResource ? null : fg);
+        setBackground(bg instanceof javax.swing.plaf.UIResource ? null : bg);
     }
 
     // implements javax.swing.table.TableCellRenderer
@@ -189,6 +191,7 @@ public class DefaultTableCellRenderer extends JLabel
         if (table == null) {
             return this;
         }
+        setComponentOrientation(table.getComponentOrientation());
 
         Color fg = null;
         Color bg = null;

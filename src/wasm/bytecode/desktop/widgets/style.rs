@@ -21,7 +21,24 @@ pub(in crate::wasm::bytecode) enum Op {
     Widths,
 }
 
-fn resolve(class: u32, node: u32, scratch: u32, slot: u32, c: &mut Vec<W<'static>>) {
+fn resolve<R: Read + Seek>(
+    class: u32,
+    node: u32,
+    scratch: u32,
+    slot: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) {
+    if slot == BG {
+        let text = l.classes.load_builtin(Builtin::Desktop(TextComponent));
+        c.extend([LocalGet(node), RefTestNonNull(HeapType::Concrete(text)), If(BlockType::Result(ValType::I32))]);
+        field(text, editor::READ_ONLY, node, c);
+        field(text, editor::BACKGROUND_SET, node, c);
+        c.extend([I32Eqz, I32And, Else, I32Const(0), End, If(REF)]);
+        let system = Builtin::Desktop(SystemColor);
+        let ty = l.classes.load_builtin(system);
+        c.extend([Call(l.initialize(ty)), GlobalGet(l.object_constant(system, "control").index), Else]);
+    }
     c.extend([LocalGet(node), LocalSet(scratch), Block(REF), Loop(E)]);
     field(class, slot, scratch, c);
     c.extend([RefIsNull, I32Eqz, If(E)]);
@@ -29,6 +46,9 @@ fn resolve(class: u32, node: u32, scratch: u32, slot: u32, c: &mut Vec<W<'static
     c.extend([Br(2), End]);
     field(class, PARENT, scratch, c);
     c.extend([LocalTee(scratch), RefIsNull, I32Eqz, BrIf(0), End, NIL, End]);
+    if slot == BG {
+        c.push(End);
+    }
 }
 
 // Both messages use the same CSS font description. Keep a tab in the font
@@ -410,7 +430,7 @@ pub(super) fn render<R: Read + Seek>(
     let (fg, bg, cursor, font) = (tmp, tmp + 1, tmp + 2, tmp + 3);
     c.push(I32Const(0));
     for (slot, local) in [(FG, fg), (BG, bg), (drag::CURSOR, cursor), (FONT, font)] {
-        resolve(class, node, local, slot, c);
+        resolve(class, node, local, slot, l, c);
         c.extend([LocalTee(local), RefIsNull, I32Eqz, I32Or]);
     }
     c.extend([If(E), literal("appearance\t", l)]);
@@ -498,7 +518,7 @@ impl Op {
     ) -> Result<Vec<ValType>> {
         match self {
             Self::Get(slot) => {
-                resolve(class, 0, 1, slot, c);
+                resolve(class, 0, 1, slot, l, c);
                 return Ok(vec![PAYLOAD]);
             }
             Self::IsSet(slot) => {

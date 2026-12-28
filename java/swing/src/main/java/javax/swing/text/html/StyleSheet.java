@@ -2770,6 +2770,20 @@ public class StyleSheet extends StyleContext {
                     AttributeSet a = elem.getAttributes();
                     AttributeSet htmlAttr = styles.translateHTMLToCSS(a);
 
+                    // Legacy bgcolor is a presentation hint, below author
+                    // rules in the cascade. Inline declarations stay first.
+                    AttributeSet backgroundHint = null;
+                    if (a.isDefined(HTML.Attribute.BGCOLOR)
+                            && !a.isDefined(CSS.Attribute.BACKGROUND_COLOR)
+                            && htmlAttr.isDefined(CSS.Attribute.BACKGROUND_COLOR)) {
+                        SimpleAttributeSet hint = new SimpleAttributeSet();
+                        hint.addAttribute(CSS.Attribute.BACKGROUND_COLOR,
+                                htmlAttr.getAttribute(CSS.Attribute.BACKGROUND_COLOR));
+                        backgroundHint = hint;
+                        SimpleAttributeSet rest = new SimpleAttributeSet(htmlAttr);
+                        rest.removeAttribute(CSS.Attribute.BACKGROUND_COLOR);
+                        htmlAttr = rest;
+                    }
                     if (htmlAttr.getAttributeCount() != 0) {
                         muxList.addElement(htmlAttr);
                     }
@@ -2812,6 +2826,9 @@ public class StyleSheet extends StyleContext {
                         if (cssRule != null) {
                             muxList.addElement(cssRule);
                         }
+                    }
+                    if (backgroundHint != null) {
+                        muxList.addElement(backgroundHint);
                     }
                 }
                 AttributeSet[] attrs = new AttributeSet[muxList.size()];

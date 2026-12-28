@@ -94,7 +94,7 @@ public class FieldView extends PlainView {
                 BoundedRangeModel vis = field.getHorizontalVisibility();
                 int max = Math.max(hspan, bounds.width);
                 int value = vis.getValue();
-                int extent = Math.min(max, bounds.width - 1);
+                int extent = Math.max(0, bounds.width); // BasicTextUI has reserved the caret margin.
                 if ((value + extent) > max) {
                     value = max - extent;
                 }
@@ -102,7 +102,7 @@ public class FieldView extends PlainView {
                                        max, false);
                 if (hspan < bounds.width) {
                     // horizontally align the interior
-                    int slop = bounds.width - 1 - hspan;
+                    int slop = bounds.width - hspan;
 
                     int align = ((JTextField)c).getHorizontalAlignment();
                     if(Utilities.isLeftToRight(c)) {

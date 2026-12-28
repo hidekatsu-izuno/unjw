@@ -34,6 +34,7 @@ import java.awt.Frame;
 import java.awt.HeadlessException;
 import java.awt.KeyboardFocusManager;
 import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
@@ -1584,11 +1585,17 @@ public class JOptionPane extends JComponent implements Accessible
         int x = (parentSize.width - iFrameSize.width) / 2 + iFrameCoord.x;
         int y = (parentSize.height - iFrameSize.height) / 2 + iFrameCoord.y;
 
-        // If possible, dialog should be fully visible
-        int ovrx = x + iFrameSize.width - rootSize.width;
-        int ovry = y + iFrameSize.height - rootSize.height;
-        x = Math.max((ovrx > 0? x - ovrx: x), 0);
-        y = Math.max((ovry > 0? y - ovry: y), 0);
+        // Constrain the dialog to the visible portion of a scrolled desktop.
+        Rectangle area = new Rectangle(rootSize);
+        if (parent instanceof JDesktopPane desktop && !desktop.getVisibleRect().isEmpty()) {
+            area = desktop.getVisibleRect();
+            if (parentComponent == desktop) {
+                x = area.x + (area.width - iFrameSize.width) / 2;
+                y = area.y + (area.height - iFrameSize.height) / 2;
+            }
+        }
+        x = Math.max(area.x, Math.min(x, area.x + area.width - iFrameSize.width));
+        y = Math.max(area.y, Math.min(y, area.y + area.height - iFrameSize.height));
         iFrame.setBounds(x, y, iFrameSize.width, iFrameSize.height);
 
         parent.validate();

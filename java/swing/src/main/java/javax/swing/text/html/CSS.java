@@ -1657,6 +1657,11 @@ public class CSS implements Serializable {
                  * part off and depending on the value of the attribute.
                  */
                 if (key == HTML.Attribute.ALIGN) {
+                    // Table alignment positions the table itself. Elsewhere
+                    // an explicit CSS declaration overrides this HTML hint.
+                    if (tag == HTML.Tag.TABLE || htmlAttrSet.isDefined(CSS.Attribute.TEXT_ALIGN)) {
+                        continue;
+                    }
                     String htmlAttrValue = (String)htmlAttrSet.getAttribute(HTML.Attribute.ALIGN);
                     if (htmlAttrValue != null) {
                         CSS.Attribute cssAttr = getCssAlignAttribute(tag, htmlAttrSet);
@@ -1668,6 +1673,10 @@ public class CSS implements Serializable {
                         }
                     }
                 } else {
+                    if (key == HTML.Attribute.BGCOLOR &&
+                            htmlAttrSet.isDefined(CSS.Attribute.BACKGROUND_COLOR)) {
+                        continue;
+                    }
                     if (key == HTML.Attribute.SIZE && !isHTMLFontTag(tag)) {
                         /*
                          * The html size attribute has a mapping in the CSS world only

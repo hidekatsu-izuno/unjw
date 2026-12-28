@@ -483,6 +483,11 @@ public final class JLayer<V extends Component>
     protected void paintComponent(Graphics g) {
     }
 
+    // getBorder delegates to the view, which paints that border itself.
+    @Override
+    protected void paintBorder(Graphics g) {
+    }
+
     /**
      * The {@code JLayer} overrides the default implementation of
      * this method (in {@code JComponent}) to return {@code false}.

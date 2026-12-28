@@ -22,6 +22,14 @@ const TAGS: [&str; 10] = [
 ];
 const TYPES: [&str; 3] = ["CONSTRUCTORS", "NON_GETTER_METHODS", "GETTER_METHODS"];
 
+#[derive(Default)]
+pub(super) struct MappingCatalog {
+    pub positions: BTreeMap<String, (i32, bool)>,
+    pub fields: BTreeMap<String, BTreeMap<String, (i32, bool)>>,
+    pub additional: Settings,
+    pub literals: Vec<String>,
+}
+
 pub(super) struct Settings {
     pub(super) services: [Option<String>; 6],
     pub(super) extractors: BTreeSet<String>,

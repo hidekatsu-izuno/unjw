@@ -207,6 +207,8 @@ public abstract class FlowView extends BoxView {
             final int heightAxis = getAxis();
             int oldFlowHeight = (heightAxis == X_AXIS)? getWidth() : getHeight();
             strategy.layout(this);
+            // Reused rows can change height without changing the row count.
+            majorReqValid = false;
             int newFlowHeight = (int) getPreferredSpan(heightAxis);
             if (oldFlowHeight != newFlowHeight) {
                 View p = getParent();
@@ -811,6 +813,21 @@ public abstract class FlowView extends BoxView {
          */
         protected void forwardUpdateToView(View v, DocumentEvent e,
                                            Shape a, ViewFactory f) {
+            // A character run can acquire a ComponentAttribute in place,
+            // without an element change to trigger updateChildren.
+            if (e.getType() == DocumentEvent.EventType.CHANGE && f != null) {
+                Element elem = v.getElement();
+                boolean component = StyleConstants.ComponentElementName.equals(elem.getName());
+                if ((component && !(v instanceof ComponentView)) ||
+                        (v.getClass() == ComponentView.class &&
+                         (!component || ((ComponentView)v).getComponent() !=
+                                        StyleConstants.getComponent(elem.getAttributes())))) {
+                    int index = getViewIndexAtPosition(v.getStartOffset());
+                    replace(index, 1, new View[]{f.create(elem)});
+                    preferenceChanged(null, true, true);
+                    return;
+                }
+            }
             View parent = v.getParent();
             v.setParent(this);
             super.forwardUpdateToView(v, e, a, f);

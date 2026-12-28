@@ -2795,6 +2795,10 @@ public abstract class JComponent extends Container implements Serializable,
         super.setForeground(fg);
         if ((oldFg != null) ? !oldFg.equals(fg) : ((fg != null) && !fg.equals(oldFg))) {
             // foreground already bound in AWT1.2
+            if (accessibleContext != null) {
+                accessibleContext.firePropertyChange(
+                        AccessibleContext.ACCESSIBLE_VISIBLE_DATA_PROPERTY, oldFg, getForeground());
+            }
             repaint();
         }
     }
@@ -2821,6 +2825,10 @@ public abstract class JComponent extends Container implements Serializable,
         super.setBackground(bg);
         if ((oldBg != null) ? !oldBg.equals(bg) : ((bg != null) && !bg.equals(oldBg))) {
             // background already bound in AWT1.2
+            if (accessibleContext != null) {
+                accessibleContext.firePropertyChange(
+                        AccessibleContext.ACCESSIBLE_VISIBLE_DATA_PROPERTY, oldBg, getBackground());
+            }
             repaint();
         }
     }
@@ -3393,6 +3401,15 @@ public abstract class JComponent extends Container implements Serializable,
      * Needed by <code>JTree</code>.
      */
     void dndDone() {
+    }
+
+    @Override
+    protected void processFocusEvent(FocusEvent e) {
+        // The mouse release may go to another window during a drag.
+        if (autoscrolls && e.getID() == FocusEvent.FOCUS_LOST) {
+            Autoscroller.stop(this);
+        }
+        super.processFocusEvent(e);
     }
 
     /**

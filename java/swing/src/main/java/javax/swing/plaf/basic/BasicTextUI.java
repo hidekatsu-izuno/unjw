@@ -36,6 +36,8 @@ import java.io.*;
 import javax.swing.*;
 import javax.swing.plaf.*;
 import javax.swing.text.*;
+import javax.swing.text.html.HTML;
+import javax.swing.text.html.HTMLDocument;
 import javax.swing.event.*;
 import javax.swing.border.Border;
 import javax.swing.plaf.UIResource;
@@ -953,16 +955,34 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
             ((AbstractDocument)doc).readLock();
         }
         try {
-            if ((d.width > (i.left + i.right + caretMargin)) && (d.height > (i.top + i.bottom))) {
+            if (c instanceof JEditorPane && rootView.getView(0) instanceof WrappedPlainView &&
+                    !(SwingUtilities.getUnwrappedParent(c) instanceof JViewport)) {
+                // A standalone plain editor has no viewport to supply a
+                // wrapping width. Its previous allocation may have been
+                // measured with a different font, even one of size zero.
+                PlainView lines = new PlainView(rootView.getView(0).getElement());
+                lines.setParent(rootView);
+                int width = (int)Math.ceil(lines.getPreferredSpan(View.X_AXIS));
+                rootView.setSize(Math.max(1, width), Integer.MAX_VALUE);
+            } else if ((d.width > (i.left + i.right + editorMargin())) && (d.height > (i.top + i.bottom))) {
                 rootView.setSize(d.width - i.left - i.right -
-                        caretMargin, d.height - i.top - i.bottom);
-            } else if (d.width == 0 && d.height == 0) {
-                // Probably haven't been laid out yet, force some sort of
-                // initial sizing.
+                        editorMargin(), d.height - i.top - i.bottom);
+            } else if ((d.width == 0 && d.height == 0) ||
+                    (c instanceof JTextField && d.height <= i.top + i.bottom)) {
+                // BorderLayout assigns the width before asking for the north
+                // and south heights. Complex text needs a laid-out row.
+                // A wrapped area needs its actual preferred width before
+                // its preferred height can be measured on the first pack.
                 rootView.setSize(Integer.MAX_VALUE, Integer.MAX_VALUE);
+                if (c instanceof JTextArea area && area.getLineWrap()) {
+                    int columns = area.getColumns() * area.getFontMetrics(area.getFont()).charWidth('m');
+                    float width = Math.max(rootView.getPreferredSpan(View.X_AXIS),
+                                           columns - editorMargin());
+                    rootView.setSize(Math.max(1, width), Integer.MAX_VALUE);
+                }
             }
             d.width = (int) Math.min((long) rootView.getPreferredSpan(View.X_AXIS) +
-                         (long) i.left + (long) i.right + caretMargin, Integer.MAX_VALUE);
+                         (long) i.left + (long) i.right + editorMargin(), Integer.MAX_VALUE);
             d.height = (int) Math.min((long) rootView.getPreferredSpan(View.Y_AXIS) +
                                       (long) i.top + (long) i.bottom, Integer.MAX_VALUE);
         } finally {
@@ -987,7 +1007,7 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
             ((AbstractDocument)doc).readLock();
         }
         try {
-            d.width = (int) rootView.getMinimumSpan(View.X_AXIS) + i.left + i.right + caretMargin;
+            d.width = (int) rootView.getMinimumSpan(View.X_AXIS) + i.left + i.right + editorMargin();
             d.height = (int)  rootView.getMinimumSpan(View.Y_AXIS) + i.top + i.bottom;
         } finally {
             if (doc instanceof AbstractDocument) {
@@ -1012,7 +1032,7 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
         }
         try {
             d.width = (int) Math.min((long) rootView.getMaximumSpan(View.X_AXIS) +
-                                     (long) i.left + (long) i.right + caretMargin, Integer.MAX_VALUE);
+                                     (long) i.left + (long) i.right + editorMargin(), Integer.MAX_VALUE);
             d.height = (int) Math.min((long) rootView.getMaximumSpan(View.Y_AXIS) +
                                       (long) i.top + (long) i.bottom, Integer.MAX_VALUE);
         } finally {
@@ -1043,7 +1063,7 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
             Insets insets = editor.getInsets();
             alloc.x += insets.left;
             alloc.y += insets.top;
-            alloc.width -= insets.left + insets.right + caretMargin;
+            alloc.width -= insets.left + insets.right + editorMargin();
             alloc.height -= insets.top + insets.bottom;
             return alloc;
         }
@@ -1419,6 +1439,13 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
     private final DragListener dragListener = getDragListener();
     private static final Position.Bias[] discardBias = new Position.Bias[1];
     private DefaultCaret dropCaret;
+    private int editorMargin() {
+        // In a read-only HTML pane the body background must extend
+        // to the edge, including the space normally reserved for input.
+        return !editor.isEditable() && editor.getDocument() instanceof javax.swing.text.html.HTMLDocument
+                ? 0 : caretMargin;
+    }
+
     private int caretMargin;
 
     /**
@@ -2318,6 +2345,11 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
 
     static class TextTransferHandler extends TransferHandler implements UIResource {
 
+        // A plain-text transfer only carries the space occupied by an icon.
+        // Offer the icon as well for a local transfer between styled panes.
+        private static final DataFlavor iconFlavor = new DataFlavor(
+                DataFlavor.javaJVMLocalObjectMimeType + ";class=javax.swing.Icon", "Swing icon");
+
         private JTextComponent exportComp;
         private boolean shouldRemove;
         private int p0;
@@ -2363,6 +2395,10 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
 
             if (c instanceof JEditorPane) {
                 for (int i = 0; i < flavors.length; i++) {
+                    if (iconFlavor.equals(flavors[i]) && c instanceof JTextPane &&
+                            "text/plain".equals(((JEditorPane)c).getContentType())) {
+                        return iconFlavor;
+                    }
                     String mime = flavors[i].getMimeType();
                     if (mime.startsWith(((JEditorPane)c).getEditorKit().getContentType())) {
                         return flavors[i];
@@ -2613,19 +2649,24 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
                         ic.endComposition();
                     }
 
-                    // Use try-with-resource logic to close stream after use
-                    try (Reader r = importFlavor.getReaderForText(t)) {
-
-                        if (modeBetween) {
-                            Caret caret = c.getCaret();
-                            if (caret instanceof DefaultCaret) {
-                                ((DefaultCaret) caret).setDot(pos, dropBias);
-                            } else {
-                                c.setCaretPosition(pos);
-                            }
+                    if (modeBetween) {
+                        Caret caret = c.getCaret();
+                        if (caret instanceof DefaultCaret) {
+                            ((DefaultCaret) caret).setDot(pos, dropBias);
+                        } else {
+                            c.setCaretPosition(pos);
                         }
-
-                        handleReaderImport(r, c, useRead);
+                    }
+                    if (iconFlavor.equals(importFlavor)) {
+                        if (!c.isEditable() || !c.isEnabled() ||
+                                !(t.getTransferData(iconFlavor) instanceof Icon icon)) {
+                            return false;
+                        }
+                        ((JTextPane)c).insertIcon(icon);
+                    } else {
+                        try (Reader r = importFlavor.getReaderForText(t)) {
+                            handleReaderImport(r, c, useRead);
+                        }
                     }
 
                     if (isDrop) {
@@ -2697,6 +2738,10 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
                         mimeType = ep.getContentType();
 
                         if (mimeType.startsWith("text/plain")) {
+                            if (ep instanceof JTextPane pane && end == start + 1) {
+                                Element run = pane.getStyledDocument().getCharacterElement(start);
+                                icon = StyleConstants.getIcon(run.getAttributes());
+                            }
                             return;
                         }
 
@@ -2705,6 +2750,20 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
 
                         if (mimeType.startsWith("text/html")) {
                             htmlData = sw.toString();
+                            if (doc instanceof HTMLDocument html && plainData != null) {
+                                // The HTML model stores each BR as a single space.
+                                StringBuilder text = null;
+                                for (int pos = start; pos < end;) {
+                                    Element run = html.getCharacterElement(pos);
+                                    if (run.getAttributes().getAttribute(StyleConstants.NameAttribute)
+                                            == HTML.Tag.BR) {
+                                        if (text == null) text = new StringBuilder(plainData);
+                                        text.setCharAt(pos - start, '\n');
+                                    }
+                                    pos = run.getEndOffset();
+                                }
+                                if (text != null) plainData = text.toString();
+                            }
                         } else {
                             richText = sw.toString();
                         }
@@ -2730,6 +2789,9 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
              * is supported through the "richer flavors" part of BasicTransferable.
              */
             protected DataFlavor[] getRicherFlavors() {
+                if (icon != null) {
+                    return new DataFlavor[] {iconFlavor};
+                }
                 if (richText == null) {
                     return null;
                 }
@@ -2752,6 +2814,9 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
              */
             @SuppressWarnings("deprecation")
             protected Object getRicherData(DataFlavor flavor) throws UnsupportedFlavorException {
+                if (iconFlavor.equals(flavor)) {
+                    return icon;
+                }
                 if (richText == null) {
                     return null;
                 }
@@ -2770,6 +2835,7 @@ public abstract class BasicTextUI extends TextUI implements ViewFactory {
             Position p1;
             String mimeType;
             String richText;
+            Icon icon;
             JTextComponent c;
         }
 

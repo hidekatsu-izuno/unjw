@@ -208,8 +208,10 @@ public class SynthLabelUI extends BasicLabelUI implements SynthUI {
         Icon icon = (label.isEnabled()) ? label.getIcon() :
                                           label.getDisabledIcon();
 
-        if (label instanceof DefaultTreeCellRenderer &&
-                label.getForeground() instanceof UIResource) {
+        if ((label instanceof DefaultTreeCellRenderer &&
+                label.getForeground() instanceof UIResource) ||
+                (label instanceof SynthTableUI.SynthTableCellRenderer renderer &&
+                renderer.usesTableColors() && label.isEnabled())) {
             g.setColor(label.getForeground());
         } else {
             g.setColor(context.getStyle().getColor(context,

@@ -1,5 +1,7 @@
 //! Core imports used by the Rust runtime for compiled JVM archives.
 
+#[doc(hidden)]
+pub use super::validation_xml::mappings::MappingSet as ValidationMappingSet;
 pub mod tls_algorithms;
 pub mod numeric;
 pub mod range_kernel;
@@ -151,6 +153,10 @@ pub mod form_url;
 pub(crate) mod gregorian;
 // Internal BufferedImage storage codes. GRAY2 and GRAY4 expose TYPE_BYTE_BINARY.
 pub mod image_storage {
+    // GraphicsImageRegion carries extents modulo 2^32. Each flag records
+    // a signed subtraction overflow for one pair of destination endpoints.
+    pub const WIDE_BLIT_X: i32 = 1 << 29;
+    pub const WIDE_BLIT_Y: i32 = 1 << 30;
     pub const GRAY2: i32 = 14;
     pub const GRAY4: i32 = 15;
     // TYPE_CUSTOM. The low half holds linear gray, the high half holds alpha.
@@ -2867,6 +2873,7 @@ mod import_table {
         XmlSchemaCheck => "xml-schema-check" : [EXTERN_REF, EXTERN_REF, I32] -> [EXTERN, I32],
         XmlSchemaDiagnostic => "xml-schema-diagnostic" : [EXTERN_REF, I32, ARRAY_REF] -> [ARRAY_REF],
         XmlSchemaLocation => "xml-schema-location" : [EXTERN_REF, I32, I32] -> [I32],
+        ValidationMappings => "validation-mappings" : [ARRAY_REF, NULLABLE_ARRAY, NULLABLE_ARRAY, I32] -> [I32],
         XmlParseInput => "xml-parse-input" : [EXTERN_REF, I32, NULLABLE_ARRAY, NULLABLE_ARRAY] -> [I32, EXTERN],
         XmlParseResolver => "xml-parse-resolver" : [EXTERN_REF, I32, NULLABLE_ARRAY, NULLABLE_ARRAY, EQ, STRUCT_REF, Ref(RefType::FUNCREF), Ref(RefType::FUNCREF), ARRAY_REF, ARRAY_REF] -> [I32, EXTERN, EQ],
         SaxNamespaceNew => "sax-namespace-new" : [] -> [EXTERN_REF],

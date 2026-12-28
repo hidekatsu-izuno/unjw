@@ -176,6 +176,85 @@ async function buffers(page) {
   await page.locator(background).waitFor({state: "detached"});
 }
 
+async function windowfocus(page) {
+  const button = name => page.getByRole("button", {name, exact:true});
+  const trace = () => page.getByText(/^Trial:/).innerText({timeout:2000});
+  const active = () => page.evaluate(() => {
+    const a = document.activeElement;
+    return a.tagName === "BUTTON" ? a.textContent : a.tagName;
+  });
+  const pause = () => page.waitForTimeout(300);
+  async function wait(token) {
+    await page.getByText(/^Trial:/).filter({hasText:token}).waitFor();
+  }
+  const names = ["6849364","7124555","6754632","8398059 AppModal1","8058813 AppModal2","8398059 AppModal3"];
+  for(let i=0;i<names.length;i++) {
+    const id="JDK-"+names[i];
+    const name=i===0?"Other frame":i===1?"First dialog":"Blocked frame";
+    const root=page.getByRole(i===1?"dialog":"region", {name,exact:true});
+    const report={};
+    let ok=false;
+    try {
+      await button("Case "+i).click();
+      if(i===0) {
+        await button("Other button").click();
+        await button("Iconify now").waitFor();
+        await pause();
+        report.initial=await active();
+        await button("Iconify now").click();
+        await button("Iconify now").waitFor({state:"hidden"});
+        await wait("other+");
+        report.focus=await active();
+        await page.keyboard.press("Space");
+        await wait("space");
+        report.trace=await trace();
+        ok=report.trace.includes("min") && report.trace.includes("other+") &&
+           report.focus==="Other button" && report.trace.includes("space");
+      } else if(i===1) {
+        await button("Show second").click();
+        await button("Dispose second").waitFor();
+        await pause();
+        report.initial=await active();
+        await button("Dispose second").click();
+        await button("Dispose second").waitFor({state:"detached"});
+        await wait("firstF");
+        report.focus=await active();
+        report.trace=await trace();
+        ok=report.focus==="Show second" &&
+           ["firstA","firstF","secondD"].every(t=>report.trace.includes(t));
+      } else {
+        await button("Show modal").click();
+        await button("Open frame").waitFor();
+        await pause();
+        report.initial=await active();
+        await button("Open frame").click();
+        // A blocked frame is inert, so use a DOM text locator, not an ARIA role.
+        await page.getByText("Frame Close",{exact:true}).waitFor();
+        await pause();
+        report.whileOpen=await active();
+        report.beforeClose=await trace();
+        report.retained=report.whileOpen==="Open frame" &&
+                        !/lost|early/.test(report.beforeClose);
+        await button("Dismiss modal").click();
+        await button("Dismiss modal").waitFor({state:"detached"});
+        await wait("frame+");
+        report.focus=await active();
+        report.trace=await trace();
+        report.restored=report.focus==="Frame Close" && report.trace.includes("frame+");
+        ok=report.retained && report.restored;
+      }
+      const invalid=report.trace.includes("invalid") || (i===1 && report.initial!=="Dispose second");
+      assert.ok(!invalid && ok, id + " " + JSON.stringify(report));
+    } finally {
+      // Only click a surviving window after the observations above.
+      if(await button("Dismiss modal").isVisible()) await button("Dismiss modal").click();
+      if(await button("Dispose second").isVisible()) await button("Dispose second").click();
+      if(await root.isVisible()) await root.getByRole("button",{name:"Close",exact:true}).click();
+      await button("Case 0").waitFor();
+    }
+  }
+}
+
 async function windowstate(page) {
   const frame = page.getByRole("region", {name: "Window state"});
   const button = name => frame.getByRole("button", {name, exact: true});
@@ -263,6 +342,13 @@ async function windowstate(page) {
   }), true);
   await dismiss.click();
   await page.getByRole("region", {name: "Tool palette"}).waitFor({state: "detached"});
+  const auxiliary = page.getByRole("region", {name: "Unfocusable"});
+  await auxiliary.waitFor();
+  await button("Bounds").click();
+  assert(await button("Bounds").evaluate(el => el === document.activeElement), "initial focus");
+  await auxiliary.getByRole("button", {name: "Minimize"}).click();
+  await auxiliary.getByRole("button", {name: "Restore"}).waitFor();
+  assert(await button("Bounds").evaluate(el => el === document.activeElement), "unfocusable minimize");
 }
 
 async function frames(page) {
@@ -875,6 +961,7 @@ async function focus(page) {
     await press("Enter", "Done");
     await press("Enter", command === "override" ? "First" : "Last");
   }
+  await page.getByText("Last", {exact: true}).waitFor();
   const box = await field("Skip").boundingBox();
   await page.mouse.move(box.x + 10, box.y + box.height / 2);
   await page.mouse.down();
@@ -882,6 +969,15 @@ async function focus(page) {
   await page.getByText("Dragged outside", { exact: true }).waitFor();
   await page.mouse.up();
   assert(!(await active("Skip")));
+  const x = box.x + 8, y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 22, y, {steps: 3});
+  await page.mouse.up();
+  await page.mouse.click(x, y);
+  await page.getByText("Click 1", {exact: true}).waitFor({timeout: 5000});
+  await page.mouse.click(x, y);
+  await page.getByText("Click 2", {exact: true}).waitFor({timeout: 5000});
 }
 
 async function events(page) {
@@ -1211,6 +1307,7 @@ async function check(browser, kind, test) {
       await check(browser, "pointer", pointer);
       await check(browser, "buffers", buffers);
       await check(browser, "windowstate", windowstate);
+      await check(browser, "windowfocus", windowfocus);
       await check(browser, "events", events);
       await check(browser, "paintwheel", paintwheel);
       await check(browser, "synclayout", async page => {
@@ -1325,7 +1422,7 @@ async function check(browser, kind, test) {
           .filter(entry => entry.name.endsWith(".wasm"))), []);
       });
     }
-    for (const [name, test] of Object.entries({ main, controls, applet, menus, frames, windowstate, cards, gridbag, direction, events, focus, provider, keys, transfer, input, styles, actions, text, menuaccess, paintwheel })) {
+    for (const [name, test] of Object.entries({ main, controls, applet, menus, frames, windowstate, windowfocus, cards, gridbag, direction, events, focus, provider, keys, transfer, input, styles, actions, text, menuaccess, paintwheel })) {
       await check(browser, name, test);
       if (name === "applet") await check(browser, name, embeddedApplet);
     }

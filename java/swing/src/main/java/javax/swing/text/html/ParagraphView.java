@@ -30,11 +30,13 @@ import java.awt.Rectangle;
 import java.awt.Shape;
 
 import javax.swing.SizeRequirements;
+import javax.swing.event.DocumentEvent;
 import javax.swing.text.AttributeSet;
 import javax.swing.text.Element;
 import javax.swing.text.JTextComponent;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.View;
+import javax.swing.text.ViewFactory;
 
 /**
  * Displays the paragraph and uses CSS attributes for its
@@ -216,6 +218,19 @@ public class ParagraphView extends javax.swing.text.ParagraphView {
             }
         }
         return true;
+    }
+
+    @Override
+    public void removeUpdate(DocumentEvent event, Shape allocation, ViewFactory factory) {
+        super.removeUpdate(event, allocation, factory);
+        // Joining blocks can leave a wrapped fragment extending beyond the
+        // shortened paragraph. A deletion at its new end is outside the
+        // normal damage range, so rebuild the rows before the next paint.
+        int rows = getViewCount();
+        if (rows > 1 && (event.getOffset() >= getEndOffset()
+                || getView(rows - 1).getEndOffset() > getEndOffset())) {
+            preferenceChanged(null, true, true);
+        }
     }
 
     /**

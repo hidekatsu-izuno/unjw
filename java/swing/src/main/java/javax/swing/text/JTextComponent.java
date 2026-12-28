@@ -938,6 +938,10 @@ public abstract class JTextComponent extends JComponent implements Scrollable, A
 
         DropLocation old = dropLocation;
         dropLocation = textLocation;
+        if (old != null && textLocation == null) {
+            // A native drag can consume the release that ends selection.
+            caretEvent.finishDrag();
+        }
         firePropertyChange("dropLocation", old, dropLocation);
 
         return retVal;
@@ -4566,6 +4570,17 @@ public abstract class JTextComponent extends JComponent implements Scrollable, A
         }
 
         public void focusLost(FocusEvent fe) {
+            finishDrag();
+        }
+
+        private void finishDrag() {
+            if (dragActive) {
+                dragActive = false;
+                Caret caret = ((JTextComponent)getSource()).getCaret();
+                if (caret != null && (caret.getDot() != dot || caret.getMark() != mark)) {
+                    fire();
+                }
+            }
         }
 
         // --- MouseListener methods -----------------------------------

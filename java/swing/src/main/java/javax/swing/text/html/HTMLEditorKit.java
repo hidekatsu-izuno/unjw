@@ -394,6 +394,8 @@ public class HTMLEditorKit extends StyledEditorKit implements Accessible {
         c.addMouseListener(linkHandler);
         c.addMouseMotionListener(linkHandler);
         c.addCaretListener(nextLinkAction);
+        c.addPropertyChangeListener("document", nextLinkAction);
+        c.addPropertyChangeListener("highlighter", nextLinkAction);
         super.install(c);
         theEditor = c;
     }
@@ -409,6 +411,9 @@ public class HTMLEditorKit extends StyledEditorKit implements Accessible {
         c.removeMouseListener(linkHandler);
         c.removeMouseMotionListener(linkHandler);
         c.removeCaretListener(nextLinkAction);
+        c.removePropertyChangeListener("document", nextLinkAction);
+        c.removePropertyChangeListener("highlighter", nextLinkAction);
+        clearLinkNavigation(c.getHighlighter());
         super.deinstall(c);
         theEditor = null;
         accessibleContext = null;
@@ -641,6 +646,7 @@ public class HTMLEditorKit extends StyledEditorKit implements Accessible {
         if (o != null) {
             o.input = null;
             o.linkHandler = new LinkController();
+            o.clearLinkNavigation(null);
         }
         return o;
     }
@@ -1687,7 +1693,16 @@ public class HTMLEditorKit extends StyledEditorKit implements Accessible {
     // link navigation support
     private boolean foundLink = false;
     private int prevHypertextOffset = -1;
-    private Object linkNavigationTag;
+    private transient Object linkNavigationTag;
+
+    private void clearLinkNavigation(Highlighter h) {
+        if (h != null && linkNavigationTag != null) {
+            h.removeHighlight(linkNavigationTag);
+        }
+        linkNavigationTag = null;
+        prevHypertextOffset = -1;
+        foundLink = false;
+    }
 
 
     /**
@@ -2169,7 +2184,18 @@ public class HTMLEditorKit extends StyledEditorKit implements Accessible {
      * keyboard navigation of text elements directly.
      */
     @SuppressWarnings("serial") // Superclass is not serializable across versions
-    static class NavigateLinkAction extends TextAction implements CaretListener {
+    static class NavigateLinkAction extends TextAction
+            implements CaretListener, java.beans.PropertyChangeListener {
+        public void propertyChange(java.beans.PropertyChangeEvent e) {
+            JTextComponent c = (JTextComponent)e.getSource();
+            HTMLEditorKit kit = getHTMLEditorKit(c);
+            if (kit != null) {
+                // A replacement highlighter does not own the old tag.
+                kit.clearLinkNavigation("document".equals(e.getPropertyName())
+                        ? c.getHighlighter() : null);
+            }
+        }
+
 
         private static final FocusHighlightPainter focusPainter =
             new FocusHighlightPainter(null);

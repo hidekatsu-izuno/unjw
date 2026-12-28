@@ -257,6 +257,12 @@ impl Op {
                         LocalGet(1),
                         RefTestNonNull(HeapType::Concrete(window)),
                         If(E),
+                    ]);
+                    field(window, frame::STATE, 1, c);
+                    c.extend([
+                        I32Const(1),
+                        I32And,
+                        BrIf(2),
                         LocalGet(1),
                         Call(virtual_call(Builtin::Desktop(Window), "isFocusableWindow", "()Z", l)?),
                         I32Eqz,

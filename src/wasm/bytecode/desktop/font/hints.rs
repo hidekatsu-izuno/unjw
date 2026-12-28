@@ -323,17 +323,10 @@ impl MapOp {
                 ]);
             }
             Self::Equals => {
+                // Subclasses can expose entries held outside the private backing map.
                 field(class, 0, 0, code);
                 code.extend([
                     W::LocalGet(1),
-                    W::RefTestNonNull(HeapType::Concrete(class)),
-                    W::If(BlockType::Result(PAYLOAD)),
-                ]);
-                field(class, 0, 1, code);
-                code.extend([
-                    W::Else,
-                    W::LocalGet(1),
-                    W::End,
                     W::Call(virtual_call(HASH_MAP, "equals", HAS, linker)?),
                 ]);
             }

@@ -6,7 +6,7 @@ cli=${UNJW_CLI:-target/debug/unjw}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/classes"
-javac --release 8 -d "$work/classes" tests/fixtures/Browser{SyncLayout,CardLayout,MenuBar,Layouts,Counter,CounterApplet,Session,Applet,Main,Controls,Menus,Frames,WindowState,Buffers,Pointer,Cards,GridBag,Direction,ComponentEvents,Focus,Provider,Keys,Transfer,Input,Styles,Actions,Text,MenuAccess,PaintWheel}.java
+javac --release 8 -d "$work/classes" tests/fixtures/Browser{SyncLayout,CardLayout,MenuBar,Layouts,Counter,CounterApplet,Session,Applet,Main,Controls,Menus,Frames,WindowState,WindowFocus,Buffers,Pointer,Cards,GridBag,Direction,ComponentEvents,Focus,Provider,Keys,Transfer,Input,Styles,Actions,Text,MenuAccess,PaintWheel}.java
 jar cf "$work/sample.jar" -C "$work/classes" .
 # Plain JARs select the headless CLI. The Web entry is fixed by the build.
 compile_cli() {
@@ -55,6 +55,7 @@ if [[ ${1:-} != --widgets ]]; then
     "$cli" wasm --web --main-class=demo.BrowserPointer "$work/sample.jar" -o "$work/pointer.wasm"
     "$cli" wasm --web --main-class=demo.BrowserBuffers "$work/sample.jar" -o "$work/buffers.wasm"
     "$cli" wasm --web --main-class=demo.BrowserWindowState "$work/sample.jar" -o "$work/windowstate.wasm"
+    "$cli" wasm --web --main-class=demo.BrowserWindowFocus "$work/sample.jar" -o "$work/windowfocus.wasm"
     "$cli" wasm --web --main-class=demo.BrowserComponentEvents "$work/sample.jar" -o "$work/events.wasm"
     "$cli" wasm --web --main-class=demo.BrowserPaintWheel "$work/sample.jar" -o "$work/paintwheel.wasm"
     "$cli" wasm --web --main-class=demo.BrowserSyncLayout "$work/sample.jar" -o "$work/synclayout.wasm"
@@ -100,6 +101,7 @@ echo '{"wasm":["--web","--main-class=demo.BrowserMain"]}' > "$work/config.json"
 "$cli" wasm --web --main-class=demo.BrowserMenus "$work/sample.jar" -o "$work/menus.wasm"
 "$cli" wasm --web --main-class=demo.BrowserFrames "$work/sample.jar" -o "$work/frames.wasm"
 "$cli" wasm --web --main-class=demo.BrowserWindowState "$work/sample.jar" -o "$work/windowstate.wasm"
+"$cli" wasm --web --main-class=demo.BrowserWindowFocus "$work/sample.jar" -o "$work/windowfocus.wasm"
 "$cli" wasm --web --main-class=demo.BrowserCards "$work/sample.jar" -o "$work/cards.wasm"
 "$cli" wasm --web --main-class=demo.BrowserGridBag "$work/sample.jar" -o "$work/gridbag.wasm"
 "$cli" wasm --web --main-class=demo.BrowserDirection "$work/sample.jar" -o "$work/direction.wasm"

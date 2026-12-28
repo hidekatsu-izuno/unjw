@@ -156,15 +156,11 @@ public abstract class AbstractDocument implements Document, Serializable {
         }
         putProperty( I18NProperty, defaultI18NProperty);
 
-        //REMIND(bcb) This creates an initial bidi element to account for
-        //the \n that exists by default in the content.  Doing it this way
-        //seems to expose a little too much knowledge of the content given
-        //to us by the sub-class.  Consider having the sub-class' constructor
-        //make an initial call to insertUpdate.
+        // Cover any initial content as well as the implied final break.
         writeLock();
         try {
             Element[] p = new Element[1];
-            p[0] = new BidiElement( bidiRoot, 0, 1, 0 );
+            p[0] = new BidiElement(bidiRoot, 0, data.length(), 0);
             bidiRoot.replace(0,0,p);
         } finally {
             writeUnlock();
@@ -293,6 +289,10 @@ public abstract class AbstractDocument implements Document, Serializable {
      * @see EventListenerList
      */
     protected void fireUndoableEditUpdate(UndoableEditEvent e) {
+        if (formatterEdit != null) {
+            formatterEdit.addEdit(e.getEdit());
+            return;
+        }
         if (e.getEdit() instanceof DefaultDocumentEvent) {
             e = new UndoableEditEvent(e.getSource(),
                     new DefaultDocumentEventUndoableWrapper(
@@ -1576,6 +1576,36 @@ public abstract class AbstractDocument implements Document, Serializable {
      * Used by DocumentFilter to do actual insert/remove.
      */
     private transient DocumentFilter.FilterBypass filterBypass;
+    private transient FormatterEdit formatterEdit;
+
+    // Called by DefaultFormatter from within the document's write lock.
+    // An undo must restore the original text, never the intermediate state
+    // between removing the formatted range and inserting its replacement.
+    final void replaceFormatted(DocumentFilter.FilterBypass bypass, int offset,
+                                int length, String text, AttributeSet attrs)
+            throws BadLocationException {
+        if (formatterEdit != null || length == 0 || text == null || text.isEmpty()) {
+            bypass.replace(offset, length, text, attrs);
+            return;
+        }
+        FormatterEdit edit = new FormatterEdit();
+        formatterEdit = edit;
+        try {
+            bypass.replace(offset, length, text, attrs);
+        } finally {
+            formatterEdit = null;
+            edit.end();
+            if (edit.isSignificant()) {
+                fireUndoableEditUpdate(new UndoableEditEvent(this, edit));
+            }
+        }
+    }
+
+    @SuppressWarnings("serial")
+    private class FormatterEdit extends CompoundEdit implements UndoableEditLockSupport {
+        public void lockEdit() { writeLock(); }
+        public void unlockEdit() { writeUnlock(); }
+    }
 
     private static final String BAD_LOCK_STATE = "document lock failure";
 

@@ -1567,6 +1567,19 @@ impl ClassFile {
         self.pool.unlinked_class(index)
     }
 
+    // Only inspect literal values in code that registers constraint streams.
+    pub(crate) fn validation_mapping_literals(&self) -> Vec<String> {
+        if !self.pool.entries.iter().any(|entry| matches!(entry, Constant::AsciiText(s) if &**s == "addMapping")) {
+            return Vec::new();
+        }
+        self.pool.entries.iter().filter_map(|entry| {
+            let Constant::String(index) = entry else { return None };
+            let units = self.pool.entry(*index).ok()?.text_units()?;
+            let value = String::from_utf16(&units).ok()?;
+            (value.ends_with(".xml") || value.contains("<constraint-mappings")).then_some(value)
+        }).collect()
+    }
+
     pub(crate) fn references_entity_parts(&self) -> bool {
         self.pool.entries.iter().any(|entry| match entry {
             Constant::AsciiText(s) => {

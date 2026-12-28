@@ -1818,6 +1818,8 @@ public class BasicComboBoxUI extends ComboBoxUI {
                 }
                 else if ( propertyName == "editor" && comboBox.isEditable() ) {
                     addEditor();
+                    isMinimumSizeDirty = true;
+                    isDisplaySizeDirty = true;
                     comboBox.revalidate();
                 }
                 else if ( propertyName == "editable" ) {
@@ -1829,6 +1831,8 @@ public class BasicComboBoxUI extends ComboBoxUI {
                         removeEditor();
                     }
                     updateToolTipTextForChildren();
+                    isMinimumSizeDirty = true;
+                    isDisplaySizeDirty = true;
                     comboBox.revalidate();
                 }
                 else if ( propertyName == "enabled" ) {

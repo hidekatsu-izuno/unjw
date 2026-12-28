@@ -74,7 +74,7 @@ public class ImageGrayKeyProbe {
                         }
                         System.out.print(type + " " + existing + " ");
                         try { show(reader.read(0, p)); }
-                        catch (IIOException e) { System.out.println("unsupported"); }
+                        catch (IIOException e) { System.out.println(existing ? "invalid" : "unsupported"); }
                         catch (IllegalArgumentException e) { System.out.println("invalid"); }
                     }
                 }

@@ -62,7 +62,8 @@ public class ActionMap implements Serializable {
     private transient ArrayTable     arrayTable;
     /** Parent that handles any bindings we don't contain. */
     private ActionMap                               parent;
-
+    // A UI may install an ordinary map through SwingUtilities.replaceUIActionMap.
+    boolean uiParent;
 
     /**
      * Creates an <code>ActionMap</code> with no parent and no mappings.
@@ -76,6 +77,7 @@ public class ActionMap implements Serializable {
      * @param map  the <code>ActionMap</code> that is the parent of this one
      */
     public void setParent(ActionMap map) {
+        uiParent = false;
         this.parent = map;
     }
 

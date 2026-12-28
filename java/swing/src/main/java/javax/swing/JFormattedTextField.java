@@ -985,7 +985,12 @@ public class JFormattedTextField extends JTextField {
             this.ftf = ftf;
             if (ftf != null) {
                 try {
-                    ftf.setText(valueToString(ftf.getValue()));
+                    // Reinstalling a formatter on focus changes should not
+                    // create undoable edits for an unchanged display value.
+                    String text = valueToString(ftf.getValue());
+                    if (!ftf.getText().equals(text)) {
+                        ftf.setText(text);
+                    }
                 } catch (ParseException pe) {
                     ftf.setText("");
                     setEditValid(false);

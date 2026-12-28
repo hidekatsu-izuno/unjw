@@ -13,6 +13,7 @@ pub(super) use property_xml::preferences::{read_map, write_map};
 mod sax;
 mod stax;
 mod validation;
+mod validation_mappings;
 mod xml_input;
 pub(in crate::runtime_cli) use output::Encoding;
 
@@ -109,6 +110,7 @@ pub(super) const fn services<T: 'static>() -> &'static [super::Service<T>] {
         |l, _, _, _| sax::link(l),
         |l, _, _, _| stax::link(l),
         |l, _, _, _| validation::link(l),
+        |l, _, _, _| validation_mappings::link(l),
         |l, _, _, _| dom::link(l),
         |l, r, _, _| output::link(l, r),
         |l, _, _, _| json::link(l),

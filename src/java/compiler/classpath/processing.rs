@@ -238,6 +238,7 @@ fn annotations(list: &[RuntimeAnnotation]) -> String {
 
 #[derive(Default)]
 pub(super) struct Metadata {
+    enclosing: HashMap<String, String>,
     annotations: HashMap<ModelOwner, Vec<RuntimeAnnotation>>,
     types: HashMap<ModelOwner, Vec<TypeAnnotation>>,
     parameters: Vec<Vec<Vec<RuntimeAnnotation>>>,
@@ -247,6 +248,13 @@ pub(super) struct Metadata {
 impl Metadata {
     pub(super) fn read(file: &ClassFile, attributes: ModelAttributes) -> Self {
         let mut data = Self::default();
+        // A plain descriptor has no enclosing-type segments. Preserve
+        // InnerClasses links instead of assuming every '$' is a boundary.
+        for entry in attributes.inner_classes {
+            if entry.access & 8 == 0 && let Some(outer) = entry.outer {
+                data.enclosing.insert(entry.inner, outer);
+            }
+        }
         data.parameters.resize_with(file.methods.len(), Vec::new);
         for (owner, attr, _) in attributes.annotations {
             match attr {
@@ -303,12 +311,14 @@ impl Metadata {
 // Preserve the location of each type-use annotation. For example an
 // annotation on List<@A String[]> belongs to argument 0, array component.
 struct Uses<'a> {
+    enclosing: Option<&'a HashMap<String, String>>,
     entries: &'a [TypeAnnotation],
     target: Target,
 }
 impl<'a> Uses<'a> {
     fn new(data: Option<&'a Metadata>, owner: ModelOwner, target: Target) -> Self {
         Self {
+            enclosing: data.map(|m| &m.enclosing),
             entries: data
                 .and_then(|m| m.types.get(&owner))
                 .map_or(&[], Vec::as_slice),
@@ -337,56 +347,78 @@ impl<'a> Uses<'a> {
                 path.pop();
                 format!("[{inner}]")
             }
-            Type::Class {
-                name: n,
-                arguments,
-                owner,
-            } if owner.is_some() || !arguments.is_empty() => {
-                // JVM paths start at the outermost type. Each non-static
-                // member advances one INNER_TYPE step before its arguments.
-                let base = path.len();
-                let enclosing = owner.as_deref().map(|outer| self.render_at(outer, path));
-                let mut segment = owner.as_deref();
-                while let Some(Type::Class { owner, .. }) = segment {
-                    path.push(Step::Inner);
+            Type::Class { .. } => {
+                // Generic signatures can supply some or all owner segments.
+                // Fill the missing leading segments from InnerClasses,
+                // stopping at a static boundary or an invalid cycle.
+                let mut segments: Vec<(&str, &[Argument])> = Vec::new();
+                let mut segment = Some(t);
+                while let Some(Type::Class { name, arguments, owner }) = segment {
+                    segments.push((name, arguments));
                     segment = owner.as_deref();
                 }
-                let mut args = Vec::new();
-                for (i, arg) in arguments.iter().enumerate() {
-                    path.push(Step::Argument(i as u8));
-                    let text = match arg {
-                        Argument::Exact(t) => self.render_at(t, path),
-                        Argument::Any => annotated_type(&self.at(path), "?".into()),
-                        Argument::Extends(t) | Argument::Super(t) => {
-                            path.push(Step::Wildcard);
-                            let bound = self.render_at(t, path);
-                            path.pop();
-                            let direction = if matches!(arg, Argument::Super(_)) {
-                                "super"
-                            } else {
-                                "extends"
-                            };
-                            annotated_type(&self.at(path), format!("? {direction} {bound}"))
+                if let Some(links) = self.enclosing {
+                    while let Some(outer) = links.get(segments.last().unwrap().0) {
+                        if segments.iter().any(|(n, _)| n == outer) {
+                            break;
                         }
-                    };
-                    path.pop();
-                    args.push(text);
+                        segments.push((outer, &[]));
+                    }
                 }
-                let mut raw = name(n);
-                if !args.is_empty() {
-                    write!(raw, "<{}>", args.join(",")).unwrap();
+                let base = path.len();
+                let mut rendered: Option<String> = None;
+                for (n, arguments) in segments.into_iter().rev() {
+                    if rendered.is_some() {
+                        path.push(Step::Inner);
+                    }
+                    let mut raw = self.render_segment(n, arguments, path);
+                    if let Some(outer) = rendered {
+                        raw = member_type(&outer, raw);
+                    }
+                    rendered = Some(annotated_type(&self.at(path), raw));
                 }
-                if let Some(enclosing) = enclosing {
-                    raw = format!("^{{{}}}{raw}", encode_type_part(&enclosing));
-                }
-                let result = annotated_type(&self.at(path), raw);
                 path.truncate(base);
-                return result;
+                return rendered.unwrap();
             }
             _ => display(t),
         };
         annotated_type(&self.at(path), raw)
     }
+
+    fn render_segment(&self, n: &str, arguments: &[Argument], path: &mut Vec<Step>) -> String {
+        let mut args = Vec::new();
+        for (i, arg) in arguments.iter().enumerate() {
+            path.push(Step::Argument(i as u8));
+            let text = match arg {
+                Argument::Exact(t) => self.render_at(t, path),
+                Argument::Any => annotated_type(&self.at(path), "?".into()),
+                Argument::Extends(t) | Argument::Super(t) => {
+                    path.push(Step::Wildcard);
+                    let bound = self.render_at(t, path);
+                    path.pop();
+                    let direction = if matches!(arg, Argument::Super(_)) {
+                        "super"
+                    } else {
+                        "extends"
+                    };
+                    annotated_type(&self.at(path), format!("? {direction} {bound}"))
+                }
+            };
+            path.pop();
+            args.push(text);
+        }
+        let mut raw = name(n);
+        if !args.is_empty() {
+            write!(raw, "<{}>", args.join(",")).unwrap();
+        }
+        raw
+    }
+}
+
+/// Preserve the type arguments and annotations on the enclosing instance
+/// independently of annotations on the member type.
+pub fn member_type(enclosing: &str, member: String) -> String {
+    format!("^{{{}}}{member}", encode_type_part(enclosing))
 }
 
 pub fn annotated_type(annotations: &str, ty: String) -> String {

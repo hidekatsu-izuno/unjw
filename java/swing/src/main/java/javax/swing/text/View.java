@@ -704,9 +704,13 @@ public abstract class View implements SwingConstants {
      * @see View#changedUpdate
      */
     public void insertUpdate(DocumentEvent e, Shape a, ViewFactory f) {
-        if (getViewCount() > 0) {
-            Element elem = getElement();
-            DocumentEvent.ElementChange ec = e.getChange(elem);
+        // A composite can be empty after removing its last child.
+        // A structural insertion must still create the first new view.
+        Element elem = getElement();
+        DocumentEvent.ElementChange ec = e.getChange(elem);
+        if (getViewCount() > 0 || (this instanceof CompositeView && f != null &&
+                ec != null && ec.getIndex() == 0 &&
+                (ec.getChildrenRemoved() == null || ec.getChildrenRemoved().length == 0))) {
             if (ec != null) {
                 if (! updateChildren(ec, e, f)) {
                     // don't consider the element changes they

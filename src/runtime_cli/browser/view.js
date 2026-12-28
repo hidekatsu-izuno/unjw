@@ -432,6 +432,10 @@ function create(kind, id) {
     };
     const header = document.createElement("header");
     header.append(heading, close);
+    // Window decorations still respond to clicks on a non-focusable window.
+    header.addEventListener("mousedown", e => {
+      if (node.focusBlocked) e.preventDefault();
+    });
     node.setAttribute("aria-labelledby", heading.id);
     node.contentBox = document.createElement("div");
     if (kind === "frame") {
@@ -445,7 +449,7 @@ function create(kind, id) {
       node.menuBox = document.createElement("div");
       node.append(header, node.menuBox, node.contentBox);
       node.onpointerdown = () => {
-        if (!(node.frameState & 1) && !node.classList.contains("active")) {
+        if (!node.focusBlocked && !(node.frameState & 1) && !node.classList.contains("active")) {
           node.classList.add("active");
           send(id, 8);
         }
@@ -616,11 +620,32 @@ function bindInput(node, id, mask) {
       if (e.button !== 2) emit(502, modifiers(e), position(0), position(0), 1, 3);
     });
   }
+  // Browsers can send a click after a drag ending on the same control.
+  // Track each button separately and flush pending motion before release.
+  let dragged = 0, pendingMove;
+  function flushMove() {
+    const e = pendingMove;
+    pendingMove = null;
+    if (e && !node.events.signal.aborted && node.isConnected) mouse(e, e.buttons ? 506 : 503);
+  }
   if (mask & 1) {
-    on("click", e => mouse(e, 500));
-    on("auxclick", e => mouse(e, 500));
-    on("mousedown", e => mouse(e, 501));
-    on("mouseup", e => mouse(e, 502));
+    const buttonBit = e => [1, 4, 2][e.button] || 0;
+    const click = e => {
+      if (!e.detail || !(dragged & buttonBit(e))) mouse(e, 500);
+      dragged &= ~buttonBit(e);
+    };
+    on("click", click);
+    on("auxclick", click);
+    on("mousedown", e => {
+      flushMove();
+      dragged &= ~buttonBit(e);
+      mouse(e, 501);
+    });
+    on("mouseup", e => {
+      flushMove();
+      mouse(e, 502);
+    });
+    on("mousemove", e => { dragged |= e.buttons; });
     on("mouseenter", e => mouse(e, 504));
     on("mouseleave", e => mouse(e, 505));
   }
@@ -631,13 +656,11 @@ function bindInput(node, id, mask) {
       if (e.pointerType === "mouse" && e.isTrusted) control.setPointerCapture(e.pointerId);
     });
     const signal = node.events.signal;
-    let last;
     on("mousemove", e => {
-      if (!last) requestAnimationFrame(() => {
-        if (!signal.aborted && node.isConnected) mouse(last, last.buttons ? 506 : 503);
-        last = null;
+      if (!pendingMove) requestAnimationFrame(() => {
+        if (!signal.aborted) flushMove();
       });
-      last = e;
+      pendingMove = e;
     });
   }
   if (mask & 32) {

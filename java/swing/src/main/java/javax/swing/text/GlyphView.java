@@ -152,7 +152,7 @@ public class GlyphView extends View implements TabableView, Cloneable {
         Document doc = getDocument();
         if (doc instanceof StyledDocument) {
             AttributeSet attr = getAttributes();
-            if (attr.isDefined(StyleConstants.Background)) {
+            if (attr.getAttribute(StyleConstants.Background) != null) {
                 return ((StyledDocument)doc).getBackground(attr);
             }
         }

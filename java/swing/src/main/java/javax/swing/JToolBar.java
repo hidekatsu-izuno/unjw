@@ -151,10 +151,7 @@ public class JToolBar extends JComponent implements SwingConstants, Accessible
         checkOrientation( orientation );
 
         this.orientation = orientation;
-        DefaultToolBarLayout layout =  new DefaultToolBarLayout( orientation );
-        setLayout( layout );
-
-        addPropertyChangeListener( layout );
+        setLayout(new DefaultToolBarLayout(orientation));
 
         updateUI();
     }
@@ -178,7 +175,12 @@ public class JToolBar extends JComponent implements SwingConstants, Accessible
     @BeanProperty(hidden = true, visualUpdate = true, description
             = "The UI object that implements the Component's LookAndFeel.")
     public void setUI(ToolBarUI ui) {
+        boolean hadLayout = getLayout() != null;
         super.setUI(ui);
+        // Uninstalling Synth removes its layout even on a direct UI change.
+        if (ui != null && hadLayout && getLayout() == null) {
+            setLayout(new DefaultToolBarLayout(getOrientation()));
+        }
     }
 
     /**
@@ -808,6 +810,9 @@ public class JToolBar extends JComponent implements SwingConstants, Accessible
             removePropertyChangeListener((PropertyChangeListener)oldMgr);
         }
         super.setLayout(mgr);
+        if (mgr instanceof DefaultToolBarLayout layout) {
+            addPropertyChangeListener(layout);
+        }
     }
 
 /////////////////

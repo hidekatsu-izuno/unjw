@@ -79,6 +79,20 @@ public class BrowserText {
         frame.add(status);
         frame.setSize(420, 330);
         frame.setVisible(true);
+        // JDK-6316439. A displayed text area follows appended output only
+        // while the insertion point is at the end.
+        String original = notes.getText();
+        notes.setText("");
+        notes.append("123");
+        if (notes.getCaretPosition() != 3) throw new AssertionError("first append");
+        notes.append("456");
+        if (notes.getCaretPosition() != 6) throw new AssertionError("second append");
+        notes.select(1, 2);
+        notes.append("789");
+        if (notes.getSelectionStart() != 1 || notes.getSelectionEnd() != 2)
+            throw new AssertionError("lost selection");
+        notes.setText(original);
+        notes.setCaretPosition(0);
     }
 
     private void report(TextComponent component) {

@@ -4,6 +4,7 @@ use super::*;
 use crate::wasm::bytecode::exceptions;
 
 mod mapping_streams;
+pub(super) mod programmatic;
 pub(super) use mapping_streams::add_xml;
 const CONFIG_RESOLVER: u32 = 10;
 pub(super) const ACTIVE_FACTORY: u32 = 11;
@@ -61,6 +62,7 @@ pub(super) fn emit<R: Read + Seek>(
         }
         Method::Configure => return configure(class, l, c),
         Method::ProviderFactory => return build(class, l, c),
+        Method::ApplyMappings => return programmatic::emit(l, c),
         _ => unreachable!(),
     }
     Ok(vec![])
@@ -300,20 +302,12 @@ fn configure<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code) -> Res
     Ok(vec![PAYLOAD; 6])
 }
 
-// Only the built-in provider is restricted. A resolver may select a
-// different provider on every build, so never reject streams at registration.
-fn reject_streams<R: Read + Seek>(l: &mut Linker<R>, c: &mut Code) -> Result<()> {
-    c.extend([
-        W::Call(virtual_call(J(C::Set), "isEmpty", "()Z", l)?),
-        W::I32Eqz,
-        W::If(EMPTY),
-    ]);
-    let detail = concat::word(
-        "Configuration.addMapping() requires an external Jakarta Validation provider",
-        l,
-    );
-    exceptions::throw_new_with_message(l.exception(ERROR), W::Call(detail), c);
-    c.push(W::End);
+fn apply_mappings<R: Read + Seek>(
+    class: u32, factory: u32, l: &mut Linker<R>, c: &mut Code,
+) -> Result<()> {
+    c.extend([W::LocalGet(factory), W::Call(static_call(
+        class, B(ConfigurationImpl), "unjwApplyMappings", programmatic::DESC, l,
+    )?)]);
     Ok(())
 }
 
@@ -328,7 +322,7 @@ fn check_builtin<R: Read + Seek>(
     field(config, config_state::MAPPINGS, slot, c);
     c.extend([W::RefIsNull, W::I32Eqz, W::If(EMPTY)]);
     field(config, config_state::MAPPINGS, slot, c);
-    reject_streams(l, c)?;
+    apply_mappings(config, if slot == 0 { 1 } else { 2 }, l, c)?;
     c.push(W::End);
     Ok(())
 }
@@ -359,16 +353,6 @@ fn build<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code) -> Result<
         W::Return,
         W::End,
     ]);
-    c.extend([
-        W::LocalGet(1),
-        W::Call(virtual_call(
-            B(ConfigurationState),
-            "getMappingStreams",
-            "()Ljava/util/Set;",
-            l,
-        )?),
-    ]);
-    reject_streams(l, c)?;
     // A third-party ConfigurationState can supply the same provider overrides
     // as the fluent API. Copy them into a fresh configuration before snapshot.
     extractor::context::create(ConfigurationImpl, l, c)?;
@@ -417,7 +401,10 @@ fn build<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Code) -> Result<
         W::Block(EMPTY),W::Loop(EMPTY),W::LocalGet(3),W::Call(virtual_call(J(C::Iterator),"hasNext","()Z",l)?),W::I32Eqz,W::BrIf(1),
         W::LocalGet(2),W::LocalGet(3),W::Call(virtual_call(J(C::Iterator),"next",OBJECT,l)?),
         W::Call(virtual_call(B(Configuration),"addValueExtractor","(Ljakarta/validation/valueextraction/ValueExtractor;)Ljakarta/validation/Configuration;",l)?),W::Drop,W::Br(0),W::End,W::End,
-        W::LocalGet(2),W::Call(build)]);
+        W::LocalGet(2),W::Call(build),W::LocalSet(2),
+        W::LocalGet(1),W::Call(virtual_call(B(ConfigurationState),"getMappingStreams","()Ljava/util/Set;",l)?)]);
+    apply_mappings(class, 2, l, c)?;
+    c.push(W::LocalGet(2));
     Ok(vec![PAYLOAD; 2])
 }
 

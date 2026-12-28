@@ -121,7 +121,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn check<R: Read + Seek>(
         let name = concat::word(&method.name, l);
         c.push(W::Block(EMPTY));
         if let Some(mapped) = method.mapped {
-            mapping_flag(l, c);
+            mapping_flag(&method.owner, B(Engine), l, c)?;
             if mapped {
                 c.push(W::I32Eqz);
             }
@@ -385,6 +385,7 @@ fn validate<R: Read + Seek>(
         },
     ]);
     let member = Member {
+        selection: 1,
         name: name.to_owned(),
         ty: part.ty,
         arguments: part.arguments,

@@ -59,8 +59,31 @@ public class ValidationMappingProbe {
         }
         if (owner.reads != 0) throw new AssertionError("getter executed");
     }
+    static void programmatic(boolean spec) throws Exception {
+        byte[] data;
+        try (var resource = ValidationMappingProbe.class.getResourceAsStream("/META-INF/constraints.xml")) {
+            data = new String(resource.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
+                .replace("<constraint-mappings ", "<!-- supplied -->\n<constraint-mappings ")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        }
+        var input = new java.io.ByteArrayInputStream(data);
+        var config = Validation.byDefaultProvider().configure().ignoreXmlConfiguration().addMapping(input);
+        try (var factory = config.buildValidatorFactory()) {
+            if (spec) {
+                checkReturn(factory.usingContext().getValidator(), true);
+                if (input.available() != data.length) throw new AssertionError("stream not reset");
+            } else check(factory.getValidator());
+        }
+        for (byte[] bad : new byte[][] {data, new byte[]{60}}) {
+            try (var factory = Validation.byDefaultProvider().configure()
+                    .addMapping(new java.io.ByteArrayInputStream(bad)).buildValidatorFactory()) {
+                throw new AssertionError("duplicate or malformed mapping accepted");
+            } catch (ValidationException expected) { System.out.println("rejected"); }
+        }
+    }
     public static void main(String[] args) throws Exception {
         Locale.setDefault(Locale.US);
+        programmatic(args.length != 0);
         var c=Validation.byDefaultProvider().configure();
         System.out.println(c.getBootstrapConfiguration().getConstraintMappingResourcePaths());
         try(var f=c.buildValidatorFactory();var g=Validation.byDefaultProvider().configure().ignoreXmlConfiguration().buildValidatorFactory()){

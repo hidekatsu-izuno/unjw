@@ -102,12 +102,7 @@ fn hash_code<R: Read + Seek>(
     if matches!(owner, ComponentSampleModel | PixelInterleavedSampleModel) {
         let class = l.classes.load_builtin(COMPONENT);
         banded::explicit(class, c);
-        banded::hash(
-            class,
-            l.classes.load("[I")?,
-            i32::from(owner == PixelInterleavedSampleModel),
-            c,
-        );
+        banded::hash(class, l.classes.load("[I")?, c);
         c.extend([W::Return, W::End]);
     }
     let stride = virtual_call(Builtin::Desktop(owner), "getScanlineStride", "()I", l)?;

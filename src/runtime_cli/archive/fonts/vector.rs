@@ -53,7 +53,19 @@ pub(super) fn with_matrix(
     let font = strike.matrix;
     let [a, b, c, d, _, _] = font;
     let mut endpoint = (end, 0.);
-    if shaped && font != IDENTITY {
+    if shaped && b != 0. {
+        let (dx, dy) = origin(font);
+        let transform = |x: f32, y: f32| {
+            (
+                dx + (a * x as f64 + c * y as f64) as f32,
+                dy + (b * x as f64 + d * y as f64) as f32,
+            )
+        };
+        for g in &mut glyphs {
+            (g.x, g.y) = transform(g.x, g.y);
+        }
+        endpoint = transform(end, 0.);
+    } else if shaped && font != IDENTITY {
         // The shaper has already placed its glyphs in user space. Retain
         // the font matrix for outlines and subsequent default layout.
         let (dx, dy) = origin(font);

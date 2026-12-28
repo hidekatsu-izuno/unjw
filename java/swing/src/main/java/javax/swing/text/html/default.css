@@ -212,10 +212,7 @@ var {font-weight: bold;
 table {
         border-style: outset;
         border-width: 0;
-}
-
-tr {
-	text-align: left
+        text-align: left
 }
 
 td {

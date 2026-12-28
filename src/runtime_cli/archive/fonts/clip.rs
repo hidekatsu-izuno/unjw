@@ -198,6 +198,57 @@ impl Clip {
         edges
     }
 
+    // EllipseIterator emits four tangent cubics. Area can rotate the starting
+    // point and reverse their direction. Check the complete control polygon,
+    // not just the bounding box or the endpoints of a closed path.
+    pub(super) fn ellipse_axes(&self) -> Option<(Point, Point)> {
+        let [start, a, b, c, d, close] = self.path.as_ref()?.commands.as_slice() else {
+            return None;
+        };
+        if [start.kind, a.kind, b.kind, c.kind, d.kind, close.kind] != [0, 3, 3, 3, 3, 4]
+            || start.points[0] != d.points[2]
+        {
+            return None;
+        }
+        let mut center = [0.; 2];
+        let mut radius = [0.; 2];
+        let k = 4. * (std::f64::consts::SQRT_2 - 1.) / 3.;
+        for axis in 0..2 {
+            let endpoints = [d, a, b, c].map(|s| s.points[2][axis]);
+            let [p, q, r, s] = endpoints;
+            // One pair is on the center line, the other at the extrema.
+            let (mid, offset) = if p == r && q != s {
+                (p, [0., q - p, 0., s - p])
+            } else if q == s && p != r {
+                (q, [p - q, 0., r - q, 0.])
+            } else {
+                return None;
+            };
+            if mid.fract() != 0. || !endpoints.into_iter().all(f64::is_finite) {
+                return None;
+            }
+            let extent = offset[0] + offset[1];
+            let tolerance = 8. * f64::EPSILON * mid.abs().max(extent.abs());
+            if extent.abs() <= tolerance || (extent + offset[2] + offset[3]).abs() > tolerance {
+                return None;
+            }
+            for (i, seg) in [a, b, c, d].into_iter().enumerate() {
+                let j = (i + 1) % 4;
+                let controls = [endpoints[i] + k * offset[j], endpoints[j] + k * offset[i]];
+                for (point, expected) in seg.points.iter().zip(controls) {
+                    if !point[axis].is_finite() || (point[axis] - expected).abs() > tolerance {
+                        return None;
+                    }
+                }
+            }
+            center[axis] = mid;
+            radius[axis] = extent.abs();
+        }
+        // Adjacent endpoints must lie on different axes.
+        let [x, y] = start.points[0];
+        ((x == center[0]) != (y == center[1])).then_some((center, radius))
+    }
+
     pub(super) fn draw_path(&self, dx: i32, dy: i32) -> skia_rs::prelude::Path {
         use skia_rs::prelude::PathBuilder;
         if let Some(path) = &self.path {
@@ -210,6 +261,25 @@ impl Clip {
                 b.move_to(x, y);
             } else {
                 b.line_to(x, y);
+            }
+        }
+        b.close();
+        b.build()
+    }
+
+    pub(super) fn device_path(&self, mut matrix: Matrix, dx: i32, dy: i32) -> skia_rs::prelude::Path {
+        matrix[4] += matrix[0] * dx as f64 + matrix[2] * dy as f64;
+        matrix[5] += matrix[1] * dx as f64 + matrix[3] * dy as f64;
+        if let Some(path) = &self.path {
+            return path.transformed(matrix).draw_path(0, 0);
+        }
+        let mut b = skia_rs::prelude::PathBuilder::new();
+        for (i, &p) in self.vertices.iter().enumerate() {
+            let [x, y] = transform(matrix, p);
+            if i == 0 {
+                b.move_to(x as f32, y as f32);
+            } else {
+                b.line_to(x as f32, y as f32);
             }
         }
         b.close();

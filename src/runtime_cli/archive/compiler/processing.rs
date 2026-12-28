@@ -3,7 +3,7 @@
 use super::*;
 use std::fmt::Write;
 use unjw::java::compiler::{
-    classpath::processing::{annotated_type, constant, escape},
+    classpath::processing::{annotated_type, constant, escape, member_type},
     enter::{self, Source, TypeId},
     resolve::{ResolvedType, Resolver},
     syntax::{
@@ -441,13 +441,15 @@ impl Unit<'_, '_> {
 
     fn scoped_ty(&self, owner: Option<TypeId>, ty: &Type, params: &[TypeParameter]) -> String {
         let mut result = match &ty.kind {
-            TypeKind::Primitive { keyword, .. } => keyword.spelling().into(),
+            TypeKind::Primitive { keyword, annotations } => {
+                self.annotated_type(owner, annotations, keyword.spelling().into())
+            }
             TypeKind::Named(names) => {
                 let parts = names
                     .iter()
                     .map(|n| n.name.text.as_str())
                     .collect::<Vec<_>>();
-                let mut name = if parts.len() == 1 && params.iter().any(|p| p.name.text == parts[0])
+                let name = if parts.len() == 1 && params.iter().any(|p| p.name.text == parts[0])
                 {
                     parts[0].to_owned()
                 } else {
@@ -468,22 +470,24 @@ impl Unit<'_, '_> {
                         }
                     }
                 };
-                // Reinsert type arguments on every qualified segment, including
-                // the enclosing type of Outer<A>.Inner<B>.
-                let erased_len = name.len();
-                for (i, segment) in names.iter().enumerate().rev() {
-                    if segment.arguments.is_empty() {
+                // Keep each annotated or parameterized enclosing instance
+                // separate, using the same encoding as binary signatures.
+                let mut enclosing: Option<String> = None;
+                for (i, segment) in names.iter().enumerate() {
+                    let last = i + 1 == names.len();
+                    if !last && segment.arguments.is_empty() && segment.annotations.is_empty()
+                        && enclosing.is_none()
+                    {
                         continue;
                     }
                     let suffix = parts[i + 1..].iter().map(|n| n.len() + 1).sum::<usize>();
-                    let end = if i + 1 == names.len() {
-                        name.len()
-                    } else {
-                        erased_len.saturating_sub(suffix)
+                    let Some(prefix) = name.get(..name.len().saturating_sub(suffix)) else {
+                        continue;
                     };
-                    if !name.get(..end).is_some_and(|s| s.ends_with(parts[i])) {
+                    if !last && !prefix.ends_with(parts[i]) {
                         continue;
                     }
+                    let mut current = prefix.to_owned();
                     let args = segment
                         .arguments
                         .iter()
@@ -506,16 +510,17 @@ impl Unit<'_, '_> {
                             ),
                         })
                         .collect::<Vec<_>>();
-                    name.insert_str(end, &format!("<{}>", args.join(",")));
+                    if !args.is_empty() {
+                        write!(current, "<{}>", args.join(",")).unwrap();
+                    }
+                    if let Some(outer) = enclosing {
+                        current = member_type(&outer, current);
+                    }
+                    enclosing = Some(self.annotated_type(owner, &segment.annotations, current));
                 }
-                name
+                enclosing.unwrap_or(name)
             }
         };
-        let anns = match &ty.kind {
-            TypeKind::Primitive { annotations, .. } => annotations,
-            TypeKind::Named(names) => &names.last().unwrap().annotations,
-        };
-        result = self.annotated_type(owner, anns, result);
         for dim in ty.dimensions.iter().rev() {
             result = self.annotated_type(owner, &dim.annotations, format!("[{result}]"));
         }

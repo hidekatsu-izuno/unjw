@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.Set;
 
 import javax.swing.JComponent;
+import javax.swing.JTextArea;
 import javax.swing.event.DocumentEvent;
 
 import sun.font.BidiUtils;
@@ -299,12 +300,14 @@ class TextLayoutStrategy extends FlowView.FlowStrategy {
         View lv = getLogicalView(fv);
         text.setView(lv);
 
-        Container container = fv.getContainer();
-        FontRenderContext frc = sun.swing.SwingUtilities2.
-                                    getFontRenderContext(container);
-        BreakIterator iter;
         Container c = fv.getContainer();
-        if (c != null) {
+        FontRenderContext frc = sun.swing.SwingUtilities2.
+                                    getFontRenderContext(c);
+        BreakIterator iter;
+        if (c instanceof JTextArea area && area.getLineWrap() &&
+                !area.getWrapStyleWord()) {
+            iter = BreakIterator.getCharacterInstance(c.getLocale());
+        } else if (c != null) {
             iter = BreakIterator.getLineInstance(c.getLocale());
         } else {
             iter = BreakIterator.getLineInstance();

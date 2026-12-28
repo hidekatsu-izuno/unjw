@@ -37,7 +37,14 @@ public class BrowserWindowState extends WindowAdapter {
         } catch (IllegalComponentStateException expected) {}
         bare.setLayout(new FlowLayout());
         Button dismiss = new Button("Dismiss palette");
-        dismiss.addActionListener(e -> bare.dispose());
+        dismiss.addActionListener(e -> {
+            bare.dispose();
+            // JDK-8024487
+            Frame auxiliary = new Frame("Unfocusable");
+            auxiliary.setFocusableWindowState(false);
+            auxiliary.setBounds(620, 390, 250, 150);
+            auxiliary.setVisible(true);
+        });
         bare.add(dismiss);
         if (bare.isLocationByPlatform()) throw new AssertionError("default placement");
         bare.setLocationByPlatform(true);

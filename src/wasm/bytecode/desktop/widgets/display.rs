@@ -16,6 +16,8 @@ pub(in crate::wasm::bytecode) struct Display {
     pub gesture: u32,
     pub drag: u32,
     pub roots: u32,
+    pub windows: u32,
+    pub window_count: u32,
     pub active: u32,
     next_id: u32,
     frame: u32,
@@ -25,7 +27,7 @@ pub(in crate::wasm::bytecode) struct Display {
     pub group_id: u32,
     head: u32,
     tail: u32,
-    applet_root: u32,
+    pub(super) applet_root: u32,
     pub applet: bool,
 }
 
@@ -48,6 +50,8 @@ impl Display {
             gesture: l.global(Value::Ref(gesture)),
             drag: l.global(Value::Ref(drag)),
             roots: l.global(Value::Ref(class)),
+            windows: l.global(Value::Ref(crate::wasm::bytecode::classes::OBJECT)),
+            window_count: l.global(Value::Int),
             active: l.global(Value::Ref(class)),
             next_id: l.global(Value::Int),
             frame: l.global(Value::Int),
@@ -92,6 +96,8 @@ impl Display {
     ) -> Result<()> {
         let chars = l.classes.load("[C")?;
         let class = l.classes.load_builtin(COMPONENT);
+        // A constructor may already have opened a window before applet init.
+        put(class, 0, NEXT, W::GlobalGet(self.roots), c);
         c.extend([
             W::LocalGet(0),
             W::GlobalSet(self.roots),
@@ -274,10 +280,13 @@ impl Display {
             W::LocalSet(node),
             W::Block(BlockType::Empty),
             W::Loop(BlockType::Empty),
+            // A callback may have disposed the last peer since the previous pass.
+            W::LocalGet(node),
+            W::RefIsNull,
+            W::BrIf(1),
         ]);
-        field(class, HIDDEN, node, c);
         c.extend([
-            W::I32Eqz,
+            W::LocalGet(node), W::Call(virtual_call(COMPONENT, "isVisible", "()Z", l)?),
             W::If(BlockType::Empty),
             W::I32Const(1),
             W::LocalSet(visible),
@@ -985,8 +994,8 @@ fn render<R: Read + Seek>(
         literal("false\t", l),
         literal("true\t", l),
     ]);
-    field(class, HIDDEN, node, c);
     c.extend([
+        W::LocalGet(node), W::Call(virtual_call(COMPONENT, "isVisible", "()Z", l)?), W::I32Eqz,
         W::TypedSelect(PAYLOAD),
         literal("false", l),
         literal("true", l),

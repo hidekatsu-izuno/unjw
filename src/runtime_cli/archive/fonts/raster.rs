@@ -72,16 +72,32 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
          -> Result<Option<Handle>> {
             use skia_rs::prelude::Style;
             let shape = get::<clip::Clip, _>(&c, &handle)?;
+            // Cancel large translations before narrowing coordinates to
+            // Skia floats, otherwise adjacent edges may coincide.
+            let matrix = affine::load(&c, tx)?;
+            let device = matrix.filter(|m| {
+                m[4].abs().max(m[5].abs()) >= 1_048_576.
+                    || (fill == 0 && flags & 1 == 0 && m[1] == 0. && m[2] == 0.
+                        && m[0].abs().max(m[3].abs()) < 1. && m[0] * m[3] != 0.)
+            });
             let pixels = drawing::mask(
                 width,
                 height,
-                affine::load(&c, tx)?,
+                if device.is_some() { None } else { matrix },
                 flags & 1 != 0,
                 |canvas, paint| {
                     if shape.vertices.len() < 2 {
                         return;
                     }
-                    let path = shape.draw_path(dx, dy);
+                    if fill == 0 && flags & 1 == 0 && matrix.is_none()
+                        && drawing::ellipse_outline(canvas, paint, shape, dx, dy)
+                    {
+                        return;
+                    }
+                    let path = match device {
+                        Some(m) => shape.device_path(m, dx, dy),
+                        None => shape.draw_path(dx, dy),
+                    };
                     if fill == 0 {
                         paint.set_style(Style::Stroke);
                     }
@@ -172,18 +188,24 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let mut path = PathBuilder::with_fill_type(FillType::EvenOdd);
             let mut x = [0; 1024];
             let mut y = [0; 1024];
-            let mut first = None;
+            // Integer outlines use the same endpoint and tie rules as
+            // drawLine. Composite the union once, even at shared vertices.
+            let integer_outline = kind != 2 && transform.is_none() && flags & 1 == 0;
+            let mut vertices = Vec::new();
             let mut offset = 0;
             while offset < n {
                 let count = (n - offset).min(x.len() as i32) as usize;
                 xs.copy_i32_range_to_slice(&mut c, offset as u32, &mut x[..count])?;
                 ys.copy_i32_range_to_slice(&mut c, offset as u32, &mut y[..count])?;
                 for i in 0..count {
+                    if integer_outline {
+                        vertices.push((x[i].wrapping_add(dx), y[i].wrapping_add(dy)));
+                        continue;
+                    }
                     let shift = if kind == 2 { 0. } else { 0.5 };
                     let px = x[i].wrapping_add(dx) as f32 + shift;
                     let py = y[i].wrapping_add(dy) as f32 + shift;
                     if offset == 0 && i == 0 {
-                        first = Some((x[i].wrapping_add(dx), y[i].wrapping_add(dy)));
                         path.move_to(px, py);
                     } else {
                         path.line_to(px, py);
@@ -194,28 +216,28 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             if kind != 0 {
                 path.close();
             }
-            let integer_outline = kind == 1 && transform.is_none() && flags & 1 == 0;
-            let mut pixels = drawing::mask(
+            if integer_outline && kind == 1 && !vertices.is_empty() {
+                vertices.push(vertices[0]);
+            }
+            let pixels = drawing::mask(
                 width,
                 height,
                 affine::load(&c, transform)?,
                 flags & 1 != 0,
                 |canvas, paint| {
-                    if kind != 2 {
-                        paint.set_style(Style::Stroke);
+                    if integer_outline {
+                        for pair in vertices.windows(2) {
+                            let [(x, y), (u, v)] = [pair[0], pair[1]];
+                            drawing::line(canvas, paint, x, y, u, v);
+                        }
+                    } else {
+                        if kind != 2 {
+                            paint.set_style(Style::Stroke);
+                        }
+                        canvas.draw_path(&path.build(), paint);
                     }
-                    canvas.draw_path(&path.build(), paint);
                 },
             );
-            // Hairline segments can both omit the closing vertex. Include it
-            // once in the coverage mask so translucent strokes never blend twice.
-            if integer_outline
-                && let (Some((x, y)), Some(bytes)) = (first, pixels.as_mut())
-                && (0..width).contains(&x)
-                && (0..height).contains(&y)
-            {
-                bytes[(y * width + x) as usize] = 255;
-            }
             mask(&mut c, width, height, pixels)
         },
     )?;

@@ -114,7 +114,7 @@ pub(super) fn read<T>(
     } else if let Some(gray) = layout {
         let kind = gray.kind;
         if existing && !gray.accepts(target) {
-            return Ok((template, 0, 0, 0, 0, -2));
+            return Ok(failed());
         }
         kind
     } else if !existing && matches!(src.data.get(24..26), Some([16, 2 | 6])) {

@@ -405,7 +405,10 @@ fn apply<T: Read + Seek>(
     c.extend([LocalGet(2), RefIsNull, If(EMPTY), LocalGet(0), LocalGet(1)]);
     if image {
         c.extend([
-            RefNull(NULL_REF),
+            // filter(src, null) promises the source color model, even when
+            // createCompatibleDestImage(src, null) would add transparency.
+            LocalGet(1),
+            Call(virtual_call(IMAGE, "getColorModel", GET_MODEL, l)?),
             Call(virtual_call(
                 OP,
                 "createCompatibleDestImage",
@@ -450,7 +453,21 @@ fn apply<T: Read + Seek>(
                 Call(virtual_call(IMAGE, "getColorModel", GET_MODEL, l)?),
             ]);
         }
-        c.extend([RefEq, I32Eqz, LocalSet(RGB)]);
+        // Interpolate colors, not palette indices, even for a shared palette.
+        c.extend([RefEq, I32Eqz]);
+        rectangle::get(class, 0, 2, c);
+        c.extend([
+            I32Const(1),
+            I32Ne,
+            LocalGet(1),
+            Call(virtual_call(IMAGE, "getColorModel", GET_MODEL, l)?),
+            RefTestNonNull(wasm_encoder::HeapType::Concrete(
+                l.classes.load_builtin(Builtin::Desktop(IndexColorModel)),
+            )),
+            I32And,
+            I32Or,
+            LocalSet(RGB),
+        ]);
     }
     c.extend([LocalGet(RGB), If(EMPTY), I32Const(4), LocalSet(BANDS), Else]);
     let bands = virtual_call(RASTER, "getNumBands", "()I", l)?;

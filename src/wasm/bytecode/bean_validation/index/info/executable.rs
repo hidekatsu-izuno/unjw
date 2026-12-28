@@ -478,7 +478,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn emit<R: Read + Seek>(
         }
         c.extend([W::I32Eqz, W::BrIf(0)]);
         if let Some(mapped) = method.mapped {
-            field(class, 6, 0, c);
+            mapping_flag(&method.owner, B(BeanInfoImpl), l, c)?;
             if mapped {
                 c.push(W::I32Eqz);
             }

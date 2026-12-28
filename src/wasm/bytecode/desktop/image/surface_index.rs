@@ -42,6 +42,19 @@ pub(super) fn emit<R: Read + Seek>(
         W::GlobalSet(cache),
         W::End,
     ]);
+    // White and the last gray (252) share a quantized cell. Preserve
+    // exact white without changing the lookup for nearby gray values.
+    code.extend([
+        W::LocalGet(RGB),
+        W::I32Const(0xffffff),
+        W::I32And,
+        W::I32Const(0xffffff),
+        W::I32Eq,
+        W::If(BlockType::Empty),
+        W::I32Const(215),
+        W::Return,
+        W::End,
+    ]);
     if linker.classes.target_release() >= 11 {
         // Exact cube corners retain their RGB levels. Each channel is either all
         // zeros or all ones, so no adjacent bit may differ within that channel.

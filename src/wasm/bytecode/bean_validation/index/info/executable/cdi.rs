@@ -17,8 +17,12 @@ impl MethodChecks {
 
     pub(in crate::wasm::bytecode) fn collect<R: Read + Seek>(l: &mut Linker<R>) -> Result<Self> {
         let mut out = Self::default();
+        // CDI uses the deployment factory. Additional mappings registered by
+        // application code must not replace that factory's annotation rules.
+        let catalog = mappings::catalog(l)?;
         for m in plan(l)?.1 {
-            if (!m.ctor && m.access & PRIVATE != 0) || m.mapped == Some(false) {
+            let optional = catalog.positions.get(&m.owner).is_some_and(|&(_, active)| !active);
+            if (!m.ctor && m.access & PRIVATE != 0) || m.mapped == Some(optional) {
                 continue;
             }
             let owner = l.classes.load(&m.owner)?;

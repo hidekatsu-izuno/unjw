@@ -77,6 +77,7 @@ import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListSelectionModel;
 import javax.swing.Icon;
 import javax.swing.InputMap;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
@@ -138,6 +139,24 @@ import sun.awt.shell.ShellFolderColumnInfo;
  */
 @SuppressWarnings("serial") // JDK-implementation class
 public class FilePane extends JPanel implements PropertyChangeListener {
+
+    // The filter renderer displays the description, not FileFilter.toString().
+    public static void installFilterKeys(JComboBox<?> filters) {
+        filters.setKeySelectionManager((key, model) -> {
+            int size = model.getSize();
+            int start = filters.getSelectedIndex() + 1;
+            for (int i = 0; i < size; i++) {
+                int index = (start + i) % size;
+                if (model.getElementAt(index) instanceof javax.swing.filechooser.FileFilter filter) {
+                    String name = filter.getDescription();
+                    if (name != null && name.regionMatches(true, 0, String.valueOf(key), 0, 1)) {
+                        return index;
+                    }
+                }
+            }
+            return -1;
+        });
+    }
     // Constants for actions. These are used for the actions' ACTION_COMMAND_KEY
     // and as keys in the action maps for FilePane and the corresponding UI classes
 
@@ -877,7 +896,7 @@ public class FilePane extends JPanel implements PropertyChangeListener {
                         // rename
                         FileSystemView fsv = chooser.getFileSystemView();
                         final File f2 = fsv.createFileObject(f.getParentFile(), newFileName);
-                        if (f2.exists()) {
+                        if (renameConflict(f, f2)) {
                             JOptionPane.showMessageDialog(chooser, MessageFormat.format(renameErrorFileExistsText,
                                     oldFileName), renameErrorTitleText, JOptionPane.ERROR_MESSAGE);
                         } else {
@@ -1525,6 +1544,20 @@ public class FilePane extends JPanel implements PropertyChangeListener {
         }
     }
 
+    private static boolean renameConflict(File original, File target) {
+        if (!target.exists()) return false;
+        // A case-only change on a case-insensitive volume names the original
+        // entry. Do not rely on File.equals alone for case-sensitive folders.
+        if (original.equals(target) && original.getName().equalsIgnoreCase(target.getName())) {
+            try {
+                return !original.getCanonicalPath().equals(target.getCanonicalPath());
+            } catch (java.io.IOException unavailable) {
+                return true;
+            }
+        }
+        return true;
+    }
+
     private void applyEdit() {
         if (editFile != null && editFile.exists()) {
             JFileChooser chooser = getFileChooser();
@@ -1545,7 +1578,7 @@ public class FilePane extends JPanel implements PropertyChangeListener {
                 // rename
                 FileSystemView fsv = chooser.getFileSystemView();
                 File f2 = fsv.createFileObject(editFile.getParentFile(), newFileName);
-                if (f2.exists()) {
+                if (renameConflict(editFile, f2)) {
                     JOptionPane.showMessageDialog(chooser, MessageFormat.format(renameErrorFileExistsText, oldFileName),
                             renameErrorTitleText, JOptionPane.ERROR_MESSAGE);
                 } else {

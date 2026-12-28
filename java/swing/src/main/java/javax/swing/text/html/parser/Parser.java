@@ -109,6 +109,7 @@ class Parser implements DTDConstants {
     private boolean seenHtml = false;
     private boolean seenHead = false;
     private boolean seenBody = false;
+    private boolean seenFrameset = false;
 
     /**
      * The html spec does not specify how spaces are coalesced very well.
@@ -533,6 +534,11 @@ class Parser implements DTDConstants {
 
         // handle the tag
         handleEndTag(stack.tag);
+        if (stack.tag.getHTMLTag() == HTML.Tag.OBJECT) {
+            // A replaced inline element separates the runs of whitespace
+            // on its two sides, even when its only children are PARAMs.
+            ignoreSpace = false;
+        }
         stack = stack.next;
         recent = (stack != null) ? stack.elem : null;
     }
@@ -617,6 +623,20 @@ class Parser implements DTDConstants {
                 return legalElementContext(elem);
             }
             return true;
+        }
+
+        // The HTML 3.2 DTD requires BODY after HEAD. In a frameset
+        // document FRAMESET occupies that slot without a BODY wrapper.
+        if (stack.elem == dtd.html && !seenBody) {
+            if ("frameset".equals(elem.getName()) && stack.first() == dtd.body
+                    && stack.advance(dtd.body)) {
+                seenFrameset = true;
+                return true;
+            }
+            // Preserve an explicit fallback body in legacy documents.
+            if (seenFrameset && elem == dtd.body && !strict) {
+                return true;
+            }
         }
 
         // Is it allowed in the current context
@@ -800,6 +820,16 @@ class Parser implements DTDConstants {
      * Create a legal context for a tag.
      */
     void legalTagContext(TagElement tag) throws ChangedCharSetException {
+        // A heading implicitly ends a paragraph. An unclosed anchor in
+        // that paragraph must not make the heading part of its text run.
+        if (!strict && stack != null && stack.tag.getHTMLTag() == HTML.Tag.A
+                && stack.next != null && stack.next.tag.getHTMLTag() == HTML.Tag.P) {
+            HTML.Tag t = tag.getHTMLTag();
+            if (t == HTML.Tag.H1 || t == HTML.Tag.H2 || t == HTML.Tag.H3
+                    || t == HTML.Tag.H4 || t == HTML.Tag.H5 || t == HTML.Tag.H6) {
+                endTag(true);
+            }
+        }
         if (legalElementContext(tag.getElement())) {
             markFirstTime(tag.getElement());
             return;
@@ -992,7 +1022,7 @@ class Parser implements DTDConstants {
     /**
      * Parse an entity reference. [59] 350:17
      */
-    private char[] parseEntityReference() throws IOException {
+    private char[] parseEntityReference(boolean inAttribute) throws IOException {
         int pos = strpos;
 
         if ((ch = readCh()) == '#') {
@@ -1059,6 +1089,11 @@ class Parser implements DTDConstants {
             return data;
         }
 
+        // An unterminated name followed by '=' inside an attribute
+        // is literal text, as in the query string "?a=1&Nu=2".
+        if (inAttribute && ch == '=') {
+            return ("&" + getString(pos)).toCharArray();
+        }
         boolean semicolon = false;
 
         switch (ch) {
@@ -1094,7 +1129,7 @@ class Parser implements DTDConstants {
         // converting the string to all lowercase.
         //
         if (!strict && (ent == null)) {
-            ent = dtd.getEntity(nm.toLowerCase());
+            ent = dtd.getEntity(nm.toLowerCase(java.util.Locale.ROOT));
         }
         if ((ent == null) || !ent.isGeneral()) {
 
@@ -1261,7 +1296,7 @@ class Parser implements DTDConstants {
                 break;
 
               case '&':
-                char[] data = parseEntityReference();
+                char[] data = parseEntityReference(false);
                 if (textpos + data.length > text.length) {
                     char[] newtext = new char[Math.max(textpos + data.length + 128, text.length * 2)];
                     System.arraycopy(text, 0, newtext, 0, text.length);
@@ -1405,7 +1440,7 @@ class Parser implements DTDConstants {
                     break;
                 }
 
-                char[] data = parseEntityReference();
+                char[] data = parseEntityReference(true);
                 for (int i = 0 ; i < data.length ; i++) {
                     c = data[i];
                     addString((lower && (c >= 'A') && (c <= 'Z')) ? 'a' + c - 'A' : c);
@@ -1630,7 +1665,7 @@ class Parser implements DTDConstants {
 
         /* Currently handles only the DOCTYPE */
         if ((strBuff.length() == "DOCTYPE".length()) &&
-            (strBuff.toString().toUpperCase().equals("DOCTYPE"))) {
+            (strBuff.toString().equalsIgnoreCase("DOCTYPE"))) {
             parseDTDMarkup();
             return true;
         }
@@ -2234,7 +2269,7 @@ class Parser implements DTDConstants {
                             space = false;
                         }
                     }
-                    char[] data = parseEntityReference();
+                    char[] data = parseEntityReference(false);
                     if (textpos + data.length + 1 > text.length) {
                         char[] newtext = new char[Math.max(textpos + data.length + 128, text.length * 2)];
                         System.arraycopy(text, 0, newtext, 0, text.length);
@@ -2371,6 +2406,7 @@ class Parser implements DTDConstants {
         seenHtml = false;
         seenHead = false;
         seenBody = false;
+        seenFrameset = false;
 
         crCount = lfCount = crlfCount = 0;
 

@@ -56,7 +56,8 @@ public class InputMap implements Serializable {
     private transient ArrayTable     arrayTable;
     /** Parent that handles any bindings we don't contain. */
     private InputMap                                parent;
-
+    // A UI may install an ordinary map through SwingUtilities.replaceUIInputMap.
+    boolean uiParent;
 
     /**
      * Creates an {@code InputMap} with no parent and no mappings.
@@ -70,6 +71,7 @@ public class InputMap implements Serializable {
      * @param map the {@code InputMap} that is the parent of this one
      */
     public void setParent(InputMap map) {
+        uiParent = false;
         this.parent = map;
     }
 

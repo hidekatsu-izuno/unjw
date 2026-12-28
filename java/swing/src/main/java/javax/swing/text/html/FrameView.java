@@ -167,13 +167,13 @@ class FrameView extends ComponentView implements HyperlinkListener {
         AttributeSet attributes = getElement().getAttributes();
         String marginStr = (String)attributes.getAttribute(HTML.Attribute.MARGINWIDTH);
         if ( in != null) {
-            newInsets = new Insets(in.top, in.left, in.right, in.bottom);
+            newInsets = new Insets(in.top, in.left, in.bottom, in.right);
         } else {
             newInsets = new Insets(0,0,0,0);
         }
         if (marginStr != null) {
             margin = Integer.parseInt(marginStr);
-            if (margin > 0) {
+            if (margin >= 0) {
                 newInsets.left = margin;
                 newInsets.right = margin;
                 modified = true;
@@ -182,7 +182,7 @@ class FrameView extends ComponentView implements HyperlinkListener {
         marginStr = (String)attributes.getAttribute(HTML.Attribute.MARGINHEIGHT);
         if (marginStr != null) {
             margin = Integer.parseInt(marginStr);
-            if (margin > 0) {
+            if (margin >= 0) {
                 newInsets.top = margin;
                 newInsets.bottom = margin;
                 modified = true;

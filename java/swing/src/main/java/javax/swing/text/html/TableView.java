@@ -581,8 +581,15 @@ import javax.swing.text.*;
         totalColumnRequirements.preferred = r.preferred;
         totalColumnRequirements.maximum = r.maximum;
 
-        // set the alignment
-        Object o = attr.getAttribute(CSS.Attribute.TEXT_ALIGN);
+        // Position the table using its HTML align hint or the containing
+        // block. The table's own CSS text-align is inherited by its cells.
+        Object o = getElement().getAttributes().getAttribute(HTML.Attribute.ALIGN);
+        if (o == null && getParent() != null) {
+            AttributeSet parent = getParent().getAttributes();
+            if (parent != null) {
+                o = parent.getAttribute(CSS.Attribute.TEXT_ALIGN);
+            }
+        }
         if (o != null) {
             // set horizontal alignment
             String ta = o.toString();
@@ -1459,8 +1466,20 @@ import javax.swing.text.*;
          */
         public void paint(Graphics g, Shape allocation) {
             Rectangle a = (Rectangle) allocation;
-            painter.paint(g, a.x, a.y, a.width, a.height, this);
+            if (!TableView.this.multiRowCells) {
+                painter.paint(g, a.x, a.y, a.width, a.height, this);
+            }
             super.paint(g, a);
+        }
+
+        @Override
+        protected void paintChild(Graphics g, Rectangle alloc, int index) {
+            // Use the owning row's background over the entire spanning cell.
+            // Later rows must not paint over cells that started above them.
+            if (TableView.this.multiRowCells) {
+                painter.paint(g, alloc.x, alloc.y, alloc.width, alloc.height, this);
+            }
+            super.paintChild(g, alloc, index);
         }
 
         /**
@@ -1736,9 +1755,9 @@ import javax.swing.text.*;
             // calculate adjustments
             int adjust = 0;
             if (used < targetSpan) {
-                // PENDING(prinz) change to use the css alignment.
-                String valign = (String) getElement().getAttributes().getAttribute(
-                    HTML.Attribute.VALIGN);
+                Object css = getAttributes().getAttribute(CSS.Attribute.VERTICAL_ALIGN);
+                String valign = css != null ? css.toString()
+                    : (String) getElement().getAttributes().getAttribute(HTML.Attribute.VALIGN);
                 if (valign == null) {
                     AttributeSet rowAttr = getElement().getParentElement().getAttributes();
                     valign = (String) rowAttr.getAttribute(HTML.Attribute.VALIGN);

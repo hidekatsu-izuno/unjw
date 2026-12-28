@@ -494,15 +494,18 @@ public class SynthTabbedPaneUI extends BasicTabbedPaneUI
 
     protected void paintTabArea(Graphics g, int tabPlacement,
                                 int selectedIndex) {
-        // This can be invoked from ScrollabeTabPanel
+        // The scrollable tab panel has its own coordinate system.
         Insets insets = tabPane.getInsets();
-        int x = insets.left;
-        int y = insets.top;
         int width = tabPane.getWidth() - insets.left - insets.right;
         int height = tabPane.getHeight() - insets.top - insets.bottom;
+        if (tabPlacement == LEFT || tabPlacement == RIGHT) {
+            width = calculateTabAreaWidth(tabPlacement, runCount, maxTabWidth);
+        } else {
+            height = calculateTabAreaHeight(tabPlacement, runCount, maxTabHeight);
+        }
 
         paintTabArea(tabAreaContext, g, tabPlacement, selectedIndex,
-                     new Rectangle(x, y, width, height));
+                     new Rectangle(0, 0, width, height));
     }
 
     private void paintTabArea(SynthContext ss, Graphics g,

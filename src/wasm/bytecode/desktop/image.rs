@@ -23,6 +23,7 @@ use composition::DESCRIPTOR as COMPOSITE;
 use gray::CONVERT;
 use surface_index::DESCRIPTOR as INDEX_SURFACE;
 
+pub(super) const ATTACHED_MODEL: u32 = color_model::MODEL;
 pub(super) const GRAPHICS_OPERATIONS: Builtin = gray::CONVERSIONS;
 pub(super) const BLIT: i32 = fill::BLIT;
 pub(super) const SOLID_FLAG: i32 = 1 << 24;

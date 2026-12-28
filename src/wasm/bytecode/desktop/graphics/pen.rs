@@ -46,6 +46,60 @@ pub(super) fn install<R: Read + Seek>(class: u32, l: &mut Linker<R>, c: &mut Vec
     ]);
 }
 
+// A non-antialiased outline thinner than a device pixel can miss every
+// sample. For axis-aligned scales use a private pen for this draw only.
+// Keep the original dash lengths, joins, caps and application overrides.
+fn drawing_stroke<R: Read + Seek>(
+    class: u32,
+    l: &mut Linker<R>,
+    c: &mut Vec<W<'static>>,
+) -> Result<()> {
+    let basic = l.classes.load_builtin(Builtin::Desktop(BasicStroke));
+    let tx = l.classes.load_builtin(Builtin::Desktop(AffineTransform));
+    let matrix = |i, c: &mut Vec<W<'static>>| {
+        get(class, TRANSFORM, c);
+        c.extend([cast(tx), StructGet { struct_type_index: tx, field_index: i }]);
+    };
+    let min_width = |c: &mut Vec<W<'static>>| {
+        c.push(F64Const(1.0.into()));
+        matrix(0, c);
+        c.push(F64Abs);
+        matrix(3, c);
+        c.extend([F64Abs, F64Max, F64Div, F32DemoteF64]);
+    };
+    let property = |i, c: &mut Vec<W<'static>>| {
+        get(class, STROKE, c);
+        c.extend([cast(basic), StructGet { struct_type_index: basic, field_index: i }]);
+    };
+    get(class, STROKE, c);
+    c.extend([
+        Call(virtual_call(Builtin::Object, "getClass", "()Ljava/lang/Class;", l)?),
+        Call(l.class_mirror(basic).1), RefEq,
+    ]);
+    get(class, OPTIONS, c);
+    c.extend([I32Const(1), I32And, I32Eqz, I32And, If(BlockType::Result(PAYLOAD))]);
+    for i in [1, 2] {
+        matrix(i, c);
+        c.extend([F64Const(0.0.into()), F64Eq]);
+    }
+    c.push(I32And);
+    min_width(c);
+    property(0, c);
+    c.extend([F32Gt, I32And]);
+    min_width(c);
+    c.extend([F32Const(f32::INFINITY.into()), F32Lt, I32And, If(BlockType::Result(PAYLOAD))]);
+    min_width(c);
+    for i in 1..6 {
+        property(i, c);
+    }
+    c.extend([StructNew(l.builtin_instance(Builtin::Desktop(BasicStroke))), Else]);
+    get(class, STROKE, c);
+    c.extend([End, Else]);
+    get(class, STROKE, c);
+    c.push(End);
+    Ok(())
+}
+
 pub(super) fn draw<R: Read + Seek>(
     class: u32,
     method: Method,
@@ -55,7 +109,7 @@ pub(super) fn draw<R: Read + Seek>(
     get(class, OUTLINE_STROKE, c);
     c.push(If(BlockType::Empty));
     c.push(LocalGet(0));
-    get(class, STROKE, c);
+    drawing_stroke(class, l, c)?;
     match method {
         Method::Path(false) => {
             nonnull(1, l, c);
@@ -64,7 +118,7 @@ pub(super) fn draw<R: Read + Seek>(
         Method::Polygon(kind) => polygon(class, kind == 1, l, c)?,
         _ => {
             let shape = match method {
-                Method::Line => LineFloat,
+                Method::Line => LineDouble,
                 Method::Outline => RectangleFloat,
                 Method::Oval(false) => EllipseFloat,
                 Method::Curve(0) => ArcFloat,
@@ -80,7 +134,8 @@ pub(super) fn draw<R: Read + Seek>(
                 4
             };
             for i in 1..=n {
-                c.extend([LocalGet(i), F32ConvertI32S]);
+                c.push(LocalGet(i));
+                c.push(if shape == LineDouble { F64ConvertI32S } else { F32ConvertI32S });
             }
             c.push(StructNew(l.builtin_instance(Builtin::Desktop(shape))));
         }

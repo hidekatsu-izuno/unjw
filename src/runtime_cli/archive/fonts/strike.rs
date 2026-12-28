@@ -86,7 +86,12 @@ impl Strike {
             return (strike, size);
         }
 
-        let [_, _, x, y, _, _] = strike.matrix;
+        let [a, b, x, y, _, _] = strike.matrix;
+        // Hint horizontal advances at their original size when only the
+        // height changes. Rounding at the scaled height moves glyphs in x.
+        if a == 1. && b == 0. && x == 0. && y > 0. && y.is_finite() {
+            return (strike, size);
+        }
         let scale = x.hypot(y);
         if scale == 0. || !scale.is_finite() {
             return (strike, size);

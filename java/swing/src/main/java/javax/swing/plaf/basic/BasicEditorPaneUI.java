@@ -395,8 +395,8 @@ public class BasicEditorPaneUI extends BasicTextUI {
                 style.removeAttribute(FONT_ATTRIBUTE_KEY);
            }
         } else {
-            if (! font.getName().equals(fontFamily)) {
-                StyleConstants.setFontFamily(style, font.getName());
+            if (! font.getFamily().equals(fontFamily)) {
+                StyleConstants.setFontFamily(style, font.getFamily());
             }
             if (fontSize == null
                   || fontSize.intValue() != font.getSize()) {

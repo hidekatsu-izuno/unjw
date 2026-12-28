@@ -258,6 +258,9 @@ fn shape_vector<T>(
     } else {
         face.shape(&text, range, point_size, mode & 1 != 0, mode & 32 != 0, mode)
     };
+    // A non-horizontal baseline needs both components of the advance.
+    // Keep shaping in font space until the full matrix can be applied.
+    let tilted = mode >= 0 && strike.matrix[1] != 0.;
     let mut advances = face.advances(size, fractional != 0);
     let mut end = 0.;
     let mut adjustment = 0.;
@@ -267,6 +270,9 @@ fn shape_vector<T>(
         let natural = advances.adjust(g.id, nominal);
         let width = if mode < 0 {
             natural
+        } else if tilted {
+            let kern = g.advance - face.advance(g.id as u32, point_size);
+            natural + kern * if point_size == 0. { 1. } else { size / point_size }
         } else if strike.matrix[0] != 1. || size != point_size {
             // Horizontal shaping reads the strike's x advance. Pair positioning
             // is specified in font units at the original point size.

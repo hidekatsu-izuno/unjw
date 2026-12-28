@@ -111,13 +111,9 @@ fn describe<R: Read + Seek>(caller: u32, l: &mut Linker<R>, c: &mut Code) -> Res
             W::LocalGet(1),
             W::Call(assigned),
         ]);
-        select_mapping(bean.mapped, l, c);
+        select_mapping(bean.mapped, &bean.name, l, c)?;
         c.push(W::If(EMPTY));
-        if bean.invalid_conversions {
-            throw(B(DeclarationException), l, c);
-            c.push(W::End);
-            continue;
-        }
+        check_conversions(&bean.invalid_conversions, bean.mapped, &bean.name, &bean.properties, l, c)?;
         if bean.defaults.as_ref().is_some_and(|steps| steps.is_empty()) {
             throw(B(GroupException), l, c);
             c.push(W::End);
@@ -143,6 +139,7 @@ fn describe<R: Read + Seek>(caller: u32, l: &mut Linker<R>, c: &mut Code) -> Res
             if m.constraints.is_empty() && m.targets.is_empty() {
                 continue;
             }
+            let guarded = guard_field(bean.mapped, &bean.name, &m, l, c)?;
             let name = concat::word(&m.name, l);
             c.extend([
                 W::LocalGet(BY_NAME),
@@ -205,6 +202,9 @@ fn describe<R: Read + Seek>(caller: u32, l: &mut Linker<R>, c: &mut Code) -> Res
                 l,
                 c,
             )?;
+            if guarded {
+                c.push(W::End);
+            }
         }
         c.push(W::End);
     }
@@ -216,7 +216,7 @@ fn describe<R: Read + Seek>(caller: u32, l: &mut Linker<R>, c: &mut Code) -> Res
         W::LocalGet(BEAN_HEAD),
     ]);
     field(l.builtin_instance(B(Engine)), 4, 0, c);
-    mapping_flag(l, c);
+    field(l.builtin_instance(B(Engine)), 6, 0, c);
     c.push(W::StructNew(l.builtin_instance(B(BeanInfoImpl))));
     Ok(())
 }

@@ -1112,15 +1112,15 @@ public class JList<E> extends JComponent implements Scrollable, Accessible
             if (bounds != null) {
                 SwingUtilities.computeIntersection(r.x, r.y, r.width, r.height, bounds);
                 if (bounds.width == 0 || bounds.height == 0) {
-                    // Try the top left(LTR) or top right(RTL) corner, and
-                    // then go across checking each cell for HORIZONTAL_WRAP.
-                    // Try the lower left corner, and then go across checking
-                    // each cell for other list layout orientation.
+                    // A partially filled last row or column can leave the
+                    // trailing corner empty. Scan down the trailing edge
+                    // for horizontal wrap, or along the bottom from the
+                    // leading edge for vertical wrap.
                     boolean isHorizontalWrap =
                         (getLayoutOrientation() == HORIZONTAL_WRAP);
                     Point visibleLocation = isHorizontalWrap ?
                         new Point(lastPoint.x, r.y) :
-                        new Point(r.x, lastPoint.y);
+                        new Point(leftToRight ? r.x : r.x + r.width - 1, lastPoint.y);
                     int last;
                     int visIndex = -1;
                     int lIndex = location;
@@ -1143,8 +1143,10 @@ public class JList<E> extends JComponent implements Scrollable, Accessible
                                     }
                                 }
                                 else {
-                                    visibleLocation.x = bounds.x + bounds.width;
-                                    if (visibleLocation.x >= lastPoint.x) {
+                                    visibleLocation.x = leftToRight ?
+                                            bounds.x + bounds.width : bounds.x - 1;
+                                    if (leftToRight ? visibleLocation.x > lastPoint.x
+                                                    : visibleLocation.x < lastPoint.x) {
                                         // Past visible region, bail.
                                         last = visIndex;
                                     }

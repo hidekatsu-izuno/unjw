@@ -41,6 +41,7 @@ pub(super) use messages::GetterIndex;
 mod providers;
 mod provider_list;
 mod config_state;
+use bootstrap::programmatic::DESC as APPLY_MAPPINGS_DESC;
 mod bootstrap;
 mod rules;
 mod sequence;
@@ -337,6 +338,7 @@ impl Class {
                 PAYLOAD,
                 ValType::I32,
                 PAYLOAD,
+                PAYLOAD, // optional per-bean XML selection
             ],
             Engine => &[
                 ValType::I32,
@@ -393,7 +395,7 @@ impl Class {
             FinderImpl => &[PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32], // sites, kinds, groups, local
             RuleSite => &[PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32, ValType::I32],
             // Class, constraints, property map, properties, sites, names, XML mappings.
-            BeanInfoImpl => &[PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32],
+            BeanInfoImpl => &[PAYLOAD; 7],
             PropertyInfoImpl => &[
                 PAYLOAD,
                 PAYLOAD,
@@ -486,6 +488,7 @@ pub(super) enum Method {
     Providers,
     NewConfiguration(bool),
     ProviderFactory,
+    ApplyMappings,
     ConfigState(u8),
     Traversable,
     Reachable,
@@ -653,6 +656,7 @@ impl Method {
         (Provider|BuiltinProvider,"createSpecializedConfiguration","(Ljakarta/validation/spi/BootstrapState;)Ljakarta/validation/Configuration;")=>Self::NewConfiguration(false),
         (Provider|BuiltinProvider,"createGenericConfiguration","(Ljakarta/validation/spi/BootstrapState;)Ljakarta/validation/Configuration;")=>Self::NewConfiguration(true),
         (Provider|BuiltinProvider,"buildValidatorFactory","(Ljakarta/validation/spi/ConfigurationState;)Ljakarta/validation/ValidatorFactory;")=>Self::ProviderFactory,
+        (ConfigurationImpl,"unjwApplyMappings",APPLY_MAPPINGS_DESC)=>Self::ApplyMappings,
         (Configuration|ConfigurationImpl,"addProperty","(Ljava/lang/String;Ljava/lang/String;)Ljakarta/validation/Configuration;")=>Self::ConfigState(9),
         (Configuration|ConfigurationImpl,"addMapping","(Ljava/io/InputStream;)Ljakarta/validation/Configuration;")=>Self::ConfigState(10),
         (Configuration|ConfigurationImpl,"traversableResolver","(Ljakarta/validation/TraversableResolver;)Ljakarta/validation/Configuration;")=>Self::ConfigState(11),
@@ -768,6 +772,7 @@ impl Method {
             Self::Abstract(args) => PUBLIC | ABSTRACT | if args { VARARGS } else { 0 },
             Self::EmptyValue
             | Self::Subscript
+            | Self::ApplyMappings
             | Self::BundleIndex
             | Self::ByProvider
             | Self::ByDefault
@@ -808,7 +813,7 @@ impl Method {
             Self::Reachable => c.push(W::I32Const(1)),
             Self::Traversable => providers::default_service(class, DefaultTraversable, true, l, &mut c)?,
             Self::ByProvider | Self::Resolver | Self::CurrentResolver | Self::DefaultResolver
-            | Self::Configure | Self::ProviderFactory => locals = bootstrap::emit(self, class, l, &mut c)?,
+            | Self::Configure | Self::ProviderFactory | Self::ApplyMappings => locals = bootstrap::emit(self, class, l, &mut c)?,
             Self::BuildFactory => {
                 locals = extractor::context::snapshot(class, true, l, &mut c)?;
                 bootstrap::finish(class, l, &mut c)?;

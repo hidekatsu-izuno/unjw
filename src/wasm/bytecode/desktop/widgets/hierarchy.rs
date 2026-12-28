@@ -246,6 +246,11 @@ pub(super) fn peer<R: Read + Seek>(
     }
     put(owner, 0, validation::STATE, I32Const(0), c);
     put(owner, 0, PEER, I32Const(i32::from(add)), c);
+    let mut locals = vec![PAYLOAD, ValType::I32, PAYLOAD, ValType::I32];
+    if let Some(display) = l.browser {
+        window::registry::update_peers(display, l, c)?;
+        locals.push(PAYLOAD);
+    }
     routing::enabled(owner, 0, CHANGE, l, c);
     // JDK tests visibility up the ancestor chain independently of peers.
     // Even a repeated explicit addNotify/removeNotify sends a change.
@@ -288,7 +293,7 @@ pub(super) fn peer<R: Read + Seek>(
     if add {
         children(true, l, c)?;
     }
-    Ok(vec![PAYLOAD, ValType::I32, PAYLOAD, ValType::I32])
+    Ok(locals)
 }
 
 pub(super) fn showing<R: Read + Seek>(l: &mut Linker<R>, c: &mut Vec<W<'static>>) -> Result<()> {

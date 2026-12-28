@@ -1092,7 +1092,7 @@ public class MetalBorders {
      * @since 1.3
      */
     @SuppressWarnings("serial") // Superclass is not serializable across versions
-    public static class TableHeaderBorder extends javax.swing.border.AbstractBorder {
+    public static class TableHeaderBorder extends javax.swing.border.AbstractBorder implements UIResource {
 
         /**
          * Constructs a {@code TableHeaderBorder}.

@@ -35,6 +35,9 @@ import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.Window;
 import java.beans.PropertyVetoException;
+import java.util.WeakHashMap;
+
+import javax.swing.JInternalFrame.JDesktopIcon;
 
 import sun.awt.AWTAccessor;
 import sun.awt.SunToolkit;
@@ -183,12 +186,31 @@ public class DefaultDesktopManager implements DesktopManager, java.io.Serializab
      * @param f the <code>JInternalFrame</code> to be iconified
      */
     public void iconifyFrame(JInternalFrame f) {
-        JInternalFrame.JDesktopIcon desktopIcon;
         Container c = f.getParent();
         JDesktopPane d = f.getDesktopPane();
         boolean findNext = f.isSelected();
-        desktopIcon = f.getDesktopIcon();
-        if(!wasIcon(f)) {
+        JDesktopIcon desktopIcon = f.getDesktopIcon();
+        JDesktopIcon insertBefore = null;
+        boolean reuse = wasIcon(f);
+        if (reuse && c != null && d != null) {
+            Rectangle bounds = desktopIcon.getBounds();
+            for (Component child : c.getComponents()) {
+                if (child instanceof JDesktopIcon other && bounds.intersects(other.getBounds())) {
+                    Boolean behind = desktopIcon.previousOverlaps == null ? null
+                            : desktopIcon.previousOverlaps.get(other);
+                    if (behind == null) {
+                        // Another icon occupied this position while the frame was open.
+                        reuse = false;
+                        insertBefore = null;
+                        break;
+                    }
+                    if (behind && insertBefore == null && JLayeredPane.getLayer(other) == f.getLayer()) {
+                        insertBefore = other;
+                    }
+                }
+            }
+        }
+        if (!reuse) {
             Rectangle r = getBoundsForIconOf(f);
             desktopIcon.setBounds(r.x, r.y, r.width, r.height);
             // we must validate the hierarchy to not break the hw/lw mixing
@@ -207,7 +229,15 @@ public class DefaultDesktopManager implements DesktopManager, java.io.Serializab
         }
         d.setComponentOrderCheckingEnabled(true);
         c.remove(f);
-        c.add(desktopIcon);
+        desktopIcon.previousOverlaps = null;
+        if (insertBefore == null) {
+            c.add(desktopIcon);
+        } else {
+            // JLayeredPane interprets the index within the target layer.
+            int position = c instanceof JLayeredPane lp ? lp.getPosition(insertBefore)
+                                                        : c.getComponentZOrder(insertBefore);
+            c.add(desktopIcon, position);
+        }
         if (findNext) {
             if (d.selectFrame(true) == null) {
                 // The icon is the last frame.
@@ -475,9 +505,24 @@ public class DefaultDesktopManager implements DesktopManager, java.io.Serializab
      *          {@code desktopIcon}
      */
     protected void removeIconFor(JInternalFrame f) {
-        JInternalFrame.JDesktopIcon di = f.getDesktopIcon();
+        JDesktopIcon di = f.getDesktopIcon();
         Container c = di.getParent();
         if(c != null) {
+            di.previousOverlaps = null;
+            if (!f.isClosed()) {
+                Rectangle bounds = di.getBounds();
+                boolean behind = false;
+                for (Component child : c.getComponents()) {
+                    if (child == di) {
+                        behind = true;
+                    } else if (child instanceof JDesktopIcon other && bounds.intersects(other.getBounds())) {
+                        if (di.previousOverlaps == null) {
+                            di.previousOverlaps = new WeakHashMap<>();
+                        }
+                        di.previousOverlaps.put(other, behind);
+                    }
+                }
+            }
             c.remove(di);
             c.repaint(di.getX(), di.getY(), di.getWidth(), di.getHeight());
         }

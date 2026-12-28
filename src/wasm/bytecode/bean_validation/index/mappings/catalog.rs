@@ -1,0 +1,129 @@
+//! Additional XML named by application code remains dormant until addMapping.
+use super::*;
+use crate::wasm::validation_xml::{MappingCatalog, mappings::parse};
+use std::{collections::BTreeSet, rc::Rc};
+
+pub(in crate::wasm::bytecode::bean_validation) fn catalog<R: Read + Seek>(
+    l: &mut Linker<R>,
+) -> Result<Rc<MappingCatalog>> {
+    if let Some(value) = &l.classes.validation_catalog {
+        return Ok(value.clone());
+    }
+    let mut result = MappingCatalog::default();
+    if let Some(spec) = l.classes.validation_xml()? {
+        if let Some(beans) = &spec.beans {
+            result
+                .positions
+                .extend(beans.keys().cloned().map(|k| (k, (0, true))));
+        }
+        let mut references = BTreeSet::new();
+        for name in l.classes.classpath_class_names() {
+            if let Some(file) = l.classes.bean_file(&name) {
+                references.extend(file.validation_mapping_literals());
+            }
+        }
+        let mut resources = if references.is_empty() {
+            Default::default()
+        } else {
+            l.classes.resource_names()
+        };
+        // Keep candidate numbering identical to the host: packaged
+        // resources sorted by path, followed by XML literals.
+        let mut references: Vec<_> = references.into_iter().collect();
+        references.sort_by_key(|v| {
+            (
+                v.contains("<constraint-mappings"),
+                v.trim_start_matches('/').to_owned(),
+            )
+        });
+        for value in references {
+            let literal = value.contains("<constraint-mappings");
+            let path = value.trim_start_matches('/');
+            if !literal
+                && spec
+                    .mappings
+                    .iter()
+                    .any(|p| p.trim_start_matches('/') == path)
+            {
+                continue;
+            }
+            let xml = if literal {
+                value.clone()
+            } else {
+                let key: Vec<_> = path.encode_utf16().collect();
+                let Some(resource) = resources.remove(&key) else {
+                    continue;
+                };
+                let [entry] = resource.entries.as_slice() else {
+                    continue;
+                };
+                let Ok((data, ..)) = l.classes.read_resource(*entry) else {
+                    continue;
+                };
+                let Ok(text) = String::from_utf8(data) else {
+                    continue;
+                };
+                text
+            };
+            let mut candidate = Settings::default();
+            let beans = candidate.beans.as_mut().unwrap();
+            if parse(&xml, beans, &mut candidate.definitions).is_none()
+                || beans.is_empty()
+                || !candidate.definitions.is_empty()
+                || beans.iter().any(|(name, bean)| {
+                    result
+                        .additional
+                        .beans
+                        .as_ref()
+                        .and_then(|b| b.get(name))
+                        .or_else(|| spec.beans.as_ref().and_then(|b| b.get(name)))
+                        .is_some_and(|base| !base.compatible(bean))
+                })
+                || resolve(&candidate, l).is_none()
+            {
+                continue;
+            }
+            for (name, bean) in candidate.beans.unwrap() {
+                let additional = result.additional.beans.as_mut().unwrap();
+                if let Some(base) = additional.get_mut(&name) {
+                    base.extend_fields(bean);
+                } else if let Some(base) = spec.beans.as_ref().and_then(|b| b.get(&name)) {
+                    let mut copy = base.clone();
+                    copy.extend_fields(bean);
+                    additional.insert(name, copy);
+                } else {
+                    result.positions.insert(name.clone(), (0, false));
+                    additional.insert(name, bean);
+                }
+            }
+            if literal {
+                result.literals.push(value);
+            } else {
+                result.additional.mappings.insert(path.to_owned());
+            }
+        }
+        let mut next = result.positions.len() as i32;
+        for (i, (name, pos)) in result.positions.iter_mut().enumerate() {
+            pos.0 = i as i32;
+            let default = spec.beans.as_ref().and_then(|beans| beans.get(name));
+            if let Some(bean) = result
+                .additional
+                .beans
+                .as_ref()
+                .and_then(|beans| beans.get(name))
+                .or(default)
+            {
+                for member in bean.selectable_fields() {
+                    result.fields.entry(name.clone()).or_default().insert(
+                        member.clone(),
+                        (next, default.is_some_and(|b| b.fields.contains_key(member))),
+                    );
+                    next += 1;
+                }
+            }
+        }
+    }
+    let catalog = Rc::new(result);
+    l.classes.validation_catalog = Some(catalog.clone());
+    Ok(catalog)
+}

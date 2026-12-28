@@ -373,7 +373,12 @@ final class ProcessorModel implements Elements, Types {
         final String name;
         Mirror(TypeKind k,String n) { kind=k; name=n; }
         public TypeKind getKind() { return kind; }
-        public String toString() { return name; }
+        String annotationPrefix() {
+            StringBuilder text=new StringBuilder();
+            for (AnnotationMirror a : annotations) text.append(a).append(' ');
+            return text.toString();
+        }
+        public String toString() { return annotations.isEmpty() ? name : annotationPrefix()+name; }
     }
     static final class None extends Mirror implements NoType {
         None(TypeKind k,String name) { super(k,name); }
@@ -390,6 +395,17 @@ final class ProcessorModel implements Elements, Types {
     static final class Array extends Mirror implements ArrayType {
         final TypeMirror component;
         Array(TypeMirror c) { super(TypeKind.ARRAY,c+"[]"); component=c; }
+        public String toString() {
+            StringBuilder dimensions=new StringBuilder();
+            TypeMirror current=this;
+            while (current instanceof Array) {
+                Array dim=(Array)current;
+                if (!dim.annotations.isEmpty()) dimensions.append(' ').append(dim.annotationPrefix());
+                dimensions.append("[]");
+                current=dim.component;
+            }
+            return current.toString()+dimensions;
+        }
         public TypeMirror getComponentType() { return component; }
         public <R,P> R accept(TypeVisitor<R,P> v,P p) { return v.visitArray(this,p); }
     }
@@ -834,7 +850,7 @@ final class ProcessorModel implements Elements, Types {
     }
     final List<Deferred> deferred=new ArrayList<>();
     final Map<Mod,Map<String,Decl>> errors=new HashMap<>();
-    Use annotation(Node node,Annotated target,String[] parts) {
+    Use annotation(Node node,Annotated target,String[] parts,int position) {
         Mod site=context(node);
         String name=parts[0];
         if (parts.length>2 && parts[2].startsWith("@written=")) {
@@ -862,7 +878,7 @@ final class ProcessorModel implements Elements, Types {
             // for cached bounds and avoid multiplying diagnostics on queries.
             for (Deferred d : deferred)
                 if (d.use.symbolLocation.equals(use.symbolLocation)) return d.use;
-            deferred.add(new Deferred(node,target,parts,use));
+            deferred.add(position,new Deferred(node,target,parts,use));
             return use;
         }
         return new Use(external(site,name,ElementKind.ANNOTATION_TYPE),parts);
@@ -926,7 +942,7 @@ final class ProcessorModel implements Elements, Types {
 
     void enterAnnotations(Node node,String encoded) {
         for (String entry : encoded.split(";")) {
-            Use use=annotation(node,node,entry.split("[|]"));
+            Use use=annotation(node,node,entry.split("[|]"),deferred.size());
             node.annotations.add(use);
             if (node instanceof Decl && use.type.name.equals("java.lang.annotation.Inherited"))
                 inherited.add((Decl)node);
@@ -1597,14 +1613,21 @@ final class ProcessorModel implements Elements, Types {
             int end=name.indexOf('}');
             String list=decode(name.substring(2,end).replace("%2C",",").replace("%3C","<")
                 .replace("%3E",">").replace("%7D","}"));
-            Mirror t=(Mirror)mirror(name.substring(end+1),scope);
             if (name.startsWith("^{")) {
-                Ref member=(Ref)t;
-                return new Ref(member.decl,member.args,(Ref)mirror(list,scope));
+                Ref outer=(Ref)mirror(list,scope);
+                Ref member=(Ref)mirror(name.substring(end+1),scope);
+                if (member.decl.flags.contains(Modifier.STATIC)) return member;
+                return new Ref(member.decl,member.args,outer);
             }
+            // javac diagnoses an annotation before descending into the
+            // annotated type. Construct the mirror first but reserve its
+            // position ahead of diagnostics from the nested type.
+            int position=deferred.size();
+            Mirror t=(Mirror)mirror(name.substring(end+1),scope);
             for (String a : list.split(";")) {
-                String[] f=a.split("[|]");
-                t.annotations.add(annotation(scope,t,f));
+                int before=deferred.size();
+                t.annotations.add(annotation(scope,t,a.split("[|]"),position));
+                if (deferred.size()>before) position++;
             }
             return t;
         }
@@ -1673,6 +1696,7 @@ final class ProcessorModel implements Elements, Types {
     }
     public boolean isSameType(TypeMirror a,TypeMirror b) {
         if (a.getKind()!=b.getKind() || a instanceof Wild) return false;
+        if (a.getKind().isPrimitive()) return true;
         if (a instanceof ExecutableType) {
             ExecutableType x=(ExecutableType)a,y=(ExecutableType)b;
             return sameSignature(x,y) && sameInMethod(x,x.getReturnType(),y,y.getReturnType());
@@ -1685,7 +1709,11 @@ final class ProcessorModel implements Elements, Types {
             if (x.outer==null ? y.outer!=null : y.outer==null || !isSameType(x.outer,y.outer)) return false;
             for (int i=0;i<x.args.size();i++) {
                 TypeMirror p=x.args.get(i),q=y.args.get(i);
-                if (p instanceof Wild && q instanceof Wild && p.toString().equals(q.toString())) continue;
+                if (p instanceof Wild && q instanceof Wild) {
+                    Wild u=(Wild)p,v=(Wild)q;
+                    if ((u.upper==null ? v.upper==null : v.upper!=null && isSameType(u.upper,v.upper))
+                        && (u.lower==null ? v.lower==null : v.lower!=null && isSameType(u.lower,v.lower))) continue;
+                }
                 if (!isSameType(p,q)) return false;
             }
             return true;
@@ -1707,10 +1735,10 @@ final class ProcessorModel implements Elements, Types {
         if (a.getKind().isPrimitive()) {
             if (!b.getKind().isPrimitive()) return false;
             String widening="byte short int long float double";
-            String from=a.toString();
+            String from=((Primitive)a).name;
             if (from.equals("char")) from="short";
             int i=widening.indexOf(from);
-            return i>=0 && i<widening.indexOf(b.toString());
+            return i>=0 && i<widening.indexOf(((Primitive)b).name);
         }
         if (a instanceof ArrayType && b instanceof ArrayType) {
             TypeMirror x=((ArrayType)a).getComponentType(), y=((ArrayType)b).getComponentType();
@@ -1853,6 +1881,7 @@ final class ProcessorModel implements Elements, Types {
         return result;
     }
     public TypeMirror erasure(TypeMirror t) {
+        if (t instanceof Primitive) return new Primitive(t.getKind());
         if (t instanceof Function) return transform(t,null);
         if (t instanceof Intersection) return erasure(((Intersection)t).bounds.get(0));
         if (t instanceof Ref) {
@@ -1978,17 +2007,21 @@ final class ProcessorModel implements Elements, Types {
                 if (i>=0 && i<site.args.size()) return site.args.get(i);
             }
         }
-        if (t instanceof Array) return new Array(transform(((Array)t).component,ref));
-        if (t instanceof Ref) {
+        // Preserve annotations on the surrounding type, but use the
+        // actual argument's own annotations for a substituted variable.
+        Mirror result;
+        if (t instanceof Array) result=new Array(transform(((Array)t).component,ref));
+        else if (t instanceof Ref) {
             Ref r=(Ref)t;
             Ref outer=r.outer==null ? null : (Ref)transform(r.outer,ref);
-            return new Ref(r.decl,transformList(r.args,ref),outer);
-        }
-        if (t instanceof Wild) {
+            List<TypeMirror> args=transformList(r.args,ref);
+            result=r instanceof Missing ? new Missing(r.decl,args) : new Ref(r.decl,args,outer);
+        } else if (t instanceof Wild) {
             Wild w=(Wild)t;
-            return new Wild(w.upper==null ? null : transform(w.upper,ref),w.lower==null ? null : transform(w.lower,ref));
-        }
-        return t;
+            result=new Wild(w.upper==null ? null : transform(w.upper,ref),w.lower==null ? null : transform(w.lower,ref));
+        } else return t;
+        result.annotations.addAll(((Mirror)t).annotations);
+        return result;
     }
     public TypeMirror asMemberOf(DeclaredType type,Element member) {
         List<TypeMirror> todo=new ArrayList<>();

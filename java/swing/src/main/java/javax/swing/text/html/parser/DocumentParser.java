@@ -143,7 +143,7 @@ public class DocumentParser extends javax.swing.text.html.parser.Parser {
     protected void handleStartTag(TagElement tag) {
 
         Element elem = tag.getElement();
-        if (elem == dtd.body) {
+        if (elem == dtd.body || tag.getHTMLTag() == HTML.Tag.FRAMESET) {
             inbody++;
         } else if (elem == dtd.html) {
         } else if (elem == dtd.head) {
@@ -235,7 +235,7 @@ public class DocumentParser extends javax.swing.text.html.parser.Parser {
      */
     protected void handleEndTag(TagElement tag) {
         Element elem = tag.getElement();
-        if (elem == dtd.body) {
+        if (elem == dtd.body || tag.getHTMLTag() == HTML.Tag.FRAMESET) {
             inbody--;
         } else if (elem == dtd.title) {
             intitle--;

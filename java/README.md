@@ -70,6 +70,9 @@ expansion. It cannot be summed to count successful tests.
 | linked, support | A descriptor referring to another output, or a helper without standalone tests |
 
 **The port is incomplete.** Check `needs-review` before selecting cases.
+With OpenJDK 25.0.2 and GlassFish Embedded 8.0.0, the default reactor run
+passed 38,810 OpenJDK and 85 Jakarta invocations with zero skips. These
+counts include parameterized cases. They cover the selected groups only.
 The JDK 25 compiler group passed all 2,331 cases. The concurrency TCK passed
 4,141 invocations. The default selection also includes the java.time TCK and
 API tests. Tests registering global time zone providers run in separate JVMs.
@@ -78,15 +81,27 @@ The Jakarta module uses GlassFish Embedded 8.0.0. The JSON Patch servlet
 test deploys a temporary web application and checks its HTTP response over
 loopback. Most Jakarta tests require additional infrastructure. The two
 Persistence trees contain different implementations of the same classes.
-Compile each tree with its own `support` directory and the shared classes
-under `src/test/java/ee` in a separate output directory.
+The `platform-tck` profile compiles both variants, including their respective
+support classes. It places them in `target/platform-inside` and
+`target/platform-outside`. This compile check leaves the default Surefire
+selection unchanged. It requires Maven access to the TCK dependencies on
+the first run.
+
+```sh
+tools/low-load mvn -f java/pom.xml -pl jakartaeetcl -Pplatform-tck clean test-compile
+```
+
+The Jakarta inventory includes 3,539 source mappings for tests and 581 for
+Persistence support classes. The CDI base class is adapted from
+`jakarta.enterprise:cdi-tck-core-impl:4.1.0` and uses the Arquillian Jupiter
+extension.
 
 A source mapping does not mean the test has been compiled or its behavior
 verified. VM options, OS restrictions, extra builds, test data, agents,
 module patches, HotSpot compiler settings, auxiliary processes and manual
 interactions require separate configuration. For example, a VM option in a
-display name does not set that option. Container injection and external data providers need
-additional adaptation. Some original tests call `System.exit`, change global
+display name does not set that option. Container injection and external
+data providers need additional adaptation. Some original tests call `System.exit`, change global
 state or need substantial resources. Run compatible groups in isolated JVMs.
 
 Compiler tests create their inputs in a JUnit temporary directory.

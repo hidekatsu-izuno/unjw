@@ -915,7 +915,7 @@ public class DefaultStyledDocument extends AbstractDocument implements StyledDoc
         try {
             BranchElement section = new SectionElement();
             BranchElement paragraph = (BranchElement) createBranchElement(section, null);
-            Element brk = createLeafElement(paragraph, null, 0, 1);
+            Element brk = createLeafElement(paragraph, null, 0, getContent().length());
             paragraph.replace(0, 0, new Element[] {brk});
             section.replace(0, 0, new Element[] {paragraph});
             return section;

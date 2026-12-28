@@ -192,12 +192,26 @@ fn prepare<T: 'static>(
             SamplingOptions::NEAREST
         },
     );
+    use abi::image_storage::{WIDE_BLIT_X, WIDE_BLIT_Y};
+    let extent = |value: i32, flag| {
+        if flags & flag == 0 {
+            i64::from(value)
+        } else if value < 0 {
+            i64::from(value) + (1i64 << 32)
+        } else {
+            i64::from(value) - (1i64 << 32)
+        }
+    };
+    let wide = flags & (WIDE_BLIT_X | WIDE_BLIT_Y) != 0;
     let x2 = x.saturating_add(w);
     let y2 = y.saturating_add(h);
     let matrix = affine::load(&c, transform)?;
     let inverse = matrix.and_then(affine::inverse);
     let (px, py, pw, ph) = match matrix {
         Some(_) if inverse.is_none() => (0, 0, 0, 0),
+        // Such a span cannot fit in the i32 bounds. Scan only the target,
+        // letting the inverse source mapping reject pixels beyond the image.
+        _ if wide => (0, 0, tw, th),
         Some(m) => affine::bounds(
             m,
             x.min(x2),
@@ -222,8 +236,8 @@ fn prepare<T: 'static>(
         rows: py.saturating_add(ph).clamp(0, th) - top,
         x,
         y,
-        scale_x: (sx2 as f64 - sx1 as f64) / w as f64,
-        scale_y: (sy2 as f64 - sy1 as f64) / h as f64,
+        scale_x: (sx2 as f64 - sx1 as f64) / extent(w, WIDE_BLIT_X) as f64,
+        scale_y: (sy2 as f64 - sy1 as f64) / extent(h, WIDE_BLIT_Y) as f64,
     };
     ExternRef::new(&mut c, Some(blit)).map(Some)
 }

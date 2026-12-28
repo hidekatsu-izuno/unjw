@@ -31,6 +31,7 @@ import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.text.*;
 import javax.swing.Action;
+import javax.swing.JFormattedTextField;
 import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
 import javax.swing.UIManager;
@@ -1052,6 +1053,32 @@ public class DefaultEditorKit extends EditorKit {
         }
     }
 
+    // A combining mark belongs to its base. Ask the character iterator
+    // for a boundary only when deleting through a mark, keeping ordinary
+    // single-code-point deletion independent of the paragraph length.
+    private static int deletionLength(JTextComponent target, int dot, boolean back)
+            throws BadLocationException {
+        Document doc = target.getDocument();
+        int start = back ? Math.max(0, dot - 2) : dot;
+        String near = doc.getText(start, back ? dot - start : Math.min(4, doc.getLength() - dot));
+        int cp = back ? near.codePointBefore(near.length()) : near.codePointAt(0);
+        int n = Character.charCount(cp);
+        if (!back && n == near.length()) return n;
+        int type = Character.getType(back ? cp : near.codePointAt(n));
+        if (type != Character.NON_SPACING_MARK && type != Character.COMBINING_SPACING_MARK
+                && type != Character.ENCLOSING_MARK) return n;
+        Element line = Utilities.getParagraphElement(target, back ? dot - 1 : dot);
+        int from = line.getStartOffset();
+        Segment segment = new Segment();
+        doc.getText(from, Math.min(line.getEndOffset(), doc.getLength()) - from, segment);
+        var boundaries = java.text.BreakIterator.getCharacterInstance(target.getLocale());
+        boundaries.setText(segment);
+        int pos = segment.offset + dot - from;
+        int edge = back ? boundaries.preceding(pos) : boundaries.following(pos);
+        return edge == java.text.BreakIterator.DONE ? n : Math.abs(edge - pos);
+    }
+
+
     /*
      * Deletes the character of content that precedes the
      * current caret position.
@@ -1086,19 +1113,7 @@ public class DefaultEditorKit extends EditorKit {
                         doc.remove(Math.min(dot, mark), Math.abs(dot - mark));
                         beep = false;
                     } else if (dot > 0) {
-                        int delChars = 1;
-
-                        if (dot > 1) {
-                            String dotChars = doc.getText(dot - 2, 2);
-                            char c0 = dotChars.charAt(0);
-                            char c1 = dotChars.charAt(1);
-
-                            if (c0 >= '\uD800' && c0 <= '\uDBFF' &&
-                                c1 >= '\uDC00' && c1 <= '\uDFFF') {
-                                delChars = 2;
-                            }
-                        }
-
+                        int delChars = deletionLength(target, dot, true);
                         doc.remove(dot - delChars, delChars);
                         beep = false;
                     }
@@ -1139,19 +1154,7 @@ public class DefaultEditorKit extends EditorKit {
                         doc.remove(Math.min(dot, mark), Math.abs(dot - mark));
                         beep = false;
                     } else if (dot < doc.getLength()) {
-                        int delChars = 1;
-
-                        if (dot < doc.getLength() - 1) {
-                            String dotChars = doc.getText(dot, 2);
-                            char c0 = dotChars.charAt(0);
-                            char c1 = dotChars.charAt(1);
-
-                            if (c0 >= '\uD800' && c0 <= '\uDBFF' &&
-                                c1 >= '\uDC00' && c1 <= '\uDFFF') {
-                                delChars = 2;
-                            }
-                        }
-
+                        int delChars = deletionLength(target, dot, false);
                         doc.remove(dot, delChars);
                         beep = false;
                     }
@@ -2013,6 +2016,13 @@ public class DefaultEditorKit extends EditorKit {
                 try {
                     int offs = target.getCaretPosition();
                     int begOffs = Utilities.getRowStart(target, offs);
+                    // Home skips a literal prefix, but selection can include it.
+                    if (begOffs == 0 && beginLineAction.equals(getValue(Action.NAME)) &&
+                        target instanceof JFormattedTextField field &&
+                        field.getFormatter() instanceof MaskFormatter mask &&
+                        field.getNavigationFilter() == mask.getNavigationFilter()) {
+                        begOffs = mask.getInitialVisualPosition();
+                    }
                     if (select) {
                         target.moveCaretPosition(begOffs);
                     } else {

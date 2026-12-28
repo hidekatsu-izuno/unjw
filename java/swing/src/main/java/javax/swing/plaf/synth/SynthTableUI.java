@@ -718,7 +718,7 @@ public class SynthTableUI extends BasicTableUI
      * The renderer installed by the UI to render the boolean data.
      */
     @SuppressWarnings("serial") // Superclass is not serializable across versions
-    private static class SynthBooleanTableCellRenderer extends JCheckBox implements
+    static class SynthBooleanTableCellRenderer extends JCheckBox implements
                       TableCellRenderer {
         private boolean isRowSelected;
 
@@ -760,7 +760,11 @@ public class SynthTableUI extends BasicTableUI
      * The {@code DefaultTableCellRenderer} installed by the UI.
      */
     @SuppressWarnings("serial") // Superclass is not serializable across versions
-    private class SynthTableCellRenderer extends DefaultTableCellRenderer {
+    class SynthTableCellRenderer extends DefaultTableCellRenderer {
+        boolean usesTableColors() {
+            return useTableColors;
+        }
+
         private Object numberFormat;
         private Object dateFormat;
         private boolean opaque;

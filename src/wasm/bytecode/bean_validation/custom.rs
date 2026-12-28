@@ -110,7 +110,7 @@ impl Registry {
                         l,
                     )?),
                 ]);
-                index::select_mapping(mapped, l, c);
+                index::select_mapping(mapped, name, l, c)?;
                 c.push(W::If(EMPTY));
                 throw(B(DeclarationException), l, c);
                 c.push(W::End);

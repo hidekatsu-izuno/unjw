@@ -577,6 +577,14 @@ public class NimbusLookAndFeel extends SynthLookAndFeel {
                     addDefault((String) entry.getKey(), entry.getValue());
                 }
             }
+            // MultiUIDefaults.entrySet() can contain the same key from
+            // several layers in any order. Its inherited Hashtable.forEach
+            // visits the application overrides without resolving lazy values.
+            UIManager.getDefaults().forEach((key, value) -> {
+                if (key instanceof String name) {
+                    addDefault(name, value);
+                }
+            });
             if (! defaultListenerAdded) {
                 UIManager.getDefaults().addPropertyChangeListener(defaultsListener);
                 defaultListenerAdded = true;

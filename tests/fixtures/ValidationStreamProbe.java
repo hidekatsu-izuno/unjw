@@ -89,21 +89,38 @@ public class ValidationStreamProbe {
     static void provider(boolean broken) {
         abort = broken;
         var config = Validation.byDefaultProvider().providerResolver(() -> List.of(new Reader())).configure();
-        config.addMapping(new CallerStream());
+        var caller = new CallerStream();
+        config.addMapping(caller);
         state = (ConfigurationState) config;
         before = state.getMappingStreams();
         try (var factory = config.buildValidatorFactory()) {
-            if (forward) throw new AssertionError("mapping silently ignored");
             System.out.println("built");
         } catch (ValidationException e) {
-            if (forward && !e.getMessage().contains("addMapping")) throw e;
-            if (!forward && !broken) throw e;
+            if (!broken) throw e;
             System.out.println(e.getMessage());
         }
+        if (caller.closed) throw new AssertionError("closed caller mapping");
         show();
+    }
+    static void readFailure() {
+        var input = new InputStream() {
+            boolean reset, closed;
+            public int read() throws IOException { throw new IOException("read failed"); }
+            public boolean markSupported() { return true; }
+            public void reset() { reset = true; }
+            public void close() { closed = true; }
+        };
+        var config = Validation.byDefaultProvider().configure().ignoreXmlConfiguration().addMapping(input);
+        try (var unexpected = config.buildValidatorFactory()) {
+            throw new AssertionError("accepted unreadable stream");
+        } catch (ValidationException expected) {
+            if (!(expected.getCause() instanceof IOException) || input.closed || !input.reset)
+                throw new AssertionError(expected);
+        }
     }
     public static void main(String[] args) {
         if (args.length != 0) {
+            readFailure();
             forward = true;
             provider(false);
             return;

@@ -184,6 +184,19 @@ pub(super) fn draw<R: Read + Seek>(
                 W::End,
             ]);
             let region = coordinates == 8;
+            if region {
+                use crate::wasm::archive_runtime::image_storage::{WIDE_BLIT_X, WIDE_BLIT_Y};
+                for (i, flag) in [(2, WIDE_BLIT_X), (3, WIDE_BLIT_Y)] {
+                    // A wrapped difference has the opposite sign to the
+                    // ordering of the original endpoints.
+                    code.extend([
+                        W::LocalGet(i + 2), W::LocalGet(i), W::I32LtS,
+                        W::LocalGet(i + 2), W::LocalGet(i), W::I32Sub,
+                        W::I32Const(0), W::I32LtS, W::I32Xor,
+                        W::I32Const(flag), W::I32Mul, W::I32Or,
+                    ]);
+                }
+            }
             let bg = coordinates + 2;
             if !region {
                 get(class, RASTER_TRANSFORM, code);
@@ -192,6 +205,22 @@ pub(super) fn draw<R: Read + Seek>(
                     code.extend([W::LocalGet(bg), W::RefIsNull, W::I32And]);
                 }
                 code.push(W::If(BlockType::Empty));
+                if coordinates == 2 {
+                    field(image, image::ATTACHED_MODEL, 1, code);
+                    code.extend([W::LocalTee(face), W::RefIsNull, W::I32Eqz, W::If(BlockType::Empty)]);
+                    pattern::raw_copy(class, target, face, linker, code)?;
+                    code.push(W::If(BlockType::Empty));
+                    pattern::raster(target, linker, code)?;
+                    for (coord, offset) in [(2, TRANSLATE_X), (3, TRANSLATE_Y)] {
+                        get(class, offset, code);
+                        code.extend([W::LocalGet(coord), W::I32Add]);
+                    }
+                    pattern::raster(1, linker, code)?;
+                    code.extend([W::Call(virtual_call(Builtin::Desktop(WritableRaster), "setRect",
+                        "(IILjava/awt/image/Raster;)V", linker)?), W::I32Const(1), W::Return, W::End]);
+                    // shared_blit reuses this local as an int[] row.
+                    code.extend([W::End, crate::wasm::bytecode::NIL, W::LocalSet(face)]);
+                }
                 shared_blit(class, image, target, coordinates == 4, draw, linker, code)?;
                 code.push(W::End);
             }
@@ -374,10 +403,14 @@ pub(super) fn draw<R: Read + Seek>(
             for (local, t) in [(2, TRANSLATE_X), (3, TRANSLATE_Y)] {
                 code.push(W::LocalGet(local));
                 if integer {
-                    code.push(W::F32ConvertI32S);
+                    // Cancel large integer translations before narrowing to f32.
+                    code.push(W::I64ExtendI32S);
+                    get(class, t, code);
+                    code.extend([W::I64ExtendI32S, W::I64Add, W::F32ConvertI64S]);
+                } else {
+                    get(class, t, code);
+                    code.extend([W::F32ConvertI32S, W::F32Add]);
                 }
-                get(class, t, code);
-                code.extend([W::F32ConvertI32S, W::F32Add]);
             }
             code.push(W::Call(linker.import(Import::GraphicsGlyphs)));
         }

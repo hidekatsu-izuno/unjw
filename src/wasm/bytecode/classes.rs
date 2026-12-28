@@ -144,6 +144,7 @@ pub(super) struct Classes<R> {
     // Only application images have a live boot graph for definition checks.
     pub(super) live_hierarchy: bool,
     hierarchy_access: HashMap<u32, Vec<(u32, u32)>>,
+    pub(super) validation_catalog: Option<Rc<crate::wasm::validation_xml::MappingCatalog>>,
     validation_xml: Option<Option<Rc<crate::wasm::validation_xml::Settings>>>,
     pub(super) validation_getters: Option<Rc<super::bean_validation::GetterIndex>>,
     pub(super) stripped_assertions: bool,
@@ -234,6 +235,7 @@ impl<R: Read + Seek> Classes<R> {
             live_hierarchy: false,
             hierarchy_access: HashMap::new(),
             validation_xml: None,
+            validation_catalog: None,
             validation_getters: None,
             stripped_assertions: false,
             class_sources: None,

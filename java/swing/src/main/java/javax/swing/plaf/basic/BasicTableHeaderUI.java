@@ -107,7 +107,8 @@ public class BasicTableHeaderUI extends TableHeaderUI {
     public class MouseInputHandler implements MouseInputListener {
 
         private int mouseXOffset;
-        private Cursor otherCursor = resizeCursor;
+        private Cursor previousCursor;
+        private boolean resizingCursor;
 
         /**
          * Constructs a {@code MouseInputHandler}.
@@ -199,20 +200,23 @@ public class BasicTableHeaderUI extends TableHeaderUI {
             }
         }
 
-        private void swapCursor() {
-            Cursor tmp = header.isCursorSet() ? header.getCursor() : null;
-            header.setCursor(otherCursor);
-            otherCursor = tmp;
+        private void setResizingCursor(boolean resize) {
+            if (resizingCursor == resize) return;
+            if (resize) {
+                previousCursor = header.isCursorSet() ? header.getCursor() : null;
+                header.setCursor(resizeCursor);
+            } else {
+                if (header.getCursor() == resizeCursor) header.setCursor(previousCursor);
+                previousCursor = null;
+            }
+            resizingCursor = resize;
         }
 
         public void mouseMoved(MouseEvent e) {
             if (!header.isEnabled()) {
                 return;
             }
-            if (canResize(getResizingColumn(e.getPoint()), header) !=
-                (header.getCursor() == resizeCursor)) {
-                swapCursor();
-            }
+            setResizingCursor(canResize(getResizingColumn(e.getPoint()), header));
             updateRolloverColumn(e);
        }
 
@@ -410,6 +414,9 @@ public class BasicTableHeaderUI extends TableHeaderUI {
      * Unregisters listeners.
      */
     protected void uninstallListeners() {
+        if (mouseInputListener instanceof MouseInputHandler handler) {
+            handler.setResizingCursor(false);
+        }
         header.removeMouseListener(mouseInputListener);
         header.removeMouseMotionListener(mouseInputListener);
         header.removeFocusListener(focusListener);

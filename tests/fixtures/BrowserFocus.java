@@ -87,6 +87,7 @@ public class BrowserFocus extends ContainerAdapter implements FocusListener {
         frame.add(left);
         frame.add(right);
         frame.add(move);
+        status.setPreferredSize(new Dimension(160, 25));
         frame.add(status);
         left.add(skip);
         left.add(last);
@@ -95,6 +96,16 @@ public class BrowserFocus extends ContainerAdapter implements FocusListener {
         skip.addMouseMotionListener(new MouseMotionAdapter() {
             public void mouseDragged(MouseEvent e) {
                 if (e.getX() < 0) status.setText("Dragged outside");
+            }
+        });
+        // JDK-8273561, JDK-8168389
+        skip.addMouseListener(new MouseAdapter() {
+            private int clicks;
+            public void mouseClicked(MouseEvent e) {
+                status.setText("Click " + ++clicks);
+            }
+            public void mouseReleased(MouseEvent e) {
+                status.setText("Released " + clicks);
             }
         });
         first.addFocusListener(this);

@@ -461,7 +461,7 @@ public class DefaultCaret extends Rectangle implements Caret, FocusListener, Mou
      */
     @SuppressWarnings("deprecation")
     public void mouseClicked(MouseEvent e) {
-        if (getComponent() == null) {
+        if (getComponent() == null || !getComponent().isEnabled()) {
             return;
         }
 
@@ -541,6 +541,10 @@ public class DefaultCaret extends Rectangle implements Caret, FocusListener, Mou
      * @see MouseListener#mousePressed
      */
     public void mousePressed(MouseEvent e) {
+        if (component == null || !component.isEnabled()) {
+            shouldHandleRelease = false;
+            return;
+        }
         int nclicks = SwingUtilities2.getAdjustedClickCount(getComponent(), e);
 
         if (SwingUtilities.isLeftMouseButton(e)) {
@@ -598,7 +602,7 @@ public class DefaultCaret extends Rectangle implements Caret, FocusListener, Mou
      * @see MouseListener#mouseReleased
      */
     public void mouseReleased(MouseEvent e) {
-        if (!e.isConsumed()
+        if (component != null && component.isEnabled() && !e.isConsumed()
                 && shouldHandleRelease
                 && SwingUtilities.isLeftMouseButton(e)) {
 
@@ -637,7 +641,8 @@ public class DefaultCaret extends Rectangle implements Caret, FocusListener, Mou
      * @see MouseMotionListener#mouseDragged
      */
     public void mouseDragged(MouseEvent e) {
-        if ((! e.isConsumed()) && SwingUtilities.isLeftMouseButton(e)) {
+        if (component != null && component.isEnabled() && !e.isConsumed()
+                && SwingUtilities.isLeftMouseButton(e)) {
             moveCaret(e);
         }
     }
@@ -1818,8 +1823,12 @@ public class DefaultCaret extends Rectangle implements Caret, FocusListener, Mou
                     try {
                         Segment s = new Segment();
                         doc.getText(newDot - 1, 1, s);
-                        isNewline = (s.count > 0 &&
-                                s.array[s.offset] == '\n');
+                        isNewline = (s.count > 0 && s.array[s.offset] == '\n');
+                        if (!isNewline && doc instanceof javax.swing.text.html.HTMLDocument html) {
+                            Element leaf = html.getCharacterElement(newDot - 1);
+                            isNewline = leaf.getAttributes().getAttribute(StyleConstants.NameAttribute)
+                                    == javax.swing.text.html.HTML.Tag.BR;
+                        }
                     } catch (BadLocationException ble) {
                         isNewline = false;
                     }

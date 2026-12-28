@@ -847,6 +847,9 @@ public class BasicInternalFrameUI extends InternalFrameUI
         /** resize none */
         protected final int RESIZE_NONE  = 0;
         private boolean discardRelease = false;
+        private Component resizeGlassPane;
+        private boolean glassVisible;
+        private Cursor glassCursor;
 
         int resizeCornerSize = 16;
 
@@ -892,12 +895,11 @@ public class BasicInternalFrameUI extends InternalFrameUI
                     windowAncestor.removeWindowFocusListener(
                         getWindowFocusListener());
                 }
-                Container c = frame.getTopLevelAncestor();
-                if (c instanceof RootPaneContainer) {
-                    Component glassPane = ((RootPaneContainer)c).getGlassPane();
-                    glassPane.setCursor(Cursor.getPredefinedCursor(
-                        Cursor.DEFAULT_CURSOR));
-                    glassPane.setVisible(false);
+                if (resizeGlassPane != null) {
+                    resizeGlassPane.setCursor(glassCursor);
+                    resizeGlassPane.setVisible(glassVisible);
+                    resizeGlassPane = null;
+                    glassCursor = null;
                 }
                 getDesktopManager().endResizingFrame(frame);
                 resizing = false;
@@ -920,6 +922,7 @@ public class BasicInternalFrameUI extends InternalFrameUI
          * @param e {@inheritDoc java.awt.event.MouseListener}
          */
         public void mouseReleased(MouseEvent e) {
+            if (!SwingUtilities.isLeftMouseButton(e)) return;
             finishMouseReleased();
         }
 
@@ -928,6 +931,7 @@ public class BasicInternalFrameUI extends InternalFrameUI
          * @param e {@inheritDoc java.awt.event.MouseListener}
          */
         public void mousePressed(MouseEvent e) {
+            if (!SwingUtilities.isLeftMouseButton(e)) return;
             Point p = SwingUtilities.convertPoint((Component)e.getSource(),
                         e.getX(), e.getY(), null);
             __x = e.getX();
@@ -1033,9 +1037,11 @@ public class BasicInternalFrameUI extends InternalFrameUI
                 }
                 Container c = frame.getTopLevelAncestor();
                 if (c instanceof RootPaneContainer) {
-                    Component glassPane = ((RootPaneContainer)c).getGlassPane();
-                    glassPane.setVisible(true);
-                    glassPane.setCursor(s);
+                    resizeGlassPane = ((RootPaneContainer)c).getGlassPane();
+                    glassVisible = resizeGlassPane.isVisible();
+                    glassCursor = resizeGlassPane.isCursorSet() ? resizeGlassPane.getCursor() : null;
+                    resizeGlassPane.setVisible(true);
+                    resizeGlassPane.setCursor(s);
                 }
                 getDesktopManager().beginResizingFrame(frame, resizeDir);
                 resizing = true;

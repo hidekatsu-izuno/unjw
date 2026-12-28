@@ -613,6 +613,11 @@ public class JMenu extends JMenuItem implements Accessible,MenuElement
         return c;
     }
 
+    @Override
+    protected void addImpl(Component component, Object constraints, int index) {
+        getPopupMenu().add(component, constraints, index);
+    }
+
     /**
      * Creates a new menu item with the specified text and appends
      * it to the end of this menu.
@@ -1502,18 +1507,7 @@ public class JMenu extends JMenuItem implements Accessible,MenuElement
          * @return 1 if a menu is currently selected, else 0
          */
         public int getAccessibleSelectionCount() {
-            MenuElement[] me =
-                MenuSelectionManager.defaultManager().getSelectedPath();
-            if (me != null) {
-                for (int i = 0; i < me.length; i++) {
-                    if (me[i] == JMenu.this) {   // this menu is selected
-                        if (i+1 < me.length) {
-                            return 1;
-                        }
-                    }
-                }
-            }
-            return 0;
+            return getAccessibleSelection(0) == null ? 0 : 1;
         }
 
         /**
@@ -1523,8 +1517,7 @@ public class JMenu extends JMenuItem implements Accessible,MenuElement
          * selected).
          */
         public Accessible getAccessibleSelection(int i) {
-            // if i is a sub-menu & popped, return it
-            if (i < 0 || i >= getItemCount()) {
+            if (i != 0 || getItemCount() == 0) {
                 return null;
             }
             MenuElement[] me =
@@ -1603,19 +1596,15 @@ public class JMenu extends JMenuItem implements Accessible,MenuElement
          * @param i the zero-based index of the selected item
          */
         public void removeAccessibleSelection(int i) {
-            if (i < 0 || i >= getItemCount()) {
-                return;
-            }
-            JMenuItem mi = getItem(i);
-            if (mi instanceof JMenu) {
-                if (mi.isSelected()) {
-                    MenuElement[] old =
-                        MenuSelectionManager.defaultManager().getSelectedPath();
-                    MenuElement[] me = new MenuElement[old.length-2];
-                    for (int j = 0; j < old.length -2; j++) {
-                        me[j] = old[j];
-                    }
-                    MenuSelectionManager.defaultManager().setSelectedPath(me);
+            if (i < 0 || i >= getItemCount()) return;
+            JMenuItem child = getItem(i);
+            if (child == null) return;
+            MenuSelectionManager manager = MenuSelectionManager.defaultManager();
+            MenuElement[] path = manager.getSelectedPath();
+            for (int j = 0; j < path.length; j++) {
+                if (path[j] == child) {
+                    manager.setSelectedPath(java.util.Arrays.copyOf(path, j));
+                    return;
                 }
             }
         }
@@ -1625,18 +1614,14 @@ public class JMenu extends JMenuItem implements Accessible,MenuElement
          * object is selected.  This will close any open sub-menu.
          */
         public void clearAccessibleSelection() {
-            // if this menu is selected, reset selection to only go
-            // to this menu; else do nothing
-            MenuElement[] old =
-                MenuSelectionManager.defaultManager().getSelectedPath();
-            if (old != null) {
-                for (int j = 0; j < old.length; j++) {
-                    if (old[j] == JMenu.this) {  // menu is in the selection!
-                        MenuElement[] me = new MenuElement[j+1];
-                        System.arraycopy(old, 0, me, 0, j);
-                        me[j] = JMenu.this.getPopupMenu();
-                        MenuSelectionManager.defaultManager().setSelectedPath(me);
-                    }
+            MenuSelectionManager manager = MenuSelectionManager.defaultManager();
+            MenuElement[] path = manager.getSelectedPath();
+            for (int j = 0; j < path.length; j++) {
+                if (path[j] == JMenu.this) {
+                    int end = j + 1;
+                    if (end < path.length && path[end] == popupMenu) end++;
+                    if (end < path.length) manager.setSelectedPath(java.util.Arrays.copyOf(path, end));
+                    return;
                 }
             }
         }

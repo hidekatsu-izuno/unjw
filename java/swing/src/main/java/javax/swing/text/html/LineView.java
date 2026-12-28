@@ -104,23 +104,21 @@ class LineView extends ParagraphView {
         return super.getAlignment(axis);
     }
 
-    /**
-     * Lays out the children.  If the layout span has changed,
-     * the rows are rebuilt.  The superclass functionality
-     * is called after checking and possibly rebuilding the
-     * rows.  If the height has changed, the
-     * <code>preferenceChanged</code> method is called
-     * on the parent since the vertical preference is
-     * rigid.
-     *
-     * @param width  the width to lay out against >= 0.  This is
-     *   the width inside of the inset area.
-     * @param height the height to lay out against >= 0 (not used
-     *   by paragraph, but used by the superclass).  This
-     *   is the height inside of the inset area.
-     */
-    protected void layout(int width, int height) {
-        super.layout(Integer.MAX_VALUE - 1, height);
+    // Disable wrapping without making the physical row infinitely wide.
+    // Right-aligned text must be positioned within the actual allocation.
+    @Override
+    public int getFlowSpan(int index) {
+        return Integer.MAX_VALUE;
+    }
+
+    @Override
+    protected void layoutMinorAxis(int targetSpan, int axis, int[] offsets, int[] spans) {
+        super.layoutMinorAxis(targetSpan, axis, offsets, spans);
+        // BasicHTML can measure PRE before tabs have been expanded. Do not
+        // compress runs across span boundaries to fit that initial width.
+        for (int i = 0; i < getViewCount(); i++) {
+            spans[i] = Math.max(spans[i], (int)getView(i).getPreferredSpan(axis));
+        }
     }
 
     /**

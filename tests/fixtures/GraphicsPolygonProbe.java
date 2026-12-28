@@ -25,5 +25,24 @@ public class GraphicsPolygonProbe {
         System.out.println(target.getRGB(15, 8));
         System.out.println(target.getRGB(8, 15));
         g.dispose();
+
+        // JDK-5061425. Small closed outlines must agree with their segments.
+        for (int size = 2; size <= 16; size++) {
+            int middle = 2 + size / 2, end = 2 + size;
+            int[] x = {2, middle, end, middle}, y = {middle, 2, middle, end};
+            BufferedImage polygon = new BufferedImage(21, 21, BufferedImage.TYPE_INT_ARGB);
+            BufferedImage lines = new BufferedImage(21, 21, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D a = polygon.createGraphics(), b = lines.createGraphics();
+            a.drawPolygon(x, y, 4);
+            for (int i = 0; i < 4; i++) {
+                int next = (i + 1) % 4;
+                b.drawLine(x[i], y[i], x[next], y[next]);
+            }
+            a.dispose();
+            b.dispose();
+            if (!java.util.Arrays.equals(polygon.getRGB(0, 0, 21, 21, null, 0, 21),
+                    lines.getRGB(0, 0, 21, 21, null, 0, 21)))
+                throw new AssertionError("polygon endpoints " + size);
+        }
     }
 }

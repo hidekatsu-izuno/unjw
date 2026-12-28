@@ -109,9 +109,28 @@ class SynthBorder extends AbstractBorder implements UIResource {
                       region == Region.TEXT_PANE) &&
                         (c instanceof JTextComponent)) {
                 margin = ((JTextComponent)c).getMargin();
+                if (region == Region.FORMATTED_TEXT_FIELD &&
+                        c.getParent() instanceof JTable table &&
+                        table.getEditorComponent() == c && c.getHeight() > 0 &&
+                        c.getFont() != null) {
+                    // A fixed-height row may not fit the standalone field's
+                    // padding. Keep room for the font and any explicit margin.
+                    int spare = c.getHeight() - c.getFontMetrics(c.getFont()).getHeight();
+                    if (margin != null) {
+                        spare -= margin.top + margin.bottom;
+                    }
+                    if (insets.top + insets.bottom > Math.max(0, spare)) {
+                        spare = Math.max(0, spare);
+                        insets.top = Math.min(insets.top, Math.max(spare / 2, spare - insets.bottom));
+                        insets.bottom = spare - insets.top;
+                    }
+                }
             }
             else if (region == Region.TOOL_BAR && (c instanceof JToolBar)) {
                 margin = ((JToolBar)c).getMargin();
+                if (ui instanceof SynthToolBarUI toolBarUI) {
+                    toolBarUI.addHandleInsets(insets);
+                }
             }
             else if (region == Region.MENU_BAR && (c instanceof JMenuBar)) {
                 margin = ((JMenuBar)c).getMargin();

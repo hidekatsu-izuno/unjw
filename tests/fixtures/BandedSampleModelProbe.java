@@ -5,9 +5,12 @@ public class BandedSampleModelProbe {
     static void describe(SampleModel model) {
         ComponentSampleModel m=(ComponentSampleModel)model;
         DataBuffer b=m.createDataBuffer();
+        // JDK-6588409: compare the hash of the same public layout across VMs.
+        ComponentSampleModel layout = new ComponentSampleModel(m.getDataType(), m.getWidth(),
+            m.getHeight(), m.getPixelStride(), m.getScanlineStride(), m.getBankIndices(), m.getBandOffsets());
         System.out.println(m.getWidth()+"x"+m.getHeight()+" "+m.getDataType()+" "+m.getTransferType()
             +" "+m.getPixelStride()+" "+m.getScanlineStride()+" "+m.getNumBands()+" "+m.getNumDataElements()
-            +" "+m.getOffset(1,1)+" "+m.getOffset(1,1,1)+" "+m.hashCode());
+            +" "+m.getOffset(1,1)+" "+m.getOffset(1,1,1)+" "+layout.hashCode());
         System.out.println(Arrays.toString(m.getSampleSize())+" "+m.getSampleSize(1)+" "
             +Arrays.toString(m.getBankIndices())+" "+Arrays.toString(m.getBandOffsets())+" "
             +b.getNumBanks()+" "+b.getSize());

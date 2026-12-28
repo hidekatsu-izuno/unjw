@@ -887,6 +887,22 @@ public class Utilities {
         return getPositionBelow(c, offs, x, true);
     }
 
+    // Older word rules group CJK Extension A with adjacent Latin letters.
+    // Use the same boundaries as basic Han without changing document offsets.
+    private static Segment wordSegment(Segment text) {
+        char[] copy = null;
+        for (int i = text.offset; i < text.offset + text.count; i++) {
+            if (text.array[i] >= '\u3400' && text.array[i] <= '\u4dbf') {
+                if (copy == null) {
+                    copy = new char[text.offset + text.count];
+                    System.arraycopy(text.array, text.offset, copy, text.offset, text.count);
+                }
+                copy[i] = '\u4e00';
+            }
+        }
+        return copy == null ? text : new Segment(copy, text.offset, text.count);
+    }
+
     /**
      * Determines the start of a word for the given model location.
      * Uses BreakIterator.getWordInstance() to actually get the words.
@@ -909,7 +925,7 @@ public class Utilities {
         doc.getText(lineStart, lineEnd - lineStart, seg);
         if(seg.count > 0) {
             BreakIterator words = BreakIterator.getWordInstance(c.getLocale());
-            words.setText(seg);
+            words.setText(wordSegment(seg));
             int wordPosition = seg.offset + offs - lineStart;
             if(wordPosition >= words.last()) {
                 wordPosition = words.last() - 1;
@@ -943,7 +959,7 @@ public class Utilities {
         doc.getText(lineStart, lineEnd - lineStart, seg);
         if(seg.count > 0) {
             BreakIterator words = BreakIterator.getWordInstance(c.getLocale());
-            words.setText(seg);
+            words.setText(wordSegment(seg));
             int wordPosition = offs - lineStart + seg.offset;
             if(wordPosition >= words.last()) {
                 wordPosition = words.last() - 1;
@@ -997,7 +1013,7 @@ public class Utilities {
         Segment seg = SegmentCache.getSharedSegment();
         doc.getText(lineStart, lineEnd - lineStart, seg);
         BreakIterator words = BreakIterator.getWordInstance(c.getLocale());
-        words.setText(seg);
+        words.setText(wordSegment(seg));
         if ((first && (words.first() == (seg.offset + offs - lineStart))) &&
             (! Character.isWhitespace(seg.array[words.first()]))) {
 
@@ -1075,7 +1091,7 @@ public class Utilities {
         Segment seg = SegmentCache.getSharedSegment();
         doc.getText(lineStart, lineEnd - lineStart, seg);
         BreakIterator words = BreakIterator.getWordInstance(c.getLocale());
-        words.setText(seg);
+        words.setText(wordSegment(seg));
         if (words.following(seg.offset + offs - lineStart) == BreakIterator.DONE) {
             words.last();
         }

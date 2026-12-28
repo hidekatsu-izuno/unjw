@@ -712,6 +712,54 @@ public class MaskFormatter extends DefaultFormatter {
         return true;
     }
 
+    // In insert mode shift the editable characters, not the literal
+    // separators. Any excess characters fall off the end of the mask.
+    private boolean insertIntoMask(ReplaceHolder rh) {
+        String old = getFormattedTextField().getText();
+        String input = rh.text == null ? "" : rh.text;
+        int limit = getMaxLength();
+        if (rh.offset >= limit || old.length() != limit) {
+            return false;
+        }
+        int suffix = rh.offset + rh.length;
+        int next = 0;
+        StringBuilder result = new StringBuilder(limit - rh.offset);
+        rh.cursorPosition = rh.offset;
+        for (int i = rh.offset; i < limit; i++) {
+            if (isLiteral(i)) {
+                char literal = getLiteral(i);
+                result.append(literal);
+                if (next < input.length() && input.charAt(next) == literal) {
+                    next++;
+                    rh.cursorPosition = i + 1;
+                }
+                continue;
+            }
+
+            char ch;
+            if (next < input.length()) {
+                ch = input.charAt(next++);
+                rh.cursorPosition = i + 1;
+            } else {
+                while (suffix < limit && isLiteral(suffix)) {
+                    suffix++;
+                }
+                ch = suffix < limit ? old.charAt(suffix++) : getPlaceholderCharacter();
+                if (isPlaceholder(i, ch)) {
+                    result.append(ch);
+                    continue;
+                }
+            }
+            if (!isValidCharacter(i, ch)) {
+                return false;
+            }
+            result.append(getCharacter(i, ch));
+        }
+        rh.length = limit - rh.offset;
+        rh.text = result.toString();
+        return super.canReplace(rh);
+    }
+
     /**
      * This method does the following (assuming !getAllowsInvalid()):
      * iterate over the max of the deleted region or the text length, for
@@ -749,6 +797,9 @@ public class MaskFormatter extends DefaultFormatter {
                 while (rh.offset > 0 && isLiteral(rh.offset)) {
                     rh.offset--;
                 }
+            }
+            if (!getOverwriteMode()) {
+                return insertIntoMask(rh);
             }
             int max = Math.min(getMaxLength() - rh.offset,
                                Math.max(tl, rh.length));
@@ -822,7 +873,7 @@ public class MaskFormatter extends DefaultFormatter {
             else if (text != null && rh.offset + tl > getMaxLength()) {
                 rh.text = text.substring(0, getMaxLength() - rh.offset);
             }
-            if (getOverwriteMode() && rh.text != null) {
+            if (rh.text != null) {
                 rh.length = rh.text.length();
             }
         }

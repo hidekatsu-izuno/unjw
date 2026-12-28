@@ -541,6 +541,11 @@ class SynthParser extends DefaultHandler {
             }
             else if (key.equals(ATTRIBUTE_IDREF)) {
                 color = (Color)lookup(attributes.getValue(i), Color.class);
+                // Referenced colors, like literal colors, belong to the
+                // style and may be replaced when a more specific style wins.
+                if (color != null && !(color instanceof UIResource)) {
+                    color = new ColorUIResource(color);
+                }
             }
             else if (key.equals(ATTRIBUTE_NAME)) {
             }

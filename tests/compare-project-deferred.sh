@@ -15,7 +15,12 @@ public class Main {
     java.util.List<@Other String> list;
     java.util.List<@Other Integer> unread;
     @Simple long count;
+    app.@Other Outer<@Other String>.@Other Inner<@Other Integer> nested;
+    java.util.List<@Other ? extends @Other Number> upper;
+    java.util.List<@Other ? super @Other String> lower;
+    java.util.List<@Other String @Other []> array;
 }
+class Outer<T> { class Inner<U> {} }
 JAVA
 cat >Check.java <<'JAVA'
 package probe;
@@ -24,10 +29,28 @@ import java.util.*;
 import javax.annotation.processing.*;
 import javax.lang.model.*;
 import javax.lang.model.element.*;
+import javax.lang.model.type.*;
 @SupportedAnnotationTypes("*")
 @SupportedOptions("skip")
 public class Check extends AbstractProcessor {
     int round;
+    private void trace(String label,TypeMirror t) {
+        StringBuilder uses=new StringBuilder();
+        for (AnnotationMirror a : t.getAnnotationMirrors())
+            uses.append(" ").append(a.getAnnotationType()).append("=").append(a.getAnnotationType().getKind());
+        System.out.println("TRACE path "+label+" "+t+" "+t.getKind()+uses);
+        if (t instanceof DeclaredType) {
+            DeclaredType d=(DeclaredType)t;
+            if (d.getEnclosingType().getKind()!=TypeKind.NONE) trace(label+".outer",d.getEnclosingType());
+            for (TypeMirror arg : d.getTypeArguments()) trace(label+".arg",arg);
+        }
+        if (t instanceof WildcardType) {
+            WildcardType w=(WildcardType)t;
+            if (w.getExtendsBound()!=null) trace(label+".upper",w.getExtendsBound());
+            if (w.getSuperBound()!=null) trace(label+".lower",w.getSuperBound());
+        }
+        if (t instanceof ArrayType) trace(label+".component",((ArrayType)t).getComponentType());
+    }
     public SourceVersion getSupportedSourceVersion() { return SourceVersion.latestSupported(); }
     public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment env) {
         javax.lang.model.util.Elements el=processingEnv.getElementUtils();
@@ -42,7 +65,10 @@ public class Check extends AbstractProcessor {
             System.out.println("TRACE use "+a.getAnnotationType()+" "+a.getAnnotationType().getKind());
         System.out.println("TRACE other "+el.getTypeElement("app.Other"));
         for (Element field : app.getEnclosedElements()) {
-            if (!field.getSimpleName().contentEquals("list")) continue;
+            String label=field.getSimpleName().toString();
+            if (label.equals("nested") || label.equals("upper") || label.equals("lower") || label.equals("array"))
+                trace(label,field.asType());
+            if (!label.equals("list")) continue;
             javax.lang.model.type.TypeMirror t=((javax.lang.model.type.DeclaredType)field.asType()).getTypeArguments().get(0);
             System.out.println("TRACE type "+t+" "+t.getAnnotationMirrors().size());
             for (AnnotationMirror a : t.getAnnotationMirrors())
@@ -92,7 +118,7 @@ JSON
         test ! -e build/skip.jar
         awk -F: '/error: cannot find symbol/ {line=$2; getline; getline; print line ":" index($0,"^")}' ref.log >ref.pos
         sed -nE 's/.*Main.java:([0-9]+:[0-9]+): ERROR: cannot find symbol.*/\1/p' actual.log >actual.pos
-        test "$(wc -l <ref.pos)" = 5
+        test "$(wc -l <ref.pos)" = 15
         grep -E '^  (symbol|location):' ref.log >ref.details
         grep -E '^  (symbol|location):' actual.log >actual.details || { cat actual.log; exit 1; }
         diff -u ref.details actual.details || { cat actual.log; exit 1; }

@@ -586,7 +586,11 @@ public class DefaultFormatter extends JFormattedTextField.AbstractFormatter
         if (valid) {
             int cursor = rh.cursorPosition;
 
-            rh.fb.replace(rh.offset, rh.length, rh.text, rh.attrs);
+            if (rh.fb.getDocument() instanceof AbstractDocument doc) {
+                doc.replaceFormatted(rh.fb, rh.offset, rh.length, rh.text, rh.attrs);
+            } else {
+                rh.fb.replace(rh.offset, rh.length, rh.text, rh.attrs);
+            }
             if (cursor == -1) {
                 cursor = rh.offset;
                 if (direction == 1 && rh.text != null) {

@@ -1412,7 +1412,7 @@ impl Class {
             Self::ScrollPane => widgets::scroll::PANE_FIELDS,
             Self::ScrollPaneAdjustable => widgets::scroll::AXIS_FIELDS,
             Self::Scrollbar => &[ValType::I32; 8],
-            Self::TextComponent => &[ValType::I32; 4],
+            Self::TextComponent => &[ValType::I32; 5],
             Self::TextArea => &[ValType::I32; 2],
             Self::Checkbox => &[PAYLOAD],
             Self::InputEvent => &[ValType::I32, ValType::I64, ValType::I32], // modifiers, when, consumed

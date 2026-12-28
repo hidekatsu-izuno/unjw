@@ -429,7 +429,7 @@ class DTD implements DTDConstants {
      * @throws IOException if an I/O error occurs
      */
     public static DTD getDTD(String name) throws IOException {
-        name = name.toLowerCase();
+        name = name.toLowerCase(java.util.Locale.ROOT);
         DTD dtd = getDtdHash().get(name);
         if (dtd == null)
           dtd = new DTD(name);

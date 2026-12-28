@@ -144,7 +144,7 @@ public class LabelView extends GlyphView implements TabableView {
                 StyledDocument doc = (StyledDocument) d;
                 font = doc.getFont(attr);
                 fg = doc.getForeground(attr);
-                if (attr.isDefined(StyleConstants.Background)) {
+                if (attr.getAttribute(StyleConstants.Background) != null) {
                     bg = doc.getBackground(attr);
                 } else {
                     bg = null;

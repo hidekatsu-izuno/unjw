@@ -14,7 +14,27 @@ public class BrowserInput implements InputMethodListener {
 
     public static void main(String[] args) { new BrowserInput().open(); }
 
+    // JDK-8361109, JDK-7188058
+    static void backgrounds() {
+        Panel parent = new Panel();
+        parent.setBackground(Color.BLUE);
+        for (TextComponent text : new TextComponent[] {new TextField(), new TextArea()}) {
+            parent.add(text);
+            text.setEditable(false);
+            if (text.getBackground() != SystemColor.control || text.isBackgroundSet())
+                throw new AssertionError("read-only background");
+            text.setEditable(true);
+            if (text.getBackground() != Color.BLUE) throw new AssertionError("inherited background");
+            text.setBackground(Color.GREEN);
+            text.setEditable(false);
+            if (text.getBackground() != Color.GREEN) throw new AssertionError("explicit background");
+            text.setBackground(null);
+            if (text.getBackground() != Color.BLUE) throw new AssertionError("explicit inheritance");
+        }
+    }
+
     private void open() {
+        backgrounds();
         Frame frame = new Frame("Input methods");
         frame.setLayout(new FlowLayout());
         frame.setBounds(30, 40, 560, 170);

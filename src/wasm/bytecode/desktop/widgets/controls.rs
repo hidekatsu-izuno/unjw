@@ -255,13 +255,30 @@ impl Operation {
                 }
             }
             Self::Append => {
+                let length = virtual_call(Builtin::String, "length", "()I", l)?;
+                // Follow output only if a displayed editor had an empty
+                // selection at the end. Preserve a reader's earlier selection.
+                field(class, hierarchy::PEER, 0, c);
+                field(class, TEXT, 0, c);
+                c.push(W::Call(length));
+                field(class, editor::START, 0, c);
+                c.extend([W::I32Eq, W::I32And, W::LocalSet(2)]);
                 c.extend([W::LocalGet(0), cast(class)]);
                 field(class, TEXT, 0, c);
                 c.extend([
                     W::LocalGet(1),
                     W::Call(l.concatenate_strings(2)),
                     store(class, TEXT),
+                    W::LocalGet(2),
+                    W::If(BlockType::Empty),
                 ]);
+                field(class, TEXT, 0, c);
+                c.extend([W::Call(length), W::LocalSet(2)]);
+                for slot in [editor::START, editor::END, editor::CARET] {
+                    put(class, 0, slot, W::LocalGet(2), c);
+                }
+                c.push(W::End);
+                return Ok(vec![ValType::I32]);
             }
             Self::Alignment(init) => {
                 use W::*;

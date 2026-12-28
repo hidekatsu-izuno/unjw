@@ -211,7 +211,9 @@ impl Mapping {
         let (source, count) = indices(&extra[..5], input + usize::from(key.is_some()))?;
         let (dest, n) = indices(&extra[5..10], layout.len())?;
         if count != n {
-            return Err(-2);
+            // An incompatible destination image is a read failure. Invalid
+            // band lists supplied by the caller remain argument errors.
+            return Err(if extra[0] == -1 && extra[5] == -1 { -1 } else { -2 });
         }
         // Packed pass rows reject an empty subset while creating a child raster.
         if count == 0 {

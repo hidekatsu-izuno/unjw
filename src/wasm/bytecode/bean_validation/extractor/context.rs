@@ -211,6 +211,7 @@ pub(in crate::wasm::bytecode::bean_validation) fn snapshot<R: Read + Seek>(
         field(class, 6, 0, c);
         c.push(W::I32Const(0)); // XML mappings enabled by xml::apply
         field(class, 9, 0, c);
+        c.push(W::RefNull(NULL_REF)); // optional per-bean XML selection
         c.push(W::StructNew(factory));
         if l.classes.has_validation_xml() {
             c.push(W::LocalSet(1));

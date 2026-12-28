@@ -1251,7 +1251,8 @@ public class MetalTabbedPaneUI extends BasicTabbedPaneUI {
         // at least as much as the largest slant
         if ( tabPlacement == LEFT || tabPlacement == RIGHT ) {
             int maxTabHeight = calculateMaxTabHeight(tabPlacement);
-            return maxTabHeight / 2;
+            // A tall narrow tab must leave the next run visible.
+            return Math.min(maxTabHeight / 2, calculateMaxTabWidth(tabPlacement) / 2);
         }
         return 0;
     }

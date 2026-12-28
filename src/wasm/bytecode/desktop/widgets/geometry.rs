@@ -332,8 +332,8 @@ impl Operation {
                 };
                 c.push(W::I32Eqz);
                 if deep {
-                    field(class, HIDDEN, 0, c);
-                    c.push(W::I32Or);
+                    c.extend([W::LocalGet(0), W::Call(virtual_call(COMPONENT, "isVisible", "()Z", l)?),
+                        W::I32Eqz, W::I32Or]);
                 }
                 c.extend([W::If(BlockType::Empty), NIL, W::Return, W::End]);
                 let child = x + 2;
@@ -348,8 +348,8 @@ impl Operation {
                     W::RefIsNull,
                     W::BrIf(1),
                 ]);
-                field(class, HIDDEN, child, c);
-                c.extend([W::I32Eqz, W::If(BlockType::Empty)]);
+                c.extend([W::LocalGet(child), W::Call(virtual_call(COMPONENT, "isVisible", "()Z", l)?),
+                    W::If(BlockType::Empty)]);
                 for i in 0..2 {
                     c.push(W::LocalGet(x + i));
                     value(child, X + i, l, c);

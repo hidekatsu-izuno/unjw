@@ -56,7 +56,9 @@ public class FontGlyphsProbe {
             GlyphVector codes = variant.createGlyphVector(context, plain.getGlyphCodes(0, 2, null));
             GlyphVector shaped = variant.layoutGlyphVector(context, "AV".toCharArray(), 0, 2, 0);
             for (GlyphVector g : new GlyphVector[]{plain, codes, shaped}) {
-                positions(g);
+                // JDK-8236451: check the initial rotated positions separately
+                // against the unrotated baseline in RotatedGlyphProbe.
+                if (g != shaped || variant.getTransform().getShearY() == 0) positions(g);
                 Rectangle2D cell = g.getGlyphLogicalBounds(0).getBounds2D();
                 System.out.println("cell " + Math.round(cell.getWidth() * 64)
                         + " " + Math.round(cell.getHeight() * 64));
@@ -78,7 +80,7 @@ public class FontGlyphsProbe {
                 AffineTransform.getShearInstance(0, .75)}) {
             Font variant = tracked.deriveFont(transform);
             GlyphVector shaped = variant.layoutGlyphVector(context, "AV".toCharArray(), 0, 2, 0);
-            positions(shaped);
+            if (transform.getShearY() == 0) positions(shaped);
             shaped.performDefaultLayout();
             positions(shaped);
         }

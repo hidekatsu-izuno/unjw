@@ -11,7 +11,6 @@ package org.jboss.cdi.tck.tests.extensions.beanManager.el;
 
 import org.jboss.arquillian.container.test.api.Deployment;
 import org.jboss.cdi.tck.AbstractTest;
-import org.jboss.cdi.tck.cdi.Sections;
 import org.jboss.cdi.tck.shrinkwrap.ee.WebArchiveBuilder;
 import org.jboss.shrinkwrap.api.spec.WebArchive;
 import org.jboss.test.audit.annotations.SpecAssertion;
@@ -36,33 +35,33 @@ public class ELAwareBeanManagerTest extends AbstractTest {
     }
 
     @org.junit.jupiter.api.Test
-    @SpecAssertion(section = Sections.EL_INTEGRATION_API, id = "a")
+    @SpecAssertion(section = "el_integration_api", id = "a")
     public void testBeanManagerImplementsELAwareBeanManager() {
         assert getCurrentManager() instanceof ELAwareBeanManager;
     }
 
     @org.junit.jupiter.api.Test
-    @SpecAssertion(section = Sections.EL_INTEGRATION_API, id = "ba")
+    @SpecAssertion(section = "el_integration_api", id = "ba")
     public void testContainerProvidesELAwareBeanManagerBean() {
         assert getBeans(ELAwareBeanManager.class).size() > 0;
     }
 
     @org.junit.jupiter.api.Test
-    @SpecAssertion(section = Sections.EL_INTEGRATION_API, id = "bb")
+    @SpecAssertion(section = "el_integration_api", id = "bb")
     public void testELAwareBeanManagerBeanIsDependentScoped() {
         Bean<ELAwareBeanManager> beanManager = getBeans(ELAwareBeanManager.class).iterator().next();
         assert beanManager.getScope().equals(Dependent.class);
     }
 
     @org.junit.jupiter.api.Test
-    @SpecAssertion(section = Sections.EL_INTEGRATION_API, id = "bc")
+    @SpecAssertion(section = "el_integration_api", id = "bc")
     public void testELAwareBeanManagerBeanHasCurrentBinding() {
         Bean<ELAwareBeanManager> beanManager = getBeans(ELAwareBeanManager.class).iterator().next();
         assert beanManager.getQualifiers().contains(Default.Literal.INSTANCE);
     }
     
     @org.junit.jupiter.api.Test
-    @SpecAssertion(section = Sections.EL_INTEGRATION_API, id = "c")
+    @SpecAssertion(section = "el_integration_api", id = "c")
     public void testELAwareBeanManagerCastFromCdiCurrent() {
         assert CDI.current().getBeanManager() instanceof ELAwareBeanManager;
     }

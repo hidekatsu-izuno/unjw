@@ -276,6 +276,28 @@ public class HTMLWriter extends AbstractWriter {
         write(" " + name + "=\"" + text + "\"");
     }
 
+    // The document models an OBJECT as a single leaf, including its PARAMs.
+    private void writeObject(AttributeSet attr) throws IOException {
+        if (attr.getAttribute(StyleConstants.ModelAttribute)
+                instanceof HTMLDocument.ObjectParameters params) {
+            MutableAttributeSet attributes = new SimpleAttributeSet(attr);
+            for (AttributeSet param : params) {
+                attributes.removeAttribute(param.getAttribute(HTML.Attribute.NAME));
+            }
+            writeAttributes(attributes);
+            write('>');
+            for (AttributeSet param : params) {
+                write("<param");
+                writeAttributes(param);
+                write('>');
+            }
+        } else {
+            writeAttributes(attr);
+            write('>');
+        }
+        write("</object>");
+    }
+
     /**
      * Writes out all empty elements (all tags that have no
      * corresponding end tag).
@@ -333,8 +355,12 @@ public class HTMLWriter extends AbstractWriter {
                 write('/');
             }
             write(elem.getName());
-            writeAttributes(attr);
-            write('>');
+            if (nameTag == HTML.Tag.OBJECT && !outputEndTag) {
+                writeObject(attr);
+            } else {
+                writeAttributes(attr);
+                write('>');
+            }
             if (matchNameAttribute(attr, HTML.Tag.TITLE) && !outputEndTag) {
                 Document doc = elem.getDocument();
                 String title = (String)doc.getProperty(Document.TitleProperty);
@@ -422,7 +448,7 @@ public class HTMLWriter extends AbstractWriter {
 
         indentSmart();
         write('<');
-        write(elem.getName());
+        write(name == HTML.Tag.IMPLIED ? "p" : elem.getName());
         writeAttributes(attr);
         write('>');
         if (name != HTML.Tag.PRE) {
@@ -612,7 +638,7 @@ public class HTMLWriter extends AbstractWriter {
         }
         write('<');
         write('/');
-        write(elem.getName());
+        write(matchNameAttribute(elem.getAttributes(), HTML.Tag.IMPLIED) ? "p" : elem.getName());
         write('>');
         writeLineSeparator();
     }
@@ -687,10 +713,25 @@ public class HTMLWriter extends AbstractWriter {
      * @return {@code true} if the element is a synthesized element.
      */
     protected boolean synthesizedElement(Element elem) {
-        if (matchNameAttribute(elem.getAttributes(), HTML.Tag.IMPLIED)) {
-            return true;
+        if (!matchNameAttribute(elem.getAttributes(), HTML.Tag.IMPLIED)) {
+            return false;
         }
-        return false;
+        // Enter splits an implied paragraph into two siblings. The second
+        // must have a real block boundary or HTML whitespace folding will
+        // discard the user's line break on the next read.
+        Element parent = elem.getParentElement();
+        if (parent != null && elem.getStartOffset() > parent.getStartOffset()
+                && !matchNameAttribute(parent.getAttributes(), HTML.Tag.PRE)) {
+            Element prev = parent.getElement(parent.getElementIndex(elem.getStartOffset() - 1));
+            if (matchNameAttribute(prev.getAttributes(), HTML.Tag.IMPLIED)
+                    && prev.getElementCount() > 0) {
+                Element last = prev.getElement(prev.getElementCount() - 1);
+                if (!last.getAttributes().isDefined(sun.swing.SwingUtilities2.IMPLIED_CR)) {
+                    return false;
+                }
+            }
+        }
+        return true;
     }
 
 
@@ -1099,9 +1140,11 @@ public class HTMLWriter extends AbstractWriter {
                     if (vAlign.contains("sub")) {
                         addAttribute(to, HTML.Tag.SUB, SimpleAttributeSet.EMPTY);
                     }
-                } else if (key == CSS.Attribute.TEXT_ALIGN) {
-                    addAttribute(to, HTML.Attribute.ALIGN,
-                                    from.getAttribute(key).toString());
+                } else if (key == CSS.Attribute.TEXT_ALIGN &&
+                        from.getAttribute(StyleConstants.NameAttribute) != HTML.Tag.TABLE) {
+                    // The CSS value may have been edited after reading align.
+                    // On a table, keep text-align in style: align moves the box.
+                    to.addAttribute(HTML.Attribute.ALIGN, from.getAttribute(key).toString());
                 } else {
                     // default is to store in a HTML style attribute
                     if (value.length() > 0) {

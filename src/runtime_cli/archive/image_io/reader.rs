@@ -62,7 +62,9 @@ impl Source {
             return match target {
                 1 | 4 | 5 | 8 | 9 if color == 2 => Ok(default),
                 2 | 3 | 6 | 7 if default == 6 => Ok(default),
-                _ => Err(-2),
+                // Incompatible destination images are I/O failures. Explicit
+                // band selections are validated separately by the band mapper.
+                _ => Err(-1),
             };
         }
         match target {
@@ -802,7 +804,7 @@ fn read<T>(
             return Ok(failed());
         }
         if existing && !src.tiff && !source.layout.accepts(options[12]) {
-            return Ok(invalid());
+            return Ok(failed());
         }
         kind = if existing {
             13

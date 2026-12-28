@@ -399,7 +399,10 @@ public class SynthLookAndFeel extends BasicLookAndFeel {
         boolean subregion = state.isSubregion();
         if ((subregion && style.isOpaque(state)) ||
                           (!subregion && c.isOpaque())) {
-            g.setColor(style.getColor(state, ColorType.BACKGROUND));
+            // The check mark represents the cell value. Its SELECTED
+            // state is independent of the table's selection background.
+            g.setColor(!subregion && c instanceof SynthTableUI.SynthBooleanTableCellRenderer
+                    ? c.getBackground() : style.getColor(state, ColorType.BACKGROUND));
             g.fillRect(x, y, width, height);
         }
     }
