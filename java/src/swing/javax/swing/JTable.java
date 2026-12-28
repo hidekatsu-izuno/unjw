@@ -2935,7 +2935,10 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
      */
     public int rowAtPoint(Point point) {
         int y = point.y;
-        int result = (rowModel == null) ?  y/getRowHeight() : rowModel.getIndex(y);
+        if (y < 0) {
+            return -1;
+        }
+        int result = (rowModel == null) ? y / getRowHeight() : rowModel.getIndex(y);
         if (result < 0) {
             return -1;
         }
@@ -3606,6 +3609,14 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
         return false;
     }
 
+    @Override
+    public void setEnabled(boolean enabled) {
+        super.setEnabled(enabled);
+        if (!enabled && cellEditor != null) {
+            restoreEditingRow(-1);
+        }
+    }
+
     /**
      * Returns true if a cell is being edited.
      *
@@ -4036,6 +4047,15 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
                     modelSelection.insertIndexInterval(change.startModelIndex,
                                                        change.length,
                                                        true);
+                    // insertIndexInterval inherits the selection of the row
+                    // at the insertion point. Only existing rows stay selected.
+                    if (modelSelection.isSelectedIndex(change.startModelIndex)) {
+                        int lead = modelSelection.getLeadSelectionIndex();
+                        int anchor = modelSelection.getAnchorSelectionIndex();
+                        modelSelection.removeSelectionInterval(change.startModelIndex,
+                                                               change.endModelIndex);
+                        SwingUtilities2.setLeadAnchorWithoutSelection(modelSelection, lead, anchor);
+                    }
                     break;
                 default:
                     break;
@@ -4219,7 +4239,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
             if (this.editingRow != -1) {
                 int newIndex = (editingModelIndex == -1) ? -1 :
                         convertRowIndexToView(editingModelIndex,change);
-                restoreSortingEditingRow(newIndex);
+                restoreEditingRow(newIndex);
             }
 
             // And handle the appropriate repainting.
@@ -4310,7 +4330,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
      *
      * @param editingRow new index of the editingRow, in terms of the view
      */
-    private void restoreSortingEditingRow(int editingRow) {
+    private void restoreEditingRow(int editingRow) {
         if (editingRow == -1) {
             // Editing row no longer being shown, cancel editing
             TableCellEditor editor = getCellEditor();
@@ -4451,6 +4471,11 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
      * Note that as of 1.3, this method clears the selection, if any.
      */
     public void tableChanged(TableModelEvent e) {
+        // A complete replacement leaves no stable row to commit to.
+        if (cellEditor != null && (e == null || e.getFirstRow() == TableModelEvent.HEADER_ROW
+                || (e.getType() == TableModelEvent.UPDATE && e.getLastRow() == Integer.MAX_VALUE))) {
+            restoreEditingRow(-1);
+        }
         if (e == null || e.getFirstRow() == TableModelEvent.HEADER_ROW) {
             // The whole thing changed
             clearSelectionAndLeadAnchor();
@@ -4554,6 +4579,9 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
 
         // Adjust the selection to account for the new rows.
         int length = end - start + 1;
+        if (editingRow >= start) {
+            restoreEditingRow(editingRow + length);
+        }
         selectionModel.insertIndexInterval(start, length, true);
 
         // If we have variable height rows, adjust the row model.
@@ -4591,7 +4619,9 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
 
         int deletedCount = end - start + 1;
         int previousRowCount = getRowCount() + deletedCount;
-        // Adjust the selection to account for the new rows
+        if (editingRow >= start) {
+            restoreEditingRow(editingRow <= end ? -1 : editingRow - deletedCount);
+        }
         selectionModel.removeIndexInterval(start, end);
 
         // If we have variable height rows, adjust the row model.

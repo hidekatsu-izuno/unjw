@@ -146,6 +146,11 @@ impl Name {
         for part in self.parts.iter() {
             let mut text = String::new();
             let quote = self.quotes.first().filter(|_| {
+                // A trailing escape would consume the closing quote. Use
+                // explicit escapes for separators and the final escape instead.
+                if !self.escape.is_empty() && part.ends_with(&self.escape) {
+                    return false;
+                }
                 (!self.sep.is_empty() && part.contains(&self.sep))
                     || (!self.alt.is_empty() && part.contains(&self.alt))
             });

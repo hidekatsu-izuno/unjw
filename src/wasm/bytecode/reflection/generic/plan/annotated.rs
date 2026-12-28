@@ -355,10 +355,32 @@ impl Plan {
                 Ok(metadata) => metadata,
                 Err(error) => return vec![Err(error); member.params.len()],
             };
-        let outer_parameter = member.kind == Kind::Constructor && file.is_some_and(|file| {
-            file.access & ENUM == 0 &&
-                matches!(file.nesting, ClassNesting::Member { access, .. } if access & STATIC == 0)
-        });
+        // Formal type annotations use source indices. The JVM descriptor
+        // also includes the enum name and ordinal or an enclosing instance.
+        let prefix = if member.kind != Kind::Constructor {
+            0
+        } else if let Some(file) = file {
+            if file.access & ENUM != 0
+                && member
+                    .reference
+                    .descriptor
+                    .starts_with("(Ljava/lang/String;I")
+            {
+                2
+            } else {
+                match file.nesting {
+                    ClassNesting::Member { access, .. } if access & STATIC == 0 => 1,
+                    ClassNesting::LocalOrAnonymous => usize::from(
+                        crate::wasm::bytecode::reflection::parameter_annotations::local_outer_parameter(
+                            &file, member, linker,
+                        ),
+                    ),
+                    _ => 0,
+                }
+            }
+        } else {
+            0
+        };
         let scope = Scope::member(id, member);
         aligned
             .into_iter()
@@ -366,7 +388,7 @@ impl Plan {
             .enumerate()
             .map(|(index, (ty, &erased))| {
                 let ty = ty.map_or_else(|| erased_type(erased, linker), Ok)?;
-                let site = if let Some(index) = index.checked_sub(usize::from(outer_parameter)) {
+                let site = if let Some(index) = index.checked_sub(prefix) {
                     Site::new(
                         annotations.as_deref().unwrap_or_default(),
                         Target::Parameter(index as u8),

@@ -1412,6 +1412,7 @@ public class JTabbedPane extends JComponent
                 page.disabledIcon = null;
             }
 
+            firePropertyChange("iconAt", oldIcon, icon);
             // Fire the accessibility Visible data change
             if (accessibleContext != null) {
                 accessibleContext.firePropertyChange(
@@ -1440,9 +1441,12 @@ public class JTabbedPane extends JComponent
     public void setDisabledIconAt(int index, Icon disabledIcon) {
         Icon oldIcon = pages.get(index).disabledIcon;
         pages.get(index).disabledIcon = disabledIcon;
-        if (disabledIcon != oldIcon && !isEnabledAt(index)) {
-            revalidate();
-            repaint();
+        if (disabledIcon != oldIcon) {
+            if (!isEnabledAt(index)) {
+                revalidate();
+                repaint();
+            }
+            firePropertyChange("disabledIconAt", oldIcon, disabledIcon);
         }
     }
 

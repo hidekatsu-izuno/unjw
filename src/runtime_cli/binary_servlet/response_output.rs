@@ -602,7 +602,7 @@ impl Exchange {
                     response
                 };
                 #[cfg(target_os = "linux")]
-                let sent = super::timing::send_buffered(reply, response);
+                let sent = super::timing::send_buffered(self.reply_sample, reply, response);
                 #[cfg(not(target_os = "linux"))]
                 let sent = reply.send(Ok(response)).is_ok();
                 if !sent {

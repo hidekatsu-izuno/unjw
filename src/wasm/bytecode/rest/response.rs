@@ -1,4 +1,5 @@
 //! Jakarta REST response factories and in-memory outbound responses.
+mod body;
 use super::*;
 use crate::wasm::bytecode::{
     collections::constructor,
@@ -94,7 +95,15 @@ pub(super) fn parent(owner: &str) -> Option<Builtin> {
 }
 pub(super) fn fields(owner: &str) -> Option<&'static [ValType]> {
     match owner {
-        RESPONSE | BUILDER => Some(&[PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32]),
+        RESPONSE => Some(&[
+            PAYLOAD,
+            PAYLOAD,
+            PAYLOAD,
+            ValType::I32,
+            PAYLOAD,
+            ValType::I32,
+        ]),
+        BUILDER => Some(&[PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32]),
         INFO => Some(&[ValType::I32, PAYLOAD]),
         TAG => Some(&[PAYLOAD, ValType::I32]),
         _ => None,
@@ -243,21 +252,41 @@ fn map<R: Read + Seek>(
     l: &mut Linker<R>,
     c: &mut Code,
 ) -> Result<()> {
-    let (ty, init) = constructor(
-        id,
-        builtin(MAP),
-        if copy.is_some() {
-            "(Ljakarta/ws/rs/core/MultivaluedMap;)V"
-        } else {
-            "()V"
-        },
-        l,
-    )?;
-    c.extend([StructNewDefault(ty), LocalTee(local)]);
+    multivalued::header_map(id, local, l, c)?;
+    c.extend([
+        LocalGet(local),
+        StructNew(l.builtin_instance(builtin(MAP))),
+        LocalSet(local),
+    ]);
     if let Some(src) = copy {
-        c.push(LocalGet(src));
+        // A source may contain several casings of one name. Append in
+        // iteration order, keeping each destination list independent.
+        c.extend([
+            LocalGet(src),
+            virt("java/util/Map", "entrySet", "()Ljava/util/Set;", l)?,
+            virt(
+                "java/lang/Iterable",
+                "iterator",
+                "()Ljava/util/Iterator;",
+                l,
+            )?,
+            LocalSet(3),
+        ]);
+        next(3, l, c)?;
+        c.extend([
+            LocalSet(4),
+            LocalGet(local),
+            LocalGet(4),
+            virt("java/util/Map$Entry", "getKey", OBJ, l)?,
+            LocalGet(4),
+            virt("java/util/Map$Entry", "getValue", OBJ, l)?,
+            virt(MM, "addAll", "(Ljava/lang/Object;Ljava/util/List;)V", l)?,
+            Br(0),
+            End,
+            End,
+        ]);
     }
-    c.extend([Call(init), LocalGet(local)]);
+    c.push(LocalGet(local));
     Ok(())
 }
 pub(super) fn new_builder<R: Read + Seek>(
@@ -529,6 +558,8 @@ fn builder<R: Read + Seek>(
             } else {
                 c.extend([
                     I32Const(0),
+                    NULL,
+                    I32Const(0),
                     StructNew(l.builtin_instance(builtin(RESPONSE))),
                 ]);
                 // After build(), the same builder behaves like a new Response.ok().
@@ -545,7 +576,7 @@ fn builder<R: Read + Seek>(
                 map(id, 2, None, l, c)?;
                 c.push(set(id, HEADERS));
             }
-            return Ok(vec![PAYLOAD; 2]);
+            return Ok(vec![PAYLOAD; if name == "clone" { 4 } else { 2 }]);
         }
         "header" => {
             nonnull_with(1, Builtin::IllegalArgumentException, l, c);
@@ -557,7 +588,7 @@ fn builder<R: Read + Seek>(
             c.push(Else);
             map(id, 2, Some(1), l, c)?;
             c.extend([End, set(id, HEADERS), LocalGet(0)]);
-            return Ok(vec![PAYLOAD]);
+            return Ok(vec![PAYLOAD; 3]);
         }
         "variant" => {
             for (method, put, ty) in [
@@ -829,91 +860,88 @@ fn response<R: Read + Seek>(
             c.push(virt(ST, "getStatusCode", "()I", l)?);
         }
         "getMetadata" => field(id, HEADERS, 0, c),
-        "close" => c.extend([
-            LocalGet(0),
-            cast(id),
-            I32Const(1),
-            set(id, CLOSED),
-            LocalGet(0),
-            cast(id),
-            NULL,
-            set(id, ENTITY),
-        ]),
         "isClosed" => field(id, CLOSED, 0, c),
-        "getEntity" | "hasEntity" | "bufferEntity" | "readEntity" => {
-            field(id, CLOSED, 0, c);
-            c.push(If(E));
-            throw(Builtin::IllegalStateException, l, c);
-            c.push(End);
-            if name == "bufferEntity" {
-                c.push(I32Const(0));
-            } else {
-                if name == "readEntity" {
-                    if desc.starts_with("(Ljava/lang/Class;") {
-                        c.push(LocalGet(1));
-                        field(id, ENTITY, 0, c);
-                        c.extend([
-                            virt("java/lang/Class", "isInstance", "(Ljava/lang/Object;)Z", l)?,
-                            I32Eqz,
-                            If(E),
-                        ]);
-                        throw(Builtin::IllegalStateException, l, c);
-                        c.push(End);
-                    } else {
-                        throw(Builtin::UnsupportedOperationException, l, c);
-                    }
-                }
-                field(id, ENTITY, 0, c);
-                if name == "hasEntity" {
-                    c.extend([RefIsNull, I32Eqz]);
-                }
-            }
+        "close" | "getEntity" | "hasEntity" | "bufferEntity" | "readEntity" => {
+            return body::emit(name, desc, id, l, c);
         }
         "getStringHeaders" => return strings(id, l, c),
         "getHeaderString" => {
-            // Header names are case-insensitive, including entries supplied by
-            // replaceAll() or direct mutations of the outbound metadata.
+            // Only format values for the requested name. Other values may
+            // have expensive or application-defined toString methods.
+            field(id, HEADERS, 0, c);
             c.extend([
-                LocalGet(0),
+                LocalGet(1),
                 virt(
-                    RSP,
-                    "getStringHeaders",
-                    "()Ljakarta/ws/rs/core/MultivaluedMap;",
+                    "java/util/Map",
+                    "get",
+                    "(Ljava/lang/Object;)Ljava/lang/Object;",
                     l,
                 )?,
-                virt("java/util/Map", "entrySet", "()Ljava/util/Set;", l)?,
+                LocalTee(2),
+                RefIsNull,
+                If(E),
+                NULL,
+                Return,
+                End,
+                LocalGet(2),
                 virt(
                     "java/lang/Iterable",
                     "iterator",
                     "()Ljava/util/Iterator;",
                     l,
                 )?,
-                LocalSet(2),
+                LocalTee(2),
+                virt("java/util/Iterator", "hasNext", "()Z", l)?,
+                I32Eqz,
+                If(E),
+                Call(word("", l)),
+                Return,
+                End,
+                LocalGet(2),
+                virt("java/util/Iterator", "next", OBJ, l)?,
+                Call(l.object_to_string()?),
+                LocalSet(3),
+                LocalGet(2),
+                virt("java/util/Iterator", "hasNext", "()Z", l)?,
+                I32Eqz,
+                If(E),
+                LocalGet(3),
+                Return,
+                End,
+            ]);
+            let (ty, init) =
+                constructor(id, Builtin::StringJoiner, "(Ljava/lang/CharSequence;)V", l)?;
+            let add = virt(
+                "java/util/StringJoiner",
+                "add",
+                "(Ljava/lang/CharSequence;)Ljava/util/StringJoiner;",
+                l,
+            )?;
+            c.extend([
+                StructNewDefault(ty),
+                LocalTee(4),
+                Call(word(",", l)),
+                Call(init),
+                LocalGet(4),
+                LocalGet(3),
+                add.clone(),
+                Drop,
             ]);
             next(2, l, c)?;
             c.extend([
-                LocalTee(3),
-                virt("java/util/Map$Entry", "getKey", OBJ, l)?,
-                LocalGet(1),
-                virt(
-                    "java/lang/String",
-                    "equalsIgnoreCase",
-                    "(Ljava/lang/String;)Z",
-                    l,
-                )?,
-                If(E),
-                Call(word(",", l)),
+                LocalSet(3),
+                LocalGet(4),
                 LocalGet(3),
-                virt("java/util/Map$Entry", "getValue", OBJ, l)?,
-                join(id, false, l)?,
-                Return,
-                End,
+                Call(l.object_to_string()?),
+                add,
+                Drop,
                 Br(0),
                 End,
                 End,
-                NULL,
+                LocalGet(4),
+                virt("java/util/StringJoiner", "toString", STRING, l)?,
             ]);
-            return Ok(vec![PAYLOAD; 2]);
+            return Ok(vec![PAYLOAD; 3]);
         }
         "getAllowedMethods" => {
             let (ty, init) = constructor(id, builtin("java/util/LinkedHashSet"), "()V", l)?;
@@ -1119,7 +1147,8 @@ fn response<R: Read + Seek>(
                 Call(word(key, l)),
                 virt(MM, "getFirst", "(Ljava/lang/Object;)Ljava/lang/Object;", l)?,
             ]);
-            if name == "getEntityTag" {
+            if matches!(name, "getEntityTag" | "getMediaType") {
+                let target = if name == "getEntityTag" { TAG } else { MEDIA };
                 c.extend([
                     LocalTee(1),
                     RefIsNull,
@@ -1128,7 +1157,7 @@ fn response<R: Read + Seek>(
                     Else,
                     LocalGet(1),
                     RefTestNonNull(wasm_encoder::HeapType::Concrete(
-                        l.classes.load_builtin(builtin(TAG)),
+                        l.classes.load_builtin(builtin(target)),
                     )),
                     If(P),
                     LocalGet(1),
@@ -1137,9 +1166,9 @@ fn response<R: Read + Seek>(
                     Call(l.object_to_string()?),
                     Call(static_call(
                         id,
-                        builtin(TAG),
+                        builtin(target),
                         "valueOf",
-                        "(Ljava/lang/String;)Ljakarta/ws/rs/core/EntityTag;",
+                        &format!("(Ljava/lang/String;)L{target};"),
                         l,
                     )?),
                     End,

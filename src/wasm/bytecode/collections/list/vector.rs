@@ -45,6 +45,7 @@ pub(in crate::wasm::bytecode) enum Method {
     TypedArray,
     AddAll(bool),
     Inherited(abstract_methods::Method),
+    SequencedEnd(bool, super::End),
     Range(super::bulk::Operation),
     Filter(Option<bool>),
     RemoveRange,
@@ -75,6 +76,10 @@ impl Method {
         (Vector, "indexOf", INDEXED_QUERY) => Self::Index(false, true),
         (Vector, "lastIndexOf", INDEXED_QUERY) => Self::Index(true, true),
         (Vector, "contains", ADD) => Self::Contains,
+        (Vector, "getFirst", ELEMENT) => Self::SequencedEnd(false, super::End::Read),
+        (Vector, "getLast", ELEMENT) => Self::SequencedEnd(true, super::End::Read),
+        (Vector, "removeFirst", ELEMENT) => Self::SequencedEnd(false, super::End::Remove),
+        (Vector, "removeLast", ELEMENT) => Self::SequencedEnd(true, super::End::Remove),
         (Vector, "get", GET) => Self::Get(false),
         (Vector, "elementAt", GET) => Self::Get(true),
         (Vector, "firstElement", ELEMENT) => Self::End(false),
@@ -162,7 +167,10 @@ impl Method {
     }
 
     pub fn since(self) -> u16 {
-        8
+        match self {
+            Self::SequencedEnd(..) => 21,
+            _ => 8,
+        }
     }
 
     pub(in crate::wasm::bytecode) fn locks_backing(self) -> bool {
@@ -343,6 +351,9 @@ impl Method {
             }
             Self::AddAll(indexed) => bulk::add_all(layout, indexed, linker, &mut code)?,
             Self::Inherited(method) => return method.emit(class, linker, code),
+            // The synchronized Vector method holds the monitor across
+            // both the size check and the indexed access.
+            Self::SequencedEnd(last, operation) => return super::end(last, operation, linker, code),
             Self::Range(operation) => return operation.emit_root(class, linker, code),
             Self::Filter(kind) => {
                 if linker.classes.target_release() == 8

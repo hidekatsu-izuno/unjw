@@ -1958,8 +1958,10 @@ public abstract class JComponent extends Container implements Serializable,
     @BeanProperty(description
             = "The preferred vertical alignment of the component.")
     public void setAlignmentY(float alignmentY) {
+        float old = getAlignmentY();
         this.alignmentY = validateAlignment(alignmentY);
         isAlignmentYSet = true;
+        firePropertyChange("alignmentY", old, this.alignmentY);
     }
 
 
@@ -1987,8 +1989,10 @@ public abstract class JComponent extends Container implements Serializable,
     @BeanProperty(description
             = "The preferred horizontal alignment of the component.")
     public void setAlignmentX(float alignmentX) {
+        float old = getAlignmentX();
         this.alignmentX = validateAlignment(alignmentX);
         isAlignmentXSet = true;
+        firePropertyChange("alignmentX", old, this.alignmentX);
     }
 
     private float validateAlignment(float alignment) {

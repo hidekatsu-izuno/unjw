@@ -1,0 +1,107 @@
+import jakarta.annotation.Priority;
+import jakarta.ws.rs.client.*;
+import jakarta.ws.rs.core.*;
+import java.net.URI;
+import java.util.Map;
+
+public class RestFilterProbe {
+    static String calls = "";
+    static void check(boolean value, String label) {
+        if (!value) throw new AssertionError(label + " / " + calls);
+    }
+
+    @Priority(80)
+    public static class First implements ClientRequestFilter, ClientResponseFilter {
+        public void filter(ClientRequestContext req) {
+            calls += "a";
+            check("start".equals(req.getProperty("token")), "property");
+            check(req.getHeaders().getFirst("X-Order") == null, "request reused");
+            req.setProperty("token", "changed");
+            req.getHeaders().add("X-Order", "a");
+            check("GET".equals(req.getMethod()), "method");
+            check(req.getClient() != null && req.getConfiguration().isRegistered(First.class), "client");
+            if (req.getUri().getPath().equals("/abort")) {
+                req.abortWith(Response.status(409).entity("local").build());
+            } else {
+                req.setUri(req.getUri().resolve("/filtered"));
+            }
+        }
+        public void filter(ClientRequestContext req, ClientResponseContext res) {
+            calls += "A";
+            check("changed".equals(req.getProperty("token")), "response property");
+            check("yes".equals(res.getHeaderString("X-Response")), "response header");
+            res.setStatus(202);
+        }
+    }
+    public static class Second implements ClientRequestFilter, ClientResponseFilter {
+        public void filter(ClientRequestContext req) {
+            calls += "b";
+            check("a".equals(req.getHeaderString("x-order")), "header change");
+            req.getHeaders().putSingle("X-Order", "ab");
+        }
+        public void filter(ClientRequestContext req, ClientResponseContext res) {
+            calls += "B";
+            check(res.getStatus() == 409 || res.getStatus() == 200, "original status");
+            res.getHeaders().putSingle("X-Response", "yes");
+        }
+    }
+    public static class Late implements ClientRequestFilter {
+        public void filter(ClientRequestContext req) { throw new AssertionError("late filter"); }
+    }
+    static final class External implements Configuration {
+        final Configuration source;
+        External(Configuration source) { this.source = source; }
+        public jakarta.ws.rs.RuntimeType getRuntimeType() { return source.getRuntimeType(); }
+        public Map<String,Object> getProperties() { return source.getProperties(); }
+        public Object getProperty(String name) { return source.getProperty(name); }
+        public java.util.Collection<String> getPropertyNames() { return source.getPropertyNames(); }
+        public boolean isEnabled(Feature feature) { return false; }
+        public boolean isEnabled(Class<? extends Feature> feature) { return false; }
+        public boolean isRegistered(Object object) { return source.isRegistered(object); }
+        public boolean isRegistered(Class<?> type) { return source.isRegistered(type); }
+        public java.util.Set<Class<?>> getClasses() { return source.getClasses(); }
+        public java.util.Set<Object> getInstances() { return source.getInstances(); }
+        public Map<Class<?>,Integer> getContracts(Class<?> cl) { return source.getContracts(cl); }
+    }
+    public static void main(String[] args) {
+        var second = new Second();
+        var builder = ClientBuilder.newBuilder().register(second, Map.of(
+            ClientRequestFilter.class, 100, ClientResponseFilter.class, 200));
+        builder.register(First.class);
+        builder.register(new Second(), 1);
+        var config = builder.getConfiguration();
+        check(config.isRegistered(second) && config.isRegistered(Second.class), "registration");
+        check(config.getClasses().contains(First.class) && config.getInstances().contains(second), "sets");
+        check(config.getContracts(Second.class).get(ClientResponseFilter.class) == 200, "duplicate");
+        check(config.getContracts(First.class).get(ClientRequestFilter.class) == 80, "annotation");
+        try (Client copied = ClientBuilder.newClient(new External(config))) {
+            check(copied.getConfiguration().isRegistered(second), "external instance");
+            check(copied.getConfiguration().getClasses().contains(First.class), "external class");
+            check(copied.getConfiguration().getContracts(Second.class).get(ClientResponseFilter.class) == 200,
+                "external priority");
+            try (var local = copied.target(args[0]).path("abort").request().property("token", "start").get()) {
+                check("aBA".equals(calls) && local.getStatus() == 202, "external filters");
+            }
+        }
+        try (Client client = ClientBuilder.newClient(config)) {
+            var target = client.target(args[0]);
+            client.register(new Late(), ClientRequestFilter.class);
+            check(!target.getConfiguration().isRegistered(Late.class), "independence");
+            var call = target.path("abort").request().property("token", "start").buildGet();
+            for (int i = 0; i < 2; i++) {
+                calls = "";
+                try (var response = call.invoke()) {
+                    check("aBA".equals(calls), "abort order");
+                    check(response.getStatus() == 202 && "local".equals(response.getEntity()), "abort");
+                }
+            }
+            calls = "";
+            var http = target.path("original").request().buildGet().property("token", "start");
+            try (var response = http.invoke()) {
+                check("abBA".equals(calls), "order");
+                check(response.getStatus() == 202 && "filtered".equals(response.readEntity(String.class)), "body");
+            }
+        }
+        System.out.println("ok");
+    }
+}

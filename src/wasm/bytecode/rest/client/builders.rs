@@ -1,4 +1,4 @@
-//! Resolve client and SSE providers from application services or system properties.
+//! Resolve client and SSE providers from services, guest configuration or system properties.
 use super::*;
 
 pub(super) fn emit<R: Read + Seek>(
@@ -63,7 +63,8 @@ pub(super) fn emit<R: Read + Seek>(
     } else {
         "ws.rs.client.ClientBuilder"
     };
-    resolve(id, ty, key, temp, None, l, c)?;
+    let fallback = (!sse).then(|| builtin(provider::FACTORY));
+    resolve(id, ty, key, temp, fallback, l, c)?;
     if sse {
         c.extend([
             LocalGet(0),
@@ -113,7 +114,24 @@ pub(in crate::wasm::bytecode::rest) fn resolve<R: Read + Seek>(
             Else,
         ]);
     }
+    use crate::wasm::archive_runtime::{Import, rest_configuration};
+    let kind = match key {
+        "ws.rs.ext.RuntimeDelegate" => rest_configuration::DELEGATE,
+        "ws.rs.client.ClientBuilder" => rest_configuration::CLIENT,
+        "ws.rs.sse.SseEventSource.Builder" => rest_configuration::SSE,
+        _ => unreachable!("unknown REST provider"),
+    };
+    let string = l.runtime_string();
+    let chars = l.classes.load("[C")?;
+    c.extend([literal("java.home", l), Call(property), LocalSet(temp)]);
+    crate::wasm::bytecode::resource::optional_chars(temp, string, chars, c);
     c.extend([
+        I32Const(i32::from(l.classes.target_release())),
+        I32Const(kind),
+        Call(l.import(Import::RestConfiguration)),
+        LocalTee(temp),
+        RefIsNull,
+        If(EMPTY),
         literal(&format!("jakarta.{key}"), l),
         Call(property),
         LocalTee(temp),
@@ -123,12 +141,23 @@ pub(in crate::wasm::bytecode::rest) fn resolve<R: Read + Seek>(
         Call(property),
         LocalSet(temp),
         End,
+        Else,
+        LocalGet(temp),
+        crate::wasm::bytecode::documents::cast(chars),
+        StructNew(string),
+        LocalSet(temp),
+        End,
         LocalGet(temp),
         RefIsNull,
         If(if fallback.is_some() { REF } else { EMPTY }),
     ]);
     if let Some(default) = fallback {
-        c.extend([StructNewDefault(l.builtin_instance(default)), Else]);
+        if default.name() == provider::FACTORY {
+            provider::create(id, temp, l, c)?;
+        } else {
+            c.push(StructNewDefault(l.builtin_instance(default)));
+        }
+        c.push(Else);
     } else {
         throw(Builtin::RuntimeException, l, c);
         c.push(End);

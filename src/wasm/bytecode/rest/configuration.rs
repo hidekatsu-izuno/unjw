@@ -11,21 +11,16 @@ use wasm_encoder::HeapType;
 
 pub(super) const VALUE: &str = "jakarta/ws/rs/SeBootstrap$UnjwConfiguration";
 pub(super) const BUILDER: &str = "jakarta/ws/rs/SeBootstrap$UnjwBuilder";
+const PORT: &str = "jakarta.ws.rs.SeBootstrap.Port";
+const PROTOCOL: &str = "jakarta.ws.rs.SeBootstrap.Protocol";
+const GET: &str = "(Ljava/lang/Object;)Ljava/lang/Object;";
 const MAP: &str = "java/util/HashMap";
 const AUTH: &str = "jakarta/ws/rs/SeBootstrap$Configuration$SSLClientAuthentication";
 const PUT: &str = "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;";
 pub(super) const KEYS: &[(&str, &str, &str)] = &[
-    (
-        "protocol",
-        "jakarta.ws.rs.SeBootstrap.Protocol",
-        "java/lang/String",
-    ),
+    ("protocol", PROTOCOL, "java/lang/String"),
     ("host", "jakarta.ws.rs.SeBootstrap.Host", "java/lang/String"),
-    (
-        "port",
-        "jakarta.ws.rs.SeBootstrap.Port",
-        "java/lang/Integer",
-    ),
+    ("port", PORT, "java/lang/Integer"),
     (
         "rootPath",
         "jakarta.ws.rs.SeBootstrap.RootPath",
@@ -83,6 +78,31 @@ pub(super) fn emit<R: Read + Seek>(
         map(id, c);
         c.extend([
             Call(init),
+            // Resolve -1 like an absent port on the snapshot only. A builder
+            // can be reused with another scheme, and zero requests an OS port.
+            I32Const(-1),
+            Call(static_call(
+                id,
+                builtin("java/lang/Integer"),
+                "valueOf",
+                "(I)Ljava/lang/Integer;",
+                l,
+            )?),
+            LocalGet(1),
+            Call(word(PORT, l)),
+            Call(virtual_call(builtin(MAP), "get", GET, l)?),
+            Call(virtual_call(
+                builtin("java/lang/Integer"),
+                "equals",
+                "(Ljava/lang/Object;)Z",
+                l,
+            )?),
+            If(BlockType::Empty),
+            LocalGet(1),
+            Call(word(PORT, l)),
+            Call(virtual_call(builtin(MAP), "remove", GET, l)?),
+            Drop,
+            End,
             LocalGet(1),
             StructNew(l.builtin_instance(builtin(VALUE))),
         ]);
@@ -121,16 +141,32 @@ pub(super) fn emit<R: Read + Seek>(
                 "protocol" => c.push(Call(word("HTTP", l))),
                 "host" => c.push(Call(word("localhost", l))),
                 "rootPath" => c.push(Call(word("/", l))),
-                "port" => c.extend([
-                    I32Const(-1),
-                    Call(static_call(
-                        id,
-                        builtin(ty),
-                        "valueOf",
-                        "(I)Ljava/lang/Integer;",
-                        l,
-                    )?),
-                ]),
+                "port" => {
+                    c.push(Call(word("HTTPS", l)));
+                    map(id, c);
+                    c.extend([
+                        Call(word(PROTOCOL, l)),
+                        Call(virtual_call(builtin(MAP), "get", GET, l)?),
+                        Call(virtual_call(
+                            Builtin::String,
+                            "equalsIgnoreCase",
+                            "(Ljava/lang/String;)Z",
+                            l,
+                        )?),
+                        If(BlockType::Result(ValType::I32)),
+                        I32Const(8443),
+                        Else,
+                        I32Const(8080),
+                        End,
+                        Call(static_call(
+                            id,
+                            builtin(ty),
+                            "valueOf",
+                            "(I)Ljava/lang/Integer;",
+                            l,
+                        )?),
+                    ]);
+                }
                 "sslContext" => c.push(Call(static_call(
                     id,
                     builtin(ty),

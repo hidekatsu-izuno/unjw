@@ -69,6 +69,18 @@ pub(super) fn link<T: 'static>(
 ) -> Result<()> {
     linker.func_wrap(
         abi::MODULE,
+        Import::RestConfiguration.name(),
+        move |mut caller: Caller<'_, T>, home: Option<GuestArray>, release: i32, kind: i32|
+              -> Result<Option<GuestArray>> {
+            let Some(home) = home else { return Ok(None) };
+            let path = units(&mut caller, &home)?;
+            rest_configuration(runtime(caller.data_mut()), path, release, kind)
+                .map(|value| char_array_from_slice(&mut caller, &home, &value))
+                .transpose()
+        },
+    )?;
+    linker.func_wrap(
+        abi::MODULE,
         Import::ElConfiguration.name(),
         move |mut caller: Caller<'_, T>, home: Option<GuestArray>, release: i32|
               -> Result<(i32, Option<GuestArray>)> {
@@ -469,6 +481,38 @@ pub(super) fn read_properties(
     source.chunks(runtime, release, |chunk| parse(chunk, false))?;
     parse(Vec::new(), true);
     Ok(malformed)
+}
+
+// REST FactoryFinder treats an unreadable or malformed optional file as
+// absent. Do not use a partial result from before a malformed escape.
+fn rest_configuration(
+    runtime: &Runtime,
+    mut home: Vec<u16>,
+    release: i32,
+    kind: i32,
+) -> Option<Vec<u16>> {
+    use abi::rest_configuration::*;
+    let suffix = match kind {
+        DELEGATE => "ws.rs.ext.RuntimeDelegate",
+        CLIENT => "ws.rs.client.ClientBuilder",
+        SSE => "ws.rs.sse.SseEventSource.Builder",
+        _ => return None,
+    };
+    if home.is_empty() {
+        return None;
+    }
+    home.extend("/lib/jaxrs.properties".encode_utf16());
+    let source = Configuration::Guest(&home, "jaxrs.properties", "java-home");
+    let mut current = None;
+    let mut legacy = None;
+    let malformed = read_properties(runtime, source, release, |(key, entry)| {
+        if key.iter().copied().eq("jakarta.".encode_utf16().chain(suffix.encode_utf16())) {
+            current = Some(entry);
+        } else if key.iter().copied().eq("javax.".encode_utf16().chain(suffix.encode_utf16())) {
+            legacy = Some(entry);
+        }
+    }).ok()?;
+    if malformed { None } else { current.or(legacy) }
 }
 
 // EL uses lib even on modular JDKs. Keep the Properties parser and the

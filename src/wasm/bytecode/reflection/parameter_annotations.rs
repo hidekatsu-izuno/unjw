@@ -10,7 +10,9 @@ use std::{
 use anyhow::{Result, bail};
 use wasm_encoder::{BlockType, Instruction as W, ValType};
 
-use crate::java::classfile::{ClassNesting, ENUM, RuntimeAnnotation, STATIC};
+use crate::java::classfile::{
+    ClassFile, ClassNesting, ENUM, MANDATED, RuntimeAnnotation, STATIC, SYNTHETIC,
+};
 use crate::wasm::bytecode::{
     Body, Signature, Value,
     annotation::{self, instances::Instances},
@@ -33,6 +35,47 @@ pub(in crate::wasm::bytecode) struct ParameterAnnotations {
     parsed_empty: u32,
     tables: Vec<std::result::Result<Vec<Row>, u32>>,
     pages: Vec<Page>,
+}
+
+// A local constructor may have an enclosing instance before its declared
+// parameters and captured variables after them. A static method can also
+// declare a local class whose first explicit parameter has the owner's type.
+pub(super) fn local_outer_parameter<R: Read + Seek>(
+    file: &ClassFile,
+    member: &Member,
+    linker: &Linker<R>,
+) -> bool {
+    let Some(enclosing) = &file.enclosing_method else {
+        return false;
+    };
+    let outer = format!("L{};", enclosing.class);
+    if !member.reference.descriptor[1..].starts_with(&outer) {
+        return false;
+    }
+    if let Some(parameters) = file
+        .methods
+        .iter()
+        .find(|m| m.name == "<init>" && m.descriptor == member.reference.descriptor)
+        .and_then(|m| m.parameters.as_ref())
+        && let Some((_, flags)) = parameters.first()
+    {
+        return flags & MANDATED != 0;
+    }
+    if let Some((name, descriptor)) = &enclosing.method
+        && let Some(owner) = linker.classes.loaded(&enclosing.class)
+        && let Some(parent) = linker.classes.file(owner)
+        && let Some(method) = parent
+            .methods
+            .iter()
+            .find(|m| &m.name == name && &m.descriptor == descriptor)
+    {
+        return method.access & STATIC == 0;
+    }
+    file.fields.iter().any(|field| {
+        field.access & SYNTHETIC != 0
+            && field.name.starts_with("this$")
+            && field.descriptor == outer
+    })
 }
 
 impl ParameterAnnotations {
@@ -98,7 +141,13 @@ impl ParameterAnnotations {
                 return Ok(rows);
             }
             match file.nesting {
-                ClassNesting::LocalOrAnonymous => return Ok(rows),
+                ClassNesting::LocalOrAnonymous if rows.len() < arity => {
+                    if local_outer_parameter(&file, member, linker) {
+                        rows.insert(0, None);
+                    }
+                    rows.resize(arity, None);
+                    return Ok(rows);
+                }
                 ClassNesting::Member { access, .. }
                     if access & STATIC == 0 && rows.len() + 1 == arity =>
                 {

@@ -9,6 +9,7 @@ use wasm_encoder::HeapType;
 pub(super) mod builders;
 mod entity;
 mod media;
+pub(super) mod provider;
 pub(super) mod variants;
 const MEDIA: &str = "jakarta/ws/rs/core/MediaType";
 const VARIANT: &str = "jakarta/ws/rs/core/Variant";

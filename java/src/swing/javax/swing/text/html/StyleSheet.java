@@ -2479,8 +2479,9 @@ public class StyleSheet extends StyleContext {
             String result;
 
             if (itemNum > 26) {
-                result = formatAlphaNumerals(itemNum / 26) +
-                    formatAlphaNumerals(itemNum % 26);
+                // Each digit ranges from 1 (a) through 26 (z).
+                result = formatAlphaNumerals((itemNum - 1) / 26) +
+                    formatAlphaNumerals((itemNum - 1) % 26 + 1);
             } else {
                 // -1 because item is 1 based.
                 result = String.valueOf((char)('a' + itemNum - 1));

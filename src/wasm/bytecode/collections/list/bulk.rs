@@ -28,7 +28,9 @@ impl Operation {
             Helper::Range(self)
         };
         code.push(W::Call(linker.list_helper(helper)));
-        if self != Self::ForEach {
+        // Like set(), replaceAll preserves the list structure. The range
+        // helper still detects structural changes made by the callback.
+        if self == Self::Sort {
             increment(class, MOD_COUNT, 0, &mut code);
         }
         code.push(W::End);

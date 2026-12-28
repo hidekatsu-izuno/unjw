@@ -11,14 +11,14 @@ import static java.lang.constant.ConstantDescs.*;
 public final class TomcatPhases {
     private static final ThreadMXBean CPU = ManagementFactory.getThreadMXBean();
     private static final ThreadLocal<TomcatPhases> CURRENT = ThreadLocal.withInitial(TomcatPhases::new);
-    private static final long[][] samples = new long[65536][7];
+    private static final long[][] samples = new long[65536][8];
     private static int count;
     static {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             for (int i = 0; i < count; i++) {
                 long[] v = samples[i];
                 System.err.println("tomcat phases " + v[0] + " " + v[1] + " " + v[2] + " "
-                        + v[3] + " " + v[4] + " " + v[5] + " " + v[6]);
+                        + v[3] + " " + v[4] + " " + v[5] + " " + v[6] + " " + v[7]);
             }
         }));
     }
@@ -59,6 +59,8 @@ public final class TomcatPhases {
                 row[4] = s.cpuEnter - s.cpuStart;
                 row[5] = s.cpuExit - s.cpuEnter;
                 row[6] = cpuEnd - s.cpuExit;
+                // Linux HotSpot nanoTime and the loopback client use CLOCK_MONOTONIC.
+                row[7] = s.enter;
             }
         }
         // Http11Processor may immediately parse another request without

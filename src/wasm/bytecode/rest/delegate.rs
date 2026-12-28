@@ -44,6 +44,8 @@ const HEADERS: &[(&str, &str)] = &[
 pub(super) fn register(api: &mut Vec<Interface>) {
     for (owner, base) in [
         (DEFAULT, DELEGATE),
+        (part::VALUE, part::API),
+        (part::BUILDER, part::BUILDER_API),
         (configuration::VALUE, CONFIG),
         (configuration::BUILDER, BUILDER),
         (client::variants::IMPL, client::VARIANTS),
@@ -57,7 +59,14 @@ pub(super) fn register(api: &mut Vec<Interface>) {
             .expect("REST delegate API")
             .methods
             .iter()
-            .filter(|m| m.access & ABSTRACT != 0)
+            .filter(|m| {
+                // The API default dereferences null. Only our builder enforces
+                // the documented IllegalArgumentException for content(Object).
+                m.access & ABSTRACT != 0
+                    || (owner == part::BUILDER
+                        && m.name == "content"
+                        && m.descriptor.starts_with("(Ljava/lang/Object;)"))
+            })
             .map(|m| Entry {
                 access: m.access & !ABSTRACT,
                 name: m.name,
@@ -68,7 +77,10 @@ pub(super) fn register(api: &mut Vec<Interface>) {
             .collect();
         api.push(Interface {
             owner,
-            parents: if matches!(base, HEADER | CONFIG | BUILDER) {
+            parents: if matches!(
+                base,
+                HEADER | CONFIG | BUILDER | part::API | part::BUILDER_API
+            ) {
                 vec![base]
             } else {
                 vec![]
@@ -122,6 +134,7 @@ pub(super) fn default_method<R: Read + Seek>(
     }
     match name {
         "createUriBuilder" => c.push(StructNewDefault(l.builtin_instance(builtin(uri::IMPL)))),
+        "createEntityPartBuilder" => return part::create(id, l, c),
         "createConfigurationBuilder" => return configuration::create(id, l, c),
         "createResponseBuilder" => {
             response::new_builder(id, 1, l, c)?;

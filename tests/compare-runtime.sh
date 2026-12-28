@@ -2506,6 +2506,7 @@ if [[ ${1:-} == --xml-streams ]]; then
     release=8 compare_probe SaxStreamingProbe
     release=8 compare_probe StaxStreamProbe
     release=8 compare_probe StaxMetadataProbe
+    release=8 compare_probe QNameValueOfProbe
     release=8 compare_probe PropertiesXmlStreamProbe
     exit 0
 fi

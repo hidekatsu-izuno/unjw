@@ -213,7 +213,11 @@ fn token(
     } else {
         text.len()
     };
-    (start, Some(end), end, !found || matcher.ends.required)
+    // A partial earlier delimiter (e.g. "#," for "#,#|,") can displace
+    // this match. A greedy extension at the same start cannot move the
+    // token boundary and must not block next() waiting for another read.
+    let incomplete = !found || matcher.ends.required || matcher.ends.earlier_hit;
+    (start, Some(end), end, incomplete)
 }
 
 // Positive formats are integer radices. Zero is BigDecimal, -1 additionally

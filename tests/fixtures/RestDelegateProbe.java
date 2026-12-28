@@ -33,7 +33,9 @@ public class RestDelegateProbe {
     public static void main(String[] args) {
         if (args.length > 0) {
             String key = RuntimeDelegate.class.getName();
-            System.setProperty(key, args[0].equals("service") ? "invalid.Missing" : Delegate.class.getName());
+            if (args.length > 1) System.setProperty("java.home", args[1]);
+            System.setProperty(key, args[0].equals("service") || args[0].equals("file")
+                ? "invalid.Missing" : Delegate.class.getName());
             System.out.println(UriBuilder.newInstance() == null);
             RuntimeDelegate found = RuntimeDelegate.getInstance();
             System.out.println(found instanceof Delegate);

@@ -115,17 +115,19 @@ impl Method {
                 field(class, LOCAL, 0, code);
                 code.extend([W::Call(linker.concatenate_strings(4)), W::End]);
             }
-            Self::ValueOf => return value_of(class, linker, code),
+            Self::ValueOf => return value_of(linker, code),
         }
         Ok(Vec::new())
     }
 }
 
 fn value_of<R: Read + Seek>(
-    class: u32,
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
+    // Both paths allocate directly without invoking a constructor. Retain
+    // virtual targets even when valueOf is the only QName allocation site.
+    let class = instance(XmlQualifiedName, linker);
     nonnull_with(0, Builtin::IllegalArgumentException, linker, code);
     let starts = virtual_call(
         Builtin::String,

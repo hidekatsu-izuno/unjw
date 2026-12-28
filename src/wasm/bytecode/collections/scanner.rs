@@ -32,6 +32,7 @@ const SOURCE_CLOSED: u32 = 17;
 const NEED_INPUT: u32 = 18;
 const SKIPPED: u32 = 19;
 const EMPTY_HORIZON: u32 = 20;
+const WINDOW_BASE: u32 = 21;
 pub(super) const STREAM_FIELDS: &[ValType] = &[PAYLOAD, PAYLOAD, ValType::I32, ValType::I32];
 use numeric::{Kind, Number};
 
@@ -88,6 +89,7 @@ pub(super) const FIELDS: &[ValType] = &[
     ValType::I32,
     ValType::I32,
     PAYLOAD,
+    ValType::I32,
 ];
 
 #[derive(Clone, Copy)]
@@ -1096,9 +1098,11 @@ fn match_result<R: Read + Seek>(
         W::StructNew(linker.builtin_instance(PATTERN)),
     ]);
     field(class, SOURCE, 0, code);
+    let snapshot = linker.builtin_instance(Builtin::Text(text::Class::ImmutableMatchResult));
+    code.push(W::LocalGet(4));
+    field(class, WINDOW_BASE, 0, code);
     code.extend([
-        W::LocalGet(4),
-        W::StructNew(linker.builtin_instance(Builtin::Text(text::Class::ImmutableMatchResult))),
+        W::StructNew(snapshot),
         W::Return,
         W::End,
     ]);
@@ -1129,6 +1133,16 @@ fn match_result<R: Read + Seek>(
             MATCH_RESULT,
             linker,
         )?),
+        W::LocalTee(1),
+        cast(snapshot),
+    ]);
+    field(class, WINDOW_BASE, 0, code);
+    code.extend([
+        W::StructSet {
+            struct_type_index: snapshot,
+            field_index: regular::SNAPSHOT_BASE,
+        },
+        W::LocalGet(1),
     ]);
     Ok(vec![PAYLOAD, ValType::I32, ValType::I32, EXTERN])
 }
@@ -1519,6 +1533,11 @@ fn read_input<R: Read + Seek>(
         W::LocalGet(DROP),
         W::If(BlockType::Empty),
     ]);
+    // Track the UTF-16 units discarded on each successful compaction.
+    set_field(class, WINDOW_BASE, code, |code| {
+        field(class, WINDOW_BASE, 0, code);
+        code.extend([W::LocalGet(DROP), W::I32Add]);
+    });
     set_field(class, POSITION, code, |code| code.push(W::I32Const(0)));
     code.extend([
         W::End,

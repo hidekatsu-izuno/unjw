@@ -5,7 +5,29 @@ import jakarta.ws.rs.core.Response.Status.Family;
 import java.net.URI;
 
 public class RestResponseProbe {
+    static final class Unrelated {
+        public String toString() { throw new AssertionError("unrelated header formatted"); }
+    }
+
+    static void checkHeaders() {
+        Response response = Response.ok().header("X-Count", 1).header("x-count", 2).build();
+        if (response.getHeaders().size() != 1
+                || !Integer.valueOf(1).equals(response.getHeaders().getFirst("X-COUNT"))
+                || !"1".equals(response.getStringHeaders().getFirst("x-COUNT"))
+                || !"1,2".equals(response.getHeaderString("x-Count"))) throw new AssertionError("merged");
+        Response copied = Response.fromResponse(response).header("X-COUNT", 3).build();
+        response.getHeaders().putSingle("x-COUNT", 4);
+        if (!"1,2,3".equals(copied.getHeaderString("X-count"))
+                || !"4".equals(response.getHeaderString("X-COUNT"))) throw new AssertionError("copy");
+        response.getHeaders().putSingle("Other", new Unrelated());
+        if (!"4".equals(response.getHeaderString("X-Count"))
+                || response.getHeaderString("missing") != null) throw new AssertionError("lookup");
+        response.getHeaders().remove("x-coUNT");
+        if (response.getHeaderString("X-count") != null) throw new AssertionError("remove");
+    }
+
     public static void main(String[] args) {
+        if (args.length > 0) checkHeaders();
         for (Status value : Status.values()) {
             int code = value.getStatusCode();
             if (Status.fromStatusCode(code) != value || value.toEnum() != value

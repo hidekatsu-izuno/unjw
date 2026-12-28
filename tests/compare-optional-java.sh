@@ -58,6 +58,7 @@ if [[ ${1:-all} != remote-rmi ]]; then
     java -Djava.awt.headless=true --patch-module java.desktop=target/java/unjw-swing.jar \
         -cp "$work/laf" OptionalSwingLaf target/java/unjw-swing.jar
     java -Djava.awt.headless=true --patch-module java.desktop=target/java/unjw-swing.jar \
+        --add-opens java.desktop/javax.swing.text.html=ALL-UNNAMED \
         -cp "$work/laf" OptionalSwingRegressions
     make_app OptionalSwing swing-models
     java -jar "$work/OptionalSwing.jar" >"$work/reference"

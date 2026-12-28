@@ -18,6 +18,7 @@ struct State {
 
 #[derive(Default)]
 pub(super) struct Pool {
+    pub(super) targets: connection_drivers::Targets,
     state: SyncMutex<State>,
     finished: Condvar,
     barriers: std::sync::atomic::AtomicUsize,
@@ -101,7 +102,7 @@ impl Pool {
         Some((loan, job))
     }
 
-    pub(super) fn run_if_idle(self: &Arc<Self>) {
+    pub(super) fn run_if_idle(self: &Arc<Self>) -> bool {
         if self.offered.load(Ordering::Acquire)
             && let Some((loan, job)) = self.claim()
         {
@@ -115,7 +116,9 @@ impl Pool {
             // Leave the runtime hook before entering guest code. A panic
             // must be confined to this task, just like a connection task.
             tokio::spawn(loan.run(input));
+            return true;
         }
+        false
     }
 
     pub(super) fn barrier(self: &Arc<Self>) -> Barrier {
@@ -228,10 +231,25 @@ fn retry_target(owner: &QueuedRequest, next: &QueuedRequest) -> bool {
 }
 
 impl Loan {
-    pub(super) fn start(self, input: Box<binary_servlet::Incoming<RequestBodyKind>>) {
+    pub(super) fn start(
+        self,
+        input: Box<binary_servlet::Incoming<RequestBodyKind>>,
+        driver: &tokio::runtime::Handle,
+    ) {
+        // The incoming loan already owns its socket, Store and CPU permit.
+        // Keep I/O here and let a parked driver run the whole handler when
+        // this driver has sustained work from other threads.
+        let pending = connection_drivers::delayed(driver);
+        let pool = pending.then(|| self.pool.clone());
         // A streaming write may need Hyper to drain the body. Continue the
         // same pinned future with a task waker if it cannot finish inline.
         let mut task = Box::pin(self.run(input));
+        if let Some(pool) = pool {
+            task = match pool.targets.transfer(task) {
+                Ok(()) => return,
+                Err(task) => task,
+            };
+        }
         if task.as_mut().poll(&mut TaskContext::from_waker(std::task::Waker::noop())).is_pending() {
             tokio::spawn(task);
         }

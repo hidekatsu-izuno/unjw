@@ -4,9 +4,12 @@ use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
 struct Row {
+    executor: i32,
     times: [u64; 7],
     local: bool,
     driver: i32,
+    client: Client,
+    reply: Option<&'static Reply>,
     claimed: Option<Duration>,
     start: Instant,
 }
@@ -16,13 +19,46 @@ static SAMPLES: LazyLock<Option<Mutex<Vec<Row>>>> = LazyLock::new(|| {
 });
 
 #[derive(Clone, Copy)]
-struct Queued(Instant, i32, Option<Instant>);
+struct Client {
+    port: u16,
+    admitted_ns: u64,
+}
 
-pub(crate) fn mark<B>(request: &mut hyper::Request<B>) {
+#[derive(Clone, Copy)]
+struct Queued {
+    at: Instant,
+    driver: i32,
+    claimed: Option<Instant>,
+    reply: Option<&'static Reply>,
+    client: Client,
+}
+
+pub(super) fn reply_slot(extensions: &hyper::http::Extensions) -> Option<&'static Reply> {
+    SAMPLES.as_ref()?;
+    extensions.get::<Queued>()?.reply
+}
+
+pub(crate) fn mark<B>(request: &mut hyper::Request<B>, socket: Option<super::SocketConnection>) {
     if SAMPLES.is_some() {
         // Retain the accepting driver even when execution moves to the owner.
         let driver = rustix::thread::gettid().as_raw_nonzero().get();
-        request.extensions_mut().insert(Queued(Instant::now(), driver, None));
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        // Bind both sides before dispatch. Replies and handler completions
+        // can arrive in different orders even on the same driver.
+        let slot = REPLIES.get(NEXT.fetch_add(1, Ordering::Relaxed));
+        // CLOCK_MONOTONIC is shared with the loopback load generator.
+        let time = rustix::time::clock_gettime(rustix::time::ClockId::Monotonic);
+        request.extensions_mut().insert(Queued {
+            at: Instant::now(),
+            driver,
+            claimed: None,
+            reply: slot,
+            client: Client {
+                port: socket.map_or(0, |s| s.remote().port()),
+                admitted_ns: time.tv_sec as u64 * 1_000_000_000 + time.tv_nsec as u64,
+            },
+        });
     }
 }
 
@@ -30,13 +66,15 @@ pub(crate) fn claimed<B>(request: &mut hyper::Request<B>) {
     if SAMPLES.is_some()
         && let Some(queued) = request.extensions_mut().get_mut::<Queued>()
     {
-        queued.2 = Some(Instant::now());
+        queued.claimed = Some(Instant::now());
     }
 }
 
 pub(super) struct Sample {
     queue: Duration,
     driver: i32,
+    client: Client,
+    reply: Option<&'static Reply>,
     claimed: Option<Duration>,
     start: Instant,
     cpu: Duration,
@@ -46,12 +84,14 @@ pub(super) fn begin<B>(request: &mut hyper::Request<B>) -> Option<Sample> {
     if SAMPLES.is_none() {
         return None;
     }
-    let queued = request.extensions_mut().remove::<Queued>()?;
+    let queued = request.extensions().get::<Queued>()?;
     let start = Instant::now();
     Some(Sample {
-        queue: start - queued.0,
-        driver: queued.1,
-        claimed: queued.2.map(|claim| start - claim),
+        queue: start - queued.at,
+        driver: queued.driver,
+        client: queued.client,
+        reply: queued.reply,
+        claimed: queued.claimed.map(|claim| start - claim),
         start,
         cpu: super::thread_cpu(),
     })
@@ -79,9 +119,12 @@ impl Sample {
         let mut samples = SAMPLES.as_ref().unwrap().lock().unwrap();
         if samples.len() < samples.capacity() {
             samples.push(Row {
+                executor: rustix::thread::gettid().as_raw_nonzero().get(),
                 times: values.map(|d| d.as_nanos() as u64),
                 local,
                 driver: self.driver,
+                client: self.client,
+                reply: self.reply,
                 claimed: self.claimed,
                 start: self.start,
             });
@@ -95,7 +138,7 @@ pub(crate) fn report() {
         use std::io::Write;
         if let Some(rows) = LazyLock::get(&REPLIES) {
             for row in rows {
-                if let (Some((wall, cpu)), Some(received)) = (row.sent.get(), row.received.get()) {
+                if let (Some((_, wall, cpu)), Some(received)) = (row.sent.get(), row.received.get()) {
                     let _ = writeln!(
                         log,
                         "unjw reply {} {} {}",
@@ -110,13 +153,19 @@ pub(crate) fn report() {
         let Some(origin) = rows.iter().map(|r| r.start).min() else {
             return;
         };
-        for Row { times: [q, a, b, c, d, e, f], local, driver, claimed, start } in rows.drain(..) {
+        for Row { times: [q, a, b, c, d, e, f], local, driver, claimed, start, reply, client, executor } in rows.drain(..) {
+            let (handoff, receive) = reply.and_then(|row| {
+                let (sent, _, _) = row.sent.get()?;
+                Some((sent.duration_since(start).as_nanos() as i128,
+                      row.received.get()?.as_nanos() as i128))
+            }).unwrap_or((-1, -1));
             let _ = writeln!(
                 log,
-                "unjw phases {q} {a} {b} {c} {d} {e} {f} {} {driver} {} {}",
+                "unjw phases {q} {a} {b} {c} {d} {e} {f} {} {driver} {} {} {handoff} {receive} {} {} {executor}",
                 u8::from(local),
                 (start - origin).as_nanos(),
-                claimed.map_or(-1, |d| d.as_nanos() as i128)
+                claimed.map_or(-1, |d| d.as_nanos() as i128),
+                client.port, client.admitted_ns
             );
         }
     }
@@ -125,8 +174,8 @@ pub(crate) fn report() {
 // I/O can resume before send returns. Give both threads an independent
 // slot so neither waits for the other to record a timestamp.
 #[derive(Default)]
-struct Reply {
-    sent: std::sync::OnceLock<(Duration, Duration)>,
+pub(super) struct Reply {
+    sent: std::sync::OnceLock<(Instant, Duration, Duration)>,
     received: std::sync::OnceLock<Duration>,
 }
 
@@ -138,25 +187,20 @@ static REPLIES: LazyLock<Vec<Reply>> = LazyLock::new(|| {
 
 #[derive(Clone, Copy)]
 struct Stamp {
-    index: usize,
+    row: &'static Reply,
     start: Instant,
 }
 
 pub(super) fn send_buffered(
+    row: Option<&'static Reply>,
     reply: super::ResponseSender,
     mut response: hyper::Response<super::WasiBody>,
 ) -> bool {
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    static NEXT: AtomicUsize = AtomicUsize::new(0);
-    if SAMPLES.is_none() {
-        return reply.send(Ok(response)).is_ok();
-    }
-    let index = NEXT.fetch_add(1, Ordering::Relaxed);
-    let Some(row) = REPLIES.get(index) else {
+    let Some(row) = row else {
         return reply.send(Ok(response)).is_ok();
     };
     let stamp = response.extensions_mut().get_or_insert_with(|| Stamp {
-        index,
+        row,
         start: Instant::now(),
     });
     let cpu = super::thread_cpu();
@@ -164,7 +208,7 @@ pub(super) fn send_buffered(
     stamp.start = start;
     let ok = reply.send(Ok(response)).is_ok();
     let elapsed = start.elapsed();
-    let _ = row.sent.set((elapsed, super::thread_cpu() - cpu));
+    let _ = row.sent.set((start, elapsed, super::thread_cpu() - cpu));
     ok
 }
 
@@ -172,7 +216,7 @@ pub(crate) fn received(response: &mut hyper::Response<super::WasiBody>) {
     if SAMPLES.is_some() {
         let end = Instant::now();
         if let Some(stamp) = response.extensions_mut().remove::<Stamp>() {
-            let _ = REPLIES[stamp.index].received.set(end - stamp.start);
+            let _ = stamp.row.received.set(end - stamp.start);
         }
     }
 }

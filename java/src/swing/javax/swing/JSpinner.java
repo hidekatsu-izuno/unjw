@@ -1391,7 +1391,17 @@ public class JSpinner extends JComponent implements Accessible
             }
 
             public Object stringToValue(String string) throws ParseException {
-                return string;
+                SpinnerListModel model = getModel();
+                Object current = model.getValue();
+                if (string.equals(valueToString(current))) {
+                    return current;
+                }
+                for (Object item : model.getList()) {
+                    if (string.equals(valueToString(item))) {
+                        return item;
+                    }
+                }
+                throw new ParseException("Value not in spinner list", 0);
             }
 
             protected DocumentFilter getDocumentFilter() {

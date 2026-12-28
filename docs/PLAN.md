@@ -402,7 +402,7 @@ JMX の登録状態と管理操作は `MBeanServer` が管理する。メモリ�
 | <a id="todo-cdi"></a>[CDI の依存解決とライフサイクル](#scope-cdi) | 実装・検証 | CDI SE の組み込みコンテナと Invoker、リソース注入、管理 Bean のライフサイクル、Bean 探索、会話スコープ、プロキシ、イベント、ビルド時拡張。外部リソースの提供範囲を確認する。 |
 | <a id="todo-servlet-auth"></a>[Servlet の認証と実行主体](#scope-servlet-auth) | 実装 | Jakarta Authentication の既定ファクトリーと Servlet からの認証モジュール呼び出しを実装する。CLIENT-CERT は実装・検証済み。`@RunAs` の EJB 呼び出し先への伝播はコンテナの対応範囲を確認中。 |
 | <a id="todo-validation"></a>[Jakarta Validation 3.1](#scope-validation) | 実装・検証 | 継承時の型変数の解決、メッセージ内の EL、CDI の実行時検証の互換性を扱う。実行時の `Configuration.addMapping()` も組み込み検証器で扱う。 |
-| <a id="todo-rest-provider"></a>[Jakarta REST の組み込みプロバイダー](#jakarta-providers) | 実装・検証 | RuntimeDelegate、クライアント、SSE の通信とライフサイクル。 |
+| <a id="todo-rest-provider"></a>[Jakarta REST の組み込みプロバイダー](#jakarta-providers) | 実装・検証 | EntityPart の外部 MessageBodyReader・Writer 連携、マルチパートの送受信、単独サーバー起動、クライアントのプロバイダー登録・非同期処理・独自のホスト名検証・Java 8 の個別 TLS 設定、SSE の通信・ライフサイクル。 |
 | <a id="todo-websocket"></a>[Jakarta WebSocket の組み込みコンテナ](#jakarta-providers) | 実装・検証 | クライアント接続、サーバーの HTTP Upgrade、エンドポイントとフレーム配送。 |
 | <a id="todo-jsp"></a>[JSP の事前変換](#scope-jsp) | 実装・検証 | 一般の EL 式、カスタムタグ、[JSTL 3.0](#scope-jstl) の残りのタグと関数の事前解決と描画、依存関係による差分再生成と JSP API の互換性（第48節）。動的登録は事前変換済みページへの対応付けに限り、リクエスト中に翻訳しない。 |
 | <a id="todo-windows-cng"></a>[Windows 版の OpenSSL 依存廃止](#scope-windows-cng) | 実装・検証 | コンパイラーとランタイムの暗号を CNG、TLS を Schannel に移行する。Crypt32 による信頼判定を維持し、ビルド・実行双方から OpenSSL を除く。 |
@@ -968,7 +968,17 @@ Jakarta Security（`jakarta.security.enterprise`）、Activation、Mail、Persis
 
 **✅ WAR の ExceptionMapper を検証済み。** [アプリのプロバイダー](../tests/rest/Books.java) から具体的な例外型を読み取り、継承関係と @Priority に従って選択する。サブクラスの例外を 409、親クラスの例外を 422、null の応答を 204 に変換するケースを 3 形式で照合した。公開の引数なしコンストラクターを持つクラスについて、基底クラスとインターフェイスを経由した型引数の解決、マッパー自身の実行時例外を 500 に変換する動作も確認した。Jersey 4.0.0 が型を推論できないケースがあり、継承した 2 型は [参照用 JVM にのみ型情報を明示した](../tests/rest/MapperTypes.java)。未対応のプロバイダーを含む WAR の変換は引き続き拒否する。
 
-**✅ REST 4.0 の公開インターフェイス 66 型を登録。** [比較テスト](../tests/compare-rest-interfaces.sh) で両接頭辞の型情報とコールバック、Jakarta 版のヘッダー照合、マルチパート、SSE、アプリが指定した RuntimeDelegate への委譲を確認した。コンテナと拡張パッケージの公開宣言は一致した。[RuntimeDelegate の組み込み実装](../tests/fixtures/RestBuiltinDelegateProbe.java)、サービス定義・システムプロパティによる選択、[SE 起動設定](../tests/fixtures/RestConfigurationProbe.java) を比較中。組み込みクライアント、SSE 通信、jaxrs.properties、EntityPart の生成と単独サーバー起動は残作業。
+**✅ REST 4.0 の公開インターフェイス 66 型を登録。** [比較テスト](../tests/compare-rest-interfaces.sh) で両接頭辞の型情報とコールバック、Jakarta 版のヘッダー照合、マルチパート、SSE、アプリが指定した RuntimeDelegate への委譲を確認した。コンテナと拡張パッケージの公開宣言は一致した。[RuntimeDelegate の組み込み実装](../tests/fixtures/RestBuiltinDelegateProbe.java)、サービス定義・システムプロパティによる選択、[SE 起動設定](../tests/fixtures/RestConfigurationProbe.java) を含む回帰試験 16 件に合格した。共有された REST オブジェクトの実クラスと Wasm 型が一致する場合は、リンク済みのメソッドを直接使う。外部実装は定義元のクラスを照合する。Variant の組み合わせと再利用時の初期化、起動設定の独立性、既定の SSLContext は [Jersey との差異](COMPATIBILITY.md#rest-resource-dispatch) も検査した。残作業は [組み込みプロバイダー](#todo-rest-provider) に集約した。
+
+**REST 同期クライアント**　[組み込み実装](../src/wasm/bytecode/rest/client/provider.rs) はアプリのプロバイダーが未指定の場合に選択する。[通信処理](../src/wasm/bytecode/rest/client/provider/transport.rs) は Java 11 以降でゲストの `HttpClient` をクライアント単位で再利用し、Java 8 では `HttpURLConnection` を使う。[相互 TLS 試験](../tests/compare-rest-tls-stores.sh) では鍵と信頼ストアの設定順と `sslContext` によるリセットを検査する。独自のホスト名検証、または Java 8 で明示した TLS 設定を適用できない場合は HTTPS 要求を拒否する。[ローカル HTTP 試験](../tests/compare-rest-transport.sh) で `--allow-outgoing` の拒否時にサーバーへの要求がないこと、許可時の URI テンプレート、クエリ、ヘッダー、GET、POST、404 の本文、クライアントを閉じた後の操作拒否を確認した。HTTPS も一時 CA を使い、信頼設定前の接続拒否と設定後の送受信を確認した。
+
+**REST クライアントフィルター**　[登録処理](../src/wasm/bytecode/rest/client/provider/registry.rs) はクラスとインスタンスを区別し、同じクラスの重複登録では最初の登録を維持する。外部の `Configuration` からもフィルター登録を取り込む。登録情報は派生ターゲットと共有し、変更時に複製する。[フィルター試験](../tests/compare-rest-filters.sh) で `@Priority` と契約別の優先順位、送信前の昇順と応答時の降順、URI・ヘッダー・属性の変更、応答ステータスの変更を確認した。同じ呼び出しを 2 回 `abortWith` で中断した場合も応答フィルターが実行され、通常の 1 回しか HTTP サーバーへ到達しないことを検査した。
+
+**REST レスポンスの本文とヘッダー**　[本文処理](../src/wasm/bytecode/rest/response/body.rs) は入力ストリームを文字列やバイト配列として取得し、`bufferEntity()` 指定時は再読み取りに対応する。型引数を含む変換は未対応。[本文試験](../tests/fixtures/RestBodyProbe.java) で読み取り失敗時とクローズ失敗時の例外、バッファーの独立性を確認した。[ヘッダー試験](../tests/fixtures/RestResponseProbe.java) では大文字・小文字を区別しない取得と更新、他の項目の `toString()` を呼ばないことを確認した。関連する回帰試験 14 件に合格した。
+
+**Java SE の単独起動時の公開範囲**　[設定値の解決](../tests/fixtures/RestConfigurationProbe.java) は実装済み。待ち受け開始と登録対象の選択は未実装。ポート省略時と `-1` 指定時は HTTP 8080、HTTPS 8443 を使用する。既定ポートが使用中なら別の番号を探さず起動を失敗させる。`0` のときだけ OS に選択を任せ、実際に割り当てられた番号で受信許可を検査する。`SeBootstrap.start` では起動時に `Application.getClasses()` と `getSingletons()` から明示登録されたリソースとプロバイダーだけを使う。両方が空なら公開対象はゼロとし、アプリ本体や依存 JAR の注釈だけでエンドポイントを公開しない。変換時に収集した候補と起動時の登録を区別する。WAR では引き続き [Jakarta REST 4.0 の Servlet 配備規則](https://jakarta.ee/specifications/restful-ws/4.0/jakarta-restful-ws-spec-4.0.html) に従う。
+
+**REST の実装選択とマルチパート**　RuntimeDelegate・クライアント・SSE の[共通探索処理](../src/wasm/bytecode/rest/client/builders.rs)はサービス定義、ゲストの `java.home/lib/jaxrs.properties`、システムプロパティの順に調べる。ファイルを読めない場合や壊れたエスケープを含む場合は、途中まで読んだ値を採用しない。[組み込み EntityPart](../src/wasm/bytecode/rest/part.rs) は文字列・バイト配列・入力ストリームを扱う。生のストリームは呼び出し側が閉じ、型を指定して読み取る場合は変換失敗時も実装側で閉じる。[仕様試験](../tests/fixtures/RestPartProbe.java) ではヘッダーの独立性、文字コード、二重読み取り、ストリームの解放を検査する。
 
 **✅ REST の例外、型引数、クライアントと SSE のビルダーを比較済み。** [例外](../tests/fixtures/RestExceptionsProbe.java) でレスポンスと原因の保持、ステータス検査、認証チャレンジと Retry-After を確認した。[型引数](../tests/fixtures/RestGenericProbe.java) と[ビルダー](../tests/fixtures/RestBuilderProbe.java) は両接頭辞で OpenJDK と比較した。例外の旧接頭辞版は Jakarta 4.0 版の出力と照合する。アプリのビルダーで通信を提供する方式で、組み込みの REST クライアント通信は未対応。
 
@@ -2017,6 +2027,8 @@ JAXP の SAX は Java の `Reader` または `InputStream` を順次読み、fas
 **✅ Java 8 の Properties.storeToXML の例外生成を修正。** [出力処理](../src/wasm/bytecode/collections/map/properties/xml/output.rs) で例外を包む際、`TransformerException` の追加フィールドに null の SourceLocator を設定する。従来の生成物はフィールド不足で Wasm 検証に失敗していた。 `bash tests/compare-runtime.sh --xml-streams` で [例外の連鎖、元の例外の同一性、位置情報](../tests/fixtures/PropertiesXmlStreamProbe.java) とストリームへの書き込みを OpenJDK 8・11・17・21・25 と照合した。
 
 JAXP の SAX ファクトリとリーダーは `namespaces`、`namespace-prefixes`、`xmlns-uris` の参照と設定を提供する。リーダー側の変更は以降のコールバックに反映し、`SAXParser.reset()` は生成時の設定とハンドラーの初期状態を復元する。入力の名前空間の整形式性は、どちらの名前空間モードでも fastxml が検査する。[SAX の名前空間設定](../src/wasm/bytecode/documents/sax/features.rs) · [OpenJDK 比較用フィクスチャ](../tests/fixtures/SaxFeaturesProbe.java)
+
+**✅ QName.valueOf 単独利用の仮想呼び出しを修正。**　[静的ファクトリー](../src/wasm/bytecode/documents/stax/qname.rs) が生成する型を到達性解析に登録した。[Java 8 向けの最小例](../tests/fixtures/QNameValueOfProbe.java) はコンストラクターや StAX の副次的な型登録に頼らず、`{http://java.sun.com}` の空のローカル名、名前空間の有無、非 ASCII 文字、等価判定とハッシュ値を OpenJDK 25 と比較する。`tools/low-load bash tests/compare-runtime.sh --xml-streams` の 5 件が Java 25 で一致した。
 
 StAX の `XMLStreamReader` は、Java の `Reader`・`InputStream` から fastxml のイベントを取得する。現在のイベント、名前空間のスコープ、属性、文書宣言、UTF-16 単位の部分テキストを参照できる。要素と属性の `QName` はカーソルとは独立した値で、`NamespaceContext` は現在のスコープを参照する。`Location` は取得時の行・列、明示されたシステム ID、文字入力の UTF-16 オフセットを保持し、構文解析例外にも使う。`nextTag()`、`getElementText()`、テキストの結合を扱う。カーソルごとのワーカースレッドは次の要求まで待機し、Java の読み取りは Wasm ストアを所有する側で呼び出す。`close()` はワーカーを解放し、入力の管理は呼び出し側に残す。バイトオフセット、相対システム ID の解決、DTD・エンティティイベント、一部のファクトリ設定は実装途上。[StAX ランタイム](../src/runtime_cli/archive/structured/stax.rs) · [名前と位置の比較](../tests/fixtures/StaxMetadataProbe.java)
 

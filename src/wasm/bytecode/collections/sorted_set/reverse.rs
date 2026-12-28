@@ -46,12 +46,14 @@ const FILTER_RANGE: u32 = 0;
 const FILTER_ITERATOR: u32 = 1;
 const FILTER_CACHE: u32 = 2;
 const FILTER_FINISHED: u32 = 3;
+const FILTER_PREVIOUS: u32 = 4;
+const FILTER_REMOVABLE: u32 = 5;
 
 pub(in crate::wasm::bytecode::collections) const VIEW_FIELDS: &[ValType] = &[PAYLOAD; 2];
 pub(in crate::wasm::bytecode::collections) const RANGE_FIELDS: &[ValType] = &[PAYLOAD; 3];
 pub(in crate::wasm::bytecode::collections) const CURSOR_FIELDS: &[ValType] = &[PAYLOAD; 3];
 pub(in crate::wasm::bytecode::collections) const FILTER_FIELDS: &[ValType] =
-    &[PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32];
+    &[PAYLOAD, PAYLOAD, PAYLOAD, ValType::I32, PAYLOAD, ValType::I32];
 
 #[derive(Clone, Copy)]
 pub(in crate::wasm::bytecode) enum Bounds {
@@ -66,7 +68,6 @@ pub(in crate::wasm::bytecode) enum Method {
     Bridge,
     Comparator(bool),
     BaseCall(&'static str, &'static str, bool),
-    Insert,
     Range(Bounds, bool),
     RangeChange(bool),
     RangeSize,
@@ -77,6 +78,7 @@ pub(in crate::wasm::bytecode) enum Method {
     CursorRemove,
     FilterHasNext,
     FilterNext,
+    FilterRemove,
     Array(&'static str),
     Spliterator,
     Set(set::Method),
@@ -101,7 +103,7 @@ impl Method {
         (ReverseSortedSet, "addAll", COLLECTION) => Self::BaseCall("addAll", COLLECTION, true),
         (ReverseSortedSet, "removeAll", COLLECTION) => Self::BaseCall("removeAll", COLLECTION, true),
         (ReverseSortedSet, "retainAll", COLLECTION) => Self::BaseCall("retainAll", COLLECTION, true),
-        (ReverseSortedSet, "add", REMOVE) => Self::Insert,
+        (ReverseSortedSet, "add", REMOVE) => Self::BaseCall("add", REMOVE, true),
         (ReverseSortedSet, "equals", REMOVE) => Self::Set(set::Method::AbstractEquals),
         (ReverseSortedSet, "hashCode", "()I") => Self::Set(set::Method::AbstractHash),
         (ReverseSortedSet, "toString", "()Ljava/lang/String;") => Self::Text,
@@ -122,6 +124,7 @@ impl Method {
         (ReverseSortedIterator, "remove", "()V") => Self::CursorRemove,
         (ReverseSortedRangeIterator, "hasNext", HAS_NEXT) => Self::FilterHasNext,
         (ReverseSortedRangeIterator, "next", NEXT) => Self::FilterNext,
+        (ReverseSortedRangeIterator, "remove", "()V") => Self::FilterRemove,
     }
 
     pub(super) fn access(self) -> u16 {
@@ -188,16 +191,6 @@ impl Method {
                 code.push(W::Call(invoke(SortedSet, name, descriptor, linker)?));
                 Vec::new()
             }
-            Self::Insert => {
-                code.extend(list::get(class, BASE, 0));
-                code.extend([
-                    W::LocalGet(1),
-                    W::Call(invoke(Set, "add", REMOVE, linker)?),
-                    W::Drop,
-                    W::I32Const(1),
-                ]);
-                Vec::new()
-            }
             Self::Range(bounds, parent) => {
                 range(bounds, parent, class, linker, &mut code)?;
                 Vec::new()
@@ -230,6 +223,8 @@ impl Method {
                     code.extend([
                         W::RefNull(NULL_REF),
                         W::I32Const(0),
+                        W::RefNull(NULL_REF),
+                        W::I32Const(0),
                         W::StructNew(instance(ReverseSortedRangeIterator, linker)),
                     ]);
                 }
@@ -238,7 +233,9 @@ impl Method {
             Self::CursorHasNext | Self::CursorNext | Self::CursorRemove => {
                 cursor(self, class, linker, &mut code)?
             }
-            Self::FilterHasNext | Self::FilterNext => filter(self, class, linker, &mut code)?,
+            Self::FilterHasNext | Self::FilterNext | Self::FilterRemove => {
+                filter(self, class, linker, &mut code)?
+            }
             Self::Array(descriptor) => to_array(descriptor, class, linker, &mut code)?,
             Self::Spliterator => {
                 code.extend([
@@ -592,6 +589,31 @@ fn filter<R: Read + Seek>(
     code: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
     const VALUE: u32 = 1;
+    if matches!(method, Method::FilterRemove) {
+        // hasNext may already have advanced the underlying iterator. Remove
+        // the element actually returned by next, preserving any lookahead.
+        code.extend(list::get(class, FILTER_REMOVABLE, 0));
+        code.extend([W::I32Eqz, W::If(BlockType::Empty)]);
+        code.extend(exceptions::throw_new(
+            linker.exception(Builtin::IllegalStateException),
+        ));
+        code.push(W::End);
+        code.extend(list::get(class, FILTER_RANGE, 0));
+        code.extend(list::get(class, FILTER_PREVIOUS, 0));
+        code.extend([
+            W::Call(invoke(Set, "remove", REMOVE, linker)?),
+            W::Drop,
+            W::LocalGet(0),
+            list::cast(class),
+            W::RefNull(NULL_REF),
+            list::set(class, FILTER_PREVIOUS),
+            W::LocalGet(0),
+            list::cast(class),
+            W::I32Const(0),
+            list::set(class, FILTER_REMOVABLE),
+        ]);
+        return Ok(Vec::new());
+    }
     if matches!(method, Method::FilterNext) {
         code.extend([
             W::LocalGet(0),
@@ -610,6 +632,14 @@ fn filter<R: Read + Seek>(
             list::cast(class),
             W::RefNull(NULL_REF),
             list::set(class, FILTER_CACHE),
+            W::LocalGet(0),
+            list::cast(class),
+            W::LocalGet(VALUE),
+            list::set(class, FILTER_PREVIOUS),
+            W::LocalGet(0),
+            list::cast(class),
+            W::I32Const(1),
+            list::set(class, FILTER_REMOVABLE),
             W::LocalGet(VALUE),
         ]);
         return Ok(vec![PAYLOAD]);

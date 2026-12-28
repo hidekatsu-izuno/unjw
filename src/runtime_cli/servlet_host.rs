@@ -933,7 +933,7 @@ fn publish_binary(
     #[cfg(target_os = "linux")]
     let request = {
         let mut request = request;
-        binary_servlet::timing::mark(&mut request);
+        binary_servlet::timing::mark(&mut request, transport.sockets);
         request
     };
     // On shutdown a failed send drops the reply sender. Both paths then
@@ -955,7 +955,7 @@ fn publish_binary(
         if let Some(loan) = pool.borrow(c.socket, &driver) {
             drop(permit);
             let input = Box::new(binary_servlet::Incoming { request, transport, prepared, reply: send });
-            loan.start(input);
+            loan.start(input, &driver);
             return receive;
         }
         retry_local = true;

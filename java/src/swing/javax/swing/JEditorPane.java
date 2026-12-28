@@ -965,6 +965,9 @@ public class JEditorPane extends JTextComponent {
         if (kit == null) {
             kit = createDefaultEditorKit();
             isUserSetEditorKit = false;
+            if (kit != null) {
+                kit.install(this);
+            }
         }
         return kit;
     }

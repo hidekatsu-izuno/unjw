@@ -82,6 +82,8 @@ pub(super) struct Bounds {
 pub(super) struct EndState {
     pub hit: bool,
     pub required: bool,
+    // A failed candidate before the winning match ran out of input.
+    pub earlier_hit: bool,
 }
 
 impl Program {
@@ -209,6 +211,7 @@ impl Program {
                 groups[1] = end as i32;
                 break Some(groups);
             }
+            ends.earlier_hit |= ends.hit;
             if !search {
                 break None;
             }

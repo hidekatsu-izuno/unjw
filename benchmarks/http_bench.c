@@ -14,6 +14,12 @@
 #include <unistd.h>
 
 typedef struct {
+    uint64_t start, end;
+    uint16_t port;
+} ClientTime;
+
+typedef struct {
+    ClientTime *trace;
     const char *host;
     int port;
     const char *path;
@@ -195,9 +201,11 @@ static void *worker_main(void *arg) {
     r.pos = 0;
     r.len = 0;
 
+    uint16_t port = 0;
     for (int i = 0; i < w->requests; i++) {
         uint64_t t0 = now_ns();
         if (r.fd < 0) {
+            port = 0;
             r.fd = connect_tcp(w->host, w->port);
             r.pos = 0;
             r.len = 0;
@@ -217,6 +225,7 @@ static void *worker_main(void *arg) {
         } else if (w->keep_alive) {
             // Reconnect once if server closed idle keep-alive socket
             close(r.fd);
+            port = 0;
             r.fd = connect_tcp(w->host, w->port);
             r.pos = 0;
             r.len = 0;
@@ -230,6 +239,21 @@ static void *worker_main(void *arg) {
         }
         uint64_t t1 = now_ns();
         if (ok) {
+            if (w->trace) {
+                // No pipelining. Record the local port once per connection,
+                // outside the timed send/receive interval.
+                if (!port) {
+                    struct sockaddr_in local;
+                    socklen_t n = sizeof(local);
+                    if (getsockname(r.fd, (struct sockaddr *)&local, &n) != 0) {
+                        w->errors++;
+                        close(r.fd);
+                        return NULL;
+                    }
+                    port = ntohs(local.sin_port);
+                }
+                w->trace[w->completed] = (ClientTime){t0, t1, port};
+            }
             w->latencies_us[w->completed++] = (double)(t1 - t0) / 1000.0;
             w->body_bytes = blen;
         } else {
@@ -267,7 +291,7 @@ static double percentile(const double *sorted, int n, double p) {
 
 int main(int argc, char **argv) {
     if (argc < 6) {
-        fprintf(stderr, "usage: %s <host> <port> <path> <concurrency> <requests_per_worker> [keep_alive=1]\n", argv[0]);
+        fprintf(stderr, "usage: %s <host> <port> <path> <concurrency> <requests_per_worker> [keep_alive=1] [--trace-client]\n", argv[0]);
         return 2;
     }
     const char *host = argv[1];
@@ -289,6 +313,10 @@ int main(int argc, char **argv) {
         args[i].path = path;
         args[i].requests = reqs;
         args[i].keep_alive = keep_alive;
+        if (argc == 8 && strcmp(argv[7], "--trace-client") == 0) {
+            args[i].trace = calloc((size_t)reqs, sizeof(ClientTime));
+            if (!args[i].trace) return 2;
+        }
         args[i].latencies_us = calloc((size_t)reqs, sizeof(double));
         if (!args[i].latencies_us) return 2;
     }
@@ -317,9 +345,15 @@ int main(int argc, char **argv) {
     double sum_us = 0.0;
     for (int i = 0; i < concurrency; i++) {
         for (int j = 0; j < args[i].completed; j++) {
+            if (args[i].trace) {
+                const ClientTime *t = &args[i].trace[j];
+                printf("CLIENT %u %llu %llu\n", (unsigned)t->port,
+                       (unsigned long long)t->start, (unsigned long long)t->end);
+            }
             all[pos++] = args[i].latencies_us[j];
             sum_us += args[i].latencies_us[j];
         }
+        free(args[i].trace);
         free(args[i].latencies_us);
     }
     qsort(all, (size_t)total_ok, sizeof(double), cmp_double);

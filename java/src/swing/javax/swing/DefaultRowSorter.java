@@ -789,7 +789,9 @@ public abstract class DefaultRowSorter<M, I> extends RowSorter<M> {
      */
     public Comparator<?> getComparator(int column) {
         checkColumn(column);
-        if (comparators != null) {
+        // A model listener may see an added column before the sorter
+        // receives the structure change and resets its comparator array.
+        if (comparators != null && column < comparators.length) {
             return comparators[column];
         }
         return null;

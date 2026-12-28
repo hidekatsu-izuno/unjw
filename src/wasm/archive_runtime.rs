@@ -1603,6 +1603,7 @@ pub mod formatter {
     pub const FLOAT: i32 = 8;
     pub const DOUBLE: i32 = 9;
     pub const BIG_INTEGER: i32 = 10;
+    pub const LOCAL_TIME: i32 = 11; // Nanoseconds since local midnight.
 
     #[derive(Clone, Copy, Eq, PartialEq)]
     #[repr(i32)]
@@ -1884,6 +1885,12 @@ pub mod process {
     pub const EOF: i32 = -1;
     pub const PENDING: i32 = -2;
     pub const IO: i32 = -3;
+}
+
+pub mod rest_configuration {
+    pub const DELEGATE: i32 = 0;
+    pub const CLIENT: i32 = 1;
+    pub const SSE: i32 = 2;
 }
 
 pub mod el_configuration {
@@ -2481,6 +2488,7 @@ mod import_table {
         TextDecoderLine => "text-decoder-line" : [EXTERN_REF, ARRAY_REF] -> [I32, NULLABLE_ARRAY],
         TextDecoderDiscardLine => "text-decoder-discard-line" : [EXTERN_REF] -> [],
         ElDeclaredStatic => "el-declared-static" : [STRUCT_REF, ARRAY_REF, I32] -> [I32],
+        RestConfiguration => "rest-configuration" : [NULLABLE_ARRAY, I32, I32] -> [NULLABLE_ARRAY],
         ElConfiguration => "el-configuration" : [NULLABLE_ARRAY, I32] -> [I32, NULLABLE_ARRAY],
         LoggingConfiguration => "logging-configuration" : [NULLABLE_ARRAY, NULLABLE_ARRAY, I32, ARRAY_REF] -> [NULLABLE_ARRAY],
         FilePathText => "file-path-text" : [ARRAY_REF, NULLABLE_ARRAY, I32] -> [NULLABLE_ARRAY],

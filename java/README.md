@@ -99,6 +99,18 @@ Additional OpenJDK fixes cover
 [look and feel key lookup](https://bugs.openjdk.org/browse/JDK-8390296),
 [vertical navigation in detached views](https://bugs.openjdk.org/browse/JDK-8391985)
 and [literal text in HTML clipboard data](https://bugs.openjdk.org/browse/JDK-8393918).
+Table fixes cover [hit testing above the first row](https://bugs.openjdk.org/browse/JDK-6291631),
+editing after [row deletion](https://bugs.openjdk.org/browse/JDK-6575588),
+[a model refresh](https://bugs.openjdk.org/browse/JDK-4777756) or
+[disabling the table](https://bugs.openjdk.org/browse/JDK-6669521),
+[comparator lookup during column insertion](https://bugs.openjdk.org/browse/JDK-8299722),
+and [filtered selection after row insertion](https://bugs.openjdk.org/browse/JDK-8366188).
+Other fixes restore property change notifications for [component alignment](https://bugs.openjdk.org/browse/JDK-8156844)
+and [tab icons](https://bugs.openjdk.org/browse/JDK-8156778), preserve [text area tab width](https://bugs.openjdk.org/browse/JDK-6482679)
+when a document changes, and reject [invalid spinner list entries](https://bugs.openjdk.org/browse/JDK-6471791).
+The Swing JAR also fixes [row width after table updates](https://bugs.openjdk.org/browse/JDK-6220071),
+[default editor kit installation](https://bugs.openjdk.org/browse/JDK-4406437),
+and [alphabetic HTML list markers](https://bugs.openjdk.org/browse/JDK-6512801).
 The [headless regression tests](../tests/fixtures/OptionalSwingRegressions.java)
 run against the full Swing JAR.
 

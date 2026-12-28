@@ -302,11 +302,12 @@ fn render(
     let incompatible =
         || Failure::number(abi::Error::IllegalConversion, i32::from(spec.conversion));
     if spec.date_time {
-        if kind != LONG {
-            return Err(incompatible());
-        }
         let date = style.dates.as_ref().expect("date specifier in parsed format");
-        let mut text = date.render(bits, spec.conversion);
+        let mut text = match kind {
+            LONG => date.render(bits, spec.conversion),
+            abi::LOCAL_TIME => date.render_time(bits, spec.conversion).ok_or_else(incompatible)?,
+            _ => return Err(incompatible()),
+        };
         if spec.conversion == b'p'
             && let Some(lower) = string_case::change(&text, &style.language, false, &style.casing)
         {

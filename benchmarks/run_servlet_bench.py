@@ -72,7 +72,7 @@ def stop_server(proc):
             proc.wait()
 
 
-def run_http_bench(port, path, concurrency, reqs_per_worker, keep_alive=1):
+def run_http_bench(port, path, concurrency, reqs_per_worker, keep_alive=1, *, trace_client=False):
     cmd = [
         str(HTTP_BENCH),
         "127.0.0.1",
@@ -82,6 +82,8 @@ def run_http_bench(port, path, concurrency, reqs_per_worker, keep_alive=1):
         str(reqs_per_worker),
         str(keep_alive),
     ]
+    if trace_client:
+        cmd.append("--trace-client")
     p = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if p.returncode != 0:
         raise RuntimeError(f"http_bench failed: rc={p.returncode}\nstdout={p.stdout}\nstderr={p.stderr}")
@@ -96,6 +98,10 @@ def run_http_bench(port, path, concurrency, reqs_per_worker, keep_alive=1):
             parsed[k] = int(v)
         else:
             parsed[k] = float(v)
+    if trace_client:
+        parsed["client"] = [tuple(map(int, line.split()[1:])) for line in p.stdout.splitlines()
+                            if line.startswith("CLIENT ")]
+        assert len(parsed["client"]) == parsed["ok"]
     return parsed
 
 

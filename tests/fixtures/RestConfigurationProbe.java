@@ -23,6 +23,16 @@ public class RestConfigurationProbe {
         var defaults = Configuration.builder().build();
         System.out.println(defaults.protocol() + "/" + defaults.host() + defaults.rootPath());
         System.out.println(defaults.sslClientAuthentication());
+        if (args.length != 0) {
+            var ports = Configuration.builder().port(-1);
+            var plain = ports.build();
+            var secure = ports.protocol("https").build();
+            if (defaults.port() != 8080 || plain.baseUri().getPort() != 8080
+                    || secure.port() != 8443 || secure.baseUri().getPort() != 8443
+                    || !Integer.valueOf(8443).equals(secure.property(Configuration.PORT))
+                    || ports.port(0).build().port() != 0 || ports.port(9443).build().port() != 9443)
+                throw new AssertionError("bootstrap port");
+        }
         // The spec requires the default SSLContext. Jersey returns null here.
         if (args.length != 0 && defaults.sslContext() != javax.net.ssl.SSLContext.getDefault())
             throw new AssertionError("wrong default TLS context");

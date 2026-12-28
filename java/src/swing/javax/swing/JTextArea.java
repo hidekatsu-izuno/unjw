@@ -260,6 +260,16 @@ public class JTextArea extends JTextComponent {
         return new PlainDocument();
     }
 
+    @Override
+    public void setDocument(Document doc) {
+        // read() installs a fresh document. Apply an explicit component
+        // setting before the view and document listeners see the new model.
+        if (doc != null && explicitTabSize != null) {
+            doc.putProperty(PlainDocument.tabSizeAttribute, explicitTabSize);
+        }
+        super.setDocument(doc);
+    }
+
     /**
      * Sets the number of characters to expand tabs to.
      * This will be multiplied by the maximum advance for
@@ -275,7 +285,8 @@ public class JTextArea extends JTextComponent {
         Document doc = getDocument();
         if (doc != null) {
             int old = getTabSize();
-            doc.putProperty(PlainDocument.tabSizeAttribute, Integer.valueOf(size));
+            explicitTabSize = size;
+            doc.putProperty(PlainDocument.tabSizeAttribute, explicitTabSize);
             firePropertyChange("tabSize", old, size);
         }
     }
@@ -818,6 +829,7 @@ public class JTextArea extends JTextComponent {
 
     // --- variables -------------------------------------------------
 
+    private Integer explicitTabSize;
     private int rows;
     private int columns;
     private int columnWidth;

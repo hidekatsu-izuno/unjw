@@ -110,6 +110,10 @@ impl Method {
         (SynchronizedNavigableMap, "ceilingEntry", ENTRY_QUERY) => Self::Delegate(Builtin::Collections(NavigableMap), "ceilingEntry", ENTRY_QUERY, true),
         (SynchronizedNavigableMap, "floorKey", GET) => Self::Delegate(Builtin::Collections(NavigableMap), "floorKey", GET, true),
         (SynchronizedNavigableMap, "floorEntry", ENTRY_QUERY) => Self::Delegate(Builtin::Collections(NavigableMap), "floorEntry", ENTRY_QUERY, true),
+        (SynchronizedSortedMap, "firstEntry", ENTRY) => Self::Delegate(Builtin::Collections(SequencedMap), "firstEntry", ENTRY, true),
+        (SynchronizedSortedMap, "lastEntry", ENTRY) => Self::Delegate(Builtin::Collections(SequencedMap), "lastEntry", ENTRY, true),
+        (SynchronizedSortedMap, "pollFirstEntry", ENTRY) => Self::Delegate(Builtin::Collections(SequencedMap), "pollFirstEntry", ENTRY, true),
+        (SynchronizedSortedMap, "pollLastEntry", ENTRY) => Self::Delegate(Builtin::Collections(SequencedMap), "pollLastEntry", ENTRY, true),
         (SynchronizedNavigableMap, "firstEntry", ENTRY) => Self::Delegate(Builtin::Collections(NavigableMap), "firstEntry", ENTRY, true),
         (SynchronizedNavigableMap, "pollFirstEntry", ENTRY) => Self::Delegate(Builtin::Collections(NavigableMap), "pollFirstEntry", ENTRY, true),
         (SynchronizedNavigableMap, "lastEntry", ENTRY) => Self::Delegate(Builtin::Collections(NavigableMap), "lastEntry", ENTRY, true),
@@ -199,6 +203,7 @@ impl Method {
     pub(super) fn since(self) -> u16 {
         match self {
             Self::Delegate(_, _, GENERATED_ARRAY, _) => 11,
+            Self::Delegate(Builtin::Collections(SequencedMap), _, _, _) => 21,
             // Java 21 inherits the default List implementations.
             Self::Reversed
             | Self::Delegate(

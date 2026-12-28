@@ -67,6 +67,7 @@ def measure(pid, port, path, clients, names):
 def concurrency(rows):
     """Elapsed overlap from request setup to reply handoff, including preemption."""
     drivers = defaultdict(list)
+    executing = defaultdict(list)
     events = defaultdict(int)
     local_starts, local_ends = [], []
     queued = []
@@ -74,6 +75,7 @@ def concurrency(rows):
         queue, setup, guest, finish, _, _, _, local, driver, start = row[:10]
         end = start + setup + guest + finish
         if local:
+            executing[row[15]].append(end - start)
             local_starts.append(start)
             local_ends.append(end)
         else:
@@ -109,25 +111,92 @@ def concurrency(rows):
             local_fraction=sum(end - start for local, _, start, end in group if local) / duration,
             last_finish_us=(max(r[3] for r in group) - min(events)) / 1000,
         )
-    return dict(drivers=by_driver, elapsed_ns=duration, owner_at_depth=owner_at_depth,
+    workers = {tid: dict(requests=len(intervals), fraction=sum(intervals) / duration)
+               for tid, intervals in executing.items()}
+    assert sum(v["requests"] for v in workers.values()) == len(local_starts)
+    return dict(drivers=by_driver, executing_drivers=workers, elapsed_ns=duration, owner_at_depth=owner_at_depth,
                 concurrency_fraction={n: ns / duration for n, ns in elapsed.items() if ns})
+
+
+def slow_replies(rows):
+    """Break down the slowest 1% from admission to buffered reply receipt."""
+    # Columns 11 and 12 come from the same request as the dispatch trace.
+    # finish can overlap receipt, so use dispatch-to-send instead of finish.
+    assert all(len(r) == 16 and min(r[11:]) >= 0 for r in rows)
+    slow = sorted(rows, key=lambda r: r[0] + r[11] + r[12])[-max(1, len(rows) // 100):]
+    def mean_us(values):
+        return statistics.mean(values) / 1000
+    return dict(count=len(slow), owner=sum(not r[7] for r in slow),
+                claimed=sum(r[10] >= 0 for r in slow),
+                queue_us=mean_us(r[0] for r in slow),
+                execution_us=mean_us(r[11] for r in slow),
+                delivery_us=mean_us(r[12] for r in slow),
+                total_us=mean_us(r[0] + r[11] + r[12] for r in slow))
+
+
+def slow_roundtrips(rows, client):
+    """Follow the slowest client requests through both processes on loopback."""
+    # Each worker uses a single TCP connection and waits for the entire
+    # response before sending another request. Match by port and time,
+    # independent of the order in which handlers returned to the server.
+    ordered = sorted(rows, key=lambda r: (r[13], r[14]))
+    trips = []
+    for r, (port, start, end) in zip(ordered, sorted(client), strict=True):
+        assert port == r[13] and port > 0
+        before = r[14] - start
+        after = end - (r[14] + r[0] + r[11] + r[12])
+        assert before >= 0 and after >= 0, (port, before, after)
+        trips.append((end - start, before, r[0], r[11], r[12], after, r[7]))
+    slow = sorted(trips, key=lambda t: t[0])[-max(1, len(trips) // 100):]
+    keys = ("total_us", "before_us", "queue_us", "execution_us", "delivery_us", "after_us")
+    return dict(count=len(slow), owner=sum(not row[-1] for row in slow),
+                **{k: statistics.mean(row[i] for row in slow) / 1000
+                   for i, k in enumerate(keys)})
+
+
+def single_connection(rows, client, unjw):
+    """Compare the same client-observed tail across Servlet implementations."""
+    # No pipelining or reconnects. Even if the runtime reuses a task, the
+    # next Servlet entry cannot precede the next request on this socket.
+    def entry(row):
+        return row[14] + row[0] + row[1] if unjw else row[7]
+
+    trips = []
+    for r, (_, start, end) in zip(sorted(rows, key=entry), sorted(client), strict=True):
+        enter = entry(r)
+        assert start <= enter <= end, (start, enter, end)
+        # A response may reach the client before the handler returns.
+        leave = min(enter + r[2], end)
+        trips.append((end - start, enter - start, leave - enter, end - leave,
+                      r[5], enter + r[2] > end))
+    trips.sort()
+    keys = ("total_us", "before_guest_us", "guest_us", "after_guest_us", "guest_cpu_us")
+    def summarize(group):
+        return dict(count=len(group), overlap=sum(t[-1] for t in group),
+                    **{key: statistics.mean(t[i] for t in group) / 1000
+                       for i, key in enumerate(keys)})
+    return dict(all=summarize(trips), slow=summarize(trips[-len(trips) // 100:]))
 
 
 def trace(log, proc, port, name, runs):
     # Both processes buffer samples and dump them on graceful shutdown.
     # Drain all prior responses before moving to a different path.
-    for clients in (4, 16):
+    for clients in (4, 16, 1):
         for path in PATHS:
             time.sleep(.15)
-            row = bench.run_http_bench(port, path, clients, 2000 // clients)
+            row = bench.run_http_bench(port, path, clients, 2000 // clients,
+                                       trace_client=clients == 1 or name == "unjw_trace")
             assert row["ok"] == 2000 and not row["err"]
             runs.append(dict(path=path, c=clients))
+            if clients == 1 or name == "unjw_trace":
+                assert row["reconn"] == 0 and len({x[0] for x in row["client"]}) == clients
+                runs[-1]["client"] = row["client"]
     time.sleep(.15)
     bench.stop_server(proc)
     prefix = name.split("_")[0].encode() + b" phases "
     with log.open("rb") as f:
         samples = [list(map(int, line.split()[2:])) for line in f if line.startswith(prefix)]
-    # readiness, 3 body checks + warmups, and the 6 measured groups
+    # readiness, 3 body checks + warmups, and the measured groups
     start = 1 + len(PATHS) * (1 + 12000)
     assert len(samples) == start + len(runs) * 2000, (len(samples), proc.poll())
     keys = ("queue", "setup", "guest", "finish", "setup_cpu", "guest_cpu", "finish_cpu")
@@ -151,11 +220,22 @@ def trace(log, proc, port, name, runs):
             print("reply", run["c"], run["path"], run["overlap"], run["reply"], flush=True)
         rows = samples[start:start + 2000]
         start += 2000
+        if run["c"] == 1:
+            run["single"] = single_connection(rows, run["client"], name == "unjw_trace")
+            if name == "tomcat_trace":
+                del run["client"]
+            print("single", name, run["path"], run["single"], flush=True)
         if name == "unjw_trace":
-            assert all(len(row) == 11 and row[7] in (0, 1) for row in rows)
+            assert all(row[7] in (0, 1) for row in rows)
+            run["slow_replies"] = slow_replies(rows)
+            run["slow_roundtrips"] = slow_roundtrips(rows, run.pop("client"))
+            print("slow_roundtrips", run["c"], run["path"], run["slow_roundtrips"], flush=True)
+            assert sorted(row[12] for row in rows) == sorted(r[2] for r in reply_rows)
+            print("slow_replies", run["c"], run["path"], run["slow_replies"], flush=True)
             claims = [row for row in rows if row[10] >= 0]
             assert all(row[7] and row[10] <= row[0] for row in claims)
             run["claimed"] = len(claims)
+            run["transferred"] = sum(r[7] and r[8] != r[15] and r[10] < 0 for r in rows)
             if claims:
                 run["claim_wait_us"] = {
                     "before": statistics.mean(row[0] - row[10] for row in claims) / 1000,
@@ -210,7 +290,7 @@ def run(command, unused_port):
     cp = f"{work / 'server'}:{bench.TOMCAT_JAR}:{bench.ANNOTATIONS_JAR}"
     expected = {}
     report = bench.RESULTS / args.result_name
-    results = json.loads(report.read_text()) if args.trace_only else {}
+    results = json.loads(report.read_text()) if args.trace_only and report.exists() else {}
     allowed = sorted(os.sched_getaffinity(0))
     assert len(allowed) == 4, allowed
     for mode in (("trace",) if args.trace_only else ("normal", "three", "trace")):

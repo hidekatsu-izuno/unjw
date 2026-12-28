@@ -10,7 +10,8 @@ pub(in crate::wasm::bytecode) mod straight;
 mod pipeline;
 const GROUP_MAP: &str = "()Ljava/util/Map;";
 pub(super) const ITERATOR_FIELDS: &[ValType] = pipeline::FIELDS;
-pub(super) const SNAPSHOT_FIELDS: &[ValType] = &[PAYLOAD, PAYLOAD, EXTERN];
+pub(super) const SNAPSHOT_FIELDS: &[ValType] = &[PAYLOAD, PAYLOAD, EXTERN, ValType::I32];
+pub(in crate::wasm::bytecode) const SNAPSHOT_BASE: u32 = 3;
 pub(super) const MATCHER_FIELDS: &[ValType] =
     &[PAYLOAD, PAYLOAD, EXTERN, ValType::I32, PAYLOAD, ValType::I32];
 const VERSION: u32 = 3;
@@ -947,7 +948,20 @@ fn offsets<R: Read + Seek>(
             W::End,
         ]);
     } else {
-        code.push(W::LocalGet(if result == 0 { start } else { end }));
+        let offset = if result == 0 { start } else { end };
+        code.push(W::LocalGet(offset));
+        if !is_matcher {
+            // Only public indices are absolute. group() slices the retained
+            // input window, and unmatched captures keep their -1 sentinel.
+            code.extend([
+                W::LocalGet(offset),
+                W::I32Const(0),
+                W::I32GeS,
+                W::If(BlockType::Result(ValType::I32)),
+            ]);
+            read(class, 0, SNAPSHOT_BASE, code);
+            code.extend([W::Else, W::I32Const(0), W::End, W::I32Add]);
+        }
     }
     Ok(locals)
 }
@@ -1157,6 +1171,7 @@ fn snapshot<R: Read + Seek>(
     state(class, code);
     code.extend([
         W::Call(linker.import(Import::RegexSnapshot)),
+        W::I32Const(0),
         W::StructNew(snapshot),
     ]);
     Ok([PAYLOAD].into_iter().chain(sequence_locals()).collect())

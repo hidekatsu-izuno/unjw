@@ -11,6 +11,7 @@ mod generic;
 mod links;
 mod multivalued;
 pub(super) mod outbound;
+mod part;
 mod response;
 mod shutdown;
 mod uri;
@@ -96,6 +97,7 @@ static API: LazyLock<Vec<Interface>> = LazyLock::new(|| {
         });
     }
     delegate::register(&mut api);
+    client::provider::register(&mut api);
     response::register(&mut api);
     uri::register(&mut api);
     links::register(&mut api);
@@ -131,6 +133,7 @@ impl Class {
             .or_else(|| links::parent(owner))
             .or_else(|| uri::parent(owner))
             .unwrap_or_else(|| match owner {
+                client::provider::FACTORY => builtin("jakarta/ws/rs/client/ClientBuilder"),
                 multivalued::HASH => builtin(multivalued::BASE),
                 _ => Builtin::Object,
             })
@@ -138,6 +141,7 @@ impl Class {
     pub(super) fn fields(self) -> &'static [ValType] {
         let owner = self.name();
         exceptions::fields(owner)
+            .or_else(|| client::provider::layout(owner))
             .or_else(|| response::fields(owner))
             .or_else(|| cookie::fields(owner))
             .or_else(|| links::fields(owner))
@@ -147,6 +151,7 @@ impl Class {
                 multivalued::BASE | multivalued::FORM => &[PAYLOAD],
                 shutdown::HOOK => &[PAYLOAD; 2],
                 configuration::VALUE | configuration::BUILDER => &[PAYLOAD],
+                part::VALUE | part::BUILDER => &[PAYLOAD; 5],
                 cache_control::OWNER => cache_control::FIELDS,
                 _ => client::layout(owner),
             })
@@ -198,6 +203,10 @@ impl Method {
         let locals = if m.access & ABSTRACT != 0 {
             code.push(W::Unreachable);
             vec![]
+        } else if client::provider::layout(owner).is_some() {
+            client::provider::emit(owner, m.name, m.descriptor, id, l, &mut code)?
+        } else if matches!(owner, part::VALUE | part::BUILDER) {
+            part::emit(owner, m.name, m.descriptor, id, l, &mut code)?
         } else if owner == client::variants::IMPL {
             client::variants::emit(m.name, id, l, &mut code)?
         } else if matches!(owner, configuration::VALUE | configuration::BUILDER) {

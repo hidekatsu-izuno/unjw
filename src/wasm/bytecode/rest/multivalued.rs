@@ -29,6 +29,29 @@ fn call<R: Read + Seek>(
     Ok(Call(virtual_call(builtin(owner), name, desc, l)?))
 }
 
+pub(super) fn header_map<R: Read + Seek>(
+    id: u32,
+    local: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    let (map, init) = constructor(
+        id,
+        builtin("java/util/TreeMap"),
+        "(Ljava/util/Comparator;)V",
+        l,
+    )?;
+    let order = l.object_constant(Builtin::String, "CASE_INSENSITIVE_ORDER");
+    c.extend([
+        StructNewDefault(map),
+        LocalTee(local),
+        Call(l.initialize(order.owner)),
+        GlobalGet(order.index),
+        Call(init),
+    ]);
+    Ok(())
+}
+
 fn store(id: u32) -> W<'static> {
     StructSet {
         struct_type_index: id,

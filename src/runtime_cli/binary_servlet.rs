@@ -923,6 +923,8 @@ impl Deployment {
 }
 
 struct Exchange {
+    #[cfg(target_os = "linux")]
+    reply_sample: Option<&'static timing::Reply>,
     request_beans: request_beans::State,
     token: i64,
     original_servlet: i32,
@@ -1046,6 +1048,8 @@ impl Exchange {
             let _ = authority.set(Some(value.clone()));
         }
         Self {
+            #[cfg(target_os = "linux")]
+            reply_sample: timing::reply_slot(&request.extensions),
             request_beans: Default::default(),
             token,
             original_servlet,

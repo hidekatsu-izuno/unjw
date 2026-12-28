@@ -197,6 +197,7 @@ impl Machine {
         captures.reset(program.groups);
         let mut winner: Option<(i32, i32, Row)> = None;
         let mut trailing = EndState::default();
+        let mut first_partial = i32::MAX;
         let mut spawn = true;
         let to = context.bounds.to;
         loop {
@@ -241,6 +242,9 @@ impl Machine {
                         Inst::Test(id, out) => {
                             let Some(end) = context.rune(&self.atoms[id], at, &[], &mut pending)
                             else {
+                                if pending.hit {
+                                    first_partial = first_partial.min(t.start);
+                                }
                                 break;
                             };
                             t.pc = out;
@@ -292,6 +296,7 @@ impl Machine {
                 ends.merge(&trailing);
                 ends.hit |= search && winner.is_none();
                 let (start, end, row) = winner?;
+                ends.earlier_hit = first_partial < start;
                 let mut output = previous_groups.map(std::mem::take).unwrap_or_default();
                 output.clear();
                 output.reserve(2 * (program.groups + 1));
