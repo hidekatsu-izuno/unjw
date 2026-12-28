@@ -1,0 +1,1158 @@
+報告番号	優先度	分類	判定	根拠・確認事項	件名
+JDK-8390884	P2	java.io:serialization	対象外	JDK 28 プレビュー版の ACC_STRICT_INIT が前提。Java 25 までのクラスファイルでは発生しない。	JEP 539:  ObjectOutputStream rejects a strict-field subclass before invoking a Serializable superclass writeObject
+JDK-8400448	P3	java.util:collections	対象外	Lazy Collections の copyOf。Java 25 までの標準 API に該当する遅延コレクションがない。	Set and Map copyOf does not return Serializable if lazy set or map
+JDK-8400062	P3	java.lang.foreign	対象外	実機の AArch64・PPC64LE の呼び出し規約。unjw のゲスト ABI には該当の HFA 分類がない。	Incorrect classification of HFA unions on aarch64 and PPC64LE
+JDK-8399611	P3	vector	対象外	jdk.incubator.vector またはその JIT 最適化。unjw の標準ライブラリの対象外。	[VectorAPI] Mismatch between interpreter and compiler results for DoubleVector selectFrom operation
+JDK-8392623	P3	java.util.concurrent	要精査	並行実行の前提と unjw のスケジューラ・同期処理を照合する。	ForkJoinPool cancellation can leak to other task
+JDK-8392202	P3	java.util.concurrent	対象外	JDK 27 での変更後に生じた停止処理の退行。対象版の実装に当該変更なし。	ForkJoinPool.shutdownNow() can fail to stop the pool after JDK-8385830
+JDK-8392121	P3	java.lang.invoke	対象外	API 契約の明確化。報告は仕様変更を求めている。	Specify null accessMode handling in the VarHandle methods: toMethodHandle(AccessMode), isAccessModeSupported(AccessMode), accessModeType(AccessMode)
+JDK-8389238	P3	java.lang.invoke	対象外	Valhalla のプレビュー機能が前提。対象の Java 8～25 の通常クラスでは発生しない。	Unexpected ClassCastException on CAS with incompatible type
+JDK-8388069	P3	java.lang	対象外	Valhalla のプレビュー機能が前提。対象の Java 8～25 の通常クラスでは発生しない。	java.lang.System.identityHashCode() specification in context of value objects requires reevaluation
+JDK-8386280	P3	java.util.jar	対象外	性能・処理量の改善。報告に機能上の誤りなし。	ZipFile.getEntry is ~2x slower for a missing entry
+JDK-8381878	P3	java.lang	対象外	OpenJDK 固有のネイティブ処理または HotSpot 内部の問題。当該コードは unjw にない。	Misleading macro ALLOC in jspawnhelper.c
+JDK-8380966	P3	java.util	再現せず	concat と flatMap の組み合わせで 2 要素目を要求すると例外にした。OpenJDK 25 は例外、unjw は先頭の 0 を返した。	Stream.concat on flatMapped infinite streams breaks.
+JDK-8379884	P3	java.lang	対象外	報告本文で JDK 11 以降は成功。OpenJDK 25 との共通不具合の条件外。	OutOfMemoryError during massive String concatenation in JDK 8 (passes in JDK 11+)
+JDK-8372262	P3	jdk.nashorn	対象外	Nashorn 固有。unjw は同 JavaScript エンジンを搭載しない。	Difference in behavior when creating/filling Arrays
+JDK-8371413	P3	java.net	対象外	HTTP/3 から HTTP/2 へのフォールバックが前提。対象版に HTTP/3 なし。	HttpClient may end up waiting forever for a HTTP/2 connection to complete if a HTTP/3 connection fails and the target server doesn't support TLS over TCP
+JDK-8371045	P3	java.nio	要精査	並行実行の前提と unjw のスケジューラ・同期処理を照合する。	Socket I/O during class loading in a virtual thread may cause a deadlock
+JDK-8369209	P3	java.util.jar	該当経路なし	unjw の URL ローダーには INDEX.LIST による JarLoader の事前登録がない。	URLClassPath incorrectly skips JAR files listed in INDEX.LIST
+JDK-8362507	P3	java.lang.foreign	対象外	性能・処理量の改善。報告に機能上の誤りなし。	Performance regression after migrating JavaFX from Unsafe to FFM
+JDK-8358506	P3	java.lang.invoke	対象外	invokeExact の戻り値破棄で呼び出し記述子が void になる。型不一致の例外は正しく、診断文の要望。	WrongMethodTypeException thrown when return type is contextually discarded
+JDK-8357272	P3	java.util:collections	対象外	ラッパー全般へのオーバーライド追加提案。個別に再現した同期漏れは JDK-8400819 等で管理。	Add overrides for all default methods to wrapper collections
+JDK-8354511	P3	jdk.nashorn	対象外	Nashorn 固有。unjw は同 JavaScript エンジンを搭載しない。	ForOfLoopTreeImpl asserts that node isForIn not isForOf
+JDK-8351404	P3	java.nio	要精査	並行実行の前提と unjw のスケジューラ・同期処理を照合する。	(aio) Multiple invocations of callback method leads to RuntimeException
+JDK-8346623	P3	java.lang.foreign	対応不要	両環境でサイズ 4、整列 8 のハンドルを作成可能。整列を満たす添字では正当なアクセスが可能。生成時の一律拒否は Java 25 のアクセス時検査の契約を変えるため見送る。	Missing alignment check in MemoryLayout::arrayElementVarHandle
+JDK-8344329	P3	java.rmi	対象外	JDK 内部の実装整理。公開 API の再現不具合なし。	Remove package checking from MarshalInputStream
+JDK-8336656	P3	java.nio	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	(fs) UserDefinedFileAttributeView attribute name semantics under-specified
+JDK-8328894	P3	java.net	未調査		HttpResponse.body() returns null with https target and failed proxy authentication
+JDK-8326588	P3	jdk.nashorn	対象外	Nashorn 固有。unjw は同 JavaScript エンジンを搭載しない。	Setting of nashorn.args has changed (and does not work)
+JDK-8322893	P3	java.net	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	InetAddress:ofLiteral(String) Specification clarification
+JDK-8322546	P3	java.lang	対象外	OpenJDK 固有のネイティブ処理または HotSpot 内部の問題。当該コードは unjw にない。	StackOverflowError when executing Runtime.exec() by JNI after glog initialized
+JDK-8313344	P3	java.lang.foreign	対象外	性能・処理量の改善。報告に機能上の誤りなし。	Simple implementation of the java.awt.image.ColorConvertOp via panama is slow
+JDK-8309361	P3	java.lang	対象外	性能・処理量の改善。報告に機能上の誤りなし。	Regression in SPECjbb2015 application latencies
+JDK-8299801	P3	java.lang	要精査	外部の数値計算ライブラリで版間の収束差。報告に単独の再現例がない。	Numerical computation differences between and JDK17  JDK8
+JDK-8297335	P3	java.util:i18n	未調査		Date and time handling in timezone that supports daylight savings time
+JDK-8292027	P3	java.util.concurrent	未調査		ForkJoinPool and ThreadPoolExecutor do not use Thread::start to start worker threads
+JDK-8288088	P3	java.nio	対象外	Windows ファイルシステムの名前規則・UNC 処理が前提。ゲストは WASI のパスを使用。	(fs) WindowsUserDefinedFileAttributeView fails to handle attrs with control chars
+JDK-8286087	P3	java.net	対象外	禁止されている 101 応答の Transfer-Encoding を許容する互換性要望。	WebSocket builder should ignore transfer-encoding in 101 response
+JDK-8285731	P3	java.rmi	対象外	外部の rmiregistry 起動プログラムのモジュール構成。unjw は同プログラムを起動しない。	rmiregistry launcher should limit resolved modules
+JDK-8281452	P3	java.lang.foreign	対象外	OpenJDK 固有のネイティブ処理または HotSpot 内部の問題。当該コードは unjw にない。	Object deopt code should count panama upcall frames as entry frames
+JDK-8280945	P3	java.net	対象外	性能・処理量の改善。報告に機能上の誤りなし。	First use of HttpClient.Builder.build() is slow
+JDK-8279360	P3	java.net	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	Socket::getInputStream does not specify if/how setSoTimeout impacts bulk operations
+JDK-8277885	P3	java.nio	未調査		High CPU and too many files open after updating to 8u312
+JDK-8272394	P3	java.lang	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	Bad HTML in java man page
+JDK-8267222	P3	java.lang	未調査		SoftReference not cleared on OutOfMemoryError: Requested array size exceeds VM limit
+JDK-8266350	P3	java.lang:class_loading	該当経路なし	署名 JAR 検証中の JVM ネイティブライブラリ読み込みロックの競合。unjw に同じローダーがない。	Deadlock with signed jar and loadLibrary
+JDK-8265098	P3	java.util.jar	対象外	OpenJDK 固有のネイティブ処理または HotSpot 内部の問題。当該コードは unjw にない。	GC is not aware of native memory when creating GZIPOutputStream
+JDK-8261790	P3	java.nio	該当経路なし	CIFS マウント上の OpenJDK ZIP ファイルシステム固有の権限操作。WASI マウントの権限処理には同じ経路なし。	(zipfs) Files.setPosixFilePermission does not work with CIFS share
+JDK-8258246	P3	java.net	未調査		sun.net.www.ParseUtil.decode throws java.lang.IllegalArgumentException: Error decoding percent encoded characters
+JDK-8252171	P3	java.sql	対象外	性能・処理量の改善。報告に機能上の誤りなし。	Performance is slower with Java 11 than with Java 8 involving database operations
+JDK-8250226	P3	java.lang:reflect	対象外	外側のクラスが存在しない場合の例外仕様の明記を求める報告。	Unspecified exception thrown by Class::getDeclaringClass and Class::getEnclosingClass if the outer class is not present
+JDK-8249069	P3	javax.naming	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	Investigate documenting properties supported by the default JNDI/LDAP provider implementation
+JDK-8246714	P3	java.net	未調査		URLClassLoader/JAR protocol handler poisons the global JarFile cache under concurrent load
+JDK-8246402	P3	java.lang:reflect	対象外	性能・処理量の改善。報告に機能上の誤りなし。	JDK 9 Class.newInstance performance degradation
+JDK-8246281	P3	java.lang.invoke	未調査		Re-examine Lookup::checkUnprivilegedlookupClass
+JDK-8246206	P3	java.lang	対象外	性能・処理量の改善。報告に機能上の誤りなし。	Thread.getStackTrace has performance linear in the number of threads
+JDK-8243376	P3	java.net	該当経路なし	socket_permission.rs はホスト文字列・ワイルドカードで判定。DNS 先頭 IP の保存や逆引きに依存しない。	java.net.SocketPermission.implies(Permission p) spec is mismatching with implementation
+JDK-8239054	P3	java.net	未調査		JarFile created by URLJarFile is not closed properly
+JDK-8238288	P3	java.net	未調査		data race in HttpURLConnection
+JDK-8237875	P3	java.nio	対象外	相対パス META-INF から DirectoryStream を開いたときに相対パスが返るのはディレクトリに対する resolve の仕様どおり。	(zipfs) DirectoryStream entries changed behavior between JDK 11.0.5 and JDK 11.0.6
+JDK-8235171	P3	jdk.nashorn	対象外	Nashorn 固有。unjw は同 JavaScript エンジンを搭載しない。	Adding lots of properties to objects causes properties to be readable
+JDK-8234479	P3	java.io	再現せず	報告の ALL FILES とドライブ名以外にコロンを含むパスは Linux の OpenJDK 25・unjw とも implies が true。	FilePermission for "<<ALL FILES>>" does not imply an invalid path file
+JDK-8222942	P3	-	未調査		Application on JDK11 consume 100% CPU after a few hours of uptime
+JDK-8222641	P3	javax.lang.model	対象外	コンパイラが提供する言語モデルまたはその API 仕様。unjw は javac のモデルを構築しない。	Binary/Qualified name is wrong? Begins with: <any?>$
+JDK-8214219	P3	java.net	対象外	URI のクエリーにエスケープされていない縦棒を使用。%7C が必要。	URISyntaxException: Illegal character in query at index <index_no> is thrown for the specified URL address
+JDK-8213784	P3	java.net	対象外	独自 SocketImpl のための拡張性改善。新機能は対象外。	Creating a custom SocketImpl
+JDK-8211758	P3	java.util.jar	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	JarFile does not make it clear that resources under META-INF cannot be versioned
+JDK-8209861	P3	java.net	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	Spec for URLStreamHandlerProvider should be updated for modules
+JDK-8209157	P3	java.lang	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	Warning in Objects.hash​(Object... values) is too strong
+JDK-8203701	P3	java.net	対象外	設定手段の追加要望。既存動作の不具合ではない。	Add a means to limit the size of the HTTP/2 connection pool
+JDK-8202825	P3	java.rmi	未調査		Using RMI Registry to bind a Remote object and then get "java.rmi.ServerError"
+JDK-8201131	P3	java.io:serialization	未調査		Deserialization fails for cyclic object graphs, superclassing, and HashSet
+JDK-8200447	P3	java.util:i18n	該当経路なし	独自の SecurityManager 設定が前提。unjw の System.getSecurityManager は null 固定。	NPE in ResourceBundle with custom SecurityManager
+JDK-8199920	P3	java.util.jar	対象外	性能・処理量の改善。報告に機能上の誤りなし。	140x slow-down using -Xcheck:jni and java.util.zip.DeflaterOutputStream
+JDK-8196744	P3	java.rmi	対象外	設定手段の追加要望。既存動作の不具合ではない。	It should be possible to specify the port associated with RMI stubs
+JDK-8196673	P3	-	対象外	Windows ファイルシステムの名前規則・UNC 処理が前提。ゲストは WASI のパスを使用。	InvalidPathException thrown when changing to directory with added space
+JDK-8195640	P3	java.util:i18n	該当経路なし	macOS のシステム設定を読み込む OpenJDK ネイティブコード固有。unjw に該当する読み込み処理なし。	assertion failure in Mac i18n code in United States (Computer) region
+JDK-8194747	P3	java.time	再現せず	Q で 3 を解析し QUARTER_OF_YEAR を取得。OpenJDK 25 は例外、unjw は 3。	TemporalField methods must indirect via TemporalAccessor
+JDK-8187870	P3	java.net	対象外	性能・処理量の改善。報告に機能上の誤りなし。	HttpURLConnection very slow with server redirects
+JDK-8186556	P3	java.lang	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	Differences between Cleaner.Cleanable.clean() and automatic cleaning are not documented clearly.
+JDK-8186445	P3	java.util.concurrent	要精査	並行実行の前提と unjw のスケジューラ・同期処理を照合する。	ThreadPoolExecutor fails to run task successfully submitted before shutdown
+JDK-8183169	P3	java.lang	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	misplaced DOCTYPE and legal header in java/lang/doc-files/threadPrimitiveDeprecation.html
+JDK-8182980	P3	java.util:i18n	未調査		The first year skipped when using UTC time for "jdk.calendar.supplemental.era" system property
+JDK-8180592	P3	java.lang	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	Clarify the read-once behaviour of System.getenv
+JDK-8178062	P3	java.util:collections	要精査	並行実行の前提と unjw のスケジューラ・同期処理を照合する。	Vector.iterator acquires the lock, but Vector.spliterator does not
+JDK-8174983	P3	java.lang.invoke	対象外	API 契約の明確化。報告は仕様変更を求めている。	LambdaMetafactory: standardize supported type conversions
+JDK-8173368	P3	-	対象外	JDK 内部の実装整理。公開 API の再現不具合なし。	Convert jdk.internal.misc.VM.latestUserDefinedLoader to use StackWalker
+JDK-8172689	P3	java.util.concurrent	対象外	API 契約の明確化。報告は仕様変更を求めている。	Clarify semantics of Spliterator.IMMUTABLE and Spliterator.CONCURRENT
+JDK-8171816	P3	java.util.concurrent	対象外	任意の Delayed 同士の厳密な時刻比較を可能にする API 設計の要望。	Design troubles with Delayed and ScheduledThreadPoolExecutor
+JDK-8169425	P3	java.lang	未調査		Values computed by a ClassValue should not strongly reference the ClassValue
+JDK-8166541	P3	java.net	未調査		HTTPS requests with invalid proxy information do not use keep-alive
+JDK-8162501	P3	java.lang:reflect	検証中	OpenJDK 25 と変更前の unjw の両方で再現。修正後の回帰試験待ち。	getAnnotatedReceiverType of a local class constructor returns null
+JDK-8162500	P3	java.lang:reflect	再現せず	静的メソッド中のローカルクラスの内側クラス。OpenJDK 25 は受信側注釈 0 件、unjw は 1 件。	Receiver annotations of inner classes of local classes in static context not found at runtime
+JDK-8161903	P3	java.util.jar	未調査		Thread safety problem with java.util.zip.Deflator's input array
+JDK-8161600	P3	java.util.concurrent	要精査	並行実行の前提と unjw のスケジューラ・同期処理を照合する。	Garbage retention when source CompletableFutures are never completed
+JDK-8160442	P3	java.lang.invoke	対象外	API 契約の明確化。報告は仕様変更を求めている。	VarHandle acquire/release access modes should not be specified in terms of reorderings
+JDK-8156484	P3	java.util.jar	対象外	OpenJDK 固有のネイティブ処理または HotSpot 内部の問題。当該コードは unjw にない。	ZipFile retains too much native memory from caching Inflaters
+JDK-8151981	P3	java.lang.invoke	対象外	性能・処理量の改善。報告に機能上の誤りなし。	Huge slowdown in MethodHandleNatives.setCallSiteTargetNormal
+JDK-8144003	P3	java.net	未調査		(ch) java.net.SocketException: Exec format error failed with java.net.SocketException: Exec format error
+JDK-8140741	P3	java.util:collections	未調査		Incompatible behaviour of HashMaps with Comparable keys
+JDK-8138970	P3	java.util.jar	対象外	OpenJDK 固有のネイティブ処理または HotSpot 内部の問題。当該コードは unjw にない。	 nsk/sysdict/vm/stress/jck9/sysdictj* hit "assert(ILocked()) failed: invariant"
+JDK-8079633	P3	java.nio.charsets	未調査		sun.net.www.ParseUtil emits encoded srings it is not itself able to decode
+JDK-8071458	P3	java.net	未調査		URI handling of IPv6 scopes needs to be re-examined.
+JDK-8069014	P3	java.util:collections	対象外	API 契約の明確化。報告は仕様変更を求めている。	clarify Spliterator.IMMUTABLE and Arrays.asList specifications
+JDK-8059444	P3	java.net	該当経路なし	NTLM プロキシ認証の再利用・メッセージ生成が必要。unjw にこの認証実装なし。	HTTP Tunnel Connections to NTLM proxy reauthenticating instead of keep-alive
+JDK-8047390	P3	java.net	未調査		java.net.ProtocolException exception throws and the default Authenticator is never invoked
+JDK-8039930	P3	java.net	該当経路なし	OS 上の vni インターフェース列挙が前提。ゲストからホストのインターフェースを列挙しない。	java.net.NetworkInterface.getNetworkInterfaces() is not returning vni interfaces
+JDK-8039163	P3	java.lang:reflect	検証中	OpenJDK 25 と変更前の unjw の両方で再現。修正後の回帰試験待ち。	Bad TypeVariable.equals() method implementation in TypeVariableImpl
+JDK-8033773	P3	java.net	該当経路なし	NTLM プロキシ認証の再利用・メッセージ生成が必要。unjw にこの認証実装なし。	NTLM HTTP authentication sends incorrect NTLMSSP_AUTH data
+JDK-8032900	P3	java.util:collections	対象外	API 契約の明確化。報告は仕様変更を求めている。	Specification problem with java.util.List.size()
+JDK-8029019	P3	java.lang:reflect	対象外	性能・処理量の改善。報告に機能上の誤りなし。	(ann) Optimize annotation handling in core reflection
+JDK-8027021	P3	java.net	未調査		getHeaderFields on HTTPUrlConnection is not parsing with java fx webview
+JDK-8026426	P3	java.net	該当経路なし	socket_permission.rs はホスト文字列・ワイルドカードで判定。DNS 先頭 IP の保存や逆引きに依存しない。	Reverse cname lookup results in access denied ( " java.net.SocketPermission "
+JDK-8025924	P3	java.lang:reflect	対象外	getAnnotations の列挙順は契約で固定されていない。	(reflect) unpredictable order of result of getAnnotations
+JDK-8025071	P3	java.rmi	該当経路なし	OpenJDK の TCP エンドポイントの静的キャッシュに起因。unjw のローカル RMI エクスポートに同キャッシュなし。	static variable TCPEndpoint.localEndpoints is leaking memory (classes, perm-gen)
+JDK-8023648	P3	java.net	該当経路なし	macOS のシステム設定を読み込む OpenJDK ネイティブコード固有。unjw に該当する読み込み処理なし。	System property  " http.nonProxyHosts "  ignores IP address wildcards
+JDK-8019204	P3	java.util	対象外	Scanner.skip は現在位置から区切り文字を無視して照合する。next と違い先行空白を自動消費しない。	(scanner) java.util.scanner: method skip is treating newlines differently then method next
+JDK-8009551	P3	java.net	該当経路なし	permission/socket.rs で構築時にアクションとハッシュを確定し、getActions で遅延更新しない。	SocketPermission not effectively immutable after construction
+JDK-7168102	P3	java.lang	該当経路なし	ホストの UID・passwd・実作業ディレクトリに依存。ゲストのシステムプロパティ決定には該当処理なし。	user.home property returns wrong dir when the user has the same uid with another user
+JDK-7092337	P3	java.rmi	未調査		Overzealous replacing of exported objects with stubs by MarshalOutputStream
+JDK-7061568	P3	java.lang	該当経路なし	ホストの UID・passwd・実作業ディレクトリに依存。ゲストのシステムプロパティ決定には該当処理なし。	${user.dir} follows symlinks in PWD
+JDK-7056546	P3	java.nio	要精査	並行実行の前提と unjw のスケジューラ・同期処理を照合する。	(aio) AsynchronousCloseException not notified to completion handler when channel group shutdown
+JDK-7018936	P3	java.net	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	Meaning of DatagramSocketImpl.peek,peekData methods is not clear
+JDK-7018931	P3	java.net	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	CookiePolicy spec wording is vague
+JDK-7017978	P3	java.net	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	URLConnection methods does not specify behavior for null value of parameters
+JDK-7017968	P3	java.net	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	Non clear asserion for URLStreamHandler.getHostAddress() method
+JDK-7013871	P3	java.net	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	java.net.ContentHandler spec is vague
+JDK-7012041	P3	java.net	対象外	file:test/... は不透明 URI。相対参照を解決しないのは URI.resolve の規定どおり。	java.net.URI can not resolve relative path
+JDK-6999976	P3	java.net	未調査		Extra network packets being generated for small files
+JDK-6952230	P3	java.lang:class_loading	対象外	OpenJDK 固有のネイティブ処理または HotSpot 内部の問題。当該コードは unjw にない。	(cl) Callers of getUTF in ClassLoader.c incorrectly throws OutOfMemoryError
+JDK-6952075	P3	java.net	該当経路なし	socket_permission.rs はホスト文字列・ワイルドカードで判定。DNS 先頭 IP の保存や逆引きに依存しない。	SocketPermission implies() ignores subsequent possible ip's in comparison
+JDK-6882586	P3	java.net	対象外	性能・処理量の改善。報告に機能上の誤りなし。	Save URI conversions in HttpURLConnection implementation
+JDK-6882582	P3	java.util.regex	該当経路なし	量指定子の反復ごとに Java の再帰フレームが増える問題。unjw の regex/engine.rs は明示的な状態と反復ループで処理。	StackOverflowError in java.util.regex.Pattern
+JDK-6834660	P3	java.net	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	Need more clarification about DatagramSocket.setBroadcast/getBroadcast methods
+JDK-6831518	P3	java.net	未調査		socket.connect() throws ConnectException instead of NoRouteToHostException
+JDK-6807451	P3	java.net	未調査		JarURLConnection with setUseCaches(true) causes "Private Byte" memory leak.
+JDK-6778476	P3	java.nio	要精査	並行実行の前提と unjw のスケジューラ・同期処理を照合する。	(se) Selector.select() may hang while key SelectionKey is interested in OP_CONNECT
+JDK-6771287	P3	java.lang	未調査		JVM sometimes exits before all non-daemon threads quit
+JDK-6653383	P3	java.net	未調査		JRE must does not choose strongest authentication available (RFC 2617)
+JDK-6647998	P3	javax.annotation.processing	対象外	javac のアノテーション処理。unjw のアーカイブ変換はプロセッサを実行しない。	NPE from Filer.getResource when sourcepath is not explicitly set
+JDK-6647996	P3	javax.annotation.processing	対象外	javac のアノテーション処理。unjw のアーカイブ変換はプロセッサを実行しない。	Filer.createResource ignores relative directory without explicit -d option
+JDK-6646229	P3	java.net	対象外	CookieManager.get の内部引数の使い方。null 拒否は公開契約に合致。	CookieManager.get() checks requestHeaders for null but never uses it
+JDK-6592623	P3	java.net	再現せず	localhost と 127.0.0.1 の accept は OpenJDK 25 で等価なのにハッシュが違う。unjw はホストを区別し等価ではない。	General contract for hashCode() method is broken in java.net.SocketPermission
+JDK-6592285	P3	java.net	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	DNS resolution is not required explicitly for SocketPermission.implies/equals methods
+JDK-6587184	P3	java.rmi	対象外	下線を含むホスト名の許容要望。URI のサーバー形式のホスト名には適合しない。	Underline Problem in java.net.URI  VM 1.6.0_01
+JDK-6585937	P3	java.net	対象外	Windows ファイルシステムの名前規則・UNC 処理が前提。ゲストは WASI のパスを使用。	URL.getFile() returns different results for UNC pathnames
+JDK-6581238	P3	java.net	対象外	HTTP URL に Windows のバックスラッシュをパス区切りとして使用。URL のパス区切りはスラッシュ。	URL constructor incorrectly parsing the filename
+JDK-6546971	P3	java.net	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	Need to document the interchangeability of RFC 2373 and RFC 2732 addresses in java.net APIs
+JDK-6533835	P3	java.net	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	Non-clear specification of methods from DatagramSocket class
+JDK-6533031	P3	java.net	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	Non-clear semantics of "localhost" for SocketPermission
+JDK-6500211	P3	java.util	該当経路なし	独自の SecurityManager 設定が前提。unjw の System.getSecurityManager は null 固定。	(prefs) Preferences Security Permission Implementation Seems Flawed
+JDK-6422536	P3	java.lang	未調査		(ann) {Constructor,Field,Method}.getAnnotation() cache conflicts with RedefineClasses()
+JDK-6180060	P3	java.util	該当経路なし	OpenJDK FileSystemPreferences の定期的なロック処理に依存。unjw に同じタイマー処理なし。	(prefs) Preferences class generates locking errors every 30 seconds
+JDK-5043991	P3	java.lang	対象外	仕様・説明文の修正。実装変更を要する再現条件なし。	(spec) java.compiler related inconsistency between implementation and docs
+JDK-4290274	P3	java.util	未調査		(timer) java.util.Timer.scheduleAtFixedRate() fails if the system time is changed
+JDK-8401041	P4	java.util.stream	対象外	例外・用語・引数名等の API 文書の改善。実装上の誤動作の報告ではない。	IntStream/LongStream/DoubleStream iterate method has confusingly named `hasNext` parameter
+JDK-8401033	P4	java.util:collections	未調査		HashMap becomes corrupted if compareTo throws an exception
+JDK-8400912	P4	java.lang.classfile	未調査		ClassTransform.andThen skips rechecking a shared method predicate
+JDK-8400625	P4	java.util.stream	再現せず	並列 gather で上流 finisher の 42 が OpenJDK 25 では消失、unjw は直列・並列とも [42]。	Gatherer.andThen may lose elements emitted by a finisher during parallel evaluation
+JDK-8400079	P4	java.util:collections	未調査		Functional dispatch fails if computing function implements two interface types
+JDK-8400072	P4	javax.naming	未調査		LDAP connection pool leaks pooled connections on timeout
+JDK-8400070	P4	java.util	未調査		Lazy Map should not cache its hashCode
+JDK-8400050	P4	java.lang	未調査		Math.scalb performance regression on platforms without fast support for sub-normal multiplication
+JDK-8399674	P4	vector	対象外	jdk.incubator.vector またはその JIT 最適化。unjw の標準ライブラリの対象外。	[VectorAPI] Byte vector with 256 lanes cannot be initialized with 2048-bit SVE
+JDK-8399629	P4	java.lang	未調査		Thread::getState returns WAITING for unmounted virtual thread waiting for class initialization
+JDK-8399309	P4	java.lang	未調査		Process.getInputStream() no longer returns properly encoded non-ASCII characters
+JDK-8398752	P4	java.nio	未調査		(zipfs) Review ZipFileSystem::close processing
+JDK-8398686	P4	java.time	対象外	例外・用語・引数名等の API 文書の改善。実装上の誤動作の報告ではない。	Missing `@throws DateTimeException` for ZonedDateTime#ofInstant
+JDK-8398685	P4	java.lang.invoke	未調査		MethodHandles.Lookup.findSpecial fails for an inherited abstract method with "no such method", instead of returning a handle that throws AbstractMethodError when invoked.
+JDK-8398543	P4	java.net	未調査		HttpClient mishandles PUSH_PROMISE frames with empty authority
+JDK-8398487	P4	java.net	未調査		HTTP/2 client uses FLOW_CONTROL_ERROR instead of PROTOCOL_ERROR for zero-increment stream-level WINDOW_UPDATE
+JDK-8398447	P4	java.lang.invoke	未調査		MethodHandles can omit interface receiver checks
+JDK-8397895	P4	java.io	未調査		File.listFiles() and File.exist() / File.isDirectory() / File.isFile() do not work correctly for paths with German Umlauts (e.g. äüö) for file paths on SMB shares
+JDK-8397695	P4	java.net	未調査		WebSocket upgrade loses incoming buffers
+JDK-8397680	P4	java.net	未調査		Http2 WINDOW_UPDATE frame parser mishandles the reserved bit
+JDK-8397449	P4	java.lang:reflect	未調査		Bytecode generation of reflectable lambdas omits bridge methods
+JDK-8397366	P4	java.io	未調査		JDK_Canonicalize() doesn't work for \\?\C:\ style paths DOS device paths
+JDK-8396920	P4	jdk.nashorn	対象外	Nashorn 固有。unjw は同 JavaScript エンジンを搭載しない。	Preserve numeric truthiness for unary plus and minus
+JDK-8396877	P4	java.lang	未調査		Math.pow results are not semi-monotonic
+JDK-8396825	P4	java.lang	未調査		(process) Incorrect error code when POSIX_SPAWN fails
+JDK-8396824	P4	java.lang	未調査		MethodTypeDesc.ofDescriptor fails with ExceptionInInitializerError when it is the first use of java.lang.constant
+JDK-8396409	P4	java.net	未調査		The documented default for jdk.httpclient.connectionWindowSize doesn't match the actual default
+JDK-8396101	P4	java.nio	未調査		(fc) UnixFileDispatcherImpl.isOther0 should return early if fstat fails
+JDK-8396035	P4	java.net	未調査		HttpClient: NullPointerException in Http1Exchange.requestMoreBody when a streaming request body completes during subscribe
+JDK-8395601	P4	java.lang:reflect	未調査		ArithmeticException is a valid outcome from ArithmeticAndConvOpImpls::evaluate
+JDK-8394792	P4	java.util:collections	未調査		removeAll/retainAll on reversed() views of ArrayList and ArrayDeque are quadratic
+JDK-8394747	P4	java.lang	未調査		Math.log10 exceeds 1 ULP accuracy threshold for certain inputs
+JDK-8394638	P4	java.nio	未調査		(fs) FileSystems.newFileSystem(URI) skips providers that throw UOE
+JDK-8394560	P4	-	未調査		Check that Java references only contain erased types
+JDK-8394538	P4	java.util	未調査		Collections.SingletonMap views and Package.getPackageInfo() read a racily initialized field twice
+JDK-8394462	P4	java.util	未調査		HashSet.add() should use map.putIfAbsent() for better performance
+JDK-8393519	P4	java.net	未調査		NTLMAuthSequence potential memory leak
+JDK-8393462	P4	java.nio	未調査		(se) Registering a SocketChannel with multiple Selectors can lose events (win)
+JDK-8393107	P4	java.nio	未調査		UnixDomainSockets.sockaddrToUnixAddressBytes should check NewByteArray
+JDK-8393043	P4	java.util:i18n	未調査		JDK 8 CLDR timezone names fall back to English when no current metazone mapping exists
+JDK-8392730	P4	java.time	該当経路なし	OpenJDK ビルド時の CLDRConverter のホスト依存。unjw はこの変換ツールを使用しない。	CLDRConverter interprets usesMetazone UTC timestamps in the build host default timezone
+JDK-8392573	P4	java.lang:reflect	未調査		Generic results consumed as Object acquire unnecessary casts
+JDK-8391882	P4	java.util.regex	検証中	文字クラス・コメント・量指定子・後読みの比較用に短い入力を用意。	Character class intersection differs between Latin-1 and non-Latin-1 characters
+JDK-8391817	P4	java.lang.invoke	未調査		VarHandle CAS throws NPE for null-expected value on null-restricted field
+JDK-8391732	P4	java.util.regex	検証中	文字クラス・コメント・量指定子・後読みの比較用に短い入力を用意。	Pattern inconsistency with comments mode
+JDK-8391649	P4	javax.naming	未調査		LdapName and Rdn constructor accepts an empty RDN component
+JDK-8391433	P4	java.io	未調査		IO.println(char[]) and System.out.println(char[]) do not display the same result in the console for the same input argument of type char[]
+JDK-8391074	P4	java.lang	未調査		(process) Investigate if we should use exit() instead of _exit()
+JDK-8390781	P4	-	未調査		Specify external monitor objects as objects of identity classes
+JDK-8390087	P4	java.lang:reflect	未調査		Synthetic method name for obtaining code model is not unique
+JDK-8390083	P4	java.lang:reflect	未調査		Generating bytecode for model of capturing lambda fails
+JDK-8388826	P4	-	未調査		[CRaC] image_constraints.cpp left open FILE *f
+JDK-8388597	P4	java.io:serialization	未調査		SerializedObjectCombo doesn't generate value classes
+JDK-8388039	P4	java.lang.invoke	未調査		VarHandle exceptions for arrays should be layout-independent
+JDK-8387687	P4	java.net	未調査		 KeepAliveCache.put() starts timer thread while holding cacheLock, causing convoy under concurrent HTTP load
+JDK-8387305	P4	java.lang:reflect	未調査		accessFlags() method on various java.lang.reflect constructs throws unspecified IllegalArgumentException
+JDK-8387022	P4	java.io	未調査		Re-examine FileInputStream.readNBytes implementation
+JDK-8387008	P4	java.nio	未調査		EPollPort thread cannot process any event anymore
+JDK-8387006	P4	java.nio	未調査		(zipfs) ZipFileSystem can't read from nested zip files using FileChannel when accessMode is readOnly
+JDK-8385960	P4	java.util.jar	未調査		Enhance ZipFile/ZipFS ZIP64 END validation
+JDK-8385671	P4	java.net	未調査		Data race on HttpsClient.session
+JDK-8385635	P4	java.nio	未調査		(fs) WindowsFileSystemProvider.linkAttributes should be re-examined
+JDK-8385580	P4	java.io	未調査		java.io.File method exists() is not clear about whether a file exists
+JDK-8385487	P4	java.io	未調査		Unspecified behaviour of DataInputStream constructor and methods with null source stream
+JDK-8385377	P4	java.util:collections	未調査		Collections "optional operation" wording inherited by classes that implement the operation
+JDK-8384957	P4	java.lang.classfile	該当経路なし	generate/body/switches.rs は空リストで下限 MAX、上限 MIN を渡し、下限 > 上限を配列確保前に拒否する。	ClassFile builder infinite loop with empty tableswitch
+JDK-8384280	P4	java.text	未調査		Change in SimpleDateFormat after 2026b
+JDK-8384220	P4	java.util:i18n	未調査		Historic short DST names from TZDB
+JDK-8383540	P4	java.net	未調査		Http3StreamResponseSubscriber, Http3PushStreamResponseSubscriber, and Http2StreamResponseSubscriber should be static inner classes
+JDK-8383187	P4	java.net	未調査		InetAddress.getLocalHost() may produce malformed UnknownHostException message
+JDK-8381627	P4	java.lang:reflect	未調査		Deprecate magic constants in Member for removal
+JDK-8381567	P4	java.lang	未調査		ProcessHandle.descendants fails with ArrayIndexOutOfBoundException for process 0
+JDK-8381474	P4	java.net	未調査		Verify whether SupportedOptionsCheck can assert the same on all platforms
+JDK-8381377	P4	java.lang:reflect	未調査		Reflection APIs should throw NoSuchMethodError for missing classfile methods
+JDK-8379850	P4	javax.naming	未調査		LDAP Client: Possible race condition leads to hang after close/reopen
+JDK-8379832	P4	java.lang.classfile	再現せず	別プールの Float NaN は unjw で等価、同一プールの Double NaN は再利用し、正負のゼロは区別。OpenJDK 25 は逆。	Fix Float/Double NaN constant pool entry equality and deduplication
+JDK-8379786	P4	java.lang	未調査		Fix integer overflow in String.encodedLengthUTF8 LATIN1 path
+JDK-8378432	P4	java.net	未調査		Check for illegal non CR LF control characters in HTTP server headers
+JDK-8377856	P4	java.util:collections	未調査		Add Map method specification overrides to SequencedMap
+JDK-8377052	P4	-	未調査		Broken links in JEP 508
+JDK-8377049	P4	java.nio	未調査		(zipfs) ZipException in ZipFileSystemProvider.newFileSystem() is swallowed
+JDK-8377017	P4	java.lang:reflect	未調査		IllegalAccessError in GeneratedMethodAccessor during reflection inflation with custom ClassLoader
+JDK-8376864	P4	java.util.concurrent	未調査		UnsupportedOperationException needs to be documented for the LinkedTransferQueue.drainTo function
+JDK-8376087	P4	java.lang.invoke	未調査		MethodHandles apidoc issues
+JDK-8375736	P4	java.lang	未調査		user.name and user.home detection is not functional in some container environments
+JDK-8375632	P4	vector	対象外	jdk.incubator.vector またはその JIT 最適化。unjw の標準ライブラリの対象外。	VectorAPI: inconsistent use of exceptions when out of bounds
+JDK-8374344	P4	java.net	未調査		Clarifying HttpURLConnection.disconnect() Behavior Regarding Resource Management and Connection Pooling
+JDK-8373700	P4	java.lang	未調査		FoldCaseComparator should implement Serializable
+JDK-8373686	P4	java.net	未調査		Coalesce nameservice requests for the same host
+JDK-8373361	P4	java.util	未調査		Use of identity in HashMap and ConcurrentHashmap comparisons
+JDK-8373252	P4	java.lang.invoke	未調査		SegmentFactories.MAX_MALLOC_ALIGN is not aligned with malloc spec according to WG14
+JDK-8373243	P4	java.util	未調査		EnumSet.spliterator() should specify and document its characteristics
+JDK-8372340	P4	java.lang.invoke	未調査		VarHandle weakCompareAndSetPlain is misnamed
+JDK-8372191	P4	java.net	未調査		ReferenceTracker::printThreads only print platform threads
+JDK-8372148	P4	-	未調査		Collections.singletonList is significantly slower than equivalents on ARM64
+JDK-8371652	P4	java.lang	未調査		Double.parseDouble with large strings fails
+JDK-8371576	P4	java.net	未調査		HttpURLConnection Fails to Connect When First DNS-Resolved Address Is Unreachable
+JDK-8371249	P4	java.util.logging	未調査		System.err / System.out closed prematurely
+JDK-8371181	P4	java.net	未調査		Inconsistency when resolving symlinked classpath depending on their origin
+JDK-8370661	P4	java.util:i18n	未調査		Locale API to enforce "valid" level of conformance for BCP47 tags
+JDK-8370573	P4	java.net	未調査		URLClassLoader.findClass does not properly close Resource, leading to potential leak
+JDK-8370367	P4	java.util:i18n	未調査		Clarify BCP47 as an external specification within Locale
+JDK-8370337	P4	java.math	該当経路なし	Vector API の内部アサーションが対象。unjw に同じラムダ検査はない。	[Vector API] Improve isNonCapturingLambda checkers
+JDK-8370216	P4	java.io	未調査		 Fix of new File("").exists() causes undefined behavior in libraries
+JDK-8369677	P4	javax.naming	未調査		Deadlock in com.sun.jndi.ldap.pool.Connections
+JDK-8369029	P4	java.lang	未調査		jdk.lang.Process.allowAmbiguousCommands is not documented
+JDK-8368165	P4	java.nio	未調査		(fs) Path.toRealPath does not perform correctly for symbolic links in a mapped drive (win)
+JDK-8367703	P4	java.text	未調査		Unneeded cast in java.text.DigitList.append
+JDK-8366862	P4	java.lang.foreign	対象外	性能・メモリ消費の改善要望。結果の誤りなし。	MemorySegment related performance regression in lusearch in JDK21
+JDK-8366761	P4	java.nio	未調査		(zipfs) Files.newByteChannel against a ZipFS Path can lead to OutOfMemoryError
+JDK-8366146	P4	java.util.jar	未調査		ZipEntry.setExtra interprets Info-ZIP Extended Timestamp as signed
+JDK-8366043	P4	java.lang	未調査		(LIFE = Legacy Idiom For Equality) causes performance regressions
+JDK-8365649	P4	java.nio	未調査		OverlappingFileLockException not thrown when threads racing to lock overlapping regions of file
+JDK-8365294	P4	java.net	未調査		java.net.InterfaceAddress.hashCode() throws NPE within null address
+JDK-8360541	P4	java.util.concurrent	未調査		AtomicXXXFieldUpdater.newUpdater does not specify IllegalArgumentException when field is a static field
+JDK-8360132	P4	java.net	未調査		Http server returns invalid HTTP response codes
+JDK-8359949	P4	java.net	未調査		JavaRuntimeURLConnection has inconsistent handling for "jrt:/" URLs.
+JDK-8359797	P4	java.util.regex	対象外	JDK 19 以降の標準の単語境界は ASCII が基準。Ö を含む場合は UNICODE_CHARACTER_CLASS が必要。	Pattern matcher works for Java 11 and 17 but not 21.
+JDK-8359500	P4	java.util.concurrent	未調査		ForkJoinPool and ConcurrentHashMap changes ThreadLocalRandom.probe constantly.
+JDK-8358732	P4	java.util:i18n	未調査		Improve lazy computation in InternalLocaleBuilder
+JDK-8358676	P4	vector	対象外	jdk.incubator.vector またはその JIT 最適化。unjw の標準ライブラリの対象外。	AssertionError in CPUFeatures.X64::<clinit> with -XX:MaxVectorSize=32
+JDK-8357737	P4	java.lang:reflect	未調査		Avoid name overhead for Parameter access
+JDK-8356842	P4	java.lang	未調査		StableList throws the wrong exception type
+JDK-8355938	P4	java.util.concurrent	未調査		Preload LockSupport.class in classes that use LockSupport
+JDK-8355036	P4	java.lang	未調査		Java 24: All Virtual Threads Hang
+JDK-8353923	P4	java.nio	未調査		(fs) Further improve performance of URI -> Path conversion (win)
+JDK-8353799	P4	java.lang:reflect	未調査		ACC_MANDATED erases generics from Constructor.getParameters()
+JDK-8353167	P4	java.nio	未調査		(zipfs) Review the name and semantics of zipinfo-time ZipFileSystem property
+JDK-8353154	P4	java.util.concurrent	未調査		ConcurrentHashMap.entrySet().removeIf() would run into infinite loop
+JDK-8352794	P4	java.lang.classfile	要精査	別プールで先行エントリー数を変えた ClassEntry は両環境で等価かつ同じハッシュ。他の種類も確認する。	PoolEntry and BootstrapMethodEntry hashCode inconsistent with equals
+JDK-8352747	P4	vector	対象外	jdk.incubator.vector またはその JIT 最適化。unjw の標準ライブラリの対象外。	Analyse Vector API access to segments in shared arenas
+JDK-8352622	P4	java.lang.invoke	未調査		ClassValueMap cache retains associated value when ClassValue is garbage collected
+JDK-8352583	P4	java.lang:class_loading	未調査		ClassLoader.defineClass(String, ByteBuffer, ProtectionDomain) does not advance buffer position
+JDK-8352501	P4	java.lang.foreign	該当経路なし	32 ビット PowerPC の ABI または libffi フォールバックに依存。unjw はこのネイティブ経路を使用しない。	int8_t and int16_t return values of a method returns garbage on powerpc 32bit BE
+JDK-8351103	P4	java.lang:reflect	未調査		JVMS class signature specification disagrees with implementation
+JDK-8351057	P4	java.net	未調査		SubscriberWrapper.errorCommon should avoid logging a full stack trace if the HTTP/2 connection is closing
+JDK-8350925	P4	java.io:serialization	未調査		Issues with the Lambda-Notation of the form variable::method
+JDK-8350789	P4	java.util.regex	検証中	文字クラス・コメント・量指定子・後読みの比較用に短い入力を用意。	Multiple quantifiers such as “a{2}{3}” are misinterpreted
+JDK-8350526	P4	java.text	未調査		Collator specification needs clarifications
+JDK-8350525	P4	java.lang	未調査		(spec str) String.CASE_INSENSITIVE_ORDER is missing "inconsistent with equals" warning
+JDK-8350451	P4	java.net	未調査		HttpClient should not wait until the request body has been fully sent before reading the response headers
+JDK-8350108	P4	java.lang.invoke	未調査		Redundant class building setup in LambdaMetafactory when CDS lookup succeeds
+JDK-8349716	P4	java.lang:reflect	未調査		IllegalAccessError when Proxy methods return object of a package-private type
+JDK-8349670	P4	java.net	未調査		HttpServer: sending interim responses fails after JDK-7026262
+JDK-8349545	P4	java.lang:class_loading	未調査		ClassLoader.definePackage() throws IllegalArgumentException if package already defined
+JDK-8349500	P4	-	未調査		Accessing byte field using SetIntFIeld in Java_jdk_internal_org_jline_terminal_impl_jna_linux_CLibraryImpl_tcgetattr
+JDK-8349347	P4	java.util.regex	未調査		Very long-running regex with Matcher.find
+JDK-8349208	P4	java.util.logging	対象外	可変引数をバッファ中に変更したときの遅延整形の問題。引数の複製や先行整形は MemoryHandler の契約を変える。	MemoryHandler logging class can cause incorrect information to be logged.
+JDK-8348590	P4	java.io	未調査		Console calls have strange impact on later System.in.read
+JDK-8347306	P4	java.util:collections	未調査		Set::contains of unmodifiable Set shows unclear selectively degraded performance
+JDK-8347259	P4	java.util	未調査		java.util.prefs Preferences behavior of removeNode() different with doc
+JDK-8345751	P4	java.nio	未調査		Path::toRealPath does not behave as expected when using ramdisk utility
+JDK-8345292	P4	java.lang.foreign	対象外	例外・用語・引数名等の API 文書の改善。実装上の誤動作の報告ではない。	Improve javadocs for MemorySegment::getStrings defining word boundary cases
+JDK-8345105	P4	java.net	未調査		HttpRequest.timeout() and HttpClient.connectTimeout() throw different exceptions for address resolution failure
+JDK-8344669	P4	java.util:collections	未調査		Rewrite class docs of SortedSet and SortedMap
+JDK-8342512	P4	java.util:collections	未調査		ArrayDeque loses its invariant on OutOfMemoryError in addFirst() or addLast()
+JDK-8342471	P4	java.util:collections	未調査		New marker interface to define collections supporting null values
+JDK-8341969	P4	java.lang	未調査		java classpath list does not work on bash
+JDK-8340435	P4	java.lang.foreign	該当経路なし	Module.ensureNativeAccess の警告文。unjw の起動オプション解析には同じ提案文なし。	Misleading warning/error message with --enable-native-access and ModuleLayer
+JDK-8340414	P4	java.util:collections	未調査		[8u] Use an internal listOf & setOf when backporting List.of & Set.of
+JDK-8340413	P4	java.lang.module	未調査		java.lang.BootstrapMethodError: java.lang.NullPointerException: Cannot invoke "java.lang.Module.isExported(String)" because "refModule" is null
+JDK-8339740	P4	java.net	未調査		java/net/NetworkInterface/UniqueMacAddressesTest fails  (br0 and eth0 same address)
+JDK-8339663	P4	-	未調査		[CRaC] Overwriting a compressed checkpoint with an uncompressed checkpoint produces a non-bootable image
+JDK-8338743	P4	java.lang.module	未調査		The definitions of the observable modules and the default set of root modules should be normative
+JDK-8338037	P4	javax.naming	未調査		Serializing javax.naming.AuthenticationException can lead to java.io.NotSerializableException and swallow the original exception
+JDK-8337852	P4	java.net	未調査		InetAddress.getAllByName returns expired TTL results in a multithreaded environm
+JDK-8336802	P4	java.lang:class_loading	未調査		ClassLoader.setSigners is under-specified and has many issues
+JDK-8336302	P4	java.net	未調査		When doing a PUT the error URI Syntax Exception: Illegal character in hostname
+JDK-8335746	P4	javax.naming	未調査		AD connection issue with digest-md5, ssl when channel binding and signing enable
+JDK-8335600	P4	java.nio	未調査		"java.io.IOException: Broken pipe" thrown where ClosedChannelException expected
+JDK-8335132	P4	java.nio	未調査		(fs) FileStore does not support DFS file share paths (win)
+JDK-8334574	P4	java.nio	未調査		Socket operations never complete when run on a virtual thread
+JDK-8334343	P4	java.net	未調査		Data race on jdk.internal.net.http.Http1Exchange#state
+JDK-8334048	P4	java.util.jar	未調査		-Xbootclasspath can not read some ZIP64 zip files
+JDK-8331654	P4	java.io	未調査		Revisit java.io.Console specification
+JDK-8331487	P4	java.util	未調査		Can't find bundle for base name sun.util.resources.cldr.TimeZoneNames, locale en
+JDK-8331067	P4	java.lang	未調査		Improve exception thrown by String.join for large inputs
+JDK-8330773	P4	java.lang	未調査		ProcessImpl closes stdio pipes too early, resulting in dropped data
+JDK-8327983	P4	java.lang.module	未調査		ModuleDescriptor.Version specification does not require version strings to start with a numeric token
+JDK-8326488	P4	java.util.logging	未調査		LogManager silently ignores Exception in readPrimordialConfiguration
+JDK-8325145	P4	jdk.nashorn	対象外	Nashorn 固有。unjw は同 JavaScript エンジンを搭載しない。	Nashorn doesn't resolve overloaded method on aarch64
+JDK-8324977	P4	java.io	未調査		Console implementations behave differently in regard to EOF
+JDK-8323096	P4	java.net	未調査		api/java_net/DatagramSocket/DSInterruptibleTests_PlatformThreads.html times out
+JDK-8322886	P4	javax.lang.model	対象外	コンパイラが提供する言語モデルまたはその API 仕様。unjw は javac のモデルを構築しない。	Executable#getParameters returns Receivers only for Constructors
+JDK-8322302	P4	java.lang.module	未調査		Specify the readability of automatic modules to modules in parent configurations
+JDK-8322243	P4	javax.naming	未調査		Parsing of resolv.conf fails for IPv6 in mixed hexidecimal and dot decimial
+JDK-8321473	P4	-	未調査		Check heap dump for uncleared char[] or byte[] arrays after java.io.Console.readPassword
+JDK-8321322	P4	javax.lang.model	対象外	コンパイラが提供する言語モデルまたはその API 仕様。unjw は javac のモデルを構築しない。	javax.lang.model.element.ModuleElement.getDirectives returns duplicate provides
+JDK-8320412	P4	java.net	未調査		NullPointerException in HttpServer on CONNECT attempts
+JDK-8319090	P4	java.lang	未調査		StackOverflow from ThreadLocal.set might shadow the root cause
+JDK-8318888	P4	java.util.concurrent	未調査		ReentrantLock results in a locked state after StackOverflowError
+JDK-8317339	P4	java.util:collections	未調査		Incorrect description of running time for add in ArrayList class docs
+JDK-8317329	P4	java.lang	未調査		Startup Regression >35% on Jetty11 only on Mac ARM
+JDK-8317130	P4	java.util	未調査		Failed to parse a date using  Locale("es", "ES")
+JDK-8316882	P4	java.nio	未調査		(zipfs) ZipFileSystem closed by interrupt is unexpected
+JDK-8316332	P4	java.sql	未調査		cachedrowset.updateNull("DateColumn") always gets error
+JDK-8315993	P4	java.net	未調査		URLClassLoader.close() doesn't close cached JAR file when using getResource[s]
+JDK-8314986	P4	java.lang.module	未調査		Module readability resolution is slow with large numbers of automatic modules
+JDK-8314931	P4	java.nio	未調査		UserDefinedFileAttributeView::list() does not work on FreeBSD
+JDK-8314272	P4	java.util	未調査		Improve java.util.prefs.BackingStoreException: Couldn't get file lock.
+JDK-8314167	P4	java.text	未調査		j.text.DigitList can be refactored
+JDK-8314115	P4	java.net	未調査		DatagramSocket.receive may hang if underlying UDP RCVBUF of OS is too small
+JDK-8313644	P4	java.util.concurrent	未調査		ConcurrentMap should use {@inheritDoc} consistently
+JDK-8313434	P4	java.text	未調査		java.text.DecimalFormat rounding section is under specified
+JDK-8312424	P4	java.util	未調査		80% throughput decrease in Arrays.hashCode(Object[]) after JDK-8312164
+JDK-8312215	P4	java.net	未調査		"Unable to establish loopback connection" when creating a HttpClient instance
+JDK-8311987	P4	java.util:i18n	未調査		Date Parsing failing for pattern MM/dd/yyyy a h:mm z when Locale is set to CLDR in JDK 8
+JDK-8311905	P4	java.util	未調査		BitSet.valueOf(...) allows bitsets to be created that behave incorrectly.
+JDK-8311303	P4	java.lang	未調査		StackWalker.getCallerClass() can return false results if running with -XX:+ShowHiddenFrames
+JDK-8311069	P4	java.util	未調査		Clarify Arrays' equals and mismatch that take a reference type and comparator
+JDK-8310990	P4	java.rmi	未調査		Missing @since tags in java.rmi
+JDK-8310497	P4	jdk.nashorn	対象外	Nashorn 固有。unjw は同 JavaScript エンジンを搭載しない。	Passing ScriptObjectMirror Object Across Engines, hava a bug
+JDK-8310320	P4	javax.lang.model	対象外	コンパイラが提供する言語モデルまたはその API 仕様。unjw は javac のモデルを構築しない。	Elements.overrides does not check overrider membership
+JDK-8309915	P4	jdk.nashorn	対象外	Nashorn 固有。unjw は同 JavaScript エンジンを搭載しない。	 Assertion failure computing TypeBounds for AND expression.
+JDK-8309914	P4	jdk.nashorn	対象外	Nashorn 固有。unjw は同 JavaScript エンジンを搭載しない。	Assertion failure from calling Symbol#getSlot on a Symbol the is not slotted
+JDK-8309911	P4	jdk.nashorn	対象外	Nashorn 固有。unjw は同 JavaScript エンジンを搭載しない。	Assertion failure from attempted load of uninitialized slot
+JDK-8309690	P4	javax.lang.model	対象外	コンパイラが提供する言語モデルまたはその API 仕様。unjw は javac のモデルを構築しない。	Consider providing Types.isSameSignature
+JDK-8309666	P4	javax.lang.model	対象外	コンパイラが提供する言語モデルまたはその API 仕様。unjw は javac のモデルを構築しない。	TypeMirror equals is weak
+JDK-8309615	P4	jdk.nashorn	対象外	Nashorn 固有。unjw は同 JavaScript エンジンを搭載しない。	Nashorn, large numbers will be automatically converted to scientific notation
+JDK-8307155	P4	-	未調査		Thread::getState on carrier should return WAITING
+JDK-8307126	P4	java.util:collections	未調査		add links to Objects.equals(obj, obj) from Map methods
+JDK-8306868	P4	java.util:collections	未調査		Document Sequenced Collection in the Collections framework overview and outline
+JDK-8306846	P4	javax.lang.model	対象外	コンパイラが提供する言語モデルまたはその API 仕様。unjw は javac のモデルを構築しない。	Elements.overrides is confused by package access
+JDK-8305786	P4	java.net	未調査		Connection timed out when connecting to loopback address other than 127.0.0.1
+JDK-8305676	P4	java.lang	未調査		Refactor how system property os.arch is computed
+JDK-8305661	P4	java.net	未調査		Refactor ExtendedSocketOptions to simplify
+JDK-8305595	P4	java.util:i18n	未調査		Clarify `java.locale.providers` description
+JDK-8305069	P4	-	未調査		Starvation/deadlock due to pinning when using both synchronized and ReentrantLock
+JDK-8304739	P4	javax.lang.model	対象外	コンパイラが提供する言語モデルまたはその API 仕様。unjw は javac のモデルを構築しない。	Elements.getAllMembers for an interface returns methods declared in java.lang.Object
+JDK-8304733	P4	javax.lang.model	対象外	コンパイラが提供する言語モデルまたはその API 仕様。unjw は javac のモデルを構築しない。	Types.isSubsignature does not consider method names
+JDK-8304651	P4	java.util	未調査		Footprint increase 2-3% with Jetty in b10 with all GCs
+JDK-8304182	P4	java.nio	未調査		(ch) ChannelInputStream hangs in native method SocketDispatcher::read0
+JDK-8303946	P4	java.util.regex	該当経路なし	正規表現の入れ子は parse.rs の nested で深さ 240 までに制限し、構文エラーとして返す。	StackOverflowError thrown instead of PatternSyntaxException
+JDK-8303616	P4	java.net	未調査		DatagramSocket performance regression with concurrent senders
+JDK-8303614	P4	java.nio	未調査		(fs) WatchKey is not valid after registering 510 UNC paths
+JDK-8303048	P4	javax.lang.model	対象外	コンパイラが提供する言語モデルまたはその API 仕様。unjw は javac のモデルを構築しない。	Elements.getAllMembers returns methods that are neither inherited nor declared
+JDK-8302904	P4	java.nio	未調査		Files.newDirectoryStream on mounted VHD volumes throws NoSuchFileException
+JDK-8301800	P4	java.lang.foreign	該当経路なし	32 ビット PowerPC の ABI または libffi フォールバックに依存。unjw はこのネイティブ経路を使用しない。	Fallback linker does not reliably handle unions.
+JDK-8301574	P4	java.util	未調査		java.util.Random#ints rejects over-represented candidates after JDK-8248862
+JDK-8300121	P4	java.net	未調査		InetAddress#isAnyLocalAddress() should return true for the whole 0.0.0.0/8 block
+JDK-8299917	P4	javax.lang.model	対象外	コンパイラが提供する言語モデルまたはその API 仕様。unjw は javac のモデルを構築しない。	Types.directSupertypes shouldn't include java.lang.Object for some interfaces
+JDK-8299805	P4	java.nio	未調査		java/nio/channels/DatagramChannel/MulticastSendReceiveTest with SocketException cannot allocate memory
+JDK-8299773	P4	-	未調査		Virtual thread implementation needs more robust recovery from OOME
+JDK-8299339	P4	java.util:collections	未調査		HashMap merge and compute methods can cause odd resizing pathologies
+JDK-8299060	P4	java.util.logging	未調査		Server deadlock due to JDK 8 java.util.logging (JUL)
+JDK-8298944	P4	java.util.jar	未調査		Classloader.getResource("") find resource when MR JAR on class path
+JDK-8297552	P4	jdk.nashorn	対象外	Nashorn 固有。unjw は同 JavaScript エンジンを搭載しない。	Nashorn script returning null value instead of primitive number
+JDK-8297283	P4	java.util	未調査		Improve Unsupported exception messages for java.util.AbstractList
+JDK-8296355	P4	java.net	未調査		Lightweight HTTP Server Blends Requests Leading to Failures to Parse Headers
+JDK-8295797	P4	java.io	未調査		Reevaluate the need for synchronization in java.io classes
+JDK-8295702	P4	-	未調査		Signal.handle can't correctly restore all signal handlers on Posix systems
+JDK-8295392	P4	java.net	未調査		jars in directories which end with '!' fail to load resource bundles
+JDK-8294990	P4	java.net	未調査		SecurityException thrown by URLStreamHandler::setURL in case of handler mismatch could be changed into IllegalArgumentException
+JDK-8294951	P4	java.net	未調査		Refactor IPAddressUtil
+JDK-8294568	P4	java.net	未調査		jwebserver should reject requests for absolute URLs
+JDK-8294410	P4	java.io	未調査		PrintStream does not allow the line separator to be overridden
+JDK-8294213	P4	java.io:serialization	未調査		Document EOFException in java.io.ObjectInputStream#readUTF
+JDK-8292915	P4	java.nio	未調査		(fs) FileSystems.newFileSystem(Path, Map) does not specify how providers should behave when file does not exist
+JDK-8292787	P4	java.net	未調査		net_util.c local refs not deleted/released then leaked on failures
+JDK-8291922	P4	java.lang.invoke	未調査		publicLookup fails to find public static method in same class
+JDK-8291867	P4	java.lang	未調査		Cleaner has reachabilityFence in wrong place
+JDK-8291712	P4	java.util.jar	未調査		ZipFileSystemProvider do not correctly clear its internal map on close
+JDK-8289819	P4	-	未調査		[CRaC] Avoid two consecutive GCs before checkpointing
+JDK-8289428	P4	java.util.logging	対象外	MemoryHandler は未整形の LogRecord を転送する設計。出力用 Formatter は転送先の Handler が適用する。	MemoryHandler not using configured Formatter from properties
+JDK-8288295	P4	java.net	未調査		HTTP/308 handling in HttpURLConnection
+JDK-8287909	P4	java.lang.foreign	対象外	性能・メモリ消費の改善要望。結果の誤りなし。	Footprint regression ~2% on Noop-Base in b23
+JDK-8287369	P4	java.util.regex	対象外	性能改善または不要な文字列生成の抑制。誤った照合結果なし。	slow regular expression evaluation with complex character classes
+JDK-8287168	P4	java.nio	未調査		(fs) WatchService leaves thread running if not closed
+JDK-8287038	P4	java.net	未調査		SimpleHttpServer failures with BindExcpetion
+JDK-8286742	P4	java.lang	未調査		Ensure Cleaner.Cleanable instance is not reclaimed until cleaning is complete
+JDK-8286676	P4	java.net	未調査		InetAddress::getByName() missing checks on array
+JDK-8286288	P4	java.lang:reflect	未調査		java.lang.reflect.Method and Constructor hashCode implementation ignores significant properties
+JDK-8286155	P4	java.lang	未調査		Surprising to have a platform Thread in a group named "VirtualThreads"
+JDK-8285843	P4	java.lang	未調査		Revisit "Java Runtime Environment" wording for System.getProperties
+JDK-8285638	P4	java.util.concurrent	未調査		Unexpected change of behavior of ForkJoin common pool clearing thread locals
+JDK-8282720	P4	java.io	未調査		Wrong behavior of standard IO library when interacting with Samba
+JDK-8282393	P4	java.util.regex	該当経路なし	量指定子の反復ごとに Java の再帰フレームが増える問題。unjw の regex/engine.rs は明示的な状態と反復ループで処理。	Scanner.hasNext lacks recursion detection
+JDK-8281329	P4	java.net	未調査		HttpClient throws Bad Request for a valid URI
+JDK-8281008	P4	-	未調査		Examine jdk.incubator.foreign restricted APIs when invoked by JNI code with no caller frame
+JDK-8280599	P4	javax.naming	未調査		LDAP channel binding for other SASL mechanisms
+JDK-8280379	P4	-	未調査		Malformed ImmutableCollections Map serialization data causes InternalError
+JDK-8280121	P4	java.net	未調査		Revisit IPSupport::hasIPv4 to return false in case where no network interfaces supporting IPv4 is found.
+JDK-8279444	P4	java.io	未調査		File.setLastModifiedTime(long) suffers from Year 2038 problem on 32-bit platforms
+JDK-8278269	P4	java.util.concurrent	未調査		ConcurrentSkipListSet::add works not based on equality
+JDK-8278189	P4	java.util:collections	未調査		Wrong method specification for contains() in java.util.TreeSet
+JDK-8277495	P4	java.util.jar	未調査		Behavior of null arguments is not specified in java.util.zip
+JDK-8276958	P4	java.net	未調査		Investigate adding support for the idempotent QUERY method
+JDK-8276939	P4	javax.naming	未調査		Fix AbstractLdapNamingEnumeration next to throw NoSuchElementException instead of NullPointerException
+JDK-8275839	P4	java.net	未調査		Socket Datagram Full thread dump OpenJDK 64-Bit Server VM 17+35-2724
+JDK-8275387	P4	java.lang.invoke	未調査		Incorrect deserialization of a method reference with additional marker interface
+JDK-8275070	P4	java.nio	未調査		Make conditional compilation symbolic constants consistent
+JDK-8274692	P4	java.net	未調査		DNS cache might violate Internet Standards as defined per RFC 1035, 2181, 8767
+JDK-8273475	P4	java.net	未調査		URLStreamHandler class does nor enforce RFC 2396 rules on the userInfo part
+JDK-8273368	P4	java.util.concurrent	未調査		Misleading stack trace in CancellationException
+JDK-8272795	P4	java.util.regex	対象外	引用終了記号を省略したパターンを拒否する仕様変更。既存の末尾までの引用を壊す。	Trailing \\E may be omitted from a literal-text span in regex
+JDK-8272483	P4	java.nio	未調査		FileChannel.transferFrom() does not throw ClosedByInterruptException
+JDK-8272476	P4	java.nio	未調査		(dc) DatagramChannel.setOption(IP_MULTICAST_IF) fails if IPv6 disabled on interface (win)
+JDK-8272437	P4	java.lang.module	未調査		ModulePath leaves behind mlib temp dirs for non default file systems
+JDK-8272436	P4	java.lang	未調査		java.lang.Process.exitValue() can throw IOException
+JDK-8272289	P4	java.time	要精査	1911-03-10 の Europe/Paris の表示は両環境とも 00:09:21 CET。歴史的略称 PMT の要求とロケールの表示名を区別する必要がある。	Incorrect historical timezone for Europe/Paris
+JDK-8270549	P4	java.lang	未調査		Java_java_lang_ProcessEnvironment_environ is not thread safe
+JDK-8270244	P4	java.net	未調査		Java_java_net_PlainSocketImpl_socketConnect assumes JVM_NanoTime does not clobber errno
+JDK-8268668	P4	java.util.jar	未調査		InflaterInputStream.available() violates contract of parent classes
+JDK-8268593	P4	java.net	未調査		DigestEchoSSLClient failed once: java.net.ConnectException: Connection timed out: connect in PROXY
+JDK-8268483	P4	java.util.stream	対象外	例外・用語・引数名等の API 文書の改善。実装上の誤動作の報告ではない。	Guidance on stream limitations in laziness and termination
+JDK-8268216	P4	java.lang.module	未調査		Running with exploded module should support symlinked classes
+JDK-8268123	P4	java.net	未調査		Revisit how getLocalHost() honors java.net.preferIPv6Addresses
+JDK-8267139	P4	java.net	未調査		ResponseSubscribers.PathSubscriber exception handling could be improved
+JDK-8266311	P4	java.text	未調査		Caching of DecimalFormatSymbols.getInstance() not working
+JDK-8265430	P4	java.nio	未調査		(fs) No support for IO_REPARSE_TAG_CLOUD_x tags, file reported as "other"
+JDK-8265333	P4	-	未調査		Package `java.lang.runtime` has wrong @since
+JDK-8264671	P4	java.util.regex	対象外	仕様説明またはテスト範囲の改善。報告に動作不良の具体例なし。	Update Pattern spec to provide details of character class syntax and behavior
+JDK-8264103	P4	java.lang	未調査		MAX_PRIORITY in thread is behaving as MIN_PRIORITY
+JDK-8263806	P4	-	未調査		Drop public modifier from inner classes when enclosing class is non-public
+JDK-8263682	P4	java.util.jar	未調査		ZipFile.Source.Key clashes in multi-threading environment
+JDK-8263475	P4	java.util:collections	未調査		PriorityQueue copy constructors can lead to heap pollution
+JDK-8261400	P4	java.lang:reflect	未調査		Reflection member filtering registration might be flawed
+JDK-8260866	P4	java.util.regex	該当経路なし	量指定子の反復ごとに Java の再帰フレームが増える問題。unjw の regex/engine.rs は明示的な状態と反復ループで処理。	stack overflow in regex matching quantified alternation
+JDK-8259925	P4	-	未調査		[Vector API] Unreasonable IndexOutOfBoundsException message when length < vlen
+JDK-8259617	P4	java.nio	未調査		Could not read file attributes for files on WSL 2 FS mapped as network drive
+JDK-8258588	P4	java.util	未調査		MD5 MessageDigest in java.util.UUID should be cached
+JDK-8257850	P4	-	未調査		ByteBuffer VarHandle views are slower than direct BB access
+JDK-8256833	P4	java.util.concurrent	未調査		[concurrency-interest] ConcurrentLinkedDeque is non-linearizable
+JDK-8255854	P4	java.lang.module	未調査		JDK assumes the ModulePackages attribute, if present, lists all packages in the module
+JDK-8255844	P4	java.nio	未調査		(fs) Files.isSameFile unable to distinguish files on WebDAV mapped drives
+JDK-8255433	P4	java.lang:reflect	未調査		Clarify missing access check for protected or public nested type in non-public enclosing class
+JDK-8254741	P4	java.util.regex	該当経路なし	量指定子の反復ごとに Java の再帰フレームが増える問題。unjw の regex/engine.rs は明示的な状態と反復ループで処理。	StackOverflowError in Matcher.search
+JDK-8254653	P4	java.io	未調査		PrintStream and PrintWriter platform encoding mention is incorrect
+JDK-8253612	P4	-	未調査		Replace <code>...</code> with  {@code ...} for core-libs
+JDK-8253451	P4	java.util	未調査		Performance regression in java.util.Scanner after 8236201
+JDK-8252976	P4	-	未調査		JDK-8185582 causes SecurityException when accessDeclaredMembers is not given
+JDK-8252445	P4	java.net	未調査		Local host address needs to filter unavailable addresses
+JDK-8252351	P4	java.util:collections	未調査		Map.copyOf behavior is unspecified if given a map with duplicate keys
+JDK-8252216	P4	java.net	未調査		URI copy copy constructor violates identity (userinfo with %3A)
+JDK-8251333	P4	java.util:collections	未調査		Wrapped HashSet stream ignores adding elements to set.
+JDK-8250958	P4	java.util	未調査		java.util.prefs: recursion error in the error report
+JDK-8250677	P4	java.lang.module	未調査		ModuleDescriptor.Version parsing treats pre-release identically to build
+JDK-8249187	P4	java.nio	未調査		java.nio.file.Files.copy does not handle long file path
+JDK-8248909	P4	javax.naming	未調査		InitialContext - and subclasses may throw undocumented runtime exceptions.
+JDK-8247441	P4	java.nio	未調査		(zipfs) Nested ZipFileSystems cause issues with URI parsing
+JDK-8246048	P4	java.net	未調査		Replace LinkedList with ArrayLists in java.net
+JDK-8245239	P4	java.net	未調査		IllegalArgumentException: 'unsupported URI' in WebView with HTTP/2 client
+JDK-8244710	P4	java.lang	未調査		Class.forName transforms class name in ClassNotFoundException for invalid names
+JDK-8244492	P4	java.util.regex	検証中	文字クラス・コメント・量指定子・後読みの比較用に短い入力を用意。	output is different for \p{Lower} w.r.t  [a-z] in case of case-insensitive
+JDK-8244299	P4	java.lang:reflect	未調査		java.lang.Class.getTypeName() swallows Throwables
+JDK-8242340	P4	jdk.nashorn	対象外	Nashorn 固有。unjw は同 JavaScript エンジンを搭載しない。	An issue in "for-in" statement while using splice(), pop() and shift() methods
+JDK-8241094	P4	java.util.concurrent	未調査		Updating core poolsize of a ThreadPoolExecutor throws RejectedExecutionException
+JDK-8241000	P4	java.util:collections	未調査		Improve code snippets used in @implSpec tags in java.util.Map
+JDK-8240208	P4	javax.naming	未調査		Implement LdapPlaybackServer based on BaseLdapServer
+JDK-8240148	P4	java.util.concurrent	未調査		Uncaught exceptions from ScheduledThreadPoolExecutor.execute aren't reported
+JDK-8238688	P4	javax.naming	未調査		Clarify spec for NamingManager.getInitialContext(Hashtable)
+JDK-8238279	P4	java.nio	未調査		EPollArrayWrapper.epollWait() may return events for removed file descriptors
+JDK-8237522	P4	java.nio	未調査		(dc) DatagramChannel issues with zero-length datagrams
+JDK-8237259	P4	java.nio	未調査		(se) Selector implementations do unnecessary object allocation and boxing due to fdToKey map
+JDK-8236745	P4	java.util:collections	未調査		need general statement on handling of initial capacity constructor parameter
+JDK-8236540	P4	java.util.concurrent	未調査		Table backing ConcurrentHashMap created with unexpected "initialCapacity".
+JDK-8235328	P4	jdk.nashorn	対象外	Nashorn 固有。unjw は同 JavaScript エンジンを搭載しない。	An issue about Object.getOwnPropertySymbols
+JDK-8234362	P4	java.lang	未調査		k_standard.c is not needed and should be removed
+JDK-8233589	P4	java.net	未調査		Revisit AuthenticationFilter.Cache
+JDK-8233313	P4	java.rmi	未調査		server socket created by LocateRegistry.createRegistry(0) can not be closed
+JDK-8233198	P4	java.nio	未調査		(dc) Async close of DatagramChannel incorrectly handles packets with zero bytes
+JDK-8232817	P4	java.net	未調査		DatagramPacket.setLength restricts usable portion of the packet
+JDK-8230527	P4	java.lang	未調査		ThreadLocal setThreshold can overflow int range
+JDK-8230365	P4	java.util.regex	未調査		Pattern for a control-char matches non-control characters
+JDK-8230298	P4	java.lang.module	未調査		ModuleFinder spec should specify how the set of packages in the module is determined
+JDK-8229041	P4	java.util	未調査		Improve diagnosability of native property setup code (pending JNI exceptions)
+JDK-8227702	P4	java.io:serialization	未調査		ObjectStreamConstants.SUBCLASS_IMPLEMENTATION_PERMISSION should discuss more methods
+JDK-8227150	P4	java.util.jar	未調査		GZIPInputStream#read throws NPE when reading from closed stream
+JDK-8227020	P4	java.net	未調査		Unclosed input streams in URL Class Loader for JARs with META-INF/INDEX.LIST
+JDK-8225647	P4	java.net	未調査		HttpClient throws java.io.IOException: too many concurrent streams
+JDK-8225507	P4	java.nio	未調査		(zipfs): No space left on device not thrown with ZipFileSystem
+JDK-8225158	P4	java.net	未調査		URLClassloader.close() doesnt close JAR if resources loaded with findResources()
+JDK-8225021	P4	java.util.regex	未調査		Treat ambiguous embedded flags as parse syntax errors
+JDK-8224605	P4	java.net	未調査		When using a proxy bound to the IPv6 loopback HttpURLConnection may try to connect to the IPv4 loopback
+JDK-8223939	P4	java.util:collections	未調査		ListIterator#remove() API doc should explain effect on indices
+JDK-8223811	P4	java.util.jar	未調査		When un-compressing jar, error is thrown: invalid LOC header (bad signature)
+JDK-8222941	P4	java.lang	未調査		exception during ClassValue.remove permanently breaks the ClassValue
+JDK-8222195	P4	java.nio	未調査		Files.isWritable() returns false for a UNC Path even when the file can be created and written to
+JDK-8221998	P4	javax.lang.model	対象外	コンパイラが提供する言語モデルまたはその API 仕様。unjw は javac のモデルを構築しない。	Spec and/or impl of AnnotationMirror should be updated
+JDK-8221893	P4	java.lang	未調査		ApplicationShutdownHook: Thread.isAlive() is not equivalent to not being startable
+JDK-8221657	P4	java.lang	未調査		java.lang.Thread::setDaemon modifies the state of terminated threads
+JDK-8221454	P4	java.util.concurrent	未調査		treeifyBin method will resize table size to 3 times bigger
+JDK-8221374	P4	java.lang.module	未調査		ModuleDescriptor.Builder should reject class names that are restricted identifiers
+JDK-8221339	P4	java.lang	未調査		REDO - System.loadLibrary cannot find library when path contains quoted entry
+JDK-8220742	P4	java.util.jar	未調査		%-encoding in JAR file Class-Path attribute
+JDK-8219812	P4	java.lang.module	未調査		ModuleLayer.defineModules should defend against functions that don't provide a consistent mapping of name to class loader
+JDK-8219409	P4	java.lang	未調査		Clarify capacity of StringBuffer/StringBuilder near Integer.MAX_VALUE
+JDK-8219069	P4	java.util.concurrent	未調査		ConcurrrentHashMap set views' removeAll() performance heuristic should be removed
+JDK-8217991	P4	java.net	未調査		HttpClient sends the same request twice in some cases
+JDK-8216990	P4	java.lang	未調査		(process) Process.destroy closes streams unconditionally
+JDK-8216520	P4	java.lang.invoke	未調査		Unspecified check of signature-polymorphic method's return type
+JDK-8216511	P4	java.lang.invoke	未調査		MethodHandle: Update description of signature-polymorphic descriptor
+JDK-8216416	P4	java.net	未調査		SocketImpl flaws
+JDK-8216331	P4	java.io:serialization	未調査		StreamCorruptedException when deserializaing 2nd instance of unknown class
+JDK-8215983	P4	java.util:collections	未調査		List spec mentions nonexistent method that removes multiple elements at an arbitrary point
+JDK-8214516	P4	java.net	未調査		 Specify that SOCKS is not supported by java.net.HttpClient
+JDK-8214423	P4	java.net	未調査		URI.getQuery(): decoding all percent-encoded octets can prevent the returned string from being correctly interpreted
+JDK-8213772	P4	java.lang:class_loading	未調査		System.loadLibrary does not honor `java.library.path` for dependent libraries
+JDK-8213243	P4	java.time	対象外	性能・メモリ消費の改善要望。結果の誤りなし。	java.time.OffsetDateTime.parse() and similar methods are very slow due to excessive internal allocations
+JDK-8212751	P4	java.net	未調査		HttpURLConnection.getHeaderFields silently hides the "Authorization" header
+JDK-8211836	P4	java.nio	未調査		(zipfs) Inconsistent modified time in section "LOC" and "CEN" by use ZipFileSystem
+JDK-8211749	P4	java.util:collections	未調査		ClassCastException if EnumSet is created of Enum-instances in the declaring Enum
+JDK-8211441	P4	java.util:collections	未調査		Collection::removeIf spec does not say whether intermediate collection updates are visible to the filter function
+JDK-8210954	P4	java.lang	未調査		StringBuilder, StringBuffer API docs do not specify accurate description for capacity and length methods
+JDK-8210362	P4	java.net	未調査		ServerSocket.supportedOptions returns options that aren't useful for listening sockets
+JDK-8209943	P4	java.net	未調査		HttpClient.Builder::executor minor spec correction for dependent tasks
+JDK-8208779	P4	java.util:collections	未調査		SynchronizedRandomAccessList.writeReplace doesn't pass mutex to the newly created SynchronizedList
+JDK-8208143	P4	java.net	未調査		Examine WindowController for potential stream starvation
+JDK-8208073	P4	java.lang:class_loading	未調査		-Xbootclasspath/a doesn't support the Class-Path attribute
+JDK-8207955	P4	javax.naming	未調査		LDAPLoginModule fails with username containing regexp reserved characters
+JDK-8207834	P4	java.lang.invoke	未調査		Calling MethodHandleProxies.aII via MethodHandle throws InternalError
+JDK-8207335	P4	java.net	未調査		Use SOCK_CLOEXEC when creating sockets and channels
+JDK-8206958	P4	java.util	未調査		Memory leak with lots of tasks in a Timer
+JDK-8206945	P4	java.util:collections	未調査		ArrayList.ensureCapacity should expand the default capacity empty array
+JDK-8206888	P4	java.nio	未調査		When appending a byte to a file, 2GB of data are written
+JDK-8206092	P4	java.net	未調査		HttpCookie.domainMatches() does not match to sub-sub-domain
+JDK-8205976	P4	java.net	未調査		Closing a URLClassLoader instance affect another URLClassLoader instance when getResourceAsStream() is being used
+JDK-8204530	P4	java.net	未調査		Operation of URLEncoder not congruent with RFC 3986 - URI Generic Syntax
+JDK-8203458	P4	java.util.regex	未調査		java.util.regex.Matcher#find hung for ever while matching a regex in big string
+JDK-8202785	P4	java.net	未調査		Incorrect check for initialised list in createNetworkInterfaceXP may cause incomplete data to be returned
+JDK-8202720	P4	-	未調査		(process) Clarify file handler behaviour
+JDK-8202687	P4	java.lang:class_loading	未調査		Class::getResource and getResourceAsStream are unspecified when name is empty string
+JDK-8200722	P4	java.time	対象外	新しい形式・型・API のサポートを求めるもの。	Java does not support the :characters format of the TZ environment variable
+JDK-8198951	P4	java.net	未調査		307 Redirects to URL with " ' " character fails with 400 error
+JDK-8197461	P4	java.lang	未調査		(process) Race accessing ProcessPipeOutputStream.out
+JDK-8196767	P4	java.io	未調査		Clean up specification of Reader.ready()
+JDK-8195831	P4	javax.naming	未調査		Trailing dot added in FQDN by SPNEGO breaks SPN resolution
+JDK-8194952	P4	java.util.stream	対象外	例外・用語・引数名等の API 文書の改善。実装上の誤動作の報告ではない。	BaseStream.iterator() should specify ordering characteristics
+JDK-8194930	P4	java.lang:class_loading	未調査		Signers ignored if signed JAR deployed on module path
+JDK-8194628	P4	java.time	検証中	OpenJDK 25 と変更前の unjw の両方で再現。修正後の回帰試験待ち。	java.time.DateTimeFormatter - mismatch between documented and actual parsing behaviour
+JDK-8193496	P4	java.util:i18n	未調査		ResourceBundle caching bug for Nynorsk
+JDK-8192817	P4	javax.naming	未調査		DNSContext may replace several query types with ANY
+JDK-8191991	P4	java.net	未調査		java.net.Socket cannot connect to java.net.InetAddress.getLocalHost() if hostname is a number
+JDK-8190545	P4	java.util:collections	未調査		(coll spec) SortedSet/Map should clarify use of comparison methods instead of equals()
+JDK-8189250	P4	java.util	未調査		Exception java.util.UnknownFormatFlagsException is never thrown
+JDK-8188099	P4	java.lang	未調査		(str) NegativeArraySizeException in String.getBytes()
+JDK-8187776	P4	java.lang	未調査		Java tripping over environment variable name: "=C:"
+JDK-8186491	P4	java.nio	未調査		Selector.select() has being livelocked when interrupted (win)
+JDK-8185492	P4	java.io	未調査		file.list   file[*].length returns wrong length
+JDK-8185485	P4	java.util:i18n	未調査		Java can't return exact dayPeriod value on some locales.
+JDK-8185484	P4	java.util:i18n	未調査		Java fallback of DateFormat looks incorrect on some locales
+JDK-8185153	P4	java.net	未調査		sun.net.www.protocol.jar.JarURLConnection ignores timeouts
+JDK-8184284	P4	java.net	未調査		Composability of HttpResponse BodyProcessors
+JDK-8184146	P4	java.net	未調査		URLConnection.getRequestProperties throws after connect
+JDK-8183993	P4	java.util.stream	再現せず	checkedMap と reducing を用いた groupingBy は OpenJDK 25 で ClassCastException、unjw は Optional を格納。JDK-8207956 の修正で対応済み。	ClassCastException from Collectors.groupingBy
+JDK-8182744	P4	java.lang:reflect	未調査		NullPointerException from AnnotationParser.parseArray via Class.isAnnotationPresent after bin-incompat change to ann signature
+JDK-8180892	P4	java.lang:reflect	未調査		Correct handling of annotations on parameters
+JDK-8180809	P4	java.net	未調査		URI and URL conflicts with dealing with hostname contains underscore
+JDK-8180620	P4	java.lang.invoke	未調査		Clarify VarHandle mixed-access subtleties
+JDK-8180348	P4	java.util:collections	未調査		AbstractSet.removeAll does not specify the case when collections are the same size
+JDK-8179213	P4	java.util	未調査		Further split BitSetStreamTest
+JDK-8179001	P4	java.util.jar	未調査		High system load when calling Deflater#end concurrently
+JDK-8178523	P4	java.lang	未調査		Generic type variable information for lambdas is not preserved at runtime.
+JDK-8178354	P4	java.nio	未調査		java/nio/channels/spi/SelectorProvider/inheritedChannel/run_tests.sh failed with timeout
+JDK-8178144	P4	java.util	未調査		(scanner) java.util.Scanner.nextLine() fails to read the entire line after reading certain amounts of line.
+JDK-8177915	P4	java.lang	未調査		Clarify Reference.reachabilityFence use
+JDK-8177643	P4	java.lang:class_loading	未調査		Error in Java Classloader when having umlauts in path
+JDK-8177446	P4	java.time	対象外	yyyy の桁数を超える正の年には符号が必要。12-02-201234 を yyyy で 2012 として切り取る指定ではない。	DateTimeFormatter parsing error for dd-MM-yyyy format
+JDK-8176870	P4	java.sql	未調査		overridden api has a since value in java.sql module
+JDK-8176712	P4	-	未調査		Older @since value errors in types of java.base/java.logging/rmi module
+JDK-8175206	P4	java.net	未調査		SPNEGO auth cache should be consistent with other schemes
+JDK-8174864	P4	java.lang.invoke	未調査		SerializedLambda does not preserve markers & bridges
+JDK-8174814	P4	java.io:serialization	未調査		ObjectStreamClass is "re-throw" the previous OutOfMemoryError even my system recovered.
+JDK-8173754	P4	java.util.jar	未調査		Check for instanceof Attributes is not done in the code
+JDK-8172817	P4	java.lang.invoke	未調査		LambdaMetafactory should use the referenced class of static implMethods
+JDK-8172815	P4	java.lang.invoke	未調査		MethodHandles.Lookup.revealDirect performs access checking against wrong class
+JDK-8172750	P4	java.nio	未調査		(ch) All EventHandlerTasks in EPollPort / KQueuePort waiting on queue
+JDK-8172156	P4	java.util	未調査		(array) Tune thresholds for vectorized mismatch in Arrays.equals()
+JDK-8171295	P4	java.io:serialization	未調査		Problem with deserialization several identical method references.
+JDK-8170946	P4	java.util.stream	対象外	新しい形式・型・API のサポートを求めるもの。	Stream.iterate() should allow covariant seed and UnaryOperator args
+JDK-8170826	P4	java.util:collections	未調査		EnumMap/EnumSet could override certain default methods on Map/Set
+JDK-8170728	P4	java.rmi	未調査		TEST_BUG: fail to create RMI registry on port 0 at second time, "java.rmi.server.ExportException: internal error: ObjID already in use"
+JDK-8170592	P4	java.net	未調査		The Flow.Subscription should be used to control WINDOW_UPDATE (in HTTP/2) and selector registration (HTTP/1.1)
+JDK-8170457	P4	java.util	未調査		(scanner) Bug in nextLine() function
+JDK-8170331	P4	java.lang:class_loading	未調査		JDK-8169343 : java.class.path incorrectly set for jar file with NO Class-Path entry in manifest
+JDK-8170306	P4	javax.naming	未調査		JNDI DNS resolver doesn't use search list for lookups
+JDK-8170246	P4	java.util.concurrent	未調査		DelayQueue should define a custom spliterator
+JDK-8169565	P4	java.lang	未調査		(process) Blocking reads from java.lang.Process output streams sometime deadlocks
+JDK-8167433	P4	javax.annotation.processing	対象外	javac のアノテーション処理。unjw のアーカイブ変換はプロセッサを実行しない。	Annotations on type arguments of a super class which is a nested class are broken
+JDK-8167230	P4	java.lang.invoke	未調査		Consolidate shared specification on MethodHandle and VarHandle
+JDK-8166606	P4	java.lang	未調査		System.getenv() returns corrupted/incorrectly encoded strings when JVM is UTF-16/BE/LE
+JDK-8166162	P4	java.nio	未調査		(fs) Cannot obtain FileStore if device of path is not in /proc/mounts
+JDK-8165748	P4	java.nio	未調査		File.toPath() throws an exception when VSS enabled path is encountered
+JDK-8165472	P4	java.util.concurrent	未調査		Proper de-linking of next node in waiters in FutureTask#removeWaiter() method is not done
+JDK-8163806	P4	java.rmi	未調査		TEST_BUG: unicast/UseCustomSocketFactory fails with Port already in use
+JDK-8162948	P4	java.nio	未調査		WatchService does not detect files coming together with a new folder
+JDK-8162388	P4	java.nio	未調査		(fc) FileChannel cannot be opened for writing for a file on a gvfs mounted webdav share
+JDK-8162366	P4	java.util:i18n	未調査		Clean up CacheKey usage in java.util.ResourceBundle
+JDK-8162112	P4	java.lang.invoke	未調査		Expand the types and access modes for VarHandle array and ByteBuffer views
+JDK-8161361	P4	javax.naming	未調査		Cannot authenticate via Kerberos or Digest MD5 to an Active Directory LDAP server when a referral is followed or created with throw
+JDK-8161253	P4	java.util.logging	未調査		LogManager$Cleaner() can prevent logging in other shutdown hooks
+JDK-8161209	P4	java.lang.invoke	未調査		LambdaFormEditor.Transform cache does not clean up stale entries
+JDK-8160808	P4	java.util:i18n	未調査		java.lang.String.format(String format, Object... args) doesn't return expected string when use format string %d in ar_SA locale
+JDK-8160037	P4	java.util.concurrent	未調査		ExecutorService::shutdownNow may block invokeAll indefinitely
+JDK-8159946	P4	java.sql	未調査		java.sql.Timestamp from/to java.time.Instant conversion consistently off for datetimes in the far past
+JDK-8159070	P4	java.util.logging	対象外	仕様説明またはテスト範囲の改善。報告に動作不良の具体例なし。	Null pointer handling in java.util.logging.Logger is under tested and may not always conform to specification
+JDK-8158229	P4	javax.naming	未調査		automatic discovery of LDAP servers still fails with Digest-MD5 authentication
+JDK-8157117	P4	java.io:serialization	未調査		ObjectOutputStream decorating  ByteArrayOutputStream reset method issue.
+JDK-8154915	P4	java.nio	未調査		Files.isWritable returns false for SAMBA configuration
+JDK-8154094	P4	java.util	未調査		[TIFF] IIOException "Error inflating data" when loading deflate-compressed image
+JDK-8154035	P4	java.lang	未調査		StringCoding causes VM to OOM: array size limit
+JDK-8152291	P4	java.util.stream	対象外	例外・用語・引数名等の API 文書の改善。実装上の誤動作の報告ではない。	collect/reduce accumulator functions marked misleadingly as associative
+JDK-8152267	P4	java.lang	未調査		CPU-bound thread causes non-progress of main() thread, even with plenty of resources available
+JDK-8152085	P4	java.nio	未調査		(ch) RandomAccessFile.getChannel().lock() is uninterruptible (win)
+JDK-8151212	P4	java.rmi	未調査		Flush in RMI TCPChannel createConnection can hang indefinitely
+JDK-8150808	P4	java.util:collections	未調査		TreeSet fails to construct when passed a (safely) concurrently-modified collection
+JDK-8150615	P4	java.net	未調査		URLClassLoader.getResources only returns one match from multiple JAR files mentioned in an JAR index
+JDK-8149610	P4	java.lang	未調査		(ref) Reference construction vs referent lifetime races
+JDK-8148331	P4	java.net	未調査		Case dependency of ProxySelector when using system proxies
+JDK-8147580	P4	java.net	未調査		java.net.URL parses fragment identifiers incorrectly when no path is present
+JDK-8147071	P4	java.net	未調査		java.net.NetworkInterface.getNetworkInterfaces ignores unconfigured interfaces.
+JDK-8145304	P4	java.util.concurrent	未調査		Executors.newSingleThreadExecutor().submit(runnable) throws RejectedExecutionException
+JDK-8144968	P4	java.rmi	未調査		sun.rmi.server.suppressStackTraces doesn't suppress stack traces for suppressed exceptions
+JDK-8144710	P4	-	未調査		some new tidy warnings from java/util, java/lang
+JDK-8143987	P4	java.io:serialization	未調査		Serialization methods such as readResolve() not found if defined as default
+JDK-8141450	P4	java.time	対象外	性能・メモリ消費の改善要望。結果の誤りなし。	Inline validation of LocalDate and LocalTime
+JDK-8139573	P4	java.util:i18n	未調査		ResourceBundle.getBundle() can return NONEXISTENT_BUNDLE
+JDK-8137404	P4	java.nio	未調査		java.nio.file.Files class removes setuid/setgid/sticky bits
+JDK-8137005	P4	java.util.logging	未調査		java.util.logging.Formatter#formatMessage() swallows Exceptions
+JDK-8136750	P4	java.lang.invoke	未調査		Visibility of variables captured by the LambdaMetafactory is unspecified
+JDK-8136673	P4	java.util	未調査		(scanner) update modCount checking in Matcher and Scanner streams implementations
+JDK-8132693	P4	java.nio	未調査		(fc) FileChannel close may block waiting for I/O operation that never completes
+JDK-8130732	P4	java.util.jar	未調査		c.s.j.u.jar.pack.ConstantPool.Index does not correctly implement List.toArray()
+JDK-8130087	P4	java.lang.invoke	未調査		Allow MethodType to encode its components with Strings, not Classes
+JDK-8081063	P4	java.nio	未調査		(fs) WatchService.take() ignores thread interrupt status if a WatchKey is signalled
+JDK-8080772	P4	java.lang	未調査		(process) make terminology refering to processes consistent
+JDK-8080438	P4	java.util.jar	未調査		Lack of synchronization in coding.cpp:init()
+JDK-8079819	P4	java.util	未調査		(scanner) Scanner skips delimiter multiple times
+JDK-8079629	P4	java.time	対象外	例外・用語・引数名等の API 文書の改善。実装上の誤動作の報告ではない。	java.time API: ChronoUnit::between does not specify possible exceptions
+JDK-8079624	P4	java.lang	未調査		"for" operator with large computing capacity block another threads
+JDK-8076037	P4	java.time	対象外	新しい形式・型・API のサポートを求めるもの。	DateTimeFormatter.RFC_1123_DATE_TIME should support formatting Instant
+JDK-8075905	P4	java.time	対象外	新しい形式・型・API のサポートを求めるもの。	deprecate DateTimeFormatter.RFC_1123_DATE_TIME and introduce RFC_5322_DATE_TIME
+JDK-8074941	P4	java.nio	未調査		(se) Selector.select does not read all bytes on Socket when DataMark is encountered
+JDK-8074820	P4	java.net	未調査		Resolve disabled warnings for libnet
+JDK-8074108	P4	java.util	未調査		Garbage collector not aware of large allocations on jvm heap Deflator/Inflator
+JDK-8073940	P4	java.util.stream	対象外	例外・用語・引数名等の API 文書の改善。実装上の誤動作の報告ではない。	IntStream/LongStream/DoubleStream: sum() specifications must be expanded
+JDK-8073304	P4	java.lang	未調査		Loading class methods using default ClassLoaders returns superclasse's method
+JDK-8072776	P4	java.util.stream	対象外	性能・メモリ消費の改善要望。結果の誤りなし。	Improve the collecting of list/set/map collectors
+JDK-8072586	P4	java.net	未調査		 HttpURLConnection.setFixedLengthStreamingMode()  performance regression
+JDK-8072064	P4	java.net	未調査		toLowerCase() in java.net.HostPortrange fails on underscore character
+JDK-8071541	P4	java.net	未調査		sun.net.idn is dependent on files under sun.text.normalizer beyond the scope of the assumption.
+JDK-8069327	P4	java.nio	未調査		(fs) HTTP download (via Files.copy) uses more CPU compared to wget
+JDK-8068568	P4	java.net	未調査		Socket Exception from bind to localhost if JVM installed on a share.
+JDK-8068370	P4	java.lang	未調査		(process) Executing recently modified file results in ETXTBSY
+JDK-8068253	P4	java.lang.invoke	未調査		MethodHandleInfo does not provide the referenced class
+JDK-8066972	P4	java.nio	未調査		The ZIP filesystem does not support arbitrary ZIP file prefixes
+JDK-8066267	P4	java.net	未調査		Unspecified NPE of the j.n.URLPermission constructors
+JDK-8066089	P4	javax.sql	未調査		CachedRowSetImpl.acceptChanges throws error when DATE column has NULLs
+JDK-8065540	P4	java.util.jar	未調査		ZipEntry.setExtra() behavior needs to be verified
+JDK-8062898	P4	java.lang	未調査		stderr and stdout do not respect the order in which they were called
+JDK-8062582	P4	java.lang:reflect	未調査		Classfile format contains insufficent information for implementing parts of the reflection API
+JDK-8062173	P4	java.util:i18n	未調査		Can set GregorianCalendar to time that doesn't exist for 2038+ in EST5EDT
+JDK-8061734	P4	java.net	未調査		URLClassLoader does not release jar under specific conditions
+JDK-8058622	P4	java.util.regex	該当経路なし	量指定子の反復ごとに Java の再帰フレームが増える問題。unjw の regex/engine.rs は明示的な状態と反復ループで処理。	StackOverflowError in java.util.regex
+JDK-8058279	P4	java.net	未調査		sun.net.www.http.HttpClient.parseHTTPHeader should throw SSLHandshakeException
+JDK-8058220	P4	java.lang:reflect	未調査		(reflect) no type annotations on a Parameter representing the annotated receiver
+JDK-8057898	P4	java.lang:reflect	未調査		Annotations on receiver type's type arguments are lost
+JDK-8055219	P4	javax.lang.model	対象外	コンパイラが提供する言語モデルまたはその API 仕様。unjw は javac のモデルを構築しない。	Handling of non-standard inputs in javax.lang.model.util.Types
+JDK-8054644	P4	java.util	未調査		(fmt) "no localization" assertions in j.u.Formatter specification are unclear
+JDK-8052118	P4	java.net	未調査		HttpURLConnection#getInputStream() disconnects when receiving 401
+JDK-8051862	P4	java.lang	未調査		(process) ProcessBuilder does not handle comma as delimiter in command
+JDK-8051713	P4	java.net	未調査		URL constructor/equals/hashCode/sameFile/openConnection synchronization issues
+JDK-8051633	P4	java.rmi	未調査		Method call on Rmi-bound Lambda executes in local JVM
+JDK-8051628	P4	java.net	未調査		java.net.URI 5-arg ctor is not verifying server authority
+JDK-8050208	P4	java.net	未調査		URL parsing with '#' in hostname produces invalid toString() representation
+JDK-8049630	P4	javax.naming	未調査		Custom socket factory is not checked for the existence of a getDefault() method
+JDK-8049619	P4	javax.naming	未調査		Custom socket factory is not type checked against javax.net.SocketFactory
+JDK-8049539	P4	javax.naming	未調査		Pooling LDAP connections doesn't work with custom socket factory
+JDK-8047065	P4	java.lang	未調査		(spec str) StringBuilder/StringBuffer insert methods should make the end parameter clearer
+JDK-8043335	P4	java.lang	未調査		Error in doc of Character.isLowerCase/UpperCase(char)
+JDK-8042996	P4	java.util	未調査		(prop) Properties should recommend that UTF-8 be used for Properties stored in XML format
+JDK-8042618	P4	java.net	未調査		Update java.net.*socketOption* to show these types are also used by the java.net socket types
+JDK-8041711	P4	java.lang	未調査		(process) Process stream lost with bash background scripts (lnx)
+JDK-8041675	P4	java.lang	未調査		java.vm.info not correctly reinitialized after System.setProperties(null)
+JDK-8041674	P4	java.lang	未調査		user.timezone property not initialized after System.setProperties(null)
+JDK-8037936	P4	java.nio	未調査		(fs) FileStore does not return correct information from DFS shares
+JDK-8037381	P4	java.net	未調査		SctpChannel.shutdown does not work after branch from SctpMultiChannel
+JDK-8035937	P4	java.net	未調査		DatagramSocket.getLocalAddress() doesn't work with IPv6 enabled on Vista/Mac
+JDK-8035055	P4	java.lang	未調査		(Process) embedded quoted strings with spaces not handled properly
+JDK-8033270	P4	java.net	未調査		URLPermission should state the risks of granting code this permission
+JDK-8031985	P4	java.io	未調査		File.list trims whitespaces from input even when \\?\ prefix is used
+JDK-8031571	P4	java.util.concurrent	未調査		java.util.concurrent.ConcurrentMap.replaceAll - @implNote vs @implSpec
+JDK-8031438	P4	java.util.logging	未調査		FileHandler throws OverlappingFileLockException
+JDK-8030156	P4	java.rmi	未調査		rmic: need to update CN and JA localizations for usage message
+JDK-8029714	P4	java.lang	未調査		potential race of System.out
+JDK-8029624	P4	java.lang	未調査		Class.checkInitted checks if System.out is null to determine if VM is booted
+JDK-8028804	P4	java.util.jar	未調査		Deflater.deflateBytes() may produce corrupted output on Deflater level/strategy change
+JDK-8028387	P4	java.util	未調査		(scanner) Scanner stops at end of internal buffer when scanning large string
+JDK-8027443	P4	java.net	未調査		TEST_BUG: 1000 ms is not enough for Socket.connect(InetSocketAddress, timeout) on slow boards in Xcomp mode
+JDK-8027360	P4	java.util	未調査		(prefs) java.util.prefs API adds a forward slash in front of every uppercase letter
+JDK-8025984	P4	java.nio	未調査		(fc) Cleaner terminates VM if unmap fails (confusing error)
+JDK-8025883	P4	java.io	未調査		PrintStream "autoFlush" parameter violates its API contract
+JDK-8025251	P4	java.util.logging	未調査		LogManager cleaner should use handler classloader during close
+JDK-8024931	P4	java.io:serialization	未調査		Deserialization fails with cyclic object graph and serial proxy
+JDK-8024284	P4	java.util.logging	対象外	OpenJDK 内部のコメント整理・ロガーの移行・初期化処理の統合。公開機能の不具合ではない。	Cleanup obsolete comments in logging.properties resource bundles
+JDK-8024267	P4	java.time	対象外	タイムゾーンデータの方針または OpenJDK 内部の変換特例の変更提案。具体的な誤結果の指定なし。	Stop using LMT for time-zones
+JDK-8022854	P4	java.lang	未調査		System.setProperties(null) does not remove implementation properties
+JDK-8022805	P4	java.util.stream	対象外	性能・メモリ消費の改善要望。結果の誤りなし。	Stream.concat with an empty stream should be a no-op
+JDK-8022792	P4	java.net	未調査		Files tagged with deleteOnExit are not deleted when accessed with jar protocol
+JDK-8022621	P4	javax.naming	未調査		LdapLoginModule ignores CommunicationException, returns  " Cannot find user [...] "
+JDK-8020751	P4	java.net	未調査		httpserver memory leak after IOException on OutputStream
+JDK-8020290	P4	java.io:serialization	未調査		ObjectInputStream.GetFields swallows ClassNotFoundException
+JDK-8019289	P4	java.util	未調査		(prefs) Preferences prints debug messages to stderr
+JDK-8016283	P4	java.util.concurrent	未調査		ArrayBlockingQueue throws Interrupted Exception when it shouldn't
+JDK-8015766	P4	java.util	未調査		(timer) Timer thread ignores InterruptedException
+JDK-8015414	P4	java.util.jar	未調査		Signature verification fails after pack200
+JDK-8014835	P4	-	未調査		Shell scripts with questionable use of java or javac
+JDK-8014727	P4	java.io:serialization	未調査		ObjectInputStream.readObject() throws undocumented NullPointerException
+JDK-8014468	P4	java.time	対象外	タイムゾーンデータの方針または OpenJDK 内部の変換特例の変更提案。具体的な誤結果の指定なし。	Need solution for the special handing in sun.util.calendar.ZoneInfoFile for tz Amman, Gaza and Hebron
+JDK-8013815	P4	java.io	未調査		PrintStream.print(char) has different autoflush behavior from PrintStream.write(int)
+JDK-8011258	P4	java.io	未調査		StringReader not thread safe
+JDK-8009631	P4	java.sql	未調査		NullPointerException in java.sql.DriverManager.println()
+JDK-8005547	P4	java.text	未調査		Incorrect Thai line breaking with BreakIterator.getCharacterInstance()
+JDK-8000436	P4	java.util.logging	対象外	LogRecord のバンドル名とバンドル本体は別の属性。名前からの自動読み込みは新しい動作。	LogRecord.setResourceBundleName() does not initialize the resource bundle field.
+JDK-7194869	P4	java.net	未調査		java.net.URLConnection javadocs don't indicate what the default timeout is
+JDK-7189284	P4	java.lang:reflect	未調査		Proxy generation fails for interfaces with many static variables
+JDK-7183387	P4	java.nio	未調査		(zipfs) Exception thrown by ZipFileSystemProvider when not a zip/JAR file does not contain detail
+JDK-7178900	P4	java.util:collections	未調査		Hashmaps deserializing with incorrect hashcodes because obj not yet deserialized
+JDK-7172206	P4	java.io:serialization	未調査		ObjectInputStream can swallow exceptions
+JDK-7169268	P4	java.net	未調査		security check inside URLClassLoader.loadClass() passes unexpectedly
+JDK-7160692	P4	java.util.jar	未調査		ZIP_Open_Generic should check for NULL
+JDK-7132277	P4	java.net	未調査		Failure to identify IPv4-Compatible Device Embedded IPv6 Address
+JDK-7117580	P4	java.rmi	未調査		Misc warnings in sun/rmi/rmic/iiop classes
+JDK-7102655	P4	java.net	未調査		(sctp) SctpStandardSocketOptions.InitMaxStreams.create throws IAE when passed 65536
+JDK-7095452	P4	java.nio	未調査		(fs spec) StandardOpenOption.DELETE_ON_CLOSE behavior should be clarified
+JDK-7092696	P4	java.net	未調査		NTLM-authentication with non ASCII-letters
+JDK-7082069	P4	java.lang:reflect	未調査		ParameterizedType does not define hashCode implementation
+JDK-7077254	P4	java.io	未調査		Audit and fix classes in java.io for cases where close may fail
+JDK-7072631	P4	java.net	未調査		Fix incorrect host name resolve for local machine
+JDK-7069190	P4	java.lang	未調査		user.home property should be configurable via the HOME variable
+JDK-7067623	P4	java.lang:reflect	未調査		(proxy) java.lang.reflect.Proxy does not take into account generic signature attributes
+JDK-7065235	P4	java.util	未調査		To interpret case-insensitive string locale independently
+JDK-7065230	P4	java.rmi	未調査		To interpret case-insensitive string locale independently
+JDK-7063932	P4	java.util.regex	未調査		java.util.regex.Matcher: Pattern can result in endless loop.
+JDK-7059532	P4	java.net	未調査		CookieManager - some cookies are not stored in CookieJar
+JDK-7054403	P4	java.nio	未調査		(aio spec) IllegalStateException should be thrown if I/O operation attempted after timeout
+JDK-7054233	P4	java.util.logging	対象外	OpenJDK 内部のコメント整理・ロガーの移行・初期化処理の統合。公開機能の不具合ではない。	convert remaining uses of j.u.logging in jdk repo to PlatformLogger
+JDK-7054204	P4	java.util.logging	対象外	OpenJDK 内部のコメント整理・ロガーの移行・初期化処理の統合。公開機能の不具合ではない。	further separate PlatformLogger from java.util.logging
+JDK-7046002	P4	java.net	未調査		Default value of Authenticator.getRequestorType() is not specified
+JDK-7044580	P4	java.net	未調査		Security related behavior of URL/HttpURLConnection classes is underspecified
+JDK-7040310	P4	java.net	未調査		(sctp) SctpChannel.getAllLocalAddresses doesn't return all local address
+JDK-7039691	P4	java.net	未調査		SocketPermission performs superfluous reverse DNS check on localhost
+JDK-7032410	P4	java.util.logging	対象外	ConsoleHandler.close は標準エラーを閉じずに flush のみを行う API。super.close の呼び出しは標準エラーを閉じてしまう。	java.util.logging.ConsoleHandler does not close properly and fails to write tail
+JDK-7031414	P4	java.rmi	未調査		TCPEndpoint check for localhost is incomplete
+JDK-7030716	P4	java.nio	未調査		Files.createXXX throws confusing NoSuchFileException when parent is not a directory
+JDK-7024273	P4	java.net	未調査		(spec) CookieManager.put/get methods are not documented
+JDK-7022071	P4	java.net	未調査		ResponseCache spec needs clarification
+JDK-7020604	P4	java.nio	未調査		(ch spec) AbstractInterruptibleChannel.end should be clearer
+JDK-7018017	P4	java.net	未調査		Spec for URLStreamHandler.openConnection(URL u, Proxy p) is not clear
+JDK-7017980	P4	java.net	未調査		URLConnection.equals(URL,URL) and hashCode(URL) methods are underspecified
+JDK-7016814	P4	java.lang	未調査		Refactor sun.misc.VM that a list of private internal properties can be shared by other code
+JDK-7011824	P4	java.net	未調査		InetAddress.getLocalHost() may return different results with java.net.preferIPv4Stack=true and false
+JDK-7009131	P4	java.util.logging	対象外	仕様説明またはテスト範囲の改善。報告に動作不良の具体例なし。	undocumented SecurityException in LOGGING API
+JDK-7009069	P4	java.util.jar	未調査		ZipFile.getEntry(String name) returns null because it does NOT respect the "language encoding flag"
+JDK-7006349	P4	java.nio.charsets	未調査		Incorrect character mapping for MS950_HKSCS
+JDK-7004076	P4	java.rmi	未調査		TEST_BUG: java/rmi/server/RMISocketFactory/useSocketFactory/activatable/UseCustomSocketFactory fails
+JDK-6998187	P4	java.util:collections	未調査		Size overflow in the HashMap implementation
+JDK-6986662	P4	java.lang	未調査		(ann) ClassLoader RuntimeVisibleAnnotations lost after RedefineClasses
+JDK-6984178	P4	java.util.regex	未調査		+ repetition on a regex causes StringIndexOutOfBoundsException (++ and +? works)
+JDK-6982173	P4	java.util:collections	未調査		(coll) Performance anomalies in AbstractSet.removeAll
+JDK-6981393	P4	java.net	未調査		URL class allows to perform IO without security checks
+JDK-6979881	P4	javax.naming	未調査		need instructive specification for LDAP filter syntax
+JDK-6978415	P4	java.net	未調査		Hang in java.net.ServerSocket.accept
+JDK-6976861	P4	java.lang	未調査		Throwable.detailMessage field should be final
+JDK-6973678	P4	java.net	未調査		com.sun.net.httpserver.create method creates lots of file descriptors
+JDK-6973212	P4	java.lang:reflect	未調査		Hidden type variable incorrectly represented in generic superclass signature
+JDK-6968852	P4	java.util.regex	対象外	性能改善または不要な文字列生成の抑制。誤った照合結果なし。	poor regex matching performance on large target strings
+JDK-6966674	P4	java.util.jar	未調査		Jar file leaved in spite of the OPEN_DELETE flag if it opened on the Mapped Network Drive (Samba)
+JDK-6962766	P4	java.nio	未調査		(fs) Initialization of FileSystemProvider causes too many class to load
+JDK-6959785	P4	java.nio.charsets	未調査		UTF-8 encoding does not recognize initial BOM
+JDK-6954610	P4	java.net	未調査		Docs implementation inconsistency with HttpURLConnection.getRequestProperties
+JDK-6944020	P4	java.net	未調査		transferTo() over the network: Sometimes nothing is written (EPIPE)
+JDK-6922151	P4	java.net	未調査		Cleanup static caching of method/fieldIDs and unnecessary global references
+JDK-6912873	P4	java.net	未調査		Digest Authentication (RFC 2617) not working - missing abs_path (without query)
+JDK-6883354	P4	java.io	未調査		File.mkdirs() method doesn't behave well when given /../
+JDK-6878454	P4	java.util.logging	未調査		LogManager class loading inconsistent with Java EE best practices
+JDK-6877836	P4	java.util	未調査		(scanner) Scanner#findInLine() / #skip() should be able to find/skip empty line
+JDK-6871306	P4	java.io	未調査		PrintStream.flush can consume thread interrupted status (sol)
+JDK-6863527	P4	java.net	未調査		Description of PortUnreachableException should link to verbage in connect method
+JDK-6862162	P4	java.nio.charsets	未調査		Wrong charset cached during VM start-up
+JDK-6850345	P4	java.util:collections	未調査		(coll) Collections.list() has a wrong signature
+JDK-6840419	P4	java.net	未調査		sun.net.ftp.FtpClient issues illegal commands after EPSV ALL
+JDK-6831731	P4	java.net	未調査		URLClassLoader runs slower if given jar:file:/x.jar!/ than if given file:/x.jar
+JDK-6800800	P4	java.net	未調査		InetAddress.getLocalHost().getHostAddress() returns 127.0.0.1 on Win Vista AMD
+JDK-6798979	P4	java.net	未調査		NetworkInterface.getNetworkInterfaces() handles multiple loopbacks incorrectly
+JDK-6795538	P4	java.nio.charsets	未調査		Inconsistences in case of charset names
+JDK-6795536	P4	java.nio.charsets	未調査		No system start for file.encoding=x-SJIS_0213
+JDK-6795309	P4	java.util.jar	未調査		JVM crashes after ^C when .jar file updated while application is running
+JDK-6791811	P4	java.rmi	未調査		Client does not call clean() for a dead remote object until GC occurs
+JDK-6790402	P4	java.nio.charsets	未調査		Speed-up FastCharsetProvider
+JDK-6786955	P4	java.nio.charsets	未調査		Sun's PCK converter returns unexpected result
+JDK-6768626	P4	java.net	未調査		InetAddress.getLocalHost() on isolated machines = UnknowHostException
+JDK-6761481	P4	java.nio.charsets	未調査		Charset#contains() should be examined
+JDK-6760975	P4	javax.sql	未調査		CachedRowSet failure on inserts
+JDK-6748229	P4	java.net	未調査		(spec) Inet6Address description of scoped address should be updated
+JDK-6745877	P4	javax.naming	未調査		error parsing X-OPTION schema element when it contains a closing parenthesis
+JDK-6727824	P4	java.util.jar	未調査		jar files will not run from a PVFS2 file system
+JDK-6719464	P4	java.util.logging	未調査		DEADLOCK: Between Throwable.PrintStackTrace and ConsoleHandler
+JDK-6714810	P4	java.io	未調査		File.canXXX always returns false for empty path
+JDK-6714335	P4	java.util	未調査		(prefs) java.util.prefs.Preferences.sync() does not work as documented
+JDK-6714327	P4	java.io:serialization	未調査		Refining the return type of readResolve fools serialization (covariant, serial).
+JDK-6708473	P4	java.rmi	未調査		Multiple successive registries with different socket factories fail with local clients
+JDK-6695369	P4	java.util.regex	未調査		Regex lookbehind fails to throw exception for non-obvious length quantifiers
+JDK-6673208	P4	java.net	未調査		com.sun.httpserver.HttpServer.stop should send TCP RST to persistent connections
+JDK-6672128	P4	java.net	未調査		StreamingOutputStream may not throw IOException when writing a small amount of data
+JDK-6670864	P4	java.net	未調査		IPv6 multicast messages arnt being passed to JAVA Receiver Application
+JDK-6669667	P4	java.net	未調査		(spec) Confusing specification of the URLStreamHandler.openConnection method
+JDK-6663825	P4	java.io	未調査		(file spec) File.mkdir/mkdirs should be clear that they return false if method does not create dir
+JDK-6663810	P4	java.io	未調査		(spec) File.mkdir should make it clear that it doesn't create parent directories
+JDK-6655061	P4	java.nio.charsets	未調査		Remove massively duplicated code for different ByteBuffer implementations
+JDK-6640604	P4	java.util	未調査		(scanner) Behaviour of Scanner.findInLine() differs between Java 5 and Java 6
+JDK-6625629	P4	java.net	未調査		Relations between 2-arg URL constructor and 4-arg constructor is non-obvious
+JDK-6614300	P4	java.io	未調査		(spec) OutputStream.write methods have inconsistent specs for closed stream
+JDK-6610726	P4	java.text	未調査		[Fmt-Nu] NumberFormat currency formatter results into -0.00
+JDK-6609703	P4	java.util	未調査		(fmt) Errors in Hungarian locale-specific formatting
+JDK-6609685	P4	java.text	未調査		[Fmt-Nu] A multithread-safe issue: the method of "NumberFormat.parse(String source)".
+JDK-6609425	P4	java.util:i18n	未調査		(cal) Calendar Weekly view select Jan 1 and changes year...
+JDK-6609295	P4	java.util:i18n	未調査		TimeZone.getTimeZone("GMT+0000") is 650 times slower
+JDK-6609292	P4	java.util:i18n	未調査		setTimeZone() causes errors in the Calendar, the workaround does not work.
+JDK-6604150	P4	java.net	未調査		HTTP auth fails when both proxy and www needs authentication
+JDK-6603190	P4	java.text	未調査		[Col] next() followed by previous() on CollationElementIterator not behaving as expected
+JDK-6587244	P4	javax.naming	未調査		LDAP connection pooling with custom socket factories not calling compare method
+JDK-6579726	P4	java.net	未調査		Bind of Multicastsocket with Wildcard could cause incorrect behavior
+JDK-6578042	P4	java.lang	未調査		System.clearProperty() throws ClassCastException if property value isn't a String
+JDK-6576056	P4	java.util:collections	未調査		(coll) AbstractSet/AbstractMap equals() method is asymmetric with large sets/maps
+JDK-6575877	P4	java.lang	未調査		(thread) Interrupt signal issued when thread is alive is lost
+JDK-6575403	P4	java.text	未調査		[Fmt-Da] Doc: Explanation for DateFormat.setLenient() is a bit confusing.
+JDK-6573092	P4	java.util	未調査		(rand) The first number returned by Random is almost independent of the seed
+JDK-6572804	P4	java.util.jar	未調査		SetDictionary() method throws IllegalArgumentException when invoked twice with Deflater/Inflater
+JDK-6570714	P4	java.io	未調査		File.mkdirs() fails on longest legal path name
+JDK-6567121	P4	javax.sql	未調査		acceptChanges method of the CachedRowSetImpl class handles Oracle CLOBs improperly
+JDK-6565079	P4	java.io	未調査		File.mkdir{s}?() always returns true for a file name nul.txt (win)
+JDK-6559034	P4	java.nio.charsets	未調査		Inconsistencies in charset names
+JDK-6552811	P4	java.io	未調査		PrintStream class implementation is inconsistent with its specification
+JDK-6539727	P4	java.util.jar	未調査		setStrategy() method in java.util.zip.Deflater causes other methods not to work
+JDK-6538769	P4	java.lang	未調査		(ref) String pool visible using soft and weak references after out of memory
+JDK-6536966	P4	javax.sql	未調査		javax.sql.rowset.serial.SerialRef
+JDK-6533026	P4	java.rmi	未調査		An RMI connection to the remote host under Web Start produces a warning
+JDK-6530697	P4	java.lang:class_loading	未調査		ClassLoader.getResourceAsStream returns modified JAR
+JDK-6530362	P4	java.util.regex	対象外	仕様説明またはテスト範囲の改善。報告に動作不良の具体例なし。	Clarify specifications of Matcher requireEnd() and hitEnd() methods
+JDK-6525563	P4	java.io:serialization	未調査		Memory leak in ObjectOutputStream
+JDK-6520207	P4	java.util.regex	対象外	MULTILINE なしの $ は末尾の改行の直前と入力末尾に一致する。異なる位置のゼロ幅一致。	Dollar/UnixDollar bad behavior shouldn't match twice in "\n"
+JDK-6514782	P4	java.rmi	未調査		scheduler threads should time out
+JDK-6513762	P4	java.rmi	未調査		deadlock in group VM creation failure with restartable objects
+JDK-6507804	P4	java.util.regex	対象外	性能改善または不要な文字列生成の抑制。誤った照合結果なし。	Pattern.quote could return metachar-free strings as is
+JDK-6507802	P4	java.lang:reflect	未調査		(reflect) Class.asSubclass throws uninformative CCE
+JDK-6501746	P4	java.net	未調査		Update specification of  SocketPermission.implies
+JDK-6497622	P4	java.net	未調査		some URLConnection APIs may throw unspecified SecurityException
+JDK-6493561	P4	java.util	未調査		(scanner) Scanner spec should warn that token must have Integer.MAX_VALUE or less elements
+JDK-6489723	P4	java.util.jar	未調査		Pack200 factory cannot instantiate additional Pack200 implementations
+JDK-6487095	P4	java.net	未調査		URLClassLoader fails to reload resources from dynamically changed jar-files
+JDK-6474446	P4	java.rmi	未調査		dangling conjunction in NoSuchObjectException doc
+JDK-6470126	P4	java.util.jar	未調査		java.util.jar.Attributes#containsKey fails with Strings, harming JSP usage
+JDK-6468225	P4	java.util.regex	対象外	Matcher 作成後に入力長を変更した場合は reset が必要。自動で探索範囲を変える要望。	find() behaves differently between 1.4 and 1.5 for the Matcher
+JDK-6467096	P4	java.util	未調査		(prefs) unhandled exception stops Event Dispatch Thread
+JDK-6464834	P4	java.io:serialization	未調査		ObjectOutputStream's internal array management limits maximum size
+JDK-6462869	P4	java.io	未調査		DataInputStream.read{Int,Short} should consider using readFully
+JDK-6462165	P4	java.lang	未調査		(process) Preach Process file handle hygiene
+JDK-6459435	P4	java.util.jar	未調査		ZipInputStream locks when you are working with sockets
+JDK-6457745	P4	java.io	未調査		PrintWriter.close() on a large file leaks FD
+JDK-6455463	P4	java.net	未調査		should not be able to rebind on an already used port
+JDK-6454497	P4	java.io	未調査		(spec) Write.write(int) subclasses unclear regarding supplementary character support
+JDK-6454426	P4	java.net	未調査		URLClassLoader: URLs that ends with "jar!/" is not assumed to refer to a jar file
+JDK-6448699	P4	java.util.logging	未調査		LogManager does not load log handler correctly
+JDK-6447659	P4	java.io:serialization	未調査		spec should not suggest that custom writeObject method may skip invoking defaultWriteObject
+JDK-6445991	P4	java.net	未調査		HTTPParameters provided parameters are not used
+JDK-6443578	P4	java.util.jar	未調査		Continuation lines in JAR manifests do not follow RFC-822
+JDK-6443068	P4	java.lang	未調査		Resource loading problem
+JDK-6420335	P4	java.rmi	未調査		(fmspec) incorrect statement about MarshalledObject.hashCode
+JDK-6409411	P4	java.util:collections	未調査		(coll) checked collection of primitive type: can create but cannot add to it
+JDK-6408498	P4	java.util.jar	未調査		Jar tool's command line help confusingly recommends using '/' in directory name
+JDK-6406728	P4	javax.lang.model	対象外	コンパイラが提供する言語モデルまたはその API 仕様。unjw は javac のモデルを構築しない。	Element.getEnclosedElements should not return static initializers from class files
+JDK-6402725	P4	java.net	未調査		Not possible to use SocketAddress type other than InetSocketAddress
+JDK-6395890	P4	java.util.jar	未調査		META-INF/MANIFEST.MF created incorrectly when "jar cm" given with invalid manifest file
+JDK-6394588	P4	java.net	未調査		URLConnection getInputStream() opens the stream twice, when the JAR is cached.
+JDK-6393841	P4	java.rmi	未調査		minor java.rmi.server.UID spec issues
+JDK-6380023	P4	java.util:i18n	未調査		(tz) API: some TimeZone methods can't deal with GMT offset and DST rule changes
+JDK-6378244	P4	java.rmi	未調査		DGCClient should be more conservative about omitting referenced ObjIDs in lease renewals
+JDK-6373620	P4	java.net	未調査		HttpURLConnection ignores allowUserInteraction property
+JDK-6371682	P4	java.util.jar	未調査		Using Inflater with reset with multiple threads throws OutOfMemoryError
+JDK-6368018	P4	java.io	未調査		File.can{Execute,Read}(),set{Read,Execut}able() return incorrect result for the file on mapped drive
+JDK-6362318	P4	java.lang	未調査		(thread) uncaught exception handler can be silenced by OutOfMemoryError
+JDK-6359929	P4	java.rmi	未調査		marshalling exception can be wrapped in UnmarshalException instead of MarshalException
+JDK-6350692	P4	java.util	未調査		(prop) .getProperty() and .setProperty() behaviour inconsistent.
+JDK-6350456	P4	java.net	未調査		(doc) java.net.DatagramSocket: special meaning of port value 0
+JDK-6344176	P4	java.lang	未調査		(process spec) Process.get{Error,Input,Output}Stream does not specify behaviour on closing stream
+JDK-6338068	P4	java.io	未調査		Win32FileSystem.normalize() misparses quotes causing Runtime.exec(<Quoted-UNC-Path>) failure (win)
+JDK-6337993	P4	java.util.regex	該当経路なし	量指定子の反復ごとに Java の再帰フレームが増える問題。unjw の regex/engine.rs は明示的な状態と反復ループで処理。	java.util.regex.Pattern StackOverflowError's on (x|y)*
+JDK-6337781	P4	java.lang	未調査		System.load() fails with an UnsatisfiedLinkError if path contains a space char.
+JDK-6332603	P4	java.rmi	未調査		custom socket factories used to export a remote object not garbage collected
+JDK-6328308	P4	java.util.jar	未調査		Clarify when a ZipInputStream receives EOF, when available() returns > 0
+JDK-6321269	P4	java.util	未調査		(prefs) Document Preferences.put throws SecurityException writing to System Prefs
+JDK-6310537	P4	java.io	未調査		File and File{*Stream,Writer} are inconsistent with respect to changes in user.dir
+JDK-6306875	P4	java.net	未調査		Reading from System.in while trying to obtain local host name can causes VM to hang
+JDK-6282434	P4	java.lang	未調査		Hang after OutOfMemory exception and large number of threads
+JDK-6279965	P4	java.rmi	未調査		complete 4457683 fix: release server socket originally created for exports on anonymous ports too
+JDK-6270774	P4	java.net	未調査		JarURLConnection.setRequestProperty does nothing.
+JDK-6262096	P4	java.net	未調査		Socket.getLocalAddress should specify if 0.0.0.0 or ::0 is returned when bound to wildcard address
+JDK-6258941	P4	javax.sql	未調査		Problem in performing Transaction using Webrowset
+JDK-6258319	P4	java.util.logging	未調査		No exception with FileHandler file has %h, but %h does not exist
+JDK-6254894	P4	javax.naming	未調査		Ldap URLs should have distinguished name of "" rather than null by default
+JDK-6253001	P4	javax.sql	未調査		joinrowset.joinrowset3.JoinRowSet3#testJoinRowSet22 fails
+JDK-6252102	P4	java.io:serialization	未調査		unpredictable behavior of "transient" keyword during serialization and deserialization
+JDK-6246549	P4	java.io	未調査		File.getCanonicalPath() does not detect broken symlinks
+JDK-6240058	P4	java.util.jar	未調査		Update ZipInputStream javadocs to describe more about getNextEntry() method
+JDK-6239036	P4	java.lang:class_loading	未調査		(cl) classLoader must be able to provide better diagnostics when encountering a malformed JAR
+JDK-6235096	P4	java.util	未調査		(prefs) Preferences.systemRoot is no longer created when it doesn't exist
+JDK-6223531	P4	java.io:serialization	未調査		Specification for SerializablePermission is incomplete
+JDK-6220006	P4	java.net	未調査		Fix for 5105410 introduced behaviour change
+JDK-6214419	P4	java.io	未調査		FileOutputStream(File) throws FileNotFoundException on directory with more than 65535 files (win)
+JDK-6214322	P4	javax.sql	未調査		In some casesCachedRowSetImpl.acceptChanges wrongly throw SyncProviderExceptions
+JDK-6214173	P4	java.io	未調査		File.getCanonicalFile() doesn't fail for invalid UNC paths containg ".."
+JDK-6213245	P4	java.net	未調査		HttpURLConnection does not properly call endAuthRequest() in all cases.
+JDK-6209658	P4	java.nio	未調査		(fc) FileChannel.lock() does not wakeup when file asynchronously closed (win)
+JDK-6208166	P4	java.io:serialization	未調査		Deserialization fails with cyclic object graph using HashSet
+JDK-6202442	P4	java.text	未調査		[AC] Undefined behaviour of AttributedCharacterIterator methods getRunLimit, getRunStart
+JDK-6202130	P4	java.util.jar	未調査		java.util.jar.Attributes.writeMain() can't handle multi-byte chars
+JDK-6201170	P4	java.nio.charsets	未調査		(cs spec) Clarify definition of charset "historical name"
+JDK-6200646	P4	javax.sql	未調査		JDBC RowSets : Use of setAutoCommit & setTransactionIsolation
+JDK-6191665	P4	javax.annotation.processing	対象外	javac のアノテーション処理。unjw のアーカイブ変換はプロセッサを実行しない。	JSR 269 could throw IllegalStateException for use of declarations from prior rounds
+JDK-6189465	P4	java.util.jar	未調査		More error detail when encountering problems reading Zip files.
+JDK-6184334	P4	java.nio.charsets	未調査		Massive duplication of code in contains(Charset) methods in UTF-* Charsets
+JDK-6178997	P4	java.util:i18n	未調査		(cal) Doc: it's not explicitly documented java.util.Calendar serialization are thread-unsafe
+JDK-5109452	P4	javax.naming	未調査		Cease sending ManageDsaIT control when application wishes to ignore referrals
+JDK-5105554	P4	java.util.jar	未調査		RFE: More specific error message when a jar or zip is corrupt
+JDK-5101298	P4	java.lang	未調査		(process) "IOException: Stream closed" if more data sent after Process.destroy
+JDK-5097859	P4	java.util	未調査		(prefs) WindowsPreferences warning messages when no admin privileges (w2k)
+JDK-5097226	P4	java.lang	未調査		Audit use of OS strings in native code for decoding errors
+JDK-5082983	P4	javax.sql	未調査		Cachedrowset synchronization problems with sqlserver
+JDK-5081283	P4	javax.sql	未調査		Cachedwoset problems with DB2 driver
+JDK-5066423	P4	java.util	未調査		(fmt) Formatter unspecified and unnatural behavior for index 0
+JDK-5064537	P4	java.util	未調査		UUID.nameUUID(String, UUID) method to correspond to declaration in IETF
+JDK-5063447	P4	java.util	未調査		(fmt) Formatter throws wrong exception for negative index
+JDK-5060040	P4	java.net	未調査		APPLETCLASSLOADER CONSTRUCTS INCORRECT URLS FOR CLASS NAMES WITH INTERNATIONAL C
+JDK-5056878	P4	java.util	未調査		(fmt) no spec for illegal format specifier; fixed text not allowed
+JDK-5055420	P4	java.lang:reflect	未調査		(reflect spec) Class.newInstance() @throws InstantiationException requires clarification
+JDK-5055099	P4	java.lang	未調査		(ref) Memory model issues for weak references
+JDK-5049959	P4	java.util	未調査		(prefs) Preferences get unusable by storing string values with ctrl chars
+JDK-5047688	P4	java.nio	未調査		(bf) Ridiculous direct-memory limits not handled correctly
+JDK-5039442	P4	java.io	未調査		PrintStream.print(char) flushes more than write(char) contrary to spec
+JDK-5029353	P4	java.io	未調査		File.isHidden() produces unexpected results for return values of File.rootFiles()
+JDK-5025339	P4	java.util	未調査		(prefs) BackingStoreException caused by NPE when calling Preferences.get
+JDK-5017026	P4	java.net	未調査		URLClassLoader throws unexpected IllegalArgumentException
+JDK-5012835	P4	java.util:i18n	未調査		serialVersionUID not private in java.util and java.text
+JDK-5003030	P4	java.lang	未調査		(ref spec) ref classes may require commentary on generic params in method signat
+JDK-5002842	P4	java.text	未調査		Doc: Some classes in java.text package don't document exceptions
+JDK-4995702	P4	java.lang	未調査		(spec) AbstractMethodError - additional cases when thown should be documented
+JDK-4992386	P4	java.lang	未調査		(spec) Document System.inheritedChannel()
+JDK-4986236	P4	java.sql	未調査		PreparedStatement.setTimestamp(..., Calendar) doc needs clarification
+JDK-4973988	P4	java.text	未調査		[Fmt-Nu] Incorrect displaying Float or Double value in JTable
+JDK-4965344	P4	java.util	未調査		(fmt) Minor updates to existing spec/implementation of format feature
+JDK-4964454	P4	java.util.logging	要精査	InterruptedIOException はタイムアウトでも発生し得る。割り込みを失う経路を個別に確認する。	StreamHandler swallows thread interrupts
+JDK-4957674	P4	java.io:serialization	未調査		Hash entries placed into wrong buckets during deserialization
+JDK-4953947	P4	java.rmi	未調査		(spec) RMIFailureHandler spec is incorrect
+JDK-4949827	P4	java.text	未調査		[Fmt] Format.formatObject(String, ParsePosition) leading whitespace ambiguity
+JDK-4943291	P4	java.text	未調査		[Col] Doc: CollationElementIterator.setOffset() throws undocumented exception
+JDK-4942467	P4	java.util	未調査		(prefs spec) BackingStore and InvalidPreferencesFormat should specify behaviour for null param
+JDK-4934971	P4	java.rmi	未調査		java.rmi.RemoteException spec: null reactions
+JDK-4933739	P4	java.util.logging	対象外	仕様説明またはテスト範囲の改善。報告に動作不良の具体例なし。	java.util.logging.XMLFormatter.getHead needs clarification
+JDK-4919208	P4	java.util	未調査		(prefs) errors in java.sun.com/j2se/1.4.1/docs/guide/lang/preferences.html
+JDK-4919127	P4	java.nio	未調査		(so spec) Confusing relationship between OP_CONNECT and OP_WRITE
+JDK-4916565	P4	java.io	未調査		(spec) PrintStream does not document use of charset consistently
+JDK-4912903	P4	java.net	未調査		The jar file gets downloaded for every ImageIcon(URL) constructor
+JDK-4909351	P4	java.net	未調査		SocketPermission implies returns confusing error message when host not found.
+JDK-4908934	P4	java.util.jar	未調査		Package class not compatible with the Manifest file specification
+JDK-4882826	P4	java.util:collections	未調査		(coll spec) Clarify the behavior of fail-fast iterators
+JDK-4879985	P4	java.io	未調査		FileOutputStream(File) fails when path contains ".." (unix)
+JDK-4879849	P4	java.lang	未調査		(spec) Runtime.{total,max}Memory() spec are unclear on whether memory usable by the JVM
+JDK-4868493	P4	java.lang	未調査		(thread spec) Clarify semantics of thread "context class loaders"
+JDK-4861704	P4	java.sql	未調査		Incorrect handling of the time data type in JDBC.
+JDK-4859838	P4	java.util:i18n	未調査		(rb) Clarify ResourceBundle javadocs for implicit inheritance of base bundle
+JDK-4849488	P4	java.rmi	未調査		(fmspec) spec should mention "at most once" call semantics
+JDK-4847336	P4	java.util	未調査		(prefs) JDK error messages from JVM not localized
+JDK-4844860	P4	java.net	未調査		SocketPermission should support IP address prefixes
+JDK-4838770	P4	java.util	未調査		(prefs) Requirement to install JVM as root not documented
+JDK-4835614	P4	java.io	未調査		BufferedInputStream.read() ignores EOF (^Z) on DOS console (win)
+JDK-4834480	P4	java.lang:class_loading	未調査		(spec) ClassLoader.getResourceAsStream - delegation model should be clarified
+JDK-4833833	P4	java.io	未調査		(spec) PrintWriter incorrectly describes character conversion
+JDK-4830496	P4	java.sql	未調査		Auto-generated Keys
+JDK-4827490	P4	java.util:i18n	未調査		(cal) Doc: Calendar.setTimeZone behavior undocumented
+JDK-4806072	P4	java.lang	未調査		(spec) Define the term "normal termination of the virtual machine"
+JDK-4788477	P4	java.io	未調査		(spec) File.setLastModified(long) file-modification time precision does not apply to FAT (win)
+JDK-4787260	P4	java.io	未調査		(spec) File.equals() spec suggests canonicalization but implemention does not canonicalize
+JDK-4768742	P4	java.text	未調査		Doc: improve DateFormat.setLenient API doc
+JDK-4762735	P4	java.util	未調査		(prefs) BackingStoreException thrown when preferences dir nfs share
+JDK-4751540	P4	java.util	未調査		(prefs) There is a warning for no reason when using preferences (lnx)
+JDK-4750577	P4	java.nio	未調査		(ch spec) SelectionKey.isConnectable spec clarification
+JDK-4744780	P4	java.lang	未調査		(spec) maxMemory, totalMemory, freeMemory and so on are broken
+JDK-4730084	P4	java.util	未調査		(prefs) AbstractPreferences.isUserNode() is not useful for a server environment
+JDK-4726942	P4	java.lang	未調査		(spec) System.set{In,Err,Out}() doesn't indicate whether null is valid
+JDK-4724499	P4	java.sql	未調査		ResultSet.updateObject(int, Object),ResultSet.updateBigDecimal()
+JDK-4724495	P4	java.sql	未調査		JDBC 3.0 spec section 11.6.1 Pooled Statements
+JDK-4724494	P4	java.sql	未調査		JDBC 3.0 spec section 11.6.1 Pooled Statements
+JDK-4724491	P4	java.sql	未調査		ConnectionPool Interface
+JDK-4722827	P4	java.lang	未調査		Runtime.{free,max,Total}Memory() specs are too limiting
+JDK-4716483	P4	java.rmi	未調査		server-side unmarshalling failure can cause connection reset to client
+JDK-4712419	P4	java.sql	未調査		DatabaseMetaData.getTypeInfo does not describe DISTINCT/STRUCT behaviour
+JDK-4705403	P4	java.text	未調査		API: DateFormat Should Supply Time Zone of Parsed Date
+JDK-4702483	P4	java.sql	未調査		PreparedStatement.getMetaData()
+JDK-4702475	P4	java.sql	未調査		PreparedStatement.setObject(xx,null)
+JDK-4702446	P4	java.sql	未調査		ResultSet.getByte()
+JDK-4686462	P4	java.lang	未調査		Runtime.getRuntime().maxMemory() does not correspond to -Xmx
+JDK-4674902	P4	java.rmi	未調査		(fmspec) deficiencies in RMI (JRMP) wire protocol specification
+JDK-4671804	P4	java.rmi	未調査		(fmspec) clarify meaning of "pass by reference" and "pass by copy" in RMI spec
+JDK-4644094	P4	java.rmi	未調査		(spec) Naming: unspecified behavior for empty names
+JDK-4641504	P4	java.rmi	未調査		REGRESSION: Space disallowed in URL passed to Naming.lookup()
+JDK-4633870	P4	java.sql	未調査		Timezone related details has to be explicitely mentioned in Jdbc spec.
+JDK-4629315	P4	java.util.logging	未調査		Appending of XML Logfiles doesn't merge new records
+JDK-4625532	P4	java.io	未調査		ready() in BufferedReader results inconsistent between signed and unsigned jar
+JDK-4619777	P4	java.nio.charsets	未調査		(cs) Charset providers are not looked up via the context class loader
+JDK-4614552	P4	java.lang	未調査		(process) Command prompt does not kill java process (w2k, wnt)
+JDK-4523159	P4	java.net	未調査		getResourceAsStream on jars in path with "!"
+JDK-4517644	P4	java.lang:reflect	未調査		Core reflection setter type conversion spec bugs
+JDK-4509834	P4	java.io	未調査		PrintStream.close repeatedly invoked
+JDK-4506427	P4	java.util:collections	未調査		(coll spec) List.subList doc IndexOutOfBoundsException vs. IllegalArgumentException
+JDK-4506199	P4	java.io	未調査		BufferedReader.ready() returns false on EOS
+JDK-4503151	P4	java.text	未調査		[Fmt-Nu] Doc: The spec for DecimalFormat.parse method is incomplete
+JDK-4494415	P4	java.nio.charsets	未調査		(cs) Repeated {de,en}code(...,true) do not throw IllegalStateException
+JDK-4485433	P4	java.text	未調査		[Fmt-Da] Use of SimpleDateFormat.parse yields incorrect results without timezone portion
+JDK-4478625	P4	java.lang	未調査		(ref spec) Better explanation of WeakReference, SoftReference, WeakHashMap
+JDK-4462737	P4	java.nio	未調査		(ch spec) AbstractSelectableChannel.implCloseChannel spec is incorrect - should cancel keys first
+JDK-4458268	P4	java.nio	未調査		(ch) Key-cancellation mechanism has race conditions
+JDK-4452333	P4	java.rmi	未調査		(spec) java.rmi.server.RMISocketFactory.createSocket() should specify more excep
+JDK-4428402	P4	java.io	未調査		(spec) java.io file-opening constructors ignore trailing slashes
+JDK-4425788	P4	java.util.jar	未調査		JAR spec should state whether names such as META-INF are case-sensitive
+JDK-4420157	P4	java.rmi	未調査		(perf) heavy loads yield connection refused
+JDK-4419693	P4	java.rmi	未調査		(spec) SecurityException is not specified in some methods in RMI
+JDK-4415668	P4	java.rmi	未調査		UnmarshalException can leave conn in invalid state
+JDK-4415272	P4	java.io	未調査		\u2028 and \u2029 should map to line.separator per Unicode 4.0 Newline Guidelines
+JDK-4411569	P4	java.io	未調査		JVM stdin/stdout cannot be set to named pipe
+JDK-4397305	P4	java.text	未調査		[BI] line breaking problem with non-break chars
+JDK-4396979	P4	java.io:serialization	未調査		(spec) serialization doc should mention writeReplace/readResolve inheritance and overrideability
+JDK-4387212	P4	java.io	未調査		RandomAccessFile constructor will overwrite a hidden file (win)
+JDK-4383963	P4	java.text	未調査		[Col] Doc: wrong description in Collator api doc
+JDK-4379372	P4	java.io	未調査		Win32FileSystem.canonicalize is too slow
+JDK-4378069	P4	java.io	未調査		(spec) No description of behavior when null is passed to constructor of DataInputStream
+JDK-4362472	P4	java.nio.charsets	未調査		Mac encodings need to be updated.
+JDK-4331196	P4	java.rmi	未調査		(fmspec) document rmic switch -v1.1
+JDK-4331191	P4	java.rmi	未調査		(fmspec) stub/skeleton code needs detailed specification
+JDK-4312621	P4	java.util:i18n	未調査		(cal) API: DST transition handling is ambiguous in GregorianCalendar
+JDK-4312282	P4	java.text	未調査		Doc: localPatternChars description should be in DateFormat API doc
+JDK-4296917	P4	java.lang	未調査		portability : VM assumes jlong is a scalar type
+JDK-4291372	P4	java.io	未調査		PipedOutputStream.connect(PipedInputStream) contains race condition
+JDK-4290712	P4	java.lang	未調査		JVM property user.name should reflect effective user instead of real user
+JDK-4283544	P4	java.lang:reflect	未調査		Field and Method cannot check accessibility against referenced class
+JDK-4270867	P4	java.text	未調査		[Fmt-Me] MessageFormat recursion problem
+JDK-4227284	P4	java.text	未調査		[Fmt-Da] [Doc] Inconsistent results when parsing Strings with SimpleDateFormat
+JDK-4212324	P4	java.net	未調査		Packets sent to broadcast address not received on servers bound to specific addr
+JDK-4180090	P4	java.lang	未調査		java.lang.Character.Subset should be abstract
+JDK-4178089	P4	java.io	未調査		(docs) java.io.File,FileDescriptor: Relationship unclear
+JDK-4140361	P4	java.io	未調査		(spec) PrintWriter constructors don't always clear on buffering
+JDK-8398694	P5	-	未調査		JsonValueException misreports its location with a newline before the colon
+JDK-8398013	P5	java.lang.classfile	検証中	OpenJDK 25 と変更前の unjw の両方で再現。修正後の回帰試験待ち。	ConstantInstruction.ofLoad missing validation
+JDK-8383667	P5	java.util.regex	検証中	文字クラス・コメント・量指定子・後読みの比較用に短い入力を用意。	Look-behind containing alternation quantified with fixed repetitions does not compile with a non-obvious length exception
+JDK-8379812	P5	java.util	未調査		ServiceLoader throws ServiceConfigurationError when service type is an array class
+JDK-8375349	P5	java.time	対象外	新しい形式・型・API のサポートを求めるもの。	JDK-8073927 can be fixed now thanks to the introduction of `forRemoval` in Java SE 9
+JDK-8369592	P5	-	未調査		Missing @since 9 tags
+JDK-8367940	P5	java.lang:class_loading	未調査		ClassLoader.getSystemResource(null) throws NPE
+JDK-8360134	P5	java.util.concurrent	未調査		Potential Deadlock in LinkedBlockingQueue under Concurrency
+JDK-8340627	P5	java.text	未調査		AttributedStringIterator.relevantAttributes is unused
+JDK-8327113	P5	java.sql	未調査		Unexpected Exception after CachedRowSet.acceptChanges()
+JDK-8284046	P5	java.io:serialization	未調査		reconsider cleanup of OptionalDataException
+JDK-8283406	P5	java.util	未調査		(scanner) clarify when Scanner should be closed and what it closes
+JDK-8260488	P5	java.net	未調査		Description of SocketOptions.SO_TIMEOUT is confusing
+JDK-8259625	P5	java.lang.module	未調査		doc error in jdk.internal.module.Resources.toPackageName(String)
+JDK-8253444	P5	java.util.jar	未調査		Improve coverage for Deflater/Inflater::setDictionary methods
+JDK-8240720	P5	java.net	未調査		The pushed stream number may be wrong in HTTP client logs
+JDK-8222433	P5	java.net	未調査		URL.openStream() is an extremely slow
+JDK-8213757	P5	java.net	未調査		Investigate the possibility of updating the reference to the spec in java.net.Inet6Address
+JDK-8200473	P5	-	未調査		cond? true : false patterns in openjdk
+JDK-8187652	P5	java.lang	未調査		(spec str) clarify specs of String.replace, replaceFirst, replaceAll
+JDK-8187488	P5	java.lang	未調査		IncompatibleClassChange circular definition
+JDK-8181754	P5	java.util:collections	未調査		Collections.emptyNavigableSet/Map do not specify the comparator
+JDK-8158748	P5	java.nio	未調査		Speedup creation of nio.zipfs.ZipPath + performance regression from JDK-8061777
+JDK-8150505	P5	java.util:i18n	未調査		Timezone incorrectly identified if /etc/locatime link leads to another link.
+JDK-8146872	P5	java.sql	未調査		java.sql.DriverManager can return invalid result with multiple classloader usage
+JDK-8143020	P5	java.util:collections	未調査		no-arg ArrayList constructor specification has confusing wording about capacity
+JDK-8081639	P5	java.nio	未調査		(ch spec) Channels.newInputStream result may not work as expected with non-blocking channels
+JDK-8079883	P5	-	未調査		Dubious key computation in ConstantPool.sortKey
+JDK-8065563	P5	java.io:serialization	未調査		ObjectStreamClass.lookup caches OutOfMemoryError
+JDK-8047342	P5	java.io	未調査		FileOutputStream fails with Access denied when file has "hidden" or "system" attributes set
+JDK-8028791	P5	java.util.logging	対象外	OpenJDK 内部のコメント整理・ロガーの移行・初期化処理の統合。公開機能の不具合ではない。	Cleanup: LogManager.readPrimordialConfiguration() could be merged into LogManager.ensureLogManagerInitialized()
+JDK-8020712	P5	java.text	未調査		java.lang.InternalError: java.io.IOException: Stream closed from BreakIterator
+JDK-8009599	P5	java.rmi	未調査		some RMI docs assume that IP addresses are unique
+JDK-8007407	P5	-	未調査		Remove uses of _ as identifier in jdk
+JDK-6908009	P5	java.lang	未調査		(spec) Thread.interrupt should reference other synchronization primitives that may be interrupted
+JDK-6904207	P5	java.rmi	未調査		Unmarshalling primitive classes is extremely costly
+JDK-6594730	P5	java.util	未調査		UUID.getVersion() is only meaningful for Leach-Salz variant
+JDK-6463351	P5	java.io	未調査		Reading from Console requires permissions
+JDK-6368019	P5	java.util	未調査		(scanner) java.util.Scanner stops reading input when built from java.io.File
+JDK-6201175	P5	java.text	未調査		[AC] Undefined properties for AttributedCharacterIterator.Attribute (and subcasses) fields
+JDK-6200820	P5	java.text	未調査		[AC] Unclear assertion in AttributedCharacterIterator.Attribute
+JDK-5054828	P5	java.rmi	未調査		miscellaneous bugs in processing of "strong" clean calls
+JDK-5035474	P5	java.util	未調査		(fmt) "null argument causes NullPointerException" doesn't always apply
+JDK-5003719	P5	java.util:i18n	未調査		Doc: Some classes in java.util package don't document exceptions
+JDK-4936864	P5	java.io	未調査		File.getCanonicalPath() determines incorrect path if the path contains "<" or ">" (win)
+JDK-4915051	P5	java.net	未調査		URLClassLoader considers query component when looking for trailing slash
+JDK-4914280	P5	java.nio.charsets	未調査		(cs spec) Specs ambiguous about coder underflow vs. overflow
+JDK-4848904	P5	java.util:i18n	未調査		(cal) Doc: need to clarify the recalculation on the add operation
+JDK-4830577	P5	java.util:collections	未調査		(coll spec) Docs for java.util need to reflect generics
+JDK-4665540	P5	java.io	未調査		(spec) File.getAbsolutePath and resolution of "." and ".."
+JDK-4329879	P5	java.util:i18n	未調査		(tz) Doc: TimeZone.getOffset is poorly documented
+JDK-4313761	P5	java.lang	未調査		Object.{sleep,wait} should reject unsupported timeout values
+JDK-4178071	P5	java.io	未調査		(spec) FileInputStream.close() and lifetime of FileDescriptors

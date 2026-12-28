@@ -147,7 +147,7 @@ impl Deployment {
         assert!(self.finish_dispatch(token, result).is_none());
         #[cfg(target_os = "linux")]
         if let (Some(sample), Some((a, b)), Some((c, d))) = (sample, enter, exit) {
-            sample.finish(a, c, b, d, true);
+            sample.finish(a, c, b, d, true, self.store.data());
         }
         if let Some(counters) = &mut self.host_calls {
             counters.report(&mut self.store);

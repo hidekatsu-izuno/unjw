@@ -15,7 +15,7 @@ use crate::wasm::{
     },
 };
 
-use super::{Class, emit::get, parameters::empty_array};
+use super::{Class, emit::get};
 
 #[derive(Clone, Copy)]
 pub(super) enum Method {
@@ -67,7 +67,7 @@ impl Method {
                 code.extend([
                     W::I32Const(abi::REMOTE_USER),
                     W::RefNull(ARRAY_HEAP),
-                    empty_array(chars),
+                    linker.array_template(chars),
                     W::Call(linker.import(Import::ServletText)),
                     W::LocalTee(CACHED),
                     W::RefIsNull,

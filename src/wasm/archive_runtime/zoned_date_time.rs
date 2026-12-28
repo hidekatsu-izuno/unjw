@@ -959,14 +959,14 @@ fn iso_prefix(
         if weekday.is_none() {
             p.position = 0;
         }
-        let day = p.number(1, 9)?;
+        let day = p.rfc_day(resolver == Resolver::Strict)?;
         p.expect(b' ')?;
         let month = p
             .text_value(&MONTHS)
             .ok_or_else(|| ParseError::syntax(p.position))?
             + 1;
         p.expect(b' ')?;
-        let year = p.number(1, 9)?;
+        let year = p.rfc_year(resolver == Resolver::Strict)?;
         p.expect(b' ')?;
         (year, i64::from(month), day, weekday)
     } else if mode == BASIC_ISO_DATE {
@@ -1014,7 +1014,7 @@ fn iso_prefix(
     let (hour, minute, second, nanos) = if date_only(mode) {
         (0, 0, 0, 0)
     } else {
-        p.time(rfc)?
+        p.time(rfc, resolver == Resolver::Strict)?
     };
     let time_end = p.position;
     if rfc {
@@ -1179,8 +1179,18 @@ struct Parser<'a> {
 }
 
 impl Parser<'_> {
-    fn time(&mut self, rfc: bool) -> Result<(i64, i64, i64, i32), ParseError> {
-        let (min, max) = if rfc { (1, 9) } else { (2, 2) };
+    // RFC_1123_DATE_TIME accepts variable widths by default. When strict
+    // resolution is requested, enforce its documented numeric widths.
+    fn rfc_day(&mut self, strict: bool) -> Result<i64, ParseError> {
+        self.number(1, if strict { 2 } else { 9 })
+    }
+
+    fn rfc_year(&mut self, strict: bool) -> Result<i64, ParseError> {
+        if strict { self.number(4, 4) } else { self.number(1, 9) }
+    }
+
+    fn time(&mut self, rfc: bool, strict: bool) -> Result<(i64, i64, i64, i32), ParseError> {
+        let (min, max) = if rfc && !strict { (1, 9) } else { (2, 2) };
         let hour = self.number(min, max)?;
         self.expect(b':')?;
         let minute = self.number(min, max)?;

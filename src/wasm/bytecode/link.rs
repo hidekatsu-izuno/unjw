@@ -684,6 +684,7 @@ pub(super) struct Linker<R> {
     special_lookup: super::language::method_handle::special::Registry,
     signatures: HashMap<String, Signature>,
     globals: Vec<Value>,
+    array_templates: BTreeMap<u32, u32>,
     fields: HashMap<FieldRef, u32>,
     finalizer_owner: Option<u32>,
     allocated: BTreeSet<u32>,
@@ -929,6 +930,7 @@ impl<R: Read + Seek> Linker<R> {
             special_lookup: Default::default(),
             signatures: HashMap::new(),
             globals: Vec::new(),
+            array_templates: BTreeMap::new(),
             fields: HashMap::new(),
             finalizer_owner: None,
             allocated: BTreeSet::new(),
@@ -2164,6 +2166,17 @@ impl<R: Read + Seek> Linker<R> {
         let index = self.globals.len() as u32;
         self.globals.push(value);
         index
+    }
+
+    /// Type witness for host imports that allocate a fresh result. Never
+    /// use for a Java-visible array, even an empty one: identity is observable.
+    pub(super) fn array_template(&mut self, ty: u32) -> W<'static> {
+        if let Some(&global) = self.array_templates.get(&ty) {
+            return W::GlobalGet(global);
+        }
+        let global = self.global(Value::Ref(ty));
+        self.array_templates.insert(ty, global);
+        W::GlobalGet(global)
     }
 
     pub fn builtin_global(&mut self, name: &str, value: Value) -> u32 {
@@ -17751,6 +17764,27 @@ fn emit_with_archive<R: Read + Seek>(
             continue;
         }
         global_indices.push(linker.imported_globals.len() as u32 + globals.len());
+        // Each instance owns its templates. Keep them private even in
+        // images that import other globals from a shared class loader.
+        if let Value::Ref(array) = *kind
+            && linker.array_templates.get(&array) == Some(&(index as u32))
+        {
+            globals.global(
+                GlobalType {
+                    val_type: ValType::Ref(RefType {
+                        nullable: false,
+                        heap_type: HeapType::Concrete(array),
+                    }),
+                    mutable: false,
+                    shared: false,
+                },
+                &ConstExpr::extended([W::ArrayNewFixed {
+                    array_type_index: array,
+                    array_size: 0,
+                }]),
+            );
+            continue;
+        }
         let tracks_synchronizers = linker.synchronizer_tracking == Some(index as u32);
         let value = match ty {
             ValType::I32 if tracks_synchronizers => ConstExpr::i32_const(i32::from(

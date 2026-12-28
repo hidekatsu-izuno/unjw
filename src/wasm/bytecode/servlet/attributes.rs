@@ -83,7 +83,7 @@ pub(super) fn transport<R: Read + Seek>(
         code.extend([
             W::I32Const(field),
             W::RefNull(ARRAY_HEAP),
-            empty_array(chars),
+            linker.array_template(chars),
             W::Call(servlet_text),
             W::LocalTee(text),
             W::RefIsNull,

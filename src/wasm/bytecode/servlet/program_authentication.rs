@@ -18,7 +18,6 @@ use crate::wasm::{
 use super::{
     Class, GET_STRING, SET_HEADER,
     emit::{array_ref, get, virtual_method},
-    parameters::empty_array,
 };
 
 #[derive(Clone, Copy)]
@@ -106,7 +105,7 @@ impl Method {
                 code.extend([
                     W::I32Const(abi::CHALLENGE_TEXT),
                     W::RefNull(ARRAY_HEAP),
-                    empty_array(chars),
+                    linker.array_template(chars),
                     W::Call(linker.import(Import::ServletText)),
                     W::StructNew(string),
                     W::Call(virtual_method(

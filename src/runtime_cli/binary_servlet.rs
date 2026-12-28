@@ -208,8 +208,10 @@ pub(super) struct Deployment {
 }
 
 pub(super) struct Host {
+    #[cfg(all(target_os = "linux", feature = "trace-imports"))]
+    imports: timing::Imports,
     compute: compute::Handoff,
-    chars: Option<Arc<wasmtime::ArrayRefPre>>,
+    chars: Option<Box<wasmtime::ArrayRefPre>>,
     media_type: Option<response_encoding::MediaType>,
     archive: archive::Runtime,
     exchange: Option<Exchange>,
@@ -249,16 +251,18 @@ fn char_array_from_slice(
     template: &GuestArray,
     units: &[u16],
 ) -> wasmtime::Result<GuestArray> {
-    let allocator = match &caller.data().chars {
-        Some(cached) if cached.matches_array(&*caller, template)? => Arc::clone(cached),
+    // The Store is exclusively borrowed during allocation. Move the
+    // cached allocator out and back without sharing it across requests.
+    let allocator = match caller.data_mut().chars.take() {
+        Some(cached) if cached.matches_array(&*caller, template)? => cached,
         _ => {
             let ty = template.ty(&*caller)?;
-            let allocator = Arc::new(wasmtime::ArrayRefPre::new(&mut *caller, ty));
-            caller.data_mut().chars = Some(Arc::clone(&allocator));
-            allocator
+            Box::new(wasmtime::ArrayRefPre::new(&mut *caller, ty))
         }
     };
-    wasmtime::ArrayRef::new_from_i16_slice(caller, &allocator, units)
+    let result = wasmtime::ArrayRef::new_from_i16_slice(&mut *caller, &allocator, units);
+    caller.data_mut().chars = Some(allocator);
+    result
 }
 
 pub(super) fn runtime(host: &mut Host) -> &mut archive::Runtime {
@@ -345,6 +349,8 @@ impl Host {
             default_dispatch,
         )?;
         let host = Host {
+            #[cfg(all(target_os = "linux", feature = "trace-imports"))]
+            imports: Default::default(),
             compute: compute::Handoff::default(),
             chars: None,
             media_type: None,
@@ -457,6 +463,8 @@ impl Deployment {
             https_redirect,
         )?;
         let mut store = Store::new(&engine, host);
+        #[cfg(all(target_os = "linux", feature = "trace-imports"))]
+        timing::install(&mut store);
         store
             .data_mut()
             .archive
@@ -668,7 +676,7 @@ impl Deployment {
         let work = self.finish_dispatch(token, result);
         #[cfg(target_os = "linux")]
         if let Some(sample) = sample {
-            sample.finish(started.unwrap(), finished.unwrap(), cpu_enter.unwrap(), cpu_exit.unwrap(), false);
+            sample.finish(started.unwrap(), finished.unwrap(), cpu_enter.unwrap(), cpu_exit.unwrap(), false, self.store.data());
         }
         let finish_time = finished.map(|end| end.elapsed());
         if let Some(counters) = &mut self.host_calls {

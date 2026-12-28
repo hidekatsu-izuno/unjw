@@ -2,6 +2,7 @@
 
 mod options;
 mod proxy;
+mod standalone;
 mod typed;
 mod wire;
 
@@ -1035,7 +1036,7 @@ impl Listener {
                 };
                 let mut failure = op::BIND;
                 for address in addresses {
-                    if !crate::runtime_cli::network::listen(address.port()) {
+                    if address.port() != 0 && !crate::runtime_cli::network::listen(address.port()) {
                         continue;
                     }
                     let bound = self
@@ -1045,6 +1046,13 @@ impl Listener {
                         .open(address, true)
                         .and_then(|socket| {
                             socket.bind(address)?;
+                            // Port zero is resolved by bind. Check it before the
+                            // socket can queue even a single incoming connection.
+                            if address.port() == 0
+                                && !crate::runtime_cli::network::listen(socket.local_addr()?.port())
+                            {
+                                return Err(io::ErrorKind::PermissionDenied.into());
+                            }
                             socket.listen(if backlog > 0 { backlog as u32 } else { 50 })
                         });
                     match bound {
@@ -1400,6 +1408,7 @@ pub(super) fn link<T: 'static>(
     linker: &mut Linker<T>,
     runtime: fn(&mut T) -> &mut crate::runtime_cli::archive::Runtime,
 ) -> Result<()> {
+    standalone::link(linker)?;
     typed::link(linker)?;
     proxy::link(linker, runtime)?;
     linker.func_wrap(

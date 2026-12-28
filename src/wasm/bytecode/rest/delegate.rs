@@ -107,6 +107,7 @@ pub(super) fn handles(owner: &str) -> bool {
 pub(super) fn default_method<R: Read + Seek>(
     owner: &str,
     name: &str,
+    desc: &str,
     id: u32,
     l: &mut Linker<R>,
     c: &mut Vec<W<'static>>,
@@ -133,6 +134,7 @@ pub(super) fn default_method<R: Read + Seek>(
         return Ok(vec![]);
     }
     match name {
+        "bootstrap" => return server::start(desc, id, l, c),
         "createUriBuilder" => c.push(StructNewDefault(l.builtin_instance(builtin(uri::IMPL)))),
         "createEntityPartBuilder" => return part::create(id, l, c),
         "createConfigurationBuilder" => return configuration::create(id, l, c),

@@ -2607,6 +2607,8 @@ mod import_table {
         RmiDgcActive => "rmi-dgc-active" : [EXTERN] -> [I32],
         RmiRefParts => "rmi-ref-parts" : [ARRAY_REF, ARRAY_REF] -> [ARRAY_REF, I32],
         RmiRefToken => "rmi-ref-token" : [ARRAY_REF, I32, ARRAY_REF] -> [NULLABLE_ARRAY],
+        RestReceive => "rest-receive" : [EXTERN_REF, ARRAY_REF] -> [EXTERN, NULLABLE_ARRAY],
+        RestReply => "rest-reply" : [EXTERN_REF, I32, ARRAY_REF] -> [],
         RestUriTransform => "rest-uri-transform" : [EXTERN, I32, ARRAY_REF, I32, ARRAY_REF] -> [EXTERN, NULLABLE_ARRAY, I32],
         UriCheckVersioned => "uri-check-versioned" : [ARRAY_REF, I32] -> [I32, NULLABLE_ARRAY],
         UriCheckServer => "uri-check-server" : [ARRAY_REF] -> [I32, NULLABLE_ARRAY],

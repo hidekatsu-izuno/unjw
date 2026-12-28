@@ -131,7 +131,7 @@ impl Operation {
                 code.extend(get(class, 0, 0));
                 code.extend([
                     W::I32Const(operation),
-                    empty(chars),
+                    linker.array_template(chars),
                     W::Call(linker.import(Import::ServletSessionText)),
                     W::LocalTee(scratch),
                     W::RefIsNull,
@@ -507,13 +507,6 @@ fn illegal_state<R: Read + Seek>(linker: &mut Linker<R>) -> [W<'static>; 2] {
     exceptions::throw_new(linker.exception(Builtin::IllegalStateException))
 }
 
-fn empty(chars: u32) -> W<'static> {
-    W::ArrayNewFixed {
-        array_type_index: chars,
-        array_size: 0,
-    }
-}
-
 fn get_or_create<R: Read + Seek>(
     linker: &mut Linker<R>,
     code: &mut Vec<W<'static>>,
@@ -551,7 +544,7 @@ fn get_or_create<R: Read + Seek>(
         W::StructNew(session),
         W::LocalTee(scratch),
         cast(session),
-        empty(chars),
+        linker.array_template(chars),
         W::Call(linker.import(Import::ServletNewSession)),
         W::I32Eqz,
         W::If(BlockType::Empty),

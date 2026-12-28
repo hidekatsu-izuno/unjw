@@ -3,7 +3,55 @@
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
+// Keep counters with the Store, since a driver may run several Stores.
+// Exclude nested re-entry into Wasm from the time attributed to imports.
+#[cfg(feature = "trace-imports")]
+#[derive(Default)]
+pub(super) struct Imports {
+    depth: usize,
+    entered: Option<Duration>,
+    cpu: Duration,
+    calls: u64,
+}
+
+#[cfg(feature = "trace-imports")]
+pub(super) fn install(store: &mut wasmtime::Store<super::Host>) {
+    if SAMPLES.is_none() {
+        return;
+    }
+    store.call_hook(|mut state, event| {
+        use wasmtime::CallHook::*;
+        let t = &mut state.data_mut().imports;
+        let now = super::thread_cpu();
+        if let Some(start) = t.entered.take() {
+            t.cpu += now.saturating_sub(start);
+        }
+        match event {
+            CallingWasm => {
+                if t.depth == 0 {
+                    t.cpu = Duration::ZERO;
+                    t.calls = 0;
+                }
+                t.depth += 1;
+            }
+            ReturningFromWasm => {
+                t.depth -= 1;
+                if t.depth > 0 {
+                    t.entered = Some(now);
+                }
+            }
+            CallingHost => {
+                t.calls += 1;
+                t.entered = Some(now);
+            }
+            ReturningFromHost => {}
+        }
+        Ok(())
+    });
+}
+
 struct Row {
+    imports: Option<(u64, Duration)>,
     executor: i32,
     times: [u64; 7],
     local: bool,
@@ -105,6 +153,7 @@ impl Sample {
         cpu_enter: Duration,
         cpu_exit: Duration,
         local: bool,
+        _host: &super::Host,
     ) {
         let cpu_done = super::thread_cpu();
         let values = [
@@ -119,6 +168,10 @@ impl Sample {
         let mut samples = SAMPLES.as_ref().unwrap().lock().unwrap();
         if samples.len() < samples.capacity() {
             samples.push(Row {
+                #[cfg(feature = "trace-imports")]
+                imports: Some((_host.imports.calls, _host.imports.cpu)),
+                #[cfg(not(feature = "trace-imports"))]
+                imports: None,
                 executor: rustix::thread::gettid().as_raw_nonzero().get(),
                 times: values.map(|d| d.as_nanos() as u64),
                 local,
@@ -153,15 +206,16 @@ pub(crate) fn report() {
         let Some(origin) = rows.iter().map(|r| r.start).min() else {
             return;
         };
-        for Row { times: [q, a, b, c, d, e, f], local, driver, claimed, start, reply, client, executor } in rows.drain(..) {
+        for Row { imports, times: [q, a, b, c, d, e, f], local, driver, claimed, start, reply, client, executor } in rows.drain(..) {
             let (handoff, receive) = reply.and_then(|row| {
                 let (sent, _, _) = row.sent.get()?;
                 Some((sent.duration_since(start).as_nanos() as i128,
                       row.received.get()?.as_nanos() as i128))
             }).unwrap_or((-1, -1));
+            let extra = imports.map_or_else(String::new, |(n, d)| format!(" {n} {}", d.as_nanos()));
             let _ = writeln!(
                 log,
-                "unjw phases {q} {a} {b} {c} {d} {e} {f} {} {driver} {} {} {handoff} {receive} {} {} {executor}",
+                "unjw phases {q} {a} {b} {c} {d} {e} {f} {} {driver} {} {} {handoff} {receive} {} {} {executor}{extra}",
                 u8::from(local),
                 (start - origin).as_nanos(),
                 claimed.map_or(-1, |d| d.as_nanos() as i128),

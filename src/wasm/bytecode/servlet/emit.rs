@@ -170,7 +170,7 @@ impl Method {
                 ]);
                 code.extend(standard::text(1, string, chars));
                 code.extend([
-                    empty(chars),
+                    linker.array_template(chars),
                     W::Call(linker.import(Import::ServletText)),
                     W::RefIsNull,
                     W::If(BlockType::Result(PAYLOAD)),
@@ -644,7 +644,7 @@ impl Method {
                 }
                 let local = signature.params.len() as u32;
                 code.extend([
-                    empty(chars),
+                    linker.array_template(chars),
                     W::Call(linker.import(Import::ServletText)),
                     W::LocalTee(local),
                     W::RefIsNull,

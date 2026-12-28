@@ -148,7 +148,9 @@ unjw wasm --java-version 17 app.war -o web.wasm
 unjw run --listen 127.0.0.1:8080 --context-path /demo web.wasm
 ```
 
-Enable HTTPS with PEM certificate and key files, or load users/roles from a JSON realm file:
+For a Java SE application that calls `SeBootstrap.start(...)`, use `unjw run app.jar`. The application selects the listener through `SeBootstrap.Configuration` (HTTP 8080 or HTTPS 8443 by default). Register resources explicitly through `Application.getClasses()` or `getSingletons()`. Standalone support currently covers literal paths and zero-argument methods. See [dispatch and security limitations](docs/COMPATIBILITY.md#rest-resource-dispatch).
+
+For WAR deployments, enable HTTPS with PEM certificate and key files, or load users/roles from a JSON realm file:
 
 ```sh
 unjw run --listen 0.0.0.0:8443 \

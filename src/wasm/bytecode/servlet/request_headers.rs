@@ -58,7 +58,7 @@ impl Method {
                 code.extend([
                     empty_array(array),
                     W::StructNewDefault(string),
-                    empty_array(chars),
+                    linker.array_template(chars),
                     W::Call(linker.import(Import::ServletRequestHeaders)),
                 ]);
                 collections::enumerate(1, linker, &mut code);
@@ -159,7 +159,7 @@ fn locales<R: Read + Seek>(
         W::I32Const(i32::from(linker.classes.target_release())),
         W::StructNewDefault(locale),
         W::StructNewDefault(string),
-        empty_array(chars),
+        linker.array_template(chars),
         empty_array(array),
         W::Call(linker.import(Import::ServletRequestLocalePreferences)),
         W::LocalSet(ERROR),

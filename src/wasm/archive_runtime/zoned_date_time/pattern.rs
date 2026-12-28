@@ -602,7 +602,7 @@ impl Pattern {
         resolver: Resolver,
         calendar: i32,
     ) -> Result<(DateTime, Option<String>), ParseError> {
-        self.parse_fields(text, names, false, release, calendar)?
+        self.parse_fields(text, names, false, release, calendar, resolver)?
             .zoned(override_zone, release, resolver)
     }
 
@@ -618,10 +618,10 @@ impl Pattern {
     ) -> Result<Resolved, ParseError> {
         if calendar & APPLICATION != 0 {
             return Ok(self
-                .parse_fields(text, names, insensitive, release, calendar)?
+                .parse_fields(text, names, insensitive, release, calendar, resolver)?
                 .application_fields(override_zone));
         }
-        self.parse_fields(text, names, insensitive, release, calendar)?
+        self.parse_fields(text, names, insensitive, release, calendar, resolver)?
             .resolve(override_zone, release, resolver)
     }
 
@@ -631,7 +631,7 @@ impl Pattern {
         names: &Names<'_>,
         release: i32,
     ) -> Result<(Option<Resolved>, usize), ParseError> {
-        let (parsed, length) = self.read_prefix(text, names, false, release, 0)?;
+        let (parsed, length) = self.read_prefix(text, names, false, release, 0, Resolver::Smart)?;
         Ok((parsed.resolve(None, release, Resolver::Smart).ok(), length))
     }
 
@@ -642,8 +642,9 @@ impl Pattern {
         insensitive: bool,
         release: i32,
         calendar: i32,
+        resolver: Resolver,
     ) -> Result<Parsed, ParseError> {
-        let (fields, length) = self.read_prefix(text, names, insensitive, release, calendar)?;
+        let (fields, length) = self.read_prefix(text, names, insensitive, release, calendar, resolver)?;
         if length != text.len() {
             return Err(ParseError::trailing(length));
         }
@@ -657,8 +658,10 @@ impl Pattern {
         insensitive: bool,
         release: i32,
         calendar: i32,
+        resolver: Resolver,
     ) -> Result<(Parsed, usize), ParseError> {
         let mut state = ParseCursor::new(insensitive, calendar);
+        state.fields.strict_rfc = resolver == Resolver::Strict;
         self.read_parts(&mut state, text, names, release, false, None)?;
         Ok((state.fields, state.position))
     }
@@ -1734,6 +1737,7 @@ fn insensitive_eq(left: &[u16], right: &[u16]) -> bool {
 
 #[derive(Clone, Default)]
 struct Parsed {
+    strict_rfc: bool,
     lenient: bool,
     leap_second: bool,
     reduced: [bool; 2],

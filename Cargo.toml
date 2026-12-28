@@ -27,6 +27,7 @@ test = false
 default = ["compiler"]
 compiler = ["wasmtime/cranelift"]
 native-runtime = []
+trace-imports = ["wasmtime/call-hook"]
 
 # A development CLI also compiles application Wasm at startup.
 [profile.dev.package.cranelift-codegen]

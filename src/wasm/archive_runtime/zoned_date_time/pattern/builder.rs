@@ -652,7 +652,7 @@ impl Parsed {
         rfc: bool,
     ) -> Result<(), ParseError> {
         let start = parser.position;
-        let (hour, minute, second, nanos) = parser.time(rfc)?;
+        let (hour, minute, second, nanos) = parser.time(rfc, self.strict_rfc)?;
         set(&mut self.hour, hour, start)?;
         set(&mut self.minute, minute, start)?;
         set(&mut self.second, second, start)?;
@@ -673,14 +673,14 @@ impl Parsed {
         } else {
             parser.position = start;
         }
-        set(&mut self.day, parser.number(1, 9)?, parser.position)?;
+        set(&mut self.day, parser.rfc_day(self.strict_rfc)?, parser.position)?;
         parser.expect(b' ')?;
         let month = parser
             .text_value(&MONTHS)
             .ok_or_else(|| ParseError::syntax(parser.position))?;
         set(&mut self.month, i64::from(month + 1), parser.position)?;
         parser.expect(b' ')?;
-        set(&mut self.year, parser.number(1, 9)?, parser.position)?;
+        set(&mut self.year, parser.rfc_year(self.strict_rfc)?, parser.position)?;
         parser.expect(b' ')?;
         self.parse_time(parser, true)?;
         parser.expect(b' ')?;

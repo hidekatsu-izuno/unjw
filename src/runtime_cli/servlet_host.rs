@@ -5,6 +5,7 @@ mod binary_component;
 mod connection_drivers;
 mod continuation;
 mod local;
+pub(super) mod standalone;
 
 use std::{
     collections::VecDeque,
@@ -222,6 +223,7 @@ pub(super) fn serve(
                 Serving::Component(instance) => instance.lock().await.stop().await,
                 #[cfg(feature = "compiler")]
                 Serving::BinaryComponent(instance) => instance.lock().await.stop().await,
+                Serving::Standalone(_) => unreachable!(),
                 Serving::Binary(worker) => {
                     drop(worker);
                     match binary_runner.take() {
@@ -277,7 +279,6 @@ async fn serve_client<S>(
                     let start = super::compute::TRACE.then(std::time::Instant::now);
                     Some((worker.ingress.prepare(&request)?, start))
                 }
-                #[cfg(feature = "compiler")]
                 _ => None,
             };
             let response = matches!(
@@ -378,7 +379,6 @@ async fn serve_client<S>(
     if let Some(upgrade) = upgraded.recv().await {
         match deployment {
             Serving::Binary(worker) => upgrade.run(worker, stopping).await,
-            #[cfg(feature = "compiler")]
             _ => {}
         }
     }
@@ -807,6 +807,7 @@ impl BinaryRunner {
 
 #[derive(Clone)]
 enum Serving {
+    Standalone(standalone::Endpoint),
     #[cfg(feature = "compiler")]
     Component(Arc<Mutex<Deployment>>),
     Binary(BinaryWorker),
@@ -829,6 +830,7 @@ impl Serving {
                     instance.expire_sessions().await?;
                 }
             }
+            Self::Standalone(_) => {}
             Self::Binary(worker) => {
                 worker.expire_sessions();
             }
@@ -872,6 +874,7 @@ impl Serving {
                 request,
             ))
             .await),
+            Self::Standalone(endpoint) => endpoint.handle(request).await,
             Self::Binary(worker) => {
                 let (route, start) = prepared.expect("binary ingress prepared the request");
                 enqueue_binary(

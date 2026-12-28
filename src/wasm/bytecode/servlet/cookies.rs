@@ -407,7 +407,7 @@ fn request<R: Read + Seek>(
     code.extend([
         empty_array(pairs),
         W::StructNewDefault(string),
-        empty_array(chars),
+        linker.array_template(chars),
         W::Call(linker.import(Import::ServletRequestCookies)),
         W::LocalTee(PAIRS),
         W::RefIsNull,

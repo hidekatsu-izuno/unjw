@@ -57,7 +57,7 @@ impl Operation {
                 code.extend([
                     empty_array(pairs),
                     W::StructNewDefault(string),
-                    empty_array(chars),
+                    linker.array_template(chars),
                     W::Call(linker.import(Import::ServletRequestTrailers)),
                     W::LocalTee(ENTRIES),
                     W::RefIsNull,

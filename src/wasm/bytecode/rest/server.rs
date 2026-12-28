@@ -1,0 +1,618 @@
+//! Standalone REST listener. Binding and TLS stay in the guest network stack.
+use super::*;
+use crate::wasm::{
+    archive_runtime::Import,
+    bytecode::{
+        collections::constructor,
+        documents::{cast, field, throw, virtual_call},
+        exceptions as ex,
+        instant::static_call,
+        link::NULL_REF,
+    },
+};
+use W::*;
+const CONFIG: &str = "jakarta/ws/rs/SeBootstrap$Configuration";
+const APP: &str = "jakarta/ws/rs/core/Application";
+const SOCKET: &str = "java/net/Socket";
+const LISTEN: &str = "java/net/ServerSocket";
+const SSL: &str = "javax/net/ssl/SSLServerSocket";
+const CF: &str = "java/util/concurrent/CompletableFuture";
+const STR: &str = "()Ljava/lang/String;";
+const CLASS: &str = "java/lang/Class";
+const METHOD: &str = "java/lang/reflect/Method";
+const STRING: &str = "java/lang/String";
+const OBJ: &str = "()Ljava/lang/Object;";
+const MAP: &str = "java/util/HashMap";
+const PATH: &str = "jakarta/ws/rs/Path";
+const E: BlockType = BlockType::Empty;
+const NULL: W<'static> = RefNull(NULL_REF);
+pub(super) const LIVE: &str = "jakarta/ws/rs/SeBootstrap$UnjwServer";
+pub(super) const STOP: &str = "jakarta/ws/rs/SeBootstrap$UnjwStopped";
+pub(super) const BOUND: &str = "jakarta/ws/rs/SeBootstrap$UnjwBound";
+const RESULT: &str = "jakarta/ws/rs/SeBootstrap$Instance$StopResult";
+type Code = Vec<W<'static>>;
+fn lit<R: Read + Seek>(s: &str, l: &mut Linker<R>) -> W<'static> {
+    Call(l.string_literal(&s.encode_utf16().collect::<Vec<_>>()).1)
+}
+fn v<R: Read + Seek>(o: &str, n: &str, d: &str, l: &mut Linker<R>) -> Result<W<'static>> {
+    Ok(Call(virtual_call(builtin(o), n, d, l)?))
+}
+pub(super) fn register(api: &mut Vec<Interface>) {
+    for (owner, parent) in [(LIVE, shutdown::INSTANCE), (STOP, RESULT), (BOUND, CONFIG)] {
+        let mut methods: Vec<_> = api
+            .iter()
+            .find(|i| i.owner == parent)
+            .unwrap()
+            .methods
+            .iter()
+            .filter(|m| m.access & ABSTRACT != 0)
+            .map(|m| Entry {
+                access: 1,
+                name: m.name,
+                descriptor: m.descriptor,
+                exceptions: m.exceptions.clone(),
+                signature: m.signature,
+            })
+            .collect();
+        let mut parents = vec![parent];
+        if owner == LIVE {
+            parents.push("java/lang/Runnable");
+            for (name, descriptor) in [("run", "()V"), ("serve", "(Ljava/net/Socket;)V")] {
+                methods.push(Entry {
+                    access: 1,
+                    name,
+                    descriptor,
+                    exceptions: vec![],
+                    signature: None,
+                });
+            }
+        }
+        api.push(Interface {
+            owner,
+            parents,
+            access: 0x11,
+            signature: None,
+            methods,
+        });
+    }
+}
+fn complete<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    c.extend([
+        Call(static_call(
+            id,
+            builtin(CF),
+            "completedFuture",
+            "(Ljava/lang/Object;)Ljava/util/concurrent/CompletableFuture;",
+            l,
+        )?),
+        Return,
+    ]);
+    Ok(())
+}
+pub(super) fn emit<R: Read + Seek>(
+    name: &str,
+    id: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<Vec<ValType>> {
+    match name {
+        "property" => {
+            c.extend([
+                lit(configuration::KEYS[2].1, l),
+                LocalGet(1),
+                Call(l.string_equals()),
+                If(E),
+            ]);
+            field(id, 1, 0, c);
+            c.extend([Return, End]);
+            field(id, 0, 0, c);
+            c.extend([
+                LocalGet(1),
+                v(
+                    CONFIG,
+                    "property",
+                    "(Ljava/lang/String;)Ljava/lang/Object;",
+                    l,
+                )?,
+            ]);
+        }
+        "configuration" => field(id, 0, 0, c),
+        "unwrap" => {
+            c.extend([
+                LocalGet(1),
+                LocalGet(0),
+                v(CLASS, "isInstance", "(Ljava/lang/Object;)Z", l)?,
+                If(E),
+                LocalGet(0),
+                Return,
+                End,
+            ]);
+            throw(Builtin::IllegalArgumentException, l, c);
+        }
+        "stop" => {
+            field(id, 1, 0, c);
+            c.extend([
+                v(LISTEN, "close", "()V", l)?,
+                StructNewDefault(l.builtin_instance(builtin(STOP))),
+            ]);
+            complete(id, l, c)?;
+        }
+        "run" => return run(id, l, c),
+        "serve" => return serve(id, l, c),
+        _ => unreachable!(),
+    }
+    Ok(vec![])
+}
+pub(super) fn start<R: Read + Seek>(
+    desc: &str,
+    id: u32,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<Vec<ValType>> {
+    // 1 application, 2 configuration, 3 socket, 4 server, 5 thread, 6 factory,
+    // 7 method table, 8 target table, 9..15 registration scratch, 16 index.
+    ex::open_catch(c);
+    if desc.starts_with("(Ljava/lang/Class;") {
+        c.extend([LocalGet(1), v(CLASS, "newInstance", OBJ, l)?, LocalSet(1)]);
+    }
+    routes(id, l, c)?;
+    c.extend([
+        lit("HTTPS", l),
+        LocalGet(2),
+        v(CONFIG, "protocol", STR, l)?,
+        v(STRING, "equalsIgnoreCase", "(Ljava/lang/String;)Z", l)?,
+        If(E),
+        LocalGet(2),
+        v(CONFIG, "sslContext", "()Ljavax/net/ssl/SSLContext;", l)?,
+        v(
+            "javax/net/ssl/SSLContext",
+            "getServerSocketFactory",
+            "()Ljavax/net/ssl/SSLServerSocketFactory;",
+            l,
+        )?,
+        LocalSet(6),
+        Else,
+        lit("HTTP", l),
+        LocalGet(2),
+        v(CONFIG, "protocol", STR, l)?,
+        v(STRING, "equalsIgnoreCase", "(Ljava/lang/String;)Z", l)?,
+        I32Eqz,
+        If(E),
+    ]);
+    throw(Builtin::IllegalArgumentException, l, c);
+    c.extend([
+        End,
+        Call(static_call(
+            id,
+            builtin("javax/net/ServerSocketFactory"),
+            "getDefault",
+            "()Ljavax/net/ServerSocketFactory;",
+            l,
+        )?),
+        LocalSet(6),
+        End,
+        LocalGet(6),
+        LocalGet(2),
+        v(CONFIG, "port", "()I", l)?,
+        I32Const(50),
+        LocalGet(2),
+        v(CONFIG, "host", STR, l)?,
+        Call(static_call(
+            id,
+            builtin("java/net/InetAddress"),
+            "getByName",
+            "(Ljava/lang/String;)Ljava/net/InetAddress;",
+            l,
+        )?),
+        v(
+            "javax/net/ServerSocketFactory",
+            "createServerSocket",
+            "(IILjava/net/InetAddress;)Ljava/net/ServerSocket;",
+            l,
+        )?,
+        LocalSet(3),
+    ]);
+    let ssl = l.classes.load_builtin(builtin(SSL));
+    c.push(LocalGet(3));
+    l.type_test(ssl, c);
+    c.extend([
+        If(E),
+        LocalGet(2),
+        v(
+            CONFIG,
+            "sslClientAuthentication",
+            "()Ljakarta/ws/rs/SeBootstrap$Configuration$SSLClientAuthentication;",
+            l,
+        )?,
+        v("java/lang/Enum", "name", STR, l)?,
+        LocalSet(6),
+    ]);
+    for (mode, method) in [
+        ("OPTIONAL", "setWantClientAuth"),
+        ("MANDATORY", "setNeedClientAuth"),
+    ] {
+        c.extend([
+            lit(mode, l),
+            LocalGet(6),
+            Call(l.string_equals()),
+            If(E),
+            LocalGet(3),
+            I32Const(1),
+            v(SSL, method, "(Z)V", l)?,
+            End,
+        ]);
+    }
+    let (thread, init) = constructor(
+        id,
+        builtin("java/lang/Thread"),
+        "(Ljava/lang/Runnable;)V",
+        l,
+    )?;
+    c.extend([
+        End,
+        LocalGet(2),
+        LocalGet(3),
+        v(LISTEN, "getLocalPort", "()I", l)?,
+        Call(static_call(
+            id,
+            builtin("java/lang/Integer"),
+            "valueOf",
+            "(I)Ljava/lang/Integer;",
+            l,
+        )?),
+        StructNew(l.builtin_instance(builtin(BOUND))),
+        LocalGet(3),
+        LocalGet(7),
+        LocalGet(8),
+        StructNew(l.builtin_instance(builtin(LIVE))),
+        LocalSet(4),
+        StructNewDefault(thread),
+        LocalTee(5),
+        LocalGet(4),
+        Call(init),
+        LocalGet(5),
+        v("java/lang/Thread", "start", "()V", l)?,
+        LocalGet(4),
+    ]);
+    complete(id, l, c)?;
+    ex::close_catch(c);
+    c.extend([
+        LocalSet(4),
+        LocalGet(3),
+        RefIsNull,
+        I32Eqz,
+        If(E),
+        LocalGet(3),
+        v(LISTEN, "close", "()V", l)?,
+        End,
+        LocalGet(4),
+        Call(static_call(
+            id,
+            builtin(CF),
+            "failedFuture",
+            "(Ljava/lang/Throwable;)Ljava/util/concurrent/CompletableFuture;",
+            l,
+        )?),
+    ]);
+    let mut locals = vec![PAYLOAD; 13];
+    locals.push(ValType::I32);
+    Ok(locals)
+}
+
+fn annotation<R: Read + Seek>(
+    slot: u32,
+    owner: &str,
+    ty: &str,
+    l: &mut Linker<R>,
+    c: &mut Code,
+) -> Result<()> {
+    let class = l.classes.load_builtin(builtin(ty));
+    c.extend([
+        LocalGet(slot),
+        Call(l.class_mirror(class).1),
+        v(
+            owner,
+            "getAnnotation",
+            "(Ljava/lang/Class;)Ljava/lang/annotation/Annotation;",
+            l,
+        )?,
+    ]);
+    Ok(())
+}
+fn routes<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<()> {
+    let (map, init) = constructor(id, builtin(MAP), "()V", l)?;
+    for slot in [7, 8] {
+        c.extend([StructNewDefault(map), LocalTee(slot), Call(init)]);
+    }
+    let methods = l.classes.load("[Ljava/lang/reflect/Method;")?;
+    let concat = v(
+        STRING,
+        "concat",
+        "(Ljava/lang/String;)Ljava/lang/String;",
+        l,
+    )?;
+    for (source, single) in [("getClasses", false), ("getSingletons", true)] {
+        c.extend([
+            LocalGet(1),
+            v(APP, source, "()Ljava/util/Set;", l)?,
+            v(
+                "java/lang/Iterable",
+                "iterator",
+                "()Ljava/util/Iterator;",
+                l,
+            )?,
+            LocalSet(9),
+            Block(E),
+            Loop(E),
+            LocalGet(9),
+            v("java/util/Iterator", "hasNext", "()Z", l)?,
+            I32Eqz,
+            BrIf(1),
+            LocalGet(9),
+            v("java/util/Iterator", "next", OBJ, l)?,
+            LocalTee(10),
+        ]);
+        if single {
+            c.push(v("java/lang/Object", "getClass", "()Ljava/lang/Class;", l)?);
+        }
+        c.push(LocalSet(11));
+        annotation(11, CLASS, PATH, l, c)?;
+        c.extend([
+            LocalTee(12),
+            RefIsNull,
+            BrIf(0),
+            lit("/", l),
+            LocalGet(2),
+            v(CONFIG, "rootPath", STR, l)?,
+            concat.clone(),
+            lit("/", l),
+            concat.clone(),
+            LocalGet(12),
+            v(PATH, "value", STR, l)?,
+            concat.clone(),
+            LocalSet(12),
+            LocalGet(11),
+            v(CLASS, "getMethods", "()[Ljava/lang/reflect/Method;", l)?,
+            LocalSet(13),
+            I32Const(0),
+            LocalSet(16),
+            Block(E),
+            Loop(E),
+            LocalGet(16),
+            LocalGet(13),
+            cast(methods),
+            ArrayLen,
+            I32GeU,
+            BrIf(1),
+            LocalGet(13),
+            cast(methods),
+            LocalGet(16),
+            ArrayGet(methods),
+            LocalSet(14),
+            LocalGet(16),
+            I32Const(1),
+            I32Add,
+            LocalSet(16),
+            NULL,
+            LocalSet(15),
+        ]);
+        for method in ["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS", "PATCH"] {
+            annotation(14, METHOD, &format!("jakarta/ws/rs/{method}"), l, c)?;
+            c.extend([
+                RefIsNull,
+                I32Eqz,
+                If(E),
+                lit(&format!("{method} "), l),
+                LocalSet(15),
+                End,
+            ]);
+        }
+        c.extend([
+            LocalGet(15),
+            RefIsNull,
+            BrIf(0),
+            LocalGet(14),
+            v(METHOD, "getParameterCount", "()I", l)?,
+            If(E),
+        ]);
+        throw(Builtin::UnsupportedOperationException, l, c);
+        c.extend([
+            End,
+            LocalGet(15),
+            LocalGet(12),
+            concat.clone(),
+            LocalSet(15),
+        ]);
+        annotation(14, METHOD, PATH, l, c)?;
+        c.extend([
+            LocalTee(6),
+            RefIsNull,
+            I32Eqz,
+            If(E),
+            LocalGet(15),
+            lit("/", l),
+            concat.clone(),
+            LocalGet(6),
+            v(PATH, "value", STR, l)?,
+            concat.clone(),
+            LocalSet(15),
+            End,
+            LocalGet(15),
+            lit("/+", l),
+            lit("/", l),
+            v(
+                STRING,
+                "replaceAll",
+                "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+                l,
+            )?,
+            LocalSet(15),
+        ]);
+        for (table, value) in [(7, 14), (8, 10)] {
+            c.extend([
+                LocalGet(table),
+                LocalGet(15),
+                LocalGet(value),
+                v(
+                    MAP,
+                    "put",
+                    "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;",
+                    l,
+                )?,
+                RefIsNull,
+                I32Eqz,
+                If(E),
+            ]);
+            throw(Builtin::IllegalArgumentException, l, c);
+            c.push(End);
+        }
+        c.extend([Br(0), End, End, Br(0), End, End]);
+    }
+    Ok(())
+}
+fn run<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec<ValType>> {
+    field(id, 1, 0, c);
+    c.extend([
+        LocalSet(1),
+        Loop(E),
+        LocalGet(1),
+        v(LISTEN, "isClosed", "()Z", l)?,
+        If(E),
+        Return,
+        End,
+    ]);
+    c.push(Block(E));
+    ex::open_catch(c);
+    c.extend([
+        LocalGet(1),
+        v(LISTEN, "accept", "()Ljava/net/Socket;", l)?,
+        LocalSet(2),
+        Br(2),
+    ]);
+    ex::close_catch(c);
+    c.extend([
+        LocalSet(3),
+        LocalGet(1),
+        v(LISTEN, "isClosed", "()Z", l)?,
+        If(E),
+        Return,
+        End,
+        LocalGet(3),
+        Throw(ex::TAG),
+        End,
+    ]);
+    ex::open_catch(c);
+    c.extend([
+        LocalGet(0),
+        LocalGet(2),
+        v(LIVE, "serve", "(Ljava/net/Socket;)V", l)?,
+        LocalGet(2),
+        v(SOCKET, "close", "()V", l)?,
+        Br(2),
+    ]);
+    ex::close_catch(c);
+    c.extend([Drop, LocalGet(2), v(SOCKET, "close", "()V", l)?, Br(0), End]);
+    Ok(vec![PAYLOAD; 3])
+}
+fn serve<R: Read + Seek>(id: u32, l: &mut Linker<R>, c: &mut Code) -> Result<Vec<ValType>> {
+    let chars = l.classes.load("[C")?;
+    let bytes = l.classes.load("[B")?;
+    let ssl = l.classes.load_builtin(builtin("javax/net/ssl/SSLSocket"));
+    let socket = l.classes.load_builtin(builtin(SOCKET));
+    c.extend([
+        LocalGet(1),
+        I32Const(10000),
+        v(SOCKET, "setSoTimeout", "(I)V", l)?,
+        LocalGet(1),
+    ]);
+    l.type_test(ssl, c);
+    c.extend([
+        If(E),
+        LocalGet(1),
+        v("javax/net/ssl/SSLSocket", "startHandshake", "()V", l)?,
+        End,
+    ]);
+    field(socket, 0, 1, c);
+    c.extend([
+        RefAsNonNull,
+        I32Const(0),
+        ArrayNewDefault(chars),
+        Call(l.import(Import::RestReceive)),
+        LocalSet(2),
+        LocalTee(6),
+        RefIsNull,
+        If(E),
+        Return,
+        End,
+        LocalGet(2),
+        cast(chars),
+        StructNew(l.runtime_string()),
+        LocalSet(2),
+    ]);
+    ex::open_catch(c);
+    let get = v(MAP, "get", "(Ljava/lang/Object;)Ljava/lang/Object;", l)?;
+    field(id, 2, 0, c);
+    c.extend([LocalGet(2), get.clone(), LocalTee(3), RefIsNull, If(E)]);
+    reply(404, bytes, l, c);
+    c.push(End);
+    field(id, 3, 0, c);
+    c.extend([LocalGet(2), get, LocalTee(4)]);
+    let class = l.classes.load_builtin(builtin(CLASS));
+    l.type_test(class, c);
+    let objects = l.classes.load("[Ljava/lang/Object;")?;
+    c.extend([
+        If(E),
+        LocalGet(4),
+        v(CLASS, "newInstance", OBJ, l)?,
+        LocalSet(4),
+        End,
+        LocalGet(3),
+        LocalGet(4),
+        I32Const(0),
+        ArrayNewDefault(objects),
+        v(
+            METHOD,
+            "invoke",
+            "(Ljava/lang/Object;[Ljava/lang/Object;)Ljava/lang/Object;",
+            l,
+        )?,
+        LocalTee(5),
+        RefIsNull,
+        If(E),
+    ]);
+    reply(204, bytes, l, c);
+    c.extend([
+        End,
+        LocalGet(6),
+        RefAsNonNull,
+        I32Const(200),
+        LocalGet(5),
+        Call(l.object_to_string()?),
+        lit("UTF-8", l),
+        v(STRING, "getBytes", "(Ljava/lang/String;)[B", l)?,
+        cast(bytes),
+        Call(l.import(Import::RestReply)),
+        Return,
+    ]);
+    ex::close_catch(c);
+    c.push(Drop);
+    reply(500, bytes, l, c);
+    Ok(vec![
+        PAYLOAD,
+        PAYLOAD,
+        PAYLOAD,
+        PAYLOAD,
+        ValType::Ref(wasm_encoder::RefType::EXTERNREF),
+    ])
+}
+fn reply<R: Read + Seek>(status: i32, bytes: u32, l: &mut Linker<R>, c: &mut Code) {
+    c.extend([
+        LocalGet(6),
+        RefAsNonNull,
+        I32Const(status),
+        I32Const(0),
+        ArrayNewDefault(bytes),
+        Call(l.import(Import::RestReply)),
+        Return,
+    ]);
+}

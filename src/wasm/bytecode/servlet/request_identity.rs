@@ -17,7 +17,6 @@ use crate::wasm::{
 use super::{
     Class,
     emit::{cast, get},
-    parameters::empty_array,
 };
 
 pub(super) const CONNECTION: &str = "()Ljakarta/servlet/ServletConnection;";
@@ -63,7 +62,7 @@ impl Method {
             code.extend([
                 W::I32Const(field),
                 W::RefNull(ARRAY_HEAP),
-                empty_array(chars),
+                linker.array_template(chars),
                 W::Call(text),
             ]);
             if let Some(empty) = empty {

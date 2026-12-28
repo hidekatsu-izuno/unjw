@@ -14,6 +14,7 @@ pub(super) mod outbound;
 mod part;
 mod response;
 mod shutdown;
+mod server;
 mod uri;
 
 pub(super) fn initialize_media_type<R: Read + Seek>(
@@ -102,6 +103,7 @@ static API: LazyLock<Vec<Interface>> = LazyLock::new(|| {
     uri::register(&mut api);
     links::register(&mut api);
     shutdown::register(&mut api);
+    server::register(&mut api);
     api
 });
 
@@ -149,7 +151,8 @@ impl Class {
             .or_else(|| generic::fields(owner))
             .unwrap_or_else(|| match owner {
                 multivalued::BASE | multivalued::FORM => &[PAYLOAD],
-                shutdown::HOOK => &[PAYLOAD; 2],
+                server::LIVE => &[PAYLOAD; 4],
+                server::BOUND | shutdown::HOOK => &[PAYLOAD; 2],
                 configuration::VALUE | configuration::BUILDER => &[PAYLOAD],
                 part::VALUE | part::BUILDER => &[PAYLOAD; 5],
                 cache_control::OWNER => cache_control::FIELDS,
@@ -212,7 +215,9 @@ impl Method {
         } else if matches!(owner, configuration::VALUE | configuration::BUILDER) {
             configuration::emit(owner, m.name, id, l, &mut code)?
         } else if delegate::handles(owner) {
-            delegate::default_method(owner, m.name, id, l, &mut code)?
+            delegate::default_method(owner, m.name, m.descriptor, id, l, &mut code)?
+        } else if matches!(owner, server::LIVE | server::STOP | server::BOUND) {
+            server::emit(m.name, id, l, &mut code)?
         } else if matches!(owner, shutdown::HOOK | shutdown::INSTANCE) {
             shutdown::emit(owner, id, l, &mut code)?
         } else if exceptions::owns(owner) {

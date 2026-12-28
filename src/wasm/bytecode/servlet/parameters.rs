@@ -76,7 +76,7 @@ impl Method {
                     // instead of allocating map/array templates on every read.
                     nullable_text(1, string, chars, &mut code);
                     code.extend([
-                        empty_array(chars),
+                        linker.array_template(chars),
                         W::Call(linker.import(Import::ServletParameterFirst)),
                         W::LocalSet(result),
                         W::LocalSet(status),
@@ -92,7 +92,7 @@ impl Method {
                         empty_array(pairs),
                         empty_array(values),
                         W::StructNewDefault(string),
-                        empty_array(chars),
+                        linker.array_template(chars),
                         W::Call(linker.import(Import::ServletParameters)),
                         W::LocalSet(result),
                         W::LocalSet(status),

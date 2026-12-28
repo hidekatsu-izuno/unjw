@@ -183,6 +183,25 @@ pub(super) fn emit<R: Read + Seek>(
         }
         c.push(W::I32Eqz);
         reject(l, c);
+        if k == LoadConstantInstruction {
+            // LDC has a single unsigned operand byte. A larger index
+            // would silently select a different constant when written.
+            same(0, OP, "LDC", l, c);
+            c.extend([
+                W::If(BlockType::Empty),
+                W::LocalGet(1),
+                W::Call(virtual_call(
+                    Builtin::ClassFileApi(class_file::Class::PoolEntry),
+                    "index",
+                    "()I",
+                    l,
+                )?),
+                W::I32Const(255),
+                W::I32GtU,
+            ]);
+            reject(l, c);
+            c.push(W::End);
+        }
         if k == ArgumentConstantInstruction {
             same(0, OP, "BIPUSH", l, c);
             c.push(W::If(BlockType::Empty));

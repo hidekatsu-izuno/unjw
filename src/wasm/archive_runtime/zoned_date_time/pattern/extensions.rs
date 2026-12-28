@@ -631,7 +631,7 @@ impl Pattern {
         zone: Option<&str>,
         raw: bool,
     ) -> Result<(Resolved, usize), ParseError> {
-        let (parsed, end) = self.read_prefix(text, names, false, release, calendar)?;
+        let (parsed, end) = self.read_prefix(text, names, false, release, calendar, resolver)?;
         let resolved = if raw {
             let offset = parsed.offset;
             let mut result = parsed.application_fields(None);

@@ -72,7 +72,7 @@ impl Method {
                 code.extend([
                     empty_array(array),
                     W::StructNewDefault(string),
-                    empty_array(chars),
+                    linker.array_template(chars),
                     W::Call(linker.import(Import::ServletResponseHeaders)),
                     W::LocalSet(values),
                 ]);

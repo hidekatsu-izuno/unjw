@@ -316,7 +316,21 @@ impl Plan {
         linker: &mut Linker<R>,
     ) -> Linked<Code> {
         let class = if member.kind == Kind::Constructor {
-            inner_enclosing_class(member.owner, linker)?
+            if let Some(file) = linker.classes.file(member.owner)
+                && matches!(file.nesting, ClassNesting::LocalOrAnonymous)
+                && !file.simple_name.is_empty()
+                && crate::wasm::bytecode::reflection::parameter_annotations::local_outer_parameter(
+                    &file, member, linker,
+                )
+            {
+                // The enclosing instance is a constructor receiver, not
+                // a declaring class in the local class's generic type.
+                file.enclosing_class_name()
+                    .map(|name| load(name, linker))
+                    .transpose()?
+            } else {
+                inner_enclosing_class(member.owner, linker)?
+            }
         } else {
             (member.access & STATIC == 0).then_some(member.owner)
         };

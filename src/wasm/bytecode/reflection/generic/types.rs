@@ -5,7 +5,7 @@ mod annotated;
 use std::io::{Read, Seek};
 
 use anyhow::Result;
-use wasm_encoder::{BlockType, HeapType, Instruction as W, ValType};
+use wasm_encoder::{BlockType, Instruction as W, ValType};
 
 use crate::java::classfile::{ABSTRACT, MethodRef, PUBLIC};
 use crate::wasm::bytecode::{
@@ -479,12 +479,10 @@ fn compare<R: Read + Seek>(
 ) -> Result<()> {
     let (interface, parts) = parts(owner);
     code.push(W::LocalGet(1));
-    if owner == VariableImpl {
-        code.push(W::RefTestNonNull(HeapType::Concrete(class)));
-    } else {
-        let interface = linker.classes.load_builtin(Builtin::Generic(interface));
-        linker.type_test(interface, code);
-    }
+    // Type variables are identified by their declaration and name, even
+    // when another TypeVariable implementation supplies those values.
+    let target = linker.classes.load_builtin(Builtin::Generic(interface));
+    linker.type_test(target, code);
     return_false_if_zero(code);
     for part in parts {
         field(class, part.index, 0, code);

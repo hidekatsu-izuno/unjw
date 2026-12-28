@@ -122,7 +122,7 @@ def slow_replies(rows):
     """Break down the slowest 1% from admission to buffered reply receipt."""
     # Columns 11 and 12 come from the same request as the dispatch trace.
     # finish can overlap receipt, so use dispatch-to-send instead of finish.
-    assert all(len(r) == 16 and min(r[11:]) >= 0 for r in rows)
+    assert all(len(r) in (16, 18) and min(r[11:]) >= 0 for r in rows)
     slow = sorted(rows, key=lambda r: r[0] + r[11] + r[12])[-max(1, len(rows) // 100):]
     def mean_us(values):
         return statistics.mean(values) / 1000
@@ -161,6 +161,7 @@ def single_connection(rows, client, unjw):
     def entry(row):
         return row[14] + row[0] + row[1] if unjw else row[7]
 
+    traced = unjw and len(rows[0]) == 18
     trips = []
     for r, (_, start, end) in zip(sorted(rows, key=entry), sorted(client), strict=True):
         enter = entry(r)
@@ -168,14 +169,21 @@ def single_connection(rows, client, unjw):
         # A response may reach the client before the handler returns.
         leave = min(enter + r[2], end)
         trips.append((end - start, enter - start, leave - enter, end - leave,
-                      r[5], enter + r[2] > end))
+                      r[5], enter + r[2] > end, *r[16:]))
+        if traced:
+            assert len(r) == 18 and 0 <= r[17] <= r[5], r
     trips.sort()
     keys = ("total_us", "before_guest_us", "guest_us", "after_guest_us", "guest_cpu_us")
     def summarize(group):
-        return dict(count=len(group), overlap=sum(t[-1] for t in group),
+        extra = {}
+        if traced:
+            extra = dict(import_calls=statistics.mean(t[6] for t in group),
+                         import_cpu_us=statistics.mean(t[7] for t in group) / 1000,
+                         other_cpu_us=statistics.mean(t[4] - t[7] for t in group) / 1000)
+        return dict(count=len(group), overlap=sum(t[5] for t in group), **extra,
                     **{key: statistics.mean(t[i] for t in group) / 1000
                        for i, key in enumerate(keys)})
-    return dict(all=summarize(trips), slow=summarize(trips[-len(trips) // 100:]))
+    return dict(all=summarize(trips), slow=summarize(trips[-max(1, len(trips) // 100):]))
 
 
 def trace(log, proc, port, name, runs):
