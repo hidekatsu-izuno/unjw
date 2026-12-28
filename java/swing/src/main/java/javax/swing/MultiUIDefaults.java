@@ -26,7 +26,11 @@
 package javax.swing;
 
 import java.util.Enumeration;
-import java.util.HashSet;
+import java.util.AbstractMap;
+import java.util.AbstractSet;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Iterator;
 import java.util.Locale;
 import java.util.Map.Entry;
@@ -106,29 +110,48 @@ class MultiUIDefaults extends UIDefaults
                 MultiUIDefaultsEnumerator.Type.KEYS, entrySet());
     }
 
-    @Override
-    public Set<Object> keySet()
-    {
-        Set<Object> set = new HashSet<Object>();
+    private Map<Object, Object> snapshot() {
+        Map<Object, Object> merged = new HashMap<>();
         for (int i = tables.length - 1; i >= 0; i--) {
-            if (tables[i] != null) {
-                set.addAll(tables[i].keySet());
-            }
+            if (tables[i] != null) tables[i].copyDefaultsTo(merged);
         }
-        set.addAll(super.keySet());
-        return set;
+        super.copyDefaultsTo(merged);
+        return merged;
+    }
+
+    // AbstractMap supplies key and value views backed by the same entries.
+    private transient Map<Object, Object> views;
+
+    private Map<Object, Object> views() {
+        if (views == null) {
+            views = new AbstractMap<>() {
+                public Set<Entry<Object, Object>> entrySet() {
+                    return MultiUIDefaults.this.entrySet();
+                }
+                public boolean containsKey(Object key) {
+                    return MultiUIDefaults.this.containsKey(key);
+                }
+            };
+        }
+        return views;
+    }
+
+    @Override
+    public Set<Object> keySet() {
+        return views().keySet();
+    }
+
+    @Override
+    public Collection<Object> values() {
+        return views().values();
     }
 
     @Override
     public boolean containsKey(Object key) {
-        if (super.containsKey(key)) {
-            return true;
-        }
-
+        if (super.containsKey(key) || getFromResourceBundle(key, null) != null) return true;
         for (UIDefaults table : tables) {
-            if (table != null && table.containsKey(key)) {
-                return true;
-            }
+            if (table != null && (table.containsKey(key)
+                    || table.getFromResourceBundle(key, null) != null)) return true;
         }
         return false;
     }
@@ -142,14 +165,38 @@ class MultiUIDefaults extends UIDefaults
 
     @Override
     public Set<Entry<Object, Object>> entrySet() {
-        Set<Entry<Object, Object>> set = new HashSet<Entry<Object, Object>>();
-        for (int i = tables.length - 1; i >= 0; i--) {
-            if (tables[i] != null) {
-                set.addAll(tables[i].entrySet());
+        return new AbstractSet<>() {
+            public int size() { return snapshot().size(); }
+            public void clear() { MultiUIDefaults.this.clear(); }
+
+            public Iterator<Entry<Object, Object>> iterator() {
+                // Resolving a LazyValue during iteration can change the table.
+                var entries = snapshot().entrySet().iterator();
+                return new Iterator<>() {
+                    private Object current;
+                    public boolean hasNext() { return entries.hasNext(); }
+
+                    public Entry<Object, Object> next() {
+                        var entry = entries.next();
+                        current = entry.getKey();
+                        return new AbstractMap.SimpleEntry<>(entry) {
+                            @Override
+                            public Object setValue(Object value) {
+                                MultiUIDefaults.this.put(getKey(), java.util.Objects.requireNonNull(value));
+                                return super.setValue(value);
+                            }
+                        };
+                    }
+
+                    public void remove() {
+                        if (current == null) throw new IllegalStateException();
+                        if (MultiUIDefaults.this.remove(current) == null)
+                            throw new UnsupportedOperationException("Resource bundle default");
+                        current = null;
+                    }
+                };
             }
-        }
-        set.addAll(super.entrySet());
-        return set;
+        };
     }
 
     @Override

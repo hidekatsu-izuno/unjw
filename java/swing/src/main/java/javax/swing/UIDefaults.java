@@ -309,7 +309,7 @@ public class UIDefaults extends Hashtable<Object,Object>
     /**
      * Looks up given key in our resource bundles.
      */
-    private Object getFromResourceBundle(Object key, Locale l) {
+    final Object getFromResourceBundle(Object key, Locale l) {
 
         if( resourceBundles == null ||
             resourceBundles.isEmpty() ||
@@ -328,6 +328,28 @@ public class UIDefaults extends Hashtable<Object,Object>
         synchronized(this) {
             return getResourceCache(l).get(key);
         }
+    }
+
+    // Capture a layer without evaluating lazy or active defaults. A bundle
+    // can provide both a composite key and public text/mnemonic aliases.
+    synchronized void copyDefaultsTo(Map<Object, Object> target) {
+        if (defaultLocale != null && resourceBundles != null && !resourceBundles.isEmpty()) {
+            Map<String, Object> resources = getResourceCache(defaultLocale);
+            target.putAll(resources);
+            for (String name : resources.keySet()) {
+                boolean text = name.endsWith(TextAndMnemonicHashMap.TEXT_SUFFIX);
+                if (!text && !name.endsWith(TextAndMnemonicHashMap.TITLE_SUFFIX)) continue;
+                String prefix = name.substring(0, name.lastIndexOf('.'));
+                String[] suffixes = text ? TextAndMnemonicHashMap.TEXT_KEYS
+                                         : TextAndMnemonicHashMap.TITLE_KEYS;
+                for (String suffix : suffixes) {
+                    String alias = prefix + suffix;
+                    Object value = resources.get(alias);
+                    if (value != null) target.put(alias, value);
+                }
+            }
+        }
+        super.forEach(target::put);
     }
 
     /**
@@ -1302,6 +1324,9 @@ public class UIDefaults extends Hashtable<Object,Object>
      */
     private static class TextAndMnemonicHashMap extends HashMap<String, Object> {
 
+        static final String[] TEXT_KEYS = {"Text", "NameText", ".nameText", "Mnemonic",
+                ".mnemonic", "NameMnemonic", "DisplayedMnemonicIndex"};
+        static final String[] TITLE_KEYS = {"Title", "Mnemonic", "DisplayedMnemonicIndex"};
         static final String AND_MNEMONIC = "AndMnemonic";
         static final String TITLE_SUFFIX = ".titleAndMnemonic";
         static final String TEXT_SUFFIX = ".textAndMnemonic";

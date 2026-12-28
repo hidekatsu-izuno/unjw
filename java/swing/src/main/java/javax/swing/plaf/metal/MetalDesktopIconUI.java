@@ -83,24 +83,27 @@ public class MetalDesktopIconUI extends BasicDesktopIconUI
         button.setBackground(desktopIcon.getBackground());
         button.setForeground(desktopIcon.getForeground());
 
-        int buttonH = button.getPreferredSize().height;
-
-        Icon drag = new MetalBumps((buttonH/3), buttonH,
-                                   MetalLookAndFeel.getControlHighlight(),
-                                   MetalLookAndFeel.getControlDarkShadow(),
-                                   MetalLookAndFeel.getControl());
-        label = new JLabel(drag);
-
-        label.setBorder( new MatteBorder( 0, 2, 0, 1, desktopIcon.getBackground()) );
+        label = new JLabel();
+        updateHandle();
         desktopIcon.setLayout(new BorderLayout(2, 0));
         desktopIcon.add(button, BorderLayout.CENTER);
         desktopIcon.add(label, BorderLayout.WEST);
+    }
+
+    private void updateHandle() {
+        int height = button.getPreferredSize().height;
+        Color background = frame.isSelected() ? MetalLookAndFeel.getWindowTitleBackground()
+                : desktopIcon.getBackground();
+        label.setIcon(new MetalBumps(height / 3, height,
+                MetalLookAndFeel.getControlHighlight(), MetalLookAndFeel.getControlDarkShadow(), background));
+        label.setBorder(new MatteBorder(0, 2, 0, 1, background));
     }
 
     protected void uninstallComponents() {
         desktopIcon.setLayout(null);
         desktopIcon.remove(label);
         desktopIcon.remove(button);
+        button.removeFocusListener(titleListener);
         button = null;
         frame = null;
     }
@@ -109,6 +112,7 @@ public class MetalDesktopIconUI extends BasicDesktopIconUI
         super.installListeners();
         desktopIcon.getInternalFrame().addPropertyChangeListener(
                 titleListener = new TitleListener());
+        button.addFocusListener(titleListener);
     }
 
     protected void uninstallListeners() {
@@ -139,8 +143,20 @@ public class MetalDesktopIconUI extends BasicDesktopIconUI
         return getMinimumSize(c);
     }
 
-    class TitleListener implements PropertyChangeListener {
+    class TitleListener extends FocusAdapter implements PropertyChangeListener {
+        @Override
+        public void focusGained(FocusEvent e) {
+            if (!e.isTemporary() && frame.isIcon() && !frame.isSelected()) {
+                try {
+                    frame.setSelected(true);
+                } catch (PropertyVetoException ignored) {}
+            }
+        }
+
         public void propertyChange (PropertyChangeEvent e) {
+          if (JInternalFrame.IS_SELECTED_PROPERTY.equals(e.getPropertyName())) {
+            updateHandle();
+          }
           if (e.getPropertyName().equals("title")) {
             button.setText((String)e.getNewValue());
           }

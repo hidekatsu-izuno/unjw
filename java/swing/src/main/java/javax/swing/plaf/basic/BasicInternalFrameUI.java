@@ -1337,6 +1337,7 @@ public class BasicInternalFrameUI extends InternalFrameUI
          */
         public void mouseEntered(MouseEvent e)    {
             updateFrameCursor();
+            forwardTitleEvent(e);
         }
 
         /**
@@ -1345,6 +1346,15 @@ public class BasicInternalFrameUI extends InternalFrameUI
          */
         public void mouseExited(MouseEvent e)    {
             updateFrameCursor();
+            forwardTitleEvent(e);
+        }
+
+        private void forwardTitleEvent(MouseEvent e) {
+            // A fast crossing can land on the title pane without passing
+            // through the frame border. Forward only enter/exit events.
+            if (e.getSource() == northPane && northPane != frame) {
+                frame.dispatchEvent(SwingUtilities.convertMouseEvent(northPane, e, frame));
+            }
         }
 
     }    /// End BorderListener Class

@@ -1,10 +1,35 @@
 import java.awt.geom.Arc2D;
+import java.awt.geom.Area;
 import java.awt.geom.PathIterator;
 import java.awt.image.BufferedImage;
 
 public class LargeArcProbe {
+    // JDK-4253189. The two pies share radial edges up to the inner arc.
+    private static void annulus(int start, int extent) {
+        Area band = new Area(new Arc2D.Double(-50, 30, 240, 240, start, extent, Arc2D.PIE));
+        band.subtract(new Area(new Arc2D.Double(20, 100, 100, 100, start, extent, Arc2D.PIE)));
+        BufferedImage image = new BufferedImage(210, 180, BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = image.createGraphics();
+        g.setRenderingHint(java.awt.RenderingHints.KEY_RENDERING, java.awt.RenderingHints.VALUE_RENDER_SPEED);
+        g.draw(band);
+        g.dispose();
+        int pixels = 0;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                if ((image.getRGB(x, y) >>> 24) == 0) continue;
+                pixels++;
+                int dx = x - 70, dy = y - 150;
+                if (dx * dx + dy * dy < 47 * 47)
+                    throw new AssertionError("radial spike " + start + " at " + x + "," + y);
+            }
+        }
+        if (pixels == 0) throw new AssertionError("missing annulus");
+    }
+
     // JDK-5015743
     public static void main(String[] args) {
+        annulus(3, 49);
+        annulus(18, 35);
         for (double start : new double[]{Float.MAX_VALUE, -Float.MAX_VALUE, Double.MAX_VALUE, 1e20}) {
             for (double extent : new double[]{360, 90, -135}) {
                 Arc2D arc = new Arc2D.Double(2, 2, 40, 40, start, extent, Arc2D.PIE);

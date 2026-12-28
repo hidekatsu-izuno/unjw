@@ -1,4 +1,7 @@
 import java.awt.Font;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
 import java.awt.font.*;
 import java.awt.geom.*;
 import java.util.Collections;
@@ -33,8 +36,43 @@ public class RotatedGlyphProbe {
         }
     }
 
+    // JDK-8393011, JDK-8266283. Rotating the font and rotating the
+    // graphics around the baseline origin must place the same glyphs.
+    static int[] render(boolean turnFont, double angle, Object antialias) {
+        BufferedImage image = new BufferedImage(360, 360, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, antialias);
+        g.translate(40, 40);
+        Font font = g.getFont().deriveFont(20f);
+        AffineTransform rotation = AffineTransform.getRotateInstance(angle);
+        if (turnFont) font = font.deriveFont(rotation);
+        else g.transform(rotation);
+        g.setFont(font);
+        g.setColor(java.awt.Color.WHITE);
+        g.drawString("MMMMMMMMMMMMMMMM", 0, 0);
+        g.dispose();
+        return image.getRGB(0, 0, 360, 360, null, 0, 360);
+    }
+
+    static void rotatedText() {
+        for (double angle : new double[]{Math.PI / 4, Math.PI / 2}) {
+            for (Object aa : new Object[]{RenderingHints.VALUE_ANTIALIAS_ON,
+                                         RenderingHints.VALUE_ANTIALIAS_OFF}) {
+                int[] text = render(true, angle, aa);
+                int[] graphics = render(false, angle, aa);
+                boolean ink = false;
+                for (int i = 0; i < text.length; i++) {
+                    if (text[i] != graphics[i]) throw new AssertionError("rotation " + angle + " at " + i);
+                    ink |= (text[i] & 0xffffff) != 0;
+                }
+                if (!ink) throw new AssertionError("missing text");
+            }
+        }
+    }
+
     public static void main(String[] args) {
         verticalScale();
+        rotatedText();
         Font font = new Font("Serif", Font.PLAIN, 20);
         for (Font f : new Font[] {font, font.deriveFont(Collections.singletonMap(
                 TextAttribute.TRACKING, .125f))}) {

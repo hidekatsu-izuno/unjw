@@ -49,7 +49,9 @@ compare() {
     local option options= ref=0 result=0
     for option in "$@"; do options+=",\"$option\""; done
     echo "package p; public class Main { $body }" >src/main/java/p/Main.java
-    javac -J-Duser.language=en --release "$release" --source-path inc -processorpath "$base.jar" \
+    # JDK 25 warns about targeting Java 8 before processing starts.
+    # Keep -Werror focused on the diagnostics emitted during processing.
+    javac -J-Duser.language=en -Xlint:-options --release "$release" --source-path inc -processorpath "$base.jar" \
         -processor "probe.$processor" -d "reference/$label" "$@" src/main/java/p/Main.java >ref.log 2>&1 || ref=$?
     cat >unjw.config.json <<JSON
 {"project":{"name":"$label"},"compile":["--release","$release","--source-path","inc"$options],

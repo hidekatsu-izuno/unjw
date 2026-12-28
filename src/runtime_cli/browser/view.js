@@ -608,6 +608,7 @@ function bindInput(node, id, mask) {
   if ((mask & 32) && document.activeElement === control) control.blur();
   node.events?.abort();
   control.awtFocusId = +id;
+  control.awtMouseTarget = !!(mask & 1);
   if (mask & 32) {
     control.tabIndex = -1;
   } else if ((control.tagName === "DIV" || control.tagName === "SPAN") && (mask & 76)) control.tabIndex = 0;
@@ -669,8 +670,22 @@ function bindInput(node, id, mask) {
       mouse(e, 502);
     });
     on("mousemove", e => { dragged |= e.buttons; });
-    on("mouseenter", e => mouse(e, 504));
-    on("mouseleave", e => mouse(e, 505));
+    // AWT counts a crossing between a listening container and its
+    // listening child as a departure and a new arrival. Ignore transitions
+    // between layout elements within the same Java component.
+    function target(element) {
+      while (element && !element.awtMouseTarget) element = element.parentElement;
+      return element;
+    }
+    function crossing(e) {
+      if (target(e.target) !== control || target(e.relatedTarget) === control) return;
+      const bounds = control.getBoundingClientRect();
+      emit(e.type === "mouseover" ? 504 : 505, modifiers(e),
+        position(e.clientX - bounds.left), position(e.clientY - bounds.top), 0, 0,
+        ...(mask & 2048 ? [position(e.clientX), position(e.clientY)] : []));
+    }
+    for (const type of ["mouseover", "mouseout"])
+      control.addEventListener(type, crossing, {signal: node.events.signal});
   }
   if (mask & 2) {
     // A non-focusable control is blurred on press, but it still owns
@@ -687,7 +702,32 @@ function bindInput(node, id, mask) {
     });
   }
   if (mask & 32) {
-    on("focus", () => control.blur());
+    // Blurring in the middle of a mouse press cancels native text
+    // selection. Allow the selection gesture to finish, without sending
+    // a focus event to Java or allowing edits to a non-focusable field.
+    let selecting = false;
+    if (control.matches("textarea, input[type=text], input[type=password], input:not([type])")) {
+      on("pointerdown", e => {
+        if (!e.isPrimary || e.button !== 0) return;
+        selecting = true;
+        const previous = document.activeElement;
+        const finish = () => {
+          selecting = false;
+          document.removeEventListener("pointerup", finish, true);
+          document.removeEventListener("pointercancel", finish, true);
+          if (document.activeElement === control) {
+            reportText(node, id, 2);
+            control.blur();
+            previous?.focus({preventScroll: true});
+          }
+        };
+        const options = {capture: true, signal: node.events.signal};
+        document.addEventListener("pointerup", finish, options);
+        document.addEventListener("pointercancel", finish, options);
+      });
+      on("beforeinput", e => e.preventDefault());
+    }
+    on("focus", () => { if (!selecting) control.blur(); });
   } else if (mask & 76) {
     // Encode the opposite component as two bytes to avoid unpaired UTF-16 surrogates.
     function focus(e, code) {

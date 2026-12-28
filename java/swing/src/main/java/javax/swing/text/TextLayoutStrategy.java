@@ -121,8 +121,12 @@ class TextLayoutStrategy extends FlowView.FlowStrategy {
         // view gets its insert notification. A stale LineBreakMeasurer
         // would stop advancing at the old end of the paragraph.
         View logical = getLogicalView(fv);
-        if (text.count != logical.getEndOffset() - logical.getStartOffset()) {
+        // A print component first attaches the document using screen
+        // metrics. Its printer context is available only at layout time.
+        if (text.count != logical.getEndOffset() - logical.getStartOffset() ||
+                !sun.swing.SwingUtilities2.getFontRenderContext(fv.getContainer()).equals(frc)) {
             sync(fv);
+            fv.layoutChanged(fv.getAxis());
         }
         super.layout(fv);
     }
@@ -157,7 +161,7 @@ class TextLayoutStrategy extends FlowView.FlowStrategy {
                 TextLayout layout = measurer.nextLayout(Float.MAX_VALUE,
                         text.toIteratorIndex(last.getEndOffset()), false);
                 if (layout != null) {
-                    last.setGlyphPainter(new GlyphPainter2(layout));
+                    setGlyphPainter(fv, last, layout);
                 }
             }
             if (n > 1) {
@@ -246,26 +250,31 @@ class TextLayoutStrategy extends FlowView.FlowStrategy {
                 measurer.nextLayout(spanLeft, text.toIteratorIndex(endOffset),
                                     requireNextWord);
             if (tl != null) {
-                // A run boundary before embedded numbers is not a line
-                // break. LineBreakMeasurer can reset the trailing space
-                // to the paragraph level, leaving two directions inside a
-                // GlyphPainter2 that expects a single directional run.
-                if (p1 < frag.getDocument().getLength() &&
-                        Character.isSpaceChar(text.array[text.toIteratorIndex(p1) - 1])) {
-                    boolean ltr = AbstractDocument.isLeftToRight(frag.getDocument(), p0, p1);
-                    if (ltr != ((tl.getCharacterLevel(tl.getCharacterCount() - 1) & 1) == 0)) {
-                        AttributedString run = new AttributedString(text,
-                                text.toIteratorIndex(p0), text.toIteratorIndex(p1));
-                        run.addAttribute(TextAttribute.RUN_DIRECTION,
-                                ltr ? TextAttribute.RUN_DIRECTION_LTR : TextAttribute.RUN_DIRECTION_RTL);
-                        tl = new TextLayout(run.getIterator(),
-                                sun.swing.SwingUtilities2.getFontRenderContext(fv.getContainer()));
-                    }
-                }
-                ((GlyphView)frag).setGlyphPainter(new GlyphPainter2(tl));
+                setGlyphPainter(fv, (GlyphView) frag, tl);
             }
         }
         return frag;
+    }
+
+    private void setGlyphPainter(FlowView fv, GlyphView frag, TextLayout layout) {
+        // At a run boundary, including the end of a re-fragmented row,
+        // LineBreakMeasurer can reset a trailing space to the paragraph
+        // level. GlyphPainter2 expects a single directional run.
+        int p0 = frag.getStartOffset();
+        int p1 = frag.getEndOffset();
+        if (p1 < frag.getDocument().getLength() &&
+                Character.isSpaceChar(text.array[text.toIteratorIndex(p1) - 1])) {
+            boolean ltr = AbstractDocument.isLeftToRight(frag.getDocument(), p0, p1);
+            if (ltr != ((layout.getCharacterLevel(layout.getCharacterCount() - 1) & 1) == 0)) {
+                AttributedString run = new AttributedString(text,
+                        text.toIteratorIndex(p0), text.toIteratorIndex(p1));
+                run.addAttribute(TextAttribute.RUN_DIRECTION,
+                        ltr ? TextAttribute.RUN_DIRECTION_LTR : TextAttribute.RUN_DIRECTION_RTL);
+                layout = new TextLayout(run.getIterator(),
+                        sun.swing.SwingUtilities2.getFontRenderContext(fv.getContainer()));
+            }
+        }
+        frag.setGlyphPainter(new GlyphPainter2(layout, frc));
     }
 
     /**
@@ -338,7 +347,7 @@ class TextLayoutStrategy extends FlowView.FlowStrategy {
         text.setView(lv);
 
         Container c = fv.getContainer();
-        FontRenderContext frc = sun.swing.SwingUtilities2.
+        frc = sun.swing.SwingUtilities2.
                                     getFontRenderContext(c);
         BreakIterator iter;
         if (c instanceof JTextArea area && area.getLineWrap() &&
@@ -371,7 +380,7 @@ class TextLayoutStrategy extends FlowView.FlowStrategy {
                 TextLayout layout
                     = measurer.nextLayout( Float.MAX_VALUE,
                                            text.toIteratorIndex(p1), false );
-                ((GlyphView)child).setGlyphPainter(new GlyphPainter2(layout));
+                ((GlyphView)child).setGlyphPainter(new GlyphPainter2(layout, frc));
             }
         }
 
@@ -383,6 +392,7 @@ class TextLayoutStrategy extends FlowView.FlowStrategy {
     // --- variables -------------------------------------------------------
 
     private LineBreakMeasurer measurer;
+    private FontRenderContext frc;
     private AttributedSegment text;
 
     /**

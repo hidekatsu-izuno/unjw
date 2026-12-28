@@ -385,7 +385,11 @@ impl Operation {
                 dispatch(0, 200, l, c)?;
                 c.push(W::End);
                 if l.browser.is_some() {
+                    // Restore all sibling dialogs before waiting on a modal
+                    // child. Otherwise the first modal blocks the next show.
                     field(class, CHECKED, 0, c);
+                    field(class, SHOW_WITH_OWNER, 0, c);
+                    c.extend([I32Const(2), I32Ne, I32And]);
                     field(class, HIDDEN, 0, c);
                     c.extend([
                         W::I32Eqz,
@@ -490,7 +494,7 @@ fn owned<R: Read + Seek>(
                 c.push(I32Eqz);
             }
             c.push(If(E));
-            put(win, node, SHOW_WITH_OWNER, I32Const(i32::from(!show)), c);
+            put(win, node, SHOW_WITH_OWNER, I32Const(if show { 2 } else { 1 }), c);
             c.extend([
                 LocalGet(node),
                 I32Const(i32::from(show)),
@@ -508,6 +512,25 @@ fn owned<R: Read + Seek>(
         End,
         End,
     ]);
+    if matches!(action, ChildAction::Restore) {
+        // The last shown modal is the first to take input. Callbacks may
+        // already have hidden or disposed another child in this snapshot.
+        c.extend([
+            Block(E), Loop(E), LocalGet(index), I32Eqz, BrIf(1),
+            LocalGet(list), cast(array), LocalGet(index), I32Const(1), I32Sub,
+            LocalTee(index), ArrayGet(array), LocalSet(node),
+        ]);
+        field(win, SHOW_WITH_OWNER, node, c);
+        c.extend([I32Const(2), I32Ne, BrIf(0)]);
+        put(win, node, SHOW_WITH_OWNER, I32Const(0), c);
+        if l.browser.is_some() {
+            field(win, CHECKED, node, c);
+            field(win, HIDDEN, node, c);
+            c.extend([I32Eqz, I32And, If(E), LocalGet(node),
+                I32Const(0), Call(l.browser_loop()), End]);
+        }
+        c.extend([Br(0), End, End]);
+    }
     Ok(())
 }
 
@@ -690,7 +713,7 @@ fn order<R: Read + Seek>(
     l: &mut Linker<R>,
     c: &mut Vec<W<'static>>,
 ) -> Result<Vec<ValType>> {
-    let locals = vec![
+    let mut locals = vec![
         PAYLOAD,
         PAYLOAD,
         PAYLOAD,
@@ -720,6 +743,28 @@ fn order<R: Read + Seek>(
     field(win, RANK, 0, c);
     c.push(LocalSet(rank));
     put(win, 0, RANK, I32Const(0), c);
+    // Raising an owner must not cover its visible dialogs. Find the
+    // lowest owned peer in the same group before changing any ranks.
+    let ceiling = base + locals.len() as u32;
+    if front == Some(true) && activate {
+        locals.push(ValType::I32);
+        c.extend([
+            I32Const(i32::MAX), LocalSet(ceiling),
+            GlobalGet(d.roots), LocalSet(node),
+            Block(E), Loop(E), LocalGet(node), RefIsNull, BrIf(1),
+            LocalGet(node), RefTestNonNull(HeapType::Concrete(win)), If(E),
+        ]);
+        field(win, OWNER, node, c);
+        c.extend([LocalGet(0), RefEq]);
+        field(win, ALWAYS_ON_TOP, node, c);
+        field(win, ALWAYS_ON_TOP, 0, c);
+        c.extend([I32Eq, I32And, If(E)]);
+        field(win, RANK, node, c);
+        c.extend([LocalTee(max), If(E), LocalGet(max), LocalGet(ceiling), I32LtU, If(E),
+            LocalGet(max), LocalSet(ceiling), End, End, End, End]);
+        field(component, NEXT, node, c);
+        c.extend([LocalSet(node), Br(0), End, End, I32Const(0), LocalSet(max)]);
+    }
     c.extend([
         GlobalGet(d.roots),
         LocalSet(node),
@@ -750,8 +795,12 @@ fn order<R: Read + Seek>(
         // visible peers below the new position while compacting ranks.
         field(win, ALWAYS_ON_TOP, node, c);
         field(win, ALWAYS_ON_TOP, 0, c);
+        c.push(I32GtU);
+        if activate {
+            field(win, RANK, node, c);
+            c.extend([LocalGet(ceiling), I32GeU, I32Or]);
+        }
         c.extend([
-            I32GtU,
             If(BlockType::Result(ValType::I32)),
             I32Const(1),
             Else,

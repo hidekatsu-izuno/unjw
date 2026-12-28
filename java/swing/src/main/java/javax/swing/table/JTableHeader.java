@@ -357,7 +357,7 @@ public class JTableHeader extends JComponent implements TableColumnModelListener
      *          lies out of bounds
      */
     public int columnAtPoint(Point point) {
-        int x = point.x;
+        int x = point.x - columnOffset();
         if (!getComponentOrientation().isLeftToRight()) {
             x = getWidthInRightToLeft() - x - 1;
         }
@@ -399,6 +399,7 @@ public class JTableHeader extends JComponent implements TableColumnModelListener
                 r.x = getWidthInRightToLeft() - r.x - cm.getColumn(column).getWidth();
             }
 
+            r.x += columnOffset();
             r.width = cm.getColumn(column).getWidth();
         }
         return r;
@@ -748,6 +749,13 @@ public class JTableHeader extends JComponent implements TableColumnModelListener
       */
     public void setResizingColumn(TableColumn aColumn) {
         resizingColumn = aColumn;
+    }
+
+    // Keep the header aligned with the columns inside the table border.
+    private int columnOffset() {
+        if (table == null) return 0;
+        var insets = table.getInsets();
+        return getComponentOrientation().isLeftToRight() ? insets.left : -insets.right;
     }
 
     private int getWidthInRightToLeft() {

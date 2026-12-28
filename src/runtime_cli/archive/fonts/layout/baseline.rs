@@ -42,6 +42,10 @@ impl Basis {
         Self { cos, sin, origin }
     }
 
+    pub fn is_rotation(self) -> bool {
+        self.origin == [0., 0.] && self != Self::FLAT
+    }
+
     pub fn rotate(self, mut matrix: affine::Matrix) -> affine::Matrix {
         for col in matrix[..4].chunks_exact_mut(2) {
             let (x, y) = (col[0], col[1]);

@@ -109,6 +109,18 @@ public class BasicTableHeaderUI extends TableHeaderUI {
         private int mouseXOffset;
         private Cursor previousCursor;
         private boolean resizingCursor;
+        private JTable resizingTable;
+        private Cursor previousTableCursor;
+
+        private void restoreTableCursor() {
+            if (resizingTable != null) {
+                if (resizingTable.getCursor() == resizeCursor) {
+                    resizingTable.setCursor(previousTableCursor);
+                }
+                resizingTable = null;
+                previousTableCursor = null;
+            }
+        }
 
         /**
          * Constructs a {@code MouseInputHandler}.
@@ -165,6 +177,7 @@ public class BasicTableHeaderUI extends TableHeaderUI {
             if (!header.isEnabled()) {
                 return;
             }
+            restoreTableCursor();
             header.setDraggedColumn(null);
             header.setResizingColumn(null);
             header.setDraggedDistance(0);
@@ -180,6 +193,13 @@ public class BasicTableHeaderUI extends TableHeaderUI {
                 TableColumn resizingColumn = getResizingColumn(p, index);
                 if (canResize(resizingColumn, header)) {
                     header.setResizingColumn(resizingColumn);
+                    // The native cursor follows the component under the
+                    // pointer even when the header retains the mouse grab.
+                    resizingTable = header.getTable();
+                    if (resizingTable != null) {
+                        previousTableCursor = resizingTable.isCursorSet() ? resizingTable.getCursor() : null;
+                        resizingTable.setCursor(resizeCursor);
+                    }
                     if( header.getComponentOrientation().isLeftToRight() ) {
                         mouseXOffset = p.x - resizingColumn.getWidth();
                     } else {
@@ -278,6 +298,7 @@ public class BasicTableHeaderUI extends TableHeaderUI {
         }
 
         public void mouseReleased(MouseEvent e) {
+            restoreTableCursor();
             if (!header.isEnabled()) {
                 return;
             }
@@ -415,6 +436,7 @@ public class BasicTableHeaderUI extends TableHeaderUI {
      */
     protected void uninstallListeners() {
         if (mouseInputListener instanceof MouseInputHandler handler) {
+            handler.restoreTableCursor();
             handler.setResizingCursor(false);
         }
         header.removeMouseListener(mouseInputListener);
@@ -798,7 +820,10 @@ public class BasicTableHeaderUI extends TableHeaderUI {
     }
 
     private Dimension createHeaderSize(long width) {
-        // None of the callers include the intercell spacing, do it here.
+        if (header.getTable() != null) {
+            Insets insets = header.getTable().getInsets();
+            width += insets.left + insets.right;
+        }
         if (width > Integer.MAX_VALUE) {
             width = Integer.MAX_VALUE;
         }

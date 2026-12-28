@@ -37,6 +37,7 @@ import java.awt.Graphics;
 import java.awt.GraphicsEnvironment;
 import java.awt.HeadlessException;
 import java.awt.IllegalComponentStateException;
+import java.awt.Insets;
 import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -2947,10 +2948,9 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
      * @see     #rowAtPoint
      */
     public int columnAtPoint(Point point) {
-        int x = point.x;
-        if( !getComponentOrientation().isLeftToRight() ) {
-            x = getWidth() - x - 1;
-        }
+        Insets insets = getInsets();
+        int x = getComponentOrientation().isLeftToRight()
+                ? point.x - insets.left : getWidth() - insets.right - point.x - 1;
         return getColumnModel().getColumnIndexAtX(x);
     }
 
@@ -2966,7 +2966,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
      * @see     #columnAtPoint
      */
     public int rowAtPoint(Point point) {
-        int y = point.y;
+        int y = point.y - getInsets().top;
         if (y < 0) {
             return -1;
         }
@@ -3028,6 +3028,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
      */
     public Rectangle getCellRect(int row, int column, boolean includeSpacing) {
         Rectangle r = new Rectangle();
+        Insets insets = getInsets();
         boolean valid = true;
         if (row < 0) {
             // y = height = 0;
@@ -3039,7 +3040,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
         }
         else {
             r.height = getRowHeight(row);
-            r.y = (rowModel == null) ? row * r.height : rowModel.getPosition(row);
+            r.y = insets.top + ((rowModel == null) ? row * r.height : rowModel.getPosition(row));
         }
 
         if (column < 0) {
@@ -3066,7 +3067,9 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
             // adjust the x coordinate for this case.
             final int columnWidth = cm.getColumn(column).getWidth();
             if (!getComponentOrientation().isLeftToRight()) {
-                r.x = getWidth() - r.x - columnWidth;
+                r.x = getWidth() - insets.right - r.x - columnWidth;
+            } else {
+                r.x += insets.left;
             }
             r.width = columnWidth;
         }
@@ -3259,9 +3262,9 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
             // A column has been resized and JTable may need to distribute
             // any overall delta to other columns, according to the resize mode.
             int columnIndex = viewIndexForColumn(resizingColumn);
-            int delta = getWidth() - getColumnModel().getTotalColumnWidth();
+            int delta = columnSpace(getWidth()) - getColumnModel().getTotalColumnWidth();
             accommodateDelta(columnIndex, delta);
-            delta = getWidth() - getColumnModel().getTotalColumnWidth();
+            delta = columnSpace(getWidth()) - getColumnModel().getTotalColumnWidth();
 
             // If the delta cannot be completely accommodated, then the
             // resizing column will have to take any remainder. This means
@@ -3328,17 +3331,20 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
                 aColumn.setPreferredWidth(aColumn.getWidth());
             }
             else {
-                int delta = getWidth() - getColumnModel().getTotalColumnWidth();
+                int delta = columnSpace(getWidth()) - getColumnModel().getTotalColumnWidth();
                 accommodateDelta(resizingColumn, delta);
                 setWidthsFromPreferredWidths(true);
             }
         }
     }
 
+    private int columnSpace(int width) {
+        Insets insets = getInsets();
+        return Math.max(0, width - insets.left - insets.right);
+    }
+
     private void setWidthsFromPreferredWidths(final boolean inverse) {
-        int totalWidth     = getWidth();
-        int totalPreferred = getPreferredSize().width;
-        int target = !inverse ? totalWidth : totalPreferred;
+        int target = columnSpace(inverse ? getPreferredSize().width : getWidth());
 
         final TableColumnModel cm = columnModel;
         Resizable3 r = new Resizable3() {
@@ -4627,8 +4633,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
         Rectangle dirtyRegion;
         if (modelColumn == TableModelEvent.ALL_COLUMNS) {
             // 1 or more rows changed
-            dirtyRegion = new Rectangle(0, start * getRowHeight(),
-                                        getColumnModel().getTotalColumnWidth(), 0);
+            dirtyRegion = new Rectangle(0, getCellRect(start, 0, true).y, getWidth(), 0);
         }
         else {
             // A cell or column of cells has changed.
@@ -4701,8 +4706,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
             rowModel.insertEntries(start, length, getRowHeight());
         }
         int rh = getRowHeight() ;
-        Rectangle drawRect = new Rectangle(0, start * rh,
-                                        getColumnModel().getTotalColumnWidth(),
+        Rectangle drawRect = new Rectangle(0, getInsets().top + start * rh, getWidth(),
                                            (getRowCount()-start) * rh);
 
         revalidate();
@@ -4744,8 +4748,7 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
         }
 
         int rh = getRowHeight();
-        Rectangle drawRect = new Rectangle(0, start * rh,
-                                        getColumnModel().getTotalColumnWidth(),
+        Rectangle drawRect = new Rectangle(0, getInsets().top + start * rh, getWidth(),
                                         (previousRowCount - start) * rh);
 
         revalidate();
@@ -5736,7 +5739,13 @@ public class JTable extends JComponent implements TableModelListener, Scrollable
                                                  boolean isSelected,
                                                  int row, int column) {
             this.value = null;
-            ((JComponent)getComponent()).setBorder(new LineBorder(Color.black));
+            // The default row can fit the text but not two extra border
+            // pixels. Keep the side borders without clipping descenders.
+            JComponent field = (JComponent) getComponent();
+            int height = table.getRowHeight(row) - table.getRowMargin();
+            field.setBorder(height < field.getFontMetrics(field.getFont()).getHeight() + 2
+                    ? BorderFactory.createMatteBorder(0, 1, 0, 1, Color.black)
+                    : new LineBorder(Color.black));
             try {
                 Class<?> type = table.getColumnClass(column);
                 // Since our obligation is to produce a value which is

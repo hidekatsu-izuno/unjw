@@ -574,14 +574,21 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let layout = get::<Layout, _>(&c, &h)?;
             let face = get::<Arc<Face>, _>(&c, &font)?;
             let run = if let Some((size, matrix)) = layout.plain_transform {
-                vector::placed(
+                let mut run = vector::placed(
                     face,
                     layout.glyphs.iter().map(|&g| layout.placed(g)).collect(),
                     (layout.metrics[0], 0.),
                     size,
                     0,
                     layout.basis.rotate(matrix),
-                )
+                );
+                // A single rotation can be applied to the canvas. Keep the
+                // baseline positions before projection so pixel ties match
+                // drawString with the same Graphics2D transform.
+                if matrix == pixels::IDENTITY && layout.basis.is_rotation() {
+                    run.get_mut().unwrap().font_space = Some(layout.glyphs.clone());
+                }
+                run
             } else {
                 vector::new(face, layout.glyphs.clone(), layout.metrics[0], size, 0)
             };

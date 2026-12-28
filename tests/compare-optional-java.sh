@@ -50,7 +50,7 @@ if [[ ${1:-all} != swing ]]; then
 fi
 if [[ ${1:-all} != remote-rmi ]]; then
     bash java/build.sh swing swing-models
-    javac -d "$work/laf" tests/fixtures/{OptionalSwingLaf,OptionalSwingListeners,OptionalSwingDialogs,OptionalSwingRegressions}.java
+    javac -d "$work/laf" tests/fixtures/{OptionalSwingLaf,OptionalSwingListeners,OptionalSwingDialogs,OptionalSwingKeys,OptionalSwingRegressions}.java
     for lib in swing swing-models; do
         java -Djava.awt.headless=true --patch-module java.desktop="target/java/unjw-$lib.jar" \
             -cp "$work/laf" OptionalSwingListeners
@@ -64,6 +64,8 @@ if [[ ${1:-all} != remote-rmi ]]; then
     if command -v xvfb-run >/dev/null && command -v xauth >/dev/null; then
         xvfb-run -a java -Djava.awt.headless=false --patch-module java.desktop=target/java/unjw-swing.jar \
             -cp "$work/laf" OptionalSwingDialogs
+        xvfb-run -a java -Djava.awt.headless=false --patch-module java.desktop=target/java/unjw-swing.jar \
+            -cp "$work/laf" OptionalSwingKeys
     fi
     make_app OptionalSwing swing-models
     java -jar "$work/OptionalSwing.jar" >"$work/reference"

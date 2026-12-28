@@ -160,6 +160,7 @@ public class MotifDesktopIconUI extends BasicDesktopIconUI
         super.uninstallListeners();
         iconButton.removeActionListener(desktopIconActionListener);
         iconButton.removeMouseListener(desktopIconMouseListener);
+        iconLabel.removeMouseListener(desktopIconMouseListener);
         sysMenuTitlePane.uninstallListeners();
     }
 
@@ -356,11 +357,21 @@ public class MotifDesktopIconUI extends BasicDesktopIconUI
 
     protected class DesktopIconActionListener implements ActionListener {
         public void actionPerformed(ActionEvent e){
-            systemMenu.show(iconButton, 0, getDesktopIcon().getHeight());
+            if (iconButton.isShowing()) {
+                showSystemMenu();
+            }
         }
     }
 
     protected class DesktopIconMouseListener extends MouseAdapter {
+        @Override
+        public void mouseClicked(MouseEvent e) {
+            if (e.getSource() == iconLabel && SwingUtilities.isLeftMouseButton(e)
+                    && e.getClickCount() == 1 && iconLabel.isShowing()) {
+                showSystemMenu();
+            }
+        }
+
         // if we drag or move we should deengage the popup
         public void mousePressed(MouseEvent e){
             if (e.getClickCount() > 1) {
@@ -372,7 +383,10 @@ public class MotifDesktopIconUI extends BasicDesktopIconUI
                    because the icon will no longer be in the hierarchy;
                    maybe that should be fixed, but until it is, we need
                    to do the required cleanup here. */
-                getFrame().getDesktopPane().getDesktopManager().endDraggingFrame((JComponent)e.getSource());
+                JDesktopPane desktop = getFrame().getDesktopPane();
+                if (desktop != null) {
+                    desktop.getDesktopManager().endDraggingFrame(getDesktopIcon());
+                }
             }
         }
     }

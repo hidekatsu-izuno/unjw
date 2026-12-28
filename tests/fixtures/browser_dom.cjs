@@ -176,6 +176,94 @@ async function buffers(page) {
   await page.locator(background).waitFor({state: "detached"});
 }
 
+async function weakWindows(page) {
+  await page.getByText("Weak frames OK", {exact: true}).waitFor();
+  await page.getByRole("region", {name: "Weak frames"}).getByRole("button", {name: "Close", exact: true}).click();
+}
+
+async function windowstack(page) {
+  const button = name => page.getByRole("button", {name, exact: true});
+  const heading = name => page.getByRole("heading", {name, exact: true});
+
+  // JDK-8193551 and JDK-8221899. Check both overlapping portions.
+  await button("Right control").click();
+  await page.getByText("Clicked", {exact: true}).waitFor();
+  await button("Front left").click();
+  await page.waitForFunction(() =>
+    document.elementFromPoint(202, 95)?.closest("section,dialog")?.querySelector("h2")?.textContent === "Middle");
+  await button("Right control").click();
+  await page.waitForFunction(() =>
+    document.elementFromPoint(305, 95)?.closest("section,dialog")?.querySelector("h2")?.textContent === "Right");
+
+  // JDK-8372640. Cross the frame, its button, then the frame again.
+  const r = await button("Point").boundingBox();
+  const x = r.x + r.width / 2, y = r.y + r.height / 2;
+  await page.mouse.move(x - 180, y);
+  await page.mouse.move(x + 180, y, {steps: 32});
+  await page.getByText("Cross:F+F-B+B-F+F-", {exact: true}).waitFor();
+
+  // JDK-6435408. Both modal siblings must be restored before resuming input.
+  await button("Show first").click();
+  await button("Show second").click();
+  await button("Hide owner").click();
+  for (const name of ["First", "Second", "Owner"]) await heading(name).waitFor({state: "hidden"});
+  await button("Restore").click();
+  for (const name of ["First", "Second", "Owner"]) await heading(name).waitFor();
+  await button("Hide owner").click();
+  await heading("Owner").waitFor({state: "hidden"});
+}
+
+async function windowinput(page) {
+  const button = name => page.getByRole("button", {name, exact: true});
+  const heading = name => page.getByRole("heading", {name, exact: true});
+  const focused = name => page.waitForFunction(text => document.activeElement.textContent === text, name);
+  // JDK-8348248 and JDK-6354784. Check both the visible selection and the Java model.
+  await button("Select line").click();
+  await page.waitForFunction(() => {
+    const area = document.querySelector("textarea");
+    return area.selectionStart === area.value.indexOf("23 line") && area.scrollTop > 0;
+  });
+  await focused("Select line");
+  await page.locator("input:visible").first().click({clickCount: 3});
+  await button("Read").click();
+  await page.getByText("Range:One two three", {exact: true}).waitFor();
+
+  // JDK-8301738 and JDK-8202885. A plain owned Window shares the owner's title bar.
+  await button("Child control").click();
+  await focused("Child control");
+  await button("Read").click();
+  await focused("Read");
+  await heading("Owner").click();
+  await focused("Child control");
+  await button("Auto off").click();
+  await button("Passive control").waitFor();
+  await focused("Auto off");
+
+  // JDK-4320689, JDK-8067780 and JDK-8376044. Opening a modal dialog
+  // under the pointer should exit the button and re-enter the owner once.
+  await button("Open modal").hover();
+  await page.getByText(/^Events: .*S\+$/).waitFor();
+  await button("Open modal").click();
+  await button("Return").waitFor();
+  await page.getByText(/^Events: .*S\+ S-$/).waitFor();
+  await button("Return").click();
+  await page.getByText(/^Events: .*S\+ S- O\+$/).waitFor();
+
+  // Dispose while the title bar holds the pointer, then click through
+  // a panel whose isVisible override hides it (JDK-8169470, JDK-6228085).
+  const title = await heading("Drag me").boundingBox();
+  await page.mouse.move(title.x + 10, title.y + 8);
+  await page.mouse.down();
+  await button("Dispose drag").evaluate(e => e.click());
+  await heading("Drag me").waitFor({state: "hidden"});
+  await page.mouse.up();
+  const hit = page.getByRole("region", {name: "Hit", exact: true});
+  await hit.click({position: {x: 50, y: 60}});
+  await page.getByText(/^Hit:true .*B\*$/).waitFor();
+  await hit.click({position: {x: 215, y: 68}});
+  await page.getByText(/^Hit:true .*F\*$/).waitFor();
+}
+
 async function windowfocus(page) {
   const button = name => page.getByRole("button", {name, exact:true});
   const trace = () => page.getByText(/^Trial:/).innerText({timeout:2000});
@@ -1308,6 +1396,9 @@ async function check(browser, kind, test) {
       await check(browser, "buffers", buffers);
       await check(browser, "windowstate", windowstate);
       await check(browser, "windowfocus", windowfocus);
+      await check(browser, "weakframes", weakWindows);
+      await check(browser, "windowinput", windowinput);
+      await check(browser, "windowstack", windowstack);
       await check(browser, "events", events);
       await check(browser, "paintwheel", paintwheel);
       await check(browser, "synclayout", async page => {
@@ -1422,7 +1513,7 @@ async function check(browser, kind, test) {
           .filter(entry => entry.name.endsWith(".wasm"))), []);
       });
     }
-    for (const [name, test] of Object.entries({ main, controls, applet, menus, frames, windowstate, windowfocus, cards, gridbag, direction, events, focus, provider, keys, transfer, input, styles, actions, text, menuaccess, paintwheel })) {
+    for (const [name, test] of Object.entries({ main, controls, applet, menus, frames, windowstate, windowfocus, weakframes: weakWindows, windowinput, windowstack, cards, gridbag, direction, events, focus, provider, keys, transfer, input, styles, actions, text, menuaccess, paintwheel })) {
       await check(browser, name, test);
       if (name === "applet") await check(browser, name, embeddedApplet);
     }

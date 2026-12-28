@@ -1316,26 +1316,7 @@ public class JOptionPane extends JComponent implements Accessible
             JInternalFrame dialog =
                     pane.createInternalFrame(parentComponent, title);
             pane.selectInitialValue();
-            dialog.setVisible(true);
-
-            /* Since all input will be blocked until this dialog is dismissed,
-             * make sure its parent containers are visible first (this component
-             * is tested below).  This is necessary for JApplets, because
-             * because an applet normally isn't made visible until after its
-             * start() method returns -- if this method is called from start(),
-             * the applet will appear to hang while an invisible modal frame
-             * waits for input.
-             */
-            if (dialog.isVisible() && !dialog.isShowing()) {
-                Container parent = dialog.getParent();
-                while (parent != null) {
-                    if (parent.isVisible() == false) {
-                        parent.setVisible(true);
-                    }
-                    parent = parent.getParent();
-                }
-            }
-
+            showInternalDialog(dialog);
             AWTAccessor.getContainerAccessor().startLWModal(dialog);
         } else {
             pane.setComponentOrientation(getRootFrame().getComponentOrientation());
@@ -1413,6 +1394,17 @@ public class JOptionPane extends JComponent implements Accessible
                                        messageType, null, null, null);
     }
 
+    private static void showInternalDialog(JInternalFrame dialog) {
+        // JInternalFrame.show selects the dialog only when it is showing.
+        // Restore hidden ancestors first, before starting the modal loop.
+        for (Container parent = dialog.getParent(); parent != null; parent = parent.getParent()) {
+            if (!parent.isVisible()) {
+                parent.setVisible(true);
+            }
+        }
+        dialog.setVisible(true);
+    }
+
     /**
      * Prompts the user for input in a blocking internal dialog where
      * the initial selection, possible selections, and all other
@@ -1460,26 +1452,7 @@ public class JOptionPane extends JComponent implements Accessible
             pane.createInternalFrame(parentComponent, title);
 
         pane.selectInitialValue();
-        dialog.setVisible(true);
-
-        /* Since all input will be blocked until this dialog is dismissed,
-         * make sure its parent containers are visible first (this component
-         * is tested below).  This is necessary for JApplets, because
-         * because an applet normally isn't made visible until after its
-         * start() method returns -- if this method is called from start(),
-         * the applet will appear to hang while an invisible modal frame
-         * waits for input.
-         */
-        if (dialog.isVisible() && !dialog.isShowing()) {
-            Container parent = dialog.getParent();
-            while (parent != null) {
-                if (parent.isVisible() == false) {
-                    parent.setVisible(true);
-                }
-                parent = parent.getParent();
-            }
-        }
-
+        showInternalDialog(dialog);
         AWTAccessor.getContainerAccessor().startLWModal(dialog);
 
         if (parentComponent instanceof JInternalFrame) {

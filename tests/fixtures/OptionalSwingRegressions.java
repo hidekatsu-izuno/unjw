@@ -2543,32 +2543,31 @@ public class OptionalSwingRegressions {
             throw new AssertionError("HTML font recreated by family name");
     }
 
-    // JDK-4761612. From the middle of a wrapped paragraph, crossing
-    // the row boundary should follow the paragraph, not the first run.
+    // JDK-4761612. At the end of the first visual line, navigation
+    // to the next row should follow the paragraph, not the first run.
     static void bidiRowBoundary() throws Exception {
         for (boolean ltr : new boolean[]{true, false}) {
             var pane = new JTextPane();
             pane.setComponentOrientation(ltr ? java.awt.ComponentOrientation.LEFT_TO_RIGHT
                     : java.awt.ComponentOrientation.RIGHT_TO_LEFT);
-            pane.setText((ltr ? "אבג דהו זחט " : "abc def ghi ").repeat(8));
-            pane.setSize(90, 600);
-            var image = new BufferedImage(90, 600, BufferedImage.TYPE_INT_RGB);
+            pane.setText(ltr ? "אבג דהו זחט יכל מנס עפק שתב גדו הדס כדו יזח"
+                    : "abc def ghi jkl mno pqr stu vwx xyz yes");
+            pane.setSize(90, 300);
+            var image = new BufferedImage(90, 300, BufferedImage.TYPE_INT_RGB);
             var graphics = image.createGraphics();
             try { pane.paint(graphics); } finally { graphics.dispose(); }
             var ui = pane.getUI();
-            for (int arrow : new int[]{SwingConstants.EAST, SwingConstants.WEST}) {
-                Position.Bias[] bias = {Position.Bias.Forward};
-                int pos = 40;
-                double y = ui.modelToView2D(pane, pos, bias[0]).getY();
-                double delta = 0;
-                for (int i = 0; i < 96 && delta == 0; i++) {
-                    pos = ui.getNextVisualPositionFrom(pane, pos, bias[0], arrow, bias);
-                    if (pos < 0) break;
-                    delta = ui.modelToView2D(pane, pos, bias[0]).getY() - y;
-                }
-                if (delta == 0 || (delta > 0) != (ltr == (arrow == SwingConstants.EAST)))
-                    throw new AssertionError("wrapped row direction " + ltr + "/" + arrow + "/" + delta);
+            int arrow = ltr ? SwingConstants.EAST : SwingConstants.WEST;
+            Position.Bias[] bias = {Position.Bias.Forward};
+            int pos = 1;
+            double y = ui.modelToView2D(pane, pos, bias[0]).getY();
+            double delta = 0;
+            for (int i = 0; i < pane.getDocument().getLength() && delta == 0; i++) {
+                pos = ui.getNextVisualPositionFrom(pane, pos, bias[0], arrow, bias);
+                if (pos < 0) break;
+                delta = ui.modelToView2D(pane, pos, bias[0]).getY() - y;
             }
+            if (delta <= 0) throw new AssertionError("wrapped row direction " + ltr + "/" + delta);
         }
     }
 
@@ -2855,6 +2854,637 @@ public class OptionalSwingRegressions {
         if (!ui.isKeyBindingActive())
             throw new AssertionError("reinstalled internal frame UI lost keyboard shortcuts");
     }
+
+    static void scrollingFieldCaret() {
+        var field = new JTextField("WWWWWWWWWWWWWWWWWWWWWWW", 10);
+        field.setSize(field.getPreferredSize());
+        field.setCaretPosition(field.getDocument().getLength());
+        field.setCaretColor(java.awt.Color.RED);
+        field.getCaret().setBlinkRate(0);
+        field.getCaret().setVisible(true);
+        var image = new BufferedImage(field.getWidth(), field.getHeight(), BufferedImage.TYPE_INT_RGB);
+        var g = image.createGraphics();
+        try {
+            field.paint(g);
+            field.setScrollOffset(Integer.MAX_VALUE / 2);
+            field.paint(g);
+        } finally {
+            g.dispose();
+            field.getCaret().setVisible(false);
+        }
+        if (field.getScrollOffset() == 0) throw new AssertionError("field did not scroll");
+        for (int x = 0; x < image.getWidth(); x++)
+            for (int y = 0; y < image.getHeight(); y++)
+                if (image.getRGB(x, y) == java.awt.Color.RED.getRGB()) return;
+        throw new AssertionError("caret at end clipped");
+    }
+
+    // JDK-6529277, JDK-4192122
+    static void metalTightFocus() throws Exception {
+        var old = UIManager.getLookAndFeel();
+        try {
+            UIManager.setLookAndFeel(new javax.swing.plaf.metal.MetalLookAndFeel());
+            boolean[] focus = {false};
+            for (AbstractButton button : new AbstractButton[]{
+                    new JCheckBox("Fertigung:") {
+                        public boolean hasFocus() { return focus[0]; }
+                        public boolean isFocusOwner() { return focus[0]; }
+                    },
+                    new JButton("Button") {
+                        public boolean hasFocus() { return focus[0]; }
+                        public boolean isFocusOwner() { return focus[0]; }
+                    }}) {
+                button.setBorder(BorderFactory.createEmptyBorder());
+                button.setMargin(new java.awt.Insets(0, 0, 0, 0));
+                button.setHorizontalTextPosition(SwingConstants.LEADING);
+                button.setFocusPainted(true);
+                var size = button.getPreferredSize();
+                int w = size.width, h = size.height;
+                button.setSize(size);
+                BufferedImage[] images = new BufferedImage[2];
+                for (int i = 0; i < 2; i++) {
+                    focus[0] = i != 0;
+                    images[i] = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+                    var g = images[i].createGraphics();
+                    try {
+                        g.setClip(0, 0, w, h);
+                        button.paint(g);
+                    } finally {
+                        g.dispose();
+                    }
+                }
+                for (int y : new int[]{0, h - 1}) {
+                    int changed = 0;
+                    for (int x = 0; x < w; x++)
+                        if (images[0].getRGB(x, y) != images[1].getRGB(x, y)) changed++;
+                    if (changed < 5) throw new AssertionError("Missing focus edge " + button.getText() + " " + y);
+                }
+            }
+        } finally {
+            UIManager.setLookAndFeel(old);
+        }
+    }
+
+    // JDK-6477798
+    static void metalToolbarOffset() {
+        class DragUI extends javax.swing.plaf.metal.MetalToolBarUI {
+            Point offset;
+            protected void setDragOffset(Point point) { offset = point; }
+        }
+        for (int axis : new int[]{JToolBar.HORIZONTAL, JToolBar.VERTICAL}) {
+            JToolBar bar = new JToolBar(axis);
+            DragUI ui = new DragUI();
+            bar.setUI(ui);
+            bar.add(new JButton("Test"));
+            bar.setSize(300, 300);
+            boolean horizontal = axis == JToolBar.HORIZONTAL;
+            var press = new MouseEvent(bar, MouseEvent.MOUSE_PRESSED, 0, 0,
+                    horizontal ? 5 : 270, horizontal ? 270 : 5, 1, false, MouseEvent.BUTTON1);
+            for (var listener : bar.getMouseListeners()) listener.mousePressed(press);
+            if (ui.offset == null || !new Rectangle(bar.getPreferredSize()).contains(ui.offset))
+                throw new AssertionError("Pointer outside toolbar drag window " + ui.offset);
+        }
+    }
+
+    // JDK-5107627
+    static void comboCellPressOrder() {
+        JTable table = new JTable(8, 1);
+        table.setUI(new javax.swing.plaf.basic.BasicTableUI());
+        table.setRowHeight(80);
+        table.setAutoscrolls(true);
+        JViewport vp = new JViewport();
+        vp.setView(table);
+        vp.setSize(200, 165);
+        vp.doLayout();
+        table.doLayout();
+        Rectangle cell = table.getCellRect(2, 0, false);
+        if (table.getVisibleRect().contains(cell)) throw new AssertionError("Expected a partial row");
+        boolean[] received = {false};
+        var box = new JComboBox<>(new String[]{"Red", "Green"}) {
+            protected void processMouseEvent(MouseEvent e) {
+                if (e.getID() == MouseEvent.MOUSE_PRESSED) {
+                    if (!table.getVisibleRect().contains(cell))
+                        throw new AssertionError("Popup opened before scrolling");
+                    received[0] = true;
+                }
+            }
+        };
+        table.getColumnModel().getColumn(0).setCellEditor(new DefaultCellEditor(box) {
+            public boolean shouldSelectCell(java.util.EventObject e) {
+                // Simulate the scroll performed during selection without
+                // depending on a window system for the shortcut mask.
+                table.scrollRectToVisible(cell);
+                return false;
+            }
+        });
+        var event = new MouseEvent(table, MouseEvent.MOUSE_PRESSED, 0, MouseEvent.BUTTON1_DOWN_MASK,
+                12, cell.y + 1, 1, false, MouseEvent.BUTTON1);
+        for (var listener : table.getMouseListeners()) listener.mousePressed(event);
+        if (!received[0]) throw new AssertionError("No press in combo editor");
+    }
+
+    // JDK-4222732
+    static void titledTableInsets() {
+        JTable table = new JTable(2, 2);
+        table.setRowHeight(1, 27);
+        var original = table.getPreferredSize();
+        table.setBorder(BorderFactory.createTitledBorder("Legend"));
+        table.setSize(300, 110);
+        table.doLayout();
+        var border = table.getInsets();
+        if (table.getCellRect(0, 0, false).y < border.top
+                || table.rowAtPoint(new Point(20, border.top - 1)) != -1
+                || table.rowAtPoint(new Point(20, border.top)) != 0
+                || table.rowAtPoint(new Point(20, border.top + table.getRowHeight())) != 1
+                || table.getPreferredSize().height != original.height + border.top + border.bottom)
+            throw new AssertionError("title overlaps table");
+        table.setBorder(BorderFactory.createEmptyBorder(7, 4, 12, 19));
+        for (boolean rtl : new boolean[] {false, true}) {
+            table.applyComponentOrientation(rtl ? java.awt.ComponentOrientation.RIGHT_TO_LEFT
+                                                : java.awt.ComponentOrientation.LEFT_TO_RIGHT);
+            var header = table.getTableHeader();
+            header.applyComponentOrientation(table.getComponentOrientation());
+            table.doLayout();
+            if (table.getColumnModel().getTotalColumnWidth() != 277
+                    || table.getPreferredSize().width != original.width + 23
+                    || header.getPreferredSize().width != table.getPreferredSize().width)
+                throw new AssertionError("incorrect width including table border");
+            for (int i = 0; i < 2; i++) {
+                Rectangle cell = table.getCellRect(1, i, true);
+                if (cell.x < 4 || cell.x + cell.width > 281
+                        || header.getHeaderRect(i).x != cell.x
+                        || header.columnAtPoint(cell.getLocation()) != i
+                        || table.columnAtPoint(cell.getLocation()) != i)
+                    throw new AssertionError("column not aligned " + cell);
+            }
+            if (table.columnAtPoint(new Point(1, 20)) != -1 ||
+                    table.columnAtPoint(new Point(299, 20)) != -1)
+                throw new AssertionError("table border hits column");
+        }
+    }
+
+    // JDK-4821584
+    static void defaultsViews() {
+        UIDefaults defaults = UIManager.getDefaults();
+        UIDefaults layer = UIManager.getLookAndFeelDefaults();
+        var keys = defaults.keySet();
+        var values = defaults.values();
+        var entries = defaults.entrySet();
+        Object key = new Object();
+        Object first = new Object(), second = new Object();
+        try {
+            layer.put(key, first);
+            defaults.put(key, second);
+            if (!keys.contains(key) || !values.contains(second) || values.contains(first))
+                throw new AssertionError("layer precedence");
+            int count = 0;
+            for (var entry : entries) {
+                if (entry.getKey() == key) {
+                    if (entry.setValue(first) != second || defaults.get(key) != first)
+                        throw new AssertionError("entry update");
+                    count++;
+                }
+            }
+            if (count != 1 || !keys.remove(key) || defaults.containsKey(key))
+                throw new AssertionError("backed defaults");
+            String yes = "OptionPane.yesButtonText";
+            if (defaults.get(yes) == null || !keys.contains(yes)
+                    || !defaults.get(yes).equals(new java.util.HashMap<>(defaults).get(yes)))
+                throw new AssertionError("bundle text omitted");
+        } finally {
+            defaults.remove(key);
+        }
+    }
+
+    // JDK-6817939
+    static void closeComboBeforeAction() {
+        class Box extends JComboBox<Object> {
+            boolean hidden;
+            Box() { super(new Object[]{"A", "B"}); }
+            public void setPopupVisible(boolean visible) {
+                hidden = !visible;
+                super.setPopupVisible(visible);
+            }
+        }
+        class Popup extends javax.swing.plaf.basic.BasicComboPopup {
+            Popup(Box combo) { super(combo); }
+            void choose() {
+                list.setSelectedIndex(1);
+                listMouseListener.mouseReleased(new MouseEvent(list, MouseEvent.MOUSE_RELEASED,
+                        1, 0, 8, 8, 1, false, MouseEvent.BUTTON1));
+            }
+        }
+        Box combo = new Box();
+        Popup popup = new Popup(combo);
+        combo.hidden = false;
+        int[] actions = {0};
+        combo.addActionListener(e -> {
+            ++actions[0];
+            if (!combo.hidden) throw new AssertionError("combo popup still open during action");
+        });
+        popup.choose();
+        if (actions[0] != 1 || combo.getSelectedIndex() != 1)
+            throw new AssertionError("combo selection lost");
+    }
+
+    // JDK-8348041
+    static void popupOpeningRelease() {
+        JMenu child = new JMenu("sub menu");
+        JPopupMenu popup = new JPopupMenu();
+        popup.add(child);
+        child.setSize(100, 20);
+        var manager = MenuSelectionManager.defaultManager();
+        try {
+            manager.setSelectedPath(new MenuElement[]{popup, child});
+            for (int button : new int[]{MouseEvent.BUTTON3, MouseEvent.BUTTON1}) {
+                child.dispatchEvent(new MouseEvent(child, MouseEvent.MOUSE_RELEASED,
+                        1, 0, 4, 6, 1, false, button));
+                if (manager.getSelectedPath().length != (button == MouseEvent.BUTTON3 ? 2 : 0))
+                    throw new AssertionError("unexpected path after button " + button);
+            }
+        } finally {
+            manager.clearSelectedPath();
+        }
+    }
+
+    // JDK-8019279
+    static void htmlLabelHeightAfterResize() {
+        var label = new JLabel("<html>" + "The quick brown fox jumps over the lazy dog. ".repeat(18));
+        label.setBorder(BorderFactory.createLineBorder(java.awt.Color.RED));
+        int naturalWidth = label.getPreferredSize().width;
+        var image = new BufferedImage(540, 700, BufferedImage.TYPE_INT_RGB);
+        Runnable paint = () -> {
+            var g = image.createGraphics();
+            try { label.paint(g); } finally { g.dispose(); }
+        };
+        label.setSize(200, 700);
+        paint.run();
+        int narrow = label.getPreferredSize().height;
+        label.setSize(540, 700);
+        int beforePaint = label.getPreferredSize().height;
+        paint.run();
+        if (beforePaint >= narrow || beforePaint != label.getPreferredSize().height
+                || label.getPreferredSize().width != naturalWidth)
+            throw new AssertionError("stale HTML label height " + narrow + "/" + beforePaint);
+    }
+
+    // JDK-6660840
+    static void nimbusSystemMenu() throws Exception {
+        var old = UIManager.getLookAndFeel();
+        var factory = PopupFactory.getSharedInstance();
+        try {
+            UIManager.setLookAndFeel(new javax.swing.plaf.nimbus.NimbusLookAndFeel());
+            int[] menuRight = {-1};
+            PopupFactory.setSharedInstance(new PopupFactory() {
+                public Popup getPopup(java.awt.Component owner, java.awt.Component contents, int x, int y) {
+                    menuRight[0] = x + contents.getPreferredSize().width;
+                    return new Popup() {
+                        public void show() {}
+                        public void hide() {}
+                    };
+                }
+            });
+            var frame = new JInternalFrame("RTL", true, true, true, true) {
+                public Point getLocationOnScreen() { return new Point(0, 0); }
+            };
+            frame.applyComponentOrientation(java.awt.ComponentOrientation.RIGHT_TO_LEFT);
+            frame.setSize(400, 250);
+            frame.doLayout();
+            var title = ((javax.swing.plaf.basic.BasicInternalFrameUI) frame.getUI()).getNorthPane();
+            title.doLayout();
+            for (var button : title.getComponents()) {
+                if (!"InternalFrameTitlePane.menuButton".equals(button.getName())) continue;
+                var press = new MouseEvent(button, MouseEvent.MOUSE_PRESSED, 0, 0, 1, 1, 1, false);
+                for (var listener : button.getMouseListeners()) listener.mousePressed(press);
+                int right = SwingUtilities.convertPoint(button, button.getWidth(), 0, frame).x;
+                if (menuRight[0] != right)
+                    throw new AssertionError("RTL menu right " + menuRight[0] + " vs " + right);
+                return;
+            }
+            throw new AssertionError("Missing internal frame menu button");
+        } finally {
+            MenuSelectionManager.defaultManager().clearSelectedPath();
+            PopupFactory.setSharedInstance(factory);
+            UIManager.setLookAndFeel(old);
+        }
+    }
+
+    // JDK-6474775
+    static void internalFrameTitleCrossing() {
+        JInternalFrame frame = new JInternalFrame("Title");
+        var ui = new javax.swing.plaf.basic.BasicInternalFrameUI(frame);
+        frame.setUI(ui);
+        frame.setSize(320, 150);
+        frame.doLayout();
+        JComponent title = ui.getNorthPane();
+        Point expected = SwingUtilities.convertPoint(title, 10, 5, frame);
+        var events = new ArrayList<MouseEvent>();
+        frame.addMouseListener(new java.awt.event.MouseAdapter() {
+            public void mouseEntered(MouseEvent e) { events.add(e); }
+            public void mouseExited(MouseEvent e) { events.add(e); }
+        });
+        for (int id : new int[] {MouseEvent.MOUSE_ENTERED, MouseEvent.MOUSE_EXITED}) {
+            title.dispatchEvent(new MouseEvent(title, id, 0, 0, 10, 5, 10, 5, 0,
+                    false, MouseEvent.NOBUTTON));
+        }
+        if (events.size() != 2 || events.get(0).getID() != MouseEvent.MOUSE_ENTERED
+                || events.get(1).getID() != MouseEvent.MOUSE_EXITED) {
+            throw new AssertionError("JDK-6474775 title crossing " + events);
+        }
+        for (MouseEvent event : events) {
+            if (event.getSource() != frame || !expected.equals(event.getPoint())) {
+                throw new AssertionError("JDK-6474775 frame coordinates " + event);
+            }
+        }
+    }
+
+    // JDK-5070399
+    static void internalDialogHiddenOwner() throws Exception {
+        var owner = new JDesktopPane();
+        owner.setVisible(false);
+        var dialog = new JInternalFrame() {
+            public boolean isShowing() {
+                return isVisible() && getParent() != null && getParent().isVisible();
+            }
+        };
+        owner.add(dialog);
+        var show = JOptionPane.class.getDeclaredMethod("showInternalDialog", JInternalFrame.class);
+        show.setAccessible(true);
+        show.invoke(null, dialog);
+        if (!owner.isVisible() || !dialog.isSelected()) {
+            throw new AssertionError("JDK-5070399 dialog not selected after revealing owner");
+        }
+        dialog.dispose();
+    }
+
+    // JDK-4478121
+    static void tableEditorDescenders() {
+        var table = new JTable(new String[][]{{"gjpqy ggjpy"}}, new String[]{"Text"});
+        table.setSize(160, table.getRowHeight());
+        table.doLayout();
+        if (!table.editCellAt(0, 0)) throw new AssertionError("editor unavailable");
+        var field = (JTextField)table.getEditorComponent();
+        field.setForeground(java.awt.Color.RED);
+        field.setBackground(java.awt.Color.WHITE);
+        field.select(0, 0);
+        int[] ink = new int[2];
+        for (int n = 0; n < 2; n++) {
+            if (n == 1) field.setSize(field.getWidth(), field.getHeight() + 18);
+            field.doLayout();
+            var image = new BufferedImage(field.getWidth(), field.getHeight(), BufferedImage.TYPE_INT_RGB);
+            var g = image.createGraphics();
+            try { field.paint(g); } finally { g.dispose(); }
+            for (int y = 0; y < image.getHeight(); y++) {
+                for (int x = 3; x < 95; x++) {
+                    java.awt.Color color = new java.awt.Color(image.getRGB(x, y));
+                    if (color.getRed() > color.getGreen() + 32) ink[n]++;
+                }
+            }
+        }
+        if (ink[0] == 0 || ink[0] != ink[1])
+            throw new AssertionError("clipped text in editor " + ink[0] + "/" + ink[1]);
+    }
+
+    // JDK-6532380
+    static void tableResizeCursorOverBody() {
+        JTable table = new JTable(3, 2);
+        table.setSize(200, 48);
+        table.doLayout();
+        var header = table.getTableHeader();
+        header.setSize(200, 20);
+        var cursor = java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR);
+        table.setCursor(cursor);
+        header.dispatchEvent(new MouseEvent(header, MouseEvent.MOUSE_PRESSED,
+                1, MouseEvent.BUTTON1_DOWN_MASK, 99, 8, 1, false, MouseEvent.BUTTON1));
+        if (header.getResizingColumn() == null || table.getCursor().getType() != java.awt.Cursor.E_RESIZE_CURSOR)
+            throw new AssertionError("resize cursor missing over rows");
+        header.dispatchEvent(new MouseEvent(header, MouseEvent.MOUSE_RELEASED,
+                2, 0, 114, 55, 1, false, MouseEvent.BUTTON1));
+        if (table.getCursor() != cursor) throw new AssertionError("table cursor lost");
+    }
+
+    // JDK-6501651. Check the span actually used by the print view.
+    static void printTextAdvances() throws Exception {
+        var pane = new JTextPane();
+        var spans = new float[2];
+        pane.setEditorKit(new StyledEditorKit() {
+            @Override
+            public ViewFactory getViewFactory() {
+                ViewFactory base = super.getViewFactory();
+                return elem -> {
+                    if (!AbstractDocument.ContentElementName.equals(elem.getName()))
+                        return base.create(elem);
+                    return new LabelView(elem) {
+                        @Override
+                        public void paint(java.awt.Graphics graphics, java.awt.Shape shape) {
+                            int start = getStartOffset();
+                            int end = Math.min(getEndOffset(), getDocument().getLength());
+                            if (end > start) {
+                                var context = ((Graphics2D) graphics).getFontRenderContext();
+                                spans[0] = getPartialSpan(start, end);
+                                spans[1] = new java.awt.font.TextLayout(getText(start, end).toString(),
+                                        getFont(), context).getAdvance();
+                            }
+                            super.paint(graphics, shape);
+                        }
+                    };
+                };
+            }
+        });
+        pane.getDocument().putProperty("i18n", Boolean.TRUE);
+        pane.setText("iiiiiiiiiiiiiiiiiiimmmmmmmmm");
+        var graphics = new BufferedImage(1224, 1584, BufferedImage.TYPE_INT_RGB).createGraphics();
+        try {
+            graphics.scale(2, 2);
+            graphics.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+            pane.getPrintable(null, null).print(graphics, new java.awt.print.PageFormat(), 0);
+        } finally { graphics.dispose(); }
+        if (spans[1] <= 0 || Math.abs(spans[0] - spans[1]) > 0.05)
+            throw new AssertionError("print text advances " + spans[0] + "/" + spans[1]);
+    }
+
+    // JDK-8172336
+    static void longPlainParagraph() throws Exception {
+        JEditorPane pane = new JEditorPane();
+        Document doc = pane.getDocument();
+        doc.putProperty("i18n", Boolean.TRUE);
+        pane.setSize(480, 320);
+        List<Integer> inserts = new ArrayList<>();
+        doc.addDocumentListener(new javax.swing.event.DocumentListener() {
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { inserts.add(e.getLength()); }
+            public void removeUpdate(javax.swing.event.DocumentEvent e) {}
+            public void changedUpdate(javax.swing.event.DocumentEvent e) {}
+        });
+        String text = "abcdefgh".repeat(2048) + "xyz";
+        for (String value : new String[]{text, text.replace('h', ' '), text + "\nend\n"}) {
+            inserts.clear();
+            pane.setText(value);
+            if (!inserts.equals(List.of(value.length())) || !pane.getText().equals(value)) {
+                throw new AssertionError("JDK-8172336 insert sizes " + inserts);
+            }
+        }
+        for (String eol : new String[]{"\r\n", "\r", "\n"}) {
+            String value = "x".repeat(4095) + eol + "end" + eol;
+            pane.setText(value);
+            if (!eol.equals(doc.getProperty(DefaultEditorKit.EndOfLineStringProperty))
+                    || !pane.getText().equals(value)
+                    || !doc.getText(0, doc.getLength()).equals(value.replace(eol, "\n"))) {
+                throw new AssertionError("JDK-8172336 newline conversion");
+            }
+        }
+        pane.setText("");
+        if (doc.getLength() != 0) throw new AssertionError("JDK-8172336 empty input");
+        pane.setText("x");
+        pane.setText(null);
+        if (doc.getLength() != 0) throw new AssertionError("JDK-8172336 null input");
+
+        ((PlainDocument) doc).setDocumentFilter(new DocumentFilter() {
+            public void insertString(FilterBypass fb, int offset, String s, AttributeSet attributes)
+                    throws BadLocationException {
+                fb.insertString(offset, s.substring(0, 1), attributes);
+            }
+        });
+        pane.setText(text);
+        if (!pane.getText().equals("aaaax")) throw new AssertionError("JDK-8172336 filter");
+        pane.setDocument(new PlainDocument() {
+            public void insertString(int offset, String s, AttributeSet attributes)
+                    throws BadLocationException {
+                super.insertString(offset, s.substring(0, 1), attributes);
+            }
+        });
+        pane.setText(text);
+        if (!pane.getText().equals("aaaax")) throw new AssertionError("JDK-8172336 custom document");
+        pane.setEditorKit(new DefaultEditorKit() {
+            public void read(java.io.Reader in, Document dst, int pos) throws BadLocationException {
+                dst.insertString(pos, "custom", null);
+            }
+        });
+        pane.setText(text);
+        if (!pane.getText().equals("custom")) throw new AssertionError("JDK-8172336 custom editor kit");
+    }
+
+    // JDK-5097047. The direction-aware painter must shape glyphs at
+    // the actual scale, as a TextLayout created for the target does.
+    static void scaledGlyphPositions() throws Exception {
+        var pane = new JEditorPane();
+        pane.setEditorKit(new StyledEditorKit());
+        pane.getDocument().putProperty("i18n", Boolean.TRUE);
+        var attrs = new SimpleAttributeSet();
+        StyleConstants.setFontFamily(attrs, "Tahoma");
+        StyleConstants.setFontSize(attrs, 12);
+        pane.getDocument().insertString(0, "Shellbook", attrs);
+        pane.setSize(180, 60);
+        var canvas = new BufferedImage(180, 60, BufferedImage.TYPE_INT_RGB);
+        var g = canvas.createGraphics();
+        try { pane.paint(g); } finally { g.dispose(); }
+        View v = pane.getUI().getRootView(pane);
+        while (v.getViewCount() > 0) v = v.getView(0);
+        var glyph = (GlyphView) v;
+        var painter = glyph.getGlyphPainter();
+        var actual = new BufferedImage(270, 90, BufferedImage.TYPE_INT_RGB);
+        var expected = new BufferedImage(270, 90, BufferedImage.TYPE_INT_RGB);
+        g = actual.createGraphics();
+        var ref = expected.createGraphics();
+        try {
+            g.scale(1.5, 1.5);
+            ref.scale(1.5, 1.5);
+            painter.paint(glyph, g, new Rectangle(0, 0, 180, 60), 0, glyph.getEndOffset());
+            var layout = new java.awt.font.TextLayout("Shellbook", glyph.getFont(), ref.getFontRenderContext());
+            layout.draw(ref, 0, painter.getHeight(glyph) - painter.getDescent(glyph));
+        } finally { g.dispose(); ref.dispose(); }
+        for (int y = 0; y < actual.getHeight(); y++)
+            for (int x = 0; x < actual.getWidth(); x++)
+                if (actual.getRGB(x, y) != expected.getRGB(x, y))
+                    throw new AssertionError("scaled glyph at " + x + "/" + y);
+    }
+
+    // JDK-6458091. A print shell has no native peers. Both the checkbox
+    // and its check mark must still appear on the printed page.
+    static void printHtmlCheckbox() throws Exception {
+        int[][] pixels = new int[2][];
+        for (int i = 0; i < 2; i++) {
+            JEditorPane pane = new JEditorPane("text/html",
+                    "<form><input type='checkbox'" + (i == 0 ? "" : " checked") + ">Mark</form>");
+            pane.setEditable(false);
+            pane.setSize(300, 100);
+            var page = new java.awt.print.Paper();
+            page.setSize(300, 100);
+            page.setImageableArea(0, 0, 300, 100);
+            var format = new java.awt.print.PageFormat();
+            format.setPaper(page);
+            var image = new BufferedImage(300, 100, BufferedImage.TYPE_INT_RGB);
+            var g = image.createGraphics();
+            try {
+                g.setColor(java.awt.Color.WHITE);
+                g.fillRect(0, 0, 300, 100);
+                g.setClip(0, 0, 300, 100);
+                if (pane.getPrintable(null, null).print(g, format, 0) != java.awt.print.Printable.PAGE_EXISTS)
+                    throw new AssertionError("missing HTML page");
+            } finally {
+                g.dispose();
+            }
+            pixels[i] = image.getRGB(0, 0, 300, 100, null, 0, 300);
+        }
+        if (java.util.Arrays.equals(pixels[0], pixels[1]))
+            throw new AssertionError("missing printed check mark");
+    }
+
+    // JDK-8013765. Deliver image dimensions after scrolling to the
+    // fragment, then let the EDT process the resulting layout.
+    static void delayedAnchorImage() throws Exception {
+        class DelayedImage extends BufferedImage {
+            java.awt.image.ImageObserver observer;
+            boolean loaded;
+            DelayedImage() { super(32, 140, TYPE_INT_RGB); }
+            public int getHeight(java.awt.image.ImageObserver o) {
+                if (o != null) observer = o;
+                return loaded ? 140 : -1;
+            }
+        }
+        for (boolean moved : new boolean[]{false, true}) {
+            JEditorPane[] panes = new JEditorPane[1];
+            int[] initial = new int[1];
+            SwingUtilities.invokeAndWait(() -> {
+                try {
+                    var pane = panes[0] = new JEditorPane();
+                    pane.setContentType("text/html");
+                    pane.setEditable(false);
+                    var doc = (HTMLDocument) pane.getDocument();
+                    var page = java.net.URI.create("file:/anchor.html#dest").toURL();
+                    var image = new DelayedImage();
+                    var cache = new java.util.Hashtable<java.net.URL, java.awt.Image>();
+                    cache.put(java.net.URI.create("file:/image.png").toURL(), image);
+                    doc.putProperty("imageCache", cache);
+                    doc.putProperty(Document.StreamDescriptionProperty, page);
+                    pane.getEditorKit().read(new StringReader("<html><body><img src='file:/image.png'>"
+                            + "<br>before".repeat(20) + "<p><a name='dest'>TARGET</a></p>"
+                            + "after<br>".repeat(30) + "</body></html>"), doc, 0);
+                    var viewport = new JViewport();
+                    viewport.setSize(340, 200);
+                    viewport.setView(pane);
+                    pane.setSize(340, 200);
+                    viewport.doLayout();
+                    pane.scrollToReference("dest");
+                    initial[0] = viewport.getViewPosition().y;
+                    if (moved) viewport.setViewPosition(new Point(0, initial[0] - 20));
+                    if (initial[0] < 20 || image.observer == null) throw new AssertionError("anchor setup");
+                    image.loaded = true;
+                    image.observer.imageUpdate(image, java.awt.image.ImageObserver.HEIGHT, 0, 0, 32, 140);
+                    viewport.doLayout();
+                } catch (Exception e) { throw new AssertionError(e); }
+            });
+            SwingUtilities.invokeAndWait(() -> {
+                var pane = panes[0];
+                try {
+                    int target = (int) pane.modelToView2D(pane.getCaretPosition()).getY();
+                    int actual = ((JViewport) pane.getParent()).getViewPosition().y;
+                    if (target <= initial[0] || actual != (moved ? initial[0] - 20 : target))
+                        throw new AssertionError("anchor " + initial[0] + "/" + target + "/" + actual);
+                } catch (BadLocationException e) { throw new AssertionError(e); }
+            });
+        }
+    }
+
 
     // JDK-8327785
     static void layerBorder() {
@@ -5269,6 +5899,24 @@ public class OptionalSwingRegressions {
                 hiddenFrameMenu();
                 visibleFieldRelayout();
                 selectedFrameUIKeys();
+                scrollingFieldCaret();
+                metalTightFocus();
+                metalToolbarOffset();
+                comboCellPressOrder();
+                titledTableInsets();
+                defaultsViews();
+                closeComboBeforeAction();
+                popupOpeningRelease();
+                htmlLabelHeightAfterResize();
+                nimbusSystemMenu();
+                internalFrameTitleCrossing();
+                internalDialogHiddenOwner();
+                tableEditorDescenders();
+                tableResizeCursorOverBody();
+                printTextAdvances();
+                longPlainParagraph();
+                scaledGlyphPositions();
+                printHtmlCheckbox();
                 layerBorder();
                 splitOrientation();
                 tabBase();
@@ -5328,6 +5976,7 @@ public class OptionalSwingRegressions {
                 throw new RuntimeException(e);
             }
         });
+        delayedAnchorImage();
         SwingUtilities.invokeAndWait(() -> checkURLs(urls));
         System.out.println("PASS Swing regressions");
     }

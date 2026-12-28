@@ -950,16 +950,24 @@ public class BasicComboPopup extends JPopupMenu implements ComboPopup {
             togglePopup();
         }
 
+        private void finishSelection(boolean commit) {
+            // An action listener can enter a nested event loop to show a
+            // modal dialog. Dismiss the popup before notifying it.
+            int index = list.getSelectedIndex();
+            Object item = list.getSelectedValue();
+            comboBox.setPopupVisible(false);
+            if (commit && index < comboBox.getItemCount()
+                    && (index < 0 || java.util.Objects.equals(comboBox.getItemAt(index), item))) {
+                if (comboBox.getSelectedIndex() == index && comboBox.getEditor() != null) {
+                    comboBox.getEditor().setItem(item);
+                }
+                comboBox.setSelectedIndex(index);
+            }
+        }
+
         public void mouseReleased(MouseEvent e) {
             if (e.getSource() == list) {
-                if (list.getModel().getSize() > 0) {
-                    // JList mouse listener
-                    if (comboBox.getSelectedIndex() == list.getSelectedIndex()) {
-                        comboBox.getEditor().setItem(list.getSelectedValue());
-                    }
-                    comboBox.setSelectedIndex(list.getSelectedIndex());
-                }
-                comboBox.setPopupVisible(false);
+                finishSelection(list.getModel().getSize() > 0);
                 // workaround for cancelling an edited item (bug 4530953)
                 if (comboBox.isEditable() && comboBox.getEditor() != null) {
                     comboBox.configureEditor(comboBox.getEditor(),
@@ -976,13 +984,7 @@ public class BasicComboPopup extends JPopupMenu implements ComboPopup {
                 Point location = newEvent.getPoint();
                 Rectangle r = new Rectangle();
                 list.computeVisibleRect( r );
-                if ( r.contains( location ) ) {
-                    if (comboBox.getSelectedIndex() == list.getSelectedIndex()) {
-                        comboBox.getEditor().setItem(list.getSelectedValue());
-                    }
-                    comboBox.setSelectedIndex(list.getSelectedIndex());
-                }
-                comboBox.setPopupVisible(false);
+                finishSelection(r.contains(location));
             }
             hasEntered = false;
             stopAutoScrolling();

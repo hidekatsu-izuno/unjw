@@ -378,7 +378,9 @@ public class ComponentView extends View  {
      * container hosting this component).
      */
     @SuppressWarnings("serial") // JDK-implementation class
-    class Invalidator extends Container implements PropertyChangeListener {
+    // The offscreen print hierarchy has no peers. Use a lightweight wrapper
+    // so JComponent.printChildren also prints embedded form controls.
+    class Invalidator extends javax.swing.JComponent implements PropertyChangeListener {
 
         // NOTE: When we remove this class we are going to have to some
         // how enforce setting of the focus traversal keys on the children

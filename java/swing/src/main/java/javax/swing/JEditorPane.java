@@ -84,6 +84,7 @@ import javax.swing.text.Element;
 import javax.swing.text.ElementIterator;
 import javax.swing.text.GlyphView;
 import javax.swing.text.JTextComponent;
+import javax.swing.text.PlainDocument;
 import javax.swing.text.StyleConstants;
 import javax.swing.text.StyledEditorKit;
 import javax.swing.text.View;
@@ -1490,8 +1491,17 @@ public class JEditorPane extends JTextComponent {
             if (t == null || t.isEmpty()) {
                 return;
             }
-            Reader r = new StringReader(t);
             EditorKit kit = getEditorKit();
+            // The default reader inserts one block at a time. For a long
+            // paragraph each insertion can reshape all the preceding text.
+            // Keep the reader's CR handling and any custom insertion hooks.
+            if (kit.getClass() == PlainEditorKit.class && doc.getClass() == PlainDocument.class
+                    && ((PlainDocument) doc).getDocumentFilter() == null && t.indexOf('\r') < 0) {
+                doc.insertString(0, t, null);
+                doc.putProperty(DefaultEditorKit.EndOfLineStringProperty, "\n");
+                return;
+            }
+            Reader r = new StringReader(t);
             if (doc instanceof HTMLDocument) {
                 // setText receives decoded characters. A meta tag cannot
                 // change the source encoding as it can for a byte stream.

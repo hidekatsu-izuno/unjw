@@ -50,8 +50,11 @@ import java.awt.geom.Rectangle2D;
  */
 class GlyphPainter2 extends GlyphView.GlyphPainter {
 
-    public GlyphPainter2(TextLayout layout) {
+    private final FontRenderContext context;
+
+    GlyphPainter2(TextLayout layout, FontRenderContext context) {
         this.layout = layout;
+        this.context = context;
     }
 
     /**
@@ -106,6 +109,29 @@ class GlyphPainter2 extends GlyphView.GlyphPainter {
         return layout.getDescent();
     }
 
+    private TextLayout layoutForPaint(GlyphView view, Graphics2D g) {
+        FontRenderContext target = g.getFontRenderContext();
+        if (context.equals(target) || context.getTransform().equals(target.getTransform())) {
+            return layout;
+        }
+        // Scaling an already hinted layout also scales the rounding errors
+        // in its advances. Shape this run at the destination scale without
+        // changing the cached layout used for model coordinates.
+        Segment s = view.getText(view.getStartOffset(), view.getEndOffset());
+        try {
+            AttributedString run = new AttributedString(s.toString());
+            run.addAttribute(TextAttribute.FONT, view.getFont());
+            run.addAttribute(TextAttribute.RUN_DIRECTION, !layout.isLeftToRight());
+            if (view.getContainer() instanceof javax.swing.JComponent c &&
+                    c.getClientProperty(TextAttribute.NUMERIC_SHAPING) instanceof NumericShaper shaper) {
+                run.addAttribute(TextAttribute.NUMERIC_SHAPING, shaper);
+            }
+            return new TextLayout(run.getIterator(), target);
+        } finally {
+            SegmentCache.releaseSharedSegment(s);
+        }
+    }
+
     /**
      * Paint the glyphs for the given view.  This is implemented
      * to only render if the Graphics is of type Graphics2D which
@@ -116,6 +142,7 @@ class GlyphPainter2 extends GlyphView.GlyphPainter {
         if (g instanceof Graphics2D) {
             Rectangle2D alloc = a.getBounds2D();
             Graphics2D g2d = (Graphics2D)g;
+            TextLayout drawn = layoutForPaint(v, g2d);
             float y = (float) alloc.getY() + layout.getAscent() + layout.getLeading();
             float x = (float) alloc.getX();
             if( p0 > v.getStartOffset() || p1 < v.getEndOffset() ) {
@@ -126,11 +153,11 @@ class GlyphPainter2 extends GlyphView.GlyphPainter {
                                             p1, Position.Bias.Backward, a);
                     Shape savedClip = g.getClip();
                     g2d.clip(s);
-                    layout.draw(g2d, x, y);
+                    drawn.draw(g2d, x, y);
                     g.setClip(savedClip);
                 } catch (BadLocationException e) {}
             } else {
-                layout.draw(g2d, x, y);
+                drawn.draw(g2d, x, y);
             }
         }
     }

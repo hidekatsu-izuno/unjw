@@ -289,7 +289,14 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
             let face = get::<Arc<Face>, _>(&c, &h)?.clone();
             let pixels = if let Some(vector) = vector {
                 let run = vector::read(&c, &vector)?;
-                if run.transformed() || run.has_font_matrix() {
+                if let Some((matrix, glyphs)) = run.rotated(x, y) {
+                    let combined = affine::load(&c, transform)?
+                        .map_or(matrix, |outer| affine::multiply(outer, matrix));
+                    drawing::glyphs(
+                        width, height, Some(combined), flags & 2 != 0, &face,
+                        run.size, glyphs, 0., 0.,
+                    )
+                } else if run.transformed() || run.has_font_matrix() {
                     let path = run.geometry(-1, false, x, y, true).draw_path(0, 0);
                     drawing::mask(
                         width,

@@ -501,6 +501,7 @@ public class BasicMenuUI extends BasicMenuItemUI
          * @param e the mouse event
          */
         public void mousePressed(MouseEvent e) {
+            rightButtonPressed = SwingUtilities.isRightMouseButton(e);
             JMenu menu = (JMenu)menuItem;
             if (!menu.isEnabled())
                 return;
@@ -544,12 +545,20 @@ public class BasicMenuUI extends BasicMenuItemUI
             JMenu menu = (JMenu)menuItem;
             if (!menu.isEnabled())
                 return;
+            // On Linux the release that opened a heavyweight context menu
+            // may arrive on a submenu that did not receive the press.
+            boolean openingRelease = SwingUtilities.isRightMouseButton(e)
+                    && !rightButtonPressed && !menu.isTopLevelMenu();
+            rightButtonPressed = false;
+            if (openingRelease) return;
             MenuSelectionManager manager =
                 MenuSelectionManager.defaultManager();
             manager.processMouseEvent(e);
             if (!e.isConsumed())
                 manager.clearSelectedPath();
         }
+
+        private boolean rightButtonPressed;
 
         /**
          * Invoked when the cursor enters the menu. This method sets the selected

@@ -1794,15 +1794,16 @@ public class BasicTableUI extends TableUI
 //
 
     private Dimension createTableSize(long width) {
-        int height = 0;
+        Insets insets = table.getInsets();
+        int height = insets.top + insets.bottom;
         int rowCount = table.getRowCount();
         if (rowCount > 0 && table.getColumnCount() > 0) {
             Rectangle r = table.getCellRect(rowCount-1, 0, true);
-            height = r.y + r.height;
+            height = r.y + r.height + insets.bottom;
         }
         // Width is always positive. The call to abs() is a workaround for
         // a bug in the 1.1.6 JIT on Windows.
-        long tmp = Math.abs(width);
+        long tmp = Math.abs(width) + insets.left + insets.right;
         if (tmp > Integer.MAX_VALUE) {
             tmp = Integer.MAX_VALUE;
         }
@@ -2097,14 +2098,14 @@ public class BasicTableUI extends TableUI
                 for (int column = cMin; column <= cMax; column++) {
                     int w = cm.getColumn(column).getWidth();
                     x += w;
-                    SwingUtilities2.drawVLine(g, x - 1, 0, tableHeight - 1);
+                    SwingUtilities2.drawVLine(g, x - 1, damagedArea.y, tableHeight - 1);
                 }
             } else {
                 x = damagedArea.x;
                 for (int column = cMax; column >= cMin; column--) {
                     int w = cm.getColumn(column).getWidth();
                     x += w;
-                    SwingUtilities2.drawVLine(g, x - 1, 0, tableHeight - 1);
+                    SwingUtilities2.drawVLine(g, x - 1, damagedArea.y, tableHeight - 1);
                 }
             }
         }

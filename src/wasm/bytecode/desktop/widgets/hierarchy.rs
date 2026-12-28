@@ -80,7 +80,8 @@ pub(super) fn snapshot<R: Read + Seek>(tmp: u32, l: &mut Linker<R>, c: &mut Vec<
     c.extend([RefIsNull, I32Eqz, If(E)]);
     let array = l.classes.load("[Ljava/awt/Component;")?;
     field(owner, COUNT, 0, c);
-    c.extend([ArrayNewDefault(array), LocalSet(tmp)]);
+    // The peer registry also uses the index local before addNotify.
+    c.extend([ArrayNewDefault(array), LocalSet(tmp), I32Const(0), LocalSet(tmp + 1)]);
     field(owner, FIRST, 0, c);
     c.extend([
         LocalSet(tmp + 2),

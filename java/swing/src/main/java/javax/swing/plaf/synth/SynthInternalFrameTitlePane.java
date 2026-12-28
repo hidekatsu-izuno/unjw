@@ -48,6 +48,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import javax.swing.JSeparator;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.plaf.UIResource;
 import javax.swing.plaf.basic.BasicInternalFrameTitlePane;
@@ -239,7 +240,12 @@ class SynthInternalFrameTitlePane extends BasicInternalFrameTitlePane
     protected void showSystemMenu() {
         Insets insets = frame.getInsets();
         if (!frame.isIcon()) {
-            systemPopupMenu.show(frame, menuButton.getX(), getY() + getHeight());
+            int x = menuButton.getX();
+            if (!SynthLookAndFeel.isLeftToRight(frame)) {
+                int right = SwingUtilities.convertPoint(menuButton, menuButton.getWidth(), 0, frame).x;
+                x = right - systemPopupMenu.getPreferredSize().width;
+            }
+            systemPopupMenu.show(frame, x, getY() + getHeight());
         } else {
             systemPopupMenu.show(menuButton,
                 getX() - insets.left - insets.right,

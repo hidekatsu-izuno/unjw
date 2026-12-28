@@ -42,6 +42,7 @@ import java.util.Dictionary;
 import javax.swing.GrayFilter;
 import javax.swing.ImageIcon;
 import javax.swing.Icon;
+import javax.swing.JEditorPane;
 import javax.swing.UIManager;
 import javax.swing.SwingUtilities;
 
@@ -55,7 +56,6 @@ import javax.swing.text.Position;
 import javax.swing.text.Segment;
 import javax.swing.text.Highlighter;
 import javax.swing.text.LayeredHighlighter;
-import javax.swing.text.AbstractDocument;
 import javax.swing.text.Document;
 import javax.swing.text.BadLocationException;
 
@@ -899,21 +899,60 @@ public class ImageView extends View {
     private void safePreferenceChanged() {
         if (SwingUtilities.isEventDispatchThread()) {
             Document doc = getDocument();
-            if (doc instanceof AbstractDocument) {
-                ((AbstractDocument)doc).readLock();
-            }
-            preferenceChanged(null, true, true);
-            if (doc instanceof AbstractDocument) {
-                ((AbstractDocument)doc).readUnlock();
-            }
+            doc.render(() -> {
+                Runnable adjust = anchorAdjustment(doc);
+                preferenceChanged(null, true, true);
+                if (adjust != null) {
+                    SwingUtilities.invokeLater(adjust);
+                }
+            });
+        } else {
+            SwingUtilities.invokeLater(this::safePreferenceChanged);
         }
-        else {
-            SwingUtilities.invokeLater(new Runnable() {
-                    public void run() {
-                        safePreferenceChanged();
-                    }
-                });
+    }
+
+    // A page can scroll to its fragment while images above the target
+    // still have placeholder dimensions. Keep an aligned anchor at the
+    // top through this reflow, but never undo a user's scroll or edit.
+    private Runnable anchorAdjustment(Document doc) {
+        if (!(doc instanceof HTMLDocument html) ||
+                !(doc.getProperty(Document.StreamDescriptionProperty) instanceof URL url) ||
+                url.getRef() == null || !(getContainer() instanceof JEditorPane pane) ||
+                pane.getDocument() != doc || pane.isEditable()) {
+            return null;
         }
+        int pos = pane.getCaretPosition();
+        if (pos <= getStartOffset() ||
+                !(html.getCharacterElement(pos).getAttributes().getAttribute(HTML.Tag.A)
+                        instanceof AttributeSet link) ||
+                !url.getRef().equals(link.getAttribute(HTML.Attribute.NAME))) {
+            return null;
+        }
+        Rectangle visible = pane.getVisibleRect();
+        try {
+            var before = pane.modelToView2D(pos);
+            if (before == null || (int) before.getY() != visible.y) {
+                return null;
+            }
+        } catch (BadLocationException ex) {
+            return null;
+        }
+        return () -> {
+            if (pane.getDocument() != doc || pane.getCaretPosition() != pos ||
+                    pane.getVisibleRect().y != visible.y ||
+                    doc.getProperty(Document.StreamDescriptionProperty) != url) {
+                return;
+            }
+            try {
+                var after = pane.modelToView2D(pos);
+                if (after != null && (int) after.getY() != visible.y) {
+                    visible.y = (int) after.getY();
+                    pane.scrollRectToVisible(visible);
+                }
+            } catch (BadLocationException ex) {
+                // The document changed before the queued layout ran.
+            }
+        };
     }
 
     private Dimension adjustWidthHeight(int newWidth, int newHeight) {

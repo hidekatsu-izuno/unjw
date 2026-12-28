@@ -37,7 +37,6 @@ public class ValidationMappingExecutableSelectionProbe {
         System.out.println(v.validateConstructorParameters(type.getConstructor(int.class), new Object[]{0}).size());
         System.out.println(v.validateParameters(service, type.getMethod("use", int.class), new Object[]{0}).size());
         System.out.println(v.validateParameters(service, type.getMethod("use", String.class), new Object[]{""}).size());
-        System.out.println(v.validateReturnValue(service, type.getMethod("getName"), "").size());
         try {
             validator.getConstraintsForClass(Invalid.class);
             System.out.println("valid");
@@ -47,7 +46,22 @@ public class ValidationMappingExecutableSelectionProbe {
         var annotated = new Annotated();
         System.out.println(validator.validate(annotated).size());
         System.out.println(v.validateReturnValue(annotated, Annotated.class.getMethod("echo"), "").size());
-        System.out.println(v.validateReturnValue(annotated, Annotated.class.getMethod("getCode"), "").size());
+    }
+
+    // HV 9.1.6 can incorrectly invoke XML getters on the supplied return
+    // value. Exercise their return contracts separately from the comparison.
+    static void checkGetters(Validator validator, boolean full) throws Exception {
+        var service = new Service(0);
+        var annotated = new Annotated();
+        var v = validator.forExecutables();
+        var name = Service.class.getMethod("getName");
+        var code = Annotated.class.getMethod("getCode");
+        int expected = full ? 1 : 0;
+        if (v.validateReturnValue(service, name, "").size() != expected
+                || v.validateReturnValue(annotated, code, "").size() != expected
+                || v.validateReturnValue(annotated, code, null).size() != 1
+                || !v.validateReturnValue(service, name, "valid").isEmpty()
+                || service.reads != 0) throw new AssertionError("getter choice");
     }
     public static void main(String[] args) throws Exception {
         String xml = """
@@ -65,6 +79,12 @@ public class ValidationMappingExecutableSelectionProbe {
              var selected = Validation.byDefaultProvider().configure().ignoreXmlConfiguration()
                  .addMapping(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)))
                  .buildValidatorFactory()) {
+            if (args.length != 0) {
+                checkGetters(base.getValidator(), true);
+                checkGetters(selected.usingContext().getValidator(), false);
+                checkGetters(base.getValidator(), true);
+                return;
+            }
             check(base.getValidator());
             check(selected.usingContext().getValidator());
             check(base.getValidator());

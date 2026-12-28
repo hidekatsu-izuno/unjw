@@ -56,10 +56,43 @@ public class OptionalSwingDialogs {
         }
     }
 
+    // JDK-8075084. When a modal window takes focus during the first
+    // adjustment, the arrow may never receive the matching mouse release.
+    private static void scrollFocusLoss() {
+        class UI extends javax.swing.plaf.basic.BasicScrollBarUI {
+            void press() {
+                incrButton.getModel().setArmed(true);
+                incrButton.getModel().setPressed(true);
+                buttonListener.mousePressed(new MouseEvent(incrButton, MouseEvent.MOUSE_PRESSED,
+                        0, 0, 1, 1, 1, false, MouseEvent.BUTTON1));
+            }
+            boolean active() { return scrollTimer.isRunning() || incrButton.getModel().isPressed(); }
+        }
+        JDialog owner = new JDialog();
+        JScrollBar bar = new JScrollBar();
+        UI ui = new UI();
+        bar.setUI(ui);
+        owner.add(bar);
+        try {
+            int count = owner.getWindowFocusListeners().length;
+            bar.addAdjustmentListener(e -> {
+                var lost = new java.awt.event.WindowEvent(owner, java.awt.event.WindowEvent.WINDOW_LOST_FOCUS);
+                for (var listener : owner.getWindowFocusListeners()) listener.windowLostFocus(lost);
+            });
+            ui.press();
+            if (ui.active() || bar.getValue() != 1 || owner.getWindowFocusListeners().length != count)
+                throw new AssertionError("arrow still pressed after focus loss");
+        } finally {
+            bar.setUI(null);
+            owner.dispose();
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         AtomicReference<JDialog> chooser = new AtomicReference<>();
         AtomicReference<Window> owner = new AtomicReference<>();
         SwingUtilities.invokeAndWait(() -> {
+            scrollFocusLoss();
             resizeGlass(MouseEvent.BUTTON3);
             resizeGlass(MouseEvent.BUTTON1);
         });

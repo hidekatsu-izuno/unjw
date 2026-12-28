@@ -14,6 +14,7 @@ pub(super) struct Run {
     fractional: bool,
     tracking: f32,
     pub(super) glyphs: Vec<Glyph>,
+    pub(super) font_space: Option<Vec<Glyph>>,
     pub(super) end: (f32, f32),
     transforms: std::collections::BTreeMap<usize, Matrix>,
     pub(super) flags: i32,
@@ -124,6 +125,7 @@ pub(super) fn placed(
         end,
         flags,
         transforms: Default::default(),
+        font_space: None,
     })
 }
 pub(super) fn read<'a, T>(c: &'a Caller<'_, T>, h: &Handle) -> Result<MutexGuard<'a, Run>> {
@@ -185,6 +187,14 @@ pub(super) fn glyph_ink(
 }
 
 impl Run {
+    pub(super) fn rotated(&self, x: f32, y: f32) -> Option<(Matrix, &[Glyph])> {
+        if self.transformed() { return None; }
+        let mut matrix = self.font;
+        matrix[4] += f64::from(x);
+        matrix[5] += f64::from(y);
+        Some((matrix, self.font_space.as_deref()?))
+    }
+
     pub(super) fn transformed(&self) -> bool {
         !self.transforms.is_empty()
     }
@@ -366,6 +376,7 @@ pub(super) fn link<T: 'static>(linker: &mut Linker<T>) -> Result<()> {
         Import::GlyphEdit.name(),
         |c: Caller<'_, T>, h: Handle, i: i32, x: f32, y: f32| -> Result<()> {
             let mut r = read(&c, &h)?;
+            r.font_space = None;
             if i < 0 {
                 r.reset();
             } else {

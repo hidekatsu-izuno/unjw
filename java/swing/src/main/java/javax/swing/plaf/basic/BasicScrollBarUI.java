@@ -34,6 +34,7 @@ import java.awt.Insets;
 import java.awt.LayoutManager;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.Window;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.FocusEvent;
@@ -41,6 +42,8 @@ import java.awt.event.FocusListener;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionListener;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.beans.PropertyChangeEvent;
 import java.beans.PropertyChangeListener;
 
@@ -1558,7 +1561,28 @@ public class BasicScrollBarUI
             // the first increment returns.
             scrollTimer.stop();
             handledEvent = true;
-            scrollByUnit(direction);
+            Window owner = SwingUtilities.getWindowAncestor(scrollbar);
+            if (owner == null) {
+                scrollByUnit(direction);
+            } else {
+                // A modal window may consume the release altogether.
+                WindowAdapter cancellation = new WindowAdapter() {
+                    @Override
+                    public void windowLostFocus(WindowEvent event) {
+                        handledEvent = false;
+                        if (e.getSource() instanceof JButton button) {
+                            button.getModel().setArmed(false);
+                            button.getModel().setPressed(false);
+                        }
+                    }
+                };
+                owner.addWindowFocusListener(cancellation);
+                try {
+                    scrollByUnit(direction);
+                } finally {
+                    owner.removeWindowFocusListener(cancellation);
+                }
+            }
             if (!handledEvent || buttonListener != this || scrollbar == null
                     || !scrollbar.isEnabled()) {
                 return;

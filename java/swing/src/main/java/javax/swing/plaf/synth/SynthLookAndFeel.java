@@ -404,8 +404,9 @@ public class SynthLookAndFeel extends BasicLookAndFeel {
                           (!subregion && c.isOpaque())) {
             // The check mark represents the cell value. Its SELECTED
             // state is independent of the table's selection background.
-            boolean checkCell = !subregion && c instanceof JCheckBox
-                    && c instanceof TableCellRenderer && c.getParent() instanceof CellRendererPane;
+            boolean checkCell = !subregion && (c instanceof SynthTableUI.SynthBooleanTableCellRenderer
+                    || (c instanceof JCheckBox && c instanceof TableCellRenderer
+                        && c.getParent() instanceof CellRendererPane));
             g.setColor(checkCell ? c.getBackground() : style.getColor(state, ColorType.BACKGROUND));
             g.fillRect(x, y, width, height);
         }

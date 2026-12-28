@@ -311,7 +311,7 @@ impl Display {
         c.push(W::End);
         custom::render(node, listener, tracking, l, c)?;
         assign_id(class, node, next_id, l, c);
-        render(class, node, event, number, l, c)?;
+        render(class, node, event, number, Some(true), l, c)?;
         send(to_chars, exchange, c);
         field(class, POPUP, node, c);
         c.extend([
@@ -640,7 +640,7 @@ impl Display {
             W::If(BlockType::Empty),
         ]);
         assign_id(class, node, next_id, l, c);
-        render(class, node, event, number, l, c)?;
+        render(class, node, event, number, Some(false), l, c)?;
         send(to_chars, exchange, c);
         c.extend([W::End, W::End]);
         // Otherwise visit a sibling, walking back up through exhausted parents.
@@ -944,6 +944,7 @@ fn render<R: Read + Seek>(
     node: u32,
     scratch: u32,
     number: u32,
+    visible: Option<bool>,
     l: &mut Linker<R>,
     c: &mut Vec<W<'static>>,
 ) -> Result<()> {
@@ -1015,14 +1016,17 @@ fn render<R: Read + Seek>(
     }
     c.extend([literal("\ttrue\t", l), literal("\tfalse\t", l)]);
     field(class, POSITIONED, node, c);
+    c.push(W::TypedSelect(PAYLOAD));
+    // Reuse the traversal's isVisible result. MenuComponent shares the
+    // display fields but does not implement Component.isVisible().
+    if let Some(shown) = visible {
+        c.push(literal(if shown { "true\t" } else { "false\t" }, l));
+    } else {
+        c.extend([literal("false\t", l), literal("true\t", l)]);
+        field(class, HIDDEN, node, c);
+        c.push(W::TypedSelect(PAYLOAD));
+    }
     c.extend([
-        W::TypedSelect(PAYLOAD),
-        literal("false\t", l),
-        literal("true\t", l),
-    ]);
-    c.extend([
-        W::LocalGet(node), W::Call(virtual_call(COMPONENT, "isVisible", "()Z", l)?), W::I32Eqz,
-        W::TypedSelect(PAYLOAD),
         literal("false", l),
         literal("true", l),
     ]);
@@ -1161,7 +1165,7 @@ impl MenuPass {
                 W::If(BlockType::Empty),
             ]);
             assign_id(menu, node, self.next_id, l, c);
-            render(menu, node, self.event, self.number, l, c)?;
+            render(menu, node, self.event, self.number, None, l, c)?;
             send(self.to_chars, self.exchange, c);
             c.extend([W::Else, W::Block(BlockType::Empty)]);
             field(menu, DISABLED, node, c);

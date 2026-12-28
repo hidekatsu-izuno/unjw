@@ -258,6 +258,19 @@ public class BasicLabelUI extends LabelUI implements  PropertyChangeListener
             viewR.y = dy;
             viewR.width = viewR.height = Short.MAX_VALUE;
 
+            // A layout manager may query the height after the label has
+            // been resized but before the next paint updates the HTML view.
+            // Keep the renderer's natural width for preferred-size queries.
+            if (label.getClientProperty(BasicHTML.propertyKey) instanceof BasicHTML.Renderer html) {
+                int available = label.getWidth() - dx;
+                if (icon != null && label.getHorizontalTextPosition() != SwingConstants.CENTER) {
+                    available -= icon.getIconWidth() + label.getIconTextGap();
+                }
+                if (available > 0) {
+                    html.getView(0).setSize(Math.min(available, html.getPreferredSpan(View.X_AXIS)),
+                            Math.max(0, label.getHeight() - dy));
+                }
+            }
             layoutCL(label, fm, text, icon, viewR, iconR, textR);
             int x1 = Math.min(iconR.x, textR.x);
             int x2 = Math.max(iconR.x + iconR.width, textR.x + textR.width);

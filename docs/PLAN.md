@@ -9002,7 +9002,7 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 - [型注釈の位置の比較](../tests/compare-project-annotation-paths.sh) では、同じ宣言をソースと依存 JAR の両方から読み取る。外側の型と内部クラスの各段、静的な入れ子クラス、型引数、ワイルドカードとその境界、配列の各次元、基本型について型表示と注釈を比較する。`Types.asMemberOf` による型変数の置換、`Types.erasure` の結果、`Types.isSameType` の判定も照合する。
 - [未解決の注釈の比較](../tests/compare-project-deferred.sh) では、最初のラウンドで `ErrorType` として見えた注釈を生成した後、元の要素を再照会して `DeclaredType` になることを調べる。元の要素は新しいラウンドの検索対象に含めない。単純名と修飾名の宣言注釈、内部クラスと外側の型、型引数、ワイルドカードとその上下限、配列とその要素を対象とし、照会前後の型の可視性も比較する。生成しなかった場合は、未照会の型引数も含む 15 件の診断について順序、行・列、補足行、終了結果を確認する。
 
-**再現手順**　OpenJDK 25 を参照用に用意し、リポジトリのルートで `tools/low-load bash tests/compare-project-jsr269.sh` を実行する。[一括試験](../tests/compare-project-jsr269.sh) は共有 CLI を一度だけビルドし、個別の比較を順に実行する。プロジェクトをビルドする unjw には外部 JDK を渡さない。
+**再現手順**　OpenJDK 25 を参照用に用意し、リポジトリのルートで `tools/low-load bash tests/compare-project-jsr269.sh` を実行する。[一括試験](../tests/compare-project-jsr269.sh) は共有 CLI を一度だけビルドし、個別の比較を順に実行する。引数を省略すると 8・11・17・21・25 を対象とする。末尾に `17 21` のように並べると対象を絞れる。モジュール関連は 11 以降、レコード関連は 17 以降で実行する。プロジェクトをビルドする unjw には外部 JDK を渡さない。
 
 [Eclipse Sisu の比較](../tests/compare-project-sisu.sh) は、ローカルの Maven リポジトリに `org.eclipse.sisu:org.eclipse.sisu.inject:0.3.5` と `javax.inject:javax.inject:1` がある環境で `tools/low-load bash tests/compare-project-sisu.sh` を別途実行する。リポジトリの場所は `MAVEN_REPO_LOCAL` で指定できる。試験用の最小 POM と配布 JAR を使い、`SisuIndexAPT6` が生成した `META-INF/sisu/javax.inject.Named` をバイト単位で比較する。
 
@@ -9010,7 +9010,7 @@ Linux で1 CPU に固定し、毎回新しいプロセスで実行した。変�
 
 **検証範囲**　依存 JAR の `RetentionPolicy.CLASS` の注釈は、プロセッサー用に宣言と型使用箇所を区別して読み取る。実行時のリフレクションに公開する注釈の範囲は変えない。外側の型引数を参照するメンバー型は、処理中の `Types.asMemberOf` と出力 JAR のジェネリック署名の両方を比較する。Java 25 向けでは `T extends Number & Runnable` のキャプチャ後の上限・直接の上位型・型消去も照合した。`getEnumConstantBody` はソース内のクラス本体を返し、依存 JAR の列挙定数では javac と同様に `null` を返す。
 
-**残る差分と未検証箇所**　型注釈について、依存 JAR の型パラメーターにインターフェース境界だけがある場合の注釈位置と、未解決の注釈が生成後にレコードのメンバーへ伝わる場合は未検証。外部プロセッサーの個別の試験結果と完全互換の判定を区別する。
+**修正した差分**　依存 JAR にあるクラスとメソッドの型パラメーターでは、クラス境界を省略してもインターフェース境界の注釈番号が 1 から始まる。これを型引数内の注釈にも反映する。レコードでは、未解決の注釈を生成前のメンバーに公開せず、生成後に元の記述順で `@Target` を再判定する。どちらも Java 17 向けの比較で修正前に差分を再現し、修正後に一致を確認した。
 
 **完了条件はビルド時の JSR 269 完全互換とする。** 外部 JDK に依存せず、対象リリースごとに同じ入力・プロセッサーで javac と照合する。比較試験に合格した範囲を記録し、次の項目で差分や未検証箇所が残る間は完了としない。
 

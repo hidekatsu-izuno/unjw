@@ -548,7 +548,7 @@ public class SynthTableUI extends BasicTableUI
                 for (int column = cMin; column <= cMax; column++) {
                     int w = cm.getColumn(column).getWidth();
                     x += w;
-                    synthG.drawLine(context, "Table.grid", g, x - 1, 0,
+                    synthG.drawLine(context, "Table.grid", g, x - 1, damagedArea.y,
                                     x - 1, tableHeight - 1);
                 }
             } else {
@@ -556,7 +556,7 @@ public class SynthTableUI extends BasicTableUI
                 for (int column = cMax; column >= cMin; column--) {
                     int w = cm.getColumn(column).getWidth();
                     x += w;
-                    synthG.drawLine(context, "Table.grid", g, x - 1, 0, x - 1,
+                    synthG.drawLine(context, "Table.grid", g, x - 1, damagedArea.y, x - 1,
                                     tableHeight - 1);
                 }
             }
